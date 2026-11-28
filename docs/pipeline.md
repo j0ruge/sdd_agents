@@ -2392,9 +2392,9 @@ naming the first that fails:
    from a different account or sha;
 8. `grill`: if the committed mission has numbered grill decisions, the PR body starts with
    the same section. The `pr` act publishes it using `sdd-worker pr-grill`. The gate compares the
-   actual numbered decisions and their recorded answers, including repeated answers to different
-   questions, ◆ choices and Markdown escapes. Fenced examples are ignored. Two decision
-   sections outside code fences make the evidence ambiguous and block publication and merge.
+   actual numbered decisions and their recorded answers, including repeated answers, ◆ choices,
+   Markdown escapes and code blocks that belong to a choice. Fenced examples outside the choices,
+   including fences in list items, do not count. Two real decision sections block publication and merge.
 
 The `review` act supplies this status with `sdd-worker review-ci <mission-dir> <pr>` after pushing
 the finished round. It checks that the open PR head equals the clean local checkout, writes

@@ -1936,23 +1936,36 @@ grill_section() {
   mission="$(git -C "$1" show "$2:./00-missao.md")" || return 1
   awk '
     {
-      text = $0
+      line = $0
+      while (match(line, /\t/))
+        line = substr(line, 1, RSTART - 1) sprintf("%*s", 4 - (RSTART - 1) % 4, "") substr(line, RSTART + 1)
+      match(line, /^ */); indent = RLENGTH
+      # A fence ends with its list item, even without an explicit closing marker.
+      if (line ~ /[^ ]/ && indent < margin[depth]) {
+        width = 0
+        while (indent < margin[depth]) depth--
+      }
+      while (1) {
+        text = substr(line, margin[depth] + 1)
+        if (width || !match(text, /^ ? ? ?([-+*]|[0-9]+[.)])  ? ? ?[^ ]/)) break
+        margin[depth + 1] = margin[depth] + RLENGTH - 1
+        depth++
+      }
       if (text !~ /^    /) sub(/^ +/, "", text)
+      outside = !width
       if (match(text, /^(```+|~~~+)/)) {
-        mark = substr(text, 1, 1)
-        if (!width) { fence = mark; width = RLENGTH; next }
-        if (mark == fence && RLENGTH >= width && substr(text, RLENGTH + 1) ~ /^[ \t]*$/) {
-          width = 0; next
-        }
+        mark = substr(text, 1, 1); suffix = substr(text, RLENGTH + 1)
+        if (!width && (mark == "~" || suffix !~ /`/)) { fence = mark; width = RLENGTH }
+        else if (mark == fence && RLENGTH >= width && suffix ~ /^ *$/) { width = 0 }
       }
     }
-    width { next }
+    outside && !depth &&
     text ~ /^##[ \t]+(Decis\303\265es do grill|Grill decisions)( \([^)]*\))?([ \t]+#+)?[ \t]*$/ {
       if (++seen > 1) exit 1
       heading = $0; section = 1; next
     }
-    text ~ /^##?([ \t]|$)/ { section = 0 }
-    section && !started && /^[0-9]+[.] / { print heading "\n"; started = 1 }
+    outside && !depth && text ~ /^##?([ \t]|$)/ { section = 0 }
+    section && !started && outside && /^[0-9]+[.] / { print heading "\n"; started = 1 }
     section && started { print }
   ' <<< "$mission"
 }

@@ -478,8 +478,8 @@ requiring `allows … merge` and `pr-ready`.
 
 After the PR opens, read its existing body. Prepare the body file with the product summary,
 evidence and bot participation, leaving out any older grill section. The same renderer provides
-all grill answers and their decisions, including ◆ choices, from the committed mission. It skips
-fenced examples and refuses a mission with two decision sections outside code fences. Publish
+all grill answers and their decisions, including ◆ choices and their code blocks, from the committed
+mission. It skips fenced examples outside the choices and refuses two actual decision sections. Publish
 with this block as `publish_grill "$mission_dir" "$pr" "$body_file"`. It puts the decisions first,
 where they cannot be part of an earlier quote or code block.
 

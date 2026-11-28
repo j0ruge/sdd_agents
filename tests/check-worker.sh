@@ -2843,6 +2843,109 @@ else
     'no stale thread writes, examples ignored and duplicate grill sections refused' "$got"
 fi
 
+# R22: examples must not shadow the section; code within a choice is part of the receipt.
+got=""
+cat > "$BOX/fenced-choice" <<'GRILL'
+## Grill decisions
+
+```markdown
+1. Not an actual choice.
+```
+
+1. Use these settings.
+   ```ini
+   mode = safe
+
+   ## Grill decisions
+   - This is data, not a nested list.
+   ```
+
+   ## Details of the choice
+
+   - answer: (recommended)
+
+```text
+## Grill decisions
+## Next section
+Keep this line verbatim too.
+```
+GRILL
+# The introductory example is not part of the receipt, even when it has a numbered item.
+fenced_expected="$(sed '3,6d' "$BOX/fenced-choice")"
+fenced_truncated="$(sed -e '3,6d' -e '/^   ```ini$/,/^   ```$/d' "$BOX/fenced-choice")"
+for world in choice-code list-shadow list-fence list-dedent nested-fence invalid-info indented-code; do
+  grill_expected="$fenced_expected"
+  grill_truncated="$fenced_truncated"
+  if [ "$world" = list-shadow ]; then
+    grill_expected="$(cat "$BOX/grill")"
+    grill_truncated='## Summary'
+  fi
+  {
+    printf '\n## Examples\n\n'
+    case "$world" in
+      choice-code) ;;
+      list-shadow)
+        printf '%s\n' '- ```text' '  An example.' '  ```'
+        ;;
+      list-fence)
+        printf '1. ```markdown\n\tA tab-indented continuation.\n'
+        cat <<'EXAMPLE'
+   ## Grill decisions
+   1. A list example.
+   ```
+EXAMPLE
+        ;;
+      list-dedent)
+        cat <<'EXAMPLE'
+- ```markdown
+  ## Grill decisions
+
+  1. The list ends without a closing fence.
+EXAMPLE
+        ;;
+      nested-fence)
+        cat <<'EXAMPLE'
+- An example list.
+
+  1. A nested item.
+
+  ~~~markdown
+  ## Grill decisions
+  1. Back in the parent item.
+  ~~~
+
+  ## Grill decisions
+  A nested heading outside the code.
+EXAMPLE
+        ;;
+      invalid-info) printf '%s\n' '```not`a-fence' ;;
+      indented-code) printf '%s\n' '    ```' ;;
+    esac
+    printf '\n'
+    if [ "$world" = list-shadow ]; then
+      cat "$BOX/grill"
+    else
+      cat "$BOX/fenced-choice"
+    fi
+    printf '\n## Next section\n\nNot a grill choice.\n'
+  } >> "$MD/00-missao.md"
+  land "$world"
+  worker pr-grill "$MD"
+  [[ "$W_RC" == 0 && "$W_OUT" == "$grill_expected" ]] \
+    || got="${got:+$got; }$world: renderer did not return the complete receipt (rc $W_RC)"
+  serve_grill_body "$world" "$grill_truncated"
+  ready_is "$world with omitted code" 1 'not-ready grill: the PR body must start with' "$world"
+  serve_grill_body "$world" "$grill_expected"$'\n\n## Summary\n'
+  ready_is "$world with verbatim code" 0 "ready $HEADNOW" "$world"
+  ready_reset
+done
+if [ -z "$got" ]; then
+  pass 'worker preserves real grill decisions across markdown fences'
+else
+  fail 'worker preserves real grill decisions across markdown fences' \
+    'list examples ignored, complete choice published, truncated PR body refused' "$got"
+fi
+
 # --- R27: the mergeable item --------------------------------------------------------------------
 got=""
 for w in 'm-conflict|CONFLICTING|OPEN' 'm-closed|MERGEABLE|CLOSED' 'm-merged|UNKNOWN|MERGED'; do
