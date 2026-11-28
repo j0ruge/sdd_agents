@@ -2,9 +2,9 @@
 missao: 20261126-l5b-o-worker-e-os-verbos-dele
 fase: EXEC
 status: done
-sessao: 01a22073-8325-78d0-bae5-e185ef2e4864
-data: 2026-11-28 02:31
-gate: SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh no conteúdo de 8b093116 → rc 0, suite green, 21 etapas, 114 sondas do worker e 3 casos skipped do Codex. Check R12 → 1.
+sessao: 01a2222d-ff71-7902-bc35-689b5e92bb7f
+data: 2026-11-28 10:24
+gate: SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh no checkout limpo de c7061447 → rc 0, 21 etapas, 121 sondas do worker e 3 casos Codex em skipped. Check R19 → 1.
 ---
 
 # Handoff — EXEC — O worker e os verbos dele
@@ -15,16 +15,16 @@ gate: SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh no conteúdo de 8b093116
 
 ## TL;DR
 
-Os 28 incrementos estão concluídos. Em R12, um separador temático encerra o parágrafo antes do próximo bloco HTML.
-A suíte e o Check R12 passaram, preservando R10, R11, a reserva única e a retomada concorrente.
-A próxima fase começa pelos casos de título oculto, título visível e duplicatas no procedimento público de `run`.
+Os 35 incrementos estão concluídos. A r10 fecha autorização e evidência de merge e o R19 executa a invocação documentada do pager numa fixture.
+O Check R19 e a suíte passaram. O teto documentado mede custos conhecidos, a tabela do plano preserva os comandos e o Kaizen aponta para o SHA testado.
+A próxima fase começa pelos Checks R13–R19 e pelas jornadas de parada, review e despacho antecipado.
 
 ## Estado do repo
 
 - **Branch:** `fix/l5b-o-worker-e-os-verbos-dele` — sem upstream configurado.
-- **Último commit de implementação:** `8b093116` — encerra o parágrafo no separador temático.
+- **Último commit de implementação:** `c7061447` — mede os cinco campos na execução do pager.
 - **Árvore de trabalho:** o commit de fechamento registra apenas o checkpoint, as notas e este handoff.
-- **Suíte:** `tests/run-all.sh` → rc 0, `suite green`, 21 etapas, 114 sondas do worker e 3 casos `skipped` do Codex.
+- **Suíte:** `tests/run-all.sh` → rc 0, 21 etapas, 121 sondas do worker e 3 casos Codex em `skipped`.
 - **E2E:** não há `E2E_CMD` configurado. As jornadas usam Git local e simulam GitHub, runner, relay, fila e aprovação.
 
 ## O que foi feito
@@ -123,20 +123,38 @@ A próxima fase começa pelos casos de título oculto, título visível e duplic
   e a retomada concorrente mantiveram seus resultados. A sonda R11 voltou a medir 4.023 e 8.023 caracteres
   para 2.000 e 4.000 marcadores iguais, tanto com hífens quanto com sinais de mais.
 
+## Correções da REVIEW r10
+
+- `58440eff` — R13 — Revalida a delegação e o teto no ponto de abertura das sessões.
+- `cc349c5e` — R14 — Publica `local/ci` somente com suíte real sobre o conteúdo estável do SHA.
+- `484f9496` — R15 — Reconsulta a thread e lê a seção real de decisões do grill.
+- `ccbacbbd` — R16 — Vincula a concessão ao SHA e à identidade da missão.
+- `87dcf28c` — R17 — Recupera a obrigação de pós-merge depois de perder a resposta.
+- `97dab4ba` — R18 — Conta títulos ATX no contêiner do item e preserva o uso do CLI com e sem raiz.
+- `c7061447` — R19 — Executa o bloco documentado com um pager simulado e compara os cinco campos,
+  sem aceitar menções em comentários, prosa ou outra chamada. Corrige a tabela do plano, o teto de
+  custo conhecido, a descrição do `local/ci` e o SHA da suíte da r9 no Kaizen.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Checks e commits de implementação dos 28 incrementos. |
+| `checkpoint.md` | Checks e commits de implementação dos 35 incrementos. |
 | `commands/sdd-worker.md` | Procedimentos de despacho, retomada, aprovação e espera. |
 | `bin/sdd-worker-ahead` | Confirmação do dono do checkout, reserva do sucessor e chamada ao relay. |
 | `tests/check-worker-ahead.py` | Jornada de três lotes, concorrência, recusas, revalidação e leitura do pedido com marcação Markdown. |
-| `tests/check-worker.sh` | Executa o bloco público de seleção da revisão e mede os 13 cenários com controles negativos. |
+| `tests/check-worker.sh` | Exercita a revisão, os cinco campos do pager e os demais Checks do worker com controles negativos. |
 | `e2e/check-worker-lookahead-race.py` e `e2e/check-worker-review-probe.py` | Reproduções dos dois achados de QA. |
 
 ## Boot da próxima fase
 
-Leia `00-missao.md`, `01-plano.md`, `checkpoint.md` e a seção da REVIEW r8 neste handoff. Rode `tests/run-all.sh` neste checkout e refaça os Checks R1–R12 do checkpoint com `bash tests/check-worker.sh`. Para reteste de QA, use também os registros BUG-01 e BUG-02 de `30-handoff-qa.md`. Não é necessário subir uma aplicação, chamar o GitHub ou iniciar um planner pago.
+Leia `00-missao.md`, `01-plano.md`, `checkpoint.md` e a seção da REVIEW r10 neste handoff.
+Rode `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` neste checkout e confira os Checks
+R13–R19. Em R19, `bash tests/check-worker.sh` deve marcar
+`worker pager checks the invocation that sends the event` exatamente uma vez. A fixture executa
+o trecho de `The five stops`, confirma a entrega dos cinco campos e retesta os casos negativos.
+Para reteste da QA anterior, use também BUG-01 e BUG-02 de `30-handoff-qa.md`. Não é necessário
+subir uma aplicação, chamar o GitHub ou iniciar um planner pago.
 
 Na jornada de merge, confira que só chega a `ready <sha>` um PR cujo `local/ci` resulta da suíte completa naquele head. No mesmo SHA, uma aprovação curta é informativa, mas um corpo acionável ou pedido vigente bloqueia. Inventário e prontidão recusam um campo `comments` presente e inválido, sem reabrir uma thread resolvida válida.
 
@@ -197,9 +215,10 @@ subir aplicação, chamar GitHub ou iniciar Codex real.
 
 ## Achados fora de escopo
 
+- Nenhum achado novo fora de escopo em R19.
 - Nenhum achado novo fora de escopo em R12.
 - Nenhum achado novo na execução de R9. A lacuna histórica na evidência das sabotagens do EXEC
-  segue em `TODO.md`, conforme a REVIEW r6. O falso verde de `local/ci` com `TEST_CMD` só de
-  espaços continua no mesmo backlog, conforme a REVIEW r2.
+  segue em `TODO.md`, conforme a REVIEW r6. R14 tratou o falso verde de `local/ci` com `TEST_CMD`
+  só de espaços registrado na REVIEW r2.
 - R11 não abriu item novo. A leitura de título ATX na própria linha do marcador continua
   no item aberto da REVIEW r7 em `TODO.md`.
