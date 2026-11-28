@@ -853,3 +853,146 @@
 - 2026-11-28 06:23 · `R14` · O teste do R14 ficou vermelho antes do conserto. O comando em branco e o script alterado só no checkout chegavam a ready sem executar a suíte do commit. O controle positivo leu a dependência ignorada com quebra de linha no caminho e executou o script versionado.
 - 2026-11-28 06:23 · `R14` · O produtor deixa pending para comando recusado, configuração fora do SHA, alteração rastreada ou suíte incompleta. Falha real e mudança de head continuaram bloqueando pr-ready com GitHub simulado.
 - 2026-11-28 06:23 · `R14` · Check R14 → 1 em cc349c5e. SDD_MUTATION_FIXTURE_ROOT no checkout da missão, tests/run-all.sh → rc 0, 21 etapas, 116 sondas do worker, 3 casos Codex em skipped. R15 continua pending.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1846` repõe if [ "$stage" != replied ]; then → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1836` retira review_pr_still_open "$root" "$pr" "$head" || return $? → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1846` repõe stage="$(review_thread_stage "$record" "$login" "$body")" || r… → a reposição isolada repete uma leitura ou uma atribuição que o fluxo já faz antes de resolver.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1846` repõe fi → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1846` repõe printf 'not-ready threads: reply or finding on thread %s chang… → a reposição isolada emite diagnóstico redundante na tentativa que já fica pendente.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1846` repõe gh_review_threads "$root" "$repo" "$pr" || return $? → a reposição isolada repete uma leitura ou uma atribuição que o fluxo já faz antes de resolver.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1835` repõe review_pr_still_open "$root" "$pr" "$head" || return $? → a reposição isolada repete uma leitura ou uma atribuição que o fluxo já faz antes de resolver.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1849` retira if [ "$stage" != replied ]; then → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1846` repõe return 1 → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1846` repõe review_pr_still_open "$root" "$pr" "$head" || return $? → a reposição isolada repete uma leitura ou uma atribuição que o fluxo já faz antes de resolver.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1852` retira fi → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1847` retira gh_review_threads "$root" "$repo" "$pr" || return $? → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1850` retira printf 'not-ready threads: reply or finding on thread %s chang… → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1848` retira stage="$(review_thread_stage "$record" "$login" "$body")" || r… → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1920` retira text = $0 → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1919` retira { → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1921` retira if (text !~ /^    /) sub(/^ +/, "", text) → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1923` retira mark = substr(text, 1, 1) → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1922` retira if (match(text, /^(```+|~~~+)/)) { → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1924` retira if (!width) { fence = mark; width = RLENGTH; next } → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1851` retira return 1 → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1925` retira if (mark == fence && RLENGTH >= width && substr(text, RLENGTH … → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1853` retira review_pr_still_open "$root" "$pr" "$head" || return $? → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1926` retira width = 0; next → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1927` retira } → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1929` retira } → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1928` retira } → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1930` retira width { next } → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1931` retira text ~ /^##[ \t]+(Decis\303\265es do grill|Grill decisions)( \… → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1919` repõe /^## (Decis[^\n]* do grill|Grill decisions)([[:blank:](]|$)/ { → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1863` retira "api user --jq .login") → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1935` retira text ~ /^##?([ \t]|$)/ { section = 0 } → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1935` repõe /^#{1,2} / { section = 0 } → a regra antiga é redundante porque os limites que ela cobre já são reconhecidos pela nova.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1868` retira ;; → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1867` retira printf 'worker-account\n'; exit 0 → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1865` retira if [ -f "$fx/view-after-login" ]; then cp "$fx/view-after-logi… → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1864` retira if [ -f "$fx/threads-after-login" ]; then cp "$fx/threads-afte… → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2388` retira for race in edit extra unread head new-head; do → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2389` retira finding_worker f-thread → set -u recusou o estado incompleto da fixture (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1866` retira if [ -f "$fx/view-after-refresh" ]; then mv "$fx/view-after-re… → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2391` retira land "fresh-$race" → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2392` retira fx="$BOX/ghfx/fresh-$race" → set -u recusou o estado incompleto da fixture (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1863` repõe "api user --jq .login") printf 'worker-account\n'; exit 0 ;; → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2390` retira record_finding thread_A thread "$Z1" → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2395` retira if [ "$race" != new-head ]; then → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2387` retira r15_thread_result="" → set -u recusou o estado incompleto da fixture (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1873` retira if [ -f "$fx/view-armed" ]; then mv "$fx/view-armed" "$fx/view… → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2393` retira cp "$BOX/ghfx/f-thread/threads" "$fx/threads" → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2399` retira [[ "$W_RC" == 3 && "$(cat "$fx/review-events")" == "$expected"… → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2394` retira expected="" → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2397` retira finding_worker "fresh-$race" --resolve → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2402` retira fi → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2403` retira want=1 → set -u recusou o estado incompleto da fixture (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2404` retira case "$race" in → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2405` retira edit) jq '.data.repository.pullRequest.reviewThreads.nodes[0].… → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2406` retira "$fx/threads" > "$fx/threads-after-login" ;; → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2396` retira touch "$fx/resolve-fail" → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2407` retira extra) jq '.data.repository.pullRequest.reviewThreads.nodes[0]… → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2408` retira "$fx/threads" > "$fx/threads-after-login" ;; → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2398` retira expected="reply thread_A $Z1"$'\n''resolve thread_A' → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2400` retira || r15_thread_result+=" $race: fixture did not leave an exact … → redundante para a decisão no produto correto e nos controles medidos, a linha só acusa uma montagem malsucedida.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2412` retira esac → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2401` retira rm "$fx/resolve-fail" → o controle verde não mudou, mas a sonda perdeu evidência com o worker anterior.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2414` retira [[ "$W_RC" == "$want" && "$(cat "$fx/review-events" 2>/dev/nul… → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2410` retira head) jq --arg head "$B" '.headRefOid = $head' "$fx/view" > "$… → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2409` retira unread) printf '{}\n' > "$fx/threads-after-login"; want=3 ;; → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2416` retira case "$race" in → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2411` retira new-head) jq --arg head "$B" '.headRefOid = $head' "$fx/view" … → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2413` retira finding_worker "fresh-$race" --resolve → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2420` retira esac || r15_thread_result+=" $race: missing diagnostic." → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2415` retira || r15_thread_result+=" $race after inventory: rc $W_RC or thr… → o controle verde não mudou, mas a sonda perdeu evidência com o worker anterior.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2422` retira done → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2418` retira unread) [[ "$W_ERR" == *'answered an invalid page'* ]] ;; → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2417` retira edit|extra) [[ "$W_OUT" == 'not-ready threads: reply or findin… → o controle verde não mudou, mas a sonda perdeu evidência nos dois controles adversos.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2421` retira ready_reset → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2678` retira for world in grill-fenced-only grill-fenced-real grill-duplica… → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2679` retira { → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2680` retira cat <<'EXAMPLES' → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2419` retira head|new-head) [[ "$W_ERR" == *'pull request head or state cha… → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2677` retira got="$r15_thread_result" → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2682` retira ## Examples → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2684` retira ````markdown → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2685` retira ## Grill decisions → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2686` retira 1. A fenced example. → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2687` retira ``` → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2688` retira ## Grill decisions → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2736` retira fi → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2689` retira 2. A shorter fence does not close the block. → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2690` retira ~~~~ → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2691` retira ## Grill decisions → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2693` retira ```` → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2692` retira 3. A different fence does not close the block. → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2694` retira ~~~~markdown → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2695` retira ~~~~ trailing text → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2696` retira ## Grill decisions → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2698` retira ~~~~~ → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2702` retira EXAMPLES → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2697` retira 4. A closing fence cannot carry text. → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2703` retira if [ "$world" != grill-fenced-only ]; then → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2706` retira fi → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2707` retira if [ "$world" = grill-duplicate ]; then → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2708` retira printf '\n%s\n\n1. A second real section.\n' "$(sed -n '/^## D… → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2709` retira fi → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2700` retira ## Decisions elsewhere do grill → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2711` retira } >> "$MD/00-missao.md" → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2712` retira land "$world" → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2713` retira worker pr-grill "$MD" → set -u recusou o estado incompleto da fixture (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2714` retira case "$world" in → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2715` retira grill-fenced-only) → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2701` retira 1. A heading outside the contract. → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2705` retira cat "$BOX/grill" → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2704` retira printf '\n' → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2718` retira ;; → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2719` retira grill-fenced-real) → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2710` retira printf '\n## Next section\n\nNot a grill choice.\n' → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2717` retira ready_is "$world" 0 "ready $HEADNOW" "$world" → o controle verde não mudou, mas a sonda perdeu evidência nos dois controles adversos.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2723` retira ;; → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2716` retira [[ "$W_RC" == 0 && -z "$W_OUT" ]] || got+=" examples became de… → o controle verde não mudou, mas a sonda perdeu evidência nos dois controles adversos.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2724` retira grill-duplicate) → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2722` retira ready_is "$world" 0 "ready $HEADNOW" "$world" → o controle verde não mudou, mas a sonda perdeu evidência nos dois controles adversos.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2720` retira [[ "$W_RC" == 0 && "$W_OUT" == "$grill_body" ]] || got+=" real… → o controle verde não mudou, mas a sonda perdeu evidência nos dois controles adversos.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2721` retira serve_grill_body "$world" "$grill_body" → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2728` retira esac → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2730` retira done → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2731` retira if [ -z "$got" ]; then → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2732` retira pass 'worker uses fresh thread evidence and actual grill decis… → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2726` retira ready_is "$world" 1 'not-ready grill: cannot read the choices'… → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2725` retira [[ "$W_RC" == 1 && -z "$W_OUT" ]] || got+=" duplicate sections… → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2727` retira ;; → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2729` retira ready_reset → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2733` retira else → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2734` retira fail 'worker uses fresh thread evidence and actual grill decis… → o controle verde não mudou, mas a sonda perdeu evidência nos dois controles adversos.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2735` retira 'no stale thread writes, examples ignored and duplicate grill … → o controle verde não mudou, mas a sonda perdeu evidência nos dois controles adversos.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `TODO.md` repõe a âncora de `bin/sdd-worker:1988` → o sensor de âncoras acusa 12 linhas de distância (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `TODO.md` repõe a âncora de `tests/check-worker.sh:2190` → a distância de oito linhas ainda passa na margem de dez do sensor, a âncora nova aponta para a definição exata.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `TODO.md` remove o registro da cerca recuada → a contagem volta a 81 e diverge da catraca de 82.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/health-baseline.txt` repõe 81 → a catraca diverge da contagem de 82 produzida por tests/check-todo.sh.
+- 2026-11-28 07:48 · `R15` · Sabotagem em cópias isoladas, com grupos próprios, teto de 35 s e 256 MiB por processo. Todos os controles verdes passaram. Das 133 mudanças executáveis, 93 ficaram vermelhas diretamente, 33 perderam evidência nos controles adversos e sete foram redundantes. Todas as remoções no código do worker reprovaram.
+- 2026-11-28 07:48 · `R15` · Os parágrafos do procedimento de revisão e do pipeline foram conferidos juntos. A releitura vale também para uma resposta de tentativa anterior e ainda exige o mesmo head aberto. O renderer e o gate ignoram exemplos cercados, preservam as decisões reais e recusam seção duplicada.
+- 2026-11-28 07:48 · `R15` · A árvore abriu com TODO.md, bin/sdd-worker, commands/sdd-worker.md, docs/pipeline.md, tests/check-worker.sh e tests/health-baseline.txt alterados. As mudanças eram do R15 e do registro fora de escopo. Não havia .bak nem mutante aplicado no checkout.
+- 2026-11-28 07:48 · `R15` · Fora de escopo em TODO.md › Contrato e configuração: a sonda de disposição dentro de cerca com três espaços retornou ready quando deveria bloquear. A reprodução foi isolada. A implementação do leitor de disposições não foi alterada.
+- 2026-11-28 07:48 · `R15` · O diff inicial do R15 já trazia o teste e o conserto. Vermelho reconstituído em cópia com o worker anterior: tests/check-worker.sh saiu 1 e só a sonda do R15 falhou. Com o worker corrigido, retomada válida resolve uma vez, enquanto evidência alterada, leitura ruim e mudança de head deixam a thread sem nova escrita.
+- 2026-11-28 07:48 · `R15` · Check R15 → 1 em 484f9496. No conteúdo do commit, SDD_MUTATION_FIXTURE_ROOT no checkout da missão e tests/run-all.sh → rc 0, 21 etapas, 117 sondas do worker, três casos Codex em skipped. R16 continua pending.
