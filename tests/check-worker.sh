@@ -3668,7 +3668,7 @@ fi
 
 # R17: the remote accepts a merge just before the local session loses its response.
 r17_recovery() (
-  local dir head merge_oid remote rc=0 out case_name mission_record
+  local dir head merge_oid remote rc=0 out case_name mission_record mode="${1:-merged}"
   dir="$(mktemp -d "$BOX/r17.XXXXXX")" || exit 9
   head=abcdefabcdefabcdefabcdefabcdefabcdefabcd
   merge_oid=1234567890123456789012345678901234567890
@@ -3681,9 +3681,10 @@ r17_recovery() (
   # shellcheck disable=SC1090 # Run the exact blocks in the command.
   . "$BOX/merge-procedure"
   sdd-worker() {
+    printf '%s\n' "$1" >> "$dir/gates"
     case "$1" in
-      budget) return 0 ;;
-      pr-ready) printf 'ready %s\n' "$head" ;;
+      budget) return "${budget_rc:-0}" ;;
+      pr-ready) printf '%s\n' "${readiness:-ready $head}"; return "${ready_rc:-0}" ;;
       allows) printf 'L17\n'; return "${grant_rc:-0}" ;;
       *) return 9 ;;
     esac
@@ -3698,7 +3699,7 @@ r17_recovery() (
         grep -Eq '^- [0-9-]{10} [0-9:]{5} · ' <<< "$entry" &&
           [[ "${entry:18}" == " · L17 · merge · intent=pending repo=fixture/repo pr=70 head=$head mission=$mission_record" ]] ||
           exit 19
-        printf 'MERGED\n' > "$dir/remote"
+        printf '%s\n' "$mode" > "$dir/remote"
         return 17 ;;
       'pr view 70 --repo fixture/repo --json number,state,headRefOid,baseRefName,mergeCommit,isCrossRepository')
         case "$case_name" in
@@ -3725,17 +3726,27 @@ r17_recovery() (
     { printf 'merge ran without a journal timestamp\n'; exit 1; }
   rc=0
   merge_checked "$dir/campaign with spaces" "$dir/repo/mission" 70 || rc=$?
-  [[ "$rc" == 17 && "$(cat "$dir/remote")" == MERGED ]] ||
+  [[ "$rc" == 17 && "$(cat "$dir/remote")" == "$mode" ]] ||
     { printf 'remote merge did not see the prior intent (rc %s)\n' "$rc"; exit 1; }
   [[ -s "$dir/recovery" ]] || { printf 'no recovery query after a lost response\n'; exit 1; }
   # shellcheck disable=SC1090 # A new session needs only the recorded identity and GitHub.
   . "$dir/recovery"
-  local confirmed expected want_rc
+  local confirmed expected want_rc cases new_head=9876543210987654321098765432109876543210
   confirmed="$(jq -cn --arg head "$head" --arg sha "$merge_oid" \
     '{number:70,state:"MERGED",headRefOid:$head,baseRefName:"main",mergeCommit:{oid:$sha},isCrossRepository:false}')"
-  for case_name in merged open closed head number fork base bad-commit missing-commit offline malformed multiple; do
+  cases=(merged open closed head number fork base bad-commit missing-commit offline malformed multiple)
+  if [[ "$mode" == stale ]]; then
+    cases=(stale stale-with-merge stale-missing-merge bad-head missing-head closed number fork base offline malformed multiple)
+    confirmed="$(jq --arg sha "$new_head" '.state = "OPEN" | .mergeCommit = null | .headRefOid = $sha' <<< "$confirmed")"
+  fi
+  for case_name in "${cases[@]}"; do
     remote="$confirmed" expected='' want_rc=3 rc=0
     case "$case_name" in
+      stale) expected="stale $new_head"; want_rc=0 ;;
+      stale-with-merge) remote="$(jq --arg sha "$merge_oid" '.mergeCommit = {oid:$sha}' <<< "$remote")" ;;
+      stale-missing-merge) remote="$(jq 'del(.mergeCommit)' <<< "$remote")" ;;
+      bad-head) remote="$(jq '.headRefOid += "\n"' <<< "$remote")" ;;
+      missing-head) remote="$(jq 'del(.headRefOid)' <<< "$remote")" ;;
       merged) expected="postmerge $merge_oid main"; want_rc=0 ;;
       open) remote="$(jq '.state = "OPEN" | .mergeCommit = null' <<< "$remote")"; expected=retry; want_rc=0 ;;
       closed) remote="$(jq '.state = "CLOSED"' <<< "$remote")" ;;
@@ -3760,6 +3771,30 @@ r17_recovery() (
   [[ "$rc" == 2 ]] || { printf 'invalid recorded head was not rejected\n'; exit 1; }
   [[ "$(cat "$dir/merges")" == called && "$(wc -l < "$journal")" == 1 ]] ||
     { printf 'recovery repeated the merge or rewrote the intent\n'; exit 1; }
+  if [[ "$mode" == stale ]]; then
+    local old_request budget_rc=1 ready_rc=0 readiness=''
+    old_request="$(cat "$dir/request")"
+    [[ "$old_request" == *"--match-head-commit $head --repo fixture/repo" ]] ||
+      { printf 'old consent did not bind the recorded head\n'; exit 1; }
+    head="$new_head" grant_rc=1 rc=0
+    : > "$dir/gates"
+    out="$(merge_checked "$dir/campaign with spaces" "$dir/repo/mission" 70 "$old_request" 2>"$dir/err")" || rc=$?
+    [[ "$rc" == 1 && -z "$out" && "$(cat "$dir/gates")" == budget ]] ||
+      { printf 'new head skipped the budget stop\n'; exit 1; }
+    budget_rc=0 ready_rc=1 readiness='not ready' rc=0
+    : > "$dir/gates"
+    out="$(merge_checked "$dir/campaign with spaces" "$dir/repo/mission" 70 "$old_request" 2>"$dir/err")" || rc=$?
+    [[ "$rc" == 1 && -z "$out" && "$(cat "$dir/err")" == 'not ready' &&
+       "$(cat "$dir/gates")" == $'budget\npr-ready' ]] ||
+      { printf 'new head skipped the readiness stop\n'; exit 1; }
+    ready_rc=0 readiness='' rc=0
+    : > "$dir/gates"
+    out="$(merge_checked "$dir/campaign with spaces" "$dir/repo/mission" 70 "$old_request" 2>"$dir/err")" || rc=$?
+    [[ "$rc" == 1 && "$out" == *"--match-head-commit $head --repo fixture/repo" &&
+       "$(cat "$dir/gates")" == $'budget\npr-ready\nallows' &&
+       "$(cat "$dir/merges")" == called && "$(wc -l < "$journal")" == 1 ]] ||
+      { printf 'new head reused the old consent or skipped gates\n'; exit 1; }
+  fi
 )
 
 if r17_got="$(r17_recovery 2>&1)"; then
@@ -3767,6 +3802,13 @@ if r17_got="$(r17_recovery 2>&1)"; then
 else
   fail 'worker recovers postmerge after a lost merge response' \
     'intent precedes the only merge and recovery requires matching remote evidence' "$r17_got"
+fi
+
+if r23_got="$(r17_recovery stale 2>&1)"; then
+  pass 'worker recovers a stale merge intent before rerunning the gates'
+else
+  fail 'worker recovers a stale merge intent before rerunning the gates' \
+    'same PR open without a merge returns the new head and the old consent cannot merge it' "$r23_got"
 fi
 
 # --- docs: the documentation and the vocabulary -------------------------------------------------

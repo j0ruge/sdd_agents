@@ -698,16 +698,22 @@ under `postmerge` before selecting any other act.
 What the merge leaves for the base (the roadmap, `TODO.md`, `KAIZEN_LOG.md`) goes in a pull request
 of its own, from a branch cut from the updated base, never a push to it. Resume it as follows:
 
-1. Reconcile a mission `intent=pending` without a later confirmed merge for the same
-   lot, repository, PR and head. Pass the recorded repository, PR number and head to
+1. Reconcile a mission `intent=pending` without a later confirmed merge or stale record
+   for the same lot, repository, PR and head. Pass the recorded repository, PR number and head to
    `merge_recovery` as data, never by evaluating a journal line. Only
    `postmerge <merge-sha> <base>` confirms the merge. Persist it before any follow-up as
    a `merge` entry with `pr=<mission-pr> merge_sha=<sha> followup=pending` and
    `repo=<repo> head=<head> base=<base> branch=<branch>`. If there is nothing left for the
    base, record the same merge with `followup=none` and the reason instead. On `retry`, return
-   to budget and revalidate the same mission PR through the merge gates. This does not advance
-   the queue. On any nonzero status, keep the intent pending and stop. Keep the journal and
-   checkout guards.
+   to budget and revalidate the same mission PR through the merge gates.
+   On `stale <new-head>`, append a `merge` entry with
+   `intent=stale repo=<repo> pr=<mission-pr> head=<old-head> new_head=<new-head>`.
+   Use the original lot and identity and follow step 5 of the loop. If the append
+   fails, stop with the intent still pending. This closes only that older intent and confirms
+   no merge or follow-up. Discard the old consent and start again at step 1 of the loop on the same
+   mission and PR, including review evidence, readiness, delegation and any fresh consent.
+   Neither `retry` nor `stale` advances the queue. On any nonzero status, keep the intent pending
+   and stop. Keep the journal and checkout guards.
 
 ```bash
 merge_recovery() {
@@ -718,10 +724,12 @@ merge_recovery() {
        --json number,state,headRefOid,baseRefName,mergeCommit,isCrossRepository)" ||
      ! jq -ers --argjson pr "$pr" --arg head "$head" '
        select(length == 1) | .[0]
-       | select(.number == $pr and .headRefOid == $head and .isCrossRepository == false)
+       | select(.number == $pr and .isCrossRepository == false)
+       | select(.headRefOid | type == "string" and test("^[0-9a-f]{40}\\z"))
        | select(.baseRefName | type == "string" and test("^[^[:space:]]+\\z"))
-       | if .state == "OPEN" and .mergeCommit == null then "retry"
-         elif .state == "MERGED" then
+       | if .state == "OPEN" and has("mergeCommit") and .mergeCommit == null then
+           if .headRefOid == $head then "retry" else "stale \(.headRefOid)" end
+         elif .state == "MERGED" and .headRefOid == $head then
            select(.mergeCommit.oid | type == "string" and test("^[0-9a-f]{40}\\z"))
            | "postmerge \(.mergeCommit.oid) \(.baseRefName)"
          else empty end
