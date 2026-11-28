@@ -1229,3 +1229,138 @@
 - 2026-11-28 08:24 · `R16` · Os trechos de aprovação, revisão e merge do procedimento foram conferidos com docs/pipeline.md. O pedido assistido mantém o comando exato e o mesmo SHA, e uma divergência de identidade não vira pedido de consentimento.
 - 2026-11-28 08:24 · `R16` · Vermelho em cópia isolada da base: mudança de base ou HEAD aprovava, arquivo oculto não impedia a seleção do escopo, concessão do lote local autorizava outro lote ou missão no SHA, e campanha com espaço era recusada. Os mesmos cenários e controles positivos passaram com o conserto.
 - 2026-11-28 08:24 · `R16` · Check R16 → 1 em ccbacbbd. SDD_MUTATION_FIXTURE_ROOT no checkout da missão e tests/run-all.sh → rc 0, 21 etapas, 118 sondas do worker e três casos Codex em skipped. R17 continua pending.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: TODO.md:137 repõe `commands/sdd-worker.md:783` (`conflict`) — só o conflito no `TODO.md` e na catraca fica com o worker. No L4 → sensor de âncoras reprovou (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: TODO.md:137 retira `commands/sdd-worker.md:819` (`conflict`) — só o conflito no `TODO.md` e na catraca fica com o worker. No L4 → sensor de âncoras reprovou (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:649 repõe local pr="$3" consent="${4:-}" ready sha request command_line rc=0 → repor a declaração anterior não muda o estado observado no subshell.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:649 retira local pr="$3" consent="${4:-}" ready sha request command_line instant rc=0 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:676 retira instant="$(date '+%Y-%m-%d %H:%M')" || return 3 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:677 retira printf -- '- %s · %s · merge · intent=pending repo=%s pr=%s head=%s mission=%q\n' \ → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:678 retira "$instant" "$lot" "$repo" "$pr" "$sha" "$mission" >> "$campaign/journal.md" || return 3 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:713 retira merge_recovery() { → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:714 retira [[ "$#" -eq 3 && "$1" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && "$2" =~ ^[1-9][0-9]*$ && → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:715 retira "$3" =~ ^[0-9a-f]{40}$ ]] || return 2 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:716 retira local repo="$1" pr="$2" head="$3" snapshot → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:717 retira if ! snapshot="$(gh pr view "$pr" --repo "$repo" \ → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:718 retira --json number,state,headRefOid,baseRefName,mergeCommit,isCrossRepository)" || → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:719 retira ! jq -ers --argjson pr "$pr" --arg head "$head" ' → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:720 retira select(length == 1) | .[0] → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:721 retira | select(.number == $pr and .headRefOid == $head and .isCrossRepository == false) → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:722 retira | select(.baseRefName | type == "string" and test("^[^[:space:]]+\\z")) → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:723 retira | if .state == "OPEN" and .mergeCommit == null then "retry" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:724 retira elif .state == "MERGED" then → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:725 retira select(.mergeCommit.oid | type == "string" and test("^[0-9a-f]{40}\\z")) → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:726 retira | "postmerge \(.mergeCommit.oid) \(.baseRefName)" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:727 retira else empty end → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:728 retira ' <<< "$snapshot"; then → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:729 retira printf 'postmerge: cannot confirm merge intent for %s#%s on %s\n' "$repo" "$pr" "$head" >&2 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:730 retira return 3 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:731 retira fi → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:732 retira } → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3472 retira # R17: the remote accepts a merge just before the local session loses its response. → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3473 retira r17_recovery() ( → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3474 retira local dir head merge_oid remote rc=0 out case_name mission_record → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3475 retira dir="$(mktemp -d "$BOX/r17.XXXXXX")" || exit 9 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3476 retira head=abcdefabcdefabcdefabcdefabcdefabcdefabcd → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3477 retira merge_oid=1234567890123456789012345678901234567890 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3478 retira command git init -q "$dir/repo" || exit 9 → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3479 retira mkdir -p "$dir/repo/mission" "$dir/campaign with spaces" "$dir/read-only" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3480 retira local journal="$dir/campaign with spaces/journal.md" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3481 retira mkdir "$dir/read-only/journal.md" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3482 retira printf -v mission_record '%q' "$dir/repo/mission" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3483 retira awk '/^merge_recovery\(\) \{$/ { on=1 } on; on && /^\}$/ { exit }' "$COMMAND" > "$dir/recovery" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3484 retira # shellcheck disable=SC1090 # Run the exact blocks in the command. → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3485 retira . "$BOX/merge-procedure" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3486 retira sdd-worker() { → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3487 retira case "$1" in → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3488 retira budget) return 0 ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3489 retira pr-ready) printf 'ready %s\n' "$head" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3490 retira allows) printf 'L17\n'; return "${grant_rc:-0}" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3491 retira *) return 9 ;; → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3492 retira esac → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3493 retira } → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3494 retira gh() { → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3495 retira case "$*" in → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3496 retira 'repo view --json nameWithOwner -q .nameWithOwner') printf '%s\n' fixture/repo ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3497 retira "pr merge 70 --merge --match-head-commit $head --repo fixture/repo") → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3498 retira printf 'called\n' >> "$dir/merges" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3499 retira local entry → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3500 retira IFS= read -r entry < "$journal" || exit 19 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3501 retira grep -Eq '^- [0-9-]{10} [0-9:]{5} · ' <<< "$entry" && → controle adverso 10 deixou de reprovar.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3502 retira [[ "${entry:18}" == " · L17 · merge · intent=pending repo=fixture/repo pr=70 head=$head mission=$mission_record" ]] || → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3503 retira exit 19 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3504 retira printf 'MERGED\n' > "$dir/remote" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3505 retira return 17 ;; → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3506 retira 'pr view 70 --repo fixture/repo --json number,state,headRefOid,baseRefName,mergeCommit,isCrossRepository') → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3507 retira case "$case_name" in → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3508 retira offline) printf '%s\n' "$remote"; return 17 ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3509 retira malformed) printf '{\n' ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3510 retira multiple) printf '%s\n%s\n' "$remote" "$remote" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3511 retira *) printf '%s\n' "$remote" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3512 retira esac ;; → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3513 retira *) return 9 ;; → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3514 retira esac → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3515 retira } → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3516 retira local grant_rc=1 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3517 retira merge_checked "$dir/campaign with spaces" "$dir/repo/mission" 70 > "$dir/request" || rc=$? → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3518 retira [[ "$rc" == 1 && -s "$dir/request" && ! -e "$journal" && ! -e "$dir/merges" ]] || → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3519 retira { printf 'assisted request wrote intent or called merge\n'; exit 1; } → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3520 retira grant_rc=0 rc=0 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3521 retira merge_checked "$dir/read-only" "$dir/repo/mission" 70 2>"$dir/err" || rc=$? → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3522 retira [[ "$rc" == 3 && ! -e "$dir/merges" ]] || { printf 'merge ran without a writable journal\n'; exit 1; } → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3523 retira date() { return 19; } → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3524 retira rc=0 → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3525 retira merge_checked "$dir/campaign with spaces" "$dir/repo/mission" 70 || rc=$? → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3526 retira unset -f date → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3527 retira [[ "$rc" == 3 && ! -e "$journal" && ! -e "$dir/merges" ]] || → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3528 retira { printf 'merge ran without a journal timestamp\n'; exit 1; } → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3529 retira rc=0 → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3530 retira merge_checked "$dir/campaign with spaces" "$dir/repo/mission" 70 || rc=$? → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3531 retira [[ "$rc" == 17 && "$(cat "$dir/remote")" == MERGED ]] || → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3532 retira { printf 'remote merge did not see the prior intent (rc %s)\n' "$rc"; exit 1; } → controle adverso 10 deixou de reprovar.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3533 retira [[ -s "$dir/recovery" ]] || { printf 'no recovery query after a lost response\n'; exit 1; } → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3534 retira # shellcheck disable=SC1090 # A new session needs only the recorded identity and GitHub. → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3535 retira . "$dir/recovery" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3536 retira local confirmed expected want_rc → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3537 retira confirmed="$(jq -cn --arg head "$head" --arg sha "$merge_oid" \ → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3538 retira '{number:70,state:"MERGED",headRefOid:$head,baseRefName:"main",mergeCommit:{oid:$sha},isCrossRepository:false}')" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3539 retira for case_name in merged open closed head number fork base bad-commit missing-commit offline malformed multiple; do → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3540 retira remote="$confirmed" expected='' want_rc=3 rc=0 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3541 retira case "$case_name" in → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3542 retira merged) expected="postmerge $merge_oid main"; want_rc=0 ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3543 retira open) remote="$(jq '.state = "OPEN" | .mergeCommit = null' <<< "$remote")"; expected=retry; want_rc=0 ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3544 retira closed) remote="$(jq '.state = "CLOSED"' <<< "$remote")" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3545 retira head) remote="$(jq --arg sha "$merge_oid" '.headRefOid = $sha' <<< "$remote")" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3546 retira number) remote="$(jq '.number = 71' <<< "$remote")" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3547 retira fork) remote="$(jq '.isCrossRepository = true' <<< "$remote")" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3548 retira base) remote="$(jq '.baseRefName = "main other"' <<< "$remote")" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3549 retira bad-commit) remote="$(jq '.mergeCommit.oid += "\n"' <<< "$remote")" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3550 retira missing-commit) remote="$(jq '.mergeCommit = null' <<< "$remote")" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3551 retira esac → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3552 retira out="$(merge_recovery fixture/repo 70 "$head" 2>"$dir/err")" || rc=$? → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3553 retira [[ "$rc" == "$want_rc" && "$out" == "$expected" ]] || → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3554 retira { printf '%s: rc %s, output %q\n' "$case_name" "$rc" "$out"; exit 1; } → controle adverso 9 deixou de reprovar.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3555 retira if [[ "$want_rc" != 0 ]] && → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3556 retira ! grep -qFx "postmerge: cannot confirm merge intent for fixture/repo#70 on $head" "$dir/err"; then → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3557 retira printf '%s: no diagnostic for the refused intent\n' "$case_name" → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3558 retira exit 1 → controle adverso 9 deixou de reprovar.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3559 retira fi → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3560 retira done → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3561 retira rc=0 → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3562 retira merge_recovery fixture/repo 70 invalid || rc=$? → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3563 retira [[ "$rc" == 2 ]] || { printf 'invalid recorded head was not rejected\n'; exit 1; } → controle adverso 11 deixou de reprovar.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3564 retira [[ "$(cat "$dir/merges")" == called && "$(wc -l < "$journal")" == 1 ]] || → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3565 retira { printf 'recovery repeated the merge or rewrote the intent\n'; exit 1; } → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3566 retira ) → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3567 retira linha vazia → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3568 retira if r17_got="$(r17_recovery 2>&1)"; then → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3569 retira pass 'worker recovers postmerge after a lost merge response' → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3570 retira else → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3571 retira fail 'worker recovers postmerge after a lost merge response' \ → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3572 retira 'intent precedes the only merge and recovery requires matching remote evidence' "$r17_got" → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3573 retira fi → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3574 retira linha vazia → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · A releitura cruzada do procedimento e do pipeline confirmou a precedência do journal sobre next e a revisão própria do acompanhamento, sem inferir merge pelo avanço do lote.
+- 2026-11-28 09:07 · `R17` · Controles executados em cópias descartáveis, grupo próprio por teste, teto de 18 s e 256 MiB. A matriz registrou 104 perdas do marcador verde, 5 perdas de testemunha adversa, 2 reprovações de âncora, 1 reposição equivalente, 18 linhas de preparação ou diagnóstico sem efeito nos controles e 37 linhas revistas como prosa.
+- 2026-11-28 09:07 · `R17` · Vermelho antes da implementação: o GitHub simulado recebeu a tentativa mesmo sem journal gravável. Depois, o journal registra repo, PR, lote e head antes de chamar o merge. A retomada exige confirmação do mesmo PR e head e preserva a fila quando a resposta falta ou diverge. O controle de pós-merge reaproveita o PR de acompanhamento pela branch.
+- 2026-11-28 09:07 · `R17` · A primeira suíte após o conserto reprovou o encadeamento da asserção de diagnóstico no sensor de pipefail. O teste separou a comparação e a verificação do diagnóstico, sem alterar a lógica de merge.
+- 2026-11-28 09:07 · `R17` · Check R17 → 1 em 87dcf28c. Com SDD_MUTATION_FIXTURE_ROOT no checkout da missão, tests/run-all.sh saiu com rc 0, 21 etapas, 119 sondas do worker e 3 casos Codex em skipped. R18 e R19 continuam pending.
