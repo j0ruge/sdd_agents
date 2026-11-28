@@ -22,9 +22,9 @@ phase that has already been paid for:
 - **`DEFAULT_BRANCH` is looked up in the repository.** On `origin` ⇒ ok; only local ⇒ a warning, since
   `gh pr create --base` opens the PR against the *remote* branch; nowhere ⇒ a failure. Without this
   the error surfaces in the PR phase, the last one, with EXEC, QA, REVIEW and DOCS already spent.
-- **`TEST_CMD` is EXECUTED**, not just read. The spelling check that refuses `true`, `:` and
-  `--list` cannot see a suite that dies on a dependency nobody installed — and `gate_EXEC` runs the
-  same command for real, so a red suite makes the EXEC phase unsatisfiable at one session per lap.
+- **`TEST_CMD` is EXECUTED**, not just read. The spelling check rejects comment-only commands,
+  placeholders such as `true` and `:`, and listing flags such as `--list`. It cannot see a suite
+  that dies on a missing dependency. A failing suite also blocks `gate_EXEC` on every lap.
   A value the spelling check already refused is *not* executed.
 
 ## Project identity

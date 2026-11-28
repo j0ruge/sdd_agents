@@ -6781,7 +6781,7 @@ node_scripts_outside_test_cmd() {
 #   - an argument, matched WHOLE (padded on both sides), that asks the runner to enumerate the
 #     tests instead of running them. Unpadded, `*--list*` would also accuse `--listen-port`, and a
 #     rule that fires on correct config is a rule the next author deletes.
-#
+# Leading comment lines are skipped before either rule examines the command.
 # ONE definition, shared by preflight and review-ci. The listing half lives in test_cmd_lists_only, which
 # check 2b of cmd_health calls too. It used to be two `case` patterns, one per command, with the
 # duplication declared "deliberate" — and a spelling neither knew (a TAB, a quoted `"--list"`)
@@ -6791,6 +6791,9 @@ node_scripts_outside_test_cmd() {
 # array (SC2178/SC2128) and the lint step of the suite goes red.
 test_cmd_looks_noop() {
   local tc="${1:-}"
+  while [[ "$tc" =~ ^[[:space:]]*#[^$'\n']* ]]; do
+    tc="${tc#"${BASH_REMATCH[0]}"}"
+  done
   tc="${tc#"${tc%%[![:space:]]*}"}"
   [ -n "$tc" ] || return 0
   case "${tc%%[[:space:];&|()<>]*}" in

@@ -2399,11 +2399,11 @@ naming the first that fails:
 The `review` act supplies this status with `sdd-worker review-ci <mission-dir> <pr>` after pushing
 the finished round. It checks that the open PR head equals the clean local checkout, writes
 `pending` to that sha, and runs the committed `TEST_CMD` in a temporary detached checkout of that
-sha, with ignored inputs copied from the local checkout. Unset, blank, placeholder and listing-only
-commands are rejected by the same rule as preflight. If the suite never completes or the test checkout
-has changes to tracked content, the worker stops and leaves `local/ci` pending. Only after the suite
-completes and the PR and original checkout still match does it publish `success` or `failure`
-according to the suite's exit code. A different sha requires a fresh run. Use the same
+sha, with ignored inputs copied from the local checkout. Preflight and `review-ci` ignore leading
+comment lines when checking for an empty, placeholder or listing-only command. If the suite never
+completes or tracked content changes in the test checkout, the worker leaves `local/ci` pending.
+It publishes `success` or `failure` from the suite's exit code only if the PR and original checkout
+still match. A different sha requires a fresh run. Use the same
 GitHub account to publish and verify the status. If GitHub refuses the write or its result cannot
 be verified, the review act stops with a diagnostic.
 

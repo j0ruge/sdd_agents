@@ -2248,6 +2248,40 @@ else
     'rc 1 and not-ready review: … for each world' "$got"
 fi
 
+got=""
+for mode in single-comment only-comments commented-placeholder commented-suite; do
+  case "$mode" in
+    single-comment) ci_cmd='# suite not configured' ;;
+    only-comments) ci_cmd=$' \t\n  # suite not configured\n\t# bash src/test-ci.sh\n ' ;;
+    commented-placeholder) ci_cmd=$'# temporary\ntrue' ;;
+    commented-suite) ci_cmd=$'# avoid --list\n\t# run the tests\n\nbash src/test-ci.sh' ;;
+  esac
+  printf "TEST_CMD='%s'\n" "$ci_cmd" > "$RR/.sdd/config.sh"
+  gitc commit -qm config -- .sdd/config.sh
+  round "$MD/40-review-r2.md" "$(gitc rev-parse HEAD)"
+  land "ci-comments-$mode"
+  export GHFX="$BOX/ghfx/ci-comments-$mode"
+  events="$HEADNOW pending" want_rc=1 want='not-ready local/ci: ' output=''
+  if [ "$mode" = commented-suite ]; then
+    events+=$'\n'"$HEADNOW"$'\n'"$HEADNOW success"
+    want_rc=0 want="ready $HEADNOW" output="local/ci $HEADNOW success (TEST_CMD rc 0)"
+  fi
+  PATH="$BOX/stub-ready:$PATH" worker review-ci "$MD" "$PRN"
+  actual_events="$(cat "$GHFX/events" 2>/dev/null || true)"
+  if [ "$W_RC" != "$want_rc" ] || [ "$actual_events" != "$events" ] || [ "$W_OUT" != "$output" ] ||
+    { [ "$want_rc" = 1 ] && [[ "$W_ERR" != *'TEST_CMD is not a suite command'* ]]; }; then
+    got="${got:+$got; }$mode: rc $W_RC, stdout '$W_OUT', events '$actual_events', stderr '$W_ERR'"
+  fi
+  ready_is "after $mode" "$want_rc" "$want" "ci-comments-$mode"
+  ready_reset
+done
+if [ -z "$got" ]; then
+  pass 'local ci rejects commands containing only comments'
+else
+  fail 'local ci rejects commands containing only comments' \
+    'comment-only and placeholder commands stay pending, a real suite runs on the head and allows readiness' "$got"
+fi
+
 # --- R25: the codex item ------------------------------------------------------------------------
 # Each world edits the second page of the good one; the witness is that the page changed. With no
 # receipt at all, both pages carry only a person's comment. The spoof is a receipt for the head that
