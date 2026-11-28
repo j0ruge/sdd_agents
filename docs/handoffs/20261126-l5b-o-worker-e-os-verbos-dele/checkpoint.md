@@ -1,6 +1,6 @@
 ---
 missao: 20261126-l5b-o-worker-e-os-verbos-dele
-atualizado: 2026-11-28 14:55
+atualizado: 2026-11-28 15:51
 ---
 
 # Checkpoint — O worker e os verbos dele
@@ -42,6 +42,10 @@ atualizado: 2026-11-28 14:55
 | R17 | Recuperar o pós-merge depois de uma interrupção | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker recovers postmerge after a lost merge response$' <<< "$o"` → `1` | done | 87dcf28c |
 | R18 | Contar títulos do pedido no contêiner e manter a jornada CLI | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    ahead planning counts container relative owner headings$' <<< "$o"` → `1` | done | 97dab4ba |
 | R19 | Conferir a invocação do pager e tornar as provas legíveis | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker pager checks the invocation that sends the event$' <<< "$o"` → `1` | done | c7061447 |
+| R20 | Não publicar sucesso se o comando de teste contiver apenas comentários | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    merge requires local ci on the tested head$' <<< "$o")" = 1 ] && grep -c '^  ok    local ci rejects commands containing only comments$' <<< "$o"` → `1` | pending | — |
+| R21 | Executar a suíte do kit no snapshot com a testemunha do ledger fora dos temporários | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    local ci requires real tests on stable head content$' <<< "$o")" = 1 ] && grep -c '^  ok    local ci runs the kit suite in a supported snapshot$' <<< "$o"` → `1` | pending | — |
+| R22 | Preservar escolhas reais do grill na presença de cercas Markdown | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    worker uses fresh thread evidence and actual grill decisions$' <<< "$o")" = 1 ] && grep -c '^  ok    worker preserves real grill decisions across markdown fences$' <<< "$o"` → `1` | pending | — |
+| R23 | Recuperar uma intenção de merge obsoleta sem saltar os gates do novo head | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    worker recovers postmerge after a lost merge response$' <<< "$o")" = 1 ] && grep -c '^  ok    worker recovers a stale merge intent before rerunning the gates$' <<< "$o"` → `1` | pending | — |
 
 ## Incrementos de fix (QA e REVIEW)
 

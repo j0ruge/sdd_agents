@@ -1477,3 +1477,7 @@
 - 2026-11-28 11:07 · `R16` · A linha reaberta passa ao fim da tabela para preservar os fechamentos anteriores de R17–R19 e respeitar o sensor, que não admite `done` abaixo de `blocked`. O SHA original do R16 continua na célula Commit.
 - 2026-11-28 14:55 · `R16` · A sonda do worker voltou a reproduzir o bloqueio sem identidade Git global, de sistema ou herdada. A fixture passou a declarar nome e e-mail no próprio commit. Em `055a0dad`, o mesmo comando passou com 121 sondas. R16 volta a `done`, com a implementação em `ccbacbbd` e o reteste da fixture em `055a0dad`. A próxima rodada ainda depende do gate integral.
 - intervention: sdd run --phase REVIEW (the starting phase was forced from the CLI) — REVIEW — 2026-11-28 15:29 · written by the runner
+- 2026-11-28 15:51 · `R20` · REVIEW r11, achado #1 — Não publicar sucesso se o comando de teste contiver apenas comentários.
+- 2026-11-28 15:51 · `R21` · REVIEW r11, achado #2 — Executar a suíte do kit no snapshot com a testemunha do ledger fora dos temporários.
+- 2026-11-28 15:51 · `R22` · REVIEW r11, achado #3 — Preservar escolhas reais do grill na presença de cercas Markdown.
+- 2026-11-28 15:51 · `R23` · REVIEW r11, achado #4 — Recuperar uma intenção de merge obsoleta sem saltar os gates do novo head.
