@@ -1364,3 +1364,50 @@
 - 2026-11-28 09:07 · `R17` · Vermelho antes da implementação: o GitHub simulado recebeu a tentativa mesmo sem journal gravável. Depois, o journal registra repo, PR, lote e head antes de chamar o merge. A retomada exige confirmação do mesmo PR e head e preserva a fila quando a resposta falta ou diverge. O controle de pós-merge reaproveita o PR de acompanhamento pela branch.
 - 2026-11-28 09:07 · `R17` · A primeira suíte após o conserto reprovou o encadeamento da asserção de diagnóstico no sensor de pipefail. O teste separou a comparação e a verificação do diagnóstico, sem alterar a lógica de merge.
 - 2026-11-28 09:07 · `R17` · Check R17 → 1 em 87dcf28c. Com SDD_MUTATION_FIXTURE_ROOT no checkout da missão, tests/run-all.sh saiu com rc 0, 21 etapas, 119 sondas do worker e 3 casos Codex em skipped. R18 e R19 continuam pending.
+- 2026-11-28 09:42 · `R18` · Na cópia sem implementação, o título único no item não iniciou o planner, a duplicata raiz/item iniciou e a CLI sem raiz falhou com IndexError. Após a correção, o título único inicia uma vez antes da espera e a duplicata não inicia. A raiz padrão funciona fora do checkout e a chamada explícita segue verde.
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:110 retira block_line = line[offset:] → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:111 retira if not fence and (html_end or (html_end := raw_html_end(block_line, in_paragraph))): → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:110 recoloca html_line = line[offset:] → equivalente nos controles executados ou linha apenas estrutural.
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:111 recoloca if not fence and (html_end or (html_end := raw_html_end(html_line, in_paragraph))): → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:117 retira r" {0,3}(?:(`{3,}|~{3,})(.*)|#{1,6}[ \t]+(.+))", line if fence else block_line, → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:117 recoloca r" {0,3}(?:((?:[-+*]|[0-9]{1,9}[.)]) {1,4})?(`{3,}|~{3,})(.*)|#{1,6}[ \t]+(.+))", line, → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:119 retira if not fence and (not block_line.startswith("    ") or not line.strip()): → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:119 recoloca if not fence and (not html_line.startswith("    ") or not line.strip()): → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:122 retira marker, suffix, title = match.groups() → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:122 recoloca list_prefix, marker, suffix, title = match.groups() → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:128 retira fence, fence_indent = marker, offset → atx-nested-fence (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:129 retira elif marker.startswith(fence) and not suffix.strip(): → atx-nested-fence (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:128 recoloca if list_prefix and list_prefix[0].isdigit() and in_paragraph and int(list_prefix.rstrip()[:-1]) != 1: → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:129 recoloca continue → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:130 recoloca fence, fence_indent = marker, match.end(1) if list_prefix else 0 → atx-nested-fence (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:131 recoloca elif not list_prefix and marker.startswith(fence) and not suffix.strip(): → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:15 retira root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:15 recoloca root = Path(sys.argv[1]) → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:294 retira "atx-list-unique": ("- " + instruction, True), → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:295 retira "atx-list-duplicate": (instruction + "\n- " + instruction, False), → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:296 retira "atx-nested-unique": ("- 2. " + instruction, True), → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:297 retira "atx-nested-continuation": ("1. Outer\n   - Inner\n     " + instruction, True), → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:298 retira "atx-indented-code": ("- Item\n\n      " + instruction + "\n" + instruction, True), → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:299 retira "atx-nested-fence": ("- - ```text\n    # Owner request\n    ```\n" + instruction, True), → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:300 retira "atx-ordered-paragraph": ("Intro\n2. " + instruction, False), → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7011 retira # --- R18: ATX uniqueness includes list items and the wrapper works outside the kit ------------- → equivalente nos controles executados ou linha apenas estrutural.
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7012 retira atx_failures= → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7013 retira for markup_case in atx-{list-unique,list-duplicate,nested-unique,nested-continuation,indented-code,nested-fence,ordered-paragraph}; do → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7014 retira if ! result="$(python3 "$ROOT/tests/check-worker-ahead.py" "$ROOT" --preceding-markup "$markup_case" 2>&1)"; then → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7015 retira atx_failures="${atx_failures:+$atx_failures$'\n'}$markup_case: $result" → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7016 retira fi → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7017 retira done → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7018 retira if ! result="$( (CDPATH='' cd "$BOX" && python3 "$ROOT/tests/check-worker-ahead.py") 2>&1)" || → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7019 retira [ "$result" != 'ahead journey verified' ]; then → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7020 retira atx_failures="${atx_failures:+$atx_failures$'\n'}default root: $result" → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7021 retira fi → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7022 retira if [ -z "$atx_failures" ]; then → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7023 retira pass 'ahead planning counts container relative owner headings' → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7024 retira else → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7025 retira fail 'ahead planning counts container relative owner headings' \ → testemunha adversa atx-list-unique deixou de ser registrada.
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7026 retira 'unique visible ATX heading starts once before wait, and the CLI works with or without a root argument' "$atx_failures" → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7027 retira fi → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7028 retira linha vazia → equivalente nos controles executados ou linha apenas estrutural.
+- 2026-11-28 09:42 · `R18` · Sabotagem em cópias descartáveis, com grupo por chamada, teto de 12 s por caso ou 58 s para a sonda agregada e 256 MiB de memória virtual por processo. Houve 39 sondas vermelhas, uma perda de testemunha adversa, uma reposição equivalente por ser atribuição sem leitura e duas linhas estruturais sem efeito. O manual e a descrição do pipeline concordam sobre unicidade e recuo do item, sem mudar os controles R5–R12.
+- 2026-11-28 09:42 · `R18` · A primeira suíte após a correção detectou uma âncora do TODO deslocada por uma linha de prosa do manual. A reorganização do parágrafo preservou a numeração das seções seguintes e as 82 âncoras voltaram a passar.
+- 2026-11-28 09:42 · `R18` · Check R18 → 1 em 97dab4ba. Com SDD_MUTATION_FIXTURE_ROOT no checkout da missão, tests/run-all.sh saiu com rc 0, 21 etapas, 120 sondas do worker e 3 casos Codex em skipped. Resolução vinculada ao item ATX existente. R19 segue pending.
