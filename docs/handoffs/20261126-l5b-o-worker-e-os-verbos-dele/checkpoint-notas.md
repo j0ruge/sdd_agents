@@ -442,3 +442,4 @@
 - intervention: sdd run --phase REVIEW (the starting phase was forced from the CLI) — REVIEW — 2026-11-28 02:49 · written by the runner
 - 2026-11-28 03:06 · `R12` · REVIEW r9: cinco asserções vermelhas no blob anterior e sete casos verdes no head, com o veredito do runner preservado. Check R12 → 1. Suíte verde em 21 etapas, 114 sondas do worker e 3 casos skipped do Codex. Nota A em todos os critérios, sem novo incremento.
 - 2026-11-28 03:43 · `DOCS` · Glossário, pipeline e Kaizen em `a87547b3`. Suíte rc 0 em 21 etapas, 114 sondas do worker e 3 casos Codex em skipped. As 104 âncoras e os 18 marcadores locais foram conferidos. Checklist em `45-docs.md`.
+- 2026-11-28 04:56 · REVIEW r10 · O PR #529 está aberto com head f02f2be1 e integração da main. Preflight verde. A revisão completa confirmou falhas em local/ci, revalidação do preflight e título ATX. Os apontamentos do PR foram encaminhados em R13–R19, com reteste isolado e disposição ainda pendente.
