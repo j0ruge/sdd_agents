@@ -1481,3 +1481,7 @@
 - 2026-11-28 15:51 · `R21` · REVIEW r11, achado #2 — Executar a suíte do kit no snapshot com a testemunha do ledger fora dos temporários.
 - 2026-11-28 15:51 · `R22` · REVIEW r11, achado #3 — Preservar escolhas reais do grill na presença de cercas Markdown.
 - 2026-11-28 15:51 · `R23` · REVIEW r11, achado #4 — Recuperar uma intenção de merge obsoleta sem saltar os gates do novo head.
+- 2026-11-28 16:28 · `R20` · R20 sabotage: reconhecer comentários só na primeira coluna → `local ci rejects commands containing only comments` falhou (rc 1).
+- 2026-11-28 16:28 · `R20` · R20 sabotage: retirar só o prefixo até o `#`, deixando o texto do comentário → `local ci rejects commands containing only comments` falhou (rc 1).
+- 2026-11-28 16:28 · `R20` · R20 sabotage: retirar o fechamento do laço → `local ci rejects commands containing only comments` falhou (rc 1), com a suíte válida retida. Controle restaurado verde. As três execuções usaram grupo próprio, prazo de 60 s com 5 s até SIGKILL e 1 GiB de memória virtual por processo.
+- 2026-11-28 16:28 · `R20` · TDD: antes da correção, comentários publicavam `success` sem executar a suíte e `pr-ready` liberava o SHA. Check R20 → 1 em `74631feb`. `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` saiu com rc 0, 21 etapas, 122 sondas do worker e 3 casos Codex em `skipped`.
