@@ -6353,7 +6353,16 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
     export BUDGET_MISSION_USD=99 SDD_DELEGATED_MISSION_CAP_USD=99
     export LAUNCH_TRACE="$launch_box/trace" PREFLIGHT_RC="$preflight_rc" PREFLIGHT_MARK="$marker" PREFLIGHT_DRIFT="$drift"
     export engine kit_mission expected_config_hash
-    export worktree="$launch_worktree" cap="$launch_cap" mission=launch-mission log="$launch_box/run.log"
+    worktree="$launch_worktree" cap="$launch_cap" mission=launch-mission log="$launch_box/run.log"
+    campaign_dir="$launch_campaign" lot=L1 mission_dir="$worktree/docs/handoffs/$mission"
+    sdd-worker() {
+      case "$1" in
+        budget) printf '%s\n' 'campaign US$ 0.00 of 100.00 — 1 mission(s); mission cap US$ 40' ;;
+        next) printf '%s\n' "run $lot $mission — approved" ;;
+        allows) [ "$5" = "$mission_dir" ] && printf '%s\n' 'allowed run at pr' ;;
+        *) return 92 ;;
+      esac
+    }
     eval "$launch_block" > "$launch_box/pid" || exit $?
     pid="$(cat "$launch_box/pid")"
     [[ "$pid" =~ ^[1-9][0-9]*$ ]] && [ "$pid" = "$!" ] && wait "$pid" || exit 92
@@ -6376,6 +6385,14 @@ if [ -z "$got" ]; then
 else
   fail 'run launch requires successful worktree preflight' \
     'preflight in the mission worktree and engine, with one PID and the signed cap only on success' "$got"
+fi
+
+# --- R13: recheck admission after the public preflight and runner gates ----------------------
+if got="$(python3 "$ROOT/tests/check-worker-admission.py" "$ROOT" 2>&1)"; then
+  pass 'runner admission revalidates delegation and cap after gates'
+else
+  fail 'runner admission revalidates delegation and cap after gates' \
+    'revalidate the selected run before its PID and the Claude cap before each session' "$got"
 fi
 
 # --- I14: run the dispatch and wait from the public command -------------------------------------

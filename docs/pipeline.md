@@ -2273,12 +2273,16 @@ stops `budget` before any `.sdd/config.sh` is read, naming the delegation: `no m
 
 The worker runs preflight in the mission's worktree with the engine planned for launch. Only
 launch receives the signed cap. A failed preflight starts no runner. For the kit under Codex,
-preflight must also report `TEST_CMD ran green`.
+preflight must also report `TEST_CMD ran green`. Before starting the PID, the worker rereads
+the campaign budget, the selected run and the permission. Assisted consent remains valid only
+for the same request, launch and cap.
 
-Delegated Claude runs also retain the signed limit from launch when checking each reloaded cap.
-Codex does not reload a changed file in the existing runner. The worker only considers a new
-invocation for a verified cap-only reduction, after rechecking permission, both budgets and
-preflight. See the [worker's run procedure](../commands/sdd-worker.md#run).
+Delegated Claude `sdd run` and `sdd retry` reread the cap after the gates and before opening a
+session. The effective cap must be positive, fit the signed limit and leave room for the known
+mission spend. A config that cannot be loaded stops the launch. Codex does not reload a
+changed file in the existing runner. The worker only considers a new invocation for a verified
+cap-only reduction, after rechecking permission, both budgets and preflight.
+See the [worker's run procedure](../commands/sdd-worker.md#run).
 
 For delegated Codex lookahead, the worker treats `ahead plan <lot>` as a suggestion unless a
 resume handoff references the owner's written request for this campaign. The run procedure

@@ -10665,7 +10665,8 @@ config_env_snapshot() {
 # own REVIEW. ⚠️ DECLARED LIMITS: what cmd_run derived from the config BEFORE its loop keeps the
 # launch value (the mission branch off DEFAULT_BRANCH, MISSION_DIR off HANDOFF_DIR); an edit made
 # DURING a session reaches the gate of the NEXT lap, not the gate right after that session nor its
-# inline retry; `sdd retry` reloads only if its branch switch changed the config on disk.
+# inline retry, except for the delegated Claude cap; other settings in `sdd retry` reload only
+# if its branch switch changed the config on disk.
 # A key the file declared `readonly` cannot be put back, so it stops the run here with a sentence
 # that names it (found by the final review of 20261004-lote-4-a-catraca-zera: lap 1 died on bash's
 # own `unset: …: readonly variable`). The probe is a subshell, so the real unset below never fails.
@@ -10755,6 +10756,21 @@ delegated_claude_cap_check() {
           "$BUDGET_MISSION_USD" "$signed"; then
     die "$CONFIG_FILE sets BUDGET_MISSION_USD=$BUDGET_MISSION_USD outside the signed mission cap of $signed"
   fi
+}
+
+# Recheck only the cap after gates. Other settings still wait for the next lap.
+delegated_claude_reload_cap() {
+  [ "$PHASE_ENGINE" = claude ] && [ -n "$1" ] && [ "$DRY_RUN" != 1 ] || return 0
+  # This capture must stay unguarded so errexit also applies inside the sourced file.
+  BUDGET_MISSION_USD="$(
+    set -Ee
+    trap 'die "$CONFIG_FILE could not be loaded"' ERR
+    config_reload >&2
+    [ "$PHASE_ENGINE" = claude ] || die "PHASE_ENGINE changed during admission — start a new invocation"
+    printf '%s' "$BUDGET_MISSION_USD"
+  )"
+  [ -n "$BUDGET_MISSION_USD" ] || die "$CONFIG_FILE could not be loaded"
+  delegated_claude_cap_check "$1"
 }
 
 cmd_run() {
@@ -11012,6 +11028,7 @@ cmd_run() {
     fi
 
     # L2: the mission ceiling comes before the phase ceiling — money already spent, before a session.
+    delegated_claude_reload_cap "$delegated_cap"
     if mission_budget_blown "$phase"; then return 3; fi
     budget="$(phase_budget "$phase")"
     # `attempts` is the LAP number and it stays exactly that: it is what the ledger's `attempt`
@@ -11309,13 +11326,7 @@ cmd_run() {
     # failure without this line is a FALSE hat-crossed stop, loud and not silent.
     hat_guard_arm
     if [ "$launch_engine" = claude ] && [ -n "$delegated_cap" ]; then
-      # Apply only the cap on an inline retry. Other config still waits for the next lap.
-      BUDGET_MISSION_USD="$(
-        config_reload >&2
-        [ "$PHASE_ENGINE" = claude ] || die "PHASE_ENGINE changed during a retry — start a new invocation"
-        delegated_claude_cap_check "$delegated_cap"
-        printf '%s' "$BUDGET_MISSION_USD"
-      )" || return $?
+      delegated_claude_reload_cap "$delegated_cap"
       if mission_budget_blown "$phase"; then return 3; fi
     fi
     codex_admit_session "$phase" || return $?
@@ -11577,6 +11588,7 @@ cmd_retry() {
   no_work_check "$phase" ""
   if no_work_escalation "$phase"; then return 3; fi
   # L2: the second door of the mission ceiling — a retry is a session too.
+  delegated_claude_reload_cap "$delegated_cap"
   if mission_budget_blown "$phase"; then return 3; fi
   # L4 (2026-09-03 audit): a retry IS the human's hand — the template's own first example of one.
   # BELOW the ceiling since decision 11a (#227's neighbour): written above it, a retry the ceiling

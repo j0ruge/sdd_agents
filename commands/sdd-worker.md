@@ -288,13 +288,18 @@ and an empty one in the mission's worktree answers `ask … — no pager`, namin
 
 Use this launch block as one Bash invocation. Set `worktree` to the mission checkout, `engine`
 to the campaign harness (`claude` or `codex`), `cap` to the successful budget verdict's mission
-cap, `mission` to the slug, and `log` to the absolute path of the new run log. Set `kit_mission`
-to `false` only for a target other than the kit. Leave `expected_config_hash` unset for the first
-launch. The preflight runs in the same checkout and with the same engine as the runner.
-Only the launch receives the cap so the preflight suite does not inherit a delegated limit.
+cap, `mission` to the slug, and `log` to the absolute path of the new run log. Use the selected
+`lot`, the absolute `mission_dir` and the canonical `campaign_dir`. Leave `approved_run_ask`
+unset unless the owner explicitly approved this exact launch in assisted mode. In that case set
+it to the original `allows` ask line for this launch only. Set `kit_mission` to `false` only for
+a target other than the kit. Leave `expected_config_hash` unset for the first launch.
+The preflight runs in the same checkout and with the same engine as the runner. Only the launch
+receives the cap so the preflight suite does not inherit a delegated limit.
 A failed preflight stops before `sdd run`. For the kit under Codex, an exit code of zero must
-come with `TEST_CMD ran green`. On refusal, record the preflight diagnostic from stderr in the
-journal and report the stop to the owner.
+come with `TEST_CMD ran green`. After preflight, read `budget`, `next` and `allows` again.
+Use the new signed cap and require the same run, lot and mission. Assisted consent still applies
+only to the same ask line and cap, with the same worktree, engine and command. On refusal,
+record the diagnostic from stderr in the journal and report the stop to the owner.
 
 ```bash
 CDPATH='' cd -- "$worktree" || exit 1
@@ -308,6 +313,21 @@ if [ "$engine" = codex ] && [ "${kit_mission:-true}" != false ] &&
   printf '%s\n' 'sdd preflight did not report TEST_CMD ran green for the kit' >&2
   exit 1
 fi
+budget_verdict="$(sdd-worker budget "$campaign_dir" 2>&1)" || { rc=$?; printf '%s\n' "$budget_verdict" >&2; exit "$rc"; }
+budget_line="${budget_verdict%%$'\n'*}"
+cap_pattern='^campaign (known )?US\$ .+; mission cap US\$ ([0-9]+([.][0-9]+)?)$'
+[[ "$budget_line" =~ $cap_pattern ]] || { printf 'Unreadable mission cap: %s\n' "$budget_verdict" >&2; exit 1; }
+fresh_cap="${BASH_REMATCH[2]}"
+next_verdict="$(sdd-worker next "$campaign_dir" 2>&1)" || { rc=$?; printf '%s\n' "$next_verdict" >&2; exit "$rc"; }
+[[ "${next_verdict%%$'\n'*}" == "run $lot $mission — "* ]] || { printf 'Run selection changed: %s\n' "$next_verdict" >&2; exit 1; }
+allows_rc=0
+allows_verdict="$(sdd-worker allows "$campaign_dir" run --mission "$mission_dir" 2>&1)" || allows_rc=$?
+if [ "$allows_rc" != 0 ]; then
+  [[ "$allows_rc" = 1 && "$allows_verdict" == 'ask run needs '* &&
+     "$allows_verdict" == "${approved_run_ask:-}" && "$fresh_cap" == "$cap" ]] ||
+    { printf '%s\n' "$allows_verdict" >&2; exit "$allows_rc"; }
+fi
+cap="$fresh_cap"
 if [ -n "${expected_config_hash:-}" ] &&
    [ "$(git hash-object --no-filters -- .sdd/config.sh)" != "$expected_config_hash" ]; then
   printf '%s\n' 'mission config changed or could not be read after preflight' >&2
@@ -431,9 +451,10 @@ If any check fails, there is another edit, the cause is uncertain, or the new ru
 stops again before the mission advances, stop and report the diagnostic. A generic config-change
 error is not permission to relaunch.
 
-For a delegated Claude run, pass both cap variables shown above. The runner checks the reloaded
-cap before each phase and inline retry. Zero and values above the signed cap stop the run. A
-valid reduction applies at the next dispatch, with the spend checked against the lower ceiling.
+For a delegated Claude run, pass both cap variables shown above. After the gates, `sdd run`
+and `sdd retry` reload the cap before opening a session, including an inline retry. An
+unreadable config, zero or a value above the signed cap stops the launch. A valid reduction
+applies at dispatch, with the spend checked against the lower ceiling.
 
 ### `pr`
 
