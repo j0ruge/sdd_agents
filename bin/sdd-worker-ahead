@@ -107,28 +107,26 @@ def local_anchors(content):
                 offset, previous_marker = item.end(), item[1]
                 list_indents.append(offset)
                 in_paragraph = False
-            html_line = line[offset:]
-        if not fence and (html_end or (html_end := raw_html_end(html_line, in_paragraph))):
+            block_line = line[offset:]
+        if not fence and (html_end or (html_end := raw_html_end(block_line, in_paragraph))):
             if re.search(html_end, line):
                 html_end = None
             in_paragraph = False
             continue
         if not (match := re.fullmatch(
-            r" {0,3}(?:((?:[-+*]|[0-9]{1,9}[.)]) {1,4})?(`{3,}|~{3,})(.*)|#{1,6}[ \t]+(.+))", line,
+            r" {0,3}(?:(`{3,}|~{3,})(.*)|#{1,6}[ \t]+(.+))", line if fence else block_line,
         )):
-            if not fence and (not html_line.startswith("    ") or not line.strip()):
+            if not fence and (not block_line.startswith("    ") or not line.strip()):
                 in_paragraph = bool(line.strip()) and not thematic.fullmatch(line, offset)
             continue
-        list_prefix, marker, suffix, title = match.groups()
+        marker, suffix, title = match.groups()
         if marker:
             if not fence:
                 if marker[0] == "`" and "`" in suffix:
                     in_paragraph = True
                     continue
-                if list_prefix and list_prefix[0].isdigit() and in_paragraph and int(list_prefix.rstrip()[:-1]) != 1:
-                    continue
-                fence, fence_indent = marker, match.end(1) if list_prefix else 0
-            elif not list_prefix and marker.startswith(fence) and not suffix.strip():
+                fence, fence_indent = marker, offset
+            elif marker.startswith(fence) and not suffix.strip():
                 fence = ""
         elif not fence:
             heading = re.sub(r"[ \t]+#+[ \t]*$", "", title).strip().lower()

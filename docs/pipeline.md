@@ -2288,8 +2288,9 @@ See the [worker's run procedure](../commands/sdd-worker.md#run).
 For delegated Codex lookahead, the worker treats `ahead plan <lot>` as a suggestion unless a
 resume handoff references the owner's written request for this campaign. The run procedure
 checks the live checkout owner against the launch PID and rereads the queue, budget and
-authority before starting the relay. A local fragment must still resolve to a unique heading
-outside fenced code and raw HTML blocks, including comments. A fence lookalike inside raw HTML
+authority before starting the relay. A local fragment must still resolve to a unique ATX heading
+outside code and raw HTML blocks, including comments. Headings are counted relative to their
+list item, including those on the marker line. A fence lookalike inside raw HTML
 does not hide headings after the block. Raw HTML stops at its item's end, even when it starts
 on its parent's line. A custom tag can continue the outer item's paragraph, but a thematic break
 ends it. During list scanning, only the start of each run of equal markers is tested for a thematic

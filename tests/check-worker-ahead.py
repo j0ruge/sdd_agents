@@ -12,7 +12,7 @@ import tempfile
 import time
 from types import SimpleNamespace
 
-root = Path(sys.argv[1])
+root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
 command = (root / "commands/sdd-worker.md").read_text()
 blocks = {}
 for name in ("run", "review", "plan", "approve"):
@@ -291,6 +291,13 @@ else:
                     "thematic-after-html-hyphens": (thematic.replace("***", "- - -") + instruction, False),
                     "thematic-after-html-in-item": ("10. ***\n<sample-box>\n" + instruction, False),
                     "thematic-after-html-underscores": (thematic.replace("***", "_ _ _") + instruction, False),
+                    "atx-list-unique": ("- " + instruction, True),
+                    "atx-list-duplicate": (instruction + "\n- " + instruction, False),
+                    "atx-nested-unique": ("- 2. " + instruction, True),
+                    "atx-nested-continuation": ("1. Outer\n   - Inner\n     " + instruction, True),
+                    "atx-indented-code": ("- Item\n\n      " + instruction + "\n" + instruction, True),
+                    "atx-nested-fence": ("- - ```text\n    # Owner request\n    ```\n" + instruction, True),
+                    "atx-ordered-paragraph": ("Intro\n2. " + instruction, False),
                 }[markup_case]
                 source.write_text(content)
                 result = subprocess.run(["bash", "-c", blocks["run"]], env=env, cwd=primary,

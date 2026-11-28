@@ -7008,6 +7008,24 @@ else
     'one turn before wait only for a unique visible heading, with the same runner verdict' "$thematic_failures"
 fi
 
+# --- R18: ATX uniqueness includes list items and the wrapper works outside the kit -------------
+atx_failures=
+for markup_case in atx-{list-unique,list-duplicate,nested-unique,nested-continuation,indented-code,nested-fence,ordered-paragraph}; do
+  if ! result="$(python3 "$ROOT/tests/check-worker-ahead.py" "$ROOT" --preceding-markup "$markup_case" 2>&1)"; then
+    atx_failures="${atx_failures:+$atx_failures$'\n'}$markup_case: $result"
+  fi
+done
+if ! result="$( (CDPATH='' cd "$BOX" && python3 "$ROOT/tests/check-worker-ahead.py") 2>&1)" ||
+   [ "$result" != 'ahead journey verified' ]; then
+  atx_failures="${atx_failures:+$atx_failures$'\n'}default root: $result"
+fi
+if [ -z "$atx_failures" ]; then
+  pass 'ahead planning counts container relative owner headings'
+else
+  fail 'ahead planning counts container relative owner headings' \
+    'unique visible ATX heading starts once before wait, and the CLI works with or without a root argument' "$atx_failures"
+fi
+
 # --- F1: both resumes must reach the same relay if a peer reserves it during authorization -------
 if got="$(python3 "$ROOT/tests/check-worker-lookahead-race.py" "$ROOT" 2>&1)"; then
   pass 'concurrent resume reuses the validated reservation'
