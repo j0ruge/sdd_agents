@@ -9,8 +9,8 @@ adr: none
 ddd: aplicado
 qa:
 kaizen_log:
-campaign:
-lot:
+campaign: 20261117-zerar-as-issues
+lot: L5d
 ---
 
 # Missão — Operar uma campanha SDD full sem manter um terminal aberto
@@ -43,7 +43,7 @@ Esta missão é independente. Ficam fora a alteração ou reassinatura da campan
 | e | Versão confirmada ou Jira desativado | ✅ | `JIRA_ENABLED=false` em `.sdd/config.sh`. |
 | f | ADR decidida | ✅ | `adr: none`. A ADR 0022 já atribui a campanha à sessão e as decisões de autoridade aos verbos. O lançamento sem TTY preserva essa divisão. |
 
-**Aprovação pendente.** O mantenedor só aprova após comprovar a integração da L5b, conferir a cobertura da L5c, atualizar este rascunho contra a base efetiva e obter o vermelho dos dois Checks pelo verificador do kit. A decisão de aceitar o rascunho agora não autoriza EXEC. Na aprovação, registrar a campanha e o lote cobertos pela delegação `full` que será usada na execução.
+**Aprovação pendente.** O mantenedor só aprova após comprovar a integração da L5b, conferir a cobertura da L5c, atualizar este rascunho contra a base efetiva e obter o vermelho dos dois Checks pelo verificador do kit. A decisão de aceitar o rascunho agora não autoriza EXEC. Na aprovação, revalidar a delegação `full` assinada do lote L5d.
 
 ## Checklist kaizen (`kaizen-software`)
 
