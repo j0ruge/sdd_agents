@@ -1,6 +1,6 @@
 ---
 missao: 20261126-l5b-o-worker-e-os-verbos-dele
-atualizado: 2026-11-28 07:48
+atualizado: 2026-11-28 08:24
 ---
 
 # Checkpoint — O worker e os verbos dele
@@ -38,7 +38,7 @@ atualizado: 2026-11-28 07:48
 | R13 | Revalidar autorizações e teto no ponto de lançar sessões | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    runner admission revalidates delegation and cap after gates$' <<< "$o"` → `1` | done | 58440eff |
 | R14 | Publicar local/ci só com suíte real sobre o conteúdo do SHA | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    local ci requires real tests on stable head content$' <<< "$o"` → `1` | done | cc349c5e |
 | R15 | Revalidar a thread e ler as decisões reais do grill | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker uses fresh thread evidence and actual grill decisions$' <<< "$o"` → `1` | done | 484f9496 |
-| R16 | Vincular a concessão ao SHA e à identidade da missão | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker decisions bind grants and current git identities$' <<< "$o"` → `1` | pending | — |
+| R16 | Vincular a concessão ao SHA e à identidade da missão | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker decisions bind grants and current git identities$' <<< "$o"` → `1` | done | ccbacbbd |
 | R17 | Recuperar o pós-merge depois de uma interrupção | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker recovers postmerge after a lost merge response$' <<< "$o"` → `1` | pending | — |
 | R18 | Contar títulos do pedido no contêiner e manter a jornada CLI | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    ahead planning counts container relative owner headings$' <<< "$o"` → `1` | pending | — |
 | R19 | Conferir a invocação do pager e tornar as provas legíveis | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker pager checks the invocation that sends the event$' <<< "$o"` → `1` | pending | — |
