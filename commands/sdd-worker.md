@@ -479,9 +479,9 @@ requiring `allows … merge` and `pr-ready`.
 After the PR opens, read its existing body. Prepare the body file with the product summary,
 evidence and bot participation, leaving out any older grill section. The same renderer provides
 all grill answers and their decisions, including ◆ choices and their code blocks, from the committed
-mission. It skips fenced examples outside the choices and refuses two actual decision sections. Publish
-with this block as `publish_grill "$mission_dir" "$pr" "$body_file"`. It puts the decisions first,
-where they cannot be part of an earlier quote or code block.
+mission. It skips fenced examples outside the choices and refuses duplicate decision sections.
+A list starting at a number other than 1 cannot interrupt a paragraph and hide a decision heading.
+Publish with `publish_grill "$mission_dir" "$pr" "$body_file"` so the choices come first, outside earlier quotes or code.
 
 ```bash
 publish_grill() (

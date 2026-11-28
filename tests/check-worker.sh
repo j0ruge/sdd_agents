@@ -2946,6 +2946,54 @@ else
     'list examples ignored, complete choice published, truncated PR body refused' "$got"
 fi
 
+# R24: only an ordered list starting at 1 can interrupt a paragraph.
+got=""
+for world in paragraph-dot paragraph-paren paragraph-indented \
+    blank-list heading-list fence-list code-list rule-list setext-list quote-list sibling-list interrupt-list; do
+  expected=$'## Grill decisions\n\n1. Keep this decision.\n   - answer: (recommended)'
+  {
+    printf '\n## Examples\n\n'
+    case "$world" in
+      paragraph-*)
+        printf 'Refer to the previous example.\n'
+        if [ "$world" = paragraph-indented ]; then printf '    Still the same paragraph.\n'; fi
+        if [ "$world" = paragraph-paren ]; then marker='2)'; else marker='2.'; fi
+        printf '%s This continues the paragraph.\n' "$marker"
+        expected="   $expected"
+        ;;
+      blank-list) printf 'Refer to the previous example.\n\n' ;;
+      heading-list) printf '### More examples\n' ;;
+      fence-list) printf '```text\nAn example.\n```\n' ;;
+      code-list) printf "    An indented code example.\n" ;;
+      rule-list) printf '%s\n' '---' ;;
+      setext-list) printf 'An example heading\n===\n' ;;
+      quote-list) printf '> An example.\n' ;;
+      sibling-list) printf '1. An older example.\n' ;;
+      interrupt-list) printf 'Refer to the previous example.\n' ;;
+    esac
+    if [[ "$world" != paragraph-* ]]; then
+      if [ "$world" = interrupt-list ]; then marker='1.'; else marker='2.'; fi
+      printf '%s A list example.\n   ## Grill decisions\n   1. Not a choice.\n\n' "$marker"
+    fi
+    printf '%s\n\n## Next section\n\nNot a grill choice.\n' "$expected"
+  } >> "$MD/00-missao.md"
+  land "$world"
+  worker pr-grill "$MD"
+  [[ "$W_RC" == 0 && "$W_OUT" == "$expected" ]] \
+    || got="${got:+$got; }$world: renderer did not return the actual decisions (rc $W_RC)"
+  serve_grill_body "$world" '## Summary'
+  ready_is "$world without decisions" 1 'not-ready grill: the PR body must start with' "$world"
+  serve_grill_body "$world" "$expected"$'\n\n## Summary\n'
+  ready_is "$world with decisions" 0 "ready $HEADNOW" "$world"
+  ready_reset
+done
+if [ -z "$got" ]; then
+  pass 'worker requires grill choices after paragraph continuations'
+else
+  fail 'worker requires grill choices after paragraph continuations' \
+    'actual choices published and required, ordered list examples ignored' "$got"
+fi
+
 # --- R27: the mergeable item --------------------------------------------------------------------
 got=""
 for w in 'm-conflict|CONFLICTING|OPEN' 'm-closed|MERGEABLE|CLOSED' 'm-merged|UNKNOWN|MERGED'; do

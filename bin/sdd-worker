@@ -1948,6 +1948,8 @@ grill_section() {
       while (1) {
         text = substr(line, margin[depth] + 1)
         if (width || !match(text, /^ ? ? ?([-+*]|[0-9]+[.)])  ? ? ?[^ ]/)) break
+        # Only an ordered list starting at 1 can interrupt a paragraph at this depth.
+        if (paragraph == depth + 1 && text ~ /^ ? ? ?[0-9]+[.)] / && text !~ /^ ? ? ?0*1[.)] /) break
         margin[depth + 1] = margin[depth] + RLENGTH - 1
         depth++
       }
@@ -1958,6 +1960,9 @@ grill_section() {
         if (!width && (mark == "~" || suffix !~ /`/)) { fence = mark; width = RLENGTH }
         else if (mark == fence && RLENGTH >= width && suffix ~ /^ *$/) { width = 0 }
       }
+      if (!outside || text ~ /^ *$/ || text ~ /^(##?#?#?#?#?( |$)|>|(---[-]*|\*\*\*[*]*|___[_]*) *$)/ ||
+          (paragraph == depth + 1 && text ~ /^(-+|=+) *$/)) paragraph = 0
+      else if (text !~ /^    /) paragraph = depth + 1
     }
     outside && !depth &&
     text ~ /^##[ \t]+(Decis\303\265es do grill|Grill decisions)( \([^)]*\))?([ \t]+#+)?[ \t]*$/ {

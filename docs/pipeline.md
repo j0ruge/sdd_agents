@@ -2396,7 +2396,9 @@ naming the first that fails:
    the same section. The `pr` act publishes it using `sdd-worker pr-grill`. The gate compares the
    actual numbered decisions and their recorded answers, including repeated answers, ◆ choices,
    Markdown escapes and code blocks that belong to a choice. Fenced examples outside the choices,
-   including fences in list items, do not count. Two real decision sections block publication and merge.
+   including fences in list items, do not count. A list starting at a number other than 1 cannot
+   interrupt a paragraph and hide the following section heading. Two real decision sections
+   block publication and merge.
 
 The `review` act supplies this status with `sdd-worker review-ci <mission-dir> <pr>` after pushing
 the finished round. It checks that the open PR head equals the clean local checkout, writes
