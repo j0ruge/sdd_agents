@@ -1,6 +1,6 @@
 ---
 missao: 20261126-l5b-o-worker-e-os-verbos-dele
-atualizado: 2026-11-28 05:50
+atualizado: 2026-11-28 06:23
 ---
 
 # Checkpoint — O worker e os verbos dele
@@ -36,7 +36,7 @@ atualizado: 2026-11-28 05:50
 | R11 | Limitar o custo de reconhecer marcadores compactos sem mudar a decisão do pedido | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    owner request bounds compact list scan before wait$' <<< "$o")" = 1 ] && [ "$(grep -c '^  ok    owner request bounds raw html by its compact nested list item$' <<< "$o")" = 1 ] && grep -c '^  ok    authorized ahead planning starts once before wait$' <<< "$o"` → `1` | done | 20664af1 |
 | R12 | Tratar o separador temático como limite do parágrafo antes de interpretar o HTML seguinte | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    owner request treats thematic breaks as paragraph boundaries before html$' <<< "$o")" = 1 ] && [ "$(grep -c '^  ok    owner request preserves paragraph after compact nested html$' <<< "$o")" = 1 ] && [ "$(grep -c '^  ok    owner request bounds compact list scan before wait$' <<< "$o")" = 1 ] && grep -c '^  ok    authorized ahead planning starts once before wait$' <<< "$o"` → `1` | done | 8b093116 |
 | R13 | Revalidar autorizações e teto no ponto de lançar sessões | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    runner admission revalidates delegation and cap after gates$' <<< "$o"` → `1` | done | 58440eff |
-| R14 | Publicar local/ci só com suíte real sobre o conteúdo do SHA | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    local ci requires real tests on stable head content$' <<< "$o"` → `1` | pending | — |
+| R14 | Publicar local/ci só com suíte real sobre o conteúdo do SHA | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    local ci requires real tests on stable head content$' <<< "$o"` → `1` | done | cc349c5e |
 | R15 | Revalidar a thread e ler as decisões reais do grill | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker uses fresh thread evidence and actual grill decisions$' <<< "$o"` → `1` | pending | — |
 | R16 | Vincular a concessão ao SHA e à identidade da missão | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker decisions bind grants and current git identities$' <<< "$o"` → `1` | pending | — |
 | R17 | Recuperar o pós-merge depois de uma interrupção | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker recovers postmerge after a lost merge response$' <<< "$o"` → `1` | pending | — |

@@ -30,7 +30,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Dois espaços passam no teste de vazio. O Bash retorna zero sem executar comando e `pr-ready` lê `ready` no mesmo SHA.
   Direção: tratar valor composto só de espaços como vazio e testar que a prontidão continua bloqueada.
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/40-review-r2.md` — descoberto por `sdd-reviewer`
-  na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-27)
+  na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-27) RESOLVED by cc349c5e
 
 - [ ] **Missão: fazer o worker de campanhas funcionar também no Codex** — `commands/sdd-worker.md:59`
   (`harness:`) — só aceita `claude`, embora o Codex já consiga chamar os verbos de `bin/sdd-worker`.

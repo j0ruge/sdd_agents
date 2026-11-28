@@ -708,3 +708,148 @@
 - 2026-11-28 05:50 · `R13` · Sabotagem em cópias isoladas, com grupo próprio, teto de 30 s no produto e na ligação da sonda, 40 s no teste Python e 256 MiB por processo. Controles positivos e negativos calibrados antes dos mutantes, com positivos repetidos depois. Comentários, espaços e prosa foram conferidos no parágrafo inteiro e nas repetições do procedimento.
 - 2026-11-28 05:50 · `R13` · O bloco público relê orçamento, seleção e autorização antes do PID. O consentimento assistido só vale para o mesmo pedido e teto. O runner Claude recarrega apenas o teto após os gates e verifica gasto, inclusive no retry interno. A guarda Codex permaneceu intacta. As 12 âncoras deslocadas ficaram no alvo.
 - 2026-11-28 05:50 · `R13` · Check R13 → 1. SDD_MUTATION_FIXTURE_ROOT no checkout da missão, tests/run-all.sh → rc 0, 21 etapas, 115 sondas do worker, 3 casos Codex em skipped. Preflight, R10–R12, reserva única, retomada concorrente e revalidação delegada passaram com processos simulados. O incremento R14 continua pending.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L6794 retira tc="${tc#"${tc%%[![:space:]]*}"}" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L6795 retira [ -n "$tc" ] || return 0 → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L6796 retira case "${tc%%[[:space:];&|()<>]*}" in → sintaxe Bash recusada na linha 6796.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L6797 retira TODO|true|:|echo|printf|exit) return 0 ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L6794 repõe [ -n "$tc" ] || return 1 → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L6795 repõe case "${tc%% *}" in → sintaxe Bash recusada na linha 6796.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L6796 repõe true|:|echo|printf|exit) return 0 ;; → sintaxe Bash recusada na linha 6796.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L13815 retira if [ "${1:-}" = _test-cmd-check ]; then → sintaxe Bash recusada na linha 13817.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L13816 retira [ "$#" -eq 2 ] && ! test_cmd_looks_noop "$2" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L13817 retira return $? → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L13818 retira fi → sintaxe Bash recusada na linha 13862.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1550 retira local root="$1" head="$2" label="${3:-local/ci}" untracked="${4:-all}" here dirty → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1550 repõe local root="$1" head="$2" label="${3:-local/ci}" here dirty → controle sem diferença ao repor a linha, pois a declaração atual continua reatribuindo as mesmas variáveis.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1555 retira if ! dirty="$(GIT_OPTIONAL_LOCKS=0 git -C "$root" status --porcelain --untracked-files="$untracked")" || [ -n "$dirty" ]; then → sintaxe Bash recusada na linha 1557.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1555 repõe if ! dirty="$(GIT_OPTIONAL_LOCKS=0 git -C "$root" status --porcelain --untracked-files=all)" || [ -n "$dirty" ]; then → sintaxe Bash recusada na linha 1560.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1559 retira } → sintaxe Bash recusada na linha 2176.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1561 retira ci_snapshot() { → sintaxe Bash recusada na linha 1573.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1562 retira local root="$1" head="$2" scratch="$3" tree="$3/tree" source_git config exclude → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1563 retira source_git="$(git -C "$root" rev-parse --absolute-git-dir)" || return 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1564 retira exclude="$(git -C "$root" rev-parse --path-format=absolute --git-path info/exclude)" || return 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1565 retira git -C "$root" ls-files --others --ignored --exclude-standard --directory -z > "$scratch/ignored" || return 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1566 retira unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1567 retira git clone --quiet --shared --no-checkout -- "$source_git" "$tree" && → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1568 retira git -C "$tree" -c core.hooksPath=/dev/null checkout --quiet --detach "$head" || return 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1569 retira config="$(realpath -e -- "$tree/.sdd/config.sh")" && → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1570 retira git -C "$tree" --literal-pathspecs ls-files --error-unmatch -- "$config" >/dev/null || return 1 → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1572 retira if [ -f "$exclude" ]; then cp -- "$exclude" "$tree/.git/info/exclude" || return 1; fi → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1573 retira tar -C "$root" -cf - --null -T "$scratch/ignored" | tar -C "$tree" --keep-old-files -xf - → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1589 retira local root pr="$2" head pr_state repo producer result=success rc=0 worker_path scratch → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1574 repõe local root pr="$2" head pr_state repo producer result=success rc=0 → controle sem diferença ao repor a linha, pois a declaração atual continua reatribuindo as mesmas variáveis.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1605 retira worker_path="$(readlink -f -- "${BASH_SOURCE[0]}")" || return 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1609 retira scratch="$(mktemp -d "$(realpath -- "${TMPDIR:-/tmp}")/sdd-review-ci-XXXXXX")" || exit 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1610 retira trap 'rm -rf -- "$scratch"' EXIT → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1611 retira ci_snapshot "$root" "$head" "$scratch" >&2 || exit 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1613 retira CDPATH='' cd -- "$scratch/tree" || exit 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1594 repõe CDPATH='' cd -- "$root" || exit 1 → controle sem diferença ao repor a linha, pois o cd da cópia fixa o diretório efetivo antes da leitura e da suíte.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1617 retira if ! "${worker_path%/*}/sdd" _test-cmd-check "${TEST_CMD:-}" 4>&-; then → sintaxe Bash recusada na linha 1618.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1618 retira printf 'sdd-worker: TEST_CMD is not a suite command in .sdd/config.sh\n' >&2; exit 1 → sintaxe Bash recusada na linha 1618.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1598 repõe if [ -z "${TEST_CMD:-}" ]; then → sintaxe Bash recusada na linha 1629.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1599 repõe printf 'sdd-worker: TEST_CMD is empty in .sdd/config.sh\n' >&2; exit 1 → controle sem diferença ao repor a linha, pois o exit do ramo atual torna a mensagem anterior inalcançável.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1620 retira if [[ "$(pwd -P)/" != "$scratch/tree/"* ]]; then → sintaxe Bash recusada na linha 1621.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1621 retira printf 'sdd-worker: TEST_CMD config left the test checkout\n' >&2; exit 1 → sintaxe Bash recusada na linha 1621.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1622 retira fi → sintaxe Bash recusada na linha 1627.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1623 retira ci_clean_head "$scratch/tree" "$head" 'local/ci test checkout' no || exit 1 → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1601 repõe ci_clean_head "$root" "$head" || exit 1 → controle sem diferença ao repor a linha, pois a cópia preserva o conteúdo testado, e a árvore original ainda é conferida antes e depois.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1625 retira rc=$? → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1626 retira ci_clean_head "$scratch/tree" "$head" 'local/ci test checkout' no || exit 1 → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1627 retira printf '%s\n' "$rc" >&4 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1603 repõe printf '%s\n' "$?" >&4 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2050 retira fi → sintaxe Bash recusada na linha 503.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2052 retira got="" → diferencial no controle direcionado: um resultado herdado contamina a marca independente.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2053 retira dependency=$'local inputs/fixture\ninput' → controle verde tornou-se vermelho (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2054 retira mkdir -p "$RR/local inputs" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2055 retira printf '/local inputs/\n' >> "$RR/.git/info/exclude" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2056 retira printf 'fixture\n' > "$RR/$dependency" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2057 retira for mode in empty blank todo true colon echo printf exit listing local-config linked-config stable config-drift config-cwd changed; do → sintaxe Bash recusada na linha 494.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2058 retira case "$mode" in → sintaxe Bash recusada na linha 422.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2059 retira empty) ci_cmd='' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2060 retira blank) ci_cmd=$' \t\n ' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2061 retira todo) ci_cmd=TODO ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2062 retira true) ci_cmd=$' \ttrue; false || true' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2063 retira colon) ci_cmd=: ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2064 retira echo) ci_cmd='echo no tests' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2065 retira printf) ci_cmd='printf no-tests' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2066 retira exit) ci_cmd='exit 0' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2067 retira listing) ci_cmd=$'bash src/test-ci.sh\t"--list"' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2068 retira *) ci_cmd='(bash src/test-ci.sh --listen-port)' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2069 retira esac → sintaxe Bash recusada na linha 433.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2070 retira printf "TEST_CMD='%s'\n" "$ci_cmd" > "$RR/.sdd/config.sh" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2071 retira if [ "$mode" = local-config ]; then → sintaxe Bash recusada na linha 437.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2072 retira gitc rm -fq .sdd/config.sh → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2073 retira printf '/.sdd/config.sh\n' >> "$RR/.git/info/exclude" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2074 retira elif [ "$mode" = linked-config ]; then → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2075 retira mv "$RR/.sdd/config.sh" "$BOX/external-config" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2076 retira ln -s "$BOX/external-config" "$RR/.sdd/config.sh" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2077 retira fi → sintaxe Bash recusada na linha 494.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2078 retira if [ "$mode" = config-drift ]; then → sintaxe Bash recusada na linha 443.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2079 retira printf '%s\n' 'printf "edit\n" >> src/app.txt' >> "$RR/.sdd/config.sh" → sintaxe Bash recusada na linha 443.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2080 retira elif [ "$mode" = config-cwd ]; then → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2081 retira printf '%s\n' 'CDPATH= cd -- "$(cat "$GHFX/root")"' >> "$RR/.sdd/config.sh" → sintaxe Bash recusada na linha 445.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2082 retira fi → sintaxe Bash recusada na linha 494.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2083 retira cat >> "$RR/src/test-ci.sh" <<'SUITE' → controle verde tornou-se vermelho (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2084 retira [ "$1" = --listen-port ] → diferencial no controle direcionado: a sonda deixa passar a porta errada.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2085 retira [ "$(cat "$DEPENDENCY")" = fixture ] → diferencial no controle direcionado: a sonda deixa passar dados de dependência incorretos.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2086 retira [ -z "$(git status --porcelain --untracked-files=all)" ] → diferencial no controle direcionado: a sonda deixa passar a perda da exclusão local.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2087 retira pwd -P > "$GHFX/test-root" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2088 retira if [ -e "$GHFX/rewrite" ]; then printf 'edit\n' >> src/app.txt; fi → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2089 retira SUITE → sintaxe Bash recusada na linha 503.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2090 retira gitc commit -qam config → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2091 retira round "$MD/40-review-r2.md" "$(gitc rev-parse HEAD)" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2092 retira land "ci-real-$mode" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2093 retira export GHFX="$BOX/ghfx/ci-real-$mode" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2094 retira if [ "$mode" = local-config ]; then → sintaxe Bash recusada na linha 461.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2095 retira mkdir -p "$RR/.sdd" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2096 retira printf "TEST_CMD='%s'\n" "$ci_cmd" > "$RR/.sdd/config.sh" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2097 retira [ -f "$RR/.sdd/config.sh" ] || got="$got; fixture has no ignored local config" → diferencial no controle direcionado: a sonda deixa passar a ausência da configuração local que devia armar o caso.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2098 retira elif [ "$mode" = linked-config ]; then → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2099 retira [ -L "$RR/.sdd/config.sh" ] || got="$got; fixture has no link to external config" → sintaxe Bash recusada na linha 463.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2100 retira fi → sintaxe Bash recusada na linha 494.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2101 retira want_rc=1 want='not-ready local/ci: ' events="$HEADNOW pending" diagnostic='*TEST_CMD*' → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2102 retira case "$mode" in → sintaxe Bash recusada na linha 466.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2103 retira stable) → sintaxe Bash recusada na linha 467.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2104 retira gitc update-index --assume-unchanged src/test-ci.sh → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2105 retira printf 'exit 0\n' > "$RR/src/test-ci.sh" → diferencial no controle direcionado: a sonda deixa passar a cópia indevida do script local.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2106 retira [ -z "$(gitc status --porcelain)" ] || got="$got; fixture did not hide the source edit" → diferencial no controle direcionado: a marca do R14 deixa passar a fixture que não estava limpa.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2107 retira want_rc=0 want="ready $HEADNOW" events+=$'\n'"$HEADNOW"$'\n'"$HEADNOW success" diagnostic='' → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2108 retira ;; → sintaxe Bash recusada na linha 472.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2109 retira changed) → sintaxe Bash recusada na linha 473.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2110 retira : > "$GHFX/rewrite" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2111 retira events+=$'\n'"$HEADNOW" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2112 retira diagnostic='*requires a clean checkout*' → diferencial no controle direcionado: a sonda deixa passar alteração da suíte sem o diagnóstico específico.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2113 retira ;; → sintaxe Bash recusada na linha 477.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2114 retira config-drift) diagnostic='*requires a clean checkout*' ;; → diferencial no controle direcionado: a sonda deixa passar alteração do config sem o diagnóstico específico.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2115 retira config-cwd) diagnostic='*config left the test checkout*' ;; → diferencial no controle direcionado: a sonda deixa passar a mudança de diretório sem o diagnóstico específico.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2116 retira esac → sintaxe Bash recusada na linha 480.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2117 retira GIT_DIR="$RR/.git" GIT_WORK_TREE="$RR" DEPENDENCY="$dependency" PATH="$BOX/stub-ready:$PATH" worker review-ci "$MD" "$PRN" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2119 retira if [ "$W_RC" != "$want_rc" ] || [ "$(cat "$GHFX/events" 2>/dev/null)" != "$events" ] || → sintaxe Bash recusada na linha 482.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2120 retira [[ "$W_ERR" != $diagnostic ]]; then → sintaxe Bash recusada na linha 484.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2121 retira got="$got; $mode: rc $W_RC, events '$(cat "$GHFX/events" 2>/dev/null)', stderr '$W_ERR'" → sintaxe Bash recusada na linha 484.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2122 retira fi → sintaxe Bash recusada na linha 494.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2123 retira [ "$(cat "$RR/src/app.txt")" = two ] || got="$got; $mode: original checkout was edited" → diferencial no controle direcionado: a sonda deixa passar uma edição no checkout original.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2124 retira if [ "$mode" = stable ]; then → sintaxe Bash recusada na linha 491.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2125 retira tested_root="$(cat "$GHFX/test-root" 2>/dev/null || true)" → controle verde tornou-se vermelho (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2126 retira if [[ -z "$tested_root" || "$tested_root" == "$RR_REAL" || -e "$tested_root" ]]; then → sintaxe Bash recusada na linha 491.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2127 retira got="$got; stable: suite did not run in a cleaned-up snapshot" → sintaxe Bash recusada na linha 490.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2128 retira fi → sintaxe Bash recusada na linha 494.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2130 retira fi → sintaxe Bash recusada na linha 494.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2131 retira ready_is "after $mode" "$want_rc" "$want" "ci-real-$mode" → diferencial no controle direcionado: a sonda deixa passar ready indevido para pending.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2132 retira ready_reset → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2133 retira done → sintaxe Bash recusada na linha 503.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2134 retira if [ -z "$got" ]; then → sintaxe Bash recusada na linha 497.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2135 retira pass 'local ci requires real tests on stable head content' → sintaxe Bash recusada na linha 497.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2136 retira else → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2137 retira fail 'local ci requires real tests on stable head content' \ → diferencial no controle direcionado: a suíte perde o rc 1 em controle negativo, embora a marca positiva continue ausente.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2138 retira 'only a completed suite on stable committed content replaces pending with success' "$got" → sintaxe Bash recusada na linha 503.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2129 retira a remoção de assume-unchanged → o reset da fixture falha e o sensor do índice reprova (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: TODO.md repõe a âncora de bin/sdd-worker:1598 → o sensor acusa âncora fora do alvo (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: TODO.md repõe a âncora de bin/sdd-worker:1955 → o sensor acusa âncora fora do alvo (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: TODO.md repõe a âncora de bin/sdd-worker:1657 → o sensor acusa âncora fora do alvo (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: TODO.md repõe a âncora de tests/check-worker.sh:2103 → o sensor acusa âncora fora do alvo (rc 1).
+- 2026-11-28 06:23 · `R14` · Sabotagem em cópias isoladas, com grupo próprio, teto de 40 s e 256 MiB por processo. Os controles verdes passaram antes e depois. Das 136 mudanças executáveis, 118 ficaram vermelhas na remoção ou reposição, 13 perderam evidência em controles direcionados e 5 reposições eram redundantes.
+- 2026-11-28 06:23 · `R14` · As quatro âncoras movidas passaram e a reposição isolada de cada uma falhou com teto de 15 s. Os parágrafos do procedimento e do pipeline foram conferidos com os demais usos de review-ci e local/ci.
+- 2026-11-28 06:23 · `R14` · O teste do R14 ficou vermelho antes do conserto. O comando em branco e o script alterado só no checkout chegavam a ready sem executar a suíte do commit. O controle positivo leu a dependência ignorada com quebra de linha no caminho e executou o script versionado.
+- 2026-11-28 06:23 · `R14` · O produtor deixa pending para comando recusado, configuração fora do SHA, alteração rastreada ou suíte incompleta. Falha real e mudança de head continuaram bloqueando pr-ready com GitHub simulado.
+- 2026-11-28 06:23 · `R14` · Check R14 → 1 em cc349c5e. SDD_MUTATION_FIXTURE_ROOT no checkout da missão, tests/run-all.sh → rc 0, 21 etapas, 116 sondas do worker, 3 casos Codex em skipped. R15 continua pending.
