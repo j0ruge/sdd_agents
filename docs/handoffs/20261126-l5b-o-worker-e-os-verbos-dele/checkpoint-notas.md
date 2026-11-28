@@ -1488,3 +1488,32 @@
 - 2026-11-28 17:27 · `R21` · R21 sabotage: retirar a exportação da raiz deixou a testemunha dentro do snapshot → `local ci runs the kit suite in a supported snapshot` falhou (rc 1).
 - 2026-11-28 17:27 · `R21` · R21 sabotage: sobrescrever a raiz explícita fez a testemunha cair no checkout de origem → `local ci runs the kit suite in a supported snapshot` falhou (rc 1).
 - 2026-11-28 17:27 · `R21` · TDD: antes da correção, o controle de escrita esperava `3 silent 1`, recebeu `1 refused 0` e o worker publicou `failure` no SHA testado. Em `6be1fb07`, os quatro controles passaram com a raiz padrão e a explícita, e os dois casos publicaram `pending` e `success` no mesmo SHA. Controle verde e duas sabotagens com grupo próprio, prazo de 420 s, 10 s até SIGKILL e 1 GiB de memória virtual por processo. Check R21 → 1. `tests/run-all.sh` → rc 0, 21 etapas, 123 sondas do worker e 3 casos Codex em `skipped`.
+- 2026-11-28 18:08 · `R22` · R22 sabotage: cópia de análise vazia → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: não reconhecer tabs de continuação → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: tratar tab como um único espaço → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: desconsiderar o recuo da linha → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: tratar linha em branco como saída da lista → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: não encerrar cerca ao sair da lista → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: descartar toda a pilha ao desempilhar → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: não entrar na leitura de margem → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: analisar linha como se estivesse fora da lista → timeout de 20 s (rc 124).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: reconhecer marcador de lista dentro da cerca → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: usar margem errada após o marcador → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: não empilhar a margem de novo item → timeout de 20 s (rc 124).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: considerar cercas como texto estrutural → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: não reconhecer comprimento e sufixo da cerca → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: permitir crase na informação de cerca de crases → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: não reconhecer a abertura da cerca → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: não reconhecer o fechamento da cerca → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: aceitar título de grill dentro da cerca → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: aceitar título de grill dentro de lista → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: deixar título cercado encerrar a seção → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: deixar título de lista encerrar a seção → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: começar o recibo numa escolha simulada dentro de cerca → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: voltar a descartar as linhas cercadas → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: voltar a tratar todo fence indentado como estrutura → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: recolocar a abertura que pula a linha → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: recolocar o fechamento que pula a linha → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: recolocar o descarte do conteúdo de todas as cercas → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · Controles íntegros verdes antes e depois das 27 sabotagens. Sonda isolada com as mesmas fixtures e asserções do worker, grupo próprio, prazo de 20 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo. Chaves de fechamento e comentário do awk não têm comportamento isolado para sabotar.
+- 2026-11-28 18:08 · `R22` · TDD: na base `ab05b215`, `pr-ready` aceitou tanto corpo sem decisões após exemplo cercado em lista quanto corpo sem código da escolha. No conteúdo de `4f0dbe40`, o renderer preservou o recibo, o gate recusou os dois corpos incompletos e o Check produziu `1`. `tests/run-all.sh` → rc 0, 21 etapas, 124 sondas do worker e 3 casos em `skipped`.
