@@ -1,6 +1,6 @@
 ---
 missao: 20261126-l5b-o-worker-e-os-verbos-dele
-atualizado: 2026-11-28 19:24
+atualizado: 2026-11-28 20:06
 ---
 
 # Checkpoint — O worker e os verbos dele
@@ -46,6 +46,8 @@ atualizado: 2026-11-28 19:24
 | R21 | Executar a suíte do kit no snapshot com a testemunha do ledger fora dos temporários | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    local ci requires real tests on stable head content$' <<< "$o")" = 1 ] && grep -c '^  ok    local ci runs the kit suite in a supported snapshot$' <<< "$o"` → `1` | done | 6be1fb07 |
 | R22 | Preservar escolhas reais do grill na presença de cercas Markdown | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    worker uses fresh thread evidence and actual grill decisions$' <<< "$o")" = 1 ] && grep -c '^  ok    worker preserves real grill decisions across markdown fences$' <<< "$o"` → `1` | done | 4f0dbe40 |
 | R23 | Recuperar uma intenção de merge obsoleta sem saltar os gates do novo head | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    worker recovers postmerge after a lost merge response$' <<< "$o")" = 1 ] && grep -c '^  ok    worker recovers a stale merge intent before rerunning the gates$' <<< "$o"` → `1` | done | 5ee9c7d0 |
+| R24 | Preservar as decisões do grill depois de uma continuação de parágrafo | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    worker preserves real grill decisions across markdown fences$' <<< "$o")" = 1 ] && grep -c '^  ok    worker requires grill choices after paragraph continuations$' <<< "$o"` → `1` | pending | — |
+| R25 | Preservar a sonda de local/ci com checkout de origem sob temporários | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    local ci runs the kit suite in a supported snapshot$' <<< "$o")" = 1 ] && grep -c '^  ok    worker suite supports a temporary checkout$' <<< "$o"` → `1` | pending | — |
 
 ## Incrementos de fix (QA e REVIEW)
 
