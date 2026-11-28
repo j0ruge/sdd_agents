@@ -6782,7 +6782,7 @@ node_scripts_outside_test_cmd() {
 #     tests instead of running them. Unpadded, `*--list*` would also accuse `--listen-port`, and a
 #     rule that fires on correct config is a rule the next author deletes.
 #
-# ONE definition, called from cmd_preflight. The listing half lives in test_cmd_lists_only, which
+# ONE definition, shared by preflight and review-ci. The listing half lives in test_cmd_lists_only, which
 # check 2b of cmd_health calls too. It used to be two `case` patterns, one per command, with the
 # duplication declared "deliberate" — and a spelling neither knew (a TAB, a quoted `"--list"`)
 # passed BOTH, because both matched only the literal space: issue 118.
@@ -6791,9 +6791,10 @@ node_scripts_outside_test_cmd() {
 # array (SC2178/SC2128) and the lint step of the suite goes red.
 test_cmd_looks_noop() {
   local tc="${1:-}"
-  [ -n "$tc" ] || return 1
-  case "${tc%% *}" in
-    true|:|echo|printf|exit) return 0 ;;
+  tc="${tc#"${tc%%[![:space:]]*}"}"
+  [ -n "$tc" ] || return 0
+  case "${tc%%[[:space:];&|()<>]*}" in
+    TODO|true|:|echo|printf|exit) return 0 ;;
   esac
   test_cmd_lists_only "$tc"
 }
@@ -13811,6 +13812,10 @@ coordination_owner() {
 
 main() {
   local admission=0 arg
+  if [ "${1:-}" = _test-cmd-check ]; then
+    [ "$#" -eq 2 ] && ! test_cmd_looks_noop "$2"
+    return $?
+  fi
   # -h/--help after ANY subcommand prints the help and nothing else (item E of TODO.md): it was read
   # only in the first position, and `sdd install --help` installed the kit while `sdd link-agents
   # --help` linked the agents, both measured in a target. One point, before the dispatch and so

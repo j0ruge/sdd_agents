@@ -2049,6 +2049,95 @@ else
     'pending with no suite run, failure after one failed run, success and readiness after one passing run' "$got"
 fi
 
+got=""
+dependency=$'local inputs/fixture\ninput'
+mkdir -p "$RR/local inputs"
+printf '/local inputs/\n' >> "$RR/.git/info/exclude"
+printf 'fixture\n' > "$RR/$dependency"
+for mode in empty blank todo true colon echo printf exit listing local-config linked-config stable config-drift config-cwd changed; do
+  case "$mode" in
+    empty) ci_cmd='' ;;
+    blank) ci_cmd=$' \t\n ' ;;
+    todo) ci_cmd=TODO ;;
+    true) ci_cmd=$' \ttrue; false || true' ;;
+    colon) ci_cmd=: ;;
+    echo) ci_cmd='echo no tests' ;;
+    printf) ci_cmd='printf no-tests' ;;
+    exit) ci_cmd='exit 0' ;;
+    listing) ci_cmd=$'bash src/test-ci.sh\t"--list"' ;;
+    *) ci_cmd='(bash src/test-ci.sh --listen-port)' ;;
+  esac
+  printf "TEST_CMD='%s'\n" "$ci_cmd" > "$RR/.sdd/config.sh"
+  if [ "$mode" = local-config ]; then
+    gitc rm -fq .sdd/config.sh
+    printf '/.sdd/config.sh\n' >> "$RR/.git/info/exclude"
+  elif [ "$mode" = linked-config ]; then
+    mv "$RR/.sdd/config.sh" "$BOX/external-config"
+    ln -s "$BOX/external-config" "$RR/.sdd/config.sh"
+  fi
+  if [ "$mode" = config-drift ]; then
+    printf '%s\n' 'printf "edit\n" >> src/app.txt' >> "$RR/.sdd/config.sh"
+  elif [ "$mode" = config-cwd ]; then
+    printf '%s\n' 'CDPATH= cd -- "$(cat "$GHFX/root")"' >> "$RR/.sdd/config.sh"
+  fi
+  cat >> "$RR/src/test-ci.sh" <<'SUITE'
+[ "$1" = --listen-port ]
+[ "$(cat "$DEPENDENCY")" = fixture ]
+[ -z "$(git status --porcelain --untracked-files=all)" ]
+pwd -P > "$GHFX/test-root"
+if [ -e "$GHFX/rewrite" ]; then printf 'edit\n' >> src/app.txt; fi
+SUITE
+  gitc commit -qam config
+  round "$MD/40-review-r2.md" "$(gitc rev-parse HEAD)"
+  land "ci-real-$mode"
+  export GHFX="$BOX/ghfx/ci-real-$mode"
+  if [ "$mode" = local-config ]; then
+    mkdir -p "$RR/.sdd"
+    printf "TEST_CMD='%s'\n" "$ci_cmd" > "$RR/.sdd/config.sh"
+    [ -f "$RR/.sdd/config.sh" ] || got="$got; fixture has no ignored local config"
+  elif [ "$mode" = linked-config ]; then
+    [ -L "$RR/.sdd/config.sh" ] || got="$got; fixture has no link to external config"
+  fi
+  want_rc=1 want='not-ready local/ci: ' events="$HEADNOW pending" diagnostic='*TEST_CMD*'
+  case "$mode" in
+    stable)
+      gitc update-index --assume-unchanged src/test-ci.sh
+      printf 'exit 0\n' > "$RR/src/test-ci.sh"
+      [ -z "$(gitc status --porcelain)" ] || got="$got; fixture did not hide the source edit"
+      want_rc=0 want="ready $HEADNOW" events+=$'\n'"$HEADNOW"$'\n'"$HEADNOW success" diagnostic=''
+      ;;
+    changed)
+      : > "$GHFX/rewrite"
+      events+=$'\n'"$HEADNOW"
+      diagnostic='*requires a clean checkout*'
+      ;;
+    config-drift) diagnostic='*requires a clean checkout*' ;;
+    config-cwd) diagnostic='*config left the test checkout*' ;;
+  esac
+  GIT_DIR="$RR/.git" GIT_WORK_TREE="$RR" DEPENDENCY="$dependency" PATH="$BOX/stub-ready:$PATH" worker review-ci "$MD" "$PRN"
+  # shellcheck disable=SC2053 # each fixture names the expected diagnostic as a pattern
+  if [ "$W_RC" != "$want_rc" ] || [ "$(cat "$GHFX/events" 2>/dev/null)" != "$events" ] ||
+    [[ "$W_ERR" != $diagnostic ]]; then
+    got="$got; $mode: rc $W_RC, events '$(cat "$GHFX/events" 2>/dev/null)', stderr '$W_ERR'"
+  fi
+  [ "$(cat "$RR/src/app.txt")" = two ] || got="$got; $mode: original checkout was edited"
+  if [ "$mode" = stable ]; then
+    tested_root="$(cat "$GHFX/test-root" 2>/dev/null || true)"
+    if [[ -z "$tested_root" || "$tested_root" == "$RR_REAL" || -e "$tested_root" ]]; then
+      got="$got; stable: suite did not run in a cleaned-up snapshot"
+    fi
+    gitc update-index --no-assume-unchanged src/test-ci.sh
+  fi
+  ready_is "after $mode" "$want_rc" "$want" "ci-real-$mode"
+  ready_reset
+done
+if [ -z "$got" ]; then
+  pass 'local ci requires real tests on stable head content'
+else
+  fail 'local ci requires real tests on stable head content' \
+    'only a completed suite on stable committed content replaces pending with success' "$got"
+fi
+
 # The mission scope stays clean. Touch only a tracked file outside it, and prove that the
 # same scoped Git read still rewrites the index before running the read through pr-ready.
 touch -d '2 minutes ago' "$RR/src/app.txt"
