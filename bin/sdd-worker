@@ -1638,6 +1638,8 @@ cmd_review_ci() {
           printf 'sdd-worker: TEST_CMD config left the test checkout\n' >&2; exit 1
         fi
         ci_clean_head "$scratch/tree" "$head" 'local/ci test checkout' no || exit 1
+        # The kit's ledger witness needs a fixture root outside the temporary snapshot.
+        export SDD_MUTATION_FIXTURE_ROOT="${SDD_MUTATION_FIXTURE_ROOT:-$root}"
         (eval "$TEST_CMD") 4>&-
         rc=$?
         ci_clean_head "$scratch/tree" "$head" 'local/ci test checkout' no || exit 1

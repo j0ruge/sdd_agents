@@ -2399,9 +2399,12 @@ naming the first that fails:
 The `review` act supplies this status with `sdd-worker review-ci <mission-dir> <pr>` after pushing
 the finished round. It checks that the open PR head equals the clean local checkout, writes
 `pending` to that sha, and runs the committed `TEST_CMD` in a temporary detached checkout of that
-sha, with ignored inputs copied from the local checkout. Preflight and `review-ci` ignore leading
-comment lines when checking for an empty, placeholder or listing-only command. If the suite never
-completes or tracked content changes in the test checkout, the worker leaves `local/ci` pending.
+sha, with ignored inputs copied from the local checkout. When `/var/tmp` is unavailable, the kit's
+ledger probe uses `SDD_MUTATION_FIXTURE_ROOT` for its external witness. The worker defaults it to the
+original checkout. If that checkout is under `/tmp`, provide a writable directory outside `/tmp`.
+Preflight and `review-ci` ignore leading comment lines when checking for an empty, placeholder or
+listing-only command. If the suite never completes or tracked content changes in the test checkout,
+the worker leaves `local/ci` pending.
 It publishes `success` or `failure` from the suite's exit code only if the PR and original checkout
 still match. A different sha requires a fresh run. Use the same
 GitHub account to publish and verify the status. If GitHub refuses the write or its result cannot

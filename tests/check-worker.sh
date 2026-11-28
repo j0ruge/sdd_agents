@@ -2144,6 +2144,77 @@ else
     'only a completed suite on stable committed content replaces pending with success' "$got"
 fi
 
+# Run the ledger guard's actual four controls from a committed suite in the review snapshot.
+kit_snapshot_probe() (
+  fixture="$(mktemp -d "${SDD_MUTATION_FIXTURE_ROOT:-$ROOT}/.sdd-review-fixture-XXXXXX")" || exit 1
+  trap 'rm -rf -- "$fixture"' EXIT
+  fixture="$(realpath -e -- "$fixture")" || exit 1
+  case "$fixture" in /tmp/*) echo 'fixture must be outside /tmp' >&2; exit 1 ;; esac
+  git clone -q -- "$RR" "$fixture/repo" || exit 1
+  RR="$fixture/repo"
+  RR_REAL="$RR"
+  MD="$RR/$H/20990300-ready"
+  mkdir -p "$RR/bin" "$RR/config" "$RR/tests" "$fixture/override" "$BOX/stub-tmpguard" &&
+    cp "$ROOT/bin/"{sdd,sdd-coordination.py} "$RR/bin/" && cp "$ROOT/config/starter.conf" "$RR/config/" &&
+    cp -r "$ROOT/templates" "$RR/" || exit 1
+  printf "%s\n" "TEST_CMD='bash tests/ledger.sh'" > "$RR/.sdd/config.sh"
+  cat > "$RR/tests/ledger.sh" <<'SUITE'
+set -uo pipefail
+ROOT="$(pwd -P)"
+SDD="$ROOT/bin/sdd"
+MISSION=20260101-fixture
+case "$ROOT" in /tmp/*) ;; *) exit 1 ;; esac
+OUTSIDE="$(mktemp -d /tmp/sdd-ledger-outside-XXXXXX)" || exit 1
+FIX="$OUTSIDE"
+trap 'rm -rf "$OUTSIDE"' EXIT
+fail() { printf '%s: expected %s, got %s\n' "$1" "$2" "$3" >&2; exit 1; }
+assert_eq() {
+  [ "$2" = "$3" ] || fail "$@"
+  printf '  ok    %s\n' "$1"
+}
+SUITE
+  sed -n '/^echo "== writer: the real ledger is refused to a temp checkout =="$/,/^# the phase ceiling/{ /^# the phase ceiling/d; p; }' \
+    "$ROOT/tests/check-autonomy.sh" >> "$RR/tests/ledger.sh"
+  cat > "$BOX/stub-tmpguard/mktemp" <<'STUB'
+#!/usr/bin/env bash
+case "${2:-}" in
+  /var/tmp/sdd-tmpguard-XXXXXX) echo unavailable >> "$GHFX/tmpguard"; exit 1 ;;
+  */.sdd-tmpguard-XXXXXX) printf '%s\n' "$2" >> "$GHFX/tmpguard" ;;
+esac
+exec "$KIT_REAL_MKTEMP" "$@"
+STUB
+  chmod +x "$BOX/stub-tmpguard/mktemp" && gitc add -A && gitc commit -qm ledger || exit 1
+  head="$(gitc rev-parse HEAD)" || exit 1
+  export KIT_REAL_MKTEMP
+  KIT_REAL_MKTEMP="$(command -v mktemp)"
+  unset TMPDIR SDD_MUTATION_FIXTURE_ROOT
+  for mode in default override; do
+    serve "ci-kit-$mode" "$head"
+    export GHFX="$BOX/ghfx/ci-kit-$mode"
+    printf '[]\n' > "$GHFX/status.$head"
+    expected_root="$RR"
+    if [ "$mode" = override ]; then
+      export SDD_MUTATION_FIXTURE_ROOT="$fixture/override"
+      expected_root="$SDD_MUTATION_FIXTURE_ROOT"
+    fi
+    PATH="$BOX/stub-tmpguard:$BOX/stub-ready:$PATH" worker review-ci "$MD" "$PRN"
+    if [ "$W_RC" != 0 ] || [ "$(cat "$GHFX/events")" != "$head pending"$'\n'"$head success" ] ||
+       [ "$(cat "$GHFX/tmpguard")" != "unavailable"$'\n'"$expected_root/.sdd-tmpguard-XXXXXX" ] ||
+       [ "$(grep -c '^  ok    writer:' <<< "$W_OUT")" != 4 ]; then
+      printf '%s: rc %s, events %s, witness %s\n%s\n%s\n' \
+        "$mode" "$W_RC" "$(cat "$GHFX/events")" "$(cat "$GHFX/tmpguard")" "$W_OUT" "$W_ERR" >&2
+      exit 1
+    fi
+  done
+)
+
+if kit_output="$(kit_snapshot_probe 2>&1)"; then
+  pass 'local ci runs the kit suite in a supported snapshot'
+else
+  fail 'local ci runs the kit suite in a supported snapshot' \
+    'four ledger controls and pending then success on the tested SHA, with an external fixture root' "$kit_output"
+fi
+
 # The mission scope stays clean. Touch only a tracked file outside it, and prove that the
 # same scoped Git read still rewrites the index before running the read through pr-ready.
 touch -d '2 minutes ago' "$RR/src/app.txt"
