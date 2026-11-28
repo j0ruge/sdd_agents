@@ -1860,11 +1860,17 @@ case "$*" in
     exit 0
     ;;
   "api --paginate repos/$repo/pulls/$n/reviews"*) give reviews "$fx/reviews.1" "$fx/reviews.2" ;;
-  "api user --jq .login") printf 'worker-account\n'; exit 0 ;;
+  "api user --jq .login")
+    if [ -f "$fx/threads-after-login" ]; then cp "$fx/threads-after-login" "$fx/threads"; fi
+    if [ -f "$fx/view-after-login" ]; then cp "$fx/view-after-login" "$fx/view"; fi
+    if [ -f "$fx/view-after-refresh" ]; then mv "$fx/view-after-refresh" "$fx/view-armed"; fi
+    printf 'worker-account\n'; exit 0
+    ;;
   "api graphql -f query="*"owner:\"${repo%%/*}\",name:\"${repo#*/}\""*"pullRequest(number:$n)"*)
     if [[ "$*" == *" -f cursor=next" ]]; then
       give threads.fail-next-page "$fx/threads.next"
     else
+      if [ -f "$fx/view-armed" ]; then mv "$fx/view-armed" "$fx/view"; fi
       give threads "$fx/threads"
     fi
     ;;
@@ -2377,6 +2383,44 @@ review_fixture 13 COMMENTED 'Finding C: check the default.' > "$BOX/ghfx/f-body-
 ready_is 'new body finding after disposition' 1 'not-ready findings: review 13 ' f-body-handled
 ready_reset
 
+# R15: a prior verified reply does not guarantee that the thread still has only that reply.
+r15_thread_result=""
+for race in edit extra unread head new-head; do
+  finding_worker f-thread
+  record_finding thread_A thread "$Z1"
+  land "fresh-$race"
+  fx="$BOX/ghfx/fresh-$race"
+  cp "$BOX/ghfx/f-thread/threads" "$fx/threads"
+  expected=""
+  if [ "$race" != new-head ]; then
+    touch "$fx/resolve-fail"
+    finding_worker "fresh-$race" --resolve
+    expected="reply thread_A $Z1"$'\n''resolve thread_A'
+    [[ "$W_RC" == 3 && "$(cat "$fx/review-events")" == "$expected" ]] \
+      || r15_thread_result+=" $race: fixture did not leave an exact prior reply."
+    rm "$fx/resolve-fail"
+  fi
+  want=1
+  case "$race" in
+    edit) jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[0].body += " Edited."' \
+      "$fx/threads" > "$fx/threads-after-login" ;;
+    extra) jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.totalCount += 1' \
+      "$fx/threads" > "$fx/threads-after-login" ;;
+    unread) printf '{}\n' > "$fx/threads-after-login"; want=3 ;;
+    head) jq --arg head "$B" '.headRefOid = $head' "$fx/view" > "$fx/view-after-refresh" ;;
+    new-head) jq --arg head "$B" '.headRefOid = $head' "$fx/view" > "$fx/view-after-login" ;;
+  esac
+  finding_worker "fresh-$race" --resolve
+  [[ "$W_RC" == "$want" && "$(cat "$fx/review-events" 2>/dev/null)" == "$expected" ]] \
+    || r15_thread_result+=" $race after inventory: rc $W_RC or thread write."
+  case "$race" in
+    edit|extra) [[ "$W_OUT" == 'not-ready threads: reply or finding on thread thread_A changed before resolution' ]] ;;
+    unread) [[ "$W_ERR" == *'answered an invalid page'* ]] ;;
+    head|new-head) [[ "$W_ERR" == *'pull request head or state changed'* ]] ;;
+  esac || r15_thread_result+=" $race: missing diagnostic."
+  ready_reset
+done
+
 finding_worker f-missing --resolve
 [[ "$W_RC" == 1 && ! -e "$GHFX/review-events" ]] || got="${got:+$got; }unhandled thread: rc $W_RC or write"
 for world in f-thread f-human f-reply-bad f-reply-race f-resume; do
@@ -2628,6 +2672,67 @@ if [ -z "$got" ]; then
   pass 'merge binds answers and consent to head'
 else
   fail 'merge binds answers and consent to head' 'exact decisions in the PR and fresh consent after a head change' "$got"
+fi
+
+got="$r15_thread_result"
+for world in grill-fenced-only grill-fenced-real grill-duplicate; do
+  {
+    cat <<'EXAMPLES'
+
+## Examples
+
+   ````markdown
+## Grill decisions
+1. A fenced example.
+```
+## Grill decisions
+2. A shorter fence does not close the block.
+~~~~
+## Grill decisions
+3. A different fence does not close the block.
+````
+~~~~markdown
+~~~~ trailing text
+## Grill decisions
+4. A closing fence cannot carry text.
+~~~~~
+
+## Decisions elsewhere do grill
+1. A heading outside the contract.
+EXAMPLES
+    if [ "$world" != grill-fenced-only ]; then
+      printf '\n'
+      cat "$BOX/grill"
+    fi
+    if [ "$world" = grill-duplicate ]; then
+      printf '\n%s\n\n1. A second real section.\n' "$(sed -n '/^## Decis/p' "$ROOT/templates/missao.md")"
+    fi
+    printf '\n## Next section\n\nNot a grill choice.\n'
+  } >> "$MD/00-missao.md"
+  land "$world"
+  worker pr-grill "$MD"
+  case "$world" in
+    grill-fenced-only)
+      [[ "$W_RC" == 0 && -z "$W_OUT" ]] || got+=" examples became decisions (rc $W_RC)."
+      ready_is "$world" 0 "ready $HEADNOW" "$world"
+      ;;
+    grill-fenced-real)
+      [[ "$W_RC" == 0 && "$W_OUT" == "$grill_body" ]] || got+=" real decisions lost (rc $W_RC)."
+      serve_grill_body "$world" "$grill_body"
+      ready_is "$world" 0 "ready $HEADNOW" "$world"
+      ;;
+    grill-duplicate)
+      [[ "$W_RC" == 1 && -z "$W_OUT" ]] || got+=" duplicate sections accepted (rc $W_RC)."
+      ready_is "$world" 1 'not-ready grill: cannot read the choices' "$world"
+      ;;
+  esac
+  ready_reset
+done
+if [ -z "$got" ]; then
+  pass 'worker uses fresh thread evidence and actual grill decisions'
+else
+  fail 'worker uses fresh thread evidence and actual grill decisions' \
+    'no stale thread writes, examples ignored and duplicate grill sections refused' "$got"
 fi
 
 # --- R27: the mergeable item --------------------------------------------------------------------

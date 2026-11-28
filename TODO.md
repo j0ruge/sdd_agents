@@ -99,7 +99,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   missão `20261117-o-worker-orquestrador` (2026-11-18)
 
 - [ ] **O `pr-ready` não lê o corpo de uma revisão, a `CHANGES_REQUESTED` sem inline nem o `local/ci`** —
-  `bin/sdd-worker:1988` (`cmd_pr_ready`) — a régua original só nomeava threads. No PR #414, 18 dos 38
+  `bin/sdd-worker:2000` (`cmd_pr_ready`) — a régua original só nomeava threads. No PR #414, 18 dos 38
   achados do CodeRabbit estavam no corpo da revisão. O I8 da L5b já exige `local/ci` no SHA testado e
   atribui a publicação ao ato `review`. Faltava ler o corpo da revisão e a `CHANGES_REQUESTED` sem inline.
   Direção: o I9 registra o tratamento dos achados e bloqueia o merge com pendência. RESOLVED by 2d81fe7
@@ -184,7 +184,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto pelo `coderabbitai` no PR #414, triado pela sessão orquestradora (2026-11-19)
 
 - [ ] **Os probes de nota do `pr-ready` passariam pelo item `dirty` com o leitor de nota frouxo** —
-  `tests/check-worker.sh:2190` (`grade_is`) — as sondas `Security B`, `Overall A-`, a da linha recuada e a da
+  `tests/check-worker.sh:2198` (`grade_is`) — as sondas `Security B`, `Overall A-`, a da linha recuada e a da
   tabela sem linha editam o `40-review-r2.md` sem `land` e casam só `not-ready review: `, e o `dirty` também
   reprova a árvore suja com esse prefixo: um `pr-ready` que aceitasse B ou A- seguiria vermelho pelo motivo
   errado. Direção: `land` depois de cada edição e exigir o texto do ramo (`grades B`, `has no row for`), como a
@@ -219,6 +219,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-25)
 
 ### Contrato e configuração
+
+- [ ] **O worker não ignora disposições em cercas recuadas** — `bin/sdd-worker:1745` (`review_dispositions`) —
+  No mawk, o leitor deixa espaços antes do delimitador recuado. Pode tratar exemplo como evidência de revisão.
+  Direção: medir o recuo de até três espaços e testar a recusa de uma disposição dentro de uma cerca recuada.
+  Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/checkpoint-notas.md` — descoberto por `sdd-executor`
+  na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-28)
 
 - [ ] **O leitor de lookahead não conta o título ATX na linha de um marcador de lista** —
   `bin/sdd-worker-ahead:116` (`re.fullmatch`) — o título de `- # Owner request` não entra na contagem.

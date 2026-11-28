@@ -476,7 +476,8 @@ requiring `allows … merge` and `pr-ready`.
 
 After the PR opens, read its existing body. Prepare the body file with the product summary,
 evidence and bot participation, leaving out any older grill section. The same renderer provides
-all grill answers and their decisions, including ◆ choices, from the committed mission. Publish
+all grill answers and their decisions, including ◆ choices, from the committed mission. It skips
+fenced examples and refuses a mission with two decision sections outside code fences. Publish
 with this block as `publish_grill "$mission_dir" "$pr" "$body_file"`. It puts the decisions first,
 where they cannot be part of an earlier quote or code block.
 
@@ -618,9 +619,10 @@ GitHub account for this step and for `pr-ready`, with permission to write commit
 suite fails or never completes, the head moves, or publication fails, record the diagnostic and
 stop the act. Do not proceed on a previously read verdict. After a successful publication, run
 `sdd-worker review-findings <mission-dir> <pr> --resolve`
-from the same clean checkout. The verb uses the published round to reply with the fix commit,
-verifies that reply, then resolves and verifies the thread. It only handles a single bot finding
-with no other reply except its own verified one from a previous attempt. Do not resolve human,
+from the same clean checkout. The verb uses the published round to reply with the fix commit.
+It fetches the thread again and checks the unchanged finding, the exact worker reply and the
+open PR head before resolving the thread, including when reusing a reply from a previous attempt.
+It reads the resolution back and only handles a single bot finding with no other reply. Do not resolve human,
 unhandled or ambiguous threads. On unreadable evidence, an unverified write or remaining findings,
 record the reason and stop the act. Otherwise ask `@codex review` on the pull request, always,
 and wait for its receipt on the new head. Re-read findings if a review arrives during the wait.

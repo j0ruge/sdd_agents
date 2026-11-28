@@ -1832,8 +1832,8 @@ review_resolve_thread() {
   body="$(review_reply_body "$sha" "$record")"
   stage="$(review_thread_stage "$record" "$login" "$body")" || return 3
   if [ "$stage" = resolved ] || [ "$stage" = changed ]; then return 0; fi
-  review_pr_still_open "$root" "$pr" "$head" || return $?
   if [ "$stage" = new ]; then
+    review_pr_still_open "$root" "$pr" "$head" || return $?
     if ! gh_at "$root" api graphql -f \
          'query=mutation($id:ID!,$body:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$id,body:$body}){comment{id body author{login}}}}' \
          -f "id=$id" -f "body=$body" ||
@@ -1843,14 +1843,14 @@ review_resolve_thread() {
        ' >/dev/null 2>&1 <<< "$GH_OUT"; then
       gh_unread "gh api graphql could not verify reply to thread $id"; return 3
     fi
-    gh_review_threads "$root" "$repo" "$pr" || return $?
-    stage="$(review_thread_stage "$record" "$login" "$body")" || return 3
-    if [ "$stage" != replied ]; then
-      printf 'not-ready threads: reply or finding on thread %s changed before resolution\n' "$id"
-      return 1
-    fi
-    review_pr_still_open "$root" "$pr" "$head" || return $?
   fi
+  gh_review_threads "$root" "$repo" "$pr" || return $?
+  stage="$(review_thread_stage "$record" "$login" "$body")" || return 3
+  if [ "$stage" != replied ]; then
+    printf 'not-ready threads: reply or finding on thread %s changed before resolution\n' "$id"
+    return 1
+  fi
+  review_pr_still_open "$root" "$pr" "$head" || return $?
   if ! gh_at "$root" api graphql -f \
        'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}' -f "id=$id" ||
      ! jq -es --arg id "$id" 'length == 1 and (.[0] | (.errors // [] | length) == 0 and
@@ -1916,11 +1916,23 @@ grill_section() {
   local mission
   mission="$(git -C "$1" show "$2:./00-missao.md")" || return 1
   awk '
-    /^## (Decis[^\n]* do grill|Grill decisions)([[:blank:](]|$)/ {
+    {
+      text = $0
+      if (text !~ /^    /) sub(/^ +/, "", text)
+      if (match(text, /^(```+|~~~+)/)) {
+        mark = substr(text, 1, 1)
+        if (!width) { fence = mark; width = RLENGTH; next }
+        if (mark == fence && RLENGTH >= width && substr(text, RLENGTH + 1) ~ /^[ \t]*$/) {
+          width = 0; next
+        }
+      }
+    }
+    width { next }
+    text ~ /^##[ \t]+(Decis\303\265es do grill|Grill decisions)( \([^)]*\))?([ \t]+#+)?[ \t]*$/ {
       if (++seen > 1) exit 1
       heading = $0; section = 1; next
     }
-    /^#{1,2} / { section = 0 }
+    text ~ /^##?([ \t]|$)/ { section = 0 }
     section && !started && /^[0-9]+[.] / { print heading "\n"; started = 1 }
     section && started { print }
   ' <<< "$mission"
