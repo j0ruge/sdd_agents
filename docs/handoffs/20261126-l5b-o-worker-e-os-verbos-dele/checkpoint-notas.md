@@ -1535,3 +1535,17 @@
 - intervention: sdd run --phase REVIEW (the starting phase was forced from the CLI) — REVIEW — 2026-11-28 19:45 · written by the runner
 - 2026-11-28 20:06 · `R24` · REVIEW r12, achado #1 — título válido do grill some após continuação de parágrafo e pr-ready aceita corpo sem escolhas.
 - 2026-11-28 20:06 · `R25` · REVIEW r12, achado #2 — nova sonda de local/ci reprova a cópia sob /tmp antes dos controles do ledger.
+- 2026-11-28 20:45 · `R24` · R24 sabotage: voltar a abrir lista ordenada no meio do parágrafo → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: carregar o parágrafo de um item para seu irmão → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: impedir também a lista que começa em 1 → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: ignorar o delimitador de lista ) → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: não encerrar o parágrafo ao encontrar linha em branco → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: não encerrar o parágrafo ao fechar uma cerca → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: não encerrar o parágrafo em título ATX → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: não encerrar o parágrafo em título Setext → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: não encerrar o parágrafo em separador temático → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: não encerrar o parágrafo em citação → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: iniciar parágrafo em código recuado → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: não registrar parágrafo em texto → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · Controles íntegros verdes antes e depois de 12 sabotagens em cópia do worker, com grupo próprio, prazo de 45 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo. Contrato relido no comando e no pipeline.
+- 2026-11-28 20:45 · `R24` · TDD: na base `f7387e6d`, `pr-grill` omitiu a escolha e `pr-ready` aceitou o corpo incompleto em três continuações (sonda rc 1). No conteúdo de `6a8538f8`, a sonda publica o título recuado, exige o corpo completo e distingue a lista real iniciada em 2 após linha em branco. As oito escolhas da missão mantiveram a saída idêntica. `tests/run-all.sh` → rc 0, 21 etapas, 126 sondas do worker e 3 casos Codex em `skipped`. Check R24 → `1`.
