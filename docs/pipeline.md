@@ -1982,9 +1982,10 @@ Two files make it:
   still records either as `budget-exhausted`. Missing or ambiguous evidence establishes neither
   ceiling. A run that exits with rc 3 has its own pager and is not paged again by the worker.
   An extra lot is proposed in a separate checkout and takes effect only when the queue and the
-  owner's new signature land together. After a merge, the session records the confirmed merge
-  before opening any follow-up PR. It recovers that PR by its branch and finishes its review
-  and merge under their own gates before asking `next` again.
+  owner's new signature land together. Before the mission merge, the session records the exact
+  PR and head in the journal. After an interrupted request, it confirms that merge against
+  GitHub before advancing the queue. It records the confirmed merge before opening any follow-up
+  PR, recovers that PR by its branch, and finishes its review and merge before asking `next` again.
   The command also writes the five stops, what no level grants, and how the session keeps its
   own context window for a whole night.
 - `bin/sdd-worker` answers, from artifacts, the questions that used to be the model's reading and

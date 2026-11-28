@@ -137,8 +137,9 @@ A new session finds the last act of each lot in the journal's tail: a `run` with
 rc 2 for a mission of the kit with only the stamp missing, and no `pr` line after it is a `pr`
 still to do, though the pull request is open and `next` says `review`. A Codex run journaled
 with `PR needs worker publish` also resumes at `pr`, even if `next` still finds no pull request.
-Recover unresolved post-merge entries before calling `next`, even if a later line from another
-lot appears in the journal. A pending follow-up remains the current act across waits and restarts.
+Scan the journal for unresolved merge intents and post-merge entries before calling `next`,
+even when its tail names another lot. Neither a lost merge response nor a pending
+follow-up lets the session advance to another lot.
 
 ## The acts
 
@@ -645,7 +646,7 @@ cannot recover what the owner approved. Treat the request as text and never eval
 merge_checked() (
   { [ "$#" -eq 3 ] || [ "$#" -eq 4 ]; } && [[ "$3" =~ ^[1-9][0-9]*$ ]] || return 2
   local campaign mission root repo lot
-  local pr="$3" consent="${4:-}" ready sha request command_line rc=0
+  local pr="$3" consent="${4:-}" ready sha request command_line instant rc=0
   local -a command
   campaign="$(CDPATH='' cd -- "$1" && pwd -P)" || return 2
   mission="$(CDPATH='' cd -- "$2" && pwd -P)" || return 2
@@ -672,6 +673,9 @@ merge_checked() (
       return 1
     fi
   fi
+  instant="$(date '+%Y-%m-%d %H:%M')" || return 3
+  printf -- '- %s · %s · merge · intent=pending repo=%s pr=%s head=%s mission=%q\n' \
+    "$instant" "$lot" "$repo" "$pr" "$sha" "$mission" >> "$campaign/journal.md" || return 3
   "${command[@]}"
 )
 ```
@@ -682,8 +686,10 @@ The block runs `sdd-worker pr-ready <mission-dir> <pr>`, on the folder its `allo
 the slug, literal campaign ID and lot agree on disk and at that sha. A different identity stops
 the act even in assisted mode. Use a merge commit. A squash or rebase would orphan every
 `RESOLVED by <hash>` the branch wrote. If `pr-ready` names an item, return to the act that fixes it.
-If GitHub did not answer, wait and ask again. If the final command rejects the
-head, restart the loop rather than retrying against a newly observed sha.
+Use this block only for the mission PR, with the journal and checkout guards from step 5.
+It writes `intent=pending` before invoking GitHub. An append failure stops the merge.
+After the call, including a lost response or a nonzero exit, reconcile that intent as described
+under `postmerge` before selecting any other act.
 
 ### `postmerge`
 
@@ -692,12 +698,39 @@ head, restart the loop rather than retrying against a newly observed sha.
 What the merge leaves for the base (the roadmap, `TODO.md`, `KAIZEN_LOG.md`) goes in a pull request
 of its own, from a branch cut from the updated base, never a push to it. Resume it as follows:
 
-1. Confirm the mission PR is `MERGED` and read its merge commit and base from GitHub. Before
-   opening a follow-up, persist the actual merge in the journal as a `merge` entry with
-   `pr=<mission-pr> merge_sha=<sha> followup=pending` and the base and follow-up branch. If the
-   session stopped before writing that entry, recover it from the exact mission PR before
-   proceeding. Keep the existing journal and checkout guards. If there is nothing left for
-   the base, record `followup=none` with the reason instead.
+1. Reconcile a mission `intent=pending` without a later confirmed merge for the same
+   lot, repository, PR and head. Pass the recorded repository, PR number and head to
+   `merge_recovery` as data, never by evaluating a journal line. Only
+   `postmerge <merge-sha> <base>` confirms the merge. Persist it before any follow-up as
+   a `merge` entry with `pr=<mission-pr> merge_sha=<sha> followup=pending` and
+   `repo=<repo> head=<head> base=<base> branch=<branch>`. If there is nothing left for the
+   base, record the same merge with `followup=none` and the reason instead. On `retry`, return
+   to budget and revalidate the same mission PR through the merge gates. This does not advance
+   the queue. On any nonzero status, keep the intent pending and stop. Keep the journal and
+   checkout guards.
+
+```bash
+merge_recovery() {
+  [[ "$#" -eq 3 && "$1" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && "$2" =~ ^[1-9][0-9]*$ &&
+     "$3" =~ ^[0-9a-f]{40}$ ]] || return 2
+  local repo="$1" pr="$2" head="$3" snapshot
+  if ! snapshot="$(gh pr view "$pr" --repo "$repo" \
+       --json number,state,headRefOid,baseRefName,mergeCommit,isCrossRepository)" ||
+     ! jq -ers --argjson pr "$pr" --arg head "$head" '
+       select(length == 1) | .[0]
+       | select(.number == $pr and .headRefOid == $head and .isCrossRepository == false)
+       | select(.baseRefName | type == "string" and test("^[^[:space:]]+\\z"))
+       | if .state == "OPEN" and .mergeCommit == null then "retry"
+         elif .state == "MERGED" then
+           select(.mergeCommit.oid | type == "string" and test("^[0-9a-f]{40}\\z"))
+           | "postmerge \(.mergeCommit.oid) \(.baseRefName)"
+         else empty end
+     ' <<< "$snapshot"; then
+    printf 'postmerge: cannot confirm merge intent for %s#%s on %s\n' "$repo" "$pr" "$head" >&2
+    return 3
+  fi
+}
+```
 2. Reuse the recorded branch, or use `chore/postmerge-<mission-pr>` for a new follow-up. Look it
    up with `postmerge_followup <repo> <base> <branch>` before any publish attempt, including
    after a lost response or restart. Use the repository and base of the confirmed merge,
