@@ -899,23 +899,23 @@ budget_repo_key() {
 # each checkout of the set is read (campaign_set: the campaign's checkout, then each worktree that
 # holds a mission of the campaign, and no other), and the first that would beat the signed cap is
 # the one the stop names.
-# The campaign ceiling is a hard limit (achado #3 and decision 2 of the owner on the r6): below it,
+# The campaign ceiling applies to known costs (achado #3 and decision 2 of the owner on the r6):
 # budget also holds what is left (the ceiling's cents less the sum's) against the signed mission
 # cap, and a left below that cap is rc 1, on
 # `no room — campaign US$ <spent> of <ceiling> leaves US$ <left>, below the mission cap US$ <cap> …`:
-# the next run may spend up to its cap, and would pass the ceiling. A left equal to the cap opens
-# the run, and the campaign then ends at its ceiling exactly; a spend that reached the ceiling is
+# the next run may spend up to its cap and pass the ceiling. Equal headroom permits the run, which
+# could use all the remaining known budget. A known spend that reached the ceiling is
 # the campaign line, rc 1, before any of this. The cap goes to cents from its text as signed, never
 # through a %.2f nor a binary product (1.10 * 100 is 110.00000000000001), and a fraction of a cent
 # rounds up: a run capped at 0.014 may spend more than the one cent left. The cap compared is the
 # signed one, not the one the runner applies, because that one never passes the signed (a config
 # that would set it higher stops budget above) and one below it only spends less: so a campaign may
-# end with up to one mission cap unused, and passes the one signed only by three spends: what the
-# runner spends past its own cap in a phase and the spend of a mission that budget does not find
-# (one that never reached the base and whose worktree was removed), both in Declared limits below,
-# and the spend of the orchestrating session and of its subagents, outside both ceilings. budget
-# does not know the act that follows it, so the stop holds before every act, a merge of a lot whose
-# run is over among them.
+# end with up to one mission cap unused. A phase can overshoot its own cap and the campaign
+# ceiling. The sum excludes legacy costs that budget cannot attribute to the campaign, the
+# orchestrating session and its subagents, and unknown Codex charges. There is no reliable
+# USD value for those unbilled sessions. budget does not know the act that follows it, so the
+# stop holds before every act, including a merge after the corresponding lot's run has ended.
+#
 # Declared limits: the runner reads its own spend before a phase opens, so a phase may spend past
 # BUDGET_MISSION_USD, and the campaign past its ceiling by that much; the room is one run's, and the
 # loop of commands/sdd-worker.md launches one run at a time; a legacy row with no repository

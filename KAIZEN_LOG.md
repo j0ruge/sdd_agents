@@ -19,7 +19,7 @@ incremento ao comando, ao resultado esperado e ao commit.
 
 A [QA](docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/30-handoff-qa.md#o-que-foi-feito)
 conferiu os 18 marcadores locais dos pares TODO/issue. A suíte medida em
-`8b093116` com `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` passou em 21 etapas,
+`1446b628` com `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` passou em 21 etapas,
 com 114 sondas do worker e 3 casos Codex em `skipped`, conforme a
 [REVIEW r9](docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/40-review-r9.md).
 As jornadas usaram serviços simulados e não verificaram permissões reais no GitHub.

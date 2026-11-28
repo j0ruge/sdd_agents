@@ -165,8 +165,10 @@ worker** ([ADR 0022](docs/adr/0022-the-worker-is-a-session-orchestrator.md)): an
 session, following `commands/sdd-worker.md`, that takes a queue of missions through plan, approval,
 run, review and merge inside a delegation the owner signed with `sdd-worker delegate` — a file with
 a level (`assisted` < `pr` < `plan` < `merge` < `full`), the lots it covers, an end and two
-ceilings. The verbs only answer: the effective level, whether an act fits it, the spend, the next
-act, and whether a pull request meets the merge bar on its head sha. An absent, unsigned, expired
+ceilings. The read verbs report the effective level, whether an act fits it, the spend, the next
+act, and whether a pull request meets the merge bar. The review act uses `review-ci` to publish the
+suite result as `local/ci` on the tested PR head. `pr-ready` requires success from the worker's
+GitHub account on that same PR head. An absent, unsigned, expired
 or illegible delegation answers `assisted`, and then the worker does nothing alone. With the
 `bin/` directory on the `PATH`, `sdd-worker` is there too; with only `sdd` symlinked, link
 `sdd-worker` as well, or call it by the path `commands/sdd-worker.md` resolves:

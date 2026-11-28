@@ -2305,19 +2305,18 @@ match it is refused. The successor is only a draft until the predecessor merges,
 base and plan are checked and approval is authorized. Ancestry is tested against the base and
 checkout head captured before those checks, and both commits must still match afterward.
 
-**The campaign ceiling is a hard limit.** Below the ceiling, `budget` holds what is left of it, the
-ceiling's cents less the sum's, against the signed mission cap, in cents from its text: a fraction
-of a cent rounds up, and nothing goes through a `%.2f` or a binary product (`1.10 * 100` is
-`110.00000000000001`). A left below the cap is rc 1, on the line
+**The campaign ceiling applies to known costs.** Below the ceiling, `budget` compares the remaining
+cents after known spend with the signed mission cap. It rounds fractional cents in the cap up and
+does not use `%.2f` or a binary product (`1.10 * 100` is `110.00000000000001`). If less than one mission
+cap remains, it exits 1 on the line
 `no room — campaign US$ <spent> of <ceiling> leaves US$ <left>, below the mission cap US$ <cap> …`,
-since the next run may spend up to its cap; a left equal to it opens the run, and the campaign then
-ends at its ceiling exactly. The cap compared is the signed one, because the cap the runner applies
-never passes the signed (a config that would set it higher stops `budget` first) and one below it
-only spends less. So the campaign may end with up to one mission cap unused, and passes the one
-signed only by the phase the runner may spend past its own cap, by the spend of a mission `budget`
-does not find, and by the spend of the orchestrating session and of its subagents, which is
-outside both ceilings (all three in Declared limits). `budget` does not know the act it comes
-before, so the stop holds before every one, a merge among them.
+or its `campaign known US$` form. Equal headroom permits the run, which could use all the remaining
+known budget. The cap compared is the signed one, because what the runner applies never passes the signed
+cap. A config above it stops `budget` first. The campaign may end with up to one mission cap unused.
+Unknown Codex charges and reference estimates are not part of the sum. Neither are unattributed
+mission costs or the spend of the orchestrating session and its subagents. A runner phase can
+overshoot its own cap and the campaign ceiling, as described in Declared limits. `budget` does not
+know the next act, so the stop applies before every act, including merge.
 
 **`next`** walks the lots in table order and stops at the first one not merged: no mission → `plan`;
 a mission whose `aprovacao:` the runner's `gate_PLAN` would not admit (only `auto` and `humano-…`

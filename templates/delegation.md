@@ -71,19 +71,17 @@ procedência incerta ou repetição sem avanço mantém a parada.
 
 ## O teto da campanha
 
-O `budget_campaign_usd:` é limite duro. Abaixo dele, o `bin/sdd-worker budget` compara o que resta
-(o teto menos o gasto, em centavos) com o `budget_mission_usd:` assinado, também em centavos (a
-fração de centavo arredonda para cima), e sai com rc 1 numa linha `no room — …`, que nomeia o resto
-e o teto de missão, quando o resto é menor: o `run` seguinte pode gastar até o teto dele e passaria
-do da campanha. Resto igual ao teto de missão ainda abre o `run`, e a campanha termina no teto. A
-comparação é com o teto assinado, porque o que o runner aplica nunca passa dele (o `budget` já para
-num `.sdd/config.sh` que o passa). Assim a campanha pode acabar com até um teto de missão sem usar,
-e só passa do assinado por três gastos: o que o runner gasta além do próprio teto (ele lê o gasto
-antes de abrir cada fase, e uma fase pode gastar além do `BUDGET_MISSION_USD`), o de uma missão
-sem atribuição no histórico, e o da sessão que orquestra a campanha e dos subagentes dela, fora
-dos dois tetos. O ledger que o runner escreve nesta máquina não inclui essa sessão. A parada vale
-antes de todo ato, inclusive o merge. Para seguir, assine um teto de campanha maior ou um teto de
-missão de no máximo o que resta.
+O `budget_campaign_usd:` limita os custos conhecidos. O `bin/sdd-worker budget` compara o saldo
+(o teto menos o gasto conhecido, em centavos) com o `budget_mission_usd:` assinado. Uma fração de
+centavo no teto da missão arredonda para cima. Com saldo menor que o teto da missão, o comando
+sai com rc 1 numa linha `no room — …` que informa os dois valores. Saldo igual ainda permite o `run`,
+que pode consumir todo o saldo conhecido. A comparação usa o teto assinado porque o runner não
+aplica um valor maior. O `budget` já para se o `.sdd/config.sh` pedir mais. Assim a campanha pode
+terminar com até um teto de missão sem usar. O cálculo não inclui custos desconhecidos do Codex,
+estimativas, gastos sem atribuição nem a sessão orquestradora e seus subagentes. O runner lê o
+gasto antes de abrir cada fase, então uma fase pode gastar além do `BUDGET_MISSION_USD`.
+A parada vale antes de todo ato, inclusive o merge. Para seguir, assine um teto de campanha
+maior ou um teto de missão de no máximo o que resta.
 
 O `budget` soma os registros atribuídos ao repositório e à campanha mesmo depois de remover
 o worktree, sem duplicar um evento quando a missão também está visível. Um registro antigo sem

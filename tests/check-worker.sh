@@ -2886,13 +2886,6 @@ prose_missing() {
   done
   { grep -qF 'SDD_GATE_WHY="$' <<< "$s" && ! grep -qF "SDD_GATE_WHY='" <<< "$s"; } \
     || printf 'stops: SDD_GATE_WHY by variable\n'
-  # The pager call passes the fields the runner's escalation_hook passes (bin/sdd), the project and
-  # the phase among them: a hook that reads ${SDD_PROJECT:?} aborts on a stop of the worker, and the
-  # owner is not paged (P2 of the Codex on PR #414). Read inside the code fence, not in prose.
-  items="$(awk '/^```/ { c = !c; next } c' <<< "$s")"
-  for p in 'SDD_PROJECT=' 'SDD_PHASE='; do
-    grep -qF "$p" <<< "$items" || printf 'stops: %s in the pager call\n' "$p"
-  done
   items="$(section "$1" 'Never' 2>/dev/null | grep '^- ')"
   for p in 'Delete a branch or a worktree' 'Push to the base branch' 'visual acceptance' "kit's main checkout"; do
     grep -qF "$p" <<< "$items" || printf 'never: %s\n' "$p"
@@ -2992,11 +2985,6 @@ SDD_REASON=next-stop'
 control 'why pasted' prose_missing 'stops: SDD_GATE_WHY by variable' "s/SDD_GATE_WHY=\"\\\$why\"/SDD_GATE_WHY='<line>'/"
 control 'why pasted beside the variable' prose_missing 'stops: SDD_GATE_WHY by variable' "/SDD_GATE_WHY=\"\\\$why\"/ s/\$/ SDD_GATE_WHY='<line>'/"
 control 'why pasted between double quotes' prose_missing 'stops: SDD_GATE_WHY by variable' 's/SDD_GATE_WHY="\$why"/SDD_GATE_WHY="<line>"/'
-control 'no project in the call' prose_missing 'stops: SDD_PROJECT= in the pager call' 's/ SDD_PROJECT="\${PROJECT_NAME:-}"//'
-control 'no phase in the call' prose_missing 'stops: SDD_PHASE= in the pager call' 's/ SDD_PHASE="\$act"//'
-control 'project only beside the call' prose_missing 'stops: SDD_PROJECT= in the pager call' 's/ SDD_PROJECT="\${PROJECT_NAME:-}"//
-/^## The five stops$/a\
-SDD_PROJECT="${PROJECT_NAME:-}"'
 if [ -z "$got" ]; then
   pass 'command: the five stops, the never list and the context rules are written'
 else
@@ -5750,7 +5738,7 @@ budget_is strict 1 "$want" "$k/docs/campaigns/ce-strict"
 # the next numbered item or a blank line ends it.
 item_of() { awk -v p="$2" '!on && index($0, p) == 1 { on = 1; print; next } on && (/^[0-9]+\. / || !NF) { exit } on' <<< "$1" | squeeze; }
 CEIL_STOP='A `no room — …` line of `budget`'
-CEIL_PIPE='**The campaign ceiling is a hard limit.**'
+CEIL_PIPE='**The campaign ceiling applies to known costs.**'
 # ceiling_missing <root> — what the prose does not write of the rule: `ceiling: loop` (step 1 of the
 # loop names the `no room — …` line), `ceiling: stop` (the paragraph of the stops that opens on that
 # line pages it as `no-room` and says it is not `campaign-ceiling`), `ceiling: pipeline row` (the
@@ -5807,7 +5795,7 @@ tree_control 'pipeline: row' ceiling_missing 'ceiling: pipeline row' docs/pipeli
   '/^| `sdd-worker budget <campaign-dir>` |/ s/`no room — …`/a short room/'
 tree_control 'pipeline: the row phrase only in the prose' ceiling_missing 'ceiling: pipeline row' docs/pipeline.md \
   '/^| `sdd-worker budget <campaign-dir>` |/ s/`no room — …`/a short room/
-/^\*\*The campaign ceiling is a hard limit\.\*\*/ s/$/ (`no room — …`)/'
+/^\*\*The campaign ceiling applies to known costs\.\*\*/ s/$/ (`no room — …`)/'
 tree_control 'pipeline: rule' ceiling_missing 'ceiling: pipeline rule' docs/pipeline.md 's/`no room — campaign US\$/`no room US$/'
 tree_control 'pipeline: unused' ceiling_missing 'ceiling: pipeline unused' docs/pipeline.md \
   's/up to one mission cap unused/some money unused/'
@@ -5815,12 +5803,12 @@ tree_control 'pipeline: signed' ceiling_missing 'ceiling: pipeline signed' docs/
   's/never passes the signed/may pass the signed/'
 tree_control 'pipeline: the paragraph renamed' ceiling_missing \
   $'ceiling: pipeline rule\nceiling: pipeline unused\nceiling: pipeline signed' docs/pipeline.md \
-  's/^\*\*The campaign ceiling is a hard limit\.\*\*/**The campaign ceiling.**/'
+  's/^\*\*The campaign ceiling applies to known costs\.\*\*/**The campaign ceiling.**/'
 tree_control 'pipeline: phase' ceiling_missing 'ceiling: pipeline phase' docs/pipeline.md \
   's/a phase may spend past `BUDGET_MISSION_USD`/a phase spends/'
 tree_control 'pipeline: phase only above the limits' ceiling_missing 'ceiling: pipeline phase' docs/pipeline.md \
   's/a phase may spend past `BUDGET_MISSION_USD`/a phase spends/
-/^\*\*The campaign ceiling is a hard limit\.\*\*/ s/$/ a phase may spend past `BUDGET_MISSION_USD`/'
+/^\*\*The campaign ceiling applies to known costs\.\*\*/ s/$/ a phase may spend past `BUDGET_MISSION_USD`/'
 tree_control 'template: rule' ceiling_missing 'ceiling: template rule' "$T13" 's/`no room — …`/a stop/'
 tree_control 'template: the line only in another section' ceiling_missing 'ceiling: template rule' "$T13" \
   's/`no room — …`/a stop/
@@ -6763,6 +6751,43 @@ if [ -z "$got" ]; then
 else
   fail 'stop preserves cause and original line' \
     'one decision per verb, same line in journal and pager, distinct run causes and no duplicate page' "$got"
+fi
+
+# --- Mission R19: the fields must reach the pager ------------------------------------------------
+pager_call_missing() (
+  CDPATH='' cd "$stop_box" || exit 1
+  unset SDD_REASON SDD_PHASE SDD_MISSION SDD_PROJECT SDD_GATE_WHY
+  act=next mission=stop-mission reason=next-stop lot=L1 campaign_dir=campaign rc=1
+  why="stop L1 — the owner's settings leave US\$ 10"
+  : > pager
+  eval "$(section "$1" 'The five stops' | stop_example 1)" &&
+    [ "$(cat pager)" = "$(printf '%s\n' "$reason" "$act" "$mission" stop-fixture "$why")" ] ||
+    printf '%s\n' "$pager_missing"
+)
+
+pager_missing='stops: pager did not receive the five fields exactly once'
+got="$(pager_call_missing "$COMMAND")"
+control 'no project in the call' pager_call_missing "$pager_missing" 's/ SDD_PROJECT="\${PROJECT_NAME:-}"//'
+control 'no phase in the call' pager_call_missing "$pager_missing" 's/ SDD_PHASE="\$act"//'
+control 'project only beside the call' pager_call_missing "$pager_missing" 's/ SDD_PROJECT="\${PROJECT_NAME:-}"//
+/^## The five stops$/a\
+SDD_PROJECT="${PROJECT_NAME:-}"'
+control 'project only as a comment in the pager fence' pager_call_missing "$pager_missing" \
+  's/ SDD_PROJECT="\${PROJECT_NAME:-}"//
+/^[[:blank:]]*( \. \.sdd\/config\.sh/ i\
+  # SDD_PROJECT="${PROJECT_NAME:-}"'
+control 'phase only in another command in the pager fence' pager_call_missing "$pager_missing" \
+  's/ SDD_PHASE="\$act"//
+/^[[:blank:]]*( \. \.sdd\/config\.sh/ i\
+  : SDD_PHASE="$act"'
+control 'no reason in the call' pager_call_missing "$pager_missing" 's/ SDD_REASON="\$reason"//'
+control 'no mission in the call' pager_call_missing "$pager_missing" 's/SDD_MISSION="\$mission" //'
+control 'why rewritten in the call' pager_call_missing "$pager_missing" 's/SDD_GATE_WHY="\$why"/SDD_GATE_WHY="rewritten"/'
+if [ -z "$got" ]; then
+  pass 'worker pager checks the invocation that sends the event'
+else
+  fail 'worker pager checks the invocation that sends the event' \
+    'one delivery with the five original fields, and no credit for fields outside the call' "$got"
 fi
 
 # --- I13: run the public launch block with a recording sdd --------------------------------------
