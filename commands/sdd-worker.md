@@ -222,7 +222,8 @@ and have the planner revalidate the draft against it. Follow the normal conflict
 Write the approval extract as above. Use the following block *instead of* the direct approval
 command for this delegated path. Use the lot, mission and worktree of the reserved plan,
 its absolute `mission_dir`, and the `predecessor_merge` SHA verified from its merged PR and
-recorded in the journal. Run with the same Git context as the reserved worktree.
+recorded in the journal. Run with the same Git context as the reserved worktree. Capture the base
+and checkout head before testing ancestry, and verify those same commits again after the checks.
 
 ```bash
   # Lookahead: revalidate the successor before delegated approval.
@@ -245,10 +246,10 @@ recorded in the journal. Run with the same Git context as the reserved worktree.
     git fetch --quiet --no-tags origin "+refs/heads/$base:$base_ref"
   }
   git check-ref-format "$base_ref" && refresh_base || exit 1
-  [[ "$predecessor_merge" =~ ^([a-f0-9]{40}|[a-f0-9]{64})$ ]] &&
-    git merge-base --is-ancestor "$predecessor_merge" "$base_ref" &&
-    git merge-base --is-ancestor "$base_ref" HEAD && current_approval || exit 1
   checked_base="$(git rev-parse "$base_ref")" && checked_head="$(git rev-parse HEAD)" || exit 1
+  [[ "$predecessor_merge" =~ ^([a-f0-9]{40}|[a-f0-9]{64})$ ]] &&
+    git merge-base --is-ancestor "$predecessor_merge" "$checked_base" &&
+    git merge-base --is-ancestor "$checked_base" "$checked_head" && current_approval || exit 1
   "$kit/tests/check-checkpoint.sh" --check "$mission_dir/checkpoint.md" || exit 1
   red="$("$kit/tests/check-checkpoint.sh" --red "$mission_dir/checkpoint.md" 2>&1)" || {
     printf '%s\n' "$red" >&2
@@ -519,7 +520,8 @@ a planner from the review signal alone.
 ```
 
 After the loop's budget and permission checks, run `review_scope "$pr" "$mission"` below from the
-mission worktree. A base that advanced does not on its own require integration.
+mission worktree. Even local untracked files reported by Git block scope selection. A base that
+advanced does not on its own require integration.
 
 ```bash
 review_scope() (
@@ -543,7 +545,7 @@ review_scope() (
     printf 'review: the PR head does not match this checkout; synchronize and check again\n' >&2
     return 3
   fi
-  if ! dirty="$(GIT_OPTIONAL_LOCKS=0 git status --porcelain)" || [ -n "$dirty" ]; then
+  if ! dirty="$(GIT_OPTIONAL_LOCKS=0 git status --porcelain --untracked-files=all)" || [ -n "$dirty" ]; then
     printf 'review: this act requires a clean checkout\n' >&2
     return 1
   fi
@@ -642,7 +644,7 @@ cannot recover what the owner approved. Treat the request as text and never eval
 ```bash
 merge_checked() (
   { [ "$#" -eq 3 ] || [ "$#" -eq 4 ]; } && [[ "$3" =~ ^[1-9][0-9]*$ ]] || return 2
-  local campaign mission root repo manifest identity declared lot
+  local campaign mission root repo lot
   local pr="$3" consent="${4:-}" ready sha request command_line rc=0
   local -a command
   campaign="$(CDPATH='' cd -- "$1" && pwd -P)" || return 2
@@ -650,8 +652,6 @@ merge_checked() (
   root="$(git -C "$mission" rev-parse --show-toplevel)" || return 2
   CDPATH='' cd -- "$root" || return 2
   sdd-worker budget "$campaign" >&2 || return
-  sdd-worker allows "$campaign" merge --mission "$mission" >&2 || rc=$?
-  [ "$rc" -le 1 ] || return "$rc"
   repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)" || return 3
   [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || return 3
   ready="$(sdd-worker pr-ready "$mission" "$pr")" || {
@@ -659,15 +659,9 @@ merge_checked() (
   }
   [[ "$ready" =~ ^ready\ ([0-9a-f]{40})$ ]] || return 3
   sha="${BASH_REMATCH[1]}"
-  manifest="$(git -C "$mission" show "$sha:./00-missao.md")" || return 2
-  identity="$(awk '
-    NR == 1 { if ($0 != "---") exit 1; next }
-    $0 == "---" { print campaign, lot; exit }
-    /^campaign: / && !campaign { campaign = $2 }
-    /^lot: / && !lot { lot = $2 }
-  ' <<< "$manifest")" || return 2
-  read -r declared lot <<< "$identity"
-  [[ "$declared" == "${campaign##*/}" && -n "$lot" ]] || return 2
+  lot="$(sdd-worker allows "$campaign" merge --mission "$mission" --head "$sha")" || rc=$?
+  [ "$rc" -le 1 ] || return "$rc"
+  [ -n "$lot" ] || return 2
   command=(gh pr merge "$pr" --merge --match-head-commit "$sha" --repo "$repo")
   printf -v command_line '%q ' "${command[@]}"
   printf -v request 'campaign=%q lot=%q mission=%q command=%s' \
@@ -683,9 +677,12 @@ merge_checked() (
 ```
 
 The block runs `sdd-worker pr-ready <mission-dir> <pr>`, on the folder its `allows` call read. Only
-`ready <sha>` (rc 0) can merge. Use a merge commit, never a squash or a rebase, which would
-orphan every `RESOLVED by <hash>` the branch wrote. If `pr-ready` names an item, return to the act
-that fixes it. If GitHub did not answer, wait and ask again. If the final command rejects the
+`ready <sha>` (rc 0) can merge. The initial `allows` check is preliminary. The final grant uses
+`allows ... merge --mission <mission-dir> --head <sha>` and supplies the lot for consent only if
+the slug, literal campaign ID and lot agree on disk and at that sha. A different identity stops
+the act even in assisted mode. Use a merge commit. A squash or rebase would orphan every
+`RESOLVED by <hash>` the branch wrote. If `pr-ready` names an item, return to the act that fixes it.
+If GitHub did not answer, wait and ask again. If the final command rejects the
 head, restart the loop rather than retrying against a newly observed sha.
 
 ### `postmerge`

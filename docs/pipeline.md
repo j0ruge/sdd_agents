@@ -2300,7 +2300,8 @@ even if the reserved worktree's base has no copy of the queue.
 Concurrent and resumed workers reuse that identity, including when another worker creates
 the reservation during a budget check. A checkout without a reservation or one that does not
 match it is refused. The successor is only a draft until the predecessor merges, the updated
-base and plan are checked and approval is authorized.
+base and plan are checked and approval is authorized. Ancestry is tested against the base and
+checkout head captured before those checks, and both commits must still match afterward.
 
 **The campaign ceiling is a hard limit.** Below the ceiling, `budget` holds what is left of it, the
 ceiling's cents less the sum's, against the signed mission cap, in cents from its text: a fraction
@@ -2408,7 +2409,9 @@ be verified, the review act stops with a diagnostic.
 The `ready <sha>` line is what the session passes to `gh pr merge --merge --match-head-commit`. The
 method — a merge commit, never a squash — belongs to the command that merges, and
 `commands/sdd-worker.md` writes it. The items are read one after the other, never at once, so
-the session reads `pr-ready` again immediately before `gh pr merge`. In assisted mode the
+the session reads `pr-ready` again before granting the merge on that exact head. The grant reads
+the mission identity from disk and the head with the same reader and rejects a different slug,
+literal campaign ID or lot. In assisted mode the
 owner's yes is for the exact campaign, lot, mission and repository-specific PR command including
 its head sha. After the wait the merge procedure rechecks budget, authority and readiness and
 requires a new yes if that request changes.
@@ -2433,8 +2436,9 @@ own round over the head. The owner's bar is higher than the pipeline's (every cr
 tolerance for prose), and the worker's round is what applies it. For a mergeable PR, the review
 act asks `sdd review-base <mission>` on the published head without merging the base just because
 it advanced. A conflict takes the authorized integration route, then the act reads GitHub and
-selects the scope again on the published head. Unknown mergeability or an unreadable PR cannot
-start a round. A round `gate_REVIEW` passes may fail `pr-ready`; never the reverse on the grade
+selects the scope again on the published head. Scope selection rejects untracked files even when
+the local Git configuration hides them from its default status. Unknown mergeability or an
+unreadable PR cannot start a round. A round `gate_REVIEW` passes may fail `pr-ready`; never the reverse on the grade
 alone.
 
 ### Declared limits (ADR 0022)

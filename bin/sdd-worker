@@ -51,6 +51,8 @@ usage: sdd-worker <verb> <args>
   allows   <campaign-dir> <act> --mission <mission-dir>
                                                whether the act fits the effective level of the lot
                                                the mission's 00-missao.md declares
+  allows   <campaign-dir> merge --mission <mission-dir> --head <sha>
+                                               bind the grant to the PR head and print its lot
   allows   <campaign-dir> plan --lot L<n>      whether planning the lot fits its effective level
   budget   <campaign-dir>                      the campaign's spend against its ceilings
   codex-plan <campaign-dir> --lot L<n>          delegated Codex planning and known ceilings
@@ -600,8 +602,11 @@ act_floor() {
 # an edit of ACTS could write, so no probe reaches it from outside.
 cmd_allows() {
   local need by=mission e flag arg why lot="" mf="" mc id given="${3:-}" val="${4:-}"
+  local head="" manifest slug diagnostic_fd=1
   case "$#" in
     2 | 4) : ;;
+    6) [[ "$2" == merge && "$5" == --head && "$6" =~ ^[0-9a-f]{40}$ ]] || { usage; return 2; }
+       head="$6" ;;
     *) usage; return 2 ;;
   esac
   [ -d "$1" ] || { usage; return 2; }
@@ -633,7 +638,19 @@ cmd_allows() {
     id="$(campaign_name "$1")"
     mc="$(fm_value "$mf" campaign)"
     lot="$(fm_value "$mf" lot)"
-    if [ "$mc" != "$id" ]; then
+    if [ -n "$head" ]; then
+      slug="${val%/}"; slug="${slug##*/}"
+      if ! manifest="$(git -C "$val" show "$head:./00-missao.md" 2>/dev/null)" ||
+         [[ "$mc" != "$id" || -z "$lot" || "$(fm_value "$mf" missao)" != "$slug" ||
+            "$(fm_value /dev/stdin missao <<< "$manifest")" != "$slug" ||
+            "$(fm_value /dev/stdin campaign <<< "$manifest")" != "$mc" ||
+            "$(fm_value /dev/stdin lot <<< "$manifest")" != "$lot" ]]; then
+        printf 'sdd-worker: mission identity in %s does not match %s for %s\n' "$mf" "$head" "$id" >&2
+        return 2
+      fi
+      printf '%s\n' "$lot"
+      diagnostic_fd=2
+    elif [ "$mc" != "$id" ]; then
       why="another campaign's mission: $mf declares campaign: '$mc', and the campaign is '$id'"
     elif [ -z "$lot" ]; then
       why="no lot: $mf declares no lot:, and an act on a mission is an act of its lot"
@@ -652,10 +669,10 @@ cmd_allows() {
     fi
   fi
   if [ "$(ladder_rank "$LEVEL")" -ge "$(ladder_rank "$need")" ] 2>/dev/null; then
-    printf 'allowed %s at %s\n' "$2" "$LEVEL"
+    printf 'allowed %s at %s\n' "$2" "$LEVEL" >&"$diagnostic_fd"
     return 0
   fi
-  printf 'ask %s needs %s, effective %s — %s\n' "$2" "$need" "$LEVEL" "$LEVEL_WHY"
+  printf 'ask %s needs %s, effective %s — %s\n' "$2" "$need" "$LEVEL" "$LEVEL_WHY" >&"$diagnostic_fd"
   return 1
 }
 

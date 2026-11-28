@@ -2638,7 +2638,10 @@ if [ -s "$BOX/merge-procedure" ]; then
   sdd-worker() {
     case "$1" in
       budget) printf 'budget\n' >> "$GHFX/guards"; return "${I10_BUDGET:-0}" ;;
-      allows) printf 'allows\n' >> "$GHFX/guards"; return 1 ;;
+      allows)
+        printf 'allows\n' >> "$GHFX/guards"
+        [[ "$#" == 7 && "$6" == --head && "$7" == "$(jq -r .headRefOid "$GHFX/view")" ]] || return 2
+        printf 'L1\n'; return 1 ;;
       *) "$WORKER" "$@" ;;
     esac
   }
@@ -3110,7 +3113,7 @@ scope_is() (
   git() {
     case "$*" in
       'rev-parse HEAD') printf 'head\n' >> "$log"; cat "$log.head" ;;
-      'status --porcelain')
+      'status --porcelain --untracked-files=all')
         printf 'status\n' >> "$log"
         case "$world" in dirty_mergeable|dirty_conflict) printf ' M a\n' ;; esac ;;
       'check-ref-format refs/heads/release/main') : ;;
@@ -3188,6 +3191,169 @@ if [ -z "$got" ]; then
   pass 'review preserves the eligible delta'
 else
   fail 'review preserves the eligible delta' 'delta without integration, integrate only on conflict, reread the new head' "$got"
+fi
+
+# R16: exercise the exact approval, review and merge blocks with local Git and a recording gh.
+r16_approval() (
+  local world="$1" approval
+  local worktree="$BOX/approval-$1" mission=fixture-approval lot=L2 base=main campaign_dir="$BOX/campaign"
+  local ref="refs/remotes/origin/$base" kit="$worktree/kit" mission_dir="$worktree/$H/$mission" predecessor_merge="$A" rc=0
+  mkdir -p "$mission_dir" "$worktree/.sdd" "$kit/tests"
+  touch "$mission_dir/checkpoint.md" "$worktree/.sdd/config.sh"
+  printf '%s\n' "$A" > "$worktree/base"
+  printf '%s\n' "$B" > "$worktree/head"
+  cat > "$kit/tests/check-checkpoint.sh" <<'CHECK'
+#!/usr/bin/env bash
+printf '%s\n' '  ok    checkpoint.md: 1 pending Check(s), every one red at HEAD'
+CHECK
+  chmod +x "$kit/tests/check-checkpoint.sh"
+  git() {
+    case "$*" in
+      'check-ref-format '*|'fetch --quiet --no-tags origin '*) return 0 ;;
+      "rev-parse $ref") cat "$worktree/base" ;;
+      'rev-parse HEAD') cat "$worktree/head" ;;
+      'merge-base --is-ancestor '*)
+        local older="$3" newer="$4"
+        printf '%s %s\n' "$older" "$newer" >> "$worktree/ancestry"
+        [ "$older" != "$ref" ] || older="$(cat "$worktree/base")"
+        [ "$newer" != "$ref" ] || newer="$(cat "$worktree/base")"
+        [ "$newer" != HEAD ] || newer="$(cat "$worktree/head")"
+        [[ "$older" == "$A" && ( "$newer" == "$A" || "$newer" == "$B" ) ]] || return 1
+        if [ "$newer" = "$B" ]; then
+          case "$world" in
+            base-moved) printf '%s\n' "$Z0" > "$worktree/base" ;;
+            head-moved) printf '%s\n' "$Z0" > "$worktree/head" ;;
+          esac
+        fi ;;
+      *) return 9 ;;
+    esac
+  }
+  sdd-worker() {
+    case "$1" in
+      next) printf 'approve %s %s — fixture\n' "$lot" "$mission" ;;
+      budget|allows) return 0 ;;
+      *) return 9 ;;
+    esac
+  }
+  sdd() { printf '%s\n' "$*" >> "$worktree/approved"; }
+  approval="$(awk '/^### `approve`$/ { on=1; next } on && /^### / { exit }
+    on && /^\x60\x60\x60bash$/ { code=1; next } code && /^\x60\x60\x60$/ { exit } code' "$COMMAND")"
+  [ -n "$approval" ] || exit 9
+  eval "$approval" > "$worktree/checks" || rc=$?
+  if [ "$world" = stable ]; then
+    [ "$rc" = 0 ] && [ "$(cat "$worktree/approved")" = "approve $mission" ] &&
+      [ "$(cat "$worktree/ancestry")" = "$(printf '%s %s\n' "$predecessor_merge" "$A" "$A" "$B")" ]
+  else
+    [ "$rc" = 1 ] && [ -s "$worktree/checks" ] && [ ! -e "$worktree/approved" ]
+  fi || { printf 'approval %s: rc %s\n' "$world" "$rc"; exit 1; }
+)
+
+r16_merge() (
+  local world="$1" REPO="$BOX/r16-$1" id=r16 campaign_dir mission_dir fixture_sha rc=0 out
+  local slug=20990301-merge live_lot=L1
+  [ "$world" != literal ] || id='r16 literal $1'
+  [ "$world" != assisted ] || live_lot=L2
+  mkdir -p "$REPO/.sdd"
+  command git init -qb main "$REPO" || exit 9
+  printf 'ON_ESCALATION_CMD=:\n' > "$REPO/.sdd/config.sh"
+  campaign_dir="$(campaign "$id" merge "$FAR" 40 100)"
+  set_lots "$campaign_dir/campaign.md" L1:- L2:plan
+  sign "$campaign_dir"
+  [ "$W_RC" = 0 ] || { printf 'unsigned fixture: %s\n' "$W_ERR"; exit 9; }
+  lot_mission "$REPO" "$slug" "$id" "$live_lot" main humano-2099-01-01
+  mission_dir="$REPO/$H/$slug"
+  case "$world" in
+    lot-drift) sed -i 's/^lot: L1$/lot: L2/' "$mission_dir/00-missao.md" ;;
+    campaign-drift) sed -i 's/^campaign: .*/campaign: another-campaign/' "$mission_dir/00-missao.md" ;;
+    wrong-campaign) sed -i 's/^campaign: .*/campaign: another-campaign/' "$mission_dir/00-missao.md" ;;
+    empty-lot) sed -i '/^lot: /d' "$mission_dir/00-missao.md" ;;
+    mission-drift) sed -i 's/^missao: .*/missao: 20990301-other/' "$mission_dir/00-missao.md" ;;
+    missing-head) rm "$mission_dir/00-missao.md" ;;
+  esac
+  command git -C "$REPO" add . && command git -C "$REPO" commit -qm fixture || exit 9
+  fixture_sha="$(command git -C "$REPO" rev-parse HEAD)" || exit 9
+  lot_mission "$REPO" "$slug" "$id" "$live_lot" main humano-2099-01-01
+  case "$world" in
+    wrong-campaign) sed -i 's/^campaign: .*/campaign: another-campaign/' "$mission_dir/00-missao.md" ;;
+    empty-lot) sed -i '/^lot: /d' "$mission_dir/00-missao.md" ;;
+    live-mission-drift) sed -i 's/^missao: .*/missao: 20990301-other/' "$mission_dir/00-missao.md" ;;
+  esac
+  sdd-worker() {
+    case "$1" in
+      budget) return 0 ;;
+      pr-ready) printf 'ready %s\n' "$fixture_sha" ;;
+      allows)
+        printf '%s\n' "$*" >> "$REPO/grants"
+        case "$world" in
+          grant-error) printf 'L1\n'; return 3 ;;
+          grant-empty) return 0 ;;
+          *) "$WORKER" "$@" ;;
+        esac ;;
+      *) return 9 ;;
+    esac
+  }
+  gh() {
+    case "$*" in
+      'repo view --json nameWithOwner -q .nameWithOwner') printf '%s\n' fixture/repo ;;
+      "pr merge $PRN --merge --match-head-commit $fixture_sha --repo fixture/repo") touch "$REPO/merged" ;;
+      *) return 9 ;;
+    esac
+  }
+  # shellcheck disable=SC1090 # Run the exact shell block the worker follows.
+  . "$BOX/merge-procedure" || exit
+  out="$(merge_checked "$campaign_dir" "$mission_dir" "$PRN" 2>"$REPO/why")" || rc=$?
+  case "$world" in
+    stable|literal)
+      [ "$rc" = 0 ] && [ -e "$REPO/merged" ] && grep -qxF 'allowed merge at merge' "$REPO/why" &&
+        [ "$(cat "$REPO/grants")" = "allows $campaign_dir merge --mission $mission_dir --head $fixture_sha" ] &&
+        [ "$("$WORKER" allows "$campaign_dir" merge --mission "$mission_dir")" = 'allowed merge at merge' ] &&
+        [ "$("$WORKER" allows "$campaign_dir" merge --mission "$mission_dir" --head "$fixture_sha" 2>/dev/null)" = L1 ] ;;
+    grant-error)
+      [ "$rc" = 3 ] && [ ! -e "$REPO/merged" ] ;;
+    grant-empty)
+      [ "$rc" = 2 ] && [ ! -e "$REPO/merged" ] ;;
+    assisted)
+      [ "$rc" = 1 ] && [[ "$out" == *" lot=L2 "* && "$out" == *"$fixture_sha"* ]] &&
+        [ ! -e "$REPO/merged" ] && grep -qFx \
+          "ask merge needs merge, effective plan — capped by the lot: the ceiling of L2 is plan" "$REPO/why" &&
+        merge_checked "$campaign_dir" "$mission_dir" "$PRN" "$out" 2>>"$REPO/why" &&
+        [ -e "$REPO/merged" ] ;;
+    *)
+      [ "$rc" = 2 ] && [ ! -e "$REPO/merged" ] && [ -z "$out" ] &&
+        grep -q 'mission identity' "$REPO/why" ;;
+  esac || { printf 'merge %s: rc %s, %s\n' "$world" "$rc" "$(cat "$REPO/why")"; exit 1; }
+)
+
+r16_scope() (
+  local world="$1" rc=0 out
+  CDPATH='' cd -- "$RR" || exit 9
+  command git config status.showUntrackedFiles no
+  trap 'command git config --unset status.showUntrackedFiles; rm -f src/untracked-r16' EXIT
+  if [ "$world" = hidden ]; then printf 'not committed\n' > src/untracked-r16; fi
+  gh() { printf '{"state":"OPEN","headRefOid":"%s","mergeable":"MERGEABLE","baseRefName":"main"}\n' "$B"; }
+  sdd() { printf 'scope\n'; }
+  # shellcheck disable=SC1090 # Run the exact shell block the worker follows.
+  . "$review_procedure" || exit
+  out="$(review_scope "$PRN" fixture 2>"$BOX/r16-scope-error")" || rc=$?
+  if [ "$world" = hidden ]; then
+    [ "$rc" = 1 ] && [ -z "$out" ] && grep -q 'requires a clean checkout' "$BOX/r16-scope-error"
+  else
+    [ "$rc" = 0 ] && [[ "$out" == "$B"$'\nscope' ]]
+  fi || { printf 'scope %s: rc %s, %q\n' "$world" "$rc" "$out"; exit 1; }
+)
+
+got="$(
+  for world in stable base-moved head-moved; do r16_approval "$world" || printf 'approval %s failed\n' "$world"; done
+  for world in stable literal assisted lot-drift campaign-drift wrong-campaign empty-lot mission-drift live-mission-drift missing-head grant-error grant-empty; do
+    r16_merge "$world" || printf 'merge %s failed\n' "$world"
+  done
+  for world in stable hidden; do r16_scope "$world" || printf 'scope %s failed\n' "$world"; done
+)"
+if [ -z "$got" ]; then
+  pass 'worker decisions bind grants and current git identities'
+else
+  fail 'worker decisions bind grants and current git identities' \
+    'approval pins the tested base and head, review checks local files and merge grants match the selected SHA' "$got"
 fi
 
 # Exercise the signed queue in two checkouts and the follow-up lookup in the procedure itself.

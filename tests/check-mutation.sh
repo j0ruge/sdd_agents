@@ -7797,7 +7797,7 @@ mut_WORKER_derived_lot_label() {
 # this one, and merge is allowed. Caught by "derived: …" (check-worker.sh), the world another
 # campaign.
 mut_WORKER_derived_campaign_unchecked() {
-  sed -i '/^cmd_allows() {/,/^}/ s@^    if \[ "\$mc" != "\$id" \]; then$@    if false; then@' "${1%/*}/sdd-worker"
+  sed -i '/^cmd_allows() {/,/^}/ s@^    elif \[ "\$mc" != "\$id" \]; then$@    elif false; then@' "${1%/*}/sdd-worker"
 }
 # A mission whose lot: is empty is read as no lot, which answers the signed level over every ceiling.
 # Caught by "derived: …" (check-worker.sh), the world no lot.
