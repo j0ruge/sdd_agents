@@ -1517,3 +1517,18 @@
 - 2026-11-28 18:08 · `R22` · R22 sabotage: recolocar o descarte do conteúdo de todas as cercas → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
 - 2026-11-28 18:08 · `R22` · Controles íntegros verdes antes e depois das 27 sabotagens. Sonda isolada com as mesmas fixtures e asserções do worker, grupo próprio, prazo de 20 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo. Chaves de fechamento e comentário do awk não têm comportamento isolado para sabotar.
 - 2026-11-28 18:08 · `R22` · TDD: na base `ab05b215`, `pr-ready` aceitou tanto corpo sem decisões após exemplo cercado em lista quanto corpo sem código da escolha. No conteúdo de `4f0dbe40`, o renderer preservou o recibo, o gate recusou os dois corpos incompletos e o Check produziu `1`. `tests/run-all.sh` → rc 0, 21 etapas, 124 sondas do worker e 3 casos em `skipped`.
+- 2026-11-28 19:24 · `R23` · R23 sabotage: repor a igualdade de SHA no filtro comum → worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: deixar passar outro número de PR → worker recovers postmerge after a lost merge response, worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: deixar passar um PR de fork → worker recovers postmerge after a lost merge response, worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: remover a validação do novo SHA → worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: tratar um estado diferente de OPEN como reabertura → worker recovers postmerge after a lost merge response, worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: tratar campo de merge ausente como nulo → worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: ignorar um merge presente num PR aberto → worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: repor o retry incondicional para PR aberto → worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: devolver retry mesmo quando o SHA mudou → worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: devolver stale mesmo quando o SHA não mudou → worker recovers postmerge after a lost merge response (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: devolver o SHA antigo na resposta stale → worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: confirmar merge de outro SHA → worker recovers postmerge after a lost merge response (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: confirmar merge sem exigir estado MERGED → worker recovers postmerge after a lost merge response (rc 1).
+- 2026-11-28 19:24 · `R23` · Controles íntegros verdes antes e depois das 13 sabotagens. A sonda isolada reaproveitou as fixtures do worker, em grupo próprio, com prazo de 20 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo. O contrato em prosa foi relido no comando e no pipeline.
+- 2026-11-28 19:24 · `R23` · TDD: na base `f79f6c48`, o PR aberto no SHA novo deixou a intenção presa (rc 3). No conteúdo de `5ee9c7d0`, a sonda confirmou `stale <new-head>`, manteve as recusas ambíguas e voltou à ordem orçamento, prontidão e concessão sem aceitar o consentimento antigo. `tests/run-all.sh` → rc 0, 21 etapas, 125 sondas do worker e 3 casos Codex em `skipped`. Check R23 → `1`.

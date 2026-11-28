@@ -2,9 +2,9 @@
 missao: 20261126-l5b-o-worker-e-os-verbos-dele
 fase: EXEC
 status: done
-sessao: 01a2222d-ff71-7902-bc35-689b5e92bb7f
-data: 2026-11-28 10:24
-gate: SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh no checkout limpo de c7061447 → rc 0, 21 etapas, 121 sondas do worker e 3 casos Codex em skipped. Check R19 → 1.
+sessao: 01a22416-b79b-7713-a998-9ffe06fda702
+data: 2026-11-28 19:24
+gate: "`tests/run-all.sh` no conteúdo de 5ee9c7d0 → rc 0, 21 etapas, 125 sondas do worker e 3 casos Codex em `skipped`. Check R23 → 1."
 ---
 
 # Handoff — EXEC — O worker e os verbos dele
@@ -15,16 +15,16 @@ gate: SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh no checkout limpo de c70
 
 ## TL;DR
 
-Os 35 incrementos estão concluídos. A r10 fecha autorização e evidência de merge e o R19 executa a invocação documentada do pager numa fixture.
-O Check R19 e a suíte passaram. O teto documentado mede custos conhecidos, a tabela do plano preserva os comandos e o Kaizen aponta para o SHA testado.
-A próxima fase começa pelos Checks R13–R19 e pelas jornadas de parada, review e despacho antecipado.
+Os 39 incrementos estão concluídos. R23 encerra a intenção obsoleta quando o mesmo PR está aberto sem merge e o head mudou.
+A retomada volta ao orçamento, à revisão, à delegação e ao consentimento aplicáveis ao novo SHA no mesmo lote.
+Check R23 e suíte verdes. A próxima fase retesta a r11, incluindo a recuperação após uma resposta de merge perdida.
 
 ## Estado do repo
 
 - **Branch:** `fix/l5b-o-worker-e-os-verbos-dele` — sem upstream configurado.
-- **Último commit de implementação:** `c7061447` — mede os cinco campos na execução do pager.
+- **Último commit de implementação:** `5ee9c7d0` — recupera uma intenção de merge obsoleta.
 - **Árvore de trabalho:** o commit de fechamento registra apenas o checkpoint, as notas e este handoff.
-- **Suíte:** `tests/run-all.sh` → rc 0, 21 etapas, 121 sondas do worker e 3 casos Codex em `skipped`.
+- **Suíte:** `tests/run-all.sh` → rc 0, 21 etapas, 125 sondas do worker e 3 casos Codex em `skipped`.
 - **E2E:** não há `E2E_CMD` configurado. As jornadas usam Git local e simulam GitHub, runner, relay, fila e aprovação.
 
 ## O que foi feito
@@ -135,11 +135,19 @@ A próxima fase começa pelos Checks R13–R19 e pelas jornadas de parada, revie
   sem aceitar menções em comentários, prosa ou outra chamada. Corrige a tabela do plano, o teto de
   custo conhecido, a descrição do `local/ci` e o SHA da suíte da r9 no Kaizen.
 
+## Correções da REVIEW r11
+
+- `74631feb` — R20 — Impede a publicação de sucesso de `local/ci` quando o comando só tem comentários.
+- `6be1fb07` — R21 — Mantém a testemunha do ledger fora do snapshot da suíte.
+- `4f0dbe40` — R22 — Preserva as escolhas do grill com cercas Markdown, inclusive o código da resposta.
+- `5ee9c7d0` — R23 — Distingue PR aberto com novo SHA de merge confirmado e de resposta ambígua.
+  O journal encerra só a intenção anterior, com os dois SHAs. O procedimento volta aos gates do mesmo lote.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Checks e commits de implementação dos 35 incrementos. |
+| `checkpoint.md` | Checks e commits de implementação dos 39 incrementos. |
 | `commands/sdd-worker.md` | Procedimentos de despacho, retomada, aprovação e espera. |
 | `bin/sdd-worker-ahead` | Confirmação do dono do checkout, reserva do sucessor e chamada ao relay. |
 | `tests/check-worker-ahead.py` | Jornada de três lotes, concorrência, recusas, revalidação e leitura do pedido com marcação Markdown. |
@@ -148,11 +156,15 @@ A próxima fase começa pelos Checks R13–R19 e pelas jornadas de parada, revie
 
 ## Boot da próxima fase
 
-Leia `00-missao.md`, `01-plano.md`, `checkpoint.md` e a seção da REVIEW r10 neste handoff.
-Rode `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` neste checkout e confira os Checks
-R13–R19. Em R19, `bash tests/check-worker.sh` deve marcar
-`worker pager checks the invocation that sends the event` exatamente uma vez. A fixture executa
-o trecho de `The five stops`, confirma a entrega dos cinco campos e retesta os casos negativos.
+Leia `00-missao.md`, `01-plano.md`, `checkpoint.md` e as correções da REVIEW r11 neste handoff.
+Rode `tests/run-all.sh` e confira os Checks R20–R23. Em R23, o caso de PR aberto sem merge
+devolve `stale <new-head>`. Confira em `commands/sdd-worker.md` a baixa identificada no journal
+e o retorno aos gates do mesmo lote. A fixture demonstra que orçamento negado e revisão ausente
+param o ato e que o consentimento antigo não autoriza o SHA novo. Merge confirmado no SHA original
+ainda exige pós-merge. Respostas ambíguas mantêm a intenção pendente.
+Para retestes da r10, use os Checks R13–R19 no checkpoint. Em R19, a marca
+`worker pager checks the invocation that sends the event` deve aparecer uma vez.
+A fixture executa o trecho de `The five stops` e confere os cinco campos do evento.
 Para reteste da QA anterior, use também BUG-01 e BUG-02 de `30-handoff-qa.md`. Não é necessário
 subir uma aplicação, chamar o GitHub ou iniciar um planner pago.
 
@@ -215,7 +227,7 @@ subir aplicação, chamar GitHub ou iniciar Codex real.
 
 ## Achados fora de escopo
 
-- Nenhum achado novo fora de escopo em R19.
+- Nenhum achado novo fora de escopo em R23 ou R19.
 - Nenhum achado novo fora de escopo em R12.
 - Nenhum achado novo na execução de R9. A lacuna histórica na evidência das sabotagens do EXEC
   segue em `TODO.md`, conforme a REVIEW r6. R14 tratou o falso verde de `local/ci` com `TEST_CMD`
