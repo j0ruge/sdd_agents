@@ -1532,3 +1532,4 @@
 - 2026-11-28 19:24 · `R23` · R23 sabotage: confirmar merge sem exigir estado MERGED → worker recovers postmerge after a lost merge response (rc 1).
 - 2026-11-28 19:24 · `R23` · Controles íntegros verdes antes e depois das 13 sabotagens. A sonda isolada reaproveitou as fixtures do worker, em grupo próprio, com prazo de 20 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo. O contrato em prosa foi relido no comando e no pipeline.
 - 2026-11-28 19:24 · `R23` · TDD: na base `f79f6c48`, o PR aberto no SHA novo deixou a intenção presa (rc 3). No conteúdo de `5ee9c7d0`, a sonda confirmou `stale <new-head>`, manteve as recusas ambíguas e voltou à ordem orçamento, prontidão e concessão sem aceitar o consentimento antigo. `tests/run-all.sh` → rc 0, 21 etapas, 125 sondas do worker e 3 casos Codex em `skipped`. Check R23 → `1`.
+- intervention: sdd run --phase REVIEW (the starting phase was forced from the CLI) — REVIEW — 2026-11-28 19:45 · written by the runner
