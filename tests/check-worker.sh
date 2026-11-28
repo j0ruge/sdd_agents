@@ -3258,7 +3258,8 @@ r16_merge() (
     mission-drift) sed -i 's/^missao: .*/missao: 20990301-other/' "$mission_dir/00-missao.md" ;;
     missing-head) rm "$mission_dir/00-missao.md" ;;
   esac
-  command git -C "$REPO" add . && command git -C "$REPO" commit -qm fixture || exit 9
+  command git -C "$REPO" add . &&
+    command git -C "$REPO" -c user.name=fixture -c user.email=fixture@example.com commit -qm fixture || exit 9
   fixture_sha="$(command git -C "$REPO" rev-parse HEAD)" || exit 9
   lot_mission "$REPO" "$slug" "$id" "$live_lot" main humano-2099-01-01
   case "$world" in
