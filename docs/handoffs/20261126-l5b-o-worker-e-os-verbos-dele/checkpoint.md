@@ -1,6 +1,6 @@
 ---
 missao: 20261126-l5b-o-worker-e-os-verbos-dele
-atualizado: 2026-11-29 11:17
+atualizado: 2026-11-29 12:00
 ---
 
 # Checkpoint — O worker e os verbos dele
@@ -50,7 +50,7 @@ atualizado: 2026-11-29 11:17
 | R25 | Preservar a sonda de local/ci com checkout de origem sob temporários | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    local ci runs the kit suite in a supported snapshot$' <<< "$o")" = 1 ] && grep -c '^  ok    worker suite supports a temporary checkout$' <<< "$o"` → `1` | done | 60256f73 |
 | R26 | Medir o gasto da missão pelo identificador canônico e pela precisão do ledger | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    mission budgets compare canonical identity and exact spend$' <<< "$o"` → `1` | done | 8e7df7df |
 | R27 | Vincular a concessão e o teto da sessão delegada à mesma prova assinada | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    launch caps come from the same signed grant as admission$' <<< "$o"` → `1` | done | f9bbadc6 |
-| R28 | Distinguir comandos de teste sem suíte de uma suíte composta válida | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    test command validation preserves real suites and rejects empty work$' <<< "$o"` → `1` | pending | — |
+| R28 | Distinguir comandos de teste sem suíte de uma suíte composta válida | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    test command validation preserves real suites and rejects empty work$' <<< "$o"` → `1` | done | a97917cc |
 | R29 | Atualizar as provas do PR e preservar a leitura de decisões numeradas | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    review uses current inventory and all supported grill markers$' <<< "$o"` → `1` | pending | — |
 | R30 | Exigir rc, saída e ordem nas sondas de revisão e execução | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker verification checks exit status output and order$' <<< "$o"` → `1` | pending | — |
 

@@ -1657,3 +1657,74 @@
 - 2026-11-29 11:17 · `R27` · TDD vermelho: a renovação de uma concessão com o mesmo teto abriu sessão Claude em `run` e `retry`, e o guard Codex admitiu o digest anterior. Sondas adicionais reproduziram a abertura com teto de lançamento ausente ou divergente e com pedido assistido alterado depois do orçamento.
 - 2026-11-29 11:17 · `R27` · TDD verde em `f9bbadc6`: mesma cópia assinada para autorização e teto, recusa da troca ou expiração antes da sessão, consentimento assistido conferido após o orçamento e redução válida de US$ 60 para US$ 40 aplicada ao processo simulado. Nenhuma sessão paga foi aberta.
 - 2026-11-29 11:17 · `R27` · `tests/run-all.sh` → rc 0 antes e depois, 21 etapas. Check R27 → 1. As 22 referências deslocadas foram repostas nas mesmas linhas de conteúdo e as 86 âncoras atuais do TODO passaram.
+- 2026-11-29 12:00 · `R28` · TDD vermelho em `76a89801`: placeholders citados foram admitidos, e preâmbulos seguidos da suíte real foram recusados. No GitHub simulado, o placeholder recebeu sucesso sem marca da suíte e a suíte composta ficou em pending.
+- 2026-11-29 12:00 · `R28` · A suíte do worker revelou uma regressão no primeiro verde: `true; false || true` chegava a success sem suíte. A sonda direta reproduziu a admissão, e o leitor passou a percorrer `||` e a reconhecer `false` como placeholder. O controle `false || "bash" src/test-ci.sh` executou a suíte e deixou a marca do SHA no controle isolado.
+- 2026-11-29 12:00 · `R28` · R28 sabotage: ignorar o comando recebido → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: desconsiderar aspas simples → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: desconsiderar aspas duplas → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: desconsiderar escapes fora de aspas → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: tratar redirecionamento composto como separador → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: deixar separador virar parte do nome → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: remover o limite de nome literal → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: ler só um caractere como nome → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: tratar cerquilha no meio de palavra como comentário → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: pular a varredura de instruções → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não descartar comentários iniciais → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: consumir apenas o primeiro caractere do comentário → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não aparar o espaço antes da instrução → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: admitir entrada vazia → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não contar o primeiro nome da instrução → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: usar a entrada toda como nome → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: pular a validação de nome literal → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não retirar as aspas do nome → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: admitir exit inicial → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: aceitar TODO como suíte isolada → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: aceitar true como suíte isolada → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: aceitar false como suíte isolada → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: aceitar : como suíte isolada → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: aceitar echo como suíte isolada → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: aceitar printf como suíte isolada → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: continuar a varredura sobre um executável → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: recusar sintaxe fora da lista simples → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não avançar depois do nome → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não ler os argumentos → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: avaliar separador antes dos argumentos → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: admitir placeholder sem sucessor → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: avançar apenas um caractere no operador lógico → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não reconhecer a separação por || → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: ignorar separador de nova linha → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: ignorar separador de ponto e vírgula → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: descartar a regra de listagem → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '1|' $'1| \t\n' $'1| # onl → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture "1|'true'" '1|"exit" 0' '1 → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '1|:; echo ready && true' → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '1|true; false || true' '0 → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '1|: > /dev/null' '1|: && → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '1|echo ready >&2' '1|echo → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture "0|'bash' src/test-ci.sh" → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '0|"true helper" src/test- → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '0|printf "ready; " && "ba → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '0|printf "say \"; ready" → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '0|echo ready # ; ignored\ → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '0|printf ready | bash src → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '0|echo ready#tag; "bash" → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: omitir fixtures de classificação → recorte R28 de `tests/check-worker.sh` (rc 2).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: classificador da sonda não chega ao leitor → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não registrar divergências de classificação → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: omitir o placeholder com aspas da integração → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: substituir placeholder citado por suíte → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: trocar a suíte composta por placeholder → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não exigir sucesso da suíte composta → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: calar a marca específica do R28 → recorte R28 de `tests/check-worker.sh` perdeu a marca esperada (rc 0 sem aprovação).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: apagar a acumulação da divergência no controle vermelho → o controle negativo da sonda detectou a perda da falha.
+- 2026-11-29 12:00 · `R28` · R28 sabotage: calar a saída da falha no controle vermelho → o controle negativo da sonda detectou a perda da falha.
+- 2026-11-29 12:00 · `R28` · R28 sabotage: começar a sonda com rc diferente de zero → sondas de classificação do R28 (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não guardar o rc do leitor → sondas de classificação do R28 (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: repor a regra antiga para o primeiro comando → sondas de classificação do R28 (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: repor a referência bin/sdd:10249 no lugar de bin/sdd:10261 → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: repor a referência bin/sdd:10466 no lugar de bin/sdd:10478 → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: repor a referência bin/sdd:13633 no lugar de bin/sdd:13644 → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: repor a referência bin/sdd:14434 no lugar de bin/sdd:14445 → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 12:00 · `R28` · Sabotagens em cópias com grupos próprios, `timeout -k 5` de 15 ou 30 s e 1 GiB de memória virtual por processo. Controles intactos verdes antes e depois. O vermelho original cobre a restauração da antiga regra do primeiro comando. Fechos sintáticos não mudam o comportamento isoladamente, e as descrições foram conferidas com o código e o esquema.
+- 2026-11-29 12:00 · `R28` · TDD verde em `a97917cc`: o leitor descartou placeholders isolados ou encadeados e preservou o executável citado. A suíte composta gravou uma marca com o SHA entre os eventos pending e success. A simulação não publicou no GitHub.
+- 2026-11-29 12:00 · `R28` · `tests/run-all.sh` → rc 0 na base `76a89801` e no worktree corrigido, 21 etapas. `bash tests/check-worker.sh` → rc 0 e Check R28 → 1. `tests/check-todo.sh --anchors TODO.md` → 86 âncoras, zero fora do alvo.
