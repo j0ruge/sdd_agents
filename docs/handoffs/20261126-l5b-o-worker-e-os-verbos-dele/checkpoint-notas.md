@@ -1728,3 +1728,16 @@
 - 2026-11-29 12:00 · `R28` · Sabotagens em cópias com grupos próprios, `timeout -k 5` de 15 ou 30 s e 1 GiB de memória virtual por processo. Controles intactos verdes antes e depois. O vermelho original cobre a restauração da antiga regra do primeiro comando. Fechos sintáticos não mudam o comportamento isoladamente, e as descrições foram conferidas com o código e o esquema.
 - 2026-11-29 12:00 · `R28` · TDD verde em `a97917cc`: o leitor descartou placeholders isolados ou encadeados e preservou o executável citado. A suíte composta gravou uma marca com o SHA entre os eventos pending e success. A simulação não publicou no GitHub.
 - 2026-11-29 12:00 · `R28` · `tests/run-all.sh` → rc 0 na base `76a89801` e no worktree corrigido, 21 etapas. `bash tests/check-worker.sh` → rc 0 e Check R28 → 1. `tests/check-todo.sh --anchors TODO.md` → 86 âncoras, zero fora do alvo.
+- 2026-11-29 12:43 · `R29` · R29 sabotage: remover a releitura das revisões → sondas de pedido de alteração, corpo e página de revisão (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: engolir o erro na releitura das revisões → sonda da página de revisão (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: remover a releitura dos threads → sondas de novo thread e página de threads (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: engolir o erro na releitura dos threads → sonda da página de threads (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: reter o marcador entre linhas → sondas da seção raiz, que passaram a incluir a introdução (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: não registrar o marcador de decisão → sondas de renderização e exigência de ambos os marcadores (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: admitir marcador de lista aninhada → sondas de renderização sem o exemplo aninhado (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: aceitar apenas ponto → sondas de renderização e exigência da decisão com parêntese (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: aceitar apenas parêntese → sondas de renderização e exigência da decisão com ponto (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: repor a detecção antiga que lia a linha crua → sondas com decisão marcada por parêntese (rc 1).
+- 2026-11-29 12:43 · `R29` · Sabotagens em cópias isoladas, com grupo próprio, timeout de 60 s, carência de 5 s e 1 GiB de memória virtual por processo. Controles intactos verdes antes e depois. As linhas de fixture e asserção compondo a própria sonda foram verificadas pelo vermelho comportamental e pelos controles. As alterações de prosa foram confrontadas com os parágrafos, o procedimento e o código, sem mutante aplicável.
+- 2026-11-29 12:43 · `R29` · Em `d2bf7186`, a sonda falhou ao aceitar inventário desatualizado ou ilegível e omitir decisões com parêntese. Em `17f2a5ca`, recusou os novos achados e as páginas ilegíveis e exigiu a decisão literal para os dois marcadores. Resposta e resolução ocorreram apenas no simulador.
+- 2026-11-29 12:43 · `R29` · `tests/run-all.sh` → rc 0 e 21 etapas na base `d2bf7186` e na correção `17f2a5ca`. A etapa `tests/check-worker.sh` emitiu a marca do Check uma vez. `tests/check-todo.sh --anchors TODO.md` → 86 âncoras, zero fora do alvo.
