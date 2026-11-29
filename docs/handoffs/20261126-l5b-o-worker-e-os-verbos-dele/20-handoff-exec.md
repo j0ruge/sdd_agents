@@ -268,3 +268,7 @@ subir aplicação, chamar GitHub ou iniciar Codex real.
   só de espaços registrado na REVIEW r2.
 - R11 não abriu item novo. A leitura de título ATX na própria linha do marcador continua
   no item aberto da REVIEW r7 em `TODO.md`.
+
+## Reteste defensivo de R31 e R32
+
+O conteúdo de `d278eb25` passou em `tests/check-worker.sh` com 133 sondas e 86 âncoras válidas. O checkpoint aponta os Checks do pacote atual. O roteiro de revisão segue o SHA que o PR publicar.

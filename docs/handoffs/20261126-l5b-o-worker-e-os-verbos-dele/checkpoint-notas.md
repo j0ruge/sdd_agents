@@ -1765,3 +1765,5 @@
 - 2026-11-29 14:06 · `R30` · `tests/run-all.sh` no conteúdo de 2f465319 → rc 0, 21 etapas, 132 sondas do worker e 3 casos Codex em `skipped`. Check R30 → 1. `tests/check-todo.sh --anchors TODO.md` → 86 âncoras, zero fora do alvo.
 - 2026-11-29 14:06 · `R24` · Resumo para retomada: `6a8538f8` conserva decisões numeradas do grill após continuações de parágrafo e exige as escolhas no corpo do PR. O Check exige as duas marcas correspondentes.
 - 2026-11-29 14:06 · `R25` · Resumo para retomada: `60256f73` mede a suíte de `local/ci` também com origem sob `/tmp`. A testemunha do ledger fica fora do snapshot, com quatro controles e `pending → success` no mesmo SHA.
+- 2026-11-29 19:26 · `R31` · O pacote defensivo em `d278eb25` passou nos controles de valor fracionário, teto da concessão e exatidão da sessão observada. A suíte do worker mediu 133 sondas.
+- 2026-11-29 19:26 · `R32` · O mesmo pacote preservou as formas válidas de TEST_CMD nos controles de sequenciamento e composição. O parecer integral permanece na etapa de revisão.

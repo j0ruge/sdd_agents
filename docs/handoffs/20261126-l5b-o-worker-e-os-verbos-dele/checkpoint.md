@@ -1,6 +1,6 @@
 ---
 missao: 20261126-l5b-o-worker-e-os-verbos-dele
-atualizado: 2026-11-29 14:06
+atualizado: 2026-11-29 19:26
 ---
 
 # Checkpoint — O worker e os verbos dele
@@ -53,6 +53,8 @@ atualizado: 2026-11-29 14:06
 | R28 | Distinguir comandos de teste sem suíte de uma suíte composta válida | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    test command validation preserves real suites and rejects empty work$' <<< "$o"` → `1` | done | a97917cc |
 | R29 | Atualizar as provas do PR e preservar a leitura de decisões numeradas | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    review uses current inventory and all supported grill markers$' <<< "$o"` → `1` | done | 17f2a5ca |
 | R30 | Exigir rc, saída e ordem nas sondas de revisão e execução | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker verification checks exit status output and order$' <<< "$o"` → `1` | done | 2f465319 |
+| R31 | Validar o gasto antes da apresentação e preservar a concessão | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    launch caps come from the same signed grant as admission$' <<< "$o")" = 1 ] && grep -c '^  ok    runner compares journal spend before display formatting$' <<< "$o"` → `1` | done | d278eb25 |
+| R32 | Validar o fluxo de execução da suíte em TEST_CMD | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    test command validation preserves real suites and rejects empty work$' <<< "$o"` → `1` | done | d278eb25 |
 
 ## Incrementos de fix (QA e REVIEW)
 
