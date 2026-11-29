@@ -48,6 +48,11 @@ atualizado: 2026-11-28 21:25
 | R23 | Recuperar uma intenção de merge obsoleta sem saltar os gates do novo head | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    worker recovers postmerge after a lost merge response$' <<< "$o")" = 1 ] && grep -c '^  ok    worker recovers a stale merge intent before rerunning the gates$' <<< "$o"` → `1` | done | 5ee9c7d0 |
 | R24 | Preservar as decisões do grill depois de uma continuação de parágrafo | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    worker preserves real grill decisions across markdown fences$' <<< "$o")" = 1 ] && grep -c '^  ok    worker requires grill choices after paragraph continuations$' <<< "$o"` → `1` | done | 6a8538f8 |
 | R25 | Preservar a sonda de local/ci com checkout de origem sob temporários | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    local ci runs the kit suite in a supported snapshot$' <<< "$o")" = 1 ] && grep -c '^  ok    worker suite supports a temporary checkout$' <<< "$o"` → `1` | done | 60256f73 |
+| R26 | Medir o gasto da missão pelo identificador canônico e pela precisão do ledger | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    mission budgets compare canonical identity and exact spend$' <<< "$o"` → `1` | pending | — |
+| R27 | Vincular a concessão e o teto da sessão delegada à mesma prova assinada | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    launch caps come from the same signed grant as admission$' <<< "$o"` → `1` | pending | — |
+| R28 | Distinguir comandos de teste sem suíte de uma suíte composta válida | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    test command validation preserves real suites and rejects empty work$' <<< "$o"` → `1` | pending | — |
+| R29 | Atualizar as provas do PR e preservar a leitura de decisões numeradas | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    review uses current inventory and all supported grill markers$' <<< "$o"` → `1` | pending | — |
+| R30 | Exigir rc, saída e ordem nas sondas de revisão e execução | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker verification checks exit status output and order$' <<< "$o"` → `1` | pending | — |
 
 ## Incrementos de fix (QA e REVIEW)
 
