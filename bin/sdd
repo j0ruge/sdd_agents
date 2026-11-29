@@ -11385,7 +11385,7 @@ no_work_check() {   # no_work_check <phase> <reason of the previous derived lap,
     return 0
   fi
   if [ "$phase" = "REVIEW" ] && [ "$REVIEW_MAX_ITER" -eq 0 ]; then
-    local report_reason='^40-review-r[0-9]+\.md: (.+)$'
+    local report_reason='^40-review-r[0-9]+\.md([[:space:]:].*)$'
     if [[ "$prev" =~ $report_reason ]]; then prev="${BASH_REMATCH[1]}"; fi
     if [[ "$why" =~ $report_reason ]]; then why="${BASH_REMATCH[1]}"; fi
   fi
