@@ -3763,7 +3763,7 @@ mut_RUN_budget_override_note_kept() {
 # lap's override bought, and the note is lost. Caught by `--budget-override lifted on the draft
 # jump's REVIEW lap is written above the PR session it bought`.
 mut_RUN_budget_override_note_reset_on_entry() {
-  sed -i '/^mission_budget_blown() {/,/^}/ s|^  local phase="$1" spent ceiling="$BUDGET_MISSION_USD"$|&\n  BUDGET_OVERRIDE_NOTE=""|' "$1"
+  sed -i '/^mission_budget_blown() {/,/^}/ s|^  local phase="$1" spent ceiling="$BUDGET_MISSION_USD" measurement reached$|&\n  BUDGET_OVERRIDE_NOTE=""|' "$1"
 }
 mut_RUN_budget_override_not_one_shot() {
   sed -i '/^mission_budget_blown() {/,/^}/ { /^      BUDGET_OVERRIDE_NOTED=1$/d; }' "$1"
