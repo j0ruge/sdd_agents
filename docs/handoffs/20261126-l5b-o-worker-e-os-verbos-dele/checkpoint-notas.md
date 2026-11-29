@@ -1561,3 +1561,23 @@
 - 2026-11-28 21:25 · `R25` · A evidência da nota anterior corresponde ao commit `60256f73`, que contém a correção e a âncora revalidada do TODO.
 - intervention: sdd run --phase REVIEW (the starting phase was forced from the CLI) — REVIEW — 2026-11-28 21:44 · written by the runner
 - 2026-11-29 09:33 · REVIEW r13 · O preflight passou no head publicado `9b711c83`. A triagem defensiva do CodeRabbit confirmou os pontos de orçamento, suíte, revisão e sensores registrados em R26–R30. O gate de merge permanece pendente até a revisão integral do head final e as disposições verificadas.
+- 2026-11-29 10:32 · `R26` · R26 sabotage: prefixo apenas → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: sufixo apenas → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: tratar missão ausente como texto → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: ignorar a identidade no recorte da missão → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: perder a precisão da linha na passagem pelo jq → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: repor a extração de custos pelo jq → mission budgets compare canonical identity and exact spend (rc 2).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: repassar registros sem recorte → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: não entregar as linhas selecionadas ao comparador → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: descartar decimais do ledger → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: descartar inteiros do ledger → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: somar estimativa como custo → codex cost: a signed scoped exception permits unknown USD, without adding estimates to known spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: aceitar valores não numéricos → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: aceitar números negativos → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: arredondar o subtotal antes da comparação → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: trocar a linha original por um registro sem custo → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: comparar contra um teto diferente do configurado → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: aceitar igualdade com o teto → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: repor a âncora antiga de `round_grades` → `tests/check-todo.sh --anchors` (rc 1).
+- 2026-11-29 10:32 · `R26` · Os controles intactos passaram antes e depois das 18 sabotagens em cópia. Cada execução teve grupo próprio, prazo de 20 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo. A releitura do ADR 0022, do pipeline e do template confirmou o mesmo limite de gasto conhecido. A prova `RESOLVED by ac581c8` da #434 foi preservada.
+- 2026-11-29 10:32 · `R26` · TDD: antes da correção, a sonda saiu 1 com US$ 0.80 no subtotal legado, admissão indevida no teto com barras e recusa indevida abaixo do teto. Em `8e7df7df`, o subtotal esperado de US$ 10.50, a igualdade em US$ 10 e os valores abaixo do teto passaram. `tests/run-all.sh` → rc 0, 21 etapas. Check R26 → 1. As 86 âncoras do TODO ficaram no alvo.
