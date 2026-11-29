@@ -2249,6 +2249,10 @@ record the campaign from the mission frontmatter captured before dispatch. Codex
 already carry it. An explicitly attributed row must match the Git repository and campaign even
 if its mission is no longer on disk. Legacy rows without a campaign count only for discovered
 missions, and never if they name another repository. Both paths select each row at most once.
+The worker strips leading and trailing slashes from ledger mission names, matching the runner's
+mission identity without relaxing repository or campaign attribution. For a delegated Codex phase,
+the mission ceiling compares the exact ledger amounts to the configured mission cap, independently
+of the cent-based campaign headroom and display.
 
 The displayed mission count is the inventory, not the number of historical missions in the
 ledger. The inventory reads folders under the repo's `HANDOFF_DIR` whose `00-missao.md` declares

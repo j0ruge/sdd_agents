@@ -168,7 +168,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto pela sessão que acompanhou o `sdd run` no `magic_tutor` (2026-11-18)
 
 - [ ] **Os leitores da tabela de notas seguem lendo depois da linha em branco, no worker e no runner** —
-  `bin/sdd-worker:1422` (`round_grades`) — ele, o `round_unjustified` e o `round_missing` pulam a linha que não
+  `bin/sdd-worker:1436` (`round_grades`) — ele, o `round_unjustified` e o `round_missing` pulam a linha que não
   é de tabela e seguem até o próximo heading: uma linha de critério solta abaixo da tabela, na mesma seção
   `### Overall Grade`, conta. O `gate_REVIEW` do `bin/sdd` lê igual, e consertar só o worker quebra a paridade
   que o `check-worker.sh` segura. Direção: parar na primeira linha fora da tabela, nos três e no runner, com probe.
@@ -351,10 +351,10 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 - [ ] **Uma edição do `.sdd/config.sh` durante a fase tira o teto de missão que a delegação assinou** —
   `bin/sdd:10748` (`delegated_claude_cap_check`) — o `config_reload` do runner relê o arquivo a cada volta, e
-  a sessão que grava `BUDGET_MISSION_USD=0` desliga o teto nas voltas seguintes; o `budget` só roda entre atos. O
-  template diz que a campanha só passa do assinado por três gastos, e este é um quarto. Direção: declarar o limite
-  já, no `bin/sdd-worker` e no template; o conserto de verdade (o runner guardar o teto do lançamento) muda a
-  precedência do `config_reload` e é decisão do dono. RESOLVED by ac581c8
+  uma edição que zerava o teto deixava as voltas seguintes sem limite. A escolha 8 da L5b preservou no Codex
+  a parada por mudança de configuração. Só uma redução exclusivamente numérica permite retomar em nova
+  invocação após revalidar delegação, saldo e preflight. Zero ou aumento acima do assinado exige correção.
+  RESOLVED by ac581c8
   Fonte: `docs/handoffs/20261117-o-worker-orquestrador/triagem-coderabbit.md`, item 12 — descoberto pelo
   `coderabbitai` no PR #414, triado pela sessão orquestradora (2026-11-19)
 

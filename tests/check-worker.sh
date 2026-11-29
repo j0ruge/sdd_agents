@@ -6562,6 +6562,54 @@ else
     'shown exception, successful budget and guard, estimates still separate' "$got"
 fi
 
+# --- R26: canonical mission budget -------------------------------------------------------------
+got=""
+r26_state="$BOX/canonical-budget-state"
+mkdir "$r26_state" || exit 94
+for r26_case in plain legacy attributed integer sub-cent source-decimal; do
+  r26_legacy=codex-cost-mission
+  r26_attributed=codex-cost-mission
+  r26_amount=9.70
+  r26_small=0.20
+  r26_rc=1
+  case "$r26_case" in
+    legacy) r26_legacy=//codex-cost-mission/ ;;
+    attributed) r26_attributed=/codex-cost-mission// ;;
+    integer) r26_amount=9; r26_small=0.90 ;;
+    sub-cent) r26_amount=9.699; r26_rc=0 ;;
+    source-decimal) r26_amount=9.6999999999999999999999999999999999; r26_rc=0 ;;
+  esac
+  if ! {
+    printf '{"event":"session","mission":"%s","cost_usd":%s}\n' "$r26_legacy" "$r26_amount"
+    printf '{"event":"session","mission":"codex-cost-mission","cost_usd":%s}\n' "$r26_small"
+    printf '%s\n' '{"event":"gate_pass","mission":"codex-cost-mission","cost_usd":"2"}' \
+      '{"event":"gate_pass","mission":"codex-cost-mission","cost_usd":-1}' '{"event":"gate_pass","cost_usd":88}'
+    jq -cn --arg repo "$REPO" --arg mission "$r26_attributed" '
+      {event:"close",repo:$repo,campaign:"codex-cost",mission:$mission,cost_usd:0.10},
+      {event:"session",repo:$repo,campaign:"codex-cost",mission:"another-mission",cost_usd:0.50},
+      {event:"session",repo:"/another-repo",mission:"/codex-cost-mission/",cost_usd:0.60},
+      {event:"session",repo:"/another-repo",campaign:"codex-cost",mission:$mission,cost_usd:0.70},
+      {event:"session",repo:$repo,campaign:"another-campaign",mission:$mission,cost_usd:0.80}'
+  } > "$r26_state/autonomy-log.jsonl"; then exit 94; fi
+  SDD_STATE_DIR="$r26_state" W_CWD="$REPO" worker budget "$cdx"
+  [ "$W_RC" = 0 ] && [ "$W_OUT" = "$(camp_line 10.50 30.00 1 10)" ] && [ -z "$W_ERR" ] \
+    || got="${got:+$got; }$r26_case aggregate: rc $W_RC, $W_OUT $W_ERR"
+  SDD_STATE_DIR="$r26_state" W_CWD="$REPO" worker codex-run --mission "$cdxm" --phase EXEC --model gpt-6.2-sol
+  r26_why=""
+  if [ "$r26_rc" = 1 ]; then
+    r26_why="$(camp_line 10.50 30.00 1 10)"$'\n''mission ceiling — known USD for codex-cost-mission reached its US$ 10 cap'
+  fi
+  [ "$W_RC" = "$r26_rc" ] && [ "$W_ERR" = "$r26_why" ] && [ -z "$W_OUT" ] \
+    || got="${got:+$got; }$r26_case mission: rc $W_RC, $W_OUT $W_ERR"
+done
+if [ -z "$got" ]; then
+  pass 'mission budgets compare canonical identity and exact spend'
+else
+  fail 'mission budgets compare canonical identity and exact spend' \
+    'US$ 10.50 in the campaign, mission refusal at exactly US$ 10 and admission below it, including slash aliases' "$got"
+fi
+# --- end R26
+
 cp "$cdxl/autonomy-log.jsonl" "$cdxl/before-planning-probe"
 {
   jq -cn --arg mission "codex-cost-mission" '{event:"session",repo:"/other-repository",mission:$mission,cost_usd:90}'

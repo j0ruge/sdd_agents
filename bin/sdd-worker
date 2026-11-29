@@ -932,7 +932,7 @@ cmd_budget() {
   [ -d "$1" ] || { usage; return 2; }
   local dir="${1%/}" f root cap mcap run wt p ledger out spent ceiling reached short left
   local delegation="$dir/delegation.md"
-  local signed_terms="${2:-}" scope="${3:-}" scope_wt="${4:-}" scope_cap="" scope_amounts
+  local signed_terms="${2:-}" scope="${3:-}" scope_wt="${4:-}" scope_cap="" scope_rows
   local strict_json=false
   [ -z "$signed_terms" ] || strict_json=true
   local unknown estimated estimated_count unsupported billing="" blocked="" campaign_title=campaign
@@ -1000,14 +1000,16 @@ cmd_budget() {
   # after those two is above zero.
   if ! out="$(budget_ledger_input "$ledger" | jq -nrR --arg cap "$cap" --arg m "$mcap" --arg scope "$scope" --arg repo "$repo_key" --arg campaign "$campaign" --argjson strict "$strict_json" --args '
          def measured: type == "number" and . >= 0;
-         [inputs | if $strict then fromjson else fromjson? end
+         [inputs | . as $raw | if $strict then fromjson else fromjson? end
            | select(type == "object")
+           | if (.mission | type) == "string" then .mission |= gsub("^/+|/+$"; "") else . end
            | select(if (.campaign // "") == "" then
                (.repo == $repo or .repo == null) and (.mission | IN($ARGS.positional[]))
              else
                .repo == $repo and .campaign == $campaign and
                (.event | IN("session", "close", "codex_plan_usage", "codex_launch"))
-             end)] as $rows
+             end)
+           | . + {budget_source: (if $scope != "" and .mission == $scope then $raw else null end)}] as $rows
          | (INDEX($rows[] | select((.event == "session" or .event == "codex_plan_usage") and (.launch_id | type == "string")); .launch_id)) as $finished
          | [$rows[] | select(.event == "session" or .event == "close" or
              .event == "codex_plan_usage" or
@@ -1015,16 +1017,16 @@ cmd_budget() {
              | select(.cost_usd | measured | not)] as $unknown
          | [$unknown[] | .estimated_cost_usd | select(measured)] as $estimates
          | [$unknown[] | select(.engine != "codex" or (has("cost_usd") | not) or .cost_usd != null)] | length as $unsupported
-         | [ $rows[] | select(.mission == $scope) | .cost_usd | select(measured)] as $mission_amounts
+         | [$rows[] | .budget_source | strings] as $mission_rows
          | ([ $rows[] | .cost_usd | select(measured)] | add // 0)
          | (. * 100 | round) as $spent | ($cap | tonumber * 100 | round) as $ceiling
          | ($m | split(".") | (.[0] | tonumber) * 100 + ((.[1] // "") + "00" | .[0:2] | tonumber) + (if (.[1] // "") | .[2:] | test("[1-9]") then 1 else 0 end)) as $mission
          | "\($spent) \($ceiling) \($spent >= $ceiling) \($ceiling - $spent < $mission)" +
            " \($unknown | length) \(($estimates | add // 0) * 100 | round) \($estimates | length) \($unsupported)" +
-           " \($mission_amounts | tojson)"' ${ms[@]+"${ms[@]}"} )"; then
+           " \($mission_rows | tojson)"' ${ms[@]+"${ms[@]}"} )"; then
     printf 'no spend — the ledger %s does not read\n' "$ledger"; return 1
   fi
-  read -r spent ceiling reached short unknown estimated estimated_count unsupported scope_amounts <<< "$out"
+  read -r spent ceiling reached short unknown estimated estimated_count unsupported scope_rows <<< "$out"
   if [ "$unknown" -gt 0 ] && [ "$harness" = codex ]; then
     campaign_title='campaign known'
     printf -v billing 'billing — known US$ %d.%02d; %d unknown session(s); ' "$((spent / 100))" "$((spent % 100))" "$unknown"
@@ -1056,16 +1058,18 @@ cmd_budget() {
   [ -z "$billing" ] || printf '%s\n' "$billing"
   if [ "$reached" = true ]; then return 1; fi
   if [ -n "$scope_cap" ]; then
-    # Unlike the display in cents, the mission stop compares the decimal entries to the actual cap.
+    # Read the source numbers before jq or a display format can round them.
     local scope_reached
     if ! scope_reached="$(python3 -I -c '
 import json
-from decimal import Decimal
+from fractions import Fraction
 import sys
-amounts = json.load(sys.stdin, parse_float=Decimal, parse_int=Decimal)
-cap = Decimal(sys.argv[1])
-print("Mismatch" if sys.argv[2] and Decimal(sys.argv[2]) != cap else sum(amounts) >= cap)
-' "$scope_cap" "${SDD_CODEX_RUN_CAP:-}" <<< "$scope_amounts")"; then
+rows = (json.loads(line, parse_float=Fraction, parse_int=Fraction) for line in json.load(sys.stdin))
+amounts = (row.get("cost_usd") for row in rows)
+cap = Fraction(sys.argv[1])
+spent = sum(amount for amount in amounts if isinstance(amount, Fraction) and amount >= 0)
+print("Mismatch" if sys.argv[2] and Fraction(sys.argv[2]) != cap else spent >= cap)
+' "$scope_cap" "${SDD_CODEX_RUN_CAP:-}" <<< "$scope_rows")"; then
       printf 'no spend — cannot compare known USD for %s to its mission ceiling\n' "$scope"; return 1
     fi
     case "$scope_reached" in

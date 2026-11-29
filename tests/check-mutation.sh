@@ -7767,7 +7767,7 @@ mut_WORKER_codex_unknown_cost_unchecked() {
 # Estimated API usage belongs to the separate subtotal. Treating it as actual spend makes
 # the signed ceiling claim that it covers billing the harness did not report.
 mut_WORKER_codex_estimate_billed() {
-  sed -i 's@\.cost_usd | select(measured)\] as \$mission_amounts@(.cost_usd // .estimated_cost_usd) | select(measured)] as $mission_amounts@' "${1%/*}/sdd-worker"
+  sed -i 's@row.get("cost_usd") for row in rows@(row.get("cost_usd") if row.get("cost_usd") is not None else row.get("estimated_cost_usd")) for row in rows@' "${1%/*}/sdd-worker"
 }
 # A left equal to the mission cap stops: the run that would end the campaign at its ceiling exactly
 # is refused. Caught by "budget: at the ceiling or above it the verb leaves rc 1" (the boundary
