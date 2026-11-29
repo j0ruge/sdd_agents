@@ -11370,6 +11370,8 @@ cmd_run() {
 # gate reads. Only door 1 passes a previous reason; doors 2
 # and 3 read (b) alone. A reason that cites a log is excluded (gate_why_cites_log): a session
 # halfway through fixing a red suite may leave the gate's sentence as it was.
+# In uncapped REVIEW the report number is excluded from that comparison. A pending fix still
+# derives EXEC between rounds, so it does not count as consecutive REVIEW.
 #
 # DECLARED LIMIT: `sdd kaizen` keeps its own `no-progress` loop and does not get this guard — it has
 # no checkpoint whose cells could be unreadable, and its phase is not derived by derive_phase.
@@ -11377,12 +11379,17 @@ NO_WORK_WHY=""
 no_work_check() {   # no_work_check <phase> <reason of the previous derived lap, "" for form (b) only>
   NO_WORK_WHY=""
   [ "$DRY_RUN" = "1" ] && return 0
-  local phase="$1" prev="$2"
+  local phase="$1" prev="$2" why="$GATE_WHY"
   if [ "$phase" = "EXEC" ] && [ "$GATE_EXEC_CELL" = "1" ]; then
     NO_WORK_WHY="$GATE_WHY"
     return 0
   fi
-  if [ -n "$prev" ] && [ "$prev" = "$GATE_WHY" ] && ! gate_why_cites_log "$GATE_WHY"; then
+  if [ "$phase" = "REVIEW" ] && [ "$REVIEW_MAX_ITER" -eq 0 ]; then
+    local report_reason='^40-review-r[0-9]+\.md: (.+)$'
+    if [[ "$prev" =~ $report_reason ]]; then prev="${BASH_REMATCH[1]}"; fi
+    if [[ "$why" =~ $report_reason ]]; then why="${BASH_REMATCH[1]}"; fi
+  fi
+  if [ -n "$prev" ] && [ "$prev" = "$why" ] && ! gate_why_cites_log "$GATE_WHY"; then
     NO_WORK_WHY="the same reason as the lap before, and the session in between changed nothing the gate reads — $GATE_WHY"
   fi
   return 0

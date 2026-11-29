@@ -2714,6 +2714,37 @@ for review_settings in default zero; do
   fi
 done
 
+# Renumbering an unchanged failing report must not buy another uncapped session.
+mkdir -p "$FIX/.git/review-bin"
+cat > "$FIX/.git/review-bin/claude" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+for round in 12 13; do
+  report="$SDD_TEST_REVIEW_DIR/40-review-r$round.md"
+  [ ! -e "$report" ] || continue
+  cp -- "$SDD_TEST_REVIEW_DIR/40-review-r11.md" "$report"
+  git add -- "$report"
+  git commit -qm "fixture: another unchanged review"
+  exit 0
+done
+exit 98
+STUB
+chmod +x "$FIX/.git/review-bin/claude"
+rv_before="$(review_sessions_spent)"
+rv_rc=0
+rv_stalled="$(cd "$FIX" && PATH="$FIX/.git/review-bin:$PATH" SDD_TEST_REVIEW_DIR="$MDIR" \
+  REVIEW_MAX_ITER=0 BUDGET_MISSION_USD=0 "$SDD" run "$MISSION" --max-phases 2 2>&1)" || rv_rc=$?
+rv_after="$(review_sessions_spent)"
+if [ "$rv_rc" -eq 3 ] && [ "$((rv_after - rv_before))" -eq 1 ] &&
+   grep -qF 'BLOCKED in REVIEW — no work a session could do' <<< "$rv_stalled"; then
+  pass 'uncapped REVIEW stops when only the report number moves'
+else
+  fail 'uncapped REVIEW stops when only the report number moves' \
+    'one new REVIEW session, then rc 3 for no work' "rc $rv_rc, $rv_before → $rv_after sessions: $(tail -4 <<< "$rv_stalled")"
+fi
+rm -f -- "$MDIR/40-review-r12.md" "$MDIR/40-review-r13.md"
+git add -A -- "$MDIR" && git commit -qm 'fixture: restore the red review round'
+
 printf 'REVIEW_MAX_ITER=3\n' >> .sdd/config.sh
 git add -- .sdd/config.sh && git commit -qm "chore: configure a positive review ceiling"
 rv_before="$(review_sessions_spent)"

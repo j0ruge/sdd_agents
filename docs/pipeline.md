@@ -525,8 +525,9 @@ assertions from that same regex rather than restating it.
 
 The find→`R<n>`→fix→re-review loop happens **across** sessions: the round ends when the report is
 committed, EXEC closes the increments, and the runner opens a fresh round. The default
-`REVIEW_MAX_ITER=0` relies on the gate, progress checks and budgets. A positive `REVIEW_MAX_ITER`
-caps the total across invocations. On reaching that ceiling, the runner returns
+`REVIEW_MAX_ITER=0` relies on the gate, progress checks and budgets. A new report with the same
+failing reason does not count as progress. A positive `REVIEW_MAX_ITER` caps the total across
+invocations. On reaching that ceiling, the runner returns
 `BLOCKED`, or a draft PR when `PUBLISH_ON_REVIEW_BLOCKED=draft` — one of the two places the runner
 lowers its **own** bar instead of stopping, and it records the fact once per run
 (`event:"degraded"`, kind `review-to-draft`, in the ledger's field reference below). The other is
