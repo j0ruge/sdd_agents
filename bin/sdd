@@ -6889,9 +6889,8 @@ review_rounds_on_disk() {
 # the enum names the friction, and `gate_why` says which ceiling. The projection prints the sum
 # and never stops there; `--budget-override` goes on and is written down as the intervention it is.
 # Compare the exact journal sum before formatting it for display, independently of the locale.
-# A journal the runner cannot READ sums to 0.00 (no ceiling knowledge, the behaviour before L2)
-# and says nothing here: the journal WRITER is the one that names an unwritable file, once.
-mission_cost_usd() {   # print the journal sum; rc 0 means the exact sum reached the ceiling
+# A missing journal starts at zero. Other measurement errors stop the run before a session opens.
+mission_cost_usd() {   # print the ceiling verdict and displayed total on success
   python3 -I -S - "$PIPELINE_LOG" "$1" <<'PY'
 from fractions import Fraction
 import re
@@ -6901,19 +6900,19 @@ try:
     with open(sys.argv[1], "rb") as journal:
         spent = sum(Fraction(field[9:].decode()) for line in journal for field in line.split()
                     if re.fullmatch(rb"cost_usd=(?:[0-9]+\.?[0-9]*|\.[0-9]+)", field))
-except OSError:
+except FileNotFoundError:
     spent = 0
 reached = spent >= Fraction(sys.argv[2])
 cents = round(spent * 100)
-print(f"{cents // 100}.{cents % 100:02d}")
-sys.exit(not reached)
+print(f"{int(reached)}\t{cents // 100}.{cents % 100:02d}")
 PY
 }
 mission_budget_blown() {   # mission_budget_blown <phase> — rc 0 = STOP (row written), rc 1 = go on
-  local phase="$1" spent ceiling="$BUDGET_MISSION_USD"
-  local budget_rc=0
+  local phase="$1" spent ceiling="$BUDGET_MISSION_USD" measurement reached
   if LC_ALL=C awk -v c="$ceiling" 'BEGIN { exit !((c + 0) == 0) }'; then return 1; fi
-  spent="$(mission_cost_usd "$ceiling")" || budget_rc=$?
+  measurement="$(mission_cost_usd "$ceiling")" || die "could not measure mission spend in the journal"
+  IFS=$'\t' read -r reached spent <<< "$measurement"
+  [[ "$reached" =~ ^[01]$ && "$spent" =~ ^[0-9]+\.[0-9]{2}$ ]] || die "malformed mission budget measurement"
   if [ "$DRY_RUN" = "1" ]; then
     if [ "$MISSION_BUDGET_PROJECTED" = "0" ]; then
       MISSION_BUDGET_PROJECTED=1
@@ -6921,7 +6920,7 @@ mission_budget_blown() {   # mission_budget_blown <phase> — rc 0 = STOP (row w
     fi
     return 1
   fi
-  if [ "$budget_rc" -ne 0 ]; then return 1; fi
+  if [ "$reached" = 0 ]; then return 1; fi
   if [ "$BUDGET_OVERRIDE" = "1" ]; then
     if [ "$BUDGET_OVERRIDE_NOTED" = "0" ]; then
       BUDGET_OVERRIDE_NOTED=1

@@ -7397,11 +7397,11 @@ cost_display="$(
   . "$mission_cost_fixture"
   mission_cost_usd 0.80
 )" || cost_rc=$?
-if [ "$cost_rc" -eq 1 ] && [ "$cost_display" = 0.80 ]; then
+if [ "$cost_rc" -eq 0 ] && [ "$cost_display" = $'0\t0.80' ]; then
   pass 'runner compares journal spend before display formatting'
 else
   fail 'runner compares journal spend before display formatting' \
-    'rc 1 and display 0.80 for an ordinary subtotal below its cap' "rc $cost_rc, display $cost_display"
+    'successful measurement below the cap and display 0.80' "rc $cost_rc, display $cost_display"
 fi
 
 # --- I14: run the dispatch and wait from the public command -------------------------------------
