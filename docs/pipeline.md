@@ -2413,7 +2413,8 @@ naming the first that fails:
 8. `grill`: if the committed mission has numbered grill decisions, the PR body starts with
    the same section. The `pr` act publishes it using `sdd-worker pr-grill`. The gate compares the
    actual numbered decisions and their recorded answers, including repeated answers, ◆ choices,
-   Markdown escapes and code blocks that belong to a choice. Fenced examples outside the choices,
+   Markdown escapes and code blocks that belong to a choice. Root ordered choices can use either
+   a dot or a closing parenthesis. Fenced examples outside the choices,
    including fences in list items, do not count. A list starting at a number other than 1 cannot
    interrupt a paragraph and hide the following section heading. Two real decision sections
    block publication and merge.
@@ -2450,8 +2451,10 @@ clean, published PR head. For a single bot finding in an open thread with verifi
 replies with the commit. Before resolving the thread, it fetches the thread again, verifies the
 unchanged finding and the exact reply from the authenticated worker, and rechecks the open PR head.
 The same checks apply when reusing a reply left by an interrupted attempt. It then reads the
-resolution back. Human or ambiguous findings stay pending. An unreadable page or failed verification
-stops the act. GitHub does not make the read and write atomic, so the merge act still reads the
+resolution back. Before returning success, it checks the open PR head and fetches all review and
+thread pages again, including when there were no threads to resolve. Human or ambiguous findings
+stay pending. An unreadable page or failed verification stops the act.
+GitHub does not make the read and write atomic, so the merge act still reads the
 evidence again immediately before merging.
 
 **`reviewed_head:` is one key for two programs (ADR 0023).** Since `20261119-l1b-a-rodada-delta`

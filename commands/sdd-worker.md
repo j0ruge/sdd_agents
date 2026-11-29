@@ -646,8 +646,9 @@ stop the act. Do not proceed on a previously read verdict. After a successful pu
 from the same clean checkout. The verb uses the published round to reply with the fix commit.
 It fetches the thread again and checks the unchanged finding, the exact worker reply and the
 open PR head before resolving the thread, including when reusing a reply from a previous attempt.
-It reads the resolution back and only handles a single bot finding with no other reply. Do not resolve human,
-unhandled or ambiguous threads. On unreadable evidence, an unverified write or remaining findings,
+It reads the resolution back and only handles a single bot finding with no other reply.
+Its final decision uses a fresh inventory of reviews and threads on the open PR head.
+Do not resolve human, unhandled or ambiguous threads. On unreadable evidence, an unverified write or remaining findings,
 record the reason and stop the act. Otherwise ask `@codex review` on the pull request, always,
 and wait for its receipt on the new head. Re-read findings if a review arrives during the wait.
 The merge act still requires `pr-ready` on the published head with both receipts.

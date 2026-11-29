@@ -1942,6 +1942,8 @@ cmd_review_findings() {
   done <<< "$items"
   if [ "$#" -eq 3 ]; then
     review_pr_still_open "$root" "$pr" "$head" || return $?
+    gh_pr_reviews "$root" "$repo" "$pr" || return $?
+    gh_review_threads "$root" "$repo" "$pr" || return $?
     review_findings_ready "$root" "$repo" "$pr" "$head" "$dispositions"
   fi
 }
@@ -1955,7 +1957,7 @@ grill_section() {
       line = $0
       while (match(line, /\t/))
         line = substr(line, 1, RSTART - 1) sprintf("%*s", 4 - (RSTART - 1) % 4, "") substr(line, RSTART + 1)
-      match(line, /^ */); indent = RLENGTH
+      match(line, /^ */); indent = RLENGTH; root_ordered = 0
       # A fence ends with its list item, even without an explicit closing marker.
       if (line ~ /[^ ]/ && indent < margin[depth]) {
         width = 0
@@ -1966,6 +1968,7 @@ grill_section() {
         if (width || !match(text, /^ ? ? ?([-+*]|[0-9]+[.)])  ? ? ?[^ ]/)) break
         # Only an ordered list starting at 1 can interrupt a paragraph at this depth.
         if (paragraph == depth + 1 && text ~ /^ ? ? ?[0-9]+[.)] / && text !~ /^ ? ? ?0*1[.)] /) break
+        if (!depth && text ~ /^ ? ? ?[0-9]+[.)] /) root_ordered = 1
         margin[depth + 1] = margin[depth] + RLENGTH - 1
         depth++
       }
@@ -1986,7 +1989,7 @@ grill_section() {
       heading = $0; section = 1; next
     }
     outside && !depth && text ~ /^##?([ \t]|$)/ { section = 0 }
-    section && !started && outside && /^[0-9]+[.] / { print heading "\n"; started = 1 }
+    section && !started && root_ordered { print heading "\n"; started = 1 }
     section && started { print }
   ' <<< "$mission"
 }

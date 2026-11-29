@@ -1830,7 +1830,14 @@ give() {
   exit 0
 }
 case "$*" in
-  "pr view $n --json headRefOid,mergeable,state") give view "$fx/view" ;;
+  "pr view $n --json headRefOid,mergeable,state")
+    if [ -f "$fx/review-events" ] && grep -qx 'resolve thread_A' "$fx/review-events"; then
+      for answer in reviews.2 reviews.partial threads; do
+        if [ -f "$fx/$answer-final" ]; then mv "$fx/$answer-final" "$fx/$answer"; fi
+      done
+    fi
+    give view "$fx/view"
+    ;;
   "pr view $n --json body") give body "$fx/body" ;;
   "api -X PATCH repos/$repo/pulls/$n -F body=@"*)
     jq -cn --rawfile body "${6#body=@}" '{body:$body}' > "$fx/body"
@@ -3046,6 +3053,90 @@ if [ -z "$got" ]; then
 else
   fail 'worker requires grill choices after paragraph continuations' \
     'actual choices published and required, ordered list examples ignored' "$got"
+fi
+
+# R29: the last PR snapshot comes after resolution and its readback.
+got=""
+for world in unchanged new-request new-body unread-reviews new-thread unread-threads; do
+  finding_worker f-thread
+  record_finding thread_A thread "$Z1"
+  land "r29-$world"
+  fx="$BOX/ghfx/r29-$world"
+  cp "$BOX/ghfx/f-thread/threads" "$fx/threads"
+  want_rc=1 want_out='' want_err=''
+  case "$world" in
+    unchanged) want_rc=0 ;;
+    new-request)
+      review_fixture 29 CHANGES_REQUESTED '' User > "$fx/reviews.2-final"
+      want_out='not-ready findings: changes requested by reviewer (review 29)'
+      ;;
+    new-body)
+      review_fixture 29 COMMENTED 'Check the default setting.' > "$fx/reviews.2-final"
+      want_out='not-ready findings: review 29 has no verified disposition'
+      ;;
+    unread-reviews)
+      touch "$fx/reviews.partial-final"
+      want_rc=3 want_err="/pulls/$PRN/reviews failed (rc 1)"
+      ;;
+    new-thread)
+      jq '.data.repository.pullRequest.reviewThreads |=
+        (.nodes += [(.nodes[0] | .id = "thread_B")] | .nodes[0].isResolved = true | .totalCount += 1)' "$fx/threads" > "$fx/threads-final"
+      want_out='not-ready threads: 1 of 2 review thread(s) not resolved'
+      ;;
+    unread-threads)
+      printf '{}\n' > "$fx/threads-final"
+      want_rc=3 want_err='answered an invalid page'
+      ;;
+  esac
+  finding_worker "r29-$world" --resolve
+  expected="reply thread_A $Z1"$'\n''resolve thread_A'
+  if [[ "$W_RC" != "$want_rc" || "$W_OUT" != "$want_out" ||
+        ( -z "$want_err" && -n "$W_ERR" ) || "$W_ERR" != *"$want_err"* ||
+        "$(cat "$fx/review-events" 2>/dev/null)" != "$expected" ]]; then
+    got="${got:+$got; }$world: rc $W_RC, stdout '$W_OUT', stderr '$W_ERR' or unexpected write"
+  fi
+  ready_reset
+done
+for marker in '2.' '2)'; do
+  expected="$(printf '## Grill decisions\n\n%s Keep the chosen setting.\n   - answer: (recommended)' "$marker")"
+  {
+    cat <<'GRILL'
+
+## Earlier section
+
+1. An unrelated list.
+
+## Grill decisions
+
+An introduction to the decisions.
+2) An example marker in the paragraph, not a choice.
+
+~~~text
+1) An example in a fence.
+~~~
+
+- An example list.
+
+  1) A nested example, not a root decision.
+
+GRILL
+    printf '%s\n\n## Next section\n' "${expected#*$'\n\n'}"
+  } >> "$MD/00-missao.md"
+  land "r29-grill-$marker"
+  worker pr-grill "$MD"
+  [[ "$W_RC" == 0 && "$W_OUT" == "$expected" ]] \
+    || got="${got:+$got; }$marker: rc $W_RC, decisions '$W_OUT'"
+  serve_grill_body "r29-grill-$marker" '## Summary'
+  ready_is "$marker without choices" 1 'not-ready grill: the PR body must start with' "r29-grill-$marker"
+  serve_grill_body "r29-grill-$marker" "$expected"
+  ready_is "$marker with choices" 0 "ready $HEADNOW" "r29-grill-$marker"
+  ready_reset
+done
+if [ -z "$got" ]; then
+  pass 'review uses current inventory and all supported grill markers'
+else
+  fail 'review uses current inventory and all supported grill markers' \
+    'final evidence is fresh and complete, both ordered markers require verbatim choices' "$got"
 fi
 
 # --- R27: the mergeable item --------------------------------------------------------------------

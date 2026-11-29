@@ -167,7 +167,8 @@ run, review and merge inside a delegation the owner signed with `sdd-worker dele
 a level (`assisted` < `pr` < `plan` < `merge` < `full`), the lots it covers, an end and two
 ceilings. The read verbs report the effective level, whether an act fits it, the spend, the next
 act, and whether a pull request meets the merge bar. The review act uses `review-ci` to publish the
-suite result as `local/ci` on the tested PR head. `pr-ready` requires success from the worker's
+suite result as `local/ci` on the tested PR head and `review-findings --resolve` to post replies
+and mark verified bot threads resolved on GitHub. `pr-ready` requires success from the worker's
 GitHub account on that same PR head. An absent, unsigned, expired
 or illegible delegation answers `assisted`, and then the worker does nothing alone. With the
 `bin/` directory on the `PATH`, `sdd-worker` is there too; with only `sdd` symlinked, link
