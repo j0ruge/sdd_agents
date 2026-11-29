@@ -1767,3 +1767,4 @@
 - 2026-11-29 14:06 · `R25` · Resumo para retomada: `60256f73` mede a suíte de `local/ci` também com origem sob `/tmp`. A testemunha do ledger fica fora do snapshot, com quatro controles e `pending → success` no mesmo SHA.
 - 2026-11-29 19:26 · `R31` · O pacote defensivo em `d278eb25` passou nos controles de valor fracionário, teto da concessão e exatidão da sessão observada. A suíte do worker mediu 133 sondas.
 - 2026-11-29 19:26 · `R32` · O mesmo pacote preservou as formas válidas de TEST_CMD nos controles de sequenciamento e composição. O parecer integral permanece na etapa de revisão.
+- 2026-11-29 19:43 · `R31` · A checagem independente do pacote pediu a separação entre o veredito do teto e a falha de medição. Em `6f01d052`, os controles de valor abaixo e no teto, journal ausente e erro de leitura passaram. A suíte do worker manteve 133 sondas verdes.
