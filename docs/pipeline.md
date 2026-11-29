@@ -2424,9 +2424,9 @@ the finished round. It checks that the open PR head equals the clean local check
 sha, with ignored inputs copied from the local checkout. When `/var/tmp` is unavailable, the kit's
 ledger probe uses `SDD_MUTATION_FIXTURE_ROOT` for its external witness. The worker defaults it to the
 original checkout. If that checkout is under `/tmp`, provide a writable directory outside `/tmp`.
-Preflight and `review-ci` ignore leading comment lines when checking for an empty, placeholder or
-listing-only command. If the suite never completes or tracked content changes in the test checkout,
-the worker leaves `local/ci` pending.
+Preflight and `review-ci` skip leading comments and refuse placeholders such as `"true"` and
+`echo ready; :`. A preamble like `:; "bash" tests/run-all.sh` can precede a real suite. If the suite
+never completes or tracked content changes in the test checkout, the worker leaves `local/ci` pending.
 It publishes `success` or `failure` from the suite's exit code only if the PR and original checkout
 still match. A different sha requires a fresh run. Use the same
 GitHub account to publish and verify the status. If GitHub refuses the write or its result cannot

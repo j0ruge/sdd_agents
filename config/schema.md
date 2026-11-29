@@ -23,7 +23,7 @@ phase that has already been paid for:
   `gh pr create --base` opens the PR against the *remote* branch; nowhere ⇒ a failure. Without this
   the error surfaces in the PR phase, the last one, with EXEC, QA, REVIEW and DOCS already spent.
 - **`TEST_CMD` is EXECUTED**, not just read. The spelling check rejects comment-only commands,
-  placeholders such as `true` and `:`, and listing flags such as `--list`. It cannot see a suite
+  standalone placeholders such as `"true"`, and listing flags such as `--list`. It cannot see a suite
   that dies on a missing dependency. A failing suite also blocks `gate_EXEC` on every lap.
   A value the spelling check already refused is *not* executed.
 

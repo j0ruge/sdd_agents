@@ -2351,12 +2351,34 @@ else
 fi
 
 got=""
-for mode in single-comment only-comments commented-placeholder commented-suite; do
+for tc_case in \
+  '1|' $'1| \t\n' $'1| # only a comment\n' \
+  "1|'true'" '1|"exit" 0' '1|"tr"ue' "1|':'" '1|printf "only; text && more"' \
+  '1|:; echo ready && true' $'1|echo ready # ; bash src/test-ci.sh\n# no suite\ntrue' \
+  '1|true; false || true' '0|false || "bash" src/test-ci.sh' \
+  '1|: > /dev/null' '1|: && bash src/test-ci.sh "--list"' \
+  '1|echo ready >&2' '1|echo ready\; not-a-suite' '1|TODO' "1|echo 'quoted ; text'" \
+  "0|'bash' src/test-ci.sh" '0|"./suite with spaces.sh"' "0|'\"true\"'" \
+  '0|"true helper" src/test-ci.sh' '0|:; "bash" src/test-ci.sh' \
+  '0|printf "ready; " && "bash" src/test-ci.sh' \
+  '0|printf "say \"; ready" && "bash" src/test-ci.sh' '0|echo ready >&2; bash src/test-ci.sh' \
+  $'0|echo ready # ; ignored\n# suite follows\n"bash" src/test-ci.sh' \
+  '0|printf ready | bash src/test-ci.sh' \
+  '0|echo ready#tag; "bash" src/test-ci.sh'; do
+  tc_rc=0
+  "$ROOT/bin/sdd" _test-cmd-check "${tc_case#*|}" || tc_rc=$?
+  if [ "$tc_rc" != "${tc_case%%|*}" ]; then
+    got="${got:+$got; }${tc_case#*|}: classifier rc $tc_rc, expected ${tc_case%%|*}"
+  fi
+done
+for mode in single-comment only-comments commented-placeholder commented-suite quoted-placeholder composed-suite; do
   case "$mode" in
     single-comment) ci_cmd='# suite not configured' ;;
     only-comments) ci_cmd=$' \t\n  # suite not configured\n\t# bash src/test-ci.sh\n ' ;;
     commented-placeholder) ci_cmd=$'# temporary\ntrue' ;;
     commented-suite) ci_cmd=$'# avoid --list\n\t# run the tests\n\nbash src/test-ci.sh' ;;
+    quoted-placeholder) ci_cmd='"true"' ;;
+    composed-suite) ci_cmd=':; "bash" src/test-ci.sh' ;;
   esac
   printf "TEST_CMD='%s'\n" "$ci_cmd" > "$RR/.sdd/config.sh"
   gitc commit -qm config -- .sdd/config.sh
@@ -2364,7 +2386,7 @@ for mode in single-comment only-comments commented-placeholder commented-suite; 
   land "ci-comments-$mode"
   export GHFX="$BOX/ghfx/ci-comments-$mode"
   events="$HEADNOW pending" want_rc=1 want='not-ready local/ci: ' output=''
-  if [ "$mode" = commented-suite ]; then
+  if [[ "$mode" = commented-suite || "$mode" = composed-suite ]]; then
     events+=$'\n'"$HEADNOW"$'\n'"$HEADNOW success"
     want_rc=0 want="ready $HEADNOW" output="local/ci $HEADNOW success (TEST_CMD rc 0)"
   fi
@@ -2379,9 +2401,10 @@ for mode in single-comment only-comments commented-placeholder commented-suite; 
 done
 if [ -z "$got" ]; then
   pass 'local ci rejects commands containing only comments'
+  pass 'test command validation preserves real suites and rejects empty work'
 else
-  fail 'local ci rejects commands containing only comments' \
-    'comment-only and placeholder commands stay pending, a real suite runs on the head and allows readiness' "$got"
+  fail 'test command validation preserves real suites and rejects empty work' \
+    'placeholders stay pending, a real suite records its head and allows readiness' "$got"
 fi
 
 # --- R25: the codex item ------------------------------------------------------------------------
