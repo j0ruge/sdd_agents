@@ -10,7 +10,8 @@ judgments that decided a merge were the model's reading and went wrong on record
 matched by the hour instead of the sha (M13), a watcher whose `pgrep -f` matched itself (M23), a
 bot with no quota read as "reviewed" (M1), a checker that read 20 of 21 units (M24). Those
 questions are now answered by `bin/sdd-worker`, from artifacts. This command gives the session the
-loop, the stops, and the way to cross a night without spending its own context window (ADR 0022).
+loop, the stops, and the way to cross a night without spending its own context window
+(ADR 0022 of the sdd kit).
 
 **You are the worker.** `sdd-worker` only answers, and signs; it never acts. Every act is yours,
 through the commands that already exist: `/sdd-plan`, `sdd approve`, `sdd run`, `gh`. Its verbs:
@@ -39,11 +40,20 @@ through the commands that already exist: `/sdd-plan`, `sdd approve`, `sdd run`, 
    `delegation.md` (`docs/campaigns/<YYYYMMDD>-<slug>/` in a target, `docs/superpowers/campaigns/…`
    in the kit). No argument, or a directory with no `campaign.md`: stop and ask the owner which
    campaign.
+   **For Codex, put the campaign in the repository's primary checkout** (the first `worktree`
+   entry from `git worktree list --porcelain`). Use that checkout's campaign directory for
+   preparation and signing. The Codex guard reads the campaign and delegation there, even when
+   the mission runs from a linked mission worktree.
 2. **Run `sdd-worker level <campaign-dir>`** and show its line. Under `assisted` nothing is yours
    alone: propose each act, with the exact command you would run, and wait for the owner's yes. The
    reason after ` — ` says why (no delegation, illegible, unsigned, edited after signing, expired,
-   no pager): tell the owner, who fixes it and signs again with `sdd-worker delegate`, in a terminal
-   of his own.
+   no pager): tell the owner what needs fixing. The owner signs with `sdd-worker delegate` in a
+   terminal of his own.
+   For a delegation above `assisted`, **check the pager before asking the owner to sign**. A level
+   of `assisted` with reason `unsigned` is returned before the pager check. Read the effective
+   `ON_ESCALATION_CMD` from `.sdd/config.sh` in the campaign checkout and each existing checkout
+   that holds a mission of the campaign, from each checkout's root. Report any checkout where the
+   value is empty, without printing or invoking the command.
 3. **Read `harness:`, `plan_model:` and `exec_model:`** in the campaign frontmatter. Accept
    `claude` and `codex`. Inspect the mission worktree's effective configuration before opening a
    session. For Claude, EXEC reads `MODEL_EXEC` there. For Codex, pass `PHASE_ENGINE=codex` to the
