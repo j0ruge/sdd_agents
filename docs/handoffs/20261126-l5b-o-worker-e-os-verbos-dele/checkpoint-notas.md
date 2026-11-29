@@ -1549,3 +1549,13 @@
 - 2026-11-28 20:45 · `R24` · R24 sabotage: não registrar parágrafo em texto → worker requires grill choices after paragraph continuations (rc 1).
 - 2026-11-28 20:45 · `R24` · Controles íntegros verdes antes e depois de 12 sabotagens em cópia do worker, com grupo próprio, prazo de 45 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo. Contrato relido no comando e no pipeline.
 - 2026-11-28 20:45 · `R24` · TDD: na base `f7387e6d`, `pr-grill` omitiu a escolha e `pr-ready` aceitou o corpo incompleto em três continuações (sonda rc 1). No conteúdo de `6a8538f8`, a sonda publica o título recuado, exige o corpo completo e distingue a lista real iniciada em 2 após linha em branco. As oito escolhas da missão mantiveram a saída idêntica. `tests/run-all.sh` → rc 0, 21 etapas, 126 sondas do worker e 3 casos Codex em `skipped`. Check R24 → `1`.
+- 2026-11-28 21:25 · `R25` · R25 sabotage: não canonizar a raiz da origem → worker suite supports a temporary checkout (rc 1).
+- 2026-11-28 21:25 · `R25` · R25 sabotage: escolher /tmp no lugar de /var/tmp → worker suite supports a temporary checkout (rc 1).
+- 2026-11-28 21:25 · `R25` · R25 sabotage: continuar alocando sob a raiz antiga → worker suite supports a temporary checkout (rc 1).
+- 2026-11-28 21:25 · `R25` · R25 sabotage: ignorar a raiz explícita → local ci runs the kit suite in a supported snapshot (rc 1).
+- 2026-11-28 21:25 · `R25` · R25 sabotage: deixar o override ambiente mascarar a regressão → worker suite supports a temporary checkout (rc 1).
+- 2026-11-28 21:25 · `R25` · R25 sabotage: entregar o nome da função mktemp em vez do executável à suíte filha → prazo de 45 s (rc 124).
+- 2026-11-28 21:25 · `R25` · R25 sabotage: repor a âncora antiga do TODO → tests/check-todo.sh --anchors TODO.md (rc 1, grade_is fora do alcance).
+- 2026-11-28 21:25 · `R25` · Os controles intactos passaram antes e depois das sabotagens feitas em cópia. Cada execução teve grupo próprio, prazo de 45 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo.
+- 2026-11-28 21:25 · `R25` · TDD: com a seleção de bcf8d5f7, a sonda nova falhou antes dos controles com fixture must be outside /tmp. O conteúdo de  passou os quatro controles do ledger e conferiu pending → success no mesmo SHA, com raiz padrão e explícita. Em cópia sob /tmp, sem override, o worker passou 127 sondas com a alocação de /var/tmp redirecionada para uma raiz gravável externa. tests/run-all.sh no checkout → rc 0, 21 etapas, 127 sondas do worker, 3 casos Codex em skipped e 1017 âncoras de mutação. Check R25 → 1.
+- 2026-11-28 21:25 · `R25` · A evidência da nota anterior corresponde ao commit `60256f73`, que contém a correção e a âncora revalidada do TODO.

@@ -2,9 +2,9 @@
 missao: 20261126-l5b-o-worker-e-os-verbos-dele
 fase: EXEC
 status: done
-sessao: 01a22416-b79b-7713-a998-9ffe06fda702
-data: 2026-11-28 19:24
-gate: "`tests/run-all.sh` no conteúdo de 5ee9c7d0 → rc 0, 21 etapas, 125 sondas do worker e 3 casos Codex em `skipped`. Check R23 → 1."
+sessao: 01a2248c-f91b-7510-aa86-30b6d38bc178
+data: 2026-11-28 21:25
+gate: "`tests/run-all.sh` no conteúdo de 60256f73 → rc 0, 21 etapas, 127 sondas do worker e 3 casos Codex em `skipped`. Check R25 → 1."
 ---
 
 # Handoff — EXEC — O worker e os verbos dele
@@ -15,16 +15,16 @@ gate: "`tests/run-all.sh` no conteúdo de 5ee9c7d0 → rc 0, 21 etapas, 125 sond
 
 ## TL;DR
 
-Os 39 incrementos estão concluídos. R23 encerra a intenção obsoleta quando o mesmo PR está aberto sem merge e o head mudou.
-A retomada volta ao orçamento, à revisão, à delegação e ao consentimento aplicáveis ao novo SHA no mesmo lote.
-Check R23 e suíte verdes. A próxima fase retesta a r11, incluindo a recuperação após uma resposta de merge perdida.
+Os 41 incrementos estão concluídos. R24 conserva as decisões do grill após continuações de parágrafo.
+R25 mantém a prova de `local/ci` em checkout sob `/tmp`, com a testemunha do ledger fora dele.
+A suíte passou. A próxima fase retesta os dois Checks da REVIEW r12.
 
 ## Estado do repo
 
 - **Branch:** `fix/l5b-o-worker-e-os-verbos-dele` — sem upstream configurado.
-- **Último commit de implementação:** `5ee9c7d0` — recupera uma intenção de merge obsoleta.
+- **Último commit de implementação:** `60256f73` — preserva a sonda de `local/ci` em checkout temporário.
 - **Árvore de trabalho:** o commit de fechamento registra apenas o checkpoint, as notas e este handoff.
-- **Suíte:** `tests/run-all.sh` → rc 0, 21 etapas, 125 sondas do worker e 3 casos Codex em `skipped`.
+- **Suíte:** `tests/run-all.sh` → rc 0, 21 etapas, 127 sondas do worker e 3 casos Codex em `skipped`.
 - **E2E:** não há `E2E_CMD` configurado. As jornadas usam Git local e simulam GitHub, runner, relay, fila e aprovação.
 
 ## O que foi feito
@@ -143,11 +143,17 @@ Check R23 e suíte verdes. A próxima fase retesta a r11, incluindo a recuperaç
 - `5ee9c7d0` — R23 — Distingue PR aberto com novo SHA de merge confirmado e de resposta ambígua.
   O journal encerra só a intenção anterior, com os dois SHAs. O procedimento volta aos gates do mesmo lote.
 
+## Correções da REVIEW r12
+
+- `6a8538f8` — R24 — O leitor conserva decisões reais do grill após continuações de parágrafo.
+- `60256f73` — R25 — Em checkout sob `/tmp`, a sonda usa `/var/tmp` para a testemunha externa
+  do ledger. Preserva a raiz explícita e exige os quatro controles e `pending → success` no mesmo SHA.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Checks e commits de implementação dos 39 incrementos. |
+| `checkpoint.md` | Checks e commits de implementação dos 41 incrementos. |
 | `commands/sdd-worker.md` | Procedimentos de despacho, retomada, aprovação e espera. |
 | `bin/sdd-worker-ahead` | Confirmação do dono do checkout, reserva do sucessor e chamada ao relay. |
 | `tests/check-worker-ahead.py` | Jornada de três lotes, concorrência, recusas, revalidação e leitura do pedido com marcação Markdown. |
@@ -156,7 +162,12 @@ Check R23 e suíte verdes. A próxima fase retesta a r11, incluindo a recuperaç
 
 ## Boot da próxima fase
 
-Leia `00-missao.md`, `01-plano.md`, `checkpoint.md` e as correções da REVIEW r11 neste handoff.
+Leia `00-missao.md`, `01-plano.md`, `checkpoint.md` e as correções da REVIEW r12 neste handoff.
+Em R24, confira que o `pr-ready` recusa o corpo incompleto e aceita o corpo com as escolhas após a
+continuação de parágrafo. Em R25, `bash tests/check-worker.sh` deve emitir as duas marcas do Check.
+A regressão exercita a origem sob `/tmp` sem override e verifica a seleção de `/var/tmp`,
+os quatro controles do ledger e os estados `pending` e `success` sobre o SHA testado.
+
 Rode `tests/run-all.sh` e confira os Checks R20–R23. Em R23, o caso de PR aberto sem merge
 devolve `stale <new-head>`. Confira em `commands/sdd-worker.md` a baixa identificada no journal
 e o retorno aos gates do mesmo lote. A fixture demonstra que orçamento negado e revisão ausente
@@ -220,6 +231,9 @@ subir aplicação, chamar GitHub ou iniciar Codex real.
 
 ## Riscos e não-feitos
 
+- Neste sandbox, `/var/tmp` é somente leitura. O reteste redirecionou apenas a criação da
+  testemunha para um diretório gravável externo a `/tmp`. Fora da fixture, um checkout sob
+  `/tmp` precisa de `/var/tmp` gravável ou de uma raiz externa explícita.
 - O leitor continua restrito às construções que usa para resolver a âncora. Não substitui um renderizador Markdown.
 - O fluxo real com Codex e GitHub não foi iniciado nesta fase. A fixture não prova permissões de publicação, status ou threads.
 - O despacho automático usa o relay Codex. Sem pedido verificável, ou em outro harness, a rota manual permanece disponível.
@@ -227,6 +241,7 @@ subir aplicação, chamar GitHub ou iniciar Codex real.
 
 ## Achados fora de escopo
 
+- Nenhum achado novo fora de escopo em R25.
 - Nenhum achado novo fora de escopo em R23 ou R19.
 - Nenhum achado novo fora de escopo em R12.
 - Nenhum achado novo na execução de R9. A lacuna histórica na evidência das sabotagens do EXEC
