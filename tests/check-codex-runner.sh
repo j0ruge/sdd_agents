@@ -47,6 +47,7 @@ cat > "$KIT/bin/sdd-worker" <<'STUB'
 #!/usr/bin/env bash
 set -eu
 printf '%s\n' "$PWD|$*" >> "$FIX/guard"
+printf '%s\n' "${SDD_EXPECTED_RUN_GRANT:-}" >> "$FIX/guard-grants"
 [ -f "$FIX/signed" ] || { echo "missing signed unknown-cost allowance" >&2; exit 1; }
 STUB
 cat > "$KIT/bin/sdd-codex" <<'STUB'
@@ -68,6 +69,7 @@ if [ "${1:-}" = --sandbox-check ]; then
   printf '%s|%s\n' "$2" "${4:-offline}" >> "$FIX/sandbox-hosts"
   exec bash -c "$2"
 fi
+[ -z "${SDD_DELEGATED_RUN_GRANT:-}${SDD_DELEGATED_CAMPAIGN_DIR:-}" ] || exit 98
 printf '%s\n' "$PWD|$*|${GIT_REFLOG_ACTION:-}" >> "$FIX/provider"
 cat >> "$FIX/prompt"
 if [ -f "$FIX/change-cap" ]; then
@@ -197,7 +199,9 @@ touch "$FIX/signed"
 rc=0; run --phase EXEC --budget-override || rc=$?
 assert 'Codex refuses the standalone budget override' grep -q -- '--budget-override does not apply' "$FIX/out"
 assert 'budget override spends no session' no_launch
-rc=0; run --phase EXEC || rc=$?
+rc=0; SDD_DELEGATED_RUN_GRANT=0123456789ab SDD_DELEGATED_CAMPAIGN_DIR=fixture run --phase EXEC || rc=$?
+assert 'Codex sends the run grant to both worker checks without passing it to the provider' \
+  test "$(cat "$FIX/guard-grants")" = $'\n0123456789ab\n0123456789ab'
 assert 'a successful harness response without artifacts fails the actual gate' test "$rc" -eq 3
 assert 'first invocation uses the target checkout, model, effort and reflog label' grep -Eq "^$REPO\\|--model gpt-6\\.2-sol --effort medium --hat sdd-executor\\|sdd:EXEC:" "$FIX/provider"
 assert 'inline retry resumes the actual native thread' grep -Fq -- '--resume 3a80f12a-8f18-4077-8358-558cd54c75ff' "$FIX/provider"

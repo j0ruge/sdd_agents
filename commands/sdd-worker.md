@@ -282,8 +282,8 @@ approval. The separate `run` act still needs its own authority, budget and prefl
 
 `sdd-worker allows <campaign-dir> run --mission <mission-dir>`
 
-Launch `sdd run` in the mission's worktree, detached from this session, with the mission cap that
-`budget` printed, and keep the PID it echoes. The runner sources the `.sdd/config.sh` of the
+Launch `sdd run` in the mission's worktree, detached from this session, with the admitted mission
+cap, and keep the PID it echoes. The runner sources the `.sdd/config.sh` of the
 checkout it runs in, the mission's worktree and not the campaign's checkout, over its environment,
 so the cap passed here holds only where that file leaves `BUDGET_MISSION_USD` alone or assigns it a
 cap at or below this one; the starter assigns `150`, and a worktree cut from a commit that still has
@@ -307,15 +307,18 @@ a target other than the kit. Leave `expected_config_hash` unset for the first la
 The preflight runs in the same checkout and with the same engine as the runner. Only the launch
 receives the cap so the preflight suite does not inherit a delegated limit.
 A failed preflight stops before `sdd run`. For the kit under Codex, an exit code of zero must
-come with `TEST_CMD ran green`. After preflight, read `budget`, `next` and `allows` again.
-Use the new signed cap and require the same run, lot and mission. Assisted consent still applies
-only to the same ask line and cap, with the same worktree, engine and command. On refusal,
-record the diagnostic from stderr in the journal and report the stop to the owner.
+come with `TEST_CMD ran green`. After preflight, require the same run, lot and mission in `next`.
+Then `run-grant` checks `allows run` and budget against the same signed terms and returns the cap
+and signature digest. The runner revalidates that digest before opening each delegated session.
+Assisted consent still applies only to the same ask line and budget cap, with the same worktree,
+engine and command. On refusal, record the diagnostic from stderr in the journal and report the
+stop to the owner.
 
 ```bash
 CDPATH='' cd -- "$worktree" || exit 1
 preflight_rc=0
 preflight_output="$(env -u CLAUDECODE -u BUDGET_MISSION_USD -u SDD_DELEGATED_MISSION_CAP_USD \
+  -u SDD_DELEGATED_RUN_GRANT -u SDD_DELEGATED_CAMPAIGN_DIR \
   PHASE_ENGINE="$engine" sdd preflight 2>&1)" || preflight_rc=$?
 printf '%s\n' "$preflight_output" >&2
 [ "$preflight_rc" = 0 ] || exit "$preflight_rc"
@@ -324,21 +327,29 @@ if [ "$engine" = codex ] && [ "${kit_mission:-true}" != false ] &&
   printf '%s\n' 'sdd preflight did not report TEST_CMD ran green for the kit' >&2
   exit 1
 fi
-budget_verdict="$(sdd-worker budget "$campaign_dir" 2>&1)" || { rc=$?; printf '%s\n' "$budget_verdict" >&2; exit "$rc"; }
-budget_line="${budget_verdict%%$'\n'*}"
-cap_pattern='^campaign (known )?US\$ .+; mission cap US\$ ([0-9]+([.][0-9]+)?)$'
-[[ "$budget_line" =~ $cap_pattern ]] || { printf 'Unreadable mission cap: %s\n' "$budget_verdict" >&2; exit 1; }
-fresh_cap="${BASH_REMATCH[2]}"
 next_verdict="$(sdd-worker next "$campaign_dir" 2>&1)" || { rc=$?; printf '%s\n' "$next_verdict" >&2; exit "$rc"; }
 [[ "${next_verdict%%$'\n'*}" == "run $lot $mission — "* ]] || { printf 'Run selection changed: %s\n' "$next_verdict" >&2; exit 1; }
-allows_rc=0
-allows_verdict="$(sdd-worker allows "$campaign_dir" run --mission "$mission_dir" 2>&1)" || allows_rc=$?
-if [ "$allows_rc" != 0 ]; then
-  [[ "$allows_rc" = 1 && "$allows_verdict" == 'ask run needs '* &&
-     "$allows_verdict" == "${approved_run_ask:-}" && "$fresh_cap" == "$cap" ]] ||
-    { printf '%s\n' "$allows_verdict" >&2; exit "$allows_rc"; }
+grant_rc=0
+grant="$(sdd-worker run-grant "$campaign_dir" --mission "$mission_dir" 2>&1)" || grant_rc=$?
+grant_digest=
+if [ "$grant_rc" = 0 ]; then
+  grant_pattern='^([0-9]+([.][0-9]+)?) ([0-9a-f]{12})$'
+  [[ "$grant" =~ $grant_pattern ]] || { printf 'Unreadable run grant: %s\n' "$grant" >&2; exit 1; }
+  cap="${BASH_REMATCH[1]}"
+  grant_digest="${BASH_REMATCH[3]}"
+else
+  [[ "$grant_rc" = 1 && "$grant" == 'ask run needs '* && "$grant" == "${approved_run_ask:-}" ]] ||
+    { printf '%s\n' "$grant" >&2; exit "$grant_rc"; }
+  budget_verdict="$(sdd-worker budget "$campaign_dir" 2>&1)" || { rc=$?; printf '%s\n' "$budget_verdict" >&2; exit "$rc"; }
+  budget_line="${budget_verdict%%$'\n'*}"
+  cap_pattern='^campaign (known )?US\$ .+; mission cap US\$ ([0-9]+([.][0-9]+)?)$'
+  [[ "$budget_line" =~ $cap_pattern ]] || { printf 'Unreadable mission cap: %s\n' "$budget_verdict" >&2; exit 1; }
+  [ "${BASH_REMATCH[2]}" = "$cap" ] || { printf 'Assisted mission cap changed: %s\n' "$budget_line" >&2; exit 1; }
+  ask_rc=0
+  ask="$(sdd-worker allows "$campaign_dir" run --mission "$mission_dir" 2>&1)" || ask_rc=$?
+  [[ "$ask_rc" = 1 && "$ask" == "$grant" ]] ||
+    { printf 'Assisted run consent changed: %s\n' "$ask" >&2; exit 1; }
 fi
-cap="$fresh_cap"
 if [ -n "${expected_config_hash:-}" ] &&
    [ "$(git hash-object --no-filters -- .sdd/config.sh)" != "$expected_config_hash" ]; then
   printf '%s\n' 'mission config changed or could not be read after preflight' >&2
@@ -346,6 +357,7 @@ if [ -n "${expected_config_hash:-}" ] &&
 fi
 
 PHASE_ENGINE="$engine" BUDGET_MISSION_USD="$cap" SDD_DELEGATED_MISSION_CAP_USD="$cap" \
+  SDD_DELEGATED_RUN_GRANT="$grant_digest" SDD_DELEGATED_CAMPAIGN_DIR="$campaign_dir" \
   setsid -w nohup env -u CLAUDECODE \
   bash -c 'rc=0; sdd run "$1" || rc=$?; printf "sdd run rc=%s\n" "$rc"' _ "$mission" > "$log" 2>&1 < /dev/null &
 echo "$!"

@@ -7223,9 +7223,8 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
     campaign_dir="$launch_campaign" lot=L1 mission_dir="$worktree/docs/handoffs/$mission"
     sdd-worker() {
       case "$1" in
-        budget) printf '%s\n' 'campaign US$ 0.00 of 100.00 — 1 mission(s); mission cap US$ 40' ;;
         next) printf '%s\n' "run $lot $mission — approved" ;;
-        allows) [ "$5" = "$mission_dir" ] && printf '%s\n' 'allowed run at pr' ;;
+        run-grant) [ "$4" = "$mission_dir" ] && printf '%s\n' '40 0123456789ab' ;;
         *) return 92 ;;
       esac
     }
@@ -7259,6 +7258,14 @@ if got="$(python3 "$ROOT/tests/check-worker-admission.py" "$ROOT" 2>&1)"; then
 else
   fail 'runner admission revalidates delegation and cap after gates' \
     'revalidate the selected run before its PID and the Claude cap before each session' "$got"
+fi
+
+# --- R27: bind the session cap to the grant that authorized admission -----------------------
+if got="$(python3 "$ROOT/tests/check-worker-admission.py" "$ROOT" grant 2>&1)"; then
+  pass 'launch caps come from the same signed grant as admission'
+else
+  fail 'launch caps come from the same signed grant as admission' \
+    'one signed cap and digest, and current authority after gates and before every session' "$got"
 fi
 
 # --- I14: run the dispatch and wait from the public command -------------------------------------

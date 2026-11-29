@@ -3407,7 +3407,7 @@ codex_worker_check() {
   [[ "$state_dir" == /* ]] || state_dir="$PWD/$state_dir"
   model="$(phase_model "$phase")"
   ( cd "$REPO_ROOT" && SDD_STATE_DIR="$state_dir" SDD_CODEX_RUN_CAP="$cap" \
-      "$SDD_HOME/bin/sdd-worker" codex-run --mission "$MISSION_DIR" --phase "$phase" --model "$model" )
+      SDD_EXPECTED_RUN_GRANT="${delegated_grant:-}" "$SDD_HOME/bin/sdd-worker" codex-run --mission "$MISSION_DIR" --phase "$phase" --model "$model" )
 }
 
 # Each call that can spend enforces the signed receipt in the actual target checkout.
@@ -10765,7 +10765,7 @@ delegated_claude_cap_check() {
 
 # Recheck only the cap after gates. Other settings still wait for the next lap.
 delegated_claude_reload_cap() {
-  [ "$PHASE_ENGINE" = claude ] && [ -n "$1" ] && [ "$DRY_RUN" != 1 ] || return 0
+  [ "$PHASE_ENGINE" = claude ] && [ -n "$1$delegated_grant" ] && [ "$DRY_RUN" != 1 ] || return 0
   # This capture must stay unguarded so errexit also applies inside the sourced file.
   BUDGET_MISSION_USD="$(
     set -Ee
@@ -10776,11 +10776,19 @@ delegated_claude_reload_cap() {
   )"
   [ -n "$BUDGET_MISSION_USD" ] || die "$CONFIG_FILE could not be loaded"
   delegated_claude_cap_check "$1"
+  if [ -n "$delegated_grant" ]; then
+    local verdict
+    verdict="$(SDD_EXPECTED_RUN_GRANT="$delegated_grant" \
+      "$SDD_HOME/bin/sdd-worker" run-grant "$delegated_campaign" --mission "$MISSION_DIR" 2>&1)" ||
+      die "the worker did not authorize this delegated Claude session — $verdict"
+    [ "$verdict" = "$1 $delegated_grant" ] || die "delegated Claude cap does not match its run grant"
+  fi
 }
 
 cmd_run() {
   local delegated_cap="${SDD_DELEGATED_MISSION_CAP_USD:-}"
-  unset SDD_DELEGATED_MISSION_CAP_USD
+  local delegated_grant="${SDD_DELEGATED_RUN_GRANT:-}" delegated_campaign="${SDD_DELEGATED_CAMPAIGN_DIR:-}"
+  unset SDD_DELEGATED_MISSION_CAP_USD SDD_DELEGATED_RUN_GRANT SDD_DELEGATED_CAMPAIGN_DIR
   local mission_arg="" force_phase="" max_phases=0
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -11541,7 +11549,8 @@ no_work_escalation() {
 
 cmd_retry() {
   local delegated_cap="${SDD_DELEGATED_MISSION_CAP_USD:-}"
-  unset SDD_DELEGATED_MISSION_CAP_USD
+  local delegated_grant="${SDD_DELEGATED_RUN_GRANT:-}" delegated_campaign="${SDD_DELEGATED_CAMPAIGN_DIR:-}"
+  unset SDD_DELEGATED_MISSION_CAP_USD SDD_DELEGATED_RUN_GRANT SDD_DELEGATED_CAMPAIGN_DIR
   local mission_arg=""
   while [ $# -gt 0 ]; do
     case "$1" in

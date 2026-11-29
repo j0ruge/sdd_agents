@@ -2063,6 +2063,13 @@ The Codex preflight requires the Codex versions of the skills used by
 the pipeline in an active skill directory. Codex CLI 0.172.0 keeps the existing checkout
 `.agents/skills` tree read-only under its native workspace policy. The standalone Jira close session is Claude-only.
 
+After worktree preflight and queue selection, the worker obtains the delegated run cap and
+signature digest from `run-grant`. Admission and budget use the same signed copy. The runner
+rechecks that digest before each paid session, alongside the existing Claude cap reload and
+Codex config, model and cost checks. A changed grant stops the launch until the worker
+revalidates it in a new invocation. An assisted launch still requires approval of the same ask
+and cap.
+
 ### A campaign directory
 
 The Codex runtime guard discovers its campaign from the mission ID and then reads its delegation
