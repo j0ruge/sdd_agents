@@ -2146,7 +2146,9 @@ fi
 
 # Run the ledger guard's actual four controls from a committed suite in the review snapshot.
 kit_snapshot_probe() (
-  fixture="$(mktemp -d "${SDD_MUTATION_FIXTURE_ROOT:-$ROOT}/.sdd-review-fixture-XXXXXX")" || exit 1
+  default_fixture_root="$(realpath -e -- "$ROOT")" || exit 1
+  case "$default_fixture_root" in /tmp|/tmp/*) default_fixture_root=/var/tmp ;; esac
+  fixture="$(mktemp -d "${SDD_MUTATION_FIXTURE_ROOT:-$default_fixture_root}/.sdd-review-fixture-XXXXXX")" || exit 1
   trap 'rm -rf -- "$fixture"' EXIT
   fixture="$(realpath -e -- "$fixture")" || exit 1
   case "$fixture" in /tmp/*) echo 'fixture must be outside /tmp' >&2; exit 1 ;; esac
@@ -2186,7 +2188,7 @@ STUB
   chmod +x "$BOX/stub-tmpguard/mktemp" && gitc add -A && gitc commit -qm ledger || exit 1
   head="$(gitc rev-parse HEAD)" || exit 1
   export KIT_REAL_MKTEMP
-  KIT_REAL_MKTEMP="$(command -v mktemp)"
+  KIT_REAL_MKTEMP="$(type -P mktemp)"
   unset TMPDIR SDD_MUTATION_FIXTURE_ROOT
   for mode in default override; do
     serve "ci-kit-$mode" "$head"
@@ -2213,6 +2215,35 @@ if kit_output="$(kit_snapshot_probe 2>&1)"; then
 else
   fail 'local ci runs the kit suite in a supported snapshot' \
     'four ledger controls and pending then success on the tested SHA, with an external fixture root' "$kit_output"
+fi
+
+temporary_kit_snapshot_probe() (
+  local_source="$ROOT"
+  external_root="$(realpath -e -- "${SDD_MUTATION_FIXTURE_ROOT:-$ROOT}")" || exit 1
+  temp_source="$(command mktemp -d /tmp/sdd-worker-source-XXXXXX)" || exit 1
+  trap 'rm -rf -- "$temp_source"' EXIT
+  cp -r "$local_source/"{bin,config,templates} "$temp_source/" &&
+    mkdir "$temp_source/tests" &&
+    cp "$local_source/tests/check-autonomy.sh" "$temp_source/tests/" || exit 1
+  # Use the checkout's writable root to stand in for /var/tmp in restricted sandboxes.
+  mktemp() {
+    if [ "${2:-}" = /var/tmp/.sdd-review-fixture-XXXXXX ]; then
+      : > "$temp_source/used-var-tmp"
+      case "$external_root" in /tmp|/tmp/*) ;; *) set -- -d "$external_root/${2##*/}" ;; esac
+    fi
+    command mktemp "$@"
+  }
+  unset TMPDIR SDD_MUTATION_FIXTURE_ROOT
+  # Exercise resolution of the source path before selecting the fixture root.
+  ROOT="/var/..$temp_source"
+  kit_snapshot_probe && [ -f "$temp_source/used-var-tmp" ]
+)
+
+if kit_output="$(temporary_kit_snapshot_probe 2>&1)"; then
+  pass 'worker suite supports a temporary checkout'
+else
+  fail 'worker suite supports a temporary checkout' \
+    'all ledger and local/ci controls run from a source under /tmp with no fixture override' "$kit_output"
 fi
 
 # The mission scope stays clean. Touch only a tracked file outside it, and prove that the
