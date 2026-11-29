@@ -258,6 +258,10 @@ and it never paraphrases either side.
 
 ## When the artifacts exist
 
+For a Codex plan with a Docker-dependent acceptance check, follow
+[Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex) before accepting the plan,
+including under `auto`. Return to planning if there is no verified execution environment.
+
 1. Run `sdd why <mission> PLAN` and show its line. It validates the gate without spending a session.
 2. If it says `plan approved (auto)` or `plan approved (humano-…)`, say so: there is nothing to
    approve, though under `auto` step 4 still has the branch to cut and the mission to commit. Go
