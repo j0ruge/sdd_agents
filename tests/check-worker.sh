@@ -1825,7 +1825,7 @@ n="$(cat "$fx/number")"; repo="$(cat "$fx/repo")"
 give() {
   local a="$1"; shift
   [ ! -e "$fx/$a.fail" ] || { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
-  cat "$@"
+  cat "$@" || exit $?
   [ ! -e "$fx/$a.partial" ] || { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
   exit 0
 }
@@ -1918,12 +1918,13 @@ chmod +x "$BOX/stub-ready/gh"
 
 # ready_is <label> <rc> <want> <world> [<mission dir>] — runs pr-ready over the mission folder (the
 # ready repo's when none is given) and pull request #PRN, with the stub first on the PATH serving
-# <world>; appends to got unless it left <rc> and exactly one line on stdout that starts with <want>
-# (a literal, never a pattern).
+# <world>; appends to got unless it left <rc> and no stdout for an empty <want>, or exactly one
+# line starting with <want> (a literal, never a pattern). Command substitution trims newlines.
 ready_is() {
   export GHFX="$BOX/ghfx/$4"
   PATH="$BOX/stub-ready:$PATH" worker pr-ready "${5:-$MD}" "$PRN"
-  [ "$W_RC" = "$2" ] && [[ "$W_OUT" != *$'\n'* ]] && [[ "$W_OUT" == "$3"* ]] \
+  [ "$W_RC" = "$2" ] && [[ "$W_OUT" != *$'\n'* ]] && [[ "$W_OUT" == "$3"* ]] &&
+    [[ -n "$3" || ! -s "$BOX/out" ]] \
     || got="${got:+$got; }$1: rc $W_RC, '${W_OUT//$'\n'/ / }' (want rc $2, '$3…'; stderr '${W_ERR%%$'\n'*}')"
 }
 
@@ -7556,6 +7557,54 @@ if got="$(python3 "$ROOT/tests/check-worker-lookahead-race.py" "$ROOT" 2>&1)"; t
 else
   fail 'concurrent resume reuses the validated reservation' \
     'one relay start, status on resume, and no relay calls for a missing or mismatched reservation' "$got"
+fi
+
+# --- Review verification: fixture reads and empty stdout are part of the contract ---------------
+verification_failures=""
+serve verification-pages
+fx="$BOX/ghfx/verification-pages"
+printf '["first"]' > "$fx/comments.1"
+printf '["second"]' > "$fx/comments.2"
+fixture_comments() (
+  CDPATH='' cd "$RR" || exit
+  GHFX="$fx" "$BOX/stub-ready/gh" api --paginate "repos/j0ruge/fixture/issues/$PRN/comments"
+)
+fixture_rc=0
+fixture_out="$(fixture_comments)" || fixture_rc=$?
+[[ "$fixture_rc" == 0 && "$fixture_out" == '["first"]["second"]' ]] ||
+  verification_failures="fixture pages: rc $fixture_rc, stdout '$fixture_out'"
+rm "$fx/comments.2"
+fixture_rc=0
+fixture_out="$(fixture_comments 2> "$fx/read-error")" || fixture_rc=$?
+[[ "$fixture_rc" == 1 && "$fixture_out" == '["first"]' ]] &&
+  grep -qF -- "$fx/comments.2" "$fx/read-error" ||
+  verification_failures+=" missing second page: rc $fixture_rc, stdout '$fixture_out'"
+if ! (
+  got=""
+  worker() {
+    printf '%s' "$fixture_stdout" > "$BOX/out"
+    W_RC="$fixture_worker_rc" W_OUT="$(cat "$BOX/out")" W_ERR='fixture read error'
+  }
+  fixture_worker_rc=3 fixture_stdout=''
+  ready_is 'no act on read error' 3 '' verification-pages
+  [ -z "$got" ] || exit 1
+  for fixture_stdout in 'unexpected act' $'\n'; do
+    got=""
+    ready_is 'stray output' 3 '' verification-pages
+    [[ "$got" == 'stray output:'* ]] || exit 1
+  done
+  got=""
+  fixture_worker_rc=0 fixture_stdout=''
+  ready_is 'wrong status' 3 '' verification-pages
+  [[ "$got" == 'wrong status:'* ]]
+); then
+  verification_failures+=" the ready assertion did not distinguish status or empty stdout from a stray act"
+fi
+if [ -z "$verification_failures" ]; then
+  pass 'worker verification checks exit status output and order'
+else
+  fail 'worker verification checks exit status output and order' \
+    'fixture pages in order, missing page fails, and no stray output allowed on read error' "$verification_failures"
 fi
 
 # --- verdict ------------------------------------------------------------------------------------
