@@ -168,6 +168,10 @@ which is how `next` finds it. Under delegation the relay answers the grill with 
 option, and every answer that touches a rule of the owner is listed in the pull request body, for
 his acceptance. The plan, the grill and the report go to files.
 
+Pass campaign and lot when calling `/sdd-plan`. Both that command and the Codex relay use the
+Ponytail sizing review in §4 of `agents/sdd-planner.md`. Have the planner load the original
+`DietrichGebert/ponytail` and record the sizing decisions in `01-plano.md` before approval.
+
 For delegated Codex planning, run
 `<kit>/bin/sdd-plan-codex start <mission> <topic> --campaign <absolute-campaign-dir> --lot <L>`
 in the mission worktree. Use the same executable for the relay commands below if it is not on PATH.
@@ -208,6 +212,11 @@ integrating an insertion ahead of it. After integration, reread the queue, budge
 ### `approve`
 
 `sdd-worker allows <campaign-dir> approve --mission <mission-dir>`
+
+Read the sizing note in `01-plano.md` against the increments in `checkpoint.md`. Return a plan
+without the note or with unaddressed sizing problems to `plan`. If the original Ponytail is
+unavailable, report the reason to the owner and follow the target's planning instructions before
+approving. A target that requires the skill waits for the sizing review.
 
 Measure again before approving: `tests/check-checkpoint.sh --check <checkpoint>` and
 `--red <checkpoint>` by the kit's path, the `--red` in the background and waited for its last line.
@@ -823,7 +832,7 @@ the worktree it runs in, whose pager `level` reads as it reads this one: that st
 twice.
 
 1. **`no-receipt`**: no Codex receipt for the head 60 minutes after the explicit `@codex review`.
-2. **`below-a`**: a criterion still graded below A after three rounds of review on one pull request.
+2. **`below-a`**: a criterion still graded below A when a positive `REVIEW_MAX_ITER` in the mission checkout is reached, or when the findings leave no actionable change for another round. By default review has no round ceiling. Recheck budget before each round.
 3. **`conflict`**: a merge conflict with the base outside the findings file and its ratchet.
 4. **`mission-ceiling`**: the saved `sdd run` diagnostic names `mission-ceiling` (the mission spent its `BUDGET_MISSION_USD`); or `sdd-worker budget` answered `no mission cap — …`, the config of the campaign's checkout or of a mission's worktree sets that key over the signed cap, or the delegation signs a mission cap of zero, which the runner reads as no ceiling, or one below one cent.
 5. **`campaign-ceiling`**: `sdd-worker budget` leaves rc 1 on its `campaign US$ <spent> of <ceiling>` or `campaign known US$ <spent> of <ceiling>` line when the measured spend reached the ceiling.

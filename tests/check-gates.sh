@@ -26,6 +26,7 @@ fails=0
 # armed first, so dropping the clear turns the close pair red on every machine.
 export EFFORT_TICKET=xhigh
 while IFS= read -r effort_var; do unset "$effort_var"; done < <(compgen -v EFFORT_)
+unset REVIEW_MAX_ITER
 
 # The Jidoka assertion below runs a REAL (non-dry) `sdd run`, which writes an autonomy ledger row
 # on the blocked-increment path. run-all.sh already exports SDD_STATE_DIR for every test it runs,
@@ -2690,14 +2691,73 @@ assert_why_absent "and the reason does not name the separator as a criterion" "R
 # ever, on the most expensive phase in the kit. The rounds are on disk as `40-review-r<N>.md`, which
 # is where the whole kit derives its state from.
 #
-# The fixture already carries r1, r2, r3, r10 and r11, so the count on disk is 11 against a
-# REVIEW_MAX_ITER of 3. r11 goes red so REVIEW is the DERIVED phase again.
+# The fixture already carries r1, r2, r3, r10 and r11. Make r11 red so REVIEW is derived again.
 sed -i 's/^| Security | A | clean |/| Security | C | injection left open |/;s/^| \*\*Overall\*\* .*/| **Overall** | **C** | one HIGH left open |/' \
   "$MDIR/40-review-r11.md"
 git add -A && git commit -qm "chore: review r11 red again"
 assert_phase "fixture: REVIEW is the derived phase again" "REVIEW"
 
 review_sessions_spent() { phase_sessions_spent REVIEW; }
+for review_settings in default zero; do
+  rv_before="$(review_sessions_spent)"
+  if [ "$review_settings" = default ]; then
+    out_uncapped="$( cd "$FIX" && "$SDD" run "$MISSION" --max-phases 1 2>&1 )"
+  else
+    out_uncapped="$( cd "$FIX" && REVIEW_MAX_ITER=0 "$SDD" run "$MISSION" --max-phases 1 2>&1 )"
+  fi
+  rv_after="$(review_sessions_spent)"
+  if [ "$rv_after" -gt "$rv_before" ] && ! grep -qF 'rounds IN TOTAL' <<< "$out_uncapped"; then
+    pass "uncapped REVIEW ($review_settings) opens a session after round 11"
+  else
+    fail "uncapped REVIEW ($review_settings) opens a session after round 11" \
+         'a new REVIEW session without a round-ceiling stop' "$rv_before → $rv_after log(s): $(tail -3 <<< "$out_uncapped")"
+  fi
+done
+
+# Renumbering an unchanged failing report must not buy another uncapped session.
+mkdir -p "$FIX/.git/review-bin"
+cat > "$FIX/.git/review-bin/claude" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+for round in 12 13 14; do
+  report="$SDD_TEST_REVIEW_DIR/40-review-r$round.md"
+  [ ! -e "$report" ] || continue
+  if [ "$SDD_TEST_REVIEW_KIND" = missing-table ]; then
+    printf '# Review without a grade table\n' > "$report"
+  else
+    cp -- "$SDD_TEST_REVIEW_DIR/40-review-r11.md" "$report"
+  fi
+  git add -- "$report"
+  git commit -qm "fixture: another unchanged review"
+  exit 0
+done
+exit 98
+STUB
+chmod +x "$FIX/.git/review-bin/claude"
+for review_kind in same-grade missing-table; do
+  rv_expected=1
+  # The first report changes the reason from a bad grade to a missing table.
+  [ "$review_kind" != missing-table ] || rv_expected=2
+  rv_before="$(review_sessions_spent)"
+  rv_rc=0
+  rv_stalled="$(cd "$FIX" && PATH="$FIX/.git/review-bin:$PATH" SDD_TEST_REVIEW_DIR="$MDIR" \
+    SDD_TEST_REVIEW_KIND="$review_kind" REVIEW_MAX_ITER=0 BUDGET_MISSION_USD=0 \
+    "$SDD" run "$MISSION" --max-phases "$((rv_expected + 1))" 2>&1)" || rv_rc=$?
+  rv_after="$(review_sessions_spent)"
+  desc="uncapped REVIEW stops when only the report number moves ($review_kind)"
+  if [ "$rv_rc" -eq 3 ] && [ "$((rv_after - rv_before))" -eq "$rv_expected" ] &&
+     grep -qF 'BLOCKED in REVIEW — no work a session could do' <<< "$rv_stalled"; then
+    pass "$desc"
+  else
+    fail "$desc" "$rv_expected new REVIEW session(s), then rc 3 for no work" \
+      "rc $rv_rc, $rv_before → $rv_after sessions: $(tail -4 <<< "$rv_stalled")"
+  fi
+  rm -f -- "$MDIR/40-review-r12.md" "$MDIR/40-review-r13.md" "$MDIR/40-review-r14.md"
+  git add -A -- "$MDIR" && git commit -qm 'fixture: restore the red review round'
+done
+
+printf 'REVIEW_MAX_ITER=3\n' >> .sdd/config.sh
+git add -- .sdd/config.sh && git commit -qm "chore: configure a positive review ceiling"
 rv_before="$(review_sessions_spent)"
 out_rv="$( cd "$FIX" && "$SDD" run "$MISSION" 2>&1 )"; rc_rv=$?
 rv_after="$(review_sessions_spent)"
@@ -2770,6 +2830,8 @@ sed -i 's/^| Security | C |.*/| Security | A | clean |/;s/^| \*\*Overall\*\* .*/
   "$MDIR/40-review-r11.md"
 git add -A && git commit -qm "chore: review r11 green"
 assert_phase "with the ceiling fixture gone the mission is back at DOCS" "DOCS"
+sed -i '/^REVIEW_MAX_ITER=3$/d' .sdd/config.sh
+git add -- .sdd/config.sh && git commit -qm "chore: restore the default review setting"
 
 # --- the Rationale column ---------------------------------------------------
 #

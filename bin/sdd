@@ -176,7 +176,8 @@ load_config() {
       *) die "$effort_key must be empty (the human's settings decide) or one of low|medium|high|xhigh|max|auto, got: '${!effort_key}'" ;;
     esac
   done
-  : "${QA_MAX_ITER:=3}"; : "${REVIEW_MAX_ITER:=3}"; : "${EXEC_MAX_RETRY:=1}"
+  : "${QA_MAX_ITER:=3}"; : "${REVIEW_MAX_ITER:=0}"; : "${EXEC_MAX_RETRY:=1}"
+  [[ "$REVIEW_MAX_ITER" =~ ^[0-9]+$ ]] || die "REVIEW_MAX_ITER must be a non-negative integer (0 means no round ceiling)"
   # L1 of the 2026-09-03 audit: Grade A is required where the codereview skill has a SENSOR (code,
   # types, errors, security, performance, tests) and a floor is tolerated where it grades PROSE.
   # Measured on 20260902-o-rascunho-legado-fala-cru: four rounds, ~US$ 133, zero functional findings,
@@ -4404,7 +4405,7 @@ ledger_row_is_local() {
 # reading "the number changed" would call a checkpoint that GREW — the fix increments QA writes —
 # progress, which is the opposite of what it is.
 #
-# REVIEW is a loop by design too: REVIEW_MAX_ITER rounds, each landing its own `40-review-r<N>.md`.
+# REVIEW is a loop by design too, with each round landing its own `40-review-r<N>.md`.
 # With `pending_after < pending_before` as the only progress the readers knew, an r1 that landed
 # with real findings and did not reach Grade A read `churned` — the runner charging the phase for
 # the refusal its own design schedules, which is letter for letter the defect the arm above closed
@@ -6870,7 +6871,7 @@ review_rounds_on_disk() {
   printf '%s\n' "$n"
 }
 
-# How many sessions a phase may consume before turning BLOCKED.
+# How many sessions a phase may consume before turning BLOCKED (empty for uncapped REVIEW).
 # L2 (2026-09-03 audit) — the mission ceiling. Measured: 20260902-o-rascunho-legado-fala-cru cost
 # US$ 174.11 against a ceiling of US$ 150 that lived in the PLAN'S PROSE; the runner capped each
 # session (--max-budget-usd) and never the mission, so a loop of cheap rounds never met a number.
@@ -6942,7 +6943,7 @@ phase_budget() {
   case "$1" in
     EXEC)   printf '%s\n' "$(( $(checkpoint_rows | wc -l) + EXEC_MAX_RETRY + 2 ))" ;;
     QA)     printf '%s\n' "$(( QA_MAX_ITER * 3 ))" ;;   # 3 sub-steps per round
-    REVIEW) printf '%s\n' "$REVIEW_MAX_ITER" ;;
+    REVIEW) [ "$REVIEW_MAX_ITER" -eq 0 ] || printf '%s\n' "$REVIEW_MAX_ITER" ;;
     *)      printf '%s\n' "$(( EXEC_MAX_RETRY + 1 ))" ;;
   esac
 }
@@ -11058,7 +11059,7 @@ cmd_run() {
     # happens once per lap and a lap already admitted may still buy its retry. Said out loud
     # instead of hidden — exact accounting would need a second ceiling inside the lap, which is a
     # second door, and this file pays for that shape in four places already.
-    [ "${sessions[$phase]:-0}" -ge "$budget" ] && over_ceiling=1
+    [ -n "$budget" ] && [ "${sessions[$phase]:-0}" -ge "$budget" ] && over_ceiling=1
     # REVIEW's ceiling counts rounds IN TOTAL, and the total is on disk. `attempts` dies with the
     # process, so `sdd run` after a blown REVIEW used to hand out a fresh set of rounds, and the
     # most expensive phase in the kit had no ceiling at all across invocations. `phase_budget
@@ -11069,7 +11070,7 @@ cmd_run() {
     # on it, and refusing that would leave no way to run the round that unblocks the mission.
     # `force_phase` is also how the PUBLISH_ON_REVIEW_BLOCKED=draft jump reaches PR, and it is
     # empty again by the time REVIEW is re-derived — so that degradation keeps its one chance.
-    if [ "$phase" = "REVIEW" ] && [ -z "$force_phase" ]; then
+    if [ "$phase" = "REVIEW" ] && [ -n "$budget" ] && [ -z "$force_phase" ]; then
       local rounds; rounds="$(review_rounds_on_disk)"
       if [ "$rounds" -ge "$REVIEW_MAX_ITER" ]; then
         over_ceiling=1
@@ -11480,6 +11481,8 @@ cmd_run() {
 # gate reads. Only door 1 passes a previous reason; doors 2
 # and 3 read (b) alone. A reason that cites a log is excluded (gate_why_cites_log): a session
 # halfway through fixing a red suite may leave the gate's sentence as it was.
+# In uncapped REVIEW the report number is excluded from that comparison. A pending fix still
+# derives EXEC between rounds, so it does not count as consecutive REVIEW.
 #
 # DECLARED LIMIT: `sdd kaizen` keeps its own `no-progress` loop and does not get this guard — it has
 # no checkpoint whose cells could be unreadable, and its phase is not derived by derive_phase.
@@ -11487,12 +11490,17 @@ NO_WORK_WHY=""
 no_work_check() {   # no_work_check <phase> <reason of the previous derived lap, "" for form (b) only>
   NO_WORK_WHY=""
   [ "$DRY_RUN" = "1" ] && return 0
-  local phase="$1" prev="$2"
+  local phase="$1" prev="$2" why="$GATE_WHY"
   if [ "$phase" = "EXEC" ] && [ "$GATE_EXEC_CELL" = "1" ]; then
     NO_WORK_WHY="$GATE_WHY"
     return 0
   fi
-  if [ -n "$prev" ] && [ "$prev" = "$GATE_WHY" ] && ! gate_why_cites_log "$GATE_WHY"; then
+  if [ "$phase" = "REVIEW" ] && [ "$REVIEW_MAX_ITER" -eq 0 ]; then
+    local report_reason='^40-review-r[0-9]+\.md([[:space:]:].*)$'
+    if [[ "$prev" =~ $report_reason ]]; then prev="${BASH_REMATCH[1]}"; fi
+    if [[ "$why" =~ $report_reason ]]; then why="${BASH_REMATCH[1]}"; fi
+  fi
+  if [ -n "$prev" ] && [ "$prev" = "$why" ] && ! gate_why_cites_log "$GATE_WHY"; then
     NO_WORK_WHY="the same reason as the lap before, and the session in between changed nothing the gate reads — $GATE_WHY"
   fi
   return 0

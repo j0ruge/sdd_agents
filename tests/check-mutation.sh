@@ -812,7 +812,7 @@ mut_EXEC_cell_marker_never_armed() {
 # Form (a) of no-work never matches: a no-op commit moves HEAD, the lap is bought again with the
 # same reason, and the loop runs until the phase ceiling — the incident's pending-row variant.
 mut_RUN_no_work_same_reason_blind() {
-  sed -i '/^no_work_check() {/,/^}/ s@\[ "\$prev" = "\$GATE_WHY" \]@[ "$prev" = "#never" ]@' "$1"
+  sed -i '/^no_work_check() {/,/^}/ s@\[ "\$prev" = "\$why" \]@[ "$prev" = "#never" ]@' "$1"
 }
 
 # Door 2 of no-work goes: `sdd run --phase EXEC` over an unreadable cell buys the inline retry after
