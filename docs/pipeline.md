@@ -2065,8 +2065,8 @@ the pipeline in an active skill directory. Codex CLI 0.172.0 keeps the existing 
 
 After worktree preflight and queue selection, the worker obtains the delegated run cap and
 signature digest from `run-grant`. Admission and budget use the same signed copy. The runner
-rechecks that digest before each paid session, alongside the existing Claude cap reload and
-Codex config, model and cost checks. A changed grant stops the launch until the worker
+rechecks the live signed terms and expiry before each paid session, alongside the existing
+Claude cap reload and Codex config, model and cost checks. A changed grant stops the launch until the worker
 revalidates it in a new invocation. An assisted launch still requires approval of the same ask
 and cap.
 
@@ -2425,8 +2425,8 @@ the finished round. It checks that the open PR head equals the clean local check
 sha, with ignored inputs copied from the local checkout. When `/var/tmp` is unavailable, the kit's
 ledger probe uses `SDD_MUTATION_FIXTURE_ROOT` for its external witness. The worker defaults it to the
 original checkout. If that checkout is under `/tmp`, provide a writable directory outside `/tmp`.
-Preflight and `review-ci` skip leading comments and refuse placeholders such as `"true"` and
-`echo ready; :`. A preamble like `:; "bash" tests/run-all.sh` can precede a real suite. If the suite
+Preflight and `review-ci` skip leading comments and refuse placeholders. For simple lists, the
+classifier follows conditional execution before accepting a suite. If the suite
 never completes or tracked content changes in the test checkout, the worker leaves `local/ci` pending.
 It publishes `success` or `failure` from the suite's exit code only if the PR and original checkout
 still match. A different sha requires a fresh run. Use the same

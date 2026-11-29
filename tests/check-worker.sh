@@ -2372,7 +2372,9 @@ for tc_case in \
   '0|printf "say \"; ready" && "bash" src/test-ci.sh' '0|echo ready >&2; bash src/test-ci.sh' \
   $'0|echo ready # ; ignored\n# suite follows\n"bash" src/test-ci.sh' \
   '0|printf ready | bash src/test-ci.sh' \
-  '0|echo ready#tag; "bash" src/test-ci.sh'; do
+  '0|echo ready#tag; "bash" src/test-ci.sh' \
+  '0|true || printf "optional notice"; "bash" src/test-ci.sh' \
+  '0|true || printf "optional notice" && "bash" src/test-ci.sh'; do
   tc_rc=0
   "$ROOT/bin/sdd" _test-cmd-check "${tc_case#*|}" || tc_rc=$?
   if [ "$tc_rc" != "${tc_case%%|*}" ]; then
@@ -7381,6 +7383,25 @@ if got="$(python3 "$ROOT/tests/check-worker-admission.py" "$ROOT" grant 2>&1)"; 
 else
   fail 'launch caps come from the same signed grant as admission' \
     'one signed cap and digest, and current authority after gates and before every session' "$got"
+fi
+
+# Compare an ordinary subtotal before formatting it for the operator.
+normal_journal="$BOX/normal-mission-journal"
+mission_cost_fixture="$BOX/mission-cost-function.sh"
+printf '%s\n' 'EXEC cost_usd=0.401' 'EXEC cost_usd=0.395' > "$normal_journal"
+sed -n '/^mission_cost_usd() {/,/^}/p' "$ROOT/bin/sdd" > "$mission_cost_fixture"
+cost_rc=0
+cost_display="$(
+  export PIPELINE_LOG="$normal_journal"
+  # shellcheck disable=SC1090
+  . "$mission_cost_fixture"
+  mission_cost_usd 0.80
+)" || cost_rc=$?
+if [ "$cost_rc" -eq 1 ] && [ "$cost_display" = 0.80 ]; then
+  pass 'runner compares journal spend before display formatting'
+else
+  fail 'runner compares journal spend before display formatting' \
+    'rc 1 and display 0.80 for an ordinary subtotal below its cap' "rc $cost_rc, display $cost_display"
 fi
 
 # --- I14: run the dispatch and wait from the public command -------------------------------------

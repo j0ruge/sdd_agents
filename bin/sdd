@@ -6769,11 +6769,11 @@ node_scripts_outside_test_cmd() {
   return 0
 }
 
-# Preflight and review-ci share this spelling check. Inspect simple lists of placeholders without
-# evaluating them. Quoted argument text cannot end a statement, and an unrecognised shell form is
-# left to the actual suite run. The listing-flag check remains shared with health.
+# Preflight and review-ci share this spelling check without evaluating the command. In a simple
+# list, a skipped term preserves the previous placeholder's ordinary exit status. Leave opaque
+# shell forms to the actual run only when reached. The listing-flag check remains shared with health.
 test_cmd_looks_noop() {
-  local tc="${1:-}" name word args
+  local tc="${1:-}" name word args rest rc=0 skip=0
   local quote=$'\'[^\']*\'|"([^"\\\\]|\\\\.)*"|\\\\.'
   local stop=$'[:space:];&|()<>\'"\\\\' gap='([[:blank:]<>]|[<>]&)'
   local literal_name=$'^([[:alpha:]:]|"[[:alpha:]:]*"|\'[[:alpha:]:]*\')+$'
@@ -6787,22 +6787,27 @@ test_cmd_looks_noop() {
     [ -n "$tc" ] || return 0
     [[ "$tc" =~ ^$word ]] || break
     name="${BASH_REMATCH[0]}"
-    [[ "$name" =~ $literal_name ]] || break
-    case "${name//[\"\']/}" in
-      exit) return 0 ;;
-      TODO|true|false|:|echo|printf) ;;
-      *) break ;;
-    esac
+    if [ "$skip" = 0 ]; then
+      [[ "$name" =~ $literal_name ]] || break
+      case "${name//[\"\']/}" in
+        exit) return 0 ;;
+        false) rc=1 ;;
+        TODO|true|:|echo|printf) rc=0 ;;
+        *) break ;;
+      esac
+    fi
     tc="${tc:${#name}}"
     [[ "$tc" =~ $args ]]
-    case "${tc:${#BASH_REMATCH[0]}}" in
+    rest="${tc:${#BASH_REMATCH[0]}}"
+    case "$rest" in
       '') return 0 ;;
-      '&&'*|'||'*) tc="${tc:$(( ${#BASH_REMATCH[0]} + 2 ))}" ;;
-      ';'*|$'\n'*) tc="${tc:$(( ${#BASH_REMATCH[0]} + 1 ))}" ;;
+      '&&'*) tc="${rest:2}"; skip=$((rc != 0)) ;;
+      '||'*) tc="${rest:2}"; skip=$((rc == 0)) ;;
+      ';'*|$'\n'*) tc="${rest:1}"; skip=0 ;;
       *) break ;;
     esac
   done
-  test_cmd_lists_only "$tc"
+  [ "$skip" = 1 ] || test_cmd_lists_only "$tc"
 }
 
 # test_cmd_lists_only <cmd> → 0 when an argument, matched WHOLE, asks the runner to enumerate the
@@ -6883,20 +6888,32 @@ review_rounds_on_disk() {
 # already makes for BUDGET_REVIEW_USD). Same ledger kind as the phase ceiling, `budget-exhausted`:
 # the enum names the friction, and `gate_why` says which ceiling. The projection prints the sum
 # and never stops there; `--budget-override` goes on and is written down as the intervention it is.
-# LC_ALL=C on BOTH awk calls, and it is not cosmetic: under a pt_BR locale mawk's strtod stops at
-# the dot, so `100.5 + 49.5` read 149 and printed `149,00` — a ceiling of 150 never met on a
-# machine whose journal said 150.00. Measured on this house's own locale while L2 was written.
+# Compare the exact journal sum before formatting it for display, independently of the locale.
 # A journal the runner cannot READ sums to 0.00 (no ceiling knowledge, the behaviour before L2)
 # and says nothing here: the journal WRITER is the one that names an unwritable file, once.
-mission_cost_usd() {   # the journal's sum, 2 decimals; a journal that does not exist is 0.00
-  [ -r "$PIPELINE_LOG" ] || { printf '0.00\n'; return 0; }
-  LC_ALL=C awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^cost_usd=[0-9.]+$/) s += substr($i, 10) }
-       END { printf "%.2f\n", s + 0 }' "$PIPELINE_LOG" 2>/dev/null || printf '0.00\n'
+mission_cost_usd() {   # print the journal sum; rc 0 means the exact sum reached the ceiling
+  python3 -I -S - "$PIPELINE_LOG" "$1" <<'PY'
+from fractions import Fraction
+import re
+import sys
+
+try:
+    with open(sys.argv[1], "rb") as journal:
+        spent = sum(Fraction(field[9:].decode()) for line in journal for field in line.split()
+                    if re.fullmatch(rb"cost_usd=(?:[0-9]+\.?[0-9]*|\.[0-9]+)", field))
+except OSError:
+    spent = 0
+reached = spent >= Fraction(sys.argv[2])
+cents = round(spent * 100)
+print(f"{cents // 100}.{cents % 100:02d}")
+sys.exit(not reached)
+PY
 }
 mission_budget_blown() {   # mission_budget_blown <phase> — rc 0 = STOP (row written), rc 1 = go on
   local phase="$1" spent ceiling="$BUDGET_MISSION_USD"
+  local budget_rc=0
   if LC_ALL=C awk -v c="$ceiling" 'BEGIN { exit !((c + 0) == 0) }'; then return 1; fi
-  spent="$(mission_cost_usd)"
+  spent="$(mission_cost_usd "$ceiling")" || budget_rc=$?
   if [ "$DRY_RUN" = "1" ]; then
     if [ "$MISSION_BUDGET_PROJECTED" = "0" ]; then
       MISSION_BUDGET_PROJECTED=1
@@ -6904,7 +6921,7 @@ mission_budget_blown() {   # mission_budget_blown <phase> — rc 0 = STOP (row w
     fi
     return 1
   fi
-  if ! LC_ALL=C awk -v s="$spent" -v c="$ceiling" 'BEGIN { exit !(s + 0 >= c + 0) }'; then return 1; fi
+  if [ "$budget_rc" -ne 0 ]; then return 1; fi
   if [ "$BUDGET_OVERRIDE" = "1" ]; then
     if [ "$BUDGET_OVERRIDE_NOTED" = "0" ]; then
       BUDGET_OVERRIDE_NOTED=1

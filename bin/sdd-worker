@@ -1093,7 +1093,7 @@ print("Mismatch" if sys.argv[2] and Fraction(sys.argv[2]) != cap else spent >= c
 }
 
 # The session guards check the budget against the immutable terms that authorized the lot,
-# then recheck the live signature and expiry before returning to the caller.
+# then recheck the live signature and terms on both sides of the expiry check.
 signed_budget_guard() {
   local dir="$1" report="$2" out signed rc=0
   shift 2
@@ -1102,13 +1102,14 @@ signed_budget_guard() {
   signed="$(fm_value "$LEVEL_SIGNED_TERMS" signed)"
   if { [ -n "${SDD_EXPECTED_RUN_GRANT:-}" ] && [ "$SDD_EXPECTED_RUN_GRANT" != "${signed##* }" ]; } ||
      [ "$(fm_value "$dir/delegation.md" signed)" != "$signed" ] ||
-     [ "$(delegation_digest "$dir")" != "$(delegation_digest "${LEVEL_SIGNED_TERMS%/*}")" ]; then
+     [ "$(delegation_digest "$dir")" != "${signed##* }" ]; then
     printf 'no cost exception — the delegation changed during the session check\n' >&2; return 1
   fi
   if expired "$(fm_value "$LEVEL_SIGNED_TERMS" expires)"; then
     printf 'no cost exception — the delegation expired during the session check\n' >&2; return 1
   fi
-  if [ "$(fm_value "$dir/delegation.md" signed)" != "$(fm_value "$LEVEL_SIGNED_TERMS" signed)" ]; then
+  if [ "$(delegation_digest "$dir")" != "${signed##* }" ] ||
+     [ "$(fm_value "$dir/delegation.md" signed)" != "$signed" ]; then
     printf 'no cost exception — the delegation changed during the session check\n' >&2; return 1
   fi
   if [ "$report" = report ]; then printf '%s\n' "$out" >&2; fi

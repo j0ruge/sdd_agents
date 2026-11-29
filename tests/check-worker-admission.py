@@ -217,7 +217,7 @@ printf '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0
             sessions = [line for line in calls if line.startswith("claude|")]
             # QA retry still fails its gate after opening a session that writes no artifacts.
             expected_rc = 3 if verb == "retry" and cap else rc
-            if ("gate" not in calls or sessions != ([f"claude|{cap}"] if cap else [])
+            if (calls[:1] != ["gate"] or sessions != ([f"claude|{cap}"] if cap else [])
                     or result.returncode != expected_rc or why not in result.stdout + result.stderr):
                 failures.append(f"{verb}/{name}: rc={result.returncode}, calls={calls}, "
                                 f"output={(result.stdout + result.stderr)[-1800:]}")
@@ -391,7 +391,8 @@ exec "$FIXTURE_REAL_DATE" "$@"
                 good = (calls == ["gate"] and result.returncode == 1
                         and "cap does not match its run grant" in result.stderr)
             else:
-                good = (calls[:2] == ["gate", "claude|40"] and calls.count("claude|40") == 1
+                sessions = [line for line in calls if line.startswith("claude|")]
+                good = (calls[:2] == ["gate", "claude|40"] and sessions == ["claude|40"]
                         and result.returncode == (0 if verb == "run" else 3))
             if not good:
                 failures.append(f"{verb}/{label}: rc={result.returncode}, calls={calls}, "
