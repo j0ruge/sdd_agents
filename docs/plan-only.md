@@ -97,6 +97,35 @@ questions and human answers. Older answers recorded without question text still 
 ID and answer. Run the usual checkpoint checks and approval gate next. If the draft requires an
 ADR, allocate it with `sdd adr new` and record its path before approval.
 
+### Docker checks in Codex
+
+When an acceptance check needs Docker, including Testcontainers, probe the host and
+the sandbox from the mission worktree before approval. Set `SDD_KIT` to the absolute kit path.
+The sandbox probe uses the adapter that executes `TEST_CMD`.
+
+```bash
+docker_probe="timeout 5s docker version --format '{{.Server.Version}}'"
+host_rc=0
+bash -c "$docker_probe" || host_rc=$?
+sandbox_rc=0
+timeout 10s "$SDD_KIT/bin/sdd-codex" --sandbox-check "$docker_probe" || sandbox_rc=$?
+printf 'host rc=%s; sandbox rc=%s\n' "$host_rc" "$sandbox_rc"
+```
+
+Record the results in `01-plano.md` and name the integration test command and where it will run.
+A ready Docker environment returns zero and reports a server version. This probes access to the
+daemon. Running the integration suite is the separate proof of container startup and test success.
+
+- When the sandbox can reach Docker and the integration suite can run there, include that check
+  in `TEST_CMD`.
+- When only the host can reach Docker, keep the integration suite out of the sandbox `TEST_CMD`.
+  Assign the host run to the worker or operator. For a ready PR or merge, record a passing host
+  integration run and a passing sandbox gate on the same SHA. Publish a successful `local/ci`
+  where used only after both pass. Repeat the checks for each new PR head, including after adding
+  publication artifacts, and verify that the working tree and remote head still match the evidence.
+- When neither environment can reach Docker, return the affected plan to planning. Approval waits
+  for a verified route or for the owner to accept a scope with a different acceptance check.
+
 ### The `aprovacao:` trap, measured
 
 `gate_PLAN` accepts **only** `auto` or `humano-*`:

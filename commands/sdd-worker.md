@@ -165,9 +165,17 @@ A `FAIL`, or a run without the line `<n> pending Check(s), every one red at HEAD
 directory, then run `printf 'y\n' | sdd approve <mission>` in the mission's worktree. It writes
 `humano-YYYY-MM-DD` even under delegation: the journal line is the trail of who approved.
 
+Before calling `sdd approve` for a Codex plan with a Docker-dependent acceptance
+check, follow [Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex). Measure it
+from the mission worktree and return to planning if the check lacks a verified execution environment.
+
 ### `run`
 
 `sdd-worker allows <campaign-dir> run --mission <mission-dir>`
+
+For an already-approved Codex plan with a Docker-dependent acceptance check,
+verify the chosen environment before launching the run using
+[Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex).
 
 Launch `sdd run` in the mission's worktree, detached from this session, with the mission cap that
 `budget` printed, and keep the PID it echoes. The runner sources the `.sdd/config.sh` of the
@@ -260,6 +268,10 @@ head.
 ### `merge`
 
 `sdd-worker allows <campaign-dir> merge --mission <mission-dir>`
+
+For a plan that assigns Docker integration checks to the host, verify the same-head evidence from
+[Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex). Return to publication when
+the evidence is absent or belongs to an earlier head.
 
 Run `sdd-worker pr-ready <mission-dir> <pr>`, on the folder its `allows` call read. Only
 `ready <sha>` (rc 0) merges, and the merge is
