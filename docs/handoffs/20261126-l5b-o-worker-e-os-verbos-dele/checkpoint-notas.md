@@ -1581,3 +1581,79 @@
 - 2026-11-29 10:32 · `R26` · R26 sabotage: repor a âncora antiga de `round_grades` → `tests/check-todo.sh --anchors` (rc 1).
 - 2026-11-29 10:32 · `R26` · Os controles intactos passaram antes e depois das 18 sabotagens em cópia. Cada execução teve grupo próprio, prazo de 20 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo. A releitura do ADR 0022, do pipeline e do template confirmou o mesmo limite de gasto conhecido. A prova `RESOLVED by ac581c8` da #434 foi preservada.
 - 2026-11-29 10:32 · `R26` · TDD: antes da correção, a sonda saiu 1 com US$ 0.80 no subtotal legado, admissão indevida no teto com barras e recusa indevida abaixo do teto. Em `8e7df7df`, o subtotal esperado de US$ 10.50, a igualdade em US$ 10 e os valores abaixo do teto passaram. `tests/run-all.sh` → rc 0, 21 etapas. Check R26 → 1. As 86 âncoras do TODO ficaram no alvo.
+- 2026-11-29 11:17 · `R27` · R27 sabotage: usar modo de recibo no allows normal → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ignorar modo de recibo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: dispensar orçamento no recibo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não ler a assinatura do recibo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: imprimir outro teto no recibo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: misturar veredito ao recibo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor o arquivo vivo como fonte inicial → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a validação inicial dos termos vivos → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: perder o modo de saída do orçamento → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: vazar modo de saída como escopo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ler a identidade de outro campo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: deixar de comparar com a identidade admitida → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ignorar renovação durante o orçamento → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar troca de concessão no primeiro recheck → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ocultar orçamento do planner → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ocultar orçamento de saída no modo report → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: perder verificação de teto Codex da missão → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: alterar despacho do allows normal → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar argumentos excedentes no recibo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: despachar o recibo como veredito → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não levar identidade à admissão Codex → `tests/check-codex-runner.sh` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: omitir a nova conferência Claude → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não passar a identidade à conferência Claude → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não consultar o recibo da missão Claude → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não parar abertura Claude recusada → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: perder a prova no run → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: perder a prova no retry → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: exportar a prova ao filho do run → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: exportar a prova ao filho do retry → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ocultar recibo da ajuda → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ignorar prova Claude sem teto → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar teto Claude diferente da prova → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: deixar preflight herdar a prova → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: colher recibo antes da seleção → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não inicializar o estado do recibo → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: substituir o recibo por allows separado → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: reutilizar identidade numa abertura assistida → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: dispensar validação do recibo → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: reutilizar teto anterior em vez do recebido → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não carregar a identidade recebida → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar ask diferente do autorizado → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ignorar recusa do orçamento assistido → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar teto assistido diferente → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não transmitir dados do recibo ao processo → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não reinicializar status da nova consulta assistida → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não consultar o ask após orçamento → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar um ask diferente após orçamento → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não parar quando o consentimento mudou → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar expiração durante o orçamento → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar troca após a conferência de validade → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:1635` no lugar de `bin/sdd-worker:1647` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:2037` no lugar de `bin/sdd-worker:2053` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:539` no lugar de `commands/sdd-worker.md:551` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:625` no lugar de `commands/sdd-worker.md:637` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:1698` no lugar de `bin/sdd-worker:1716` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:836` no lugar de `commands/sdd-worker.md:848` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:340` no lugar de `commands/sdd-worker.md:362` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:925` no lugar de `bin/sdd-worker:941` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:1436` no lugar de `bin/sdd-worker:1448` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:1762` no lugar de `bin/sdd-worker:1776` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:677` no lugar de `bin/sdd-worker:693` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:1226` no lugar de `bin/sdd-worker:1238` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:701` no lugar de `commands/sdd-worker.md:713` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:476` no lugar de `commands/sdd-worker.md:488` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:526` no lugar de `commands/sdd-worker.md:544` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:480` no lugar de `commands/sdd-worker.md:502` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:339` no lugar de `commands/sdd-worker.md:361` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:401` no lugar de `commands/sdd-worker.md:423` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd:10861` no lugar de `bin/sdd:10874` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:1347` no lugar de `bin/sdd-worker:1367` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:480` no lugar de `commands/sdd-worker.md:502` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd:10908` no lugar de `bin/sdd:10921` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · Os controles intactos passaram antes e depois das 72 sabotagens em cópia. Cada execução teve grupo de processos próprio, prazo de 15, 40 ou 100 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo.
+- 2026-11-29 11:17 · `R27` · TDD vermelho: a renovação de uma concessão com o mesmo teto abriu sessão Claude em `run` e `retry`, e o guard Codex admitiu o digest anterior. Sondas adicionais reproduziram a abertura com teto de lançamento ausente ou divergente e com pedido assistido alterado depois do orçamento.
+- 2026-11-29 11:17 · `R27` · TDD verde em `f9bbadc6`: mesma cópia assinada para autorização e teto, recusa da troca ou expiração antes da sessão, consentimento assistido conferido após o orçamento e redução válida de US$ 60 para US$ 40 aplicada ao processo simulado. Nenhuma sessão paga foi aberta.
+- 2026-11-29 11:17 · `R27` · `tests/run-all.sh` → rc 0 antes e depois, 21 etapas. Check R27 → 1. As 22 referências deslocadas foram repostas nas mesmas linhas de conteúdo e as 86 âncoras atuais do TODO passaram.
