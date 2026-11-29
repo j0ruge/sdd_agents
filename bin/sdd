@@ -6889,7 +6889,7 @@ review_rounds_on_disk() {
 # the enum names the friction, and `gate_why` says which ceiling. The projection prints the sum
 # and never stops there; `--budget-override` goes on and is written down as the intervention it is.
 # Compare the exact journal sum before formatting it for display, independently of the locale.
-# A missing journal starts at zero. Other measurement errors stop the run before a session opens.
+# An unavailable journal keeps the historical zero subtotal. Calculation errors stop the run.
 mission_cost_usd() {   # print the ceiling verdict and displayed total on success
   python3 -I -S - "$PIPELINE_LOG" "$1" <<'PY'
 from fractions import Fraction
@@ -6900,7 +6900,7 @@ try:
     with open(sys.argv[1], "rb") as journal:
         spent = sum(Fraction(field[9:].decode()) for line in journal for field in line.split()
                     if re.fullmatch(rb"cost_usd=(?:[0-9]+\.?[0-9]*|\.[0-9]+)", field))
-except FileNotFoundError:
+except OSError:
     spent = 0
 reached = spent >= Fraction(sys.argv[2])
 cents = round(spent * 100)
