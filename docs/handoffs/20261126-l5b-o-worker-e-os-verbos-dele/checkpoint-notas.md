@@ -1741,3 +1741,27 @@
 - 2026-11-29 12:43 · `R29` · Sabotagens em cópias isoladas, com grupo próprio, timeout de 60 s, carência de 5 s e 1 GiB de memória virtual por processo. Controles intactos verdes antes e depois. As linhas de fixture e asserção compondo a própria sonda foram verificadas pelo vermelho comportamental e pelos controles. As alterações de prosa foram confrontadas com os parágrafos, o procedimento e o código, sem mutante aplicável.
 - 2026-11-29 12:43 · `R29` · Em `d2bf7186`, a sonda falhou ao aceitar inventário desatualizado ou ilegível e omitir decisões com parêntese. Em `17f2a5ca`, recusou os novos achados e as páginas ilegíveis e exigiu a decisão literal para os dois marcadores. Resposta e resolução ocorreram apenas no simulador.
 - 2026-11-29 12:43 · `R29` · `tests/run-all.sh` → rc 0 e 21 etapas na base `d2bf7186` e na correção `17f2a5ca`. A etapa `tests/check-worker.sh` emitiu a marca do Check uma vez. `tests/check-todo.sh --anchors TODO.md` → 86 âncoras, zero fora do alvo.
+- 2026-11-29 14:06 · `R30` · A árvore inicial continha `checkpoint.md` e `tests/check-worker.sh` modificados. Os dois diffs pertenciam à correção da r13. Não havia backup ou mutante aplicado.
+- 2026-11-29 14:06 · `R30` · Na base `37c6344c` com a sonda nova, ela foi a única falha de `bash tests/check-worker.sh` (rc 1): a segunda página ausente deixou rc 0 e a asserção aceitou stdout de erro. Os 14 Checks originais deram rc 0 e contagem 1 mesmo quando o sensor simulado emitiu a marca e saiu com rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: engolir erro de leitura da fixture → sonda da segunda página ausente, rc 1.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: inverter páginas de comentários → sonda da ordem no stdout, rc 1.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: ignorar bytes no stdout esperado vazio → sonda com uma quebra de linha, rc 1.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: ignorar o rc na asserção → sonda do rc divergente, rc 1.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I1 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I2 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I3 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I4 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I5 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I6 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I7 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I8 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I9 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I10 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I11 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I12 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I13 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I14 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · Cada sabotagem rodou fora da árvore em grupo próprio, com timeout de 15 s, carência de 5 s e memória virtual de 1 GiB. Controles verdes antes e depois. As linhas da própria fixture e da asserção foram verificadas pelo vermelho comportamental e pelos controles.
+- 2026-11-29 14:06 · `R30` · `tests/run-all.sh` no conteúdo de 2f465319 → rc 0, 21 etapas, 132 sondas do worker e 3 casos Codex em `skipped`. Check R30 → 1. `tests/check-todo.sh --anchors TODO.md` → 86 âncoras, zero fora do alvo.
+- 2026-11-29 14:06 · `R24` · Resumo para retomada: `6a8538f8` conserva decisões numeradas do grill após continuações de parágrafo e exige as escolhas no corpo do PR. O Check exige as duas marcas correspondentes.
+- 2026-11-29 14:06 · `R25` · Resumo para retomada: `60256f73` mede a suíte de `local/ci` também com origem sob `/tmp`. A testemunha do ledger fica fora do snapshot, com quatro controles e `pending → success` no mesmo SHA.

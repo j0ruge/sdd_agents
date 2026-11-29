@@ -2,9 +2,9 @@
 missao: 20261126-l5b-o-worker-e-os-verbos-dele
 fase: EXEC
 status: done
-sessao: 01a2248c-f91b-7510-aa86-30b6d38bc178
-data: 2026-11-28 21:25
-gate: "`tests/run-all.sh` no conteúdo de 60256f73 → rc 0, 21 etapas, 127 sondas do worker e 3 casos Codex em `skipped`. Check R25 → 1."
+sessao: 01a22833-f91a-73d3-9525-3497977f49ad
+data: 2026-11-29 14:06
+gate: "`tests/run-all.sh` no conteúdo de 2f465319 → rc 0, 21 etapas, 132 sondas do worker e 3 casos Codex em `skipped`. Check R30 → 1."
 ---
 
 # Handoff — EXEC — O worker e os verbos dele
@@ -15,16 +15,16 @@ gate: "`tests/run-all.sh` no conteúdo de 60256f73 → rc 0, 21 etapas, 127 sond
 
 ## TL;DR
 
-Os 41 incrementos estão concluídos. R24 conserva as decisões do grill após continuações de parágrafo.
-R25 mantém a prova de `local/ci` em checkout sob `/tmp`, com a testemunha do ledger fora dele.
-A suíte passou. A próxima fase retesta os dois Checks da REVIEW r12.
+Os 46 incrementos estão concluídos. R30 exige sucesso do sensor antes de contar a marca dos Checks I1–I14.
+Na revisão simulada, a fixture propaga a falha de leitura e a sonda exige stdout sem nenhum byte quando esperado.
+A suíte passou. O próximo gate retesta a revisão com os controles da r13.
 
 ## Estado do repo
 
 - **Branch:** `fix/l5b-o-worker-e-os-verbos-dele` — sem upstream configurado.
-- **Último commit de implementação:** `60256f73` — preserva a sonda de `local/ci` em checkout temporário.
-- **Árvore de trabalho:** o commit de fechamento registra apenas o checkpoint, as notas e este handoff.
-- **Suíte:** `tests/run-all.sh` → rc 0, 21 etapas, 127 sondas do worker e 3 casos Codex em `skipped`.
+- **Último commit de implementação:** `2f465319` — exige provas completas nos sensores.
+- **Árvore de trabalho:** os dois arquivos encontrados modificados no início eram parte de R30 e entraram no commit de implementação. Sem backup ou mutante aplicado.
+- **Suíte:** `tests/run-all.sh` → rc 0, 21 etapas, 132 sondas do worker e 3 casos Codex em `skipped`.
 - **E2E:** não há `E2E_CMD` configurado. As jornadas usam Git local e simulam GitHub, runner, relay, fila e aprovação.
 
 ## O que foi feito
@@ -149,11 +149,20 @@ A suíte passou. A próxima fase retesta os dois Checks da REVIEW r12.
 - `60256f73` — R25 — Em checkout sob `/tmp`, a sonda usa `/var/tmp` para a testemunha externa
   do ledger. Preserva a raiz explícita e exige os quatro controles e `pending → success` no mesmo SHA.
 
+## Correções da REVIEW r13
+
+- `8e7df7df` — R26 — Soma por identidade canônica da missão e compara sem arredondar antes da apresentação.
+- `f9bbadc6` — R27 — Vincula a autorização e o teto da sessão à mesma concessão assinada.
+- `a97917cc` — R28 — Distingue uma suíte composta válida de um comando que não executa testes.
+- `17f2a5ca` — R29 — Revalida as provas do PR e preserva os dois marcadores de decisão no grill.
+- `2f465319` — R30 — A fixture devolve o rc de leitura e mantém a ordem das páginas. A sonda confere a
+  ausência de stdout byte a byte quando a resposta esperada é vazia. Os 14 Checks propagam falha do sensor.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Checks e commits de implementação dos 41 incrementos. |
+| `checkpoint.md` | Checks e commits de implementação dos 46 incrementos. |
 | `commands/sdd-worker.md` | Procedimentos de despacho, retomada, aprovação e espera. |
 | `bin/sdd-worker-ahead` | Confirmação do dono do checkout, reserva do sucessor e chamada ao relay. |
 | `tests/check-worker-ahead.py` | Jornada de três lotes, concorrência, recusas, revalidação e leitura do pedido com marcação Markdown. |
@@ -162,7 +171,16 @@ A suíte passou. A próxima fase retesta os dois Checks da REVIEW r12.
 
 ## Boot da próxima fase
 
-Leia `00-missao.md`, `01-plano.md`, `checkpoint.md` e as correções da REVIEW r12 neste handoff.
+Leia `00-missao.md`, `01-plano.md`, `checkpoint.md` e as correções da REVIEW r13 neste handoff.
+Rode `tests/run-all.sh` e confira os Checks R26–R30. O Check R30 deve emitir a marca uma vez.
+A sonda de R30 usa apenas o simulador. Uma segunda página ausente deixa rc 1, a primeira página
+no stdout e o erro no stderr. O caso de erro do `pr-ready` reprova até um stdout com só uma quebra
+de linha. Nas provas isoladas dos Checks de I1–I14, a marca seguida de rc 7 deixa rc 7 e nenhuma
+contagem. Com rc 0 e a marca, cada Check imprime 1.
+Não é necessário subir serviço nem chamar GitHub. A revisão integral e a prova publicada de
+`local/ci` no head do PR #529 continuam para a fase apropriada.
+
+Para o reteste da REVIEW r12, use também os controles abaixo.
 Em R24, confira que o `pr-ready` recusa o corpo incompleto e aceita o corpo com as escolhas após a
 continuação de parágrafo. Em R25, `bash tests/check-worker.sh` deve emitir as duas marcas do Check.
 A regressão exercita a origem sob `/tmp` sem override e verifica a seleção de `/var/tmp`,
@@ -241,6 +259,7 @@ subir aplicação, chamar GitHub ou iniciar Codex real.
 
 ## Achados fora de escopo
 
+- Nenhum achado novo fora de escopo em R30.
 - Nenhum achado novo fora de escopo em R25.
 - Nenhum achado novo fora de escopo em R23 ou R19.
 - Nenhum achado novo fora de escopo em R12.
