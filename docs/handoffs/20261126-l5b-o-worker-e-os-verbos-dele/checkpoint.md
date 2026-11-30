@@ -55,6 +55,7 @@ atualizado: 2026-11-29 20:09
 | R30 | Exigir rc, saída e ordem nas sondas de revisão e execução | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker verification checks exit status output and order$' <<< "$o"` → `1` | done | 2f465319 |
 | R31 | Validar o gasto antes da apresentação e preservar a concessão | `o=$(bash tests/check-worker.sh 2>&1) && [ "$(grep -c '^  ok    launch caps come from the same signed grant as admission$' <<< "$o")" = 1 ] && grep -c '^  ok    runner compares journal spend before display formatting$' <<< "$o"` → `1` | done | 02d61447 |
 | R32 | Validar o fluxo de execução da suíte em TEST_CMD | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    test command validation preserves real suites and rejects empty work$' <<< "$o"` → `1` | done | d278eb25 |
+| R33 | Preservar a reserva quando falta um pedido válido no review | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    authorized ahead planning starts once before wait$' <<< "$o"` → `1` | done | f9f84b0a |
 
 ## Incrementos de fix (QA e REVIEW)
 
