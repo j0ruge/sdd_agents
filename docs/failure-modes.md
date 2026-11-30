@@ -488,8 +488,8 @@ coordinated execution. `tests/check-preflight.sh` keeps the GNU behaviour probe 
 
 ## `sdd preflight` warns: this git does not know `--path-format`
 
-**Symptom:** a yellow `warn` line about `rev-parse --path-format` (2.31+). Nothing fails, no phase
-stops.
+**Symptom:** a yellow `warn` line about `rev-parse --path-format` (2.31+). This warning does not
+fail preflight. Missing `merge-tree --write-tree` support does. See [Git requirements](../README.md#requirements).
 
 **Cause:** the autonomy ledger stamps a repository **identity** on every row, and that identity is
 the shared `.git` resolved absolute. `ledger_repo_root` asks for it in one shot with

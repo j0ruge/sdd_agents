@@ -321,6 +321,10 @@ pelo executável (`SDD_CHECK_TAG`). Dois sensores ganharam regra: o `check-check
 `atualizado:` no futuro (regra 7) e o `check-todo.sh`, sob `--baseline`, o `PR #N` solto sem
 commit que o cite (regra 8).
 
+O `sdd preflight` confere se o Git anuncia `merge-tree --write-tree` e reprova se a opção
+faltar. A sonda não projeta uma mescla. O publisher continua verificando o TODO do par exato
+de base e missão antes de cada push, conforme a ADR 0028.
+
 **Dívida declarada.** A nota de revisão continua sendo rótulo; o que L1 fechou foi que rótulo
 sem sensor comprava rodada — hoje `gate_REVIEW` tolera `REVIEW_PROSE_MIN_GRADE` só nas linhas
 de `REVIEW_PROSE_CRITERIA` (prosa) e exige A em todo o resto, nome desconhecido incluído. As
