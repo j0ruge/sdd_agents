@@ -4437,7 +4437,7 @@ mut_APPROVE_commits_only_missao() {
 # on the branch the plan now lives on. Only visible because the approve fixture leaves its ADR
 # UNTRACKED — committed and intact, leaving it out would change nothing in the diff.
 mut_APPROVE_adr_file_left_out() {
-  sed -i '/^cmd_approve() {/,/^}/ s@^         paths+=( "\$adr_value" )$@         :@' "$1"
+  sed -i '/^cmd_approve() {/,/^}/ s@^    paths+=( "\$adr_value" )$@    :@' "$1"
 }
 
 # The ORDER of the two guards in cmd_run, not their presence. Both calls stay — the warning simply
@@ -7129,14 +7129,19 @@ mut_RUN_install_guess_unsaid() {
 # ADR sdd adr new wrote `proposed` reaches the approval commit `proposed`. Caught by "sdd approve
 # turns the proposed ADR that adr: names into accepted, in the approval commit" (check-gates.sh).
 mut_RUN_approve_adr_left_proposed() {
-  sed -i '/^cmd_approve() {/,/^}/ s@^         adr_accept "\$REPO_ROOT/\$adr_value"$@         : "$REPO_ROOT/$adr_value"@' "$1"
+  sed -i '/^cmd_approve() {/,/^}/ s@^    adr_accept "\$REPO_ROOT/\$adr_value"$@    : "$REPO_ROOT/$adr_value"@' "$1"
 }
 # The adr: containment dropped (CodeRabbit on PR #391): `../x.md` and a path through a directory
 # symlinked out of the tree reach adr_accept again, which rewrites the Status line of a file outside
 # the checkout. Caught by "sdd approve leaves an ADR that resolves outside the checkout as it is, says
 # so, and commits the mission without it" (check-gates.sh).
 mut_RUN_approve_adr_outside_rewritten() {
-  sed -i '/^cmd_approve() {/,/^}/ s@ \&\& ! adr_dir_contained "\$REPO_ROOT" "\$adr_value"; then$@ \&\& false; then@' "$1"
+  sed -i '/^approval_adr_path() {/,/^}/ s@ \&\& ! adr_dir_contained "\$REPO_ROOT" "\$adr_value"; then$@ \&\& false; then@' "$1"
+}
+
+# Without the refusal, approval proceeds even when the inventory has external paths.
+mut_RUN_approve_external_ignored() {
+  sed -i '/^approval_check_changes() {/,/^}/ s@^  if \[ -n "\${external\[0\]+x}" \]; then$@  if false; then@' "$1"
 }
 # Item I of TODO.md, one mutant per half of "sdd status names the TEST_CMD before the gate that
 # runs it, and a missing mission is told about --no-gates" (check-gates.sh): the announcement in
@@ -8839,6 +8844,7 @@ CATALOG=(
   RUN_install_guess_unsaid
   RUN_approve_adr_left_proposed
   RUN_approve_adr_outside_rewritten
+  RUN_approve_external_ignored
   RUN_status_suite_unannounced
   RUN_missing_mission_no_gates_unsaid
   RUN_mission_dash_unrefused

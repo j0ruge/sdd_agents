@@ -5097,8 +5097,7 @@ EOF
 # The three artifacts are left UNTRACKED on purpose, and it buys two things for free. First, the
 # real first-approval state: nothing says the planner committed, and `git commit -- <path>` refuses
 # a path git has never heard of — the command has to stage it. Second, the commit's blast radius
-# below has a control: the whole mission directory belongs in it, and an unrelated dirty file does
-# not, so `git add -A` and `-- 00-missao.md` both fail the same assertion from opposite sides.
+# below checks that the whole mission directory belongs in the approval commit.
 #
 # The `adr:` above names a file that is also left UNTRACKED, and that is the only shape in which
 # leaving it out of the commit is visible: committed and intact, it would add nothing to the diff.
@@ -5113,6 +5112,74 @@ EOF
 mkdir -p "$FIX/docs/adr"
 ( cd "$FIX" && "$SDD" adr new --slug approve-fixture >/dev/null 2>&1 ) || true
 APPROVE_ADR_BORN="$(grep -c '^- \*\*Status\*\*: proposed (' "$FIX/docs/adr/0001-approve-fixture.md" 2>/dev/null)" || true
+
+approval_external_probe() (
+  local repo="$SDD_STATE_FIX/approval-external" mission="docs/handoffs/$AM"
+  local adr=docs/adr/0001-approve-fixture.md sibling="$mission"$'-other/new\nfile'
+  local head index mission_blob adr_blob out rc answer path failed=0
+  mkdir -p "$repo/.sdd" "$repo/$mission" "$repo/docs/adr" "${repo}/${sibling%/*}" \
+    && cp "$FIX/.sdd/config.sh" "$repo/.sdd/" \
+    && cp "$AMDIR/"*.md "$repo/$mission/" \
+    && cp "$FIX/$adr" "$repo/$adr" && cd "$repo" \
+    && git init -qb main || exit 90
+  printf 'rename source\n' > 'rename source.txt'
+  printf 'delete source\n' > deleted.txt
+  printf '/ignored.txt\n' > .gitignore
+  git add -A && git -c user.name=Fixture -c user.email=fixture@example.com commit -qm 'approval fixture' \
+    && git config user.name Fixture && git config user.email fixture@example.com \
+    && git mv 'rename source.txt' "$mission/renamed.txt" && rm deleted.txt || exit 91
+  printf 'staged\n' > 'staged file.txt'
+  printf 'untracked\n' > "$sibling"
+  printf 'ignored\n' > ignored.txt
+  git add -- 'staged file.txt' || exit 92
+  head="$(git rev-parse HEAD)" && index="$(git hash-object .git/index)" \
+    && mission_blob="$(git hash-object "$mission/00-missao.md")" \
+    && adr_blob="$(git hash-object "$adr")" || exit 93
+
+  for answer in eof yes; do
+    rc=0
+    if [ "$answer" = eof ]; then
+      out="$("$SDD" approve "$AM" </dev/null 2>&1)" || rc=$?
+    else
+      out="$("$SDD" approve "$AM" <<< y 2>&1)" || rc=$?
+    fi
+    printf '%s: rc=%s, HEAD=%s, index=%s, approval=%s, ADR=%s\n%s\n' \
+      "$answer" "$rc" "$(git rev-parse HEAD)" "$(git hash-object .git/index)" \
+      "$(grep -m1 '^aprovacao:' "$mission/00-missao.md")" \
+      "$(grep -m1 '^- \*\*Status\*\*:' "$adr")" "$out"
+    if [ "$rc" -ne 1 ] || [ "$(git rev-parse HEAD)" != "$head" ] \
+      || [ "$(git branch --show-current)" != main ] || [ "$(git hash-object .git/index)" != "$index" ] \
+      || [ "$(git hash-object "$mission/00-missao.md")" != "$mission_blob" ] \
+      || [ "$(git hash-object "$adr")" != "$adr_blob" ] \
+      || ! grep -qF 'external changes' <<< "$out" || [[ "$out" == *ignored.txt* ]]; then
+      failed=1
+    fi
+    for path in 'staged file.txt' "$sibling" deleted.txt 'rename source.txt'; do
+      grep -qxF "  $(printf '%q' "$path")" <<< "$out" || failed=1
+    done
+  done
+  [ "$failed" -eq 0 ] || return "$failed"
+
+  # The checkout may change the inventory even when the approved artifacts still match.
+  git reset -q --hard HEAD && rm -- "$sibling" || exit 94
+  printf '#!/usr/bin/env bash\nprintf "checkout output\\n" > checkout-output.txt\n' > .git/hooks/post-checkout
+  chmod +x .git/hooks/post-checkout || exit 95
+  rc=0
+  out="$("$SDD" approve "$AM" <<< y 2>&1)" || rc=$?
+  printf 'after checkout: rc=%s\n%s\n' "$rc" "$out"
+  [ "$rc" -eq 1 ] && grep -qxF '  checkout-output.txt' <<< "$out" \
+    && [ "$(git branch --show-current)" = "missao/$AM" ] && [ "$(git rev-parse HEAD)" = "$head" ] \
+    && [ "$(git hash-object "$mission/00-missao.md")" = "$mission_blob" ] \
+    && [ "$(git hash-object "$adr")" = "$adr_blob" ]
+)
+
+if APPROVE_EXTERNAL_OUT="$(approval_external_probe)"; then
+  pass "approval refuses external changes before writing"
+else
+  fail "approval refuses external changes before writing" \
+       "both input modes refuse without writes, and changes after checkout also stop approval" \
+       "$APPROVE_EXTERNAL_OUT"
+fi
 
 # --- 1. the preview, and `n` as a real no-op.
 #
@@ -5188,11 +5255,6 @@ fi
 # human in fact typed y. House rule: the text of the right branch AND the absence of the other's
 # marker.
 #
-# The unrelated dirty file is planted here and read by assertion 3 — the commit has to carry the
-# mission directory and nothing else, and a fixture with a clean tree cannot tell
-# `git commit -- <dir>` from `git commit -a`. It rides along through the branch switch below: the
-# switch is `git checkout -b`, which carries a dirty tree instead of refusing it.
-echo "unrelated change" >> file.txt
 # Everything except the FIRST `aprovacao:` line — the one in the frontmatter, the only line the
 # write is allowed to touch. `grep -v '^aprovacao:'` would have been the obvious filter and is the
 # wrong one: it also hides the copy the fixture body carries at column 0, which is precisely what a
@@ -5256,8 +5318,8 @@ fi
 # exactly four paths here — because a plan approved with 01-plano.md and checkpoint.md left as `??`
 # is a plan no commit carries, and its checkpoint.md half is one the next gate_REVIEW refuses as a
 # dirty tree (since issue 115 that gate reads the round's files, checkpoint.md among them, and no
-# longer 01-plano.md). And the unrelated edit planted above must
-# still be uncommitted afterwards. The second call has to be a no-op — a human who runs it twice, or
+# longer 01-plano.md). The second call has to be a no-op even with an external edit — a human who
+# runs it twice, or
 # a script that retries, must not stack a second `chore(missao)` commit onto an approved plan; it is
 # run while still ON the mission branch, because on `main` the directory no longer exists.
 #
@@ -5286,6 +5348,7 @@ APPROVE_FILES="$(grep -c . <<< "$APPROVE_TOUCHED")"
 APPROVE_DIR_ENTRIES=( "$AMDIR"/* )
 APPROVE_DIR_N="${#APPROVE_DIR_ENTRIES[@]}"
 APPROVE_HEAD_1="$(git rev-parse HEAD)"
+echo "unrelated change after approval" >> file.txt
 APPROVE_AGAIN_OUT="$( cd "$FIX" && "$SDD" approve "$AM" 2>&1 <<< "y" )"; APPROVE_AGAIN_RC=$?
 if [ "$APPROVE_SUBJECT" = "chore(missao): plan $AM approved by the human" ] \
    && [ "$APPROVE_FILES" -eq 4 ] \
@@ -5294,13 +5357,14 @@ if [ "$APPROVE_SUBJECT" = "chore(missao): plan $AM approved by the human" ] \
    && grep -qx "docs/handoffs/$AM/01-plano.md" <<< "$APPROVE_TOUCHED" \
    && grep -qx "docs/handoffs/$AM/checkpoint.md" <<< "$APPROVE_TOUCHED" \
    && grep -qx "docs/adr/0001-approve-fixture.md" <<< "$APPROVE_TOUCHED" \
-   && grep -q '^ M file.txt' <<< "$APPROVE_STATUS" \
+   && [ -z "$APPROVE_STATUS" ] \
+   && grep -qF 'is already approved' <<< "$APPROVE_AGAIN_OUT" \
    && [ "$APPROVE_AGAIN_RC" -eq 0 ] \
    && [ "$(git rev-parse HEAD)" = "$APPROVE_HEAD_1" ]; then
   pass "sdd approve commits the mission directory and nothing else"
 else
   fail "sdd approve commits the mission directory and nothing else" \
-       "the three artifacts and the adr: file in the commit, the unrelated edit left dirty, HEAD unmoved on the second call" \
+       "exactly the three artifacts and the declared ADR in the commit, and an already approved no-op" \
        "subject '$APPROVE_SUBJECT', $APPROVE_FILES file(s): ${APPROVE_TOUCHED//$'\n'/ · }, rc2 $APPROVE_AGAIN_RC, status: ${APPROVE_STATUS//$'\n'/ · }, second call: $(tail -2 <<< "$APPROVE_AGAIN_OUT")"
 fi
 # --- 3b. and the ADR it commits is accepted (item G of TODO.md).
@@ -5328,14 +5392,13 @@ git show "missao/$AM:docs/handoffs/$AM/checkpoint.md" > "$FIX/docs/handoffs/$AC/
 mkdir -p "$FIX/docs/adr"
 printf '# ADR 0009 — hand accepted\n\n- **Status**: accepted (—, 2026-01-01)\n- **Spec**: TBD\n\nbody\n' \
   > "$FIX/docs/adr/0009-hand-accepted.md"
-cp "$FIX/docs/adr/0009-hand-accepted.md" "$FIX/hand-accepted.expected"
+cp "$FIX/docs/adr/0009-hand-accepted.md" "$SDD_STATE_FIX/hand-accepted.expected"
 AC_RC=0; AC_OUT="$( cd "$FIX" && "$SDD" approve "$AC" 2>&1 <<< "y" )" || AC_RC=$?
 AC_SAME=no
 # `-s` on the expected file first: a control whose ADR was never written would compare nothing.
-[ -s "$FIX/hand-accepted.expected" ] && git show HEAD:docs/adr/0009-hand-accepted.md 2>/dev/null \
-  | cmp -s - "$FIX/hand-accepted.expected" && AC_SAME=yes
+[ -s "$SDD_STATE_FIX/hand-accepted.expected" ] && git show HEAD:docs/adr/0009-hand-accepted.md 2>/dev/null \
+  | cmp -s - "$SDD_STATE_FIX/hand-accepted.expected" && AC_SAME=yes
 AC_SUBJECT="$(git log -1 --format=%s)"
-rm -f "$FIX/hand-accepted.expected"
 if [ "$APPROVE_ADR_BORN" = 1 ] \
    && grep -qx -- '- \*\*Status\*\*: accepted (—, [0-9-]*)' <<< "$APPROVE_ADR_STATUS" \
    && ! grep -qF 'proposed' <<< "$APPROVE_ADR_STATUS" \
@@ -5362,10 +5425,12 @@ mkdir -p "$OUTADR"
 printf '# ADR 0010 — outside\n\n- **Status**: proposed (—, 2026-01-01)\n- **Spec**: TBD\n\nbody\n' \
   > "$OUTADR/0010-outside.md"
 cp "$OUTADR/0010-outside.md" "$OUTADR.expected"
-ln -s "$OUTADR" "$FIX/docs/adr-out"
 out_world() { # out_world <mission> <adr: value> → "rc:<n> same:<yes|no> committed:<n> warned:<0|1> subject:<0|1>"
   local m="$1" v="$2" rc=0 out same=no
   mkdir -p "$FIX/docs/handoffs/$m"
+  case "$v" in
+    docs/handoffs/*) ln -s "$OUTADR" "$FIX/docs/handoffs/$m/adr-out" ;;
+  esac
   sed -e "s/^missao: .*/missao: $m/" -e "s|^branch: .*|branch: missao/$m|" -e 's/^aprovacao: .*/aprovacao:/' \
       -e "s|^adr: .*|adr: $v|" <<< "$AC_MISSAO" > "$FIX/docs/handoffs/$m/00-missao.md"
   printf '# Plano\n' > "$FIX/docs/handoffs/$m/01-plano.md"
@@ -5381,8 +5446,8 @@ out_world() { # out_world <mission> <adr: value> → "rc:<n> same:<yes|no> commi
   git checkout -q main 2>/dev/null || true
 }
 OUT_DOTDOT="$(out_world 20260103-approve-adr-dotdot "../${OUTADR##*/}/0010-outside.md")"
-OUT_LINK="$(out_world 20260103-approve-adr-link docs/adr-out/0010-outside.md)"
-rm -f "$FIX/docs/adr-out" "$OUTADR.expected"
+OUT_LINK="$(out_world 20260103-approve-adr-link docs/handoffs/20260103-approve-adr-link/adr-out/0010-outside.md)"
+rm -f "$OUTADR.expected"
 rm -rf "$OUTADR"
 assert_eq "sdd approve leaves an ADR that resolves outside the checkout as it is, says so, and commits the mission without it" \
   "dotdot rc:0 same:yes committed:0 warned:1 subject:1 · link rc:0 same:yes committed:0 warned:1 subject:1" \
@@ -5427,11 +5492,12 @@ cat > "$SHUTDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | slice one | `true` → 0 | pending | — |
 EOF
+SHUT_CONFIG_HEAD="$(git rev-parse HEAD)"
 sed -i 's/^JIRA_ENABLED=false/JIRA_ENABLED=true/' .sdd/config.sh
+git add -f -- .sdd/config.sh && git commit -qm 'fixture: enable Jira before approval' || exit 1
 SHUT_OUT="$( cd "$FIX" && "$SDD" approve "$SHUT" 2>&1 <<< "y" )"; SHUT_RC=$?
 SHUT_LINE="$(grep -m1 '^aprovacao:' "$SHUTDIR/00-missao.md")"
 SHUT_WHY="$( cd "$FIX" && "$SDD" why "$SHUT" 2>&1 )"
-sed -i 's/^JIRA_ENABLED=true/JIRA_ENABLED=false/' .sdd/config.sh
 
 # Composed into one string so the red names which term went wrong. Four terms, and each is a
 # different way the fix could be wrong: the approval still has to be WRITTEN (a fix that refused to
@@ -5454,6 +5520,7 @@ assert_eq "and the reason really is one approving does not touch" \
 # field, not JIRA_ENABLED). A `rm -rf` would leave tracked deletions behind, and every block below
 # would then run on this branch with a dirty tree.
 git checkout -q main
+git reset -q --keep "$SHUT_CONFIG_HEAD" || exit 1
 
 # --- 3b. the declared branch already exists and carries ANOTHER plan.
 #

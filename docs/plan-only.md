@@ -68,6 +68,12 @@ sdd approve <mission>          # writes 'aprovacao: humano-YYYY-MM-DD' and commi
 `sdd why` is the cheap validator this mode needs. Without a runner ever booting, nothing else looks
 at the artifacts, and format drift enters in silence.
 
+For a new approval, `sdd approve` refuses staged, unstaged, or untracked changes outside the
+mission directory and its declared ADR, even with stdin closed. It lists the paths before asking
+for confirmation and checks again after any branch switch, before writing the approval or accepting
+the ADR. Ignored files are unaffected. Commit plan-related changes separately and leave unrelated
+work for its owner before retrying. An already approved plan remains a no-op.
+
 ### Codex planner
 
 On a mission branch in its own worktree, set `SDD_KIT` to the absolute kit path and use its

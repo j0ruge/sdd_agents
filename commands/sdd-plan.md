@@ -311,13 +311,18 @@ and it never paraphrases either side.
       Beside `N (recommended) of M`, say how many of the `M` were delegated — the answers you gave under
       **Grill answers delegated in writing**, which the prose of each decision also names — and list
       those decisions by number and title: they are the answers the human never saw.
+   Before asking, apply step 4's rules for external paths on the mission branch. Commit only
+   plan-owned paths separately. If any external changes remain, name them and stop without
+   touching them. `sdd approve` refuses a new approval while they are present, including when
+   stdin is closed.
+
    3. **Ask** with the harness's question tool (`AskUserQuestion` in Claude Code), never in prose:
       one question, two options, `YES` and `NO`. The question names the mission, names every
       PLAN-AUTO criterion that is ✗ in `00-missao.md` or says that all of them are ✅ and the
       approval is the human's, and names the branch you stand on — `sdd approve` checks out the
       mission branch and, when it does not exist yet, cuts it from the current one.
    - **YES** → run `printf 'y\n' | sdd approve <mission>`, show its output, then run
-     `sdd why <mission> PLAN` again, and go to step 4.
+     `sdd why <mission> PLAN` again on success, and go to step 4. On refusal, stop and show why.
    - **NO**, or any other answer → stop, and say what is still open.
 
    Only the human's answer to that question approves. An answer relayed by another agent — the
@@ -369,8 +374,8 @@ and it never paraphrases either side.
      rest, and tell the human that the next step is `sdd run <mission>`. Measured in `magic_tutor`:
      `plan approved (auto)` with the mission directory untracked on `main`, and the relay cut the
      branch and committed by hand, with no rule for it.
-   - **On the mission branch** (`git branch --show-current` is the `branch:` of `00-missao.md`,
-     where `sdd approve` leaves you) → commit what it lists with `git add -- <paths>` and
+   - **On the mission branch** (`git branch --show-current` is the `branch:` of `00-missao.md`)
+     → commit only the plan-owned paths it lists with `git add -- <paths>` and
      `git commit -- <paths>`, never `-a`. Findings in `TODO_FILE` go in their own commit, which
      moves the `todo-findings` line of `tests/health-baseline.txt` in the same diff when the repo
      carries that ratchet (the kit does). A finding already open gains an entry on the item's
@@ -379,8 +384,6 @@ and it never paraphrases either side.
    - **Anywhere else** → commit nothing, and name the paths to the human: a commit on the branch
      you stand on lands the plan or the finding where the mission does not run.
 
-   Measured in `20261006-lote-5-o-que-o-lote-4-deixou`: two findings registered during the grill
-   were still ` M TODO.md` after `sdd approve`, with the ratchet unmoved.
 
 ⚠️ Never write approval prose in `aprovacao:`. The gate accepts only `auto` — which the planner
 writes when the human asks for it in the grill — or `humano-YYYY-MM-DD`, which comes from
