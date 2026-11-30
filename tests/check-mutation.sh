@@ -1465,7 +1465,12 @@ mut_QA_e2e_current_log_by_spelling() {
 }
 
 mut_REVIEW_stops_at_h3() {
-  sed -i 's|.*inside && /\^#{1,6}\[\[:space:\]\]/ { exit }.*|      inside \&\& /^###[[:space:]]/ { exit }|' "$1"
+  sed -i '/^gate_REVIEW() {/,/^}/ s@if (table) exit; next@if ($0 ~ /^###[[:space:]]/) exit; next@' "$1"
+}
+
+# The complete template must still reach the grade verdict when every required name is present.
+mut_REVIEW_required_names_unseen() {
+  sed -i '/^gate_REVIEW() {/,/^}/ s@if (!(want\[k\] in seen))@if (1)@' "$1"
 }
 
 mut_REVIEW_accepts_B() {      # any grade passes — the gate stops requiring Grade A
@@ -7692,7 +7697,7 @@ mut_WORKER_criteria_counted() {
 # Caught by "criteria: a round that leaves out the row of a criterion fails review and names it, an A
 # in every row present is not an A in every criterion" (check-worker.sh).
 mut_WORKER_criteria_past_heading() {
-  sed -i '/^round_missing() {/,/^}/ s@^\(    /^#+\[ \\t]/ \){ exit }$@\1{ next }@' "${1%/*}/sdd-worker"
+  sed -i "/^GRADE_TABLE_AWK='\$/,/^'\$/ s/if (table) exit; next/next/" "${1%/*}/sdd-worker"
 }
 # The base is no longer read: a mission merged into it whose worktree was removed, with the
 # campaign's checkout behind, is found nowhere, next plans its lot again and budget forgets its
@@ -8183,6 +8188,7 @@ CATALOG=(
   QA_e2e_unnamed_project_dropped
   QA_e2e_current_log_by_spelling
   REVIEW_stops_at_h3
+  REVIEW_required_names_unseen
   REVIEW_accepts_B
   REVIEW_every_row_as_prose
   REVIEW_floor_ignored

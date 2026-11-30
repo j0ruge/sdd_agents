@@ -2981,7 +2981,7 @@ i3_why   "gate: escapes survive verbatim" 'placeholder \(<a\\tb>\)' "tree dirty|
 #     defect this round's second pass found, which is the loop CLAUDE.md says to break by asking
 #     what state is missing. The missing state was the COUNT of the backslashes.
 write_r11 "measured, nothing open"
-sed -i 's/^| Code Quality (Zen) | A | measured, nothing open |$/| Escaping (\\\\| A | measured, nothing open |/' \
+sed -i 's/^| Code Quality (Zen) | A | measured, nothing open |$/&\n| Escaping (\\\\| A | measured, nothing open |/' \
   "$MDIR/40-review-r11.md"
 commit_r11
 i3_phase "a cell ending in an escaped backslash sits against a REAL delimiter" "DOCS"
@@ -3447,8 +3447,11 @@ if ( cd "$SHA256_FIX" && git init -q --object-format=sha256 -b main \
      && echo one > code.txt && git add -A && git commit -qm init ) >/dev/null 2>&1; then
   s256_head="$(git -C "$SHA256_FIX" rev-parse HEAD)"
   echo two > "$SHA256_FIX/code.txt"; git -C "$SHA256_FIX" commit -qam "code after the reviewed head"
-  printf -- '---\nfase: REVIEW\nrodada: 1\nreviewed_head: %s\n---\n\n# Review r1\n\n### Overall Grade\n\n| Criterion | Grade | Rationale |\n|---|---|---|\n| Code Quality (Zen) | A | clean |\n' \
-    "$s256_head" > "$SHA256_FIX/docs/handoffs/$MISSION/40-review-r1.md"
+  {
+    printf -- '---\nfase: REVIEW\nrodada: 1\nreviewed_head: %s\n---\n\n# Review r1\n\n### Overall Grade\n\n' "$s256_head"
+    printf '| Criterion | Grade | Rationale |\n|---|---|---|\n'
+    for c in "${i3_rows[@]}" Overall; do printf '| %s | A | clean |\n' "$c"; done
+  } > "$SHA256_FIX/docs/handoffs/$MISSION/40-review-r1.md"
   git -C "$SHA256_FIX" add -A && git -C "$SHA256_FIX" commit -qm "review r1"
 fi
 s256_base="$( ( cd "$SHA256_FIX" && "$SDD" review-base "$MISSION" 2>&1 ) || true )"

@@ -2173,6 +2173,16 @@ gate_QA() {
 GATE_REVIEW_ROUNDS=""
 GATE_REVIEW_MAX=""
 
+# The required names in templates/review.md. check-worker.sh compares both readers to the template.
+REVIEW_CRITERIA='Code Quality (Zen)
+Type Safety
+Error Handling
+Security
+Performance
+Test Coverage
+Documentation
+Overall'
+
 gate_REVIEW() {
   # NO reset-on-entry, and that is a decision with a measurement behind it. GATE_EXEC_PENDING needs
   # one because gate_EXEC publishes CONDITIONALLY, below its validation loop, so a refusal above the
@@ -2245,7 +2255,8 @@ gate_REVIEW() {
   # the operator — a refusal quoting text that is not what is on disk. ENVIRON is handed over byte
   # for byte. `gate_present` stays on `-v`: it is one digit, and it has to arrive as a NUMBER.
   offending="$(SDD_GATE_FIELD="$gate_field" SDD_PROSE_CRITERIA="$REVIEW_PROSE_CRITERIA" \
-               SDD_PROSE_MIN_GRADE="$REVIEW_PROSE_MIN_GRADE" awk -v gate_present="$gate_present" "$PLACEHOLDER_AWK"'
+               SDD_PROSE_MIN_GRADE="$REVIEW_PROSE_MIN_GRADE" SDD_REVIEW_CRITERIA="$REVIEW_CRITERIA" \
+               awk -v gate_present="$gate_present" "$PLACEHOLDER_AWK"'
       BEGIN {
         gate_field = ENVIRON["SDD_GATE_FIELD"]
         # The tolerated set and its floor come from config through ENVIRON, like the gate field:
@@ -2268,13 +2279,13 @@ gate_REVIEW() {
       # as `Escaping (\| A = Confirmed no leaks.`, a Grade-A row blocked by a criterion nobody
       # wrote. An ODD run of trailing backslashes escapes the pipe; an EVEN one does not.
       function escaped_pipe(s,   t) { t = s; sub(/\\+$/, "", t); return (length(s) - length(t)) % 2 }
-      /^###[[:space:]]+Overall Grade/ { inside = 1; next }
-      # Exit on ANY heading, not only `###`. Exiting only on `###`, a following section of a
-      # HIGHER level (`## Fixes this round`) did not end the read, and the parser kept swallowing
-      # later tables of the report — failing an all-Grade-A report because it found a `Commit`
-      # column in a table of commits. Measured in the SQ-97 pilot.
-      inside && /^#{1,6}[[:space:]]/ { exit }
-      inside && /^[ \t]*\|/ {
+      # Allow a prelude in the section, then read only the contiguous table (as in sdd-worker).
+      inside && !table && /^[ \t]*#+[ \t]/ { exit }
+      /^###[[:space:]]+Overall Grade/ && !inside { inside = 1; next }
+      !inside { next }
+      !/^[ \t]*\|/ { if (table) exit; next }
+      {
+        table = 1
         # GFM writes a literal pipe INSIDE a cell as `\|`, and a raw split on "|" cuts the row
         # there. Harmless while only f[2] and f[3] were read; the moment f[4] became a verdict it
         # turned into a false RED, which is the same defect as a false green — the gate saying
@@ -2292,7 +2303,7 @@ gate_REVIEW() {
         }
         if (n < 4) next
         crit = f[2]; grade = f[3]; rat = f[4]
-        gsub(/\*/, "", crit);  gsub(/^[ \t]+|[ \t]+$/, "", crit)
+        gsub(/[*`]/, "", crit); gsub(/^[ \t]+|[ \t]+$/, "", crit)
         # `*` AND the backtick, like the rationale below: a grade in a code span is the grade it
         # carries, and `` `A` `` failed as "Security = `A`" for a paid round (yokoten of #50).
         gsub(/[*`]/, "", grade); gsub(/^[ \t]+|[ \t]+$/, "", grade)
@@ -2301,7 +2312,7 @@ gate_REVIEW() {
         # Read as a row it graded `:` with `---`, and REVIEW looped to REVIEW_MAX_ITER with a reason
         # naming no criterion anybody wrote. Same regex in checkpoint_rows and gate_DOCS.
         if (crit == "Criterion" || crit ~ /^:?-+:?$/ || crit == "") next
-        rows++
+        seen[crit] = has_criteria = 1
         # Grade first, on purpose: a row that is both off-A and unjustified is reported by its
         # grade, which is the older and more specific message.
         g = (grade == "" ? "<empty>" : grade)
@@ -2314,7 +2325,11 @@ gate_REVIEW() {
       }
       END {
         if (verdict != "") { print verdict; exit }
-        if (rows == 0)     { print "NO-TABLE"; exit }
+        if (!has_criteria) { print "NO-TABLE"; exit }
+        nwant = split(ENVIRON["SDD_REVIEW_CRITERIA"], want, "\n")
+        for (k = 1; k <= nwant; k++)
+          if (!(want[k] in seen)) missing = missing (missing == "" ? "" : ", ") want[k]
+        if (missing != "") { print "MISSING\t" missing; exit }
         # The other half of the seal. ABSENT is left alone on purpose, and the scope is measured,
         # not assumed: 6 of the 30 rounds on disk in this repo predate the field, and a gate that
         # refused them would be rewriting history instead of measuring the round that just ran.
@@ -2331,6 +2346,9 @@ gate_REVIEW() {
     return 1
   fi
   case "$offending" in
+    MISSING"$TAB"*)
+      GATE_WHY="$(basename "$last"): has no row for ${offending#MISSING$TAB} under ### Overall Grade — a partial review is not a review"
+      return 1 ;;
     PLACEHOLDER"$TAB"*)
       local rest crit rat
       rest="${offending#PLACEHOLDER$TAB}"

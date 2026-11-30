@@ -497,6 +497,10 @@ grade. A grade is a label the model writes; the gate keeps requiring A where the
 behind it and stops buying rounds where it has only prose. A prose finding goes to `TODO_FILE`,
 never to an `R<n>`.
 
+Both the runner and the worker read one contiguous table under that heading. Blank lines or prose
+may precede the table within the section. Once the table starts, the first non-table line ends
+the read. Both require a row for each of the seven names in the template and for `Overall`, and
+name any criteria missing from the table. A duplicate does not satisfy a different criterion.
 A criterion graded `—` (not analysed) fails too: a partial review is not a review.
 
 The gate reads the `Rationale` column as well, and a placeholder there fails the round: an empty
@@ -2376,7 +2380,7 @@ naming the first that fails:
    cell), is exactly `A`, the header and the separator known by the shape of the line (the
    separator's every cell `:?-+:?`, the header the first row, its criterion `Criterion`), never by
    the grade; the table has a row for each of the eight names of the table of
-   `templates/review.md` (the seven criteria and `Overall`: `REVIEW_CRITERIA` in the worker, held
+   `templates/review.md` (the seven criteria and `Overall`: `REVIEW_CRITERIA` in both readers, held
    equal to the template by `tests/check-worker.sh`), found by the criterion cell with its `*` and
    backticks removed, never counted, so a round that leaves one out is not ready and the reason
    names it: an `A` in every row present is not an `A` in every criterion, and a row beyond the

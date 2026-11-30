@@ -222,7 +222,9 @@ closes:
 | **Overall** | **A** | <…> |
 ```
 
-**The runner parses this table.** Every criterion graded other than `A` fails the gate, except the
+**The runner parses this table.** Include all seven named criteria and `Overall` in one
+contiguous table. Once it starts, a blank line, prose, a new heading or end of file ends the read.
+Every criterion graded other than `A` fails the gate, except the
 rows named in `REVIEW_PROSE_CRITERIA` (`Documentation` and `Overall` — graded on the mission's own
 prose), which pass at `REVIEW_PROSE_MIN_GRADE` (`B`) or better. A row the config does not name —
 a renamed criterion, a typo — is strict. A `—` for "not analysed" fails on every row. A partial review is not a review: if

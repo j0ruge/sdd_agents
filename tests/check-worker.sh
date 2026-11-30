@@ -5647,18 +5647,18 @@ fi
 #   prefix   `Code Quality` in place of `Code Quality (Zen)`        Code Quality (Zen): the name, not a prefix
 #   after    the Security row moved below the next heading          Security: the table ends there
 #   before   the Security row moved above `### Overall Grade`       Security: the table starts there
-#   quoted   the Security row quoted, `> | Security | …`             Security: a row starts with its pipe
+#   quoted   the Security row quoted, `> | Security | …`             Security onward: the quote ends the table
 #   code     the Security criterion in a code span                  ready: read as its grade is
 #   extra    a ninth row, Accessibility, graded A                   ready: a row beyond them is held to A only
 got=""
 # tbl_names <file> — the criterion cell of every row of the table under `### Overall Grade`, one per
 # line, its `*` and backticks stripped and its blanks trimmed; the header (`Criterion`) and the
-# separator (dashes) are not rows, and the table ends at the next heading.
+# separator (dashes) are not rows, and the table ends at the first non-row.
 tbl_names() {
   awk '/^###[ \t]+Overall Grade/ { s = 1; next }
     !s { next }
-    /^#/ { exit }
-    /^\|/ { split($0, f, "|"); c = f[2]; gsub(/[*`]/, "", c); gsub(/^[ \t]+|[ \t]+$/, "", c)
+    /^#/ || (table && !/^[ \t]*\|/) { exit }
+    /^[ \t]*\|/ { table = 1; split($0, f, "|"); c = f[2]; gsub(/[*`]/, "", c); gsub(/^[ \t]+|[ \t]+$/, "", c)
             if (c != "Criterion" && c !~ /^:?-+:?$/) print c }' "$1"
 }
 # def_of <program> — the REVIEW_CRITERIA of <program>, the single-quoted lines after its `=`.
@@ -5721,7 +5721,7 @@ crit_is after 1 Security "$(grep -vx Security <<< "$TPL_NAMES" | joined)" \
   "$SROW"
 crit_is before 1 Security "$(grep -vx Security <<< "$TPL_NAMES" | joined)" \
   '$0 == ENVIRON["S"] { next } /^### Overall Grade/ { print ENVIRON["S"] } { print }' "$SROW"
-crit_is quoted 1 Security "$(grep -vx Security <<< "$TPL_NAMES" | joined)" \
+crit_is quoted 1 "$(sed -n '/^Security$/,$p' <<< "$TPL_NAMES" | joined)" "$(sed '/^Security$/,$d' <<< "$TPL_NAMES" | joined)" \
   '$0 == ENVIRON["S"] { print "> " ENVIRON["S"]; next } { print }' "> $SROW"
 crit_is code 0 ready "$ALL" '$0 == ENVIRON["S"] { print "| `Security` | A | " ENVIRON["R"] " |"; next } { print }' \
   "| \`Security\` | A | $RUN_RAT |"
@@ -5737,6 +5737,67 @@ else
 fi
 if [ -z "$review_world_failures$dirty_world_failures$range_world_failures$got" ]; then
   pass 'grade and ancestry failures have distinct witnesses'
+fi
+
+# Use one clone of the integrated fixture so the public commands read the same committed round.
+# Keep its path plain to isolate grade parsing from the runner's round discovery.
+grade_boundary_probe() (
+  git clone -q -- "$RR" "$BOX_ROOT/grade-parity" || { printf 'cannot clone the ready fixture'; exit 1; }
+  RR="$BOX_ROOT/grade-parity"
+  RR_REAL="$RR"
+  MD="$RR/$H/20990300-ready"
+  R2F="$MD/40-review-r2.md"
+  got=""
+  boundary_is() { # <case> <missing names or empty> <awk over the complete round>
+    local label="$1" missing="$2" why want rc verdict dirty
+    ready_reset
+    awk "$3" "$R2F" > "$BOX/grade-round" && cp "$BOX/grade-round" "$R2F"
+    land grade-boundary
+    if ! dirty="$(GIT_OPTIONAL_LOCKS=0 gitc status --porcelain --untracked-files=all --ignored -- "$MD")" || [ -n "$dirty" ]; then
+      got="${got:+$got; }$label: fixture is not clean ($dirty)"
+    fi
+    if [ -z "$missing" ]; then
+      rc=0; want="ready $HEADNOW"
+      verdict=' Grade A on every criterion,'
+    else
+      rc=1; want="not-ready review: $R2F has no row for $missing under ### Overall Grade — every criterion must read A, and a partial review is not a review"
+      verdict=": has no row for $missing under ### Overall Grade"
+    fi
+    GHFX="$BOX/ghfx/grade-boundary" PATH="$BOX/stub-ready:$PATH" worker pr-ready "$MD" "$PRN"
+    [ "$W_RC" = "$rc" ] && [ "$W_OUT" = "$want" ] || got="${got:+$got; }$label worker: rc $W_RC, $W_OUT"
+    why="$(CDPATH='' cd "$RR" && PROJECT_NAME=fixture DEFAULT_BRANCH=main GHFX="$BOX/ghfx/grade-boundary" "$ROOT/bin/sdd" why 20990300-ready REVIEW 2>&1)"
+    [[ "$why" == "REVIEW: 40-review-r2.md$verdict"* ]] || got="${got:+$got; }$label runner: $why"
+  }
+  [ "$(def_of "$ROOT/bin/sdd")" = "$TPL_NAMES" ] || got="REVIEW_CRITERIA of bin/sdd does not match templates/review.md"
+  boundary_is complete '' '{ print }'
+  boundary_is prelude '' '{ print } /^### Overall Grade/ { print "\nGrades follow.\n" }'
+  boundary_is eof '' '/^\| \*\*Overall\*\*/ { print; exit } { print }'
+  for boundary in '' 'Notes from the review.' '## Notes from the review.'; do
+    BOUNDARY="$boundary" boundary_is "after ${boundary:-blank}" '' \
+      '{ print } /^\| \*\*Overall\*\*/ { print ENVIRON["BOUNDARY"]; print "| Notes | B | clean |" }'
+    BOUNDARY="$boundary" boundary_is "rationale after ${boundary:-blank}" '' \
+      '{ print } /^\| \*\*Overall\*\*/ { print ENVIRON["BOUNDARY"]; print "| Notes | A | |" }'
+  done
+  while IFS= read -r criterion; do
+    CRITERION="$criterion" boundary_is "without $criterion" "$criterion" \
+      '/^\|/ { split($0, f, "|"); c = f[2]; gsub(/[*`]/, "", c); gsub(/^[ \t]+|[ \t]+$/, "", c)
+                if (c == ENVIRON["CRITERION"]) next } { print }'
+  done <<< "$TPL_NAMES"
+  boundary_is 'only Overall' "$(grep -vx Overall <<< "$TPL_NAMES" | joined)" \
+    '/^\|/ && / \| A \| / { next } { print }'
+  boundary_is 'interrupted table' "$(sed -n '/^Performance$/,$p' <<< "$TPL_NAMES" | joined)" \
+    '{ print } /^\| Security \|/ { print "" }'
+  boundary_is 'duplicate Type Safety' Security \
+    '{ sub(/^\| Security \|/, "| Type Safety |"); print }'
+  boundary_is 'marked criterion and aligned separator' '' \
+    '{ sub(/^\| Security \| A \|/, "   | `Security` | `A` |"); sub(/^\|-+\|-+\|-+\|$/, "|:---|:---:|---:|"); print }'
+  printf '%s' "$got"
+)
+if grade_result="$(grade_boundary_probe)" && [ -z "$grade_result" ]; then
+  pass 'grade table boundaries and required criteria agree'
+else
+  fail 'grade table boundaries and required criteria agree' \
+    'the complete table passes both readers, and both name each required row that is absent' "$grade_result"
 fi
 
 # --- R62: a merged mission whose worktree was removed -------------------------------------------

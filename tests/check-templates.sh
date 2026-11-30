@@ -707,13 +707,7 @@ done
 review_check '^### Overall Grade' "the '### Overall Grade' heading gate_REVIEW greps, at level 3"
 review_check '^\| Criterion \| Grade \| Rationale \|' "the exact table header the gate parses"
 review_check '^\| \*\*Overall\*\* \|'  "the '**Overall**' row"
-# The seven criteria, one assertion each, because the gate CANNOT check them. gate_REVIEW reads
-# whatever rows it finds and demands Grade A on each; a table that lost six of its seven criteria
-# still passes it, and passes it with a real seal. The template is the only carrier of the list,
-# and it says so itself two lines above the table ("não traduza os critérios: eles são contrato do
-# skill"). Measured: deleting all seven rows left this sensor green, still printing its `ok rule:`
-# line — the rule was written and never probed. Sibling tables in this file already assert each
-# row individually (missao.md's PLAN-AUTO criteria, `for c in a b c d e`); this follows them.
+# The seven required names are checked in the template as well as in the readers.
 # English on purpose, in a pt-BR template: the names belong to the codereview skill, not to us.
 for c in 'Code Quality (Zen)' 'Type Safety' 'Error Handling' 'Security' 'Performance' \
          'Test Coverage' 'Documentation'; do
