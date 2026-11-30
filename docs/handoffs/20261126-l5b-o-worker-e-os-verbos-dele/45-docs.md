@@ -54,7 +54,7 @@ Se o head de produto mudar, siga a orientação da REVIEW r9 e reavalie a partir
 
 ## Pendências / Decisions for a Human
 
-- Aplicar a nota de versão em `skills/sdd-worker/CHANGELOG.md` pelo PR. O texto exato está abaixo.
+- Nota de versão aplicada em `skills/sdd-worker/CHANGELOG.md` com autorização do mantenedor. O texto aprovado está abaixo.
 
 ## Riscos e não-feitos
 
@@ -86,7 +86,7 @@ Se o head de produto mudar, siga a orientação da REVIEW r9 e reavalie a partir
 | `tests/check-lang.sh` | `CLAUDE.md` | n/a | O censo passa a incluir o leitor e as sondas novas. A divisão entre superfície em inglês e artefatos da missão em português já é a convenção e não mudou. |
 | `TODO.md` e `tests/health-baseline.txt` | `TODO.md` | ✅ | Os três achados novos da REVIEW seguem abertos. Os 18 marcadores e o ajuste de catraca em `a87547b3` foram conferidos sem baixar a exigência de âncora. |
 | Missão, plano, aceite, checkpoint, notas e handoffs EXEC/QA/REVIEW | — | n/a | Artefatos históricos guardam a intenção, a ordem e o resultado dos Checks. Não duplicam o procedimento vivo e não foram reescritos nesta fase. |
-| Mudanças visíveis na skill do worker | `skills/sdd-worker/CHANGELOG.md` | ⛔ | Inserir a nova entrada antes das anteriores. O changelog fica fora de `writes:`. Texto exato abaixo. |
+| Mudanças visíveis na skill do worker | `skills/sdd-worker/CHANGELOG.md` | ✅ | A entrada de 2026-11-28 foi aplicada com autorização do mantenedor. |
 
 ## Texto proposto
 <!-- sdd:proposed -->
