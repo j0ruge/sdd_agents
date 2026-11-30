@@ -6779,13 +6779,19 @@ test_cmd_looks_noop() {
   local literal_name=$'^([[:alpha:]:]|"[[:alpha:]:]*"|\'[[:alpha:]:]*\')+$'
   word="([^$stop]|$quote)+"
   args="^($gap+([^#$stop]|$quote)($word)?)*($gap+#[^"$'\n'"]*|$gap*)"
+  # Recognize a skipped flat subshell with literal words only. Nested or opaque syntax
+  # must not let the scan mistake an internal operator for a boundary in the outer list.
+  local group_piece=$'[^()\'"`\\\\$#<>|;&\n]|\'[^\']*\'|"[^"\\\\$`]*"'
+  local skipped_group="^\\(($group_piece)+\\)"
   while :; do
     while [[ "$tc" =~ ^[[:space:]]*#[^$'\n']* ]]; do
       tc="${tc#"${BASH_REMATCH[0]}"}"
     done
     tc="${tc#"${tc%%[![:space:]]*}"}"
     [ -n "$tc" ] || return 0
-    [[ "$tc" =~ ^$word ]] || break
+    if ! [[ "$tc" =~ ^$word ]]; then
+      [ "$skip" = 1 ] && [[ "$tc" =~ $skipped_group ]] || break
+    fi
     name="${BASH_REMATCH[0]}"
     if [ "$skip" = 0 ]; then
       [[ "$name" =~ $literal_name ]] || break

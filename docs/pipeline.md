@@ -1996,7 +1996,7 @@ Two files make it:
   went wrong four times on record — a review receipt matched by the clock instead of the sha, a
   watcher whose `pgrep -f` matched itself, a bot out of quota read as "reviewed", a checker that
   read 20 of 21 units. It never launches the mission runner, opens a pull request or merges.
-  Its write verbs sign terms, publish `local/ci`, or record verified review dispositions.
+  Its write verbs sign terms, publish `local/ci`, or reply to and resolve verified bot threads.
   The session coordinates when to call them. Its sensor is `tests/check-worker.sh`, with the
   `mut_WORKER_*` entries of the mutation catalogue.
 

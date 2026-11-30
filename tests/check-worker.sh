@@ -2079,6 +2079,7 @@ for mode in empty blank todo true colon echo printf exit listing local-config li
     printf) ci_cmd='printf no-tests' ;;
     exit) ci_cmd='exit 0' ;;
     listing) ci_cmd=$'bash src/test-ci.sh\t"--list"' ;;
+    stable) ci_cmd='true || (printf "(optional setup)"); bash src/test-ci.sh --listen-port' ;;
     *) ci_cmd='(bash src/test-ci.sh --listen-port)' ;;
   esac
   printf "TEST_CMD='%s'\n" "$ci_cmd" > "$RR/.sdd/config.sh"
@@ -7573,7 +7574,7 @@ else
 fi
 
 # --- F1: both resumes must reach the same relay if a peer reserves it during authorization -------
-if got="$(python3 "$ROOT/tests/check-worker-lookahead-race.py" "$ROOT" 2>&1)"; then
+if got="$(python3 "$ROOT/tests/check-worker-lookahead-race.py" 2>&1)"; then
   pass 'concurrent resume reuses the validated reservation'
 else
   fail 'concurrent resume reuses the validated reservation' \

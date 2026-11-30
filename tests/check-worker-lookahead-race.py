@@ -145,5 +145,6 @@ with (box / "trace").open("a") as stream:
 
 
 if __name__ == "__main__":
+    root = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory(prefix="worker-lookahead-race-") as directory:
-        sys.exit(main(Path(sys.argv[1]).resolve(), Path(directory)))
+        sys.exit(main(root, Path(directory)))
