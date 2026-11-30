@@ -581,6 +581,8 @@ done
 # names the run that measures it (issue 92). "Executable" alone let a Check born green close
 # PLAN-AUTO; the row now asks for the red, and cites the kit's --red by name.
 check missao.md '^\| d \|.*tests/check-checkpoint\.sh --red' "PLAN-AUTO criterion d cites the --red run"
+check missao.md '^risk_links: v1$' "new missions declare the risk-link format"
+check missao.md '^\| d \|.*tests/check-checkpoint\.sh --risks' "PLAN-AUTO records the risk-link validation"
 
 echo "== templates/plano.md =="
 check plano.md '^## Contexto verificado'      "section 'Contexto verificado'"
@@ -590,7 +592,13 @@ check plano.md '^## Incrementos'              "section 'Incrementos'"
 check plano.md '\*\*Check:\*\*'               "per-increment 'Check' field"
 check plano.md '\*\*Sensor durável:\*\*'      "per-increment 'Sensor durável' field"
 check plano.md '^## Riscos e não-feitos'      "section 'Riscos e não-feitos'"
-check plano.md 'mitigação que cita um sensor' "a mitigation that names a sensor carries the command run against its target"
+check plano.md '^\| Risco \| Probabilidade \| Mitigação \| Vínculo \|$' "risk table carries the exact link column"
+check plano.md 'adiado → 20270101-proxima-missao' "deferred risks name a destination mission"
+check plano.md 'Sem riscos\.' "a plan can explicitly declare no risks"
+check plano.md 'O comando e o esperado ficam no Check' "the checkpoint owns the executable proof"
+check risk-links.pt-BR.txt '^## Riscos e não-feitos$' "the validator reads the plan's risk heading"
+check risk-links.pt-BR.txt '^\| Risco \| Probabilidade \| Mitigação \| Vínculo \|$' "the validator reads the plan's link column"
+check risk-links.pt-BR.txt '^Sem riscos\.$' "the validator reads the explicit no-risks declaration"
 check plano.md '^## Verificação end-to-end'   "section 'Verificação end-to-end'"
 
 echo "== templates/checkpoint.md =="
@@ -794,6 +802,10 @@ worker_tpl missao.md "missao.md offers the optional campaign and lot keys" \
 REVIEW_MARK="$CHECKS_RUN"
 REVIEW_ASSERTIONS=0
 REVIEW_FAILS_BEFORE="$fails"
+check agents/sdd-reviewer.md '^For each mitigation linked to an increment, compare the property promised' \
+  "review tests mitigation coverage, not only the risk link" "$ROOT"
+check agents/sdd-reviewer.md '^finding and reflect it in the grade\.' \
+  "review grades a mitigation whose Check does not prove it" "$ROOT"
 check agents/sdd-reviewer.md '^Before grading every round, including DELTA, inspect the Check cells' \
   "the reviewer inspects the cells before grading full and delta rounds" "$ROOT"
 check agents/sdd-reviewer.md 'tests/check-checkpoint[.]sh --green ' \

@@ -5181,6 +5181,64 @@ else
        "$APPROVE_EXTERNAL_OUT"
 fi
 
+plan_risk_probe() (
+  local mission=20260102-risk-links dir out row approval rc plan
+  local -a format=()
+  mapfile -t format < "$ROOT/templates/risk-links.pt-BR.txt" || exit 90
+  dir="$FIX/docs/handoffs/$mission"
+  plan="$dir/01-plano.md"
+  mkdir -p "$dir" || exit 90
+  trap 'rm -rf "$dir"' EXIT
+  sed -e "s/$AM/$mission/g" -e 's/^aprovacao:$/aprovacao: auto/' \
+    "$AMDIR/00-missao.md" > "$dir/00-missao.md"
+  printf '| ID | Increment | Check | Status | Commit |\n|---|---|---|---|---|\n' > "$dir/checkpoint.md"
+  printf '| I1 | fixture | `echo ok` → `ok` | pending | — |\n' >> "$dir/checkpoint.md"
+  cp "${SDD_MUTATION_FIXTURE_ROOT:-$ROOT}/docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/01-plano.md" "$plan" || exit 90
+  out="$("$SDD" why "$mission" PLAN 2>&1)"
+  [[ $out == *'plan approved (auto)'* ]] || { printf 'legacy: %s\n' "$out"; exit 1; }
+
+  sed -i '/^aprovacao:/a risk_links: v1' "$dir/00-missao.md"
+  for row in I99 I1-extra 'adiado →' I1 'adiado → 20270101-follow-up'; do
+    printf '%s\n\n%s\n|---|---|---|---|\n| fixture | low | verify | %s |\n' \
+      "${format[0]}" "${format[1]}" "$row" > "$plan"
+    out="$("$SDD" why "$mission" PLAN 2>&1)"
+    case "$row" in
+      I1|*follow-up) [[ $out == *'plan approved (auto)'* ]] ;;
+      *) [[ $out == *'01-plano.md:5:'* && $out == *"$row"* ]] ;;
+    esac || { printf '%s: %s\n' "$row" "$out"; exit 1; }
+  done
+  printf '| second risk | low | verify | I99 |\n' >> "$plan"
+  out="$("$SDD" why "$mission" PLAN 2>&1)"
+  [[ $out == *'01-plano.md:6:'* && $out == *I99* ]] || { printf 'second risk: %s\n' "$out"; exit 1; }
+  sed -i '$d' "$plan"
+  sed -i 's/`echo ok` → `ok`/manual check/' "$dir/checkpoint.md"
+  sed -i 's/adiado → 20270101-follow-up/I1/' "$plan"
+  out="$("$SDD" why "$mission" PLAN 2>&1)"
+  [[ $out == *'01-plano.md:5:'* && $out == *'I1'* && $out == *'executable Check'* ]] \
+    || { printf 'malformed Check: %s\n' "$out"; exit 1; }
+
+  printf '%s\n\n%s\n' "${format[0]}" "${format[2]}" > "$plan"
+  out="$("$SDD" why "$mission" PLAN 2>&1)"
+  [[ $out == *'plan approved (auto)'* ]] || { printf 'no risks: %s\n' "$out"; exit 1; }
+
+  printf '%s\n\n%s |\n|---|---|---|\n| fixture | low | verify |\n' \
+    "${format[0]}" "${format[1]% |* |}" > "$plan"
+  sed -i 's/^aprovacao: auto$/aprovacao:/' "$dir/00-missao.md"
+  approval="$(git hash-object "$dir/00-missao.md")"
+  rc=0
+  out="$("$SDD" approve "$mission" 2>&1 <<< y)" || rc=$?
+  [[ $rc -ne 0 && $out == *'01-plano.md:3:'* && $out == *'link column'* \
+     && $(git hash-object "$dir/00-missao.md") == "$approval" ]] \
+    || { printf 'approve rc %s: %s\n' "$rc" "$out"; exit 1; }
+)
+
+if RISK_LINKS_OUT="$(plan_risk_probe)"; then
+  pass "new plans bind each risk to a check or a destination"
+else
+  fail "new plans bind each risk to a check or a destination" \
+       "the gate checks exact IDs and deferrals, and approve refuses a missing link column" "$RISK_LINKS_OUT"
+fi
+
 # --- 1. the preview, and `n` as a real no-op.
 #
 # The refusal runs FIRST and on the SAME fixture the acceptance will run on: that is what makes the

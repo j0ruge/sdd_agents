@@ -54,6 +54,13 @@ measured nothing. If a Check diverges, record its ID, expected output, observed 
 finding when grading. The executor fixes the regression or shows in the `R<n>` commit why an
 updated expectation still proves the original property. Do not change an expectation to hide drift.
 
+For missions declaring `risk_links: v1`, read the risk section of `01-plano.md` in every round.
+For each mitigation linked to an increment, compare the property promised with what the linked
+Check and its assertions actually measure. A valid ID is only structural evidence. If the Check
+does not prove the mitigation, record the risk line, increment ID and missing assertion as a
+finding and reflect it in the grade. Deferred risks point to their destination mission and do not
+claim coverage in this one.
+
 Invoke `/codereview:codereview` over the mission diff. The skill routes the model by severity
 internally — do not try to guess what it will do.
 

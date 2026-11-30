@@ -30,6 +30,32 @@ class PlannerTest(unittest.TestCase):
                         module["materialize"](root, mission, state)
                 self.assertFalse((root / "docs").exists())
 
+    def test_new_draft_requires_an_exact_risk_link_before_materializing(self):
+        module = runpy.run_path(str(ROOT / "bin/sdd-plan-codex"))
+        mission = "20261124-test"
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            (root / ".sdd").mkdir()
+            (root / ".sdd/config.sh").write_text("HANDOFF_DIR=docs/handoffs\n")
+            dest = root / "docs/handoffs" / mission
+            mission_text = f"---\nmissao: {mission}\nbranch: branch\naprovacao:\nrisk_links: v1\n---\n"
+            plan = ("## Riscos e não-feitos\n\n| Risco | Probabilidade | Mitigação | Vínculo |\n"
+                    "|---|---|---|---|\n| fixture | low | verify | {} |\n")
+            state = {"stage": "draft", "answers": [], "draft": {
+                "00-missao.md": mission_text,
+                "01-plano.md": plan.format("I99"),
+                "checkpoint.md": ("| ID | Increment | Check | Status | Commit |\n"
+                                  "|---|---|---|---|---|\n"
+                                  "| I1 | fixture | `echo ok` → `ok` | pending | — |\n"),
+            }}
+            with patch.dict(module["materialize"].__globals__, {"git": lambda *_: "branch"}):
+                with self.assertRaisesRegex(ValueError, "01-plano.md:5:.*I99"):
+                    module["materialize"](root, mission, state)
+                self.assertFalse(dest.exists())
+                state["draft"]["01-plano.md"] = plan.format("I1")
+                module["materialize"](root, mission, state)
+                self.assertEqual((dest / "01-plano.md").read_text(), plan.format("I1"))
+
     def test_grill_renders_legacy_receipts(self):
         module = runpy.run_path(str(ROOT / "bin/sdd-plan-codex"))
         rendered = module["record_grill"]("# Mission\n", [{"question_id": "legacy-id", "answer": "Use A"}])

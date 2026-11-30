@@ -241,6 +241,14 @@ minutes to find.
 
 ## 6. Close the PLAN-AUTO gate
 
+Keep `risk_links: v1` from the mission template. In the plan's risk section, write one exact
+checkpoint ID per mitigation, or defer it with `adiado → YYYYMMDD-slug` naming the destination
+mission. If there are no risks, use the template's no-risks declaration instead of a table. Use
+the exact heading, column labels and bare link values from the plan template. Do not copy the
+command and expected result into the plan. They belong in the linked Check.
+Run the kit's `tests/check-checkpoint.sh --risks <mission-directory>` and record its rc under
+criterion d. A refusal names the line to fix. Fix it before either automatic or human approval.
+
 Fill the `00-missao.md` table **with evidence**, not with optimism:
 
 | # | Criterion |
@@ -248,7 +256,7 @@ Fill the `00-missao.md` table **with evidence**, not with optimism:
 | a | grill with no unaddressed open questions (🚩 empty, or items deferred with an owner) |
 | b | kaizen checklist 100% ✅ and DDD 100% ✅ or a justified `n/a` |
 | c | the plan passes the self-containment test |
-| d | every increment has an executable Check, red at HEAD (`--red` above) |
+| d | every increment has an executable Check, red at HEAD, and risk links validate |
 | e | `versao:` confirmed by the human (or `JIRA_ENABLED=false`) |
 | f | `adr:` is a decision — a path, or the literal `none` (see § 6.1) |
 

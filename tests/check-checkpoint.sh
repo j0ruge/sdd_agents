@@ -132,6 +132,9 @@
 #                                                root; report drift with expected and actual stdout
 #                                                and the shell rc; rc 93 when there is no done row)
 #
+#        tests/check-checkpoint.sh --risks <mission-directory>
+#                                               (validate risk links without running Checks)
+#
 # ── Known limits, stated so nobody re-discovers them as surprises ──────────────────────────────
 # NOT measured: a Check that reads a sensor WITHOUT merging stderr and greps for the assertion
 # text on stdout alone. That one is already correct — FAIL never reaches the stream it reads —
@@ -1666,6 +1669,88 @@ red_cell() {
   RED_EXP="${c#*"$sep"}"; RED_EXP="${RED_EXP%"$bt"}"
   case "$RED_CMD$RED_EXP" in *"$bt"*) return 1 ;; esac
   [ -n "$RED_EXP" ]
+}
+
+# Validate links without running the Check cells. REVIEW decides whether they prove the mitigation.
+risk_links() {
+  local dir="$1" marker links rows line link nf id chk matches cell
+  marker="$(awk '
+    NR == 1 && $0 == "---" { inside=1; next }
+    !inside || $0 == "---" { exit }
+    /^[ \t]*risk_links[ \t]*:/ {
+      sub(/^[^:]*:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print "version:" $0
+    }' "$dir/00-missao.md")" || return 1
+  [ -n "$marker" ] || return 0
+  if [ "$marker" != version:v1 ]; then
+    fail '00-missao.md: risk_links must be declared once as v1'
+    return 1
+  fi
+
+  local -a format=()
+  mapfile -t format < "$ROOT/templates/risk-links.pt-BR.txt" || return 1
+  if [ -z "${format[0]-}" ] || [ -z "${format[1]-}" ] || [ -z "${format[2]-}" ] || [ -n "${format[3]+x}" ]; then
+    fail 'kit risk-link format must define a heading, table header and no-risks declaration'
+    return 1
+  fi
+  links="$(awk -F'|' -v heading="${format[0]}" -v header_line="${format[1]}" -v none="${format[2]}" '
+    BEGIN { split(header_line, labels, /\|/) }
+    function trim(s) { gsub(/^[ \t]+|[ \t\r]+$/, "", s); return s }
+    function reject(why) { print "01-plano.md:" NR ": " why > "/dev/stderr"; bad=1; exit 1 }
+    {
+      sub(/\r$/, "")
+      if ($0 == heading) {
+        if (section) reject("duplicate risk section")
+        section=NR; inside=1; next
+      }
+      if (!inside) next
+      if (/^##? /) { inside=0; next }
+      if (/^[ \t]*$/) {
+        if (header && !risks) reject("risk table has no rows")
+        if (risks) ended=1
+        next
+      }
+      if (!header && !risks && $0 == none) { risks=1; ended=1; next }
+      if (ended) reject("unexpected content after the risk declaration")
+      if (!header) {
+        if (NF != 6) reject("risk table needs its link column (or declare no risks)")
+        for (i=1; i<=6; i++) if (trim($i) != trim(labels[i]))
+          reject("risk table needs its link column (or declare no risks)")
+        header=1; next
+      }
+      if (NF != 6 || trim($1) != "" || trim($6) != "") reject("expected four risk columns with a link")
+      if (!separator) {
+        for (i=2; i<=5; i++) if (trim($i) !~ /^:?-+:?$/) reject("missing risk table separator")
+        separator=1; next
+      }
+      if (trim($2) == "" || trim($4) == "") reject("risk and mitigation must not be empty")
+      printf "%d\t%s\n", NR, trim($5)
+      risks++
+    }
+    END {
+      if (!bad && !risks) {
+        printf "01-plano.md:%d: missing risk rows or explicit no-risks declaration\n", (section ? section : 1) > "/dev/stderr"
+        exit 1
+      }
+    }' "$dir/01-plano.md")" || return 1
+  [ -n "$links" ] || return 0
+  rows="$(rows_of "$dir/checkpoint.md")" || return 1
+  local deferred='^adiado → [0-9]{8}-[a-z0-9]+(-[a-z0-9]+)*$'
+  while IFS=$'\t' read -r line link; do
+    [[ $link =~ $deferred ]] && continue
+    matches=0; cell=''
+    while IFS=$'\t' read -r nf id _ chk; do
+      if [ "$id" = "$link" ]; then
+        matches=$((matches + 1))
+        [ "$nf" != 7 ] || cell="$chk"
+      fi
+    done <<< "$rows"
+    if [ -z "$link" ] || [ "$matches" -ne 1 ] || ! red_cell "$cell" ||
+       [ -z "$(red_norm "$RED_CMD")" ] || [ -z "$(red_norm "$RED_EXP")" ] ||
+       ! bash -n -c "$RED_CMD" 2>/dev/null; then
+      fail "01-plano.md:$line: link '${link:-<empty>}' must name exactly one increment with an executable Check or a concrete deferred mission"
+      return 1
+    fi
+  done <<< "$links"
 }
 
 # red_one <checkpoint> [whole | list | only <id>[,<id>…]] — 0 every pending Check is red at HEAD (or
@@ -3696,6 +3781,8 @@ case "${1:-}" in
   --selftest) selftest; exit $? ;;
   # `${2-}` and not `${2:-}`: an EMPTY argument is a caller passing an unset variable, and it must
   # not default into a path that answers "ok" about a file nobody named.
+  --risks)    if [ "$#" -ne 2 ] || [ -z "$2" ]; then fail '--risks takes one mission directory'; exit 96; fi
+              risk_links "$2"; exit $? ;;
   --check)    check_one "${2-}"; exit $? ;;
   --scan)     scan "${2-}"; exit $? ;;
   --calibrate) calibrate "${2-}"; exit $? ;;

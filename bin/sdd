@@ -1410,12 +1410,22 @@ plan_approves_itself() {
 # ---------------------------------------------------------------------------
 GATE_WHY=""
 
+plan_risk_links() {
+  local why
+  frontmatter_has "$MISSION_DIR/00-missao.md" risk_links || return 0
+  if ! why="$(bash "$SDD_HOME/tests/check-checkpoint.sh" --risks "$MISSION_DIR" 2>&1)"; then
+    GATE_WHY="risk links: ${why:-validator failed without a diagnostic}"
+    return 1
+  fi
+}
+
 gate_PLAN() {
   local m="$MISSION_DIR/00-missao.md" p="$MISSION_DIR/01-plano.md" c="$MISSION_DIR/checkpoint.md"
   local f
   for f in "$m" "$p" "$c"; do
     [ -f "$f" ] || { GATE_WHY="missing $(basename "$f") — the planning phase is interactive: run sdd-planner"; return 1; }
   done
+  plan_risk_links || return 1
   local approval; approval="$(frontmatter "$m" aprovacao)"
   case "$approval" in
     auto)          : ;;
@@ -10351,7 +10361,7 @@ cmd_approve() {
   # The gate's own diagnosis, taken from the gate: this command exists to satisfy gate_PLAN, and a
   # human told "missing 01-plano.md" by `sdd status` must not hear something different from the
   # command that is supposed to fix it. GATE_WHY is read, never re-worded.
-  if ! gate_PLAN && [[ $GATE_WHY == missing\ * ]]; then die "$GATE_WHY"; fi
+  if ! gate_PLAN && [[ $GATE_WHY == missing\ * || $GATE_WHY == risk\ links:* ]]; then die "$GATE_WHY"; fi
 
   local approval; approval="$(frontmatter "$m" aprovacao)"
   # Idempotence, with ONE exception, and the exception is the whole point of the guard below.
@@ -10472,6 +10482,7 @@ cmd_approve() {
   # definition the run and the retry call — the rule "the runner enters the declared branch" had
   # reached those two doors only, and the approve kept committing into wherever the human stood.
   ensure_mission_branch
+  plan_risk_links || die "$GATE_WHY"
   adr_value="$(approval_adr_path "$m" report)"
   approval_check_changes "$mission_rel" "$adr_value"
 

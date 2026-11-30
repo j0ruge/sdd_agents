@@ -254,6 +254,12 @@ def materialize(root, mission, state):
         for filename, content in draft.items():
             (staging / filename).write_text(content.rstrip() + "\n", encoding="utf-8")
         subprocess.run([str(KIT / "tests/check-checkpoint.sh"), "--check", str(staging / "checkpoint.md")], check=True)
+        risks = subprocess.run(
+            [str(KIT / "tests/check-checkpoint.sh"), "--risks", str(staging)],
+            capture_output=True, text=True,
+        )
+        if risks.returncode:
+            raise ValueError(risks.stderr.strip() or "risk link validation failed")
         staging.rename(dest)
     print(dest)
 

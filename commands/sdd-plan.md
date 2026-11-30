@@ -260,7 +260,9 @@ and it never paraphrases either side.
 
 ## When the artifacts exist
 
-1. Run `sdd why <mission> PLAN` and show its line. It validates the gate without spending a session.
+1. Run the kit's `tests/check-checkpoint.sh --risks <mission-directory>` before accepting the plan.
+   A refusal goes back to the planner with its line and link. A legacy mission without `risk_links`
+   is unchanged. Then run `sdd why <mission> PLAN` and show its line. It validates the gate without spending a session.
 2. If it says `plan approved (auto)` or `plan approved (humano-…)`, say so: there is nothing to
    approve, though under `auto` step 4 still has the branch to cut and the mission to commit. Go
    to step 4.

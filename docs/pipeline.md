@@ -189,6 +189,13 @@ human asked for it in the grill — then the grill is the approval, because the 
 chose to skip the reading ([ADR 0018](adr/0018-the-qa-route-and-the-read-plan.md) §3). Any criterion
 left open and the planner leaves `aprovacao` empty, and the runner stops asking for explicit approval.
 
+New mission templates declare `risk_links: v1`. Every mitigation in the plan's risk table must
+link to one exact checkpoint ID carrying an executable Check, or name a concrete deferred
+mission. A plan without risks uses the explicit declaration from the template. The kit's
+`tests/check-checkpoint.sh --risks <mission-directory>` checks structure without running Checks.
+PLAN-AUTO, `sdd approve` and Codex draft materialization enforce the same links. A refusal points
+to the offending line. Missions without the version marker keep the legacy format.
+
 **And that explicit approval is a command, not a hand edit.** `sdd approve <mission>` prints what is
 being approved — the title, the PLAN-AUTO evidence, the increments, the open questions — asks
 `[y/N]`, and only on an explicit yes switches to the branch `00-missao.md` declares, writes
@@ -436,6 +443,9 @@ output, and command rc. No `done` row means no measurement (rc 93). The reviewer
 command, SHA and result and reports drift as a finding. The executor fixes the regression or
 demonstrates in the `R<n>` commit that an updated expectation still proves the original property.
 Status, phase derivation and static checkpoint scans do not execute checkpoint cells.
+For missions declaring `risk_links: v1`, the reviewer also compares every linked mitigation
+with the assertions in its Check. Report inadequate coverage as a finding even if the link
+passed the structural validator.
 
 **`status: blocked` on the newest round stops the line** (`handoff-blocked`, rc 3, since
 `20261121-l3-gates-do-fim-da-linha`), read before the TL;DR cap and the grades, with a reason that
