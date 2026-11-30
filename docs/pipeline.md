@@ -1252,6 +1252,14 @@ entry fixes either. What to do is in
 The kit's own suite runs with `SDD_SKILLS_ROOT` at an empty directory (`tests/isolate-git.sh`), so
 its fixture runs never meet the machine's skills.
 
+The interactive planner checks its own session's skill list. It prefers the split
+`grilling` and `domain-modeling` skills, uses `grill-with-docs` when the full pair is not
+listed, and follows its written contract for any part left uncovered. Preflight reports
+the same alternatives from Claude's existing probe init list, or from Codex's active
+skill directories. Cache copies do not count. Missing planner skills are advisory and
+do not change the requirements for other phases. If Claude's probe does not provide a
+skill list, preflight does not claim to have measured planner skill availability.
+
 No argv assertion says whether the **harness** honours the rule, so `sdd preflight` asks (ADR 0019
 §3). Next to the `Bash` probe it opens a second session, isolated: `--setting-sources ""` (no
 settings at all), cwd in a `mktemp -d`, the harness environment unset as `run_phase` unsets it, and

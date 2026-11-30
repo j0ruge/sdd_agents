@@ -7508,6 +7508,21 @@ ensure_mission_branch() {
   pipeline_log_line "$(date -Iseconds)  BRANCH  ${current:-<detached>} -> $want"
 }
 
+# The planner's optional skills can cover the same work in two forms.
+planner_skills_check() {
+  local available=" $* " missing
+  if [[ "$available" == *" grilling "* && "$available" == *" domain-modeling "* ]]; then
+    ok "planner skills: grilling + domain-modeling"
+  elif [[ "$available" == *" grill-with-docs "* ]]; then
+    ok "planner skills: grill-with-docs"
+  else
+    missing="grilling and domain-modeling"
+    if [[ "$available" == *" grilling "* ]]; then missing=domain-modeling
+    elif [[ "$available" == *" domain-modeling "* ]]; then missing=grilling; fi
+    warn "planner skills: missing $missing. Install the missing skills or grill-with-docs in the active harness and reopen the planner, or follow the planner's written contract."
+  fi
+}
+
 cmd_preflight() {
   load_config
   step "preflight — $PROJECT_NAME ($REPO_ROOT)"
@@ -7764,6 +7779,9 @@ cmd_preflight() {
         init line: the harness did not load it, and the phase will boot without it. Install it (or the plugin
         that carries it) where the harness loads skills from."
         done
+        local planner_skills
+        planner_skills="$(jq -r '[.skills[] | select(. == "grilling" or . == "domain-modeling" or . == "grill-with-docs")] | join(" ")' <<< "$probe_init")"
+        planner_skills_check "$planner_skills"
       fi
     fi
 
@@ -8119,10 +8137,15 @@ $todo_first
   # every one is a warning, never `_fail`, and no session.
   if [ "$PHASE_ENGINE" = codex ]; then
     local skill skill_path
+    local -a planner_installed=()
     for skill in "${wanted[@]}"; do
       if skill_path="$(codex_skill_file "$skill")"; then ok "Codex skill ${skill#*:}: $skill_path"
       else _fail "Codex skill ${skill#*:} is missing — install it in an .agents/skills directory"; fi
     done
+    for skill in grilling domain-modeling grill-with-docs; do
+      if codex_skill_file "$skill" >/dev/null; then planner_installed+=("$skill"); fi
+    done
+    planner_skills_check ${planner_installed[@]+"${planner_installed[@]}"}
   else
     phase_skills_check preflight
   fi

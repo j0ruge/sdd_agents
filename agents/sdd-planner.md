@@ -39,9 +39,15 @@ tests grep them.
 
 ## 1. Brainstorm and grill (with the human)
 
-Invoke `Skill(grilling)` for the grill and `Skill(domain-modeling)` for the vocabulary and the
-ADRs (`grill-with-docs` is the package that brings both, and the model cannot invoke it). One
-question at a time; do not move on with a half answer.
+Check the skills listed for this session before invoking any of them. When both split skills
+are listed, use `Skill(grilling)` for the grill and `Skill(domain-modeling)` for the vocabulary
+and ADRs. Otherwise, use `Skill(grill-with-docs)` for both if it is listed. If there is no
+combined skill, use each available split skill for its part and follow the written contract for the missing part.
+When the harness lists a skill by file instead of exposing the Skill tool, read that file and
+follow it. Do not infer availability from a marketplace clone or the plugin cache.
+
+The written contract is to run the grill below, use the target's vocabulary (§2), and record
+the ADR decision (§6). Ask one question at a time and do not move on with a half answer.
 What you are hunting for:
 
 - the **real** problem (not the literal request);

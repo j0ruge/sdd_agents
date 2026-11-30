@@ -452,6 +452,51 @@ assert_eq "preflight says nothing about hooks or the skills list without an init
   "noinit:hooks=0,saw-none=0,skill=0 nokey:skill=0" \
   "noinit:hooks=$(grep -cF -- "$HK_ANY" <<< "$out_hk_noinit"),saw-none=$(grep -cF 'the probe session ran no hook' <<< "$out_hk_noinit"),skill=$(grep -cF 'is not in the skills list' <<< "$out_hk_noinit") nokey:skill=$(grep -cF 'is not in the skills list' <<< "$out_sk_nokey")"
 
+# The combined name is in the captured init fixture above. Alter only its planner entries.
+# Cache copies that the init stream does not advertise must not count as available.
+planner_root="$FIX/planner-skills"
+for planner_skill in grilling domain-modeling grill-with-docs; do
+  planner_cache="$planner_root/plugins/cache/market/grill/1/skills/$planner_skill"
+  mkdir -p "$planner_cache" || exit 1
+  printf '# Fixture\n' > "$planner_cache/SKILL.md"
+done
+planner_world() {
+  local list="$1"
+  jq -c --argjson list "$list" '.skills = ["codereview:codereview"] + $list' \
+    "$FIX/.stub/init-with-bash.jsonl" > "$FIX/.stub/init-planner.jsonl" || return 1
+  SDD_SKILLS_ROOT="$planner_root" hk_world "$FIX/.stub/init-planner.jsonl" "$FIX/.stub/hooks-green.jsonl"
+}
+planner_lines() {
+  sed -n 's/^  \(ok\|warn\)  *\(planner skills:.*\)$/\1 \2/p' <<< "$1"
+}
+planner_split="$(planner_world '["grilling","domain-modeling"]')"
+planner_combined="$(planner_world '["grill-with-docs"]')"
+planner_both="$(planner_world '["grilling","domain-modeling","grill-with-docs"]')"
+planner_partial="$(planner_world '["grilling"]')"
+planner_domain="$(planner_world '["domain-modeling"]')"
+planner_absent="$(planner_world '[]')"
+planner_contract="$FIX/.claude/agents/sdd-planner.md"
+planner_mark='planner skill discovery covers split combined and absent forms'
+if [ "$(planner_lines "$planner_split")" = 'ok planner skills: grilling + domain-modeling' ] &&
+   [ "$(planner_lines "$planner_both")" = "$(planner_lines "$planner_split")" ] &&
+   [ "$(planner_lines "$planner_combined")" = 'ok planner skills: grill-with-docs' ] &&
+   [[ "$(planner_lines "$planner_partial")" == 'warn planner skills: missing domain-modeling.'*'Install'* ]] &&
+   [[ "$(planner_lines "$planner_domain")" == 'warn planner skills: missing grilling.'*'Install'* ]] &&
+   [[ "$(planner_lines "$planner_absent")" == 'warn planner skills: missing grilling and domain-modeling.'*'Install'* ]] &&
+   [ -z "$(planner_lines "$out_sk_nokey")" ] &&
+   [ "$(fails_of "$planner_absent")" = "$fo_green" ] &&
+   cmp -s "$ROOT/agents/sdd-planner.md" "$planner_contract" &&
+   grep -Fq 'Check the skills listed for this session' "$planner_contract" &&
+   grep -Fq 'use `Skill(grill-with-docs)`' "$planner_contract" &&
+   grep -Fq 'use `Skill(grilling)` for the grill and `Skill(domain-modeling)`' "$planner_contract" &&
+   grep -Fq 'use each available split skill for its part' "$planner_contract" &&
+   grep -Fq 'follow the written contract for the missing part' "$planner_contract"; then
+  pass "$planner_mark"
+else
+  fail "$planner_mark" 'split preferred, combined accepted, actionable partial/absent warnings, matching installed hat' \
+    "split=$(planner_lines "$planner_split"); combined=$(planner_lines "$planner_combined"); both=$(planner_lines "$planner_both"); partial=$(planner_lines "$planner_partial"); domain=$(planner_lines "$planner_domain"); absent=$(planner_lines "$planner_absent")"
+fi
+
 # Stub B: no Bash when asked AS THE HAT, Bash otherwise — the harness of 2026-09-06.
 cat > "$FIX/.stub/claude" <<STUB
 #!/bin/sh

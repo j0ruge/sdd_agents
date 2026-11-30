@@ -122,6 +122,12 @@ do preflight reprova (`_fail`) a skill que uma fase vai invocar e que o `.skills
 não lista: é a resposta do harness, e a busca em diretórios é convenção. A suíte do kit roda com o
 `SDD_SKILLS_ROOT` vazio (`tests/isolate-git.sh`).
 
+O planner se orienta pela lista da própria sessão: prefere o par `grilling` e `domain-modeling`,
+usa `grill-with-docs` quando falta parte do par e recorre ao contrato escrito para o que faltar.
+O preflight informa essas alternativas pelo `.skills` do probe Claude ou pelas raízes ativas do
+Codex. Uma cópia apenas no cache não prova disponibilidade. O aviso é informativo e não reduz
+as exigências das skills que as fases invocam.
+
 **Dívida declarada.** Fechada em `20260903-a-fronteira-do-chapeu`: cada `agents/*.md` declara
 `disallowedTools:`, `writes:` e `mcp:`, o runner passa `--disallowedTools` e `--strict-mcp-config`
 por fase, e a linha `init` do stream prova no ledger (`mcp_seen`, `tools_leaked`). Medido antes:
