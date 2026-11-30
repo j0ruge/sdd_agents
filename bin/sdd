@@ -139,6 +139,8 @@ config_read_key() {
 
 # Defaults + validation. An empty required key fails HERE, before spending a session.
 load_config() {
+  local expected_engine="${SDD_EXPECTED_PHASE_ENGINE:-}"
+  unset SDD_EXPECTED_PHASE_ENGINE
   resolve_repo_root
   [ -f "$CONFIG_FILE" ] \
     || die "$CONFIG_FILE does not exist. Run 'sdd install' at the root of the target repo."
@@ -155,6 +157,9 @@ load_config() {
     claude|codex) ;;
     *) die "PHASE_ENGINE must be claude or codex, got: '$PHASE_ENGINE'" ;;
   esac
+  if [ -n "$expected_engine" ] && [ "$PHASE_ENGINE" != "$expected_engine" ]; then
+    die "$CONFIG_FILE selects PHASE_ENGINE=$PHASE_ENGINE but the launch requires $expected_engine"
+  fi
   if [ "$PHASE_ENGINE" = codex ] && [[ ! "$CODEX_PHASE_MODEL" =~ ^[abcdefghijklmnopqrstuvwxyz0123456789][abcdefghijklmnopqrstuvwxyz0123456789._-]*$ ]]; then
     die "CODEX_PHASE_MODEL must be a literal Codex model id"
   fi
@@ -10802,7 +10807,7 @@ delegated_claude_reload_cap() {
   delegated_claude_cap_check "$1"
   if [ -n "$delegated_grant" ]; then
     local verdict
-    verdict="$(SDD_EXPECTED_RUN_GRANT="$delegated_grant" \
+    verdict="$(SDD_EXPECTED_RUN_GRANT="$delegated_grant" SDD_EXPECTED_PHASE_ENGINE="$PHASE_ENGINE" \
       "$SDD_HOME/bin/sdd-worker" run-grant "$delegated_campaign" --mission "$MISSION_DIR" 2>&1)" ||
       die "the worker did not authorize this delegated Claude session — $verdict"
     [ "$verdict" = "$1 $delegated_grant" ] || die "delegated Claude cap does not match its run grant"

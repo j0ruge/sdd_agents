@@ -310,8 +310,9 @@ the launch receives the cap so the preflight suite does not inherit a delegated 
 A failed preflight stops before `sdd run`. For the kit under Codex, an exit code of zero must
 come with `TEST_CMD ran green`. After preflight, require the same run, lot and mission in `next`.
 Then `run-grant` checks `allows run` and budget against the same signed terms and returns the cap
-and signature digest. The runner revalidates that digest before opening each delegated session.
-Assisted consent still applies only to the same ask line and budget cap, with the same worktree,
+and signature digest. The grant compares the selected engine with the harness in the validated
+campaign copy. Preflight and the runner require that engine when loading the mission config.
+The runner revalidates the grant before opening each delegated session. Assisted consent still applies only to the same ask line and budget cap, with the same worktree,
 engine and command. On refusal, record the diagnostic from stderr in the journal and report the
 stop to the owner.
 
@@ -321,7 +322,7 @@ preflight_config_hash="$(git hash-object --no-filters -- .sdd/config.sh)" || exi
 preflight_rc=0
 preflight_output="$(env -u CLAUDECODE -u BUDGET_MISSION_USD -u SDD_DELEGATED_MISSION_CAP_USD \
   -u SDD_DELEGATED_RUN_GRANT -u SDD_DELEGATED_CAMPAIGN_DIR \
-  PHASE_ENGINE="$engine" sdd preflight 2>&1)" || preflight_rc=$?
+  PHASE_ENGINE="$engine" SDD_EXPECTED_PHASE_ENGINE="$engine" sdd preflight 2>&1)" || preflight_rc=$?
 printf '%s\n' "$preflight_output" >&2
 [ "$preflight_rc" = 0 ] || exit "$preflight_rc"
 if [ "$engine" = codex ] && [ "${kit_mission:-true}" != false ] &&
@@ -332,7 +333,7 @@ fi
 next_verdict="$(sdd-worker next "$campaign_dir" 2>&1)" || { rc=$?; printf '%s\n' "$next_verdict" >&2; exit "$rc"; }
 [[ "${next_verdict%%$'\n'*}" == "run $lot $mission — "* ]] || { printf 'Run selection changed: %s\n' "$next_verdict" >&2; exit 1; }
 grant_rc=0
-grant="$(sdd-worker run-grant "$campaign_dir" --mission "$mission_dir" 2>&1)" || grant_rc=$?
+grant="$(SDD_EXPECTED_PHASE_ENGINE="$engine" sdd-worker run-grant "$campaign_dir" --mission "$mission_dir" 2>&1)" || grant_rc=$?
 grant_digest=
 if [ "$grant_rc" = 0 ]; then
   grant_pattern='^([0-9]+([.][0-9]+)?) ([0-9a-f]{12})$'
@@ -359,7 +360,8 @@ if ! launch_config_hash="$(git hash-object --no-filters -- .sdd/config.sh)" ||
   exit 1
 fi
 
-PHASE_ENGINE="$engine" BUDGET_MISSION_USD="$cap" SDD_DELEGATED_MISSION_CAP_USD="$cap" \
+PHASE_ENGINE="$engine" SDD_EXPECTED_PHASE_ENGINE="$engine" \
+  BUDGET_MISSION_USD="$cap" SDD_DELEGATED_MISSION_CAP_USD="$cap" \
   SDD_DELEGATED_RUN_GRANT="$grant_digest" SDD_DELEGATED_CAMPAIGN_DIR="$campaign_dir" \
   setsid -w nohup env -u CLAUDECODE \
   bash -c 'rc=0; sdd run "$1" || rc=$?; printf "sdd run rc=%s\n" "$rc"' _ "$mission" > "$log" 2>&1 < /dev/null &

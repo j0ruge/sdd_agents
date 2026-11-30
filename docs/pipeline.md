@@ -2064,7 +2064,8 @@ the pipeline in an active skill directory. Codex CLI 0.172.0 keeps the existing 
 `.agents/skills` tree read-only under its native workspace policy. The standalone Jira close session is Claude-only.
 
 After worktree preflight and queue selection, the worker obtains the delegated run cap and
-signature digest from `run-grant`. Admission and budget use the same signed copy. The runner
+signature digest from `run-grant`. Admission and budget use the same signed copy. The selected
+engine must match the campaign harness in that copy and the engine loaded by preflight and the runner. The runner
 rechecks the live signed terms and expiry before each paid session, alongside the existing
 Claude cap reload and Codex config, model and cost checks. A changed grant stops the launch until the worker
 revalidates it in a new invocation. An assisted launch still requires approval of the same ask

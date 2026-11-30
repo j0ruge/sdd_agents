@@ -26,7 +26,7 @@ def launch_cases(box, env):
     marker = box / "trace"
     config = box / ".sdd/config.sh"
     config.parent.mkdir()
-    config.write_text("PROJECT_NAME=fixture\n")
+    config.write_text("PROJECT_NAME=fixture\nPHASE_ENGINE=claude\n")
     # Answers become available only after the simulated preflight.
     script = r'''
 trap 'wait' EXIT
@@ -47,7 +47,9 @@ sdd-worker() {
   case "$*" in
     "budget $campaign_dir") printf '%s\n' "$FIXTURE_BUDGET"; return "$FIXTURE_BUDGET_RC" ;;
     "next $campaign_dir") printf '%s\n' "$FIXTURE_NEXT"; return "$FIXTURE_NEXT_RC" ;;
-    "run-grant $campaign_dir --mission $mission_dir") printf '%s\n' "$FIXTURE_GRANT"; return "$FIXTURE_GRANT_RC" ;;
+    "run-grant $campaign_dir --mission $mission_dir")
+      [ "${SDD_EXPECTED_PHASE_ENGINE:-}" = claude ] || return 94
+      printf '%s\n' "$FIXTURE_GRANT"; return "$FIXTURE_GRANT_RC" ;;
     "allows $campaign_dir run --mission $mission_dir") printf '%s\n' "$FIXTURE_ASK_AFTER"; return "$FIXTURE_ASK_AFTER_RC" ;;
     *) return 92 ;;
   esac
@@ -58,8 +60,10 @@ sdd-worker() {
 case "$*" in
   preflight)
     [ -z "${SDD_DELEGATED_RUN_GRANT:-}${SDD_DELEGATED_CAMPAIGN_DIR:-}" ] || exit 93
-    printf '%s\n' preflight > "$FIXTURE_TRACE" ;;
+    printf '%s\n' preflight > "$FIXTURE_TRACE"
+    [ "${SDD_EXPECTED_PHASE_ENGINE:-}" = claude ] || { printf '%s\n' 'missing preflight engine witness' >&2; exit 94; } ;;
   'run 20260101-fixture')
+    [ "${SDD_EXPECTED_PHASE_ENGINE:-}" = claude ] || exit 94
     printf 'run|%s|%s|%s|%s\n' "$BUDGET_MISSION_USD" "$SDD_DELEGATED_MISSION_CAP_USD" \
       "$SDD_DELEGATED_RUN_GRANT" "$SDD_DELEGATED_CAMPAIGN_DIR" >> "$FIXTURE_TRACE" ;;
   *) exit 92 ;;
@@ -133,6 +137,13 @@ esac
                 or len(result.stdout.splitlines()) != bool(cap)
                 or (box / "run.log").exists() != bool(cap)):
             failures.append(f"{name}: rc={result.returncode}, calls={calls}, stderr={result.stderr!r}")
+
+    subprocess.run(["git", "init", "-q"], cwd=box, env=env, check=True, timeout=10)
+    result = subprocess.run([str(ROOT / "bin/sdd"), "preflight"], cwd=box,
+                            env=dict(env, PHASE_ENGINE="codex", SDD_EXPECTED_PHASE_ENGINE="codex"),
+                            capture_output=True, text=True, timeout=10)
+    if result.returncode != 1 or "selects PHASE_ENGINE=claude but the launch requires codex" not in result.stderr:
+        failures.append(f"preflight engine: rc={result.returncode}, stderr={result.stderr!r}")
     return failures
 
 
@@ -330,6 +341,9 @@ def grant_cases(box, env):
     check_grant(0, f"50 {lower_digest}")
     delegation.write_text(old)
     cfg.write_text(initial)
+    check_grant(0, f"60 {digest}", SDD_EXPECTED_PHASE_ENGINE="claude")
+    check_grant(1, "signed campaign harness claude does not match the selected engine codex",
+                SDD_EXPECTED_PHASE_ENGINE="codex")
     check_grant(2, "cap and digest from the signed run grant", "extra")
     result = worker("allows", str(campaign), "run", "--mission", str(mission))
     if (result.returncode, result.stdout.strip(), result.stderr) != (0, "allowed run at pr", ""):

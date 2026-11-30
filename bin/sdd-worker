@@ -673,7 +673,14 @@ cmd_allows() {
   fi
   if [ "$(ladder_rank "$LEVEL")" -ge "$(ladder_rank "$need")" ] 2>/dev/null; then
     if [ "$mode" = grant ]; then
-      local signed
+      local signed harness expected_engine="${SDD_EXPECTED_PHASE_ENGINE:-}"
+      if [ -n "$expected_engine" ]; then
+        harness="$(fm_value "${LEVEL_SIGNED_TERMS%/*}/campaign.md" harness)"
+        if [ "${harness:-claude}" != "$expected_engine" ]; then
+          printf 'signed campaign harness %s does not match the selected engine %s\n' "${harness:-claude}" "$expected_engine" >&2
+          return 1
+        fi
+      fi
       signed_budget_guard "$1" quiet || return $?
       signed="$(fm_value "$LEVEL_SIGNED_TERMS" signed)"
       printf '%s %s\n' "$(fm_value "$LEVEL_SIGNED_TERMS" budget_mission_usd)" "${signed##* }"
