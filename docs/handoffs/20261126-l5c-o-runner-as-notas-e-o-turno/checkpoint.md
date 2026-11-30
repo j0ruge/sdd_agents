@@ -1,6 +1,6 @@
 ---
 missao: 20261126-l5c-o-runner-as-notas-e-o-turno
-atualizado: 2026-11-30 14:14
+atualizado: 2026-11-30 14:58
 ---
 
 # Checkpoint — O runner, as notas, o plano e o turno
@@ -16,7 +16,7 @@ atualizado: 2026-11-30 14:14
 | I5 | Recusar aprovação com alterações externas | `o=$(bash tests/check-gates.sh 2>&1); r=$?; a=$(grep -c '^  ok    approval refuses external changes before writing$' <<< "$o"); echo "$r $a"` → `0 1` | done | 59d02c78 |
 | I6 | Vincular cada mitigação ao checkpoint | `o=$(bash tests/check-gates.sh 2>&1); r=$?; a=$(grep -c '^  ok    new plans bind each risk to a check or a destination$' <<< "$o"); echo "$r $a"` → `0 1` | done | 6ca59ad5 |
 | I7 | Entregar as duas regras no turno comum | `o=$(bash tests/check-dry-run.sh 2>&1); r=$?; a=$(grep -c '^  ok    phase prompts carry bash timeout rules$' <<< "$o"); b=$(grep -c '^  ok    phase prompts require literal removal targets$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | 1b6f504b |
-| I8 | Escolher a forma disponível do grill | `o=$(bash tests/check-preflight.sh 2>&1); r=$?; a=$(grep -c '^  ok    planner skill discovery covers split combined and absent forms$' <<< "$o"); echo "$r $a"` → `0 1` | pending | — |
+| I8 | Escolher a forma disponível do grill | `o=$(bash tests/check-preflight.sh 2>&1); r=$?; a=$(grep -c '^  ok    planner skill discovery covers split combined and absent forms$' <<< "$o"); echo "$r $a"` → `0 1` | done | 5b0c3385 |
 
 > Atualizar a linha depois do commit. As notas de execução do layout separado ficam em `checkpoint-notas.md`, em ordem de acréscimo.
 
