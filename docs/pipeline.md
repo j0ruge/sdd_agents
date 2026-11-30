@@ -606,9 +606,19 @@ it left; a diff git cannot list refuses too; absent, it passes. The owner is `sd
 `50-pr.md` alone in the mission folder and pushes it, and on a lap runs step 2 again and rewrites the
 sha. A **merged** PR is not compared.
 
+**Every publisher push has its own projected TODO proof** (ADR 0028). From the target repository,
+the publisher fetches the configured base from `origin`, pins the base and mission-head commits,
+and runs the trusted kit's `check-todo.sh --projected-merge` with those SHAs and the configured
+`TODO_FILE`. The push uses the measured head SHA as its source. This applies to the initial push,
+updates to an existing PR, and the push of the `50-pr.md` commit itself. A failed fetch or
+unavailable or invalid projection stops that push and leaves a local blocked handoff with the
+diagnostic. The handoff records the proof before the record commit without changing what
+`verified_head:` means. The last pre-push result identifies the actual pair sent, including the
+record commit. If the base advances afterward, the person merging repeats the projection on the new pair.
+
 **`status: blocked` in `50-pr.md` stops the line** (`handoff-blocked`, rc 3, since
-`20261121-l3-gates-do-fim-da-linha`), read **before** the `pr_url:` — a blocked `50-pr.md` has no PR,
-and refusing it for the missing url bought a second publisher session. The reason names the way out
+`20261121-l3-gates-do-fim-da-linha`), read **before** the `pr_url:`. A blocked handoff need not name a PR.
+Refusing it for a missing url bought a second publisher session. The reason names the way out
 of a conflict with the base: `git merge origin/<DEFAULT_BRANCH>` on the mission branch, never a
 rebase, because the checkpoint and the handoffs cite hashes `gate_EXEC` looks up in the history of
 `HEAD`; then the human removes the `status:` line and runs `sdd run`. Present, the enum is read

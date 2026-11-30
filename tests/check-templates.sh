@@ -463,6 +463,104 @@ else
   selftest
 fi
 
+publisher_push_probe() (
+  local hat="$ROOT/agents/sdd-publisher.md" box base head result wants route
+  box="$(mktemp -d "${TMPDIR:-/tmp}/sdd-publisher-XXXXXX")" || return 1
+  trap 'rm -rf -- "$box"' EXIT
+  awk '/^```bash publisher-checked-push$/ { read_block=1; next }
+       read_block && /^```$/ { exit }
+       read_block' "$hat" > "$box/sequence"
+  if [ ! -s "$box/sequence" ]; then
+    echo 'publisher has no executable pre-push sequence' >&2
+    return 1
+  fi
+  for route in '### 3.' '### 4.' '### 5.'; do
+    awk -v route="$route" 'index($0, route " ") == 1 { active=1; next }
+         /^### / { active=0 }
+         active && /`publisher_checked_push`/ { found=1 }
+         END { exit !found }' "$hat" || { echo "missing checked push in $route" >&2; return 1; }
+  done
+  [ "$(grep -Fc 'git push' "$hat")" -eq 1 ] || return 1
+
+  local SDD_HOME="$ROOT" DEFAULT_BRANCH=main TODO_FILE='notes/team TODO.md'
+  export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+  git init -q --template= -b "$DEFAULT_BRANCH" "$box/base" &&
+    git -C "$box/base" config user.name Fixture &&
+    git -C "$box/base" config user.email fixture@example.invalid &&
+    mkdir -- "$box/base/notes" &&
+    cp -- "$ROOT/templates/todo.md" "$box/base/$TODO_FILE" &&
+    printf 'anchor_symbol\n' > "$box/base/anchor.txt" &&
+    git -C "$box/base" add . &&
+    git -C "$box/base" commit -qm root &&
+    git clone -q --template= -b "$DEFAULT_BRANCH" "$box/base" "$box/mission" &&
+    git -C "$box/mission" remote set-url --push origin "$box/no-push" &&
+    cd -- "$box/mission" &&
+    git config user.name Fixture &&
+    git config user.email fixture@example.invalid &&
+    git switch -qc mission &&
+    sed -i '/^<!-- sdd:open -->$/a\- [ ] **Publish a checked finding** — `anchor.txt:1` (`anchor_symbol`) — keeps evidence.' "$TODO_FILE" &&
+    git add -- "$TODO_FILE" &&
+    git commit -qm implementation || return 1
+
+  git() {
+    case "$1" in
+      fetch) printf 'fetch\n' >> "$box/trace" ;;
+      push) printf 'push %s %s\n' "$2" "$3" >> "$box/trace"; return ;;
+    esac
+    command git "$@"
+  }
+  bash() {
+    printf 'measure %s %s %s %s %s\n' "$@" >> "$box/trace"
+    command bash "$@"
+  }
+  # shellcheck disable=SC1091
+  . "$box/sequence" || return 1
+  for route in initial record retry; do
+    base="$(git -C "$box/base" rev-parse HEAD)" && head="$(git rev-parse HEAD)" || return 1
+    : > "$box/trace"
+    if [ "$route" = retry ]; then
+      result="$(publisher_checked_push --proof-only 2>&1)" || { printf '%s\n' "$result" >&2; return 1; }
+      wants="$(printf 'fetch\nmeasure %s --projected-merge %s %s %s\n' "$SDD_HOME/tests/check-todo.sh" "$base" "$head" "$TODO_FILE")"
+      [[ "$result" == *"projected merge base=$base head=$head"* && "$(cat "$box/trace")" == "$wants" ]] ||
+        { printf 'proof-only retry did not stop before push: %s\n%s\n' "$result" "$(cat "$box/trace")" >&2; return 1; }
+      : > "$box/trace"
+    fi
+    result="$(publisher_checked_push 2>&1)" || { printf '%s\n' "$result" >&2; return 1; }
+    wants="$(printf 'fetch\nmeasure %s --projected-merge %s %s %s\npush origin %s:refs/heads/mission\n' \
+      "$SDD_HOME/tests/check-todo.sh" "$base" "$head" "$TODO_FILE" "$head")"
+    [[ "$result" == *"projected merge base=$base head=$head"* && "$result" == *"1 measured, 0 off target"* &&
+       "$(cat "$box/trace")" == "$wants" ]] ||
+      { printf 'wrong order or pair in %s: %s\n%s\n' "$route" "$result" "$(cat "$box/trace")" >&2; return 1; }
+    git -C "$box/base" commit --allow-empty -qm "base after $route" &&
+      git commit --allow-empty -qm "head after $route" || return 1
+  done
+
+  git -C "$box/base" rm -q -- anchor.txt &&
+    git -C "$box/base" commit -qm 'remove anchor target' &&
+    base="$(git -C "$box/base" rev-parse HEAD)" && head="$(git rev-parse HEAD)" || return 1
+  : > "$box/trace"
+  if result="$(publisher_checked_push 2>&1)"; then return 1; fi
+  wants="$(printf 'fetch\nmeasure %s --projected-merge %s %s %s\n' "$SDD_HOME/tests/check-todo.sh" "$base" "$head" "$TODO_FILE")"
+  [[ "$result" == *'status: blocked'* && "$result" == *"base=$base head=$head"* &&
+     "$result" == *'anchor `anchor.txt` names no file'* && "$(cat "$box/trace")" == "$wants" ]] ||
+    { printf 'failed projection did not block push: %s\n%s\n' "$result" "$(cat "$box/trace")" >&2; return 1; }
+
+  git remote set-url origin "$box/missing" || return 1
+  : > "$box/trace"
+  if result="$(publisher_checked_push 2>&1)"; then return 1; fi
+  [[ "$result" == *'status: blocked'* && "$result" == *'fetch'* && "$(cat "$box/trace")" == fetch ]] ||
+    { printf 'failed fetch reused a stale base: %s\n%s\n' "$result" "$(cat "$box/trace")" >&2; return 1; }
+)
+
+if [ "$SELFTEST_SKIPPED" -eq 0 ]; then
+  if publisher_push_probe; then
+    pass 'publisher verifies the projected todo before each push'
+  else
+    printf '  FAIL publisher verifies the projected todo before each push\n' >&2
+    fails=$((fails + 1))
+  fi
+fi
+
 echo "== templates/missao.md =="
 for k in missao titulo data versao branch aprovacao ddd adr qa kaizen_log; do
   check missao.md "^${k}:" "frontmatter key '${k}'"

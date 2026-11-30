@@ -45,6 +45,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Sensores que faltam
 
+- [ ] **O autocontrole dos templates altera a origem quando o diretório é um link simbólico** —
+  `tests/check-templates.sh:282` (`T_KEEP`) — a cópia preserva o link e o probe acrescenta prosa no original.
+  Direção: copiar um diretório real para o fixture e medir que a fonte permanece intacta.
+  Fonte: `docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/checkpoint-notas.md`
+  — descoberto por `sdd-executor` na missão `20261126-l5c-o-runner-as-notas-e-o-turno` (2026-11-30)
+
 - [ ] **O teste do retry de REVIEW perde a segunda sessão** —
   `tests/check-autonomy.sh:5862` (`hat-count`) — no TEST_CMD de base, o caso registrou uma sessão em vez de duas.
   Direção: exibir o motivo do primeiro bloqueio e validar que o fixture chega ao retry antes de medir o chapéu.
@@ -133,12 +139,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-22)
 
 - [ ] **O PR sem conflito ainda quebra o `TODO.md` do alvo quando a missão paralela entra antes** —
-  `agents/sdd-publisher.md:48` (`status: blocked`) — o publisher só para no conflito textual, o GitHub dá
+  `agents/sdd-publisher.md:53` (`status: blocked`) — o publisher só para no conflito textual, o GitHub dá
   `MERGEABLE CLEAN` e o `TEST_CMD` mede o HEAD, não a mescla. O `j0ruge/magic_tutor#254` moveu o `descrever` da
   `monitor/bancada.py` meia hora antes de o `j0ruge/magic_tutor#259` abrir, com o item 150 ancorado no lugar velho
   (o espelho das issues trava; `b8cf0cc`); no `j0ruge/magic_tutor#176` (2026-11-04), dois itens 85. Direção: antes do
   push, o publisher mede a árvore de `git merge-tree --write-tree origin/<base> HEAD` (`--anchors` e número repetido) e
-  para com `status: blocked`; a base que anda depois do push fica descoberta até quem faz o merge refazer essa medida.
+  para com `status: blocked`. Quem faz o merge repete a prova se a base avançar. Medidor: `8016c436`.
   — descoberto pela sessão que acompanhou o `sdd run` no `magic_tutor` (2026-11-18)
 
 - [ ] **Os leitores da tabela de notas seguem lendo depois da linha em branco, no worker e no runner** —
