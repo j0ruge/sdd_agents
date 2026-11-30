@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-28
+
+- Run preflight in the mission worktree before launching the runner. In an authorized Codex
+  campaign with a recoverable written owner request, start one successor plan in a separate
+  worktree before waiting for the runner. Resume the same relay and revalidate after merge
+  before approving the draft.
+- Require the suite result on the tested PR head and verified review dispositions before
+  merge. Preserve campaign spend attributed to missions whose worktrees were removed.
+
 ## 2026-11-26
 
 - Locate new Codex campaigns and owner signatures in the primary checkout,

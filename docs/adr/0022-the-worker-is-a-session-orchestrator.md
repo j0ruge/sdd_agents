@@ -125,14 +125,14 @@ a `bin/sdd` the mission does not edit. Only `sdd kaizen` refuses that checkout
    by the owner's standing rule that a mission's pull request merges without the stamp.
 
 8. **Two ceilings and a pager.** The ceiling per mission reaches the runner as
-   `BUDGET_MISSION_USD`; the ceiling of the campaign is the sum of the ledger over the campaign's
-   missions. Either one spent stops the worker. The campaign's is a hard limit (decision 2 of the
-   owner on the review r6 of the mission that built the worker): `sdd-worker budget` stops when
-   what is left of it is below the signed mission cap, so a campaign may end with up to one mission
-   cap unused, and passes its ceiling only by three spends: what the runner spends past its own cap
-   in a phase, the spend of a mission `budget` does not find (one that never reached the base and
-   whose worktree was removed), and the spend of the orchestrating session and of its subagents,
-   which is outside both ceilings (Declared limits, below).
+   `BUDGET_MISSION_USD`. The campaign ceiling applies to known spend attributed in the ledger
+   (decision 2 of the owner on review r6). `sdd-worker budget` stops when the known headroom
+   is below the signed mission cap, so a campaign may end with up to one mission cap unused.
+   A phase can spend past its own cap. Legacy spend without attribution and the spend of the
+   orchestrating session and its subagents are outside the counted total (Declared limits, below).
+   Delegated Codex sessions without measured USD require a signed `allow_unknown_cost: true`
+   exception. Unknown charges and reference estimates do not consume the known subtotal, so
+   the ceiling cannot bound their actual dollar cost.
 
 ## Alternatives discarded
 
@@ -170,9 +170,9 @@ a `bin/sdd` the mission does not edit. Only `sdd kaizen` refuses that checkout
 - **Declared limits.** The signature proves an answer on stdin, not a person: an agent with a
   shell passes, the same limit `sdd approve` has. The ceilings read the ledger of this machine, and the spend of
   the orchestrating session and of its subagents is outside both. A mission of the campaign that
-  never reached the base and whose worktree was removed is found nowhere, and its spend leaves the
-  campaign's sum until the ledger carries the campaign (the direction is in `TODO.md`). A campaign's missions are matched
-  by id, not by repository. `sdd approve` under `full` still writes `humano-YYYY-MM-DD`. Visual
+  has left the worktrees and base still contributes spend when the ledger identifies its
+  repository and campaign. Legacy rows without a campaign need a discoverable mission.
+  `sdd approve` under `full` still writes `humano-YYYY-MM-DD`. Visual
   acceptance is never the worker's. Deleting a branch or a worktree and pushing to the default
   branch are in no level. The pager and the mission cap are read in the `.sdd/config.sh` of the
   campaign's checkout and of each worktree that holds a mission of the campaign, and of no other

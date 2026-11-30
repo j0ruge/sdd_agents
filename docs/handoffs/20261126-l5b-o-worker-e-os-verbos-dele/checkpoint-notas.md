@@ -1,0 +1,1774 @@
+# Notas de execução — O worker e os verbos dele
+
+> **Append-only.** Uma linha por evento; nunca reescreva o arquivo, nunca o releia inteiro.
+>
+> Este arquivo nasceu em `20260904-a-dieta-de-contexto`, separado do `checkpoint.md` por medição:
+> as notas eram **69% daquele arquivo** (67 166 B de 97 865 B em `20260901-o-revisor-so-acha`), e
+> aquele arquivo era **44,7% de tudo que a missão releu** — 160 leituras, 1 114 571 B. Enquanto
+> tabela e notas dividiam o arquivo havia um piso mecânico: em sessão headless o `Edit` exige um
+> `Read` prévio, então toda sessão que atualizasse a tabela pagava o arquivo inteiro. Separadas,
+> escrever nota é `>>` e custa **zero leitura**.
+>
+> O prompt de boot **inlina as últimas 10 notas** (`BOOT_NOTES_TAIL` no `bin/sdd`) e manda
+> explicitamente **não abrir este arquivo**. Se você precisa de uma nota mais antiga, ela é
+> história — e história se lê no `git log`, não no boot de toda sessão.
+
+## Notas de execução
+
+> Uma linha por evento relevante: bloqueio, decisão tomada, desvio do plano com justificativa.
+> É o que a próxima sessão lê para não repetir um erro que já custou caro.
+
+
+> **Toda vez que um humano precisou entrar na linha** — um `sdd retry`, um conserto à mão, um
+> `BLOCKED` assumido — sai uma linha com o marcador `intervention:`. É a **narrativa** do que o
+> humano fez. O **número** de intervenções o `sdd autonomy --by-mission` lê do ledger, em
+> `launch(es)` (`run_id` distintos — cada `sdd run`/`sdd retry`), e imprime estas notas ao lado
+> como `intervention note(s)`. Medido em 2026-08-28: a missão de três lançamentos tinha zero
+> notas — o contador não pode depender de alguém lembrar de escrever; a narrativa, sim, e é a
+> única fonte que diz o que o humano *fez*.
+>
+> ⚠️ O marcador é **inglês e minúsculo**, como `pending`/`done`/`blocked`: é contrato, não prosa.
+> O texto depois dos dois-pontos vai no idioma do `OUTPUT_LANG`, como o resto deste arquivo.
+> Só conta quando abre a linha — `intervention` no meio de uma frase é prosa e não é contado.
+>
+> Desde 2026-09-03 o **runner escreve a linha sozinho** quando é ele quem recebe a mão do humano —
+> `sdd run --phase X`, `sdd retry`, `--budget-override` — **e só na volta que abre sessão** (uma
+> volta parada antes dela, por PLAN, carimbo, teto ou no-work, não grava nota), e a commita sozinha,
+> na hora, para a árvore chegar limpa ao gate da fase seguinte. A linha escrita à mão continua valendo para o que
+> o runner não vê: conserto manual, `BLOCKED` assumido. Fase feita à mão tem comando:
+> `sdd note-manual <missão> <FASE>` escreve a nota e a linha `manual` do ledger, que não gradua
+> nada — escrita só aqui, a fase não existe para o ledger. `sdd approve` não
+> escreve nenhuma: aprovar o plano é o gate humano desenhado, não uma entrada na linha. A nota
+> diz o que o runner **sabe** ("forçada pela CLI"), nunca quem estava na CLI: outro agente com
+> shell entra pela mesma porta, e o runner não distingue — medido em 2026-09-03.
+>
+> O exemplo abaixo mora **dentro** desta citação de propósito: o `>` quebra o casamento com
+> `^[[:space:]]*-`, e sem ele o exemplo era contado verbatim — todo checkpoint recém-instanciado
+> nascia devendo uma intervenção fantasma ao instrumento que mede autonomia. Copie a forma para
+> fora da citação ao registrar uma intervenção de verdade.
+>
+> - intervention: <o que o humano teve de fazer> — <fase> — <custo, se houver>
+
+
+- 2026-11-26 21:01 · `I1` · TDD em cópia descartável do HEAD: o sensor falhou quando o orçamento mostrou 0 missões e o next voltou a propor PLAN para L1. Com a correção, o sensor passou, inclusive com uma quebra de linha no fim do caminho e saída parcial do Git (rc 17). Na árvore da missão, tests/run-all.sh passou antes e depois (89 → 90 sondas do worker), e o Check imprimiu 1. As 100 âncoras do TODO passaram.
+- 2026-11-26 21:37 · `I2` · No HEAD anterior, o filho do config recebeu o padrão de US$ 150 e os lotes com e sem teto concederam permissão no instante do vencimento (Check 0). Com a correção, o filho recebeu US$ 40, os dois lotes concederam um minuto antes e recusaram no vencimento (Check 1). tests/run-all.sh passou antes e depois, com 90 e 91 sondas do worker.
+- 2026-11-26 22:17 · `I3` · No código anterior, o orçamento atribuiu US$ 58,00 depois da remoção dos worktrees e não parou no teto de US$ 107,00 (Check 0). Com a correção, reteve US$ 107,00 e parou no teto (Check 1), sem duplicar eventos nem atribuir registros legados sem evidência. Os testes também confirmaram os lançamentos e as sessões Codex, o `close` pago e a separação das estimativas. `tests/run-all.sh` passou antes e depois, com 91 sondas do worker.
+- 2026-11-26 23:10 · `I4` · No HEAD anterior, o Codex parou sem identificar o teto assinado (Check 0), e o Claude delegado abriu outra sessão após a releitura. Com a correção, US$ 100 e zero não abriram outra sessão sob teto de US$ 60. Em Codex, a redução para US$ 40 exigiu nova invocação, config limpo no preflight e saldo. O Check deu 1 e `tests/run-all.sh` passou no worktree antes e depois. As 100 âncoras do TODO e as 1.015 do catálogo passaram.
+- 2026-11-26 23:51 · `I5` · No código anterior, a segunda consulta trocou a linha enviada ao pager e o runner não publicou diagnósticos distintos para os dois tetos (Check 0). Com a correção, uma consulta alimentou diário e pager, os dois tetos foram classificados sem novo aviso e o ledger manteve `budget-exhausted`. Evidência ilegível ou ambígua ficou indeterminada. O Check deu 1 e `tests/run-all.sh` passou antes e depois, com 91 e 92 sondas do worker.
+- 2026-11-27 00:28 · `I6` · Em cópia do HEAD anterior, 30 forks esconderam o PR próprio aberto ou mergeado e `next` sugeriu `run` mesmo na falha de uma página ou diante de uma lista truncada (Check 0). Com a correção, o PR aberto levou a `review`, o mergeado avançou a fila e só a ausência confirmada levou a `run`. A falha intermediária e o limite de 1.000 retornaram rc 3 sem ato (Check 1). `tests/run-all.sh` passou antes e depois, com 92 e 93 sondas do worker.
+- 2026-11-27 01:15 · `I7` · A sonda falhou com as rodadas fora do commit (Check 0). No head limpo, separou B, A-, linha recuada, critério ausente e árvore suja (Check 1). Em cópia descartável, o mutante antigo só trocou a recusa por um erro de Git. O corrigido devolveu ready para um não ancestral (rc 0), e a sonda o pegou sem perder a recusa de um head não buscado. O sandbox interno não iniciou por erro no diretório do socket. O controle ficou verde e o catálogo pegou o mutante isolado no sandbox da sessão. tests/run-all.sh passou antes e depois, com 93 e 94 sondas do worker.
+- 2026-11-27 01:36 · `I7` · Bloqueado na suíte de base do I8. `tests/run-all.sh` terminou com rc 1 e uma etapa vermelha. `tests/check-todo.sh --check` aceitou os 100 itens de `f7b8071` e recusou o `TODO.md` de `297a101`: as duas linhas avulsas `RESOLVED by f7b8071` nos itens #424 e #425 tiram a data da última linha e levam o segundo item a 9 linhas. Corrigir a posição dos marcadores no corpo dos itens e repetir a suíte antes de retomar. I8 segue pendente.
+- 2026-11-27 02:31 · `I7` · Corrigida a posição dos dois marcadores de resolução de #424 e #425 no TODO. O check de formato passou e `--resolved TODO.md` confirmou os dois hashes. `sdd-codex --sandbox-check` validou as 94 sondas e o mutante `WORKER_range_ancestry_unchecked`: controle verde, mutante detectado. I7 voltou a concluído em `f7b8071`, com I8 pendente.
+- 2026-11-27 03:30 · `I8` · No código anterior, `pr-ready` dava `ready` sem status ou com sucesso de outro SHA (Check 0). Com a correção, o `gh` falso confirmou a publicação de `pending` e do resultado no SHA testado, a recusa depois de trocar o head e a parada quando a escrita falha. O Check deu 1. `tests/run-all.sh` passou antes e depois (94 → 95 sondas do worker), com 100 âncoras no TODO e 1.016 no catálogo. Os mutantes `WORKER_local_ci_ignored` e `WORKER_blind_limit_dropped` foram detectados com os controles verdes.
+- 2026-11-27 04:11 · `I9` · No HEAD anterior, o Check deu 0: o merge aceitava achado no corpo e pedido de alteração sem comentário em linha. O Check deu 1 com paginação completa, validação da disposição no head e resposta verificada antes de resolver thread de bot. Uma edição posterior invalidou a disposição, e a retomada não duplicou a resposta. tests/run-all.sh passou antes e depois, com 95 sondas do worker, 100 âncoras do TODO e 1.016 no catálogo. O GitHub foi simulado.
+- 2026-11-27 04:52 · `I10` · No código anterior, trocar uma resposta ou uma identidade sem mudar a contagem ainda dava ready (Check 0). O ato pr publicou as escolhas materializadas e pr-ready recusou conteúdo divergente ou ilegível. No mesmo PR, o novo SHA exigiu novo aceite e o orçamento foi revalidado antes do merge com --match-head-commit (Check 1). tests/run-all.sh passou antes e depois (95 → 96 sondas do worker), com 100 âncoras do TODO e 1.017 no catálogo. O mutante WORKER_grill_body_unchecked foi detectado com o controle verde. O GitHub foi simulado.
+- 2026-11-27 08:51 · `I11` · Em projeção de `bb76687`, a sonda detectou a integração da base antes de medir o delta (Check 0). No rascunho recuperado, ela também detectou a seleção de rodada com checkout sujo. Com a correção, o PR mergeável conservou o delta sem fetch nem merge. O conflito usou a base do PR e a nova leitura no head publicado conservou `full` quando indicado. Falha de fetch, HEAD alterado e evidência ilegível não abriram rodada (Check 1). `tests/run-all.sh` passou antes e depois, com 97 sondas do worker, 100 âncoras do TODO e 1.017 âncoras do catálogo. Os quatro arquivos iniciais pertenciam ao I11. O GitHub foi simulado.
+- 2026-11-27 09:35 · `I12` · No procedimento anterior faltavam a rota da fila assinada e a retomada do PR de acompanhamento (Check 0). O Check deu 1 com os termos antigos válidos até a integração da proposta assinada. A retomada achou o PR existente pelo branch e recusou resultado ilegível, ambíguo, fechado ou redirecionado. O journal registra o merge antes da abertura e a revisão fica pendente antes de next. tests/run-all.sh passou antes e depois (97 → 98 sondas do worker), com 100 âncoras do TODO e 1.017 do catálogo. O GitHub foi simulado.
+- 2026-11-27 10:17 · `I13` · No bloco anterior, o sdd falso registrou run sem preflight, inclusive em casos de recusa (Check 0). Com a correção, o pré-voo usou o worktree e o engine da missão. Falha, ausência de evidência da suíte no kit com Codex e mudança do config na retomada não produziram PID. O sucesso lançou uma vez com o teto validado pelo orçamento (Check 1). tests/run-all.sh passou antes e depois (98 → 99 sondas do worker), com 100 âncoras do TODO e 1.017 no catálogo. Nenhuma campanha real foi lançada.
+- 2026-11-27 10:58 · `I14` · No procedimento anterior faltava a rota executável antes da espera (Check 0). A fixture confirmou um só relay no worktree reservado, retomada antes de `00-missao.md`, zero disparos sem pedido, dono, permissão, orçamento ou sucessor e avanço até `done` após validar o merge, a base e o plano (Check 1). `tests/run-all.sh` passou antes e depois (99 → 100 sondas do worker), com 100 âncoras do TODO e 1017 no catálogo. Não houve lançamento real.
+- 2026-11-27 11:24 · `F1` · BUG-01 do handoff de QA. Na corrida entre duas retomadas, o relay foi iniciado uma vez, mas a retomada que estava no orçamento recusou a reserva já válida. A regressão CLI ficou vermelha.
+- 2026-11-27 11:24 · `F2` · BUG-02 do handoff de QA. A sonda I11 publicou OK após abortar 13 cenários com kit: unbound variable. A regressão exige carregar o bloco e reexecutar a jornada de revisão.
+- 2026-11-27 12:30 · `F1` · No código anterior, a retomada detida no orçamento recusava a reserva concorrente e o Check deu 0. Em `5ac9b42`, o Check deu 1 com a trilha `start, wait, status, wait`. A sonda incorporada ao worker confirmou também a recusa de branch sem reserva e checkout divergente. A jornada simulada percorreu três lotes até `done`. `tests/run-all.sh` passou antes e depois (100 → 101 sondas do worker), com 100 âncoras no TODO e 1.017 no catálogo. Nenhum relay real foi iniciado.
+- 2026-11-27 13:13 · `F2` · Em `b40040c`, o Check deu 0 e a suíte publicou falso verde apesar de 13 erros de carregamento. Em `9837b00`, a sonda selecionou `review_scope`, executou os 13 cenários e rejeitou tanto o carregamento interrompido com saída 0 quanto a rodada `full` indevida. Os Checks F1 e F2 deram 1. `tests/run-all.sh` passou antes e depois, com 21 etapas, 101 sondas do worker, 100 âncoras no TODO e 1.017 no catálogo. O GitHub foi simulado.
+- 2026-11-27 13:56 · `QA` · F1 (5ac9b42) e F2 (9837b00) retestados em ada1e29. Os dois Checks deram 1 e tests/run-all.sh passou em 21 etapas. Planejamento e retomada, parada e revisão/merge passaram nas fixtures. Nenhum achado novo nem decisão humana em aberto.
+- 2026-11-27 14:33 · `R1` · REVIEW r1, achado #1. A publicação ficou verde com zero execuções e o consumidor retornou ready no mesmo SHA.
+- 2026-11-27 14:33 · `R2` · REVIEW r1, achado #2. O relay recebeu o lote, mas o prompt não identificou a fila que só existia no primário.
+- 2026-11-27 14:33 · `R3` · REVIEW r1, achado #3. O relay iniciou mesmo com a seção do pedido ausente ou retirada durante o orçamento.
+- 2026-11-27 14:33 · `R4` · REVIEW r1, achados #4 e #5. Aprovação informativa bloqueou o PR e metadados ilegíveis produziram vereditos divergentes.
+- 2026-11-27 15:12 · `R1` · R1 sabotage: retorno ao bloco original → sonda vermelha: local ci refuses success without a completed test command
+- 2026-11-27 15:12 · `R1` · R1 sabotage: sem execução isolada do TEST_CMD → sonda vermelha: local ci refuses success without a completed test command
+- 2026-11-27 15:12 · `R1` · R1 sabotage: rc da suíte substituído por zero → sonda vermelha: merge requires local ci on the tested head
+- 2026-11-27 15:12 · `R1` · R1 sabotage: rc escrito na saída comum → sonda vermelha: merge requires local ci on the tested head
+- 2026-11-27 15:12 · `R1` · R1 sabotage: canal do rc ligado à saída comum → sonda vermelha: merge requires local ci on the tested head
+- 2026-11-27 15:12 · `R1` · R1 sabotage: saída do comando descartada → sonda vermelha: local ci refuses success without a completed test command
+- 2026-11-27 15:12 · `R1` · R1 sabotage: entrada do chamador chega à suíte → sonda vermelha: local ci refuses success without a completed test command
+- 2026-11-27 15:12 · `R1` · R1 sabotage: saída do chamador não reservada → sonda vermelha: merge requires local ci on the tested head
+- 2026-11-27 15:12 · `R1` · R1 sabotage: recibo vazio aceito → sonda vermelha: local ci refuses success without a completed test command
+- 2026-11-27 15:12 · `R1` · R1 sabotage: condição do subshell invertida → sonda vermelha: merge requires local ci on the tested head
+- 2026-11-27 15:12 · `R1` · R1 sabotage: config herda canal do recibo → sonda vermelha: local ci refuses success without a completed test command
+- 2026-11-27 15:12 · `R1` · R1 sabotage: suíte herda canal do recibo → sonda vermelha: local ci refuses success without a completed test command
+- 2026-11-27 15:12 · `R1` · R1 sabotage: diagnóstico incompleto ocultado → sonda vermelha: local ci refuses success without a completed test command
+- 2026-11-27 15:12 · `R1` · R1 sabotage: recusa incompleta convertida em sucesso → sonda vermelha: local ci refuses success without a completed test command
+- 2026-11-27 15:12 · `R1` · Em `f04609e`, o config saía com zero sem executar a suíte, mas publicava sucesso e liberava o mesmo SHA. Em `297f072`, esse caso conservou `pending` e bloqueou `pr-ready`. As execuções reais da fixture publicaram falha ou sucesso, uma vez cada. O Check deu 1 e `tests/run-all.sh` passou antes e depois em 21 etapas (101 → 102 sondas do worker, 100 âncoras no TODO e 1017 no catálogo). Duas âncoras do TODO acompanharam as linhas deslocadas. As 14 sabotagens usaram grupo próprio, teto de 45 s e 256 MiB por processo. A estrutura sintática foi revertida em bloco e a prosa foi conferida no procedimento e no pipeline. GitHub simulado.
+- 2026-11-27 15:51 · `R2` · R2 sabotage: instrução de leitura removida → sonda vermelha: ahead planner receives the canonical queue outside its base (L2)
+- 2026-11-27 15:51 · `R2` · R2 sabotage: caminho canônico trocado por relativo → sonda vermelha: ahead planner receives the canonical queue outside its base (L2)
+- 2026-11-27 15:51 · `R2` · R2 sabotage: lote fixado em L2 → sonda vermelha: ahead planner receives the canonical queue outside its base (L3)
+- 2026-11-27 15:51 · `R2` · Em `37ace76`, a jornada chegou ao primeiro turno de L2 sem apontar para a fila. Em `a83df3e`, o relay real com adaptador falso entregou o caminho absoluto e o lote para L2 e L3, sem cópia da fila nos checkouts reservados. A retomada de L2 devolveu a mesma pergunta sem novo turno. O Check deu 1. `tests/run-all.sh` ficou verde antes e depois em 21 etapas (102 → 103 sondas do worker e 1017 âncoras do catálogo). Os três mutantes rodaram em grupo próprio, com teto de 60 s e 256 MiB por processo, e o controle passou sob os mesmos tetos antes e após a restauração. Procedimento e pipeline conferidos. Sem chamadas reais ao Codex ou ao GitHub.
+- 2026-11-27 16:33 · `R3` · R3 sabotage: indentação de código tratada como título → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: estado inicial da cerca indevidamente ativo → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: detecção de abertura de cerca desligada → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: abertura de cerca reduzida a três marcas → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: fechamento com delimitador de outro tipo aceito → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: fechamento de cerca com sufixo aceito → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: cerca válida não fecha → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: título em exemplo cercado incluído → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: normalização de título ignora caixa → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: normalização mantém marcadores finais → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: normalização mantém pontuação → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: normalização mantém espaços → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: inventário de títulos descartado → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: referência HTTPS válida descartada → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: caminho e fragmento não separados → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: caminho relativo aceito → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: arquivo inexistente tratado como candidato à leitura → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: leitura da fonte suprimida → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: arquivo vazio aceito → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: fragmento vazio aceito → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: fragmento ausente deixa de impedir despacho → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: título duplicado aceito → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: referência a arquivo inteiro recusada → concurrent resume reuses the validated reservation
+- 2026-11-27 16:33 · `R3` · R3 sabotage: conteúdo da fonte omitido da releitura → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: recibo publica conteúdo em vez de só a referência → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: releitura final suprimida → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: recusa por mudança perde o diagnóstico → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · R3 sabotage: validação antiga por existência de arquivo restaurada → ahead planning refuses stale owner request references
+- 2026-11-27 16:33 · `R3` · Em `7ba4bc9`, o fragmento vencido abriu um turno no relay. Em `9b0e168`, fonte ausente, fragmento vencido ou fonte alterada na consulta de orçamento produziram zero turnos e preservaram a espera e o rc 3 com diagnóstico do predecessor. Referências íntegras abriram um turno cada nos controles locais e HTTPS simulados. O Check deu 1 e `tests/run-all.sh` ficou verde antes e depois em 21 etapas (103 → 104 sondas do worker, 100 âncoras do TODO e 1017 no catálogo). As 28 sabotagens rodaram em grupo próprio, com teto de 35 s e 256 MiB por processo. Os controles passaram sob os mesmos limites antes e após a restauração. Procedimento e pipeline conferidos. Sem chamadas reais ao Codex ou ao GitHub.
+- 2026-11-27 17:18 · `R4` · R4 sabotage: recolocada a lista antiga sem aprovações curtas → plain human approvals do not hide actionable findings
+- 2026-11-27 17:18 · `R4` · R4 sabotage: aprovação simples em inglês removida → plain human approvals do not hide actionable findings
+- 2026-11-27 17:18 · `R4` · R4 sabotage: aprovação simples no feminino removida → plain human approvals do not hide actionable findings
+- 2026-11-27 17:18 · `R4` · R4 sabotage: âncora final removida e corpo acionável aceito → plain human approvals do not hide actionable findings
+- 2026-11-27 17:18 · `R4` · R4 sabotage: recolocada a dispensa de validação em qualquer thread resolvida → review findings and readiness reject malformed resolved threads
+- 2026-11-27 17:18 · `R4` · R4 sabotage: campo comments nulo confundido com campo ausente → review findings and readiness reject malformed resolved threads
+- 2026-11-27 17:18 · `R4` · R4 sabotage: thread resolvida sem comments recusada → review findings and readiness reject malformed resolved threads
+- 2026-11-27 17:18 · `R4` · R4 sabotage: ausência de comments aceita em thread aberta → review findings and readiness reject malformed resolved threads
+- 2026-11-27 17:18 · `R4` · Em `4d360e7`, `Aprovado.` bloqueou um PR pronto e `comments: 17` deixou o mesmo SHA pronto apesar do erro no inventário. Em `4d5bdb4`, o inventário e a prontidão distinguem aprovação informativa, corpo acionável e pedido vigente, preservam a thread resolvida válida e recusam metadados inválidos com rc 3. O Check deu 1. `tests/run-all.sh` ficou verde antes e depois em 21 etapas (104 → 106 sondas do worker, 100 âncoras do TODO e 1.017 no catálogo). As oito sabotagens das duas linhas de produto foram detectadas em grupos próprios, com teto de 12 s e 256 MiB por processo. Os controles sob os mesmos limites passaram antes e depois. As demais mudanças são as sondas e a documentação, conferida nos dois pontos de uso. Sem chamadas reais ao GitHub ou ao Codex.
+- 2026-11-27 17:53 · `R5` · REVIEW r2 confirmou que dois títulos Markdown válidos abriam um turno com o despachante de `7ba4bc9` e zero em `65862f3`, sem alterar a espera nem o rc 3 do predecessor. O achado da r2 voltou ao EXEC com regressão e nova caminhada.
+- 2026-11-27 18:28 · `R5` · R5 sabotage: estado inicial já dentro de comentário → plain (rc 1)
+- 2026-11-27 18:28 · `R5` · R5 sabotage: primeira linha ignorada na varredura → plain (rc 1)
+- 2026-11-27 18:28 · `R5` · R5 sabotage: abertura de comentário dentro de cerca aceita → comment-in-fence (rc 1)
+- 2026-11-27 18:28 · `R5` · R5 sabotage: estado não continua na linha seguinte → closed-comment (rc 1)
+- 2026-11-27 18:28 · `R5` · R5 sabotage: comentário indentado como código aceito → indented-comment (rc 1)
+- 2026-11-27 18:28 · `R5` · R5 sabotage: estado de comentário sempre fechado → commented-heading (rc 1)
+- 2026-11-27 18:28 · `R5` · R5 sabotage: fechamento de comentário na mesma linha ignorado → same-line-comment (rc 1)
+- 2026-11-27 18:28 · `R5` · R5 sabotage: linha interna de comentário chega ao leitor de cerca → closed-comment (rc 1)
+- 2026-11-27 18:28 · `R5` · R5 sabotage: título indentado como código aceito pelo padrão → r3 (rc 1)
+- 2026-11-27 18:28 · `R5` · R5 sabotage: linha sem marcação encerra a varredura → ordinary (rc 1)
+- 2026-11-27 18:28 · `R5` · R5 sabotage: grupo de título atribuído ao marcador → plain (rc 1)
+- 2026-11-27 18:28 · `R5` · R5 sabotage: cerca de crases aceita informação inválida → backtick-info (rc 1)
+- 2026-11-27 18:28 · `R5` · R5 sabotage: restrição de crases aplicada à cerca de tils → tilde-info (rc 1)
+- 2026-11-27 18:28 · `R5` · R5 sabotage: abertura inválida cai na atribuição da cerca → backtick-info (rc 1)
+- 2026-11-27 18:28 · `R5` · R5 sabotage: iterador anterior que não observa comentários recolocado → closed-comment (rc 1)
+- 2026-11-27 18:28 · `R5` · Em `b38b74e`, os dois prefixos descritos na REVIEW r2 deixaram somente a espera, e títulos ocultos em comentários abriram turno. Em `ebeda0b`, os dez cenários passaram com um turno antes da espera para títulos visíveis e zero para títulos ocultos. A espera foi única e manteve `rc=3`, `phase-ceiling` e o diagnóstico original. O Check imprimiu 1. `tests/run-all.sh` ficou verde antes e depois em 21 etapas, com 106 → 107 sondas do worker, 101 âncoras do TODO e 1.017 do catálogo. As 15 sabotagens foram detectadas com grupo próprio, teto de 12 s e 256 MiB por processo, e os controles sob os mesmos limites passaram antes e depois. Sem chamadas reais ao GitHub ou ao Codex.
+2026-11-27 19:01 · `R6` · REVIEW r3, achado #1 HIGH. Em 7ebeb5a, uma marca de comentário em cerca de lista suprimiu o despacho com título único e abriu um turno com dois títulos iguais. A base 65862f3 acertou os dois. A espera preservou rc=3, phase-ceiling e o diagnóstico original. R6 pending.
+- 2026-11-27 19:28 · `R6` · R6 sabotage: estado inicial começa com cerca aberta → plain (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: estado inicial inventa um parágrafo → ordered-list-fence (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: varredura para depois da primeira quebra de linha → list-fenced-comment-marker (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: tabulação de continuação não ocupa coluna → tabbed-list-fence (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: linha em branco encerra a cerca da lista → list-content-after-blank (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: continuação não exige a margem do item → list-fenced-comment-marker (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: fechamento interno é lido na coluna externa → list-closed-fence (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: cerca continua depois que o item termina → list-fenced-comment-marker (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: comentário fechado não encerra o parágrafo → ordered-after-comment (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: guarda anterior do leitor recolocada antes da expressão nova → list-fenced-comment-marker (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: expressão aceita somente a cerca sem marcador de lista → list-fenced-comment-marker (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: código indentado é confundido com parágrafo → ordered-after-code (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: texto anterior perde o estado de parágrafo → ordered-cannot-interrupt (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: desempacotamento anterior recolocado sem registrar o marcador da lista → list-fenced-comment-marker (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: falsa abertura de crases não é marcada como texto → ordered-after-invalid-fence (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: qualquer número pode interromper o parágrafo → ordered-cannot-interrupt (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: nem o primeiro número pode interromper o parágrafo → ordered-can-interrupt (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: marcador que não pode interromper o parágrafo entra na cerca → ordered-cannot-interrupt (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: atribuição anterior da cerca recolocada sem a margem → list-fenced-comment-marker (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: a condição anterior aceita marcador de lista como fechamento → root-list-not-closer (rc 1)
+- 2026-11-27 19:28 · `R6` · R6 sabotage: título não encerra o parágrafo anterior → ordered-after-heading (rc 1)
+- 2026-11-27 19:28 · `R6` · Em 7ca1379, título único após a cerca da lista deixou só a espera, e dois títulos iguais abriram turno. Em 9551b6e3, o único título abriu um turno antes da espera e títulos duplicados não abriram. Os 16 cenários de R6 e os 10 de R5 passaram. A espera permaneceu única com rc=3, phase-ceiling e o diagnóstico original. O Check imprimiu 1. tests/run-all.sh ficou verde antes e depois em 21 etapas, com 107 → 108 sondas do worker, 101 âncoras do TODO e 1.017 do catálogo. As sabotagens foram executadas em cópia descartável, com grupo próprio, teto de 12 s e 256 MiB por processo; os controles passaram antes e depois. Sem chamadas reais ao GitHub ou ao Codex.
+- intervention: sdd run --phase REVIEW (the starting phase was forced from the CLI) — REVIEW — 2026-11-27 19:43 · written by the runner
+- 2026-11-27 20:03 · `R7` · REVIEW r4, achado #1. A falsa cerca em HTML bruto inverte o despacho em três casos na fixture e mantém a espera original. R6 confirmado em 9551b6e3. R7 pending.
+- 2026-11-27 20:44 · `R7` · R7 sabotage: leitor de HTML não é aplicado → html-before-unique (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: abertura de HTML aceita recuo de código → html-inside-indented-code (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: linha sem abertura HTML é ocultada → plain (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: recuo válido não é removido na abertura → html-indented-opener (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: nenhuma regra de abertura é percorrida → html-processing (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: bloco de script perde o terminador próprio → html-script (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: linha vazia encerra script antes da tag final → html-script-before-close-hidden (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: abertura de comentário não é reconhecida → html-before-comment (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: instrução de processamento não abre bloco → html-processing (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: declaração não abre bloco → html-declaration (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: CDATA não abre bloco → html-cdata (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: elemento de bloco é interpretado como tag genérica → html-heading-before-blank (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: prefixo de tag personalizada passa por elemento de bloco → html-custom-prefix-is-not-block-tag (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: linha só com espaços não encerra bloco → html-heading-after-space-blank (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: nenhum abridor tem efeito → html-heading-before-blank (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: abridor reconhecido não publica terminador → html-before-duplicate (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: tag genérica interrompe parágrafo → html-inline-custom-tag (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: tag seguida por texto inicia bloco → html-tag-followed-by-text (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: atributo minúsculo descaracteriza tag completa → html-custom-tag (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: tag de fechamento completa é ignorada → html-custom-end-tag (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: tag genérica completa não publica terminador → html-custom-tag (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: documento começa como bloco HTML → plain (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: HTML tem precedência sobre uma cerca já aberta → html-inside-fence (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: estado do bloco não é mantido entre linhas → html-before-comment (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: estado do parágrafo não chega ao leitor → html-inline-custom-tag (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: todo conteúdo encerra o bloco → html-before-unique (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: terminador não limpa o estado do bloco → html-before-unique (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: leitor anterior recolocado integralmente → html-before-unique (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-before-unique → html-before-unique (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-before-duplicate → html-before-duplicate (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-before-comment → html-before-comment (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-heading-before-blank → html-heading-before-blank (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-indented-opener → html-indented-opener (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-heading-after-space-blank → html-heading-after-space-blank (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-inside-fence → html-inside-fence (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-inside-indented-code → html-inside-indented-code (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-before-ordered-fence → html-before-ordered-fence (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-custom-tag → html-custom-tag (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-custom-end-tag → html-custom-end-tag (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-inline-custom-tag → html-inline-custom-tag (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-custom-prefix-is-not-block-tag → html-custom-prefix-is-not-block-tag (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-tag-followed-by-text → html-tag-followed-by-text (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-script → html-script (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-script-before-close-hidden → html-script-before-close-hidden (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-processing → html-processing (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-declaration → html-declaration (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: expectativa da fixture invertida em html-cdata → html-cdata (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: separador após bloco removido da fixture → html-before-unique (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: título duplicado trocado na fixture → html-before-duplicate (rc 1)
+- 2026-11-27 20:44 · `R7` · R7 sabotage: estado da sonda anterior não é limpo → marcador verde do Check R7
+- 2026-11-27 20:44 · `R7` · R7 sabotage: primeira linha do laço omite o título único → inventário dos 19 cenários
+- 2026-11-27 20:44 · `R7` · R7 sabotage: linha do laço omite o recuo válido → inventário dos 19 cenários
+- 2026-11-27 20:44 · `R7` · R7 sabotage: linha do laço omite a linha vazia com espaços → inventário dos 19 cenários
+- 2026-11-27 20:44 · `R7` · R7 sabotage: linha do laço omite a tag personalizada → inventário dos 19 cenários
+- 2026-11-27 20:44 · `R7` · R7 sabotage: última linha do laço omite o script → inventário dos 19 cenários
+- 2026-11-27 20:44 · `R7` · R7 sabotage: retorno da fixture é interpretado ao contrário → marcador verde do Check R7
+- 2026-11-27 20:44 · `R7` · R7 sabotage: mensagem da fixture não é acumulada → diagnóstico vermelho do Check R7
+- 2026-11-27 20:44 · `R7` · R7 sabotage: agregado vermelho pode imprimir sucesso → marcador verde do Check R7
+- 2026-11-27 20:44 · `R7` · R7 sabotage: marcador de sucesso é trocado → marcador verde do Check R7
+- 2026-11-27 20:44 · `R7` · R7 sabotage: ramo de falha também roda com todos os casos verdes → marcador verde do Check R7
+- 2026-11-27 20:44 · `R7` · R7 sabotage: marcador de falha é trocado → diagnóstico vermelho do Check R7
+- 2026-11-27 20:44 · `R7` · R7 sabotage: diagnóstico deixa de explicar o contrato → diagnóstico vermelho do Check R7
+- 2026-11-27 20:44 · `R7` · R7 sabotage: fechamento do ramo interno removido → sintaxe do bloco R7
+- 2026-11-27 20:44 · `R7` · R7 sabotage: fechamento do laço removido → sintaxe do bloco R7
+- 2026-11-27 20:44 · `R7` · R7 sabotage: fechamento do ramo de veredito removido → sintaxe do bloco R7
+- 2026-11-27 20:44 · `R7` · Em 4b886900, os três casos da revisão inverteram o despacho. Em 9d53509f, o título visível único iniciou um turno antes da espera, e título duplicado ou comentado manteve só a espera. Nos três casos ela ficou única, com rc=3, phase-ceiling e o diagnóstico original. Os 19 cenários de R7, os controles R5/R6 e a reserva única passaram. O Check imprimiu 1. tests/run-all.sh ficou verde antes e depois, em 21 etapas, com 108 → 109 sondas do worker. As 28 sabotagens do leitor e as 37 dos sensores foram detectadas em cópias descartáveis, com grupo próprio, teto de 12 s e 256 MiB por processo. Os controles passaram nos mesmos limites antes e depois. As duas atribuições antigas a in_comment, recolocadas sozinhas, seriam inertes porque a variável deixou de ser lida. O leitor anterior inteiro voltou a reprovar. A etapa Codex registrou 3 skipped. Sem chamadas reais ao GitHub ou ao Codex.
+- intervention: sdd run --phase REVIEW (the starting phase was forced from the CLI) — REVIEW — 2026-11-27 21:06 · written by the runner
+- 2026-11-27 21:26 · `R8` · Achado #1 da REVIEW r5. Ao sair de um item de lista, o HTML bruto oculta o título seguinte. As três regressões falharam em 0c4cd137 e passaram em 13103d36. Os três casos de R7 fizeram o inverso. R8 fica pending.
+- 2026-11-27 22:04 · `R8` · R8 sabotage: degrada a raiz da pilha de recuos → html-list-end-unique
+- 2026-11-27 22:04 · `R8` · R8 sabotage: rastreia itens também dentro de cerca → html-root-after-fenced-list
+- 2026-11-27 22:04 · `R8` · R8 sabotage: abandona só um nível de lista por linha → html-root-after-list
+- 2026-11-27 22:04 · `R8` · R8 sabotage: trata linha vazia como saída do item → html-list-after-blank
+- 2026-11-27 22:04 · `R8` · R8 sabotage: não retira da pilha o item encerrado → teto de 12 s
+- 2026-11-27 22:04 · `R8` · R8 sabotage: deixa o HTML ativo ao sair do item → html-list-end-unique
+- 2026-11-27 22:04 · `R8` · R8 sabotage: usa margem absoluta para reconhecer HTML → html-list-indented-script
+- 2026-11-27 22:04 · `R8` · R8 sabotage: identifica item falso dentro de HTML → html-root-contains-fake-list
+- 2026-11-27 22:04 · `R8` · R8 sabotage: deixa de reconhecer marcadores de itens → html-list-end-unique
+- 2026-11-27 22:04 · `R8` · R8 sabotage: permite lista numerada diferente de 1 interromper parágrafo → html-list-ordered-cannot-interrupt
+- 2026-11-27 22:04 · `R8` · R8 sabotage: nega item numerado 1 após parágrafo → html-list-ordered-can-interrupt
+- 2026-11-27 22:04 · `R8` · R8 sabotage: trata quebra temática como marcador de lista → html-root-after-thematic-break
+- 2026-11-27 22:04 · `R8` · R8 sabotage: não registra o recuo do novo item → html-list-end-unique
+- 2026-11-27 22:04 · `R8` · R8 sabotage: deixa marcador na linha inicial do HTML → html-list-start-custom-tag
+- 2026-11-27 22:04 · `R8` · R8 sabotage: herda parágrafo anterior ao abrir item novo → html-list-start-custom-tag
+- 2026-11-27 22:04 · `R8` · R8 sabotage: recoloca a chamada antiga sem a margem relativa → html-list-indented-script
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira o HTML comum às quatro fixtures da revisão → html-list-end-unique
+- 2026-11-27 22:04 · `R8` · R8 sabotage: inverte a expectativa de despacho de html-list-end-unique → html-list-end-unique
+- 2026-11-27 22:04 · `R8` · R8 sabotage: inverte a expectativa de despacho de html-list-end-duplicate → html-list-end-duplicate
+- 2026-11-27 22:04 · `R8` · R8 sabotage: inverte a expectativa de despacho de html-list-end-script → html-list-end-script
+- 2026-11-27 22:04 · `R8` · R8 sabotage: inverte a expectativa de despacho de html-list-still-inside → html-list-still-inside
+- 2026-11-27 22:04 · `R8` · R8 sabotage: inverte a expectativa de despacho de html-list-ordered-dedent → html-list-ordered-dedent
+- 2026-11-27 22:04 · `R8` · R8 sabotage: inverte a expectativa de despacho de html-list-after-blank → html-list-after-blank
+- 2026-11-27 22:04 · `R8` · R8 sabotage: inverte a expectativa de despacho de html-list-indented-script → html-list-indented-script
+- 2026-11-27 22:04 · `R8` · R8 sabotage: inverte a expectativa de despacho de html-list-start-custom-tag → html-list-start-custom-tag
+- 2026-11-27 22:04 · `R8` · R8 sabotage: inverte a expectativa de despacho de html-list-ordered-cannot-interrupt → html-list-ordered-cannot-interrupt
+- 2026-11-27 22:04 · `R8` · R8 sabotage: inverte a expectativa de despacho de html-list-ordered-can-interrupt → html-list-ordered-can-interrupt
+- 2026-11-27 22:04 · `R8` · R8 sabotage: inverte a expectativa de despacho de html-root-after-list → html-root-after-list
+- 2026-11-27 22:04 · `R8` · R8 sabotage: inverte a expectativa de despacho de html-nested-list-dedent → html-nested-list-dedent
+- 2026-11-27 22:04 · `R8` · R8 sabotage: inverte a expectativa de despacho de html-root-after-thematic-break → html-root-after-thematic-break
+- 2026-11-27 22:04 · `R8` · R8 sabotage: inverte a expectativa de despacho de html-root-after-fenced-list → html-root-after-fenced-list
+- 2026-11-27 22:04 · `R8` · R8 sabotage: inverte a expectativa de despacho de html-root-contains-fake-list → html-root-contains-fake-list
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `got=` → marcador verde do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `for markup_case in html-list-end-unique html-list-end-duplicate html` → sintaxe ou execução do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `html-list-ordered-dedent html-list-after-blank html-list-indented-sc` → censo dos casos do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `html-list-ordered-cannot-interrupt html-list-ordered-can-interrupt h` → censo dos casos do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `html-nested-list-dedent html-root-after-thematic-break html-root-aft` → censo dos casos do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `html-root-contains-fake-list; do` → sintaxe ou execução do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `if ! result="$(python3 "$ROOT/tests/check-worker-ahead.py" "$ROOT" -` → sintaxe ou execução do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `got="${got:+$got$'\n'}$markup_case: $result"` → sintaxe ou execução do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `fi` → sintaxe ou execução do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `done` → sintaxe ou execução do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `if [ -z "$got" ]; then` → sintaxe ou execução do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `pass 'owner request bounds raw html by its list item'` → sintaxe ou execução do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `else` → marcador verde do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `fail 'owner request bounds raw html by its list item' \` → sintaxe ou execução do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `'one turn before wait only for a unique visible heading, with the sa` → sintaxe ou execução do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: retira linha do sensor `fi` → sintaxe ou execução do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: troca o marcador literal de sucesso → marcador verde do Check R8
+- 2026-11-27 22:04 · `R8` · R8 sabotage: troca o marcador literal de falha → diagnóstico vermelho do Check R8
+- 2026-11-27 22:04 · `R8` · Em 0c4cd137, os três casos da REVIEW r5 inverteram o despacho e o Check agregado reprovou sozinho. Em 1a50dd42, um título visível único inicia um turno antes da espera. Título duplicado ou ainda oculto mantém só a espera. Todos preservaram a espera única, rc=3, phase-ceiling e o diagnóstico original. Passaram os 15 cenários de R8, os controles R5–R7 e a reserva única. O Check imprimiu 1. tests/run-all.sh ficou verde antes e depois, em 21 etapas, com 109 → 110 sondas do worker e 3 casos skipped na etapa Codex. As 16 sabotagens do leitor e as 34 dos sensores foram detectadas em cópias descartáveis. Os controles passaram antes e depois com 256 MiB por processo, grupo próprio e teto de 12 s por sonda, ou 40 s para a jornada de reserva. O cabeçalho do bloco R8 é comentário e não muda a execução. Sem chamadas reais ao GitHub ou ao Codex.
+- intervention: sdd run --phase REVIEW (the starting phase was forced from the CLI) — REVIEW — 2026-11-27 22:23 · written by the runner
+- 2026-11-27 22:41 · `R9` · REVIEW r6 confirmou o R8 em 1a50dd42. Com os dois marcadores na mesma linha e HTML interno, 61398c9a inverte o despacho em relação a 0c4cd137, com a mesma espera e o mesmo veredito. R9 pending. A lacuna do registro das sabotagens ficou no backlog.
+- 2026-11-27 23:14 · `R9` · R9 sabotage: reader-revert, troca while por if na leitura de marcadores → Check R9, rc=1, saída `AssertionError: ('compact-nested-unique', ['start', 'wait'], ['wait'])`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: fixture-L178, retira compact = "- - <script>\n    <div>\n  " → Check R9, rc=1, saída `NameError: name 'compact' is not defined`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: fixture-L179, retira expanded = "- Outer item\n  - <script>\n    <div>\n  " → Check R9, rc=1, saída `NameError: name 'expanded' is not defined`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: fixture-L242, retira "compact-nested-unique": (compact + instruction, True), → Check R9, rc=1, saída `KeyError: 'compact-nested-unique'`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: fixture-L243, retira "compact-nested-duplicate": (instruction + "\n" + compact + instruction, False), → Check R9, rc=1, saída `KeyError: 'compact-nested-duplicate'`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: fixture-L244, retira "compact-nested-closed": (compact[:-2] + "    </script>\n  " + instruction, True), → Check R9, rc=1, saída `KeyError: 'compact-nested-closed'`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: fixture-L245, retira "compact-nested-still-inside": (compact + "  " + instruction, False), → Check R9, rc=1, saída `KeyError: 'compact-nested-still-inside'`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: fixture-L246, retira "expanded-nested-unique": (expanded + instruction, True), → Check R9, rc=1, saída `KeyError: 'expanded-nested-unique'`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: fixture-L247, retira "expanded-nested-duplicate": (instruction + "\n" + expanded + instruction, False), → Check R9, rc=1, saída `KeyError: 'expanded-nested-duplicate'`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-L9, retira got= → Check R9, rc=1, saída `r9-block.sh: line 15: got: unbound variable`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-L10, retira for markup_case in compact-nested-unique compact-nested-duplicate compact-nested-closed compact-nested-still-inside \ → Check R9, rc=2, saída `r9-block.sh: line 10: syntax error near unexpected token `do'`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-L11, retira expanded-nested-unique expanded-nested-duplicate; do → Check R9, rc=2, saída `r9-block.sh: line 11: syntax error near unexpected token `then'`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-L12, retira if ! result="$(python3 "$ROOT/tests/check-worker-ahead.py" "$ROOT" --preceding-markup "$markup_case" 2>&1)"; then → Check R9, rc=2, saída `r9-block.sh: line 13: syntax error near unexpected token `fi'`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-L13, retira got="${got:+$got$'\n'}$markup_case: $result" → controle vermelho do Check R9, rc=2, saída `r9-block.sh: line 13: syntax error near unexpected token `fi'`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-L14, retira fi → Check R9, rc=2, saída `r9-block.sh: line 14: syntax error near unexpected token `done'`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-L15, retira done → Check R9, rc=2, saída `r9-block.sh: line 24: syntax error: unexpected end of file`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-L16, retira if [ -z "$got" ]; then → Check R9, rc=2, saída `r9-block.sh: line 17: syntax error near unexpected token `else'`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-L17, retira pass 'owner request bounds raw html by its compact nested list item' → Check R9, rc=2, saída `r9-block.sh: line 17: syntax error near unexpected token `else'`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-L18, retira else → Check R9, rc=1, saída `  FAIL  owner request bounds raw html by its compact nested list item`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-L19, retira fail 'owner request bounds raw html by its compact nested list item' \ → controle vermelho do Check R9, rc=127, saída `r9-block.sh: line 19: one turn before wait only for a unique visible heading, with the same runner verdict: command not found`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-L20, retira 'one turn before wait only for a unique visible heading, with the same runner verdict' "$got" → controle vermelho do Check R9, rc=2, saída `r9-block.sh: line 24: syntax error: unexpected end of file`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-L21, retira fi → Check R9, rc=2, saída `r9-block.sh: line 24: syntax error: unexpected end of file`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-pass-mark, troca pass 'owner request → Check R9, rc=0, saída `  ok    changed owner request bounds raw html by its compact nested list item`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-fail-mark, troca fail 'owner request → controle vermelho do Check R9, rc=1, saída `  FAIL  changed owner request bounds raw html by its compact nested list item`
+- 2026-11-27 23:14 · `R9` · R9 sabotage: shell-fail-message, troca 'one turn before wait → controle vermelho do Check R9, rc=1, saída `         expected: wrong expectation only for a unique visible heading, with the same runner verdict`
+- 2026-11-27 23:14 · `R9` · O reset de `got` é necessário no bloco isolado sob `set -u`. Na suíte completa, a ausência do reset só propaga uma falha anterior já registrada por R8. O cabeçalho do bloco é comentário, sem efeito de execução. A releitura de `commands/sdd-worker.md` e `docs/pipeline.md` confirmou o mesmo limite para HTML bruto.
+- 2026-11-27 23:14 · `R9` · Em 61398c9a falharam `compact-nested-unique`, `compact-nested-duplicate` e `compact-nested-closed` pela ordem do despacho. Em 0d33f0d0, passaram os seis casos, R5–R8 e a reserva única. `start, wait` só para título visível único. Todos mantiveram uma espera, rc=3, phase-ceiling e o diagnóstico original. Check R9 → 1. tests/run-all.sh → rc 0, 21 etapas, 110 → 111 sondas do worker e 3 casos skipped do Codex. Controles isolados antes e depois verdes com 25 s e 256 MiB por processo em grupo próprio. A reversão da linha do leitor e as 24 sabotagens dos sensores foram detectadas pelos resultados registrados acima. Sem chamadas reais ao GitHub ou Codex.
+- intervention: sdd run --phase REVIEW (the starting phase was forced from the CLI) — REVIEW — 2026-11-27 23:32 · written by the runner
+- 2026-11-27 23:50 · `R10` · REVIEW r7, achado 1. Confirmada inversão do despacho em parágrafo após HTML do item compacto. R10 aberto.
+- 2026-11-27 23:50 · `R11` · REVIEW r7, achado 2. Confirmada revarredura quadrática dos hífens antes da espera. R11 aberto.
+- 2026-11-28 00:22 · `R10` · R10 sabotage: leitor: repõe recuo absoluto → Check R10 vermelho (rc=1, AssertionError: ('compact-paragraph-unique', ['start', 'wait'], ['wait'])).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: leitor: ignora recuo → Check R10 vermelho (rc=1, AssertionError: ('compact-html-after-indented-code', ['wait'], ['start', 'wait'])).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: leitor: ignora a linha em branco → Check R10 vermelho (rc=1, AssertionError: ('compact-html-after-blank', ['wait'], ['start', 'wait'])).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: fixture L180: retira paragraph = "10. - <script>\n    Text\n<sample-box>\n" → Check R10 vermelho (rc=1, FAIL  owner request preserves paragraph after compact nested html).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: fixture L249: inverte despacho esperado → Check R10 vermelho (rc=1, AssertionError: ('compact-paragraph-unique', ['wait'], ['start', 'wait'])).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: fixture L250: inverte despacho esperado → Check R10 vermelho (rc=1, AssertionError: ('compact-paragraph-duplicate', ['start', 'wait'], ['wait'])).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: fixture L251: inverte despacho esperado → Check R10 vermelho (rc=1, AssertionError: ('compact-html-after-blank', ['start', 'wait'], ['wait'])).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: fixture L252: retira "compact-html-after-indented-code": ("10. - <script></script>\n\n          Code\n<sample-box>\n" → Check R10 vermelho (rc=1, FAIL  owner request preserves paragraph after compact nested html).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: fixture L253: inverte despacho esperado → Check R10 vermelho (rc=1, AssertionError: ('compact-html-after-indented-code', ['start', 'wait'], ['wait'])).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: shell L11: retira got= → Check R10 vermelho (rc=1, r10-block.sh: line 17: got: unbound variable).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: shell L12: retira for markup_case in compact-paragraph-unique compact-paragraph-duplicate \ → Check R10 vermelho (rc=2, r10-block.sh: line 12: syntax error near unexpected token `do').
+- 2026-11-28 00:22 · `R10` · R10 sabotage: shell L13: retira compact-html-after-blank compact-html-after-indented-code; do → Check R10 vermelho (rc=2, r10-block.sh: line 13: syntax error near unexpected token `then').
+- 2026-11-28 00:22 · `R10` · R10 sabotage: shell L14: retira if ! result="$(python3 "$ROOT/tests/check-worker-ahead.py" "$ROOT" --preceding-markup "$markup_case" 2>&1)"; then → Check R10 vermelho (rc=2, r10-block.sh: line 15: syntax error near unexpected token `fi').
+- 2026-11-28 00:22 · `R10` · R10 sabotage: shell L15: retira got="${got:+$got$'\n'}$markup_case: $result" → Check R10 vermelho (rc=2, r10-block.sh: line 15: syntax error near unexpected token `fi').
+- 2026-11-28 00:22 · `R10` · R10 sabotage: shell L16: retira fi → Check R10 vermelho (rc=2, r10-block.sh: line 16: syntax error near unexpected token `done').
+- 2026-11-28 00:22 · `R10` · R10 sabotage: shell L17: retira done → Check R10 vermelho (rc=2, r10-block.sh: line 25: syntax error: unexpected end of file).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: shell L18: retira if [ -z "$got" ]; then → Check R10 vermelho (rc=2, ok    owner request preserves paragraph after compact nested html).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: shell L19: altera pass 'owner request preserves paragraph after compact nested html' → Check R10 vermelho (rc=0, ok    wrong request preserves paragraph after compact nested html).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: shell L20: retira else → Check R10 vermelho (rc=1, ok    owner request preserves paragraph after compact nested html).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: shell L21: altera fail 'owner request preserves paragraph after compact nested html' \ → controle negativo diverge da falha esperada (rc=0, ok    owner request preserves paragraph after compact nested html).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: shell L22: altera 'one turn before wait for a unique visible heading, with the same runner verdict' "$got" → controle negativo diverge da falha esperada (rc=1, AssertionError: ('compact-paragraph-unique', ['start', 'wait'], ['wait'])).
+- 2026-11-28 00:22 · `R10` · R10 sabotage: shell L23: retira fi → Check R10 vermelho (rc=2, r10-block.sh: line 25: syntax error: unexpected end of file).
+- 2026-11-28 00:22 · `R10` · As 22 sabotagens rodaram em grupo próprio, com teto de 25 s e 256 MiB por processo. Os controles anterior e restaurado ficaram verdes. O cabeçalho e a linha em branco do sensor são apenas formatação. A releitura do procedimento público e do pipeline confirmou o mesmo limite de parágrafo e as 103 âncoras do TODO ficaram no alvo.
+- 2026-11-28 00:22 · `R10` · Em fda9359e, o caso único deu apenas espera e o duplicado disparou antes dela. Na árvore de 6402cbd8, só o título único dispara antes da espera. Duplicado, linha em branco com espaços e código indentado não disparam. As quatro entradas mantêm uma espera, rc=3, phase-ceiling e o diagnóstico original. R8, R9 e a reserva única passaram. Check R10 → 1. tests/run-all.sh → rc 0, 21 etapas, 111 → 112 sondas do worker e 3 casos skipped do Codex. A reprodução usou somente fixtures locais. R11 segue pending.
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L83: retira list_item = re.compile(r" {0,3}([-+*]|[0-9]{1,9}[.)]) {1,4}(?=\S)") → Check R11 vermelho em compact-scale-thematic-in-item (NameError: name \'list_item\' is not defined).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L84: retira thematic = re.compile(r" *(?:-(?: *-){2,}|\*(?: *\*){2,}) *") → Check R11 vermelho em compact-scale-thematic-in-item (NameError: name \'thematic\' is not defined).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L98: retira indent = len(line) - len(line.lstrip(" ")) if line.strip() else list_indents[-1] → Check R11 vermelho em compact-scale-thematic-in-item (NameError: name \'indent\' is not defined).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L99: retira while list_indents[-1] > indent: → Check R11 ou regressão vermelha (rc=1, AssertionError: ('compact-scale-thematic-in-item', '  File "/tmp/worker-ahead-s2m3ghi2/kit/bin/sdd-worker-ahead", line 99\n    list_indents.pop()\nIndentationError: unexpected indent\nLookahead stopped; retain its diagnostic and collect the original runner result.\n')).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L antiga 96: repõe while line.strip() and not line.startswith(" " * list_indents[-1]): → Check R11 ou regressão vermelha (rc=1, AssertionError: ('compact-scale-thematic-in-item', '  File "/tmp/worker-ahead-1tuo2dfr/kit/bin/sdd-worker-ahead", line 99\n    indent = len(line) - len(line.lstrip(" ")) if line.strip() else list_indents[-1]\n    ^\nIndentationError: expected an indented block after \'while\' statement on line 98\nLookahead stopped; retain its diagnostic and collect the original runner result.\n')).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L102: retira offset, previous_marker = list_indents[-1], "" → Check R11 vermelho em compact-scale-thematic-in-item (UnboundLocalError: cannot access local variable \'offset\' where it is not associated with a value).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L104: retira while not html_end and (item := list_item.match(line, offset)) and ( → Check R11 ou regressão vermelha (rc=1, AssertionError: ('compact-scale-thematic-in-item', '  File "/tmp/worker-ahead-5pl6kery/kit/bin/sdd-worker-ahead", line 104\n    not in_paragraph or not item[1][0].isdigit() or int(item[1][:-1]) == 1\nIndentationError: unexpected indent\nLookahead stopped; retain its diagnostic and collect the original runner result.\n')).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L antiga 99: repõe html_line = line[list_indents[-1]:] → mutante equivalente. A atribuição recolocada não é lida antes de ser sobrescrita no fim do laço.
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L antiga 100: repõe while not html_end and (item := re.match(r" {0,3}([-+*]|[0-9]{1,9}[.)]) {1,4}(?=\S)", html_line)) and ( → Check R11 ou regressão vermelha (rc=1, AssertionError: ('compact-scale-thematic-in-item', '  File "/tmp/worker-ahead-flvweatn/kit/bin/sdd-worker-ahead", line 103\n    while not html_end and (item := re.match(r" {0,3}([-+*]|[0-9]{1,9}[.)]) {1,4}(?=\\S)", html_line)) and (\n                                                                                                          ^\nSyntaxError: \'(\' was never closed\nLookahead stopped; retain its diagnostic and collect the original runner result.\n')).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L106: retira ) and not (item[1] != previous_marker and thematic.fullmatch(line, offset)): → Check R11 ou regressão vermelha (rc=1, AssertionError: ('compact-scale-thematic-in-item', '  File "/tmp/worker-ahead-lkigs7fj/kit/bin/sdd-worker-ahead", line 104\n    while not html_end and (item := list_item.match(line, offset)) and (\n                                                                       ^\nSyntaxError: \'(\' was never closed\nLookahead stopped; retain its diagnostic and collect the original runner result.\n')).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L107: altera offset, previous_marker = item.end(), item[1] → Check R11 ou regressão vermelha (rc=1, AssertionError: ('+ ', 4018015, 16036015)).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L108: retira list_indents.append(offset) → Check R11 ou regressão vermelha (rc=1, AssertionError: ('compact-scale-thematic-in-item', ['wait'], ['start', 'wait'])).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L antiga 102: repõe ) and not re.fullmatch(r" *(?:-(?: *-){2,}|\*(?: *\*){2,}) *", html_line): → Check R11 ou regressão vermelha (rc=1, AssertionError: ('compact-scale-thematic-in-item', '  File "/tmp/worker-ahead-y2lem_tf/kit/bin/sdd-worker-ahead", line 107\n    ) and not (item[1] != previous_marker and thematic.fullmatch(line, offset)):\n    ^\nSyntaxError: unmatched \')\'\nLookahead stopped; retain its diagnostic and collect the original runner result.\n')).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L antiga 103: repõe list_indents.append(list_indents[-1] + item.end()) → a inserção é redundante. Como substituição do append novo, deixou compact-nested-unique vermelho, só wait.
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L antiga 104: repõe html_line = html_line[item.end():] → Check R11 vermelho em compact-scale-thematic-in-item (UnboundLocalError: cannot access local variable \'html_line\' where it is not associated with a value).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: sdd-worker-ahead L110: retira html_line = line[offset:] → Check R11 vermelho em compact-scale-thematic-in-item (NameError: name \'html_line\' is not defined. Did you mean: \'html_end\'?).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L7: retira import runpy → Check R11 ou regressão vermelha (rc=1, NameError: name 'runpy' is not defined. Did you forget to import 'runpy'?).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L13: retira from types import SimpleNamespace → Check R11 ou regressão vermelha (rc=1, NameError: name 'SimpleNamespace' is not defined).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L32: retira def compact_scan_work(marker): → Check R11 ou regressão vermelha (rc=1, NameError: name 'marker' is not defined).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L33: retira scan = runpy.run_path(str(root / "bin/sdd-worker-ahead"))["local_anchors"] → Check R11 ou regressão vermelha (rc=1, NameError: name 'scan' is not defined).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L35: retira def measure(n): → Check R11 ou regressão vermelha (rc=1, IndentationError: unexpected indent).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L36: retira work = 0 → Check R11 ou regressão vermelha (rc=1, SyntaxError: no binding for nonlocal 'work' found).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L38: retira def counted(fullmatch, line, pos=0): → Check R11 ou regressão vermelha (rc=1, IndentationError: unexpected indent).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L39: retira nonlocal work → Check R11 ou regressão vermelha (rc=1, UnboundLocalError: cannot access local variable 'work' where it is not associated with a value).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L40: retira work += len(line) - pos → Check R11 ou regressão vermelha (rc=1, AssertionError: ('+ ', 0, 0)).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L41: retira return fullmatch(line, pos) → Check R11 ou regressão vermelha (rc=1).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L43: retira def compiled(pattern): → Check R11 ou regressão vermelha (rc=1, NameError: name 'compiled' is not defined. Did you mean: 'compile'?).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L44: retira regex = re.compile(pattern) → Check R11 ou regressão vermelha (rc=1, NameError: name 'regex' is not defined).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L45: retira return SimpleNamespace(match=regex.match, fullmatch=lambda *args: counted(regex.fullmatch, *args)) → Check R11 ou regressão vermelha (rc=1, AttributeError: 'NoneType' object has no attribute 'match').
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L47: retira scan.__globals__["re"] = SimpleNamespace( → Check R11 ou regressão vermelha (rc=1, SyntaxError: unmatched ')').
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L48: retira match=re.match, search=re.search, sub=re.sub, compile=compiled, → Check R11 ou regressão vermelha (rc=1, AttributeError: 'types.SimpleNamespace' object has no attribute 'compile').
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L49: retira fullmatch=lambda pattern, line: counted(re.compile(pattern).fullmatch, line), → Check R11 ou regressão vermelha (rc=1, AttributeError: 'types.SimpleNamespace' object has no attribute 'fullmatch').
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L50: retira ) → Check R11 ou regressão vermelha (rc=1, SyntaxError: '(' was never closed).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L51: retira assert scan(marker * n + "<script>\n\n# Owner request\n") == ["owner-request"] → Check R11 ou regressão vermelha (rc=1, AssertionError: ('+ ', 0, 0)).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L52: retira return work → Check R11 ou regressão vermelha (rc=1, TypeError: '<' not supported between instances of 'int' and 'NoneType').
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L54: retira small, large = measure(2000), measure(4000) → Check R11 ou regressão vermelha (rc=1, NameError: name 'small' is not defined. Did you mean: 'call'?).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L55: altera assert 0 < small and large <= 3 * small, (marker, small, large) → Check R11 ou regressão vermelha (rc=1, AssertionError: ('+ ', 4023, 8023)).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L282: retira "compact-scale-hyphens": ("- " * 4000 + "<script>\n\n" + instruction, True), → Check R11 ou regressão vermelha (rc=1, KeyError: 'compact-scale-hyphens').
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L283: retira "compact-scale-pluses": ("+ " * 4000 + "<script>\n\n" + instruction, True), → Check R11 ou regressão vermelha (rc=1, KeyError: 'compact-scale-pluses').
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L284: retira "compact-scale-thematic": ("* " * 4000 + "\n  <script>\n" + instruction, False), → Check R11 ou regressão vermelha (rc=1, KeyError: 'compact-scale-thematic').
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L285: retira "compact-scale-thematic-in-item": ("+ - - -\n    <script>\n  " + instruction, False), → Check R11 ou regressão vermelha (rc=1, KeyError: 'compact-scale-thematic-in-item').
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L296: retira if markup_case in ("compact-scale-hyphens", "compact-scale-pluses"): → Check R11 ou regressão vermelha (rc=1, IndentationError: unexpected indent).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker-ahead.py L297: retira compact_scan_work(content[:2]) → Check R11 ou regressão vermelha (rc=1, IndentationError: expected an indented block after 'if' statement on line 296).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker.sh L6504: retira got= → Check R11 vermelho (rc=1) ao iniciar com a saída da sonda anterior.
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker.sh L6505: retira for markup_case in compact-scale-hyphens compact-scale-pluses compact-scale-thematic compact-scale-thematic-in-item; do → Check R11 ou regressão vermelha (rc=2, bloco R11: line 9: syntax error near unexpected token `done').
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker.sh L6506: retira if ! result="$(python3 "$ROOT/tests/check-worker-ahead.py" "$ROOT" --preceding-markup "$markup_case" 2>&1)"; then → Check R11 ou regressão vermelha (rc=2, bloco R11: line 8: syntax error near unexpected token `fi').
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker.sh L6507: retira got="${got:+$got$'\n'}$markup_case: $result" → Check R11 ou regressão vermelha (rc=2, bloco R11: line 8: syntax error near unexpected token `fi').
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker.sh L6508: retira fi → Check R11 ou regressão vermelha (rc=2, bloco R11: line 9: syntax error near unexpected token `done').
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker.sh L6509: retira done → Check R11 ou regressão vermelha (rc=2, bloco R11: line 16: syntax error: unexpected end of file).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker.sh L6510: retira if [ -z "$got" ]; then → Check R11 ou regressão vermelha (rc=2, bloco R11: line 12: syntax error near unexpected token `else').
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker.sh L6511: troca o marcador verde → Check R11 ou regressão vermelha (rc=0).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker.sh L6512: retira else → Check R11 ou regressão vermelha (rc=1).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker.sh L6513: retira fail 'owner request bounds compact list scan before wait' \ → controle negativo divergiu (rc=127, bloco R11: line 14: bounded scan work and unchanged dispatch, wait and runner verdict: command not found).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker.sh L6514: retira 'bounded scan work and unchanged dispatch, wait and runner verdict' "$got" → Check R11 ou regressão vermelha (rc=2, bloco R11: line 16: syntax error: unexpected end of file).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: check-worker.sh L6515: retira fi → Check R11 ou regressão vermelha (rc=2, bloco R11: line 16: syntax error: unexpected end of file).
+- 2026-11-28 01:04 · `R11` · R11 sabotage: ignora separador temático mesmo quando a sequência muda de marcador → compact-scale-thematic-in-item vermelho (start indevido antes de wait).
+- 2026-11-28 01:04 · `R11` · Os controles antes e depois das sabotagens ficaram verdes, com grupo próprio, teto de 25 s e limite de 256 MiB por processo. Linhas em branco e comentários não alteram o sensor. O procedimento público e o pipeline descrevem o mesmo limite.
+- 2026-11-28 01:04 · `R11` · Em fda9359e e 2a7d8917, dobrar de 2.000 para 4.000 marcadores elevou o contador de 4.018.015 para 16.036.015. Em 20664af1, o mesmo ensaio deu 4.023 e 8.023. As quatro fixtures preservaram o despacho, uma espera e o veredito local. R8, R9, R10, a reserva única e a retomada concorrente passaram.
+- 2026-11-28 01:04 · `R11` · Ao fim da suíte inicial, a branch continha o commit vazio 3a988471, com a mesma árvore de 2a7d8917. Mantive-o e comparei o diff final com a cópia isolada usada na suíte.
+- 2026-11-28 01:04 · `R11` · A primeira execução na cópia sob /tmp recusou o controle externo da sonda de ledger. A repetição usou SDD_MUTATION_FIXTURE_ROOT no checkout da missão, como o sensor prevê, sem alterar a sonda.
+- 2026-11-28 01:04 · `R11` · Check R11 → 1. tests/run-all.sh → rc 0, 21 etapas, 112 → 113 sondas do worker e 3 casos skipped do Codex. As 103 âncoras do TODO ficaram no alvo. Nenhum GitHub nem Codex real foi acionado.
+- intervention: sdd run --phase REVIEW (the starting phase was forced from the CLI) — REVIEW — 2026-11-28 01:21 · written by the runner
+- 2026-11-28 01:39 · `R12` · REVIEW r8, achado #1. Separador temático após HTML de lista não abre parágrafo. O head conta título oculto e inverte o despacho em dois casos. Os controles, R10, R11 e a suíte passaram.
+- 2026-11-28 02:31 · `R12` · Base 3731d796: tests/run-all.sh → rc 0. Na fixture pública, hidden disparou antes da espera e duplicate só esperou. visible e root-duplicate ficaram verdes. Todos preservaram uma espera, stderr vazio e o veredito phase-ceiling.
+- 2026-11-28 02:31 · `R12` · R12 sabotage: sdd-worker-ahead L84: remove sublinhados da expressão temática → AssertionError: ('thematic-after-html-underscores', ['wait'], ['start', 'wait']) (rc=1)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: sdd-worker-ahead L120: restaura a leitura do separador como texto → AssertionError: ('thematic-after-html-hidden', ['wait'], ['start', 'wait']) (rc=1)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker-ahead.py L209: retira thematic = "10. - <script></script>\n\n    ***\n<sample-box>\n" → NameError: name 'thematic' is not defined (rc=1)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker-ahead.py L287: retira "thematic-after-html-hidden": (thematic + instruction, False), → KeyError: 'thematic-after-html-hidden' (rc=1)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker-ahead.py L288: retira "thematic-after-html-visible": (thematic + "\n" + instruction, True), → KeyError: 'thematic-after-html-visible' (rc=1)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker-ahead.py L289: retira "thematic-after-html-duplicate": (instruction + "\n" + thematic + instruction, True), → KeyError: 'thematic-after-html-duplicate' (rc=1)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker-ahead.py L290: retira "thematic-after-html-root-duplicate": (instruction + "\n" + thematic + "\n" + instruction, False), → KeyError: 'thematic-after-html-root-duplicate' (rc=1)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker-ahead.py L291: retira "thematic-after-html-hyphens": (thematic.replace("***", "- - -") + instruction, False), → KeyError: 'thematic-after-html-hyphens' (rc=1)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker-ahead.py L292: retira "thematic-after-html-in-item": ("10. ***\n<sample-box>\n" + instruction, False), → KeyError: 'thematic-after-html-in-item' (rc=1)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker-ahead.py L293: retira "thematic-after-html-underscores": (thematic.replace("***", "_ _ _") + instruction, False), → KeyError: 'thematic-after-html-underscores' (rc=1)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker.sh L6518: retira thematic_failures= → bloco R12: line 18: thematic_failures: unbound variable (rc=1)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker.sh L6519: retira for markup_case in thematic-after-html-{hidden,visible,duplicate,root-duplicate,hyphens,underscores,in-item}; do → bloco R12: line 14: markup_case: unbound variable (rc=1)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker.sh L6520: retira if ! result="$(python3 "$ROOT/tests/check-worker-ahead.py" "$ROOT" --preceding-markup "$markup_case" 2>&1)"; then → bloco R12: line 16: syntax error near unexpected token `fi' (rc=2)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker.sh L6521: retira thematic_failures="${thematic_failures:+$thematic_failures$'\n'}$markup_case: $result" → bloco R12: line 16: syntax error near unexpected token `fi' (rc=2)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker.sh L6522: retira fi → bloco R12: line 17: syntax error near unexpected token `done' (rc=2)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker.sh L6523: retira done → bloco R12: line 27: syntax error: unexpected end of file (rc=2)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker.sh L6524: retira if [ -z "$thematic_failures" ]; then → bloco R12: line 20: syntax error near unexpected token `else' (rc=2)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker.sh L6525: retira pass 'owner request treats thematic breaks as paragraph boundaries before html' → bloco R12: line 20: syntax error near unexpected token `else' (rc=2)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker.sh L6526: retira else → Check R12 sem a saída exigida no controle verde (rc=1)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker.sh L6527: retira fail 'owner request treats thematic breaks as paragraph boundaries before html' → bloco R12: line 22: one turn before wait only for a unique visible heading, with the same runner verdict: command not found (rc=0)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker.sh L6528: retira 'one turn before wait only for a unique visible heading, with the same runner verdict' "$thematic_failures" → bloco R12: line 27: syntax error: unexpected end of file (rc=2)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: check-worker.sh L6529: retira fi → bloco R12: line 27: syntax error: unexpected end of file (rc=2)
+- 2026-11-28 02:31 · `R12` · R12 sabotage: sdd-worker-ahead L120: confere o separador antes do marcador do item → AssertionError: ('thematic-after-html-in-item', ['wait'], ['start', 'wait']) (rc=1)
+- 2026-11-28 02:31 · `R12` · Os controles verde e negativo passaram antes e depois das 23 sabotagens em cópia isolada, com grupo próprio, teto de 25 s e 256 MiB por processo. Linhas em branco e comentários não alteram o sensor. O procedimento público e o pipeline descrevem o mesmo limite de parágrafo.
+- 2026-11-28 02:31 · `R12` · A primeira repetição da suíte passou no worker e reprovou três âncoras de TODO.md deslocadas pela quebra de linha em commands/sdd-worker.md. A correção conservou as linhas do procedimento e o reteste confirmou as 103 âncoras.
+- 2026-11-28 02:31 · `R12` · Check R12 → 1. SDD_MUTATION_FIXTURE_ROOT no checkout da missão, tests/run-all.sh → rc 0, 21 etapas, 114 sondas do worker e 3 casos skipped do Codex. R10, R11, reserva única e retomada concorrente verdes. Nenhum GitHub ou planner Codex real foi acionado no reteste.
+- intervention: sdd run --phase REVIEW (the starting phase was forced from the CLI) — REVIEW — 2026-11-28 02:49 · written by the runner
+- 2026-11-28 03:06 · `R12` · REVIEW r9: cinco asserções vermelhas no blob anterior e sete casos verdes no head, com o veredito do runner preservado. Check R12 → 1. Suíte verde em 21 etapas, 114 sondas do worker e 3 casos skipped do Codex. Nota A em todos os critérios, sem novo incremento.
+- 2026-11-28 03:43 · `DOCS` · Glossário, pipeline e Kaizen em `a87547b3`. Suíte rc 0 em 21 etapas, 114 sondas do worker e 3 casos Codex em skipped. As 104 âncoras e os 18 marcadores locais foram conferidos. Checklist em `45-docs.md`.
+- 2026-11-28 04:56 · REVIEW r10 · O PR #529 está aberto com head f02f2be1 e integração da main. Preflight verde. A revisão completa confirmou falhas em local/ci, revalidação do preflight e título ATX. Os apontamentos do PR foram encaminhados em R13–R19, com reteste isolado e disposição ainda pendente.
+- 2026-11-28 05:50 · `R13` · A base e5ad6380 passou em 21 etapas. No vermelho novo, a expiração simulada ainda devolvia PID e as rotas públicas run e retry abriam Claude com o teto de US$ 60 ou engoliam a falha na leitura tardia.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L10759 retira } → /tmp/r13-mut-yz45pid5/bin/sdd: line 14534: syntax error: unexpected end of file (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L10762 retira delegated_claude_reload_cap() { → /tmp/r13-mut-eaixxc9o/bin/sdd: line 10773: syntax error near unexpected token `}' (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L10763 retira [ "$PHASE_ENGINE" = claude ] && [ -n "$1" ] && [ "$DRY_RUN" != 1 ] || return 0 → run/standalone: rc=0, calls=['gate', 'claude|40'], output=▸ mission 20260101-fixture — fixture (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L10765 retira BUDGET_MISSION_USD="$( → /tmp/r13-mut-b6a1lwf1/bin/sdd: line 10770: syntax error near unexpected token `)' (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L10766 retira set -Ee → run/source: rc=0, calls=['gate', 'claude|60'], output=▸ mission 20260101-fixture — fixture (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L10767 retira trap 'die "$CONFIG_FILE could not be loaded"' ERR → run/source: rc=17, calls=['gate'], output=▸ mission 20260101-fixture — fixture (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L10768 retira config_reload >&2 → run/valid: rc=0, calls=['gate', 'claude|60'], output=▸ mission 20260101-fixture — fixture (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L10769 retira [ "$PHASE_ENGINE" = claude ] || die "PHASE_ENGINE changed during admission — start a new invocation" → run/harness: rc=0, calls=['gate', 'claude|60'], output=▸ mission 20260101-fixture — fixture (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L10770 retira printf '%s' "$BUDGET_MISSION_USD" → run/valid: rc=1, calls=['gate'], output=▸ mission 20260101-fixture — fixture (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L10771 retira )" → /tmp/r13-mut-l38275p1/bin/sdd: line 10773: syntax error near unexpected token `}' (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L10772 retira [ -n "$BUDGET_MISSION_USD" ] || die "$CONFIG_FILE could not be loaded" → run/source-no-cap: rc=1, calls=['gate'], output=▸ mission 20260101-fixture — fixture (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L10773 retira delegated_claude_cap_check "$1" → run/raised: rc=0, calls=['gate', 'claude|100'], output=▸ mission 20260101-fixture — fixture (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L11031 retira delegated_claude_reload_cap "$delegated_cap" → run/valid: rc=0, calls=['gate', 'claude|60'], output=▸ mission 20260101-fixture — fixture (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L11329 retira delegated_claude_reload_cap "$delegated_cap" → inline: rc=3, calls='gate\nclaude|60\nclaude|60\n', output=▸ mission 20260101-fixture — fixture (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L11313 repõe BUDGET_MISSION_USD="$( → /tmp/r13-mut-tqb52mnf/bin/sdd: line 11332: syntax error near unexpected token `fi' (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L11314 repõe config_reload >&2 → inline: rc=17, calls='gate\nclaude|60\n', output=▸ mission 20260101-fixture — fixture (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L11315 repõe [ "$PHASE_ENGINE" = claude ] || die "PHASE_ENGINE changed during a retry — start a new invocation" → sem diferença, a linha antiga só refaz sobre a foto anterior o que a leitura nova já verifica
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L11316 repõe delegated_claude_cap_check "$delegated_cap" → sem diferença, a linha antiga só refaz sobre a foto anterior o que a leitura nova já verifica
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L11318 repõe )" || return $? → /tmp/r13-mut-cswub1k_/bin/sdd: line 11329: syntax error near unexpected token `)' (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L11591 retira delegated_claude_reload_cap "$delegated_cap" → retry/valid: rc=3, calls=['gate', 'claude|60'], output=  intervention noted in docs/handoffs/20260101-fixture/checkpoint.md and committed: sdd retry (the phase was relaunched from the CLI with a fresh session) — QA (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: commands/sdd-worker.md L316 retira budget_verdict="$(sdd-worker budget "$campaign_dir" 2>&1)" || { rc=$?; printf '%s\n' "$budget_verdict" >&2; exit "$rc"; } → allowed: rc=1, calls=['preflight'], stderr='\nUnreadable mission cap: \n' (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: commands/sdd-worker.md L317 retira budget_line="${budget_verdict%%$'\n'*}" → allowed: rc=1, calls=['preflight', 'budget'], stderr='\nUnreadable mission cap: campaign US$ 0.00 of 100.00 — 1 mission(s); mission cap US$ 60\n' (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: commands/sdd-worker.md L318 retira cap_pattern='^campaign (known )?US\$ .+; mission cap US\$ ([0-9]+([.][0-9]+)?)$' → allowed: rc=0, calls=['preflight', 'budget', 'next', 'allows', 'run||'], stderr='\n' (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: commands/sdd-worker.md L319 retira [[ "$budget_line" =~ $cap_pattern ]] || { printf 'Unreadable mission cap: %s\n' "$budget_verdict" >&2; exit 1; } → allowed: rc=0, calls=['preflight', 'budget', 'next', 'allows', 'run||'], stderr='\n' (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: commands/sdd-worker.md L320 retira fresh_cap="${BASH_REMATCH[2]}" → allowed: rc=0, calls=['preflight', 'budget', 'next', 'allows', 'run||'], stderr='\n' (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: commands/sdd-worker.md L321 retira next_verdict="$(sdd-worker next "$campaign_dir" 2>&1)" || { rc=$?; printf '%s\n' "$next_verdict" >&2; exit "$rc"; } → allowed: rc=1, calls=['preflight', 'budget'], stderr='\nRun selection changed: \n' (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: commands/sdd-worker.md L322 retira [[ "${next_verdict%%$'\n'*}" == "run $lot $mission — "* ]] || { printf 'Run selection changed: %s\n' "$next_verdict" >&2; exit 1; } → changed-act: rc=0, calls=['preflight', 'budget', 'next', 'allows', 'run|60|60'], stderr='\n' (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: commands/sdd-worker.md L323 retira allows_rc=0 → allowed: rc=2, calls=['preflight', 'budget', 'next', 'allows'], stderr='\nallowed run at pr\nbash: line 45: exit: : numeric argument required\n' (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: commands/sdd-worker.md L324 retira allows_verdict="$(sdd-worker allows "$campaign_dir" run --mission "$mission_dir" 2>&1)" || allows_rc=$? → allowed: rc=0, calls=['preflight', 'budget', 'next', 'run|60|60'], stderr='\n' (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: commands/sdd-worker.md L325 retira if [ "$allows_rc" != 0 ]; then → /tmp/r13-mut-gk1mighb/launch: line 24: syntax error near unexpected token `fi' (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: commands/sdd-worker.md L326 retira [[ "$allows_rc" = 1 && "$allows_verdict" == 'ask run needs '* && → assisted: rc=1, calls=['preflight', 'budget', 'next', 'allows'], stderr='\nbash: line 44: ask run needs pr, effective assisted — unsigned: command not found\nask run needs pr, effective assisted — unsigned\n' (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: commands/sdd-worker.md L327 retira "$allows_verdict" == "${approved_run_ask:-}" && "$fresh_cap" == "$cap" ]] || → /tmp/r13-mut-n203kbw2/launch: line 23: conditional binary operator expected (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: commands/sdd-worker.md L328 retira { printf '%s\n' "$allows_verdict" >&2; exit "$allows_rc"; } → /tmp/r13-mut-8ezlubl2/launch: line 24: syntax error near unexpected token `fi' (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: commands/sdd-worker.md L329 retira fi → /tmp/r13-mut-w57pyu30/launch: line 36: syntax error: unexpected end of file (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: commands/sdd-worker.md L330 retira cap="$fresh_cap" → new-cap: rc=0, calls=['preflight', 'budget', 'next', 'allows', 'run|60|60'], stderr='\n' (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6356 retira worktree="$launch_worktree" cap="$launch_cap" mission=launch-mission log="$launch_box/run.log" → FAIL  run launch requires successful worktree preflight — claude (rc 1, calls: ); claude-red (rc 1, calls: ); codex-kit (rc 1, calls: ); codex-red (rc 1, calls: ); codex-no-suite (rc 1, calls: ); codex-target (rc 1, calls: ); restart (rc 1, calls: ); drift (rc 1, calls: ) (rc=0)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6357 retira campaign_dir="$launch_campaign" lot=L1 mission_dir="$worktree/docs/handoffs/$mission" → FAIL  run launch requires successful worktree preflight — claude (rc 1, calls: preflight); codex-kit (rc 1, calls: preflight); codex-target (rc 1, calls: preflight); restart (rc 1, calls: preflight) (rc=0)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6358 retira sdd-worker() { → /tmp/r13-wire-xmr71k3u/probe: line 87: syntax error near unexpected token `}' (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6359 retira case "$1" in → /tmp/r13-wire-gm3oqjjb/probe: line 82: syntax error near unexpected token `)' (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6360 retira budget) printf '%s\n' 'campaign US$ 0.00 of 100.00 — 1 mission(s); mission cap US$ 40' ;; → FAIL  run launch requires successful worktree preflight — claude (rc 92, calls: preflight); codex-kit (rc 92, calls: preflight); codex-target (rc 92, calls: preflight); restart (rc 92, calls: preflight); drift (rc 92, calls: preflight) (rc=0)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6361 retira next) printf '%s\n' "run $lot $mission — approved" ;; → FAIL  run launch requires successful worktree preflight — claude (rc 92, calls: preflight); codex-kit (rc 92, calls: preflight); codex-target (rc 92, calls: preflight); restart (rc 92, calls: preflight); drift (rc 92, calls: preflight) (rc=0)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6362 retira allows) [ "$5" = "$mission_dir" ] && printf '%s\n' 'allowed run at pr' ;; → FAIL  run launch requires successful worktree preflight — claude (rc 92, calls: preflight); codex-kit (rc 92, calls: preflight); codex-target (rc 92, calls: preflight); restart (rc 92, calls: preflight); drift (rc 92, calls: preflight) (rc=0)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6363 retira *) return 92 ;; → sem diferença no controle (rc=0). Na fixture verde, o escopo de exportação antigo ou o braço de argumento inesperado não muda a resposta às três chamadas válidas.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6364 retira esac → /tmp/r13-wire-texfy5kc/probe: line 87: syntax error near unexpected token `}' (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6365 retira } → /tmp/r13-wire-9pu0vabs/probe: line 92: syntax error near unexpected token `)' (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6356 repõe export worktree="$launch_worktree" cap="$launch_cap" mission=launch-mission log="$launch_box/run.log" → sem diferença no controle (rc=0). Na fixture verde, o escopo de exportação antigo ou o braço de argumento inesperado não muda a resposta às três chamadas válidas.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6388 retira fi → /tmp/r13-wire-uluvnt6j/probe: line 119: syntax error: unexpected end of file (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6391 retira if got="$(python3 "$ROOT/tests/check-worker-admission.py" "$ROOT" 2>&1)"; then → /tmp/r13-wire-_jd36us8/probe: line 115: syntax error near unexpected token `else' (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6392 retira pass 'runner admission revalidates delegation and cap after gates' → /tmp/r13-wire-6irywzfm/probe: line 115: syntax error near unexpected token `else' (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6393 retira else → FAIL  runner admission revalidates delegation and cap after gates — (rc=0)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6395 retira 'revalidate the selected run before its PID and the Claude cap before each session' "$got" → /tmp/r13-wire-vn_3933t/probe: line 119: syntax error: unexpected end of file (rc=2)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L2 retira """Check worker launch admission and the public Claude runner with local processes.""" → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L3 retira import os → controle verde tornou-se vermelho (NameError: name 'os' is not defined. Did you forget to import 'os'?, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L4 retira from pathlib import Path → controle verde tornou-se vermelho (NameError: name 'Path' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L5 retira import shutil → controle verde tornou-se vermelho (NameError: name 'shutil' is not defined. Did you forget to import 'shutil'?, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L6 retira import subprocess → controle verde tornou-se vermelho (NameError: name 'subprocess' is not defined. Did you forget to import 'subprocess'?, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L7 retira import sys → controle verde tornou-se vermelho (NameError: name 'sys' is not defined. Did you forget to import 'sys'?, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L8 retira import tempfile → controle verde tornou-se vermelho (NameError: name 'tempfile' is not defined. Did you mean: 'compile'? Or did you forget to import 'tempfile'?, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L11 retira ROOT = Path(sys.argv[1]).resolve() → controle verde tornou-se vermelho (NameError: name 'ROOT' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L12 retira MISSION = "20260101-fixture" → controle verde tornou-se vermelho (NameError: name 'MISSION' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L13 retira ASK = "ask run needs pr, effective assisted — unsigned" → controle verde tornou-se vermelho (NameError: name 'ASK' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L14 retira SUCCESS_BUDGET = "campaign US$ 0.00 of 100.00 — 1 mission(s); mission cap US$" → controle verde tornou-se vermelho (NameError: name 'SUCCESS_BUDGET' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L17 retira def bash(path, script, env): → sintaxe Python: unexpected indent na linha 17
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L18 retira return subprocess.run(["bash", "-c", script], cwd=path, env=env, text=True, → sintaxe Python: unmatched ')' na linha 18
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L19 retira capture_output=True, timeout=20) → sintaxe Python: '(' was never closed na linha 18
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L22 retira def launch_cases(box, env): → controle verde tornou-se vermelho (NameError: name 'launch_cases' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L23 retira command = (ROOT / "commands/sdd-worker.md").read_text() → controle verde tornou-se vermelho (NameError: name 'command' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L24 retira block = command.split("### `run`\n", 1)[1].split("```bash\n", 1)[1].split("\n```", 1)[0] → controle verde tornou-se vermelho (NameError: name 'block' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L25 retira marker = box / "trace" → controle verde tornou-se vermelho (NameError: name 'marker' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L27 retira script = r''' → sintaxe Python: closing parenthesis ')' does not match opening parenthesis '{' on line 38 na linha 42
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L28 retira trap 'wait' EXIT → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L29 retira cap=60 → controle verde tornou-se vermelho (assisted, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L30 retira lot=L1 → controle verde tornou-se vermelho (allowed, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L31 retira engine=claude → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L32 retira campaign_dir="$PWD/campaign" → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L33 retira worktree="$PWD" → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L34 retira mission=20260101-fixture → controle verde tornou-se vermelho (allowed, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L35 retira mission_dir="$PWD/docs/handoffs/$mission" → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L36 retira log="$PWD/run.log" → controle verde tornou-se vermelho (allowed, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L37 retira approved_run_ask="$FIXTURE_CONSENT" → controle verde tornou-se vermelho (assisted, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L38 retira export -n cap → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L39 retira sdd-worker() { → controle verde tornou-se vermelho (allowed, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L40 retira [ "${2:-}" = "$campaign_dir" ] && [ -f "$FIXTURE_TRACE" ] || return 92 → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L41 retira printf '%s\n' "$1" >> "$FIXTURE_TRACE" → controle verde tornou-se vermelho (allowed, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L42 retira case "$*" in → controle verde tornou-se vermelho (FileNotFoundError: [Errno 2] No such file or directory: '/tmp/sdd-admission-9ej88_pz/launch/trace', rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L43 retira "budget $campaign_dir") printf '%s\n' "$FIXTURE_BUDGET"; return "$FIXTURE_BUDGET_RC" ;; → controle verde tornou-se vermelho (allowed, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L44 retira "next $campaign_dir") printf '%s\n' "$FIXTURE_NEXT"; return "$FIXTURE_NEXT_RC" ;; → controle verde tornou-se vermelho (allowed, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L45 retira "allows $campaign_dir run --mission $mission_dir") printf '%s\n' "$FIXTURE_ALLOW"; return "$FIXTURE_ALLOW_RC" ;; → controle verde tornou-se vermelho (allowed, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L46 retira *) return 92 ;; → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L47 retira esac → controle verde tornou-se vermelho (FileNotFoundError: [Errno 2] No such file or directory: '/tmp/sdd-admission-q6lh6wn8/launch/trace', rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L48 retira } → controle verde tornou-se vermelho (FileNotFoundError: [Errno 2] No such file or directory: '/tmp/sdd-admission-08ehcvay/launch/trace', rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L49 retira ''' → sintaxe Python: unmatched ')' na linha 52
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L50 retira shim = box / "sdd" → controle verde tornou-se vermelho (NameError: name 'shim' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L51 retira shim.write_text(r'''#!/usr/bin/env bash → sintaxe Python: unmatched ')' na linha 52
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L52 retira case "$*" in → controle verde tornou-se vermelho (FileNotFoundError: [Errno 2] No such file or directory: '/tmp/sdd-admission-ewyvaw_o/launch/trace', rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L53 retira preflight) printf '%s\n' preflight > "$FIXTURE_TRACE" ;; → controle verde tornou-se vermelho (FileNotFoundError: [Errno 2] No such file or directory: '/tmp/sdd-admission-81gtsn19/launch/trace', rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L54 retira 'run 20260101-fixture') → controle verde tornou-se vermelho (FileNotFoundError: [Errno 2] No such file or directory: '/tmp/sdd-admission-udawcvl6/launch/trace', rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L55 retira printf 'run|%s|%s\n' "$BUDGET_MISSION_USD" "$SDD_DELEGATED_MISSION_CAP_USD" >> "$FIXTURE_TRACE" ;; → controle verde tornou-se vermelho (FileNotFoundError: [Errno 2] No such file or directory: '/tmp/sdd-admission-s1t8e66u/launch/trace', rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L56 retira *) exit 92 ;; → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L57 retira esac → controle verde tornou-se vermelho (FileNotFoundError: [Errno 2] No such file or directory: '/tmp/sdd-admission-1hlkyqaf/launch/trace', rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L58 retira ''') → sintaxe Python: invalid syntax. Perhaps you forgot a comma? na linha 51
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L59 retira shim.chmod(0o755) → controle verde tornou-se vermelho (FileNotFoundError: [Errno 2] No such file or directory: '/tmp/sdd-admission-bnha89yi/launch/trace', rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L60 retira selection = f"run L1 {MISSION} — approved\nahead plan L2" → controle verde tornou-se vermelho (NameError: name 'selection' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L61 retira granted = "allowed run at pr" → controle verde tornou-se vermelho (NameError: name 'granted' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L62 retira cases = ( → sintaxe Python: unexpected indent na linha 62
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L63 retira ("allowed", f"{SUCCESS_BUDGET} 60", 0, selection, 0, granted, 0, "", "60", ""), → controle negativo perdeu allowed (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L64 retira ("new-cap", f"{SUCCESS_BUDGET} 40", 0, selection, 0, granted, 0, "", "40", ""), → controle negativo perdeu new-cap (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L65 retira ("known-cap", f"campaign known US$ 15.00 of 100.00 — 1 mission(s); mission cap US$ 30.50\nbilling — unknown", → sintaxe Python: unexpected indent na linha 66
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L66 retira 0, selection, 0, granted, 0, "", "30.50", ""), → sintaxe Python: '(' was never closed na linha 62
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L67 retira ("budget-stop", "no room — campaign ceiling", 1, selection, 0, granted, 0, "", "", "no room"), → controle negativo perdeu budget-stop (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L68 retira ("budget-unread", "missing cap", 0, selection, 0, granted, 0, "", "", "cap"), → controle negativo perdeu budget-unread (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L69 retira ("budget-noise", "junk; mission cap US$ 60", 0, selection, 0, granted, 0, "", "", "cap"), → controle negativo perdeu budget-noise (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L70 retira ("next-error", f"{SUCCESS_BUDGET} 60", 0, selection, 3, granted, 0, "", "", "approved"), → controle negativo perdeu next-error (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L71 retira ("changed-act", f"{SUCCESS_BUDGET} 60", 0, selection.replace("run", "review"), 0, → sintaxe Python: unexpected indent na linha 72
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L72 retira granted, 0, "", "", "review L1"), → sintaxe Python: '(' was never closed na linha 62
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L73 retira ("changed-lot", f"{SUCCESS_BUDGET} 60", 0, selection.replace("L1", "L3"), 0, → sintaxe Python: unexpected indent na linha 74
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L74 retira granted, 0, "", "", "run L3"), → sintaxe Python: '(' was never closed na linha 62
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L75 retira ("changed-mission", f"{SUCCESS_BUDGET} 60", 0, selection.replace(MISSION, MISSION + "-other"), 0, → sintaxe Python: unexpected indent na linha 76
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L76 retira granted, 0, "", "", MISSION + "-other"), → sintaxe Python: '(' was never closed na linha 62
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L77 retira ("expiry", f"{SUCCESS_BUDGET} 60", 0, selection, 0, ASK.replace("unsigned", "expired"), 1, → sintaxe Python: unexpected indent na linha 78
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L78 retira "", "", "expired"), → sintaxe Python: '(' was never closed na linha 62
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L79 retira ("assisted", f"{SUCCESS_BUDGET} 60", 0, selection, 0, ASK, 1, ASK, "60", ""), → controle negativo perdeu assisted (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L80 retira ("changed-ask", f"{SUCCESS_BUDGET} 60", 0, selection, 0, ASK.replace("unsigned", "expired"), 1, → sintaxe Python: unexpected indent na linha 81
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L81 retira ASK, "", "expired"), → sintaxe Python: '(' was never closed na linha 62
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L82 retira ("changed-assisted-cap", f"{SUCCESS_BUDGET} 40", 0, selection, 0, ASK, 1, ASK, "", "unsigned"), → controle negativo perdeu changed-assisted-cap (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L83 retira ("invalid-request", f"{SUCCESS_BUDGET} 60", 0, selection, 0, ASK, 2, ASK, "", "unsigned"), → controle negativo perdeu invalid-request (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L84 retira ("unknown-ask", f"{SUCCESS_BUDGET} 60", 0, selection, 0, "no result", 1, "no result", "", "no result"), → controle negativo perdeu unknown-ask (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L85 retira ) → sintaxe Python: '(' was never closed na linha 62
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L86 retira failures = [] → controle negativo perdeu o diagnóstico esperado (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L87 retira for name, budget, budget_rc, next_, next_rc, allow, allow_rc, consent, cap, why in cases: → sintaxe Python: unexpected indent na linha 87
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L88 retira (box / "run.log").unlink(missing_ok=True) → controle verde tornou-se vermelho (budget-stop, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L89 retira result = bash(box, script + block + '\nwait "$!"', dict( → sintaxe Python: unexpected indent na linha 89
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L90 retira env, PATH=f"{box}:{env['PATH']}", FIXTURE_TRACE=str(marker), FIXTURE_CONSENT=consent, → controle verde tornou-se vermelho (FileNotFoundError: [Errno 2] No such file or directory: '/tmp/sdd-admission-5gpsse95/launch/trace', rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L91 retira FIXTURE_BUDGET=budget, FIXTURE_BUDGET_RC=str(budget_rc), FIXTURE_NEXT=next_, → controle verde tornou-se vermelho (allowed, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L92 retira FIXTURE_NEXT_RC=str(next_rc), FIXTURE_ALLOW=allow, FIXTURE_ALLOW_RC=str(allow_rc))) → sintaxe Python: '(' was never closed na linha 89
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L93 retira calls = marker.read_text().splitlines() → controle verde tornou-se vermelho (NameError: name 'calls' is not defined. Did you mean: 'cases'?, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L94 retira expected = ["preflight", "budget"] → controle verde tornou-se vermelho (NameError: name 'expected' is not defined. Did you mean: 'expected_rc'?, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L95 retira if budget_rc == 0 and budget.startswith(("campaign US$", "campaign known US$")): → sintaxe Python: unexpected indent na linha 95
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L96 retira expected.append("next") → controle verde tornou-se vermelho (allowed, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L97 retira if next_rc == 0 and next_ == selection: → sintaxe Python: unexpected indent na linha 97
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L98 retira expected.append("allows") → sintaxe Python: expected an indented block after 'if' statement on line 97 na linha 98
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L99 retira if cap: → controle verde tornou-se vermelho (next-error, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L100 retira expected.append(f"run|{cap}|{cap}") → sintaxe Python: expected an indented block after 'if' statement on line 99 na linha 100
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L101 retira expected_rc = 0 if cap else (budget_rc or next_rc or allow_rc or 1) → controle verde tornou-se vermelho (NameError: name 'expected_rc' is not defined. Did you mean: 'expected'?, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L102 retira if (calls != expected or result.returncode != expected_rc → sintaxe Python: unexpected indent na linha 102
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L103 retira or (why and why not in result.stderr) → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L104 retira or len(result.stdout.splitlines()) != bool(cap) → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L105 retira or (box / "run.log").exists() != bool(cap)): → sintaxe Python: '(' was never closed na linha 102
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L106 retira failures.append(f"{name}: rc={result.returncode}, calls={calls}, stderr={result.stderr!r}") → sintaxe Python: expected an indented block after 'if' statement on line 102 na linha 106
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L107 retira return failures → controle verde tornou-se vermelho (TypeError: 'NoneType' object is not iterable, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L110 retira def runner_cases(box, env): → controle verde tornou-se vermelho (NameError: name 'runner_cases' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L111 retira repo = box / "repo" → controle verde tornou-se vermelho (NameError: name 'repo' is not defined. Did you mean: 'repr'?, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L112 retira mission = repo / "docs/handoffs" / MISSION → controle verde tornou-se vermelho (NameError: name 'mission' is not defined. Did you mean: 'sessions'?, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L113 retira mission.mkdir(parents=True) → controle verde tornou-se vermelho (FileNotFoundError: [Errno 2] No such file or directory: '/tmp/sdd-admission-862gufaw/runner/repo/docs/handoffs/20260101-fixture/00-missao.md', rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L114 retira for directory in (repo / ".sdd", repo / ".claude/agents"): → sintaxe Python: unexpected indent na linha 114
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L115 retira directory.mkdir(parents=True) → sintaxe Python: expected an indented block after 'for' statement on line 114 na linha 115
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L116 retira shutil.copy(ROOT / "agents/sdd-qa.md", repo / ".claude/agents") → controle verde tornou-se vermelho (run/standalone, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L117 retira (repo / ".gitignore").write_text(".sdd/logs/\n") → controle verde tornou-se vermelho (run/standalone, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L118 retira cfg = repo / ".sdd/config.sh" → controle verde tornou-se vermelho (NameError: name 'cfg' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L119 retira initial = "PROJECT_NAME=fixture\nDEFAULT_BRANCH=main\nTEST_CMD='bash fixture-test.sh'\nHAT_WRITES_EXTRA=sdd-qa:.sdd/config.sh\nBUDGET_MISSION_USD=60\n" → controle verde tornou-se vermelho (NameError: name 'initial' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L120 retira cfg.write_text(initial) → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L121 retira (mission / "00-missao.md").write_text(f"---\nmissao: {MISSION}\nbranch: mission\naprovacao: auto\n---\n") → controle verde tornou-se vermelho (run/standalone, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L122 retira (mission / "01-plano.md").touch() → controle verde tornou-se vermelho (run/standalone, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L123 retira (mission / "20-handoff-exec.md").write_text("# EXEC\n\n## TL;DR\n\nFixture.\n") → controle verde tornou-se vermelho (run/standalone, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L124 retira (repo / "fixture-test.sh").write_text(r'''printf '%s\n' gate >> "$FIXTURE_TRACE" → sintaxe Python: unmatched ')' na linha 125
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L125 retira case "$FIXTURE_EDIT" in → controle verde tornou-se vermelho (run/standalone, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L126 retira missing) rm .sdd/config.sh ;; → controle verde tornou-se vermelho (run/missing, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L127 retira inline) : ;; → controle verde tornou-se vermelho (inline, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L128 retira *) printf '%s\n' "$FIXTURE_EDIT" >> .sdd/config.sh ;; → controle verde tornou-se vermelho (run/valid, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L129 retira esac → controle verde tornou-se vermelho (run/standalone, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L130 retira ''') → sintaxe Python: unterminated triple-quoted string literal (detected at line 221) na linha 140
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L131 retira marker = box / "trace" → controle verde tornou-se vermelho (NameError: name 'marker' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L132 retira env = dict(env, PATH=f"{box}:{env['PATH']}", FIXTURE_TRACE=str(marker), PHASE_ENGINE="claude", → sintaxe Python: unexpected indent na linha 132
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L133 retira BUDGET_MISSION_USD="60", SDD_DELEGATED_MISSION_CAP_USD="60") → sintaxe Python: '(' was never closed na linha 132
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L134 retira (box / "claude").write_text(r'''#!/usr/bin/env bash → sintaxe Python: unterminated triple-quoted string literal (detected at line 221) na linha 140
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L135 retira cat >/dev/null → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L136 retira printf 'claude|%s\n' "$BUDGET_MISSION_USD" >> "$FIXTURE_TRACE" → controle verde tornou-se vermelho (run/standalone, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L137 retira if [ "$FIXTURE_EDIT" = inline ]; then → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L138 retira printf '%s\n' 'return 17' >> .sdd/config.sh → controle verde tornou-se vermelho (inline, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L139 retira fi → controle verde tornou-se vermelho (inline, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L140 retira printf '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0,"num_turns":1}\n' → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L141 retira ''') → sintaxe Python: unterminated triple-quoted string literal (detected at line 221) na linha 134
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L142 retira (box / "claude").chmod(0o755) → controle verde tornou-se vermelho (run/standalone, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L143 retira (box / "gh").write_text("#!/usr/bin/env bash\nexit 97\n") → controle verde tornou-se vermelho (FileNotFoundError: [Errno 2] No such file or directory: '/tmp/sdd-admission-uefsvtby/runner/gh', rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L144 retira (box / "gh").chmod(0o755) → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L146 retira def git(*args): → sintaxe Python: unexpected indent na linha 146
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L147 retira return subprocess.check_output(["git", *args], cwd=repo, env=env, text=True).strip() → sintaxe Python: expected an indented block after function definition on line 146 na linha 148
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L149 retira git("init", "-qb", "mission") → controle verde tornou-se vermelho (subprocess.CalledProcessError: Command '['git', 'config', 'user.email', 'fixture@example.com']' returned non-zero exit status 128., rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L150 retira git("config", "user.email", "fixture@example.com") → controle verde tornou-se vermelho (subprocess.CalledProcessError: Command '['git', 'commit', '-qm', 'Cria missão de teste']' returned non-zero exit status 128., rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L151 retira git("config", "user.name", "Fixture") → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L152 retira git("add", ".") → controle verde tornou-se vermelho (subprocess.CalledProcessError: Command '['git', 'commit', '-qm', 'Cria missão de teste']' returned non-zero exit status 1., rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L153 retira git("commit", "-qm", "Cria missão de teste") → controle verde tornou-se vermelho (subprocess.CalledProcessError: Command '['git', 'rev-parse', 'HEAD']' returned non-zero exit status 128., rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L154 retira (mission / "checkpoint.md").write_text("| ID | Incremento | Check | Status | Commit |\n" → sintaxe Python: unexpected indent na linha 154
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L155 retira "|---|---|---|---|---|\n" → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L156 retira f"| I1 | Fixture | true | done | {git('rev-parse', 'HEAD')} |\n") → sintaxe Python: '(' was never closed na linha 154
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L157 retira git("add", ".") → controle verde tornou-se vermelho (subprocess.CalledProcessError: Command '['git', 'commit', '-qm', 'Fecha o incremento anterior']' returned non-zero exit status 1., rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L158 retira git("commit", "-qm", "Close the previous increment") → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L159 retira cases = ( → sintaxe Python: unexpected indent na linha 159
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L160 retira ("standalone", "BUDGET_MISSION_USD=40", 0, "60", ""), → sem diferença nos controles. O caso isolado discrimina a retirada da guarda de Claude delegado, não a versão de base sem a guarda nova.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L161 retira ("valid", "BUDGET_MISSION_USD=40", 0, "40", ""), → controle negativo perdeu retry/valid, run/valid (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L162 retira ("room-after-gate", "BUDGET_MISSION_USD=40", 0, "40", ""), → controle negativo perdeu retry/room-after-gate, run/room-after-gate (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L163 retira ("raised", "BUDGET_MISSION_USD=100", 1, "", "outside the signed mission cap of 60"), → controle negativo perdeu retry/raised, run/raised (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L164 retira ("zero", "BUDGET_MISSION_USD=0", 1, "", "outside the signed mission cap of 60"), → controle negativo perdeu retry/zero, run/zero (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L165 retira ("spent", "BUDGET_MISSION_USD=30", 3, "", "US$ 30.00 spent against BUDGET_MISSION_USD=30"), → controle negativo perdeu retry/spent, run/spent (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L166 retira ("missing", "missing", 1, "", "does not exist"), → controle negativo perdeu retry/missing, run/missing (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L167 retira ("syntax", "broken=(", 1, "", "has a bash syntax error"), → controle negativo perdeu retry/syntax, run/syntax (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L168 retira ("source", "return 17", 1, "", "could not be loaded"), → controle negativo perdeu retry/source, run/source (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L169 retira ("source-mid-file", "false; BUDGET_MISSION_USD=40", 1, "", "could not be loaded"), → controle negativo perdeu retry/source-mid-file, run/source-mid-file (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L170 retira ("source-no-cap", "exit 0", 1, "", "could not be loaded"), → controle negativo perdeu retry/source-no-cap, run/source-no-cap (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L171 retira ("source-stdout", "echo config-output; BUDGET_MISSION_USD=40", 0, "40", ""), → controle negativo perdeu retry/source-stdout, run/source-stdout (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L172 retira ("harness", "PHASE_ENGINE=codex", 1, "", "PHASE_ENGINE changed"), → controle negativo perdeu retry/harness, run/harness (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L173 retira ) → sintaxe Python: '(' was never closed na linha 159
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L174 retira failures = [] → controle negativo perdeu o diagnóstico esperado (rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L175 retira for verb in ("run", "retry"): → sintaxe Python: unexpected indent na linha 175
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L176 retira for name, edit, rc, cap, why in cases: → controle verde tornou-se vermelho (NameError: name 'name' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L177 retira cfg.write_text(initial.replace("=60", "=20") if name == "room-after-gate" else initial) → controle verde tornou-se vermelho (run/zero, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L178 retira marker.write_text("") → controle verde tornou-se vermelho (run/valid, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L179 retira logs = repo / ".sdd/logs" / MISSION → controle verde tornou-se vermelho (NameError: name 'logs' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L180 retira shutil.rmtree(logs, ignore_errors=True) → controle verde tornou-se vermelho (FileExistsError: [Errno 17] File exists: '/tmp/sdd-admission-eohhokmr/runner/repo/.sdd/logs/20260101-fixture', rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L181 retira if name in {"spent", "room-after-gate"}: → sintaxe Python: unexpected indent na linha 181
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L182 retira logs.mkdir(parents=True) → controle verde tornou-se vermelho (FileNotFoundError: [Errno 2] No such file or directory: '/tmp/sdd-admission-0hf6_ofu/runner/repo/.sdd/logs/20260101-fixture/pipeline.log', rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L183 retira (logs / "pipeline.log").write_text("cost_usd=30\n") → controle verde tornou-se vermelho (run/spent, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L184 retira extra = ["--max-phases", "1"] if verb == "run" else [] → controle verde tornou-se vermelho (NameError: name 'extra' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L185 retira case_env = dict(env, FIXTURE_EDIT=edit) → controle verde tornou-se vermelho (NameError: name 'case_env' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L186 retira if name == "standalone": → sintaxe Python: unexpected indent na linha 186
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L187 retira del case_env["SDD_DELEGATED_MISSION_CAP_USD"] → sintaxe Python: expected an indented block after 'if' statement on line 186 na linha 187
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L188 retira result = subprocess.run([str(ROOT / "bin/sdd"), verb, MISSION, *extra], cwd=repo, → sintaxe Python: unexpected indent na linha 188
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L189 retira env=case_env, text=True, capture_output=True, timeout=20) → sintaxe Python: '(' was never closed na linha 188
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L190 retira calls = marker.read_text().splitlines() → controle verde tornou-se vermelho (NameError: name 'calls' is not defined. Did you mean: 'cases'?, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L191 retira sessions = [line for line in calls if line.startswith("claude|")] → controle verde tornou-se vermelho (NameError: name 'sessions' is not defined. Did you mean: 'mission'?, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L193 retira expected_rc = 3 if verb == "retry" and cap else rc → controle verde tornou-se vermelho (NameError: name 'expected_rc' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L194 retira if ("gate" not in calls or sessions != ([f"claude|{cap}"] if cap else []) → sintaxe Python: unexpected indent na linha 194
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L195 retira or result.returncode != expected_rc or why not in result.stdout + result.stderr): → sintaxe Python: '(' was never closed na linha 194
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L196 retira failures.append(f"{verb}/{name}: rc={result.returncode}, calls={calls}, " → sintaxe Python: unmatched ')' na linha 196
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L197 retira f"output={(result.stdout + result.stderr)[-1800:]}") → sintaxe Python: '(' was never closed na linha 196
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L198 retira cfg.write_text(initial) → controle verde tornou-se vermelho (inline, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L199 retira marker.write_text("") → controle verde tornou-se vermelho (inline, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L200 retira result = subprocess.run([str(ROOT / "bin/sdd"), "run", MISSION, "--max-phases", "2"], cwd=repo, → sintaxe Python: unexpected indent na linha 200
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L201 retira env=dict(env, FIXTURE_EDIT="inline"), text=True, capture_output=True, timeout=20) → sintaxe Python: '(' was never closed na linha 200
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L202 retira if (marker.read_text().splitlines() != ["gate", "claude|60"] or result.returncode != 1 → sintaxe Python: unexpected indent na linha 202
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L203 retira or "60" in result.stdout.splitlines() or "could not be loaded" not in result.stderr): → sintaxe Python: '(' was never closed na linha 202
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L204 retira failures.append(f"inline: rc={result.returncode}, calls={marker.read_text()!r}, " → sintaxe Python: unmatched ')' na linha 204
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L205 retira f"output={(result.stdout + result.stderr)[-1600:]}") → sintaxe Python: '(' was never closed na linha 204
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L206 retira return failures → controle verde tornou-se vermelho (TypeError: 'NoneType' object is not iterable, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L209 retira with tempfile.TemporaryDirectory(prefix="sdd-admission-") as tmp: → controle negativo perdeu allowed, assisted, budget-noise, budget-stop, budget-unread, changed-act, changed-ask, changed-assisted-cap, changed-lot, changed-mission, expiry, inline, invalid-request, known-cap, new-cap, next-error, retry/harness, retry/missing, retry/raised, retry/room-after-gate, retry/source, retry/source-mid-file, retry/source-no-cap, retry/source-stdout, retry/spent, retry/syntax, retry/valid, retry/zero, run/harness, run/missing, run/raised, run/room-after-gate, run/source, run/source-mid-file, run/source-no-cap, run/source-stdout, run/spent, run/syntax, run/valid, run/zero, unknown-ask (rc=0)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L210 retira box = Path(tmp) → controle verde tornou-se vermelho (NameError: name 'box' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L211 retira env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "SDD_", "BUDGET_"))} → controle verde tornou-se vermelho (NameError: name 'env' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L212 retira env.update(SDD_STATE_DIR=str(box / "state"), SDD_PHASE_PROGRESS="off", HOME=str(box / "home")) → controle verde tornou-se vermelho (run/standalone, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L213 retira (box / "launch").mkdir() → controle verde tornou-se vermelho (FileNotFoundError: [Errno 2] No such file or directory: '/tmp/sdd-admission-o6h_5fvn/launch/sdd', rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L214 retira (box / "runner").mkdir() → sem diferença nos controles. O par base/correção não distingue isoladamente esta preparação, limpeza, valor padrão ou evidência redundante da fixture.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L215 retira mode = sys.argv[2:] → controle verde tornou-se vermelho (NameError: name 'mode' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L216 retira failures = [] → controle verde tornou-se vermelho (NameError: name 'failures' is not defined, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L217 retira if mode != ["runner"]: → sintaxe Python: unexpected indent na linha 217
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L218 retira failures.extend(launch_cases(box / "launch", env)) → sintaxe Python: expected an indented block after 'if' statement on line 217 na linha 218
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L219 retira if mode != ["launch"]: → sem diferença nos controles. A suíte roda ambos os modos. O seletor só permite isolar o custo das sabotagens.
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L220 retira failures.extend(runner_cases(box / "runner", env)) → sintaxe Python: expected an indented block after 'if' statement on line 219 na linha 220
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L221 retira if failures: → controle verde tornou-se vermelho (rc 1, rc=1)
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker-admission.py L222 retira sys.exit("\n".join(failures)) → sintaxe Python: expected an indented block after 'if' statement on line 221 na linha 221
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-lang.sh L69 retira a nova entrada → controle do censo perde a recusa de prosa em português
+- 2026-11-28 05:50 · `R13` · R13 sabotage: tests/check-worker.sh L6394 retira a chamada de falha → controle negativo perde a marca FAIL do R13
+- 2026-11-28 05:50 · `R13` · R13 sabotage: bin/sdd L11317 repõe printf sem quebra de linha → inline encontra o teto avulso no stdout
+- 2026-11-28 05:50 · `R13` · Sabotagem em cópias isoladas, com grupo próprio, teto de 30 s no produto e na ligação da sonda, 40 s no teste Python e 256 MiB por processo. Controles positivos e negativos calibrados antes dos mutantes, com positivos repetidos depois. Comentários, espaços e prosa foram conferidos no parágrafo inteiro e nas repetições do procedimento.
+- 2026-11-28 05:50 · `R13` · O bloco público relê orçamento, seleção e autorização antes do PID. O consentimento assistido só vale para o mesmo pedido e teto. O runner Claude recarrega apenas o teto após os gates e verifica gasto, inclusive no retry interno. A guarda Codex permaneceu intacta. As 12 âncoras deslocadas ficaram no alvo.
+- 2026-11-28 05:50 · `R13` · Check R13 → 1. SDD_MUTATION_FIXTURE_ROOT no checkout da missão, tests/run-all.sh → rc 0, 21 etapas, 115 sondas do worker, 3 casos Codex em skipped. Preflight, R10–R12, reserva única, retomada concorrente e revalidação delegada passaram com processos simulados. O incremento R14 continua pending.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L6794 retira tc="${tc#"${tc%%[![:space:]]*}"}" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L6795 retira [ -n "$tc" ] || return 0 → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L6796 retira case "${tc%%[[:space:];&|()<>]*}" in → sintaxe Bash recusada na linha 6796.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L6797 retira TODO|true|:|echo|printf|exit) return 0 ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L6794 repõe [ -n "$tc" ] || return 1 → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L6795 repõe case "${tc%% *}" in → sintaxe Bash recusada na linha 6796.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L6796 repõe true|:|echo|printf|exit) return 0 ;; → sintaxe Bash recusada na linha 6796.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L13815 retira if [ "${1:-}" = _test-cmd-check ]; then → sintaxe Bash recusada na linha 13817.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L13816 retira [ "$#" -eq 2 ] && ! test_cmd_looks_noop "$2" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L13817 retira return $? → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd L13818 retira fi → sintaxe Bash recusada na linha 13862.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1550 retira local root="$1" head="$2" label="${3:-local/ci}" untracked="${4:-all}" here dirty → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1550 repõe local root="$1" head="$2" label="${3:-local/ci}" here dirty → controle sem diferença ao repor a linha, pois a declaração atual continua reatribuindo as mesmas variáveis.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1555 retira if ! dirty="$(GIT_OPTIONAL_LOCKS=0 git -C "$root" status --porcelain --untracked-files="$untracked")" || [ -n "$dirty" ]; then → sintaxe Bash recusada na linha 1557.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1555 repõe if ! dirty="$(GIT_OPTIONAL_LOCKS=0 git -C "$root" status --porcelain --untracked-files=all)" || [ -n "$dirty" ]; then → sintaxe Bash recusada na linha 1560.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1559 retira } → sintaxe Bash recusada na linha 2176.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1561 retira ci_snapshot() { → sintaxe Bash recusada na linha 1573.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1562 retira local root="$1" head="$2" scratch="$3" tree="$3/tree" source_git config exclude → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1563 retira source_git="$(git -C "$root" rev-parse --absolute-git-dir)" || return 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1564 retira exclude="$(git -C "$root" rev-parse --path-format=absolute --git-path info/exclude)" || return 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1565 retira git -C "$root" ls-files --others --ignored --exclude-standard --directory -z > "$scratch/ignored" || return 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1566 retira unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1567 retira git clone --quiet --shared --no-checkout -- "$source_git" "$tree" && → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1568 retira git -C "$tree" -c core.hooksPath=/dev/null checkout --quiet --detach "$head" || return 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1569 retira config="$(realpath -e -- "$tree/.sdd/config.sh")" && → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1570 retira git -C "$tree" --literal-pathspecs ls-files --error-unmatch -- "$config" >/dev/null || return 1 → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1572 retira if [ -f "$exclude" ]; then cp -- "$exclude" "$tree/.git/info/exclude" || return 1; fi → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1573 retira tar -C "$root" -cf - --null -T "$scratch/ignored" | tar -C "$tree" --keep-old-files -xf - → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1589 retira local root pr="$2" head pr_state repo producer result=success rc=0 worker_path scratch → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1574 repõe local root pr="$2" head pr_state repo producer result=success rc=0 → controle sem diferença ao repor a linha, pois a declaração atual continua reatribuindo as mesmas variáveis.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1605 retira worker_path="$(readlink -f -- "${BASH_SOURCE[0]}")" || return 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1609 retira scratch="$(mktemp -d "$(realpath -- "${TMPDIR:-/tmp}")/sdd-review-ci-XXXXXX")" || exit 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1610 retira trap 'rm -rf -- "$scratch"' EXIT → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1611 retira ci_snapshot "$root" "$head" "$scratch" >&2 || exit 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1613 retira CDPATH='' cd -- "$scratch/tree" || exit 1 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1594 repõe CDPATH='' cd -- "$root" || exit 1 → controle sem diferença ao repor a linha, pois o cd da cópia fixa o diretório efetivo antes da leitura e da suíte.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1617 retira if ! "${worker_path%/*}/sdd" _test-cmd-check "${TEST_CMD:-}" 4>&-; then → sintaxe Bash recusada na linha 1618.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1618 retira printf 'sdd-worker: TEST_CMD is not a suite command in .sdd/config.sh\n' >&2; exit 1 → sintaxe Bash recusada na linha 1618.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1598 repõe if [ -z "${TEST_CMD:-}" ]; then → sintaxe Bash recusada na linha 1629.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1599 repõe printf 'sdd-worker: TEST_CMD is empty in .sdd/config.sh\n' >&2; exit 1 → controle sem diferença ao repor a linha, pois o exit do ramo atual torna a mensagem anterior inalcançável.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1620 retira if [[ "$(pwd -P)/" != "$scratch/tree/"* ]]; then → sintaxe Bash recusada na linha 1621.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1621 retira printf 'sdd-worker: TEST_CMD config left the test checkout\n' >&2; exit 1 → sintaxe Bash recusada na linha 1621.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1622 retira fi → sintaxe Bash recusada na linha 1627.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1623 retira ci_clean_head "$scratch/tree" "$head" 'local/ci test checkout' no || exit 1 → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1601 repõe ci_clean_head "$root" "$head" || exit 1 → controle sem diferença ao repor a linha, pois a cópia preserva o conteúdo testado, e a árvore original ainda é conferida antes e depois.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1625 retira rc=$? → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1626 retira ci_clean_head "$scratch/tree" "$head" 'local/ci test checkout' no || exit 1 → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1627 retira printf '%s\n' "$rc" >&4 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: bin/sdd-worker L1603 repõe printf '%s\n' "$?" >&4 → FAIL  merge requires local ci on the tested head (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2050 retira fi → sintaxe Bash recusada na linha 503.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2052 retira got="" → diferencial no controle direcionado: um resultado herdado contamina a marca independente.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2053 retira dependency=$'local inputs/fixture\ninput' → controle verde tornou-se vermelho (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2054 retira mkdir -p "$RR/local inputs" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2055 retira printf '/local inputs/\n' >> "$RR/.git/info/exclude" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2056 retira printf 'fixture\n' > "$RR/$dependency" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2057 retira for mode in empty blank todo true colon echo printf exit listing local-config linked-config stable config-drift config-cwd changed; do → sintaxe Bash recusada na linha 494.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2058 retira case "$mode" in → sintaxe Bash recusada na linha 422.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2059 retira empty) ci_cmd='' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2060 retira blank) ci_cmd=$' \t\n ' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2061 retira todo) ci_cmd=TODO ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2062 retira true) ci_cmd=$' \ttrue; false || true' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2063 retira colon) ci_cmd=: ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2064 retira echo) ci_cmd='echo no tests' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2065 retira printf) ci_cmd='printf no-tests' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2066 retira exit) ci_cmd='exit 0' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2067 retira listing) ci_cmd=$'bash src/test-ci.sh\t"--list"' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2068 retira *) ci_cmd='(bash src/test-ci.sh --listen-port)' ;; → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2069 retira esac → sintaxe Bash recusada na linha 433.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2070 retira printf "TEST_CMD='%s'\n" "$ci_cmd" > "$RR/.sdd/config.sh" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2071 retira if [ "$mode" = local-config ]; then → sintaxe Bash recusada na linha 437.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2072 retira gitc rm -fq .sdd/config.sh → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2073 retira printf '/.sdd/config.sh\n' >> "$RR/.git/info/exclude" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2074 retira elif [ "$mode" = linked-config ]; then → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2075 retira mv "$RR/.sdd/config.sh" "$BOX/external-config" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2076 retira ln -s "$BOX/external-config" "$RR/.sdd/config.sh" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2077 retira fi → sintaxe Bash recusada na linha 494.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2078 retira if [ "$mode" = config-drift ]; then → sintaxe Bash recusada na linha 443.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2079 retira printf '%s\n' 'printf "edit\n" >> src/app.txt' >> "$RR/.sdd/config.sh" → sintaxe Bash recusada na linha 443.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2080 retira elif [ "$mode" = config-cwd ]; then → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2081 retira printf '%s\n' 'CDPATH= cd -- "$(cat "$GHFX/root")"' >> "$RR/.sdd/config.sh" → sintaxe Bash recusada na linha 445.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2082 retira fi → sintaxe Bash recusada na linha 494.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2083 retira cat >> "$RR/src/test-ci.sh" <<'SUITE' → controle verde tornou-se vermelho (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2084 retira [ "$1" = --listen-port ] → diferencial no controle direcionado: a sonda deixa passar a porta errada.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2085 retira [ "$(cat "$DEPENDENCY")" = fixture ] → diferencial no controle direcionado: a sonda deixa passar dados de dependência incorretos.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2086 retira [ -z "$(git status --porcelain --untracked-files=all)" ] → diferencial no controle direcionado: a sonda deixa passar a perda da exclusão local.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2087 retira pwd -P > "$GHFX/test-root" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2088 retira if [ -e "$GHFX/rewrite" ]; then printf 'edit\n' >> src/app.txt; fi → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2089 retira SUITE → sintaxe Bash recusada na linha 503.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2090 retira gitc commit -qam config → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2091 retira round "$MD/40-review-r2.md" "$(gitc rev-parse HEAD)" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2092 retira land "ci-real-$mode" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2093 retira export GHFX="$BOX/ghfx/ci-real-$mode" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2094 retira if [ "$mode" = local-config ]; then → sintaxe Bash recusada na linha 461.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2095 retira mkdir -p "$RR/.sdd" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2096 retira printf "TEST_CMD='%s'\n" "$ci_cmd" > "$RR/.sdd/config.sh" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2097 retira [ -f "$RR/.sdd/config.sh" ] || got="$got; fixture has no ignored local config" → diferencial no controle direcionado: a sonda deixa passar a ausência da configuração local que devia armar o caso.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2098 retira elif [ "$mode" = linked-config ]; then → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2099 retira [ -L "$RR/.sdd/config.sh" ] || got="$got; fixture has no link to external config" → sintaxe Bash recusada na linha 463.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2100 retira fi → sintaxe Bash recusada na linha 494.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2101 retira want_rc=1 want='not-ready local/ci: ' events="$HEADNOW pending" diagnostic='*TEST_CMD*' → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2102 retira case "$mode" in → sintaxe Bash recusada na linha 466.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2103 retira stable) → sintaxe Bash recusada na linha 467.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2104 retira gitc update-index --assume-unchanged src/test-ci.sh → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2105 retira printf 'exit 0\n' > "$RR/src/test-ci.sh" → diferencial no controle direcionado: a sonda deixa passar a cópia indevida do script local.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2106 retira [ -z "$(gitc status --porcelain)" ] || got="$got; fixture did not hide the source edit" → diferencial no controle direcionado: a marca do R14 deixa passar a fixture que não estava limpa.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2107 retira want_rc=0 want="ready $HEADNOW" events+=$'\n'"$HEADNOW"$'\n'"$HEADNOW success" diagnostic='' → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2108 retira ;; → sintaxe Bash recusada na linha 472.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2109 retira changed) → sintaxe Bash recusada na linha 473.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2110 retira : > "$GHFX/rewrite" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2111 retira events+=$'\n'"$HEADNOW" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2112 retira diagnostic='*requires a clean checkout*' → diferencial no controle direcionado: a sonda deixa passar alteração da suíte sem o diagnóstico específico.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2113 retira ;; → sintaxe Bash recusada na linha 477.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2114 retira config-drift) diagnostic='*requires a clean checkout*' ;; → diferencial no controle direcionado: a sonda deixa passar alteração do config sem o diagnóstico específico.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2115 retira config-cwd) diagnostic='*config left the test checkout*' ;; → diferencial no controle direcionado: a sonda deixa passar a mudança de diretório sem o diagnóstico específico.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2116 retira esac → sintaxe Bash recusada na linha 480.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2117 retira GIT_DIR="$RR/.git" GIT_WORK_TREE="$RR" DEPENDENCY="$dependency" PATH="$BOX/stub-ready:$PATH" worker review-ci "$MD" "$PRN" → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2119 retira if [ "$W_RC" != "$want_rc" ] || [ "$(cat "$GHFX/events" 2>/dev/null)" != "$events" ] || → sintaxe Bash recusada na linha 482.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2120 retira [[ "$W_ERR" != $diagnostic ]]; then → sintaxe Bash recusada na linha 484.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2121 retira got="$got; $mode: rc $W_RC, events '$(cat "$GHFX/events" 2>/dev/null)', stderr '$W_ERR'" → sintaxe Bash recusada na linha 484.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2122 retira fi → sintaxe Bash recusada na linha 494.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2123 retira [ "$(cat "$RR/src/app.txt")" = two ] || got="$got; $mode: original checkout was edited" → diferencial no controle direcionado: a sonda deixa passar uma edição no checkout original.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2124 retira if [ "$mode" = stable ]; then → sintaxe Bash recusada na linha 491.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2125 retira tested_root="$(cat "$GHFX/test-root" 2>/dev/null || true)" → controle verde tornou-se vermelho (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2126 retira if [[ -z "$tested_root" || "$tested_root" == "$RR_REAL" || -e "$tested_root" ]]; then → sintaxe Bash recusada na linha 491.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2127 retira got="$got; stable: suite did not run in a cleaned-up snapshot" → sintaxe Bash recusada na linha 490.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2128 retira fi → sintaxe Bash recusada na linha 494.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2130 retira fi → sintaxe Bash recusada na linha 494.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2131 retira ready_is "after $mode" "$want_rc" "$want" "ci-real-$mode" → diferencial no controle direcionado: a sonda deixa passar ready indevido para pending.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2132 retira ready_reset → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2133 retira done → sintaxe Bash recusada na linha 503.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2134 retira if [ -z "$got" ]; then → sintaxe Bash recusada na linha 497.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2135 retira pass 'local ci requires real tests on stable head content' → sintaxe Bash recusada na linha 497.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2136 retira else → FAIL  local ci requires real tests on stable head content (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2137 retira fail 'local ci requires real tests on stable head content' \ → diferencial no controle direcionado: a suíte perde o rc 1 em controle negativo, embora a marca positiva continue ausente.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2138 retira 'only a completed suite on stable committed content replaces pending with success' "$got" → sintaxe Bash recusada na linha 503.
+- 2026-11-28 06:23 · `R14` · R14 sabotage: tests/check-worker.sh L2129 retira a remoção de assume-unchanged → o reset da fixture falha e o sensor do índice reprova (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: TODO.md repõe a âncora de bin/sdd-worker:1598 → o sensor acusa âncora fora do alvo (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: TODO.md repõe a âncora de bin/sdd-worker:1955 → o sensor acusa âncora fora do alvo (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: TODO.md repõe a âncora de bin/sdd-worker:1657 → o sensor acusa âncora fora do alvo (rc 1).
+- 2026-11-28 06:23 · `R14` · R14 sabotage: TODO.md repõe a âncora de tests/check-worker.sh:2103 → o sensor acusa âncora fora do alvo (rc 1).
+- 2026-11-28 06:23 · `R14` · Sabotagem em cópias isoladas, com grupo próprio, teto de 40 s e 256 MiB por processo. Os controles verdes passaram antes e depois. Das 136 mudanças executáveis, 118 ficaram vermelhas na remoção ou reposição, 13 perderam evidência em controles direcionados e 5 reposições eram redundantes.
+- 2026-11-28 06:23 · `R14` · As quatro âncoras movidas passaram e a reposição isolada de cada uma falhou com teto de 15 s. Os parágrafos do procedimento e do pipeline foram conferidos com os demais usos de review-ci e local/ci.
+- 2026-11-28 06:23 · `R14` · O teste do R14 ficou vermelho antes do conserto. O comando em branco e o script alterado só no checkout chegavam a ready sem executar a suíte do commit. O controle positivo leu a dependência ignorada com quebra de linha no caminho e executou o script versionado.
+- 2026-11-28 06:23 · `R14` · O produtor deixa pending para comando recusado, configuração fora do SHA, alteração rastreada ou suíte incompleta. Falha real e mudança de head continuaram bloqueando pr-ready com GitHub simulado.
+- 2026-11-28 06:23 · `R14` · Check R14 → 1 em cc349c5e. SDD_MUTATION_FIXTURE_ROOT no checkout da missão, tests/run-all.sh → rc 0, 21 etapas, 116 sondas do worker, 3 casos Codex em skipped. R15 continua pending.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1846` repõe if [ "$stage" != replied ]; then → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1836` retira review_pr_still_open "$root" "$pr" "$head" || return $? → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1846` repõe stage="$(review_thread_stage "$record" "$login" "$body")" || r… → a reposição isolada repete uma leitura ou uma atribuição que o fluxo já faz antes de resolver.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1846` repõe fi → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1846` repõe printf 'not-ready threads: reply or finding on thread %s chang… → a reposição isolada emite diagnóstico redundante na tentativa que já fica pendente.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1846` repõe gh_review_threads "$root" "$repo" "$pr" || return $? → a reposição isolada repete uma leitura ou uma atribuição que o fluxo já faz antes de resolver.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1835` repõe review_pr_still_open "$root" "$pr" "$head" || return $? → a reposição isolada repete uma leitura ou uma atribuição que o fluxo já faz antes de resolver.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1849` retira if [ "$stage" != replied ]; then → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1846` repõe return 1 → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1846` repõe review_pr_still_open "$root" "$pr" "$head" || return $? → a reposição isolada repete uma leitura ou uma atribuição que o fluxo já faz antes de resolver.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1852` retira fi → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1847` retira gh_review_threads "$root" "$repo" "$pr" || return $? → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1850` retira printf 'not-ready threads: reply or finding on thread %s chang… → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1848` retira stage="$(review_thread_stage "$record" "$login" "$body")" || r… → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1920` retira text = $0 → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1919` retira { → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1921` retira if (text !~ /^    /) sub(/^ +/, "", text) → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1923` retira mark = substr(text, 1, 1) → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1922` retira if (match(text, /^(```+|~~~+)/)) { → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1924` retira if (!width) { fence = mark; width = RLENGTH; next } → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1851` retira return 1 → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1925` retira if (mark == fence && RLENGTH >= width && substr(text, RLENGTH … → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1853` retira review_pr_still_open "$root" "$pr" "$head" || return $? → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1926` retira width = 0; next → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1927` retira } → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1929` retira } → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1928` retira } → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1930` retira width { next } → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1931` retira text ~ /^##[ \t]+(Decis\303\265es do grill|Grill decisions)( \… → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1919` repõe /^## (Decis[^\n]* do grill|Grill decisions)([[:blank:](]|$)/ { → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1863` retira "api user --jq .login") → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1935` retira text ~ /^##?([ \t]|$)/ { section = 0 } → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `bin/sdd-worker:1935` repõe /^#{1,2} / { section = 0 } → a regra antiga é redundante porque os limites que ela cobre já são reconhecidos pela nova.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1868` retira ;; → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1867` retira printf 'worker-account\n'; exit 0 → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1865` retira if [ -f "$fx/view-after-login" ]; then cp "$fx/view-after-logi… → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1864` retira if [ -f "$fx/threads-after-login" ]; then cp "$fx/threads-afte… → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2388` retira for race in edit extra unread head new-head; do → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2389` retira finding_worker f-thread → set -u recusou o estado incompleto da fixture (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1866` retira if [ -f "$fx/view-after-refresh" ]; then mv "$fx/view-after-re… → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2391` retira land "fresh-$race" → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2392` retira fx="$BOX/ghfx/fresh-$race" → set -u recusou o estado incompleto da fixture (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1863` repõe "api user --jq .login") printf 'worker-account\n'; exit 0 ;; → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2390` retira record_finding thread_A thread "$Z1" → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2395` retira if [ "$race" != new-head ]; then → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2387` retira r15_thread_result="" → set -u recusou o estado incompleto da fixture (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:1873` retira if [ -f "$fx/view-armed" ]; then mv "$fx/view-armed" "$fx/view… → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2393` retira cp "$BOX/ghfx/f-thread/threads" "$fx/threads" → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2399` retira [[ "$W_RC" == 3 && "$(cat "$fx/review-events")" == "$expected"… → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2394` retira expected="" → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2397` retira finding_worker "fresh-$race" --resolve → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2402` retira fi → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2403` retira want=1 → set -u recusou o estado incompleto da fixture (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2404` retira case "$race" in → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2405` retira edit) jq '.data.repository.pullRequest.reviewThreads.nodes[0].… → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2406` retira "$fx/threads" > "$fx/threads-after-login" ;; → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2396` retira touch "$fx/resolve-fail" → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2407` retira extra) jq '.data.repository.pullRequest.reviewThreads.nodes[0]… → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2408` retira "$fx/threads" > "$fx/threads-after-login" ;; → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2398` retira expected="reply thread_A $Z1"$'\n''resolve thread_A' → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2400` retira || r15_thread_result+=" $race: fixture did not leave an exact … → redundante para a decisão no produto correto e nos controles medidos, a linha só acusa uma montagem malsucedida.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2412` retira esac → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2401` retira rm "$fx/resolve-fail" → o controle verde não mudou, mas a sonda perdeu evidência com o worker anterior.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2414` retira [[ "$W_RC" == "$want" && "$(cat "$fx/review-events" 2>/dev/nul… → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2410` retira head) jq --arg head "$B" '.headRefOid = $head' "$fx/view" > "$… → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2409` retira unread) printf '{}\n' > "$fx/threads-after-login"; want=3 ;; → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2416` retira case "$race" in → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2411` retira new-head) jq --arg head "$B" '.headRefOid = $head' "$fx/view" … → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2413` retira finding_worker "fresh-$race" --resolve → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2420` retira esac || r15_thread_result+=" $race: missing diagnostic." → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2415` retira || r15_thread_result+=" $race after inventory: rc $W_RC or thr… → o controle verde não mudou, mas a sonda perdeu evidência com o worker anterior.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2422` retira done → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2418` retira unread) [[ "$W_ERR" == *'answered an invalid page'* ]] ;; → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2417` retira edit|extra) [[ "$W_OUT" == 'not-ready threads: reply or findin… → o controle verde não mudou, mas a sonda perdeu evidência nos dois controles adversos.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2421` retira ready_reset → a sonda de resolução de thread reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2678` retira for world in grill-fenced-only grill-fenced-real grill-duplica… → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2679` retira { → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2680` retira cat <<'EXAMPLES' → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2419` retira head|new-head) [[ "$W_ERR" == *'pull request head or state cha… → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2677` retira got="$r15_thread_result" → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2682` retira ## Examples → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2684` retira ````markdown → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2685` retira ## Grill decisions → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2686` retira 1. A fenced example. → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2687` retira ``` → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2688` retira ## Grill decisions → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2736` retira fi → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2689` retira 2. A shorter fence does not close the block. → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2690` retira ~~~~ → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2691` retira ## Grill decisions → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2693` retira ```` → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2692` retira 3. A different fence does not close the block. → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2694` retira ~~~~markdown → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2695` retira ~~~~ trailing text → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2696` retira ## Grill decisions → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2698` retira ~~~~~ → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2702` retira EXAMPLES → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2697` retira 4. A closing fence cannot carry text. → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2703` retira if [ "$world" != grill-fenced-only ]; then → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2706` retira fi → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2707` retira if [ "$world" = grill-duplicate ]; then → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2708` retira printf '\n%s\n\n1. A second real section.\n' "$(sed -n '/^## D… → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2709` retira fi → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2700` retira ## Decisions elsewhere do grill → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2711` retira } >> "$MD/00-missao.md" → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2712` retira land "$world" → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2713` retira worker pr-grill "$MD" → set -u recusou o estado incompleto da fixture (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2714` retira case "$world" in → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2715` retira grill-fenced-only) → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2701` retira 1. A heading outside the contract. → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2705` retira cat "$BOX/grill" → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2704` retira printf '\n' → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2718` retira ;; → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2719` retira grill-fenced-real) → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2710` retira printf '\n## Next section\n\nNot a grill choice.\n' → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2717` retira ready_is "$world" 0 "ready $HEADNOW" "$world" → o controle verde não mudou, mas a sonda perdeu evidência nos dois controles adversos.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2723` retira ;; → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2716` retira [[ "$W_RC" == 0 && -z "$W_OUT" ]] || got+=" examples became de… → o controle verde não mudou, mas a sonda perdeu evidência nos dois controles adversos.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2724` retira grill-duplicate) → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2722` retira ready_is "$world" 0 "ready $HEADNOW" "$world" → o controle verde não mudou, mas a sonda perdeu evidência nos dois controles adversos.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2720` retira [[ "$W_RC" == 0 && "$W_OUT" == "$grill_body" ]] || got+=" real… → o controle verde não mudou, mas a sonda perdeu evidência nos dois controles adversos.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2721` retira serve_grill_body "$world" "$grill_body" → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2728` retira esac → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2730` retira done → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2731` retira if [ -z "$got" ]; then → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2732` retira pass 'worker uses fresh thread evidence and actual grill decis… → bash -n recusou a estrutura (rc 2).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2726` retira ready_is "$world" 1 'not-ready grill: cannot read the choices'… → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2725` retira [[ "$W_RC" == 1 && -z "$W_OUT" ]] || got+=" duplicate sections… → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2727` retira ;; → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2729` retira ready_reset → o controle verde não mudou, mas a sonda perdeu evidência com validação ou diagnóstico alterados.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2733` retira else → a sonda de grill reprovou (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2734` retira fail 'worker uses fresh thread evidence and actual grill decis… → o controle verde não mudou, mas a sonda perdeu evidência nos dois controles adversos.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/check-worker.sh:2735` retira 'no stale thread writes, examples ignored and duplicate grill … → o controle verde não mudou, mas a sonda perdeu evidência nos dois controles adversos.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `TODO.md` repõe a âncora de `bin/sdd-worker:1988` → o sensor de âncoras acusa 12 linhas de distância (rc 1).
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `TODO.md` repõe a âncora de `tests/check-worker.sh:2190` → a distância de oito linhas ainda passa na margem de dez do sensor, a âncora nova aponta para a definição exata.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `TODO.md` remove o registro da cerca recuada → a contagem volta a 81 e diverge da catraca de 82.
+- 2026-11-28 07:48 · `R15` · R15 sabotage: `tests/health-baseline.txt` repõe 81 → a catraca diverge da contagem de 82 produzida por tests/check-todo.sh.
+- 2026-11-28 07:48 · `R15` · Sabotagem em cópias isoladas, com grupos próprios, teto de 35 s e 256 MiB por processo. Todos os controles verdes passaram. Das 133 mudanças executáveis, 93 ficaram vermelhas diretamente, 33 perderam evidência nos controles adversos e sete foram redundantes. Todas as remoções no código do worker reprovaram.
+- 2026-11-28 07:48 · `R15` · Os parágrafos do procedimento de revisão e do pipeline foram conferidos juntos. A releitura vale também para uma resposta de tentativa anterior e ainda exige o mesmo head aberto. O renderer e o gate ignoram exemplos cercados, preservam as decisões reais e recusam seção duplicada.
+- 2026-11-28 07:48 · `R15` · A árvore abriu com TODO.md, bin/sdd-worker, commands/sdd-worker.md, docs/pipeline.md, tests/check-worker.sh e tests/health-baseline.txt alterados. As mudanças eram do R15 e do registro fora de escopo. Não havia .bak nem mutante aplicado no checkout.
+- 2026-11-28 07:48 · `R15` · Fora de escopo em TODO.md › Contrato e configuração: a sonda de disposição dentro de cerca com três espaços retornou ready quando deveria bloquear. A reprodução foi isolada. A implementação do leitor de disposições não foi alterada.
+- 2026-11-28 07:48 · `R15` · O diff inicial do R15 já trazia o teste e o conserto. Vermelho reconstituído em cópia com o worker anterior: tests/check-worker.sh saiu 1 e só a sonda do R15 falhou. Com o worker corrigido, retomada válida resolve uma vez, enquanto evidência alterada, leitura ruim e mudança de head deixam a thread sem nova escrita.
+- 2026-11-28 07:48 · `R15` · Check R15 → 1 em 484f9496. No conteúdo do commit, SDD_MUTATION_FIXTURE_ROOT no checkout da missão e tests/run-all.sh → rc 0, 21 etapas, 117 sondas do worker, três casos Codex em skipped. R16 continua pending.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:605 remove local head="" manifest slug diagnostic_fd=1 → controle verde ficou vermelho (rc 1) em merge literal failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:608 remove 6) [[ "$2" == merge && "$5" == --head && "$6" =~ ^[0-9a-f]{40}$ ]] || { usage; return 2; } → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:609 remove head="$6" ;; → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:641 remove if [ -n "$head" ]; then → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:642 remove slug="${val%/}"; slug="${slug##*/}" → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge mission-drift failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:643 remove if ! manifest="$(git -C "$val" show "$head:./00-missao.md" 2>/dev/null)" || → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:644 remove [[ "$mc" != "$id" || -z "$lot" || "$(fm_value "$mf" missao)" != "$slug" || → controle verde ficou vermelho (rc 1) em merge campaign-drift failed, merge empty-lot failed, merge live-mission-drift failed, merge lot-drift failed, merge mission-drift failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:645 remove "$(fm_value /dev/stdin missao <<< "$manifest")" != "$slug" || → controle verde ficou vermelho (rc 1) em merge mission-drift failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:646 remove "$(fm_value /dev/stdin campaign <<< "$manifest")" != "$mc" || → controle verde ficou vermelho (rc 1) em merge campaign-drift failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:647 remove "$(fm_value /dev/stdin lot <<< "$manifest")" != "$lot" ]]; then → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:648 remove printf 'sdd-worker: mission identity in %s does not match %s for %s\n' "$mf" "$head" "$id" >&2 → controle verde ficou vermelho (rc 1) em merge campaign-drift failed, merge empty-lot failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:649 remove return 2 → controle verde ficou vermelho (rc 1) em merge campaign-drift failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:650 remove fi → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:651 remove printf '%s\n' "$lot" → controle verde ficou vermelho (rc 1) em merge assisted failed, merge literal failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:652 remove diagnostic_fd=2 → controle verde ficou vermelho (rc 1) em merge assisted failed, merge literal failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:653 remove elif [ "$mc" != "$id" ]; then → controle verde ficou vermelho (rc 1) em merge assisted failed, merge literal failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:636 repõe if [ "$mc" != "$id" ]; then → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:672 remove printf 'allowed %s at %s\n' "$2" "$LEVEL" >&"$diagnostic_fd" → controle verde ficou vermelho (rc 1) em merge literal failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:655 repõe printf 'allowed %s at %s\n' "$2" "$LEVEL" → controle verde ficou vermelho (rc 1) em merge literal failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:675 remove printf 'ask %s needs %s, effective %s — %s\n' "$2" "$need" "$LEVEL" "$LEVEL_WHY" >&"$diagnostic_fd" → controle verde ficou vermelho (rc 1) em merge assisted failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: bin/sdd-worker:658 repõe printf 'ask %s needs %s, effective %s — %s\n' "$2" "$need" "$LEVEL" "$LEVEL_WHY" → controle verde ficou vermelho (rc 1) em merge assisted failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:249 remove checked_base="$(git rev-parse "$base_ref")" && checked_head="$(git rev-parse HEAD)" || exit 1 → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:251 remove git merge-base --is-ancestor "$predecessor_merge" "$checked_base" && → controle verde ficou vermelho (rc 1) em approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:252 remove git merge-base --is-ancestor "$checked_base" "$checked_head" && current_approval || exit 1 → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:249 repõe git merge-base --is-ancestor "$predecessor_merge" "$base_ref" && → controle verde ficou vermelho (rc 1) em approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:250 repõe git merge-base --is-ancestor "$base_ref" HEAD && current_approval || exit 1 → controle verde ficou vermelho (rc 1) em approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:251 repõe checked_base="$(git rev-parse "$base_ref")" && checked_head="$(git rev-parse HEAD)" || exit 1 → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:548 remove if ! dirty="$(GIT_OPTIONAL_LOCKS=0 git status --porcelain --untracked-files=all)" || [ -n "$dirty" ]; then → controle verde ficou vermelho (rc 1) em scope hidden failed, scope stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:546 repõe if ! dirty="$(GIT_OPTIONAL_LOCKS=0 git status --porcelain)" || [ -n "$dirty" ]; then → controle verde ficou vermelho (rc 1) em scope hidden failed, scope stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:647 remove local campaign mission root repo lot → redundante: o corpo roda em subshell e atribui todos esses valores antes do uso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:645 repõe local campaign mission root repo manifest identity declared lot → redundante: a declaração antiga não altera nenhum valor usado no subshell.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:653 repõe sdd-worker allows "$campaign" merge --mission "$mission" >&2 || rc=$? → controle verde ficou vermelho (rc 1) em merge literal failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:654 repõe [ "$rc" -le 1 ] || return "$rc" → redundante: nessa posição, o rc ainda é zero.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:662 remove lot="$(sdd-worker allows "$campaign" merge --mission "$mission" --head "$sha")" || rc=$? → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:663 remove [ "$rc" -le 1 ] || return "$rc" → controle verde ficou vermelho (rc 1) em merge grant-error failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:664 remove [ -n "$lot" ] || return 2 → controle verde ficou vermelho (rc 1) em merge grant-empty failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:662 repõe manifest="$(git -C "$mission" show "$sha:./00-missao.md")" || return 2 → controle verde ficou vermelho (rc 1) em merge missing-head failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:663 repõe identity="$(awk ' → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:664 repõe NR == 1 { if ($0 != "---") exit 1; next } → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:665 repõe $0 == "---" { print campaign, lot; exit } → controle verde ficou vermelho (rc 1) em merge assisted failed, merge literal failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:666 repõe /^campaign: / && !campaign { campaign = $2 } → fragmento sem o programa AWK, não muda a concessão. A reversão do leitor completo reprova no controle de campanha literal.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:667 repõe /^lot: / && !lot { lot = $2 } → fragmento sem o programa AWK, não muda a concessão. O controle adverso completo aceita o lote divergente.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:668 repõe ' <<< "$manifest")" || return 2 → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:669 repõe read -r declared lot <<< "$identity" → controle verde ficou vermelho (rc 1) em merge assisted failed, merge literal failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: commands/sdd-worker.md:670 repõe [[ "$declared" == "${campaign##*/}" && -n "$lot" ]] || return 2 → controle verde ficou vermelho (rc 1) em merge assisted failed, merge literal failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:2641 remove allows) → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:2642 remove printf 'allows\n' >> "$GHFX/guards" → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:2643 remove [[ "$#" == 7 && "$6" == --head && "$7" == "$(jq -r .headRefOid "$GHFX/view")" ]] || return 2 → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:2644 remove printf 'L1\n'; return 1 ;; → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:2641 repõe allows) printf 'allows\n' >> "$GHFX/guards"; return 1 ;; → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3116 remove 'status --porcelain --untracked-files=all') → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3113 repõe 'status --porcelain') → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3194 remove fi → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3197 remove r16_approval() ( → controle verde ficou vermelho (rc 1).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3198 remove local world="$1" approval → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3199 remove local worktree="$BOX/approval-$1" mission=fixture-approval lot=L2 base=main campaign_dir="$BOX/campaign" → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3200 remove local ref="refs/remotes/origin/$base" kit="$worktree/kit" mission_dir="$worktree/$H/$mission" predecessor_merge="$A" rc=0 → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3201 remove mkdir -p "$mission_dir" "$worktree/.sdd" "$kit/tests" → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3202 remove touch "$mission_dir/checkpoint.md" "$worktree/.sdd/config.sh" → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3203 remove printf '%s\n' "$A" > "$worktree/base" → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3204 remove printf '%s\n' "$B" > "$worktree/head" → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3205 remove cat > "$kit/tests/check-checkpoint.sh" <<'CHECK' → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3207 remove printf '%s\n' '  ok    checkpoint.md: 1 pending Check(s), every one red at HEAD' → controle verde ficou vermelho (rc 1) em approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3208 remove CHECK → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3209 remove chmod +x "$kit/tests/check-checkpoint.sh" → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3210 remove git() { → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3211 remove case "$*" in → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3212 remove 'check-ref-format '*|'fetch --quiet --no-tags origin '*) return 0 ;; → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3213 remove "rev-parse $ref") cat "$worktree/base" ;; → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3214 remove 'rev-parse HEAD') cat "$worktree/head" ;; → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3215 remove 'merge-base --is-ancestor '*) → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3216 remove local older="$3" newer="$4" → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3217 remove printf '%s %s\n' "$older" "$newer" >> "$worktree/ancestry" → controle verde ficou vermelho (rc 1) em approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3218 remove [ "$older" != "$ref" ] || older="$(cat "$worktree/base")" → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3219 remove [ "$newer" != "$ref" ] || newer="$(cat "$worktree/base")" → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3220 remove [ "$newer" != HEAD ] || newer="$(cat "$worktree/head")" → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3221 remove [[ "$older" == "$A" && ( "$newer" == "$A" || "$newer" == "$B" ) ]] || return 1 → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3222 remove if [ "$newer" = "$B" ]; then → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3223 remove case "$world" in → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3224 remove base-moved) printf '%s\n' "$Z0" > "$worktree/base" ;; → controle verde ficou vermelho (rc 1) em approval base-moved failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3225 remove head-moved) printf '%s\n' "$Z0" > "$worktree/head" ;; → controle verde ficou vermelho (rc 1) em approval head-moved failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3226 remove esac → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3227 remove fi ;; → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3228 remove *) return 9 ;; → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3229 remove esac → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3230 remove } → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3231 remove sdd-worker() { → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3232 remove case "$1" in → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3233 remove next) printf 'approve %s %s — fixture\n' "$lot" "$mission" ;; → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3234 remove budget|allows) return 0 ;; → controle verde ficou vermelho (rc 1) em approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3235 remove *) return 9 ;; → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3236 remove esac → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3237 remove } → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3238 remove sdd() { printf '%s\n' "$*" >> "$worktree/approved"; } → controle verde ficou vermelho (rc 1) em approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3239 remove approval="$(awk '/^### `approve`$/ { on=1; next } on && /^### / { exit } → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3240 remove on && /^\x60\x60\x60bash$/ { code=1; next } code && /^\x60\x60\x60$/ { exit } code' "$COMMAND")" → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3241 remove [ -n "$approval" ] || exit 9 → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3242 remove eval "$approval" > "$worktree/checks" || rc=$? → controle verde ficou vermelho (rc 1) em approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3243 remove if [ "$world" = stable ]; then → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3244 remove [ "$rc" = 0 ] && [ "$(cat "$worktree/approved")" = "approve $mission" ] && → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3245 remove [ "$(cat "$worktree/ancestry")" = "$(printf '%s %s\n' "$predecessor_merge" "$A" "$A" "$B")" ] → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3246 remove else → controle verde ficou vermelho (rc 1) em approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3247 remove [ "$rc" = 1 ] && [ -s "$worktree/checks" ] && [ ! -e "$worktree/approved" ] → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3248 remove fi || { printf 'approval %s: rc %s\n' "$world" "$rc"; exit 1; } → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3249 remove ) → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3251 remove r16_merge() ( → controle verde ficou vermelho (rc 1).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3252 remove local world="$1" REPO="$BOX/r16-$1" id=r16 campaign_dir mission_dir fixture_sha rc=0 out → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3253 remove local slug=20990301-merge live_lot=L1 → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3254 remove [ "$world" != literal ] || id='r16 literal $1' → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3255 remove [ "$world" != assisted ] || live_lot=L2 → controle verde ficou vermelho (rc 1) em merge assisted failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3256 remove mkdir -p "$REPO/.sdd" → controle verde ficou vermelho (rc 1) em merge assisted failed, merge literal failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3257 remove command git init -qb main "$REPO" || exit 9 → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3258 remove printf 'ON_ESCALATION_CMD=:\n' > "$REPO/.sdd/config.sh" → controle verde ficou vermelho (rc 1) em merge assisted failed, merge literal failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3259 remove campaign_dir="$(campaign "$id" merge "$FAR" 40 100)" → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3260 remove set_lots "$campaign_dir/campaign.md" L1:- L2:plan → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3261 remove sign "$campaign_dir" → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3262 remove [ "$W_RC" = 0 ] || { printf 'unsigned fixture: %s\n' "$W_ERR"; exit 9; } → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3263 remove lot_mission "$REPO" "$slug" "$id" "$live_lot" main humano-2099-01-01 → controle verde ficou vermelho (rc 1) em merge assisted failed, merge literal failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3264 remove mission_dir="$REPO/$H/$slug" → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3265 remove case "$world" in → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3266 remove lot-drift) sed -i 's/^lot: L1$/lot: L2/' "$mission_dir/00-missao.md" ;; → controle verde ficou vermelho (rc 1) em merge lot-drift failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3267 remove campaign-drift) sed -i 's/^campaign: .*/campaign: another-campaign/' "$mission_dir/00-missao.md" ;; → controle verde ficou vermelho (rc 1) em merge campaign-drift failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3268 remove wrong-campaign) sed -i 's/^campaign: .*/campaign: another-campaign/' "$mission_dir/00-missao.md" ;; → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3269 remove empty-lot) sed -i '/^lot: /d' "$mission_dir/00-missao.md" ;; → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3270 remove mission-drift) sed -i 's/^missao: .*/missao: 20990301-other/' "$mission_dir/00-missao.md" ;; → controle verde ficou vermelho (rc 1) em merge mission-drift failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3271 remove missing-head) rm "$mission_dir/00-missao.md" ;; → controle verde ficou vermelho (rc 1) em merge missing-head failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3272 remove esac → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3273 remove command git -C "$REPO" add . && command git -C "$REPO" commit -qm fixture || exit 9 → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3274 remove fixture_sha="$(command git -C "$REPO" rev-parse HEAD)" || exit 9 → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3275 remove lot_mission "$REPO" "$slug" "$id" "$live_lot" main humano-2099-01-01 → controle verde ficou vermelho (rc 1) em merge lot-drift failed, merge missing-head failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3276 remove case "$world" in → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3277 remove wrong-campaign) sed -i 's/^campaign: .*/campaign: another-campaign/' "$mission_dir/00-missao.md" ;; → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3278 remove empty-lot) sed -i '/^lot: /d' "$mission_dir/00-missao.md" ;; → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3279 remove live-mission-drift) sed -i 's/^missao: .*/missao: 20990301-other/' "$mission_dir/00-missao.md" ;; → controle verde ficou vermelho (rc 1) em merge live-mission-drift failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3280 remove esac → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3281 remove sdd-worker() { → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3282 remove case "$1" in → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3283 remove budget) return 0 ;; → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3284 remove pr-ready) printf 'ready %s\n' "$fixture_sha" ;; → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3285 remove allows) → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3286 remove printf '%s\n' "$*" >> "$REPO/grants" → controle verde ficou vermelho (rc 1) em merge literal failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3287 remove case "$world" in → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3288 remove grant-error) printf 'L1\n'; return 3 ;; → controle verde ficou vermelho (rc 1) em merge grant-error failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3289 remove grant-empty) return 0 ;; → controle verde ficou vermelho (rc 1) em merge grant-empty failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3290 remove *) "$WORKER" "$@" ;; → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3291 remove esac ;; → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3292 remove *) return 9 ;; → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3293 remove esac → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3294 remove } → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3295 remove gh() { → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3296 remove case "$*" in → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3297 remove 'repo view --json nameWithOwner -q .nameWithOwner') printf '%s\n' fixture/repo ;; → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3298 remove "pr merge $PRN --merge --match-head-commit $fixture_sha --repo fixture/repo") touch "$REPO/merged" ;; → controle verde ficou vermelho (rc 1) em merge assisted failed, merge literal failed, merge stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3299 remove *) return 9 ;; → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3300 remove esac → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3301 remove } → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3303 remove . "$BOX/merge-procedure" || exit → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3304 remove out="$(merge_checked "$campaign_dir" "$mission_dir" "$PRN" 2>"$REPO/why")" || rc=$? → controle verde ficou vermelho (rc 1) em merge assisted failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge grant-error failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3305 remove case "$world" in → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3306 remove stable|literal) → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3307 remove [ "$rc" = 0 ] && [ -e "$REPO/merged" ] && grep -qxF 'allowed merge at merge' "$REPO/why" && → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3308 remove [ "$(cat "$REPO/grants")" = "allows $campaign_dir merge --mission $mission_dir --head $fixture_sha" ] && → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3309 remove [ "$("$WORKER" allows "$campaign_dir" merge --mission "$mission_dir")" = 'allowed merge at merge' ] && → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3310 remove [ "$("$WORKER" allows "$campaign_dir" merge --mission "$mission_dir" --head "$fixture_sha" 2>/dev/null)" = L1 ] ;; → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3311 remove grant-error) → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3312 remove [ "$rc" = 3 ] && [ ! -e "$REPO/merged" ] ;; → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3313 remove grant-empty) → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3314 remove [ "$rc" = 2 ] && [ ! -e "$REPO/merged" ] ;; → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3315 remove assisted) → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3316 remove [ "$rc" = 1 ] && [[ "$out" == *" lot=L2 "* && "$out" == *"$fixture_sha"* ]] && → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3317 remove [ ! -e "$REPO/merged" ] && grep -qFx \ → controle verde ficou vermelho (rc 1) em merge assisted failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3318 remove "ask merge needs merge, effective plan — capped by the lot: the ceiling of L2 is plan" "$REPO/why" && → controle verde ficou vermelho (rc 1) em merge assisted failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3319 remove merge_checked "$campaign_dir" "$mission_dir" "$PRN" "$out" 2>>"$REPO/why" && → controle verde ficou vermelho (rc 1) em merge assisted failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3320 remove [ -e "$REPO/merged" ] ;; → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3321 remove *) → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3322 remove [ "$rc" = 2 ] && [ ! -e "$REPO/merged" ] && [ -z "$out" ] && → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3323 remove grep -q 'mission identity' "$REPO/why" ;; → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3324 remove esac || { printf 'merge %s: rc %s, %s\n' "$world" "$rc" "$(cat "$REPO/why")"; exit 1; } → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3325 remove ) → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3327 remove r16_scope() ( → controle verde ficou vermelho (rc 1).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3328 remove local world="$1" rc=0 out → controle verde ficou vermelho (rc 1) em scope stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3329 remove CDPATH='' cd -- "$RR" || exit 9 → controle verde ficou vermelho (rc 1) em scope hidden failed, scope stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3330 remove command git config status.showUntrackedFiles no → controle adverso perdeu scope hidden failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3331 remove trap 'command git config --unset status.showUntrackedFiles; rm -f src/untracked-r16' EXIT → a remoção não mudou o resultado dos controles verde e adverso.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3332 remove if [ "$world" = hidden ]; then printf 'not committed\n' > src/untracked-r16; fi → controle verde ficou vermelho (rc 1) em scope hidden failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3333 remove gh() { printf '{"state":"OPEN","headRefOid":"%s","mergeable":"MERGEABLE","baseRefName":"main"}\n' "$B"; } → controle verde ficou vermelho (rc 1) em scope hidden failed, scope stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3334 remove sdd() { printf 'scope\n'; } → controle verde ficou vermelho (rc 1) em scope stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3336 remove . "$review_procedure" || exit → controle verde ficou vermelho (rc 1) em scope hidden failed, scope stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3337 remove out="$(review_scope "$PRN" fixture 2>"$BOX/r16-scope-error")" || rc=$? → controle verde ficou vermelho (rc 1) em scope hidden failed, scope stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3338 remove if [ "$world" = hidden ]; then → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3339 remove [ "$rc" = 1 ] && [ -z "$out" ] && grep -q 'requires a clean checkout' "$BOX/r16-scope-error" → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3340 remove else → controle verde ficou vermelho (rc 1) em scope hidden failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3341 remove [ "$rc" = 0 ] && [[ "$out" == "$B"$'\nscope' ]] → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3342 remove fi || { printf 'scope %s: rc %s, %q\n' "$world" "$rc" "$out"; exit 1; } → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3343 remove ) → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3345 remove got="$( → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3346 remove for world in stable base-moved head-moved; do r16_approval "$world" || printf 'approval %s failed\n' "$world"; done → controle adverso perdeu approval base-moved failed, approval head-moved failed, approval stable failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3347 remove for world in stable literal assisted lot-drift campaign-drift wrong-campaign empty-lot mission-drift live-mission-drift missing-head grant-error grant-empty; do → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3348 remove r16_merge "$world" || printf 'merge %s failed\n' "$world" → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3349 remove done → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3350 remove for world in stable hidden; do r16_scope "$world" || printf 'scope %s failed\n' "$world"; done → controle adverso perdeu scope hidden failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3351 remove )" → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3352 remove if [ -z "$got" ]; then → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3353 remove pass 'worker decisions bind grants and current git identities' → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3354 remove else → controle verde ficou vermelho (rc 1).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3355 remove fail 'worker decisions bind grants and current git identities' \ → controle adverso perdeu approval base-moved failed, approval head-moved failed, approval stable failed, merge campaign-drift failed, merge empty-lot failed, merge grant-empty failed, merge literal failed, merge live-mission-drift failed, merge lot-drift failed, merge missing-head failed, merge mission-drift failed, merge stable failed, merge wrong-campaign failed, scope hidden failed.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-worker.sh:3356 remove 'approval pins the tested base and head, review checks local files and merge grants match the selected SHA' "$got" → controle verde ficou vermelho (rc 2).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora bin/sdd-worker:1618 no lugar de 1635 → o sensor de âncoras acusa a distância (rc 1).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora bin/sdd-worker:2000 no lugar de 2017 → o sensor de âncoras acusa a distância (rc 1).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora commands/sdd-worker.md:519 no lugar de 520 → a linha anterior ainda passa a tolerância de dez linhas.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora commands/sdd-worker.md:612 no lugar de 614 → a linha anterior ainda passa a tolerância de dez linhas.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora bin/sdd-worker:1681 no lugar de 1698 → o sensor de âncoras acusa a distância (rc 1).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora commands/sdd-worker.md:786 no lugar de 783 → a linha anterior ainda passa a tolerância de dez linhas.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora commands/sdd-worker.md:339 no lugar de 340 → a linha anterior ainda passa a tolerância de dez linhas.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora bin/sdd-worker:908 no lugar de 925 → o sensor de âncoras acusa a distância (rc 1).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora bin/sdd-worker:1405 no lugar de 1422 → o sensor de âncoras acusa a distância (rc 1).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora bin/sdd-worker:1745 no lugar de 1762 → o sensor de âncoras acusa a distância (rc 1).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora bin/sdd-worker:372 no lugar de 374 → a linha anterior ainda passa a tolerância de dez linhas.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora bin/sdd-worker:487 no lugar de 489 → a linha anterior ainda passa a tolerância de dez linhas.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora bin/sdd-worker:660 no lugar de 677 → o sensor de âncoras acusa a distância (rc 1).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora bin/sdd-worker:1209 no lugar de 1226 → o sensor de âncoras acusa a distância (rc 1).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora commands/sdd-worker.md:524 no lugar de 526 → a linha anterior ainda passa a tolerância de dez linhas.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora commands/sdd-worker.md:479 no lugar de 480 → a linha anterior ainda passa a tolerância de dez linhas.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora commands/sdd-worker.md:338 no lugar de 339 → a linha anterior ainda passa a tolerância de dez linhas.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora commands/sdd-worker.md:400 no lugar de 401 → a linha anterior ainda passa a tolerância de dez linhas.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora bin/sdd-worker:1330 no lugar de 1347 → o sensor de âncoras acusa a distância (rc 1).
+- 2026-11-28 08:24 · `R16` · R16 sabotage: TODO.md repõe a âncora commands/sdd-worker.md:479 no lugar de 480 → a linha anterior ainda passa a tolerância de dez linhas.
+- 2026-11-28 08:24 · `R16` · Os controles verde e adverso rodaram em cópias descartáveis, cada teste em grupo próprio, com teto de 15 s e 256 MiB. Das 207 mudanças de linha exercitadas, 166 quebraram o controle verde, quatro retiraram uma testemunha adversa e 37 não mudaram os controles. O sensor de âncoras reprovou nove das 20 reposições.
+- 2026-11-28 08:24 · `R16` · R16 sabotage: tests/check-mutation.sh repõe a âncora anterior ou troca a receita por : → o catálogo recusa WORKER_derived_campaign_unchecked como não aplicado (rc 90). O controle sob 90 s e 512 MiB preserva as 1.017 âncoras.
+- 2026-11-28 08:24 · `R16` · O mutante preservado WORKER_derived_campaign_unchecked derruba tests/check-worker.sh (rc 1). O controle sem sabotagem fica verde sob o mesmo limite de memória e prazo.
+- 2026-11-28 08:24 · `R16` · Os trechos de aprovação, revisão e merge do procedimento foram conferidos com docs/pipeline.md. O pedido assistido mantém o comando exato e o mesmo SHA, e uma divergência de identidade não vira pedido de consentimento.
+- 2026-11-28 08:24 · `R16` · Vermelho em cópia isolada da base: mudança de base ou HEAD aprovava, arquivo oculto não impedia a seleção do escopo, concessão do lote local autorizava outro lote ou missão no SHA, e campanha com espaço era recusada. Os mesmos cenários e controles positivos passaram com o conserto.
+- 2026-11-28 08:24 · `R16` · Check R16 → 1 em ccbacbbd. SDD_MUTATION_FIXTURE_ROOT no checkout da missão e tests/run-all.sh → rc 0, 21 etapas, 118 sondas do worker e três casos Codex em skipped. R17 continua pending.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: TODO.md:137 repõe `commands/sdd-worker.md:783` (`conflict`) — só o conflito no `TODO.md` e na catraca fica com o worker. No L4 → sensor de âncoras reprovou (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: TODO.md:137 retira `commands/sdd-worker.md:819` (`conflict`) — só o conflito no `TODO.md` e na catraca fica com o worker. No L4 → sensor de âncoras reprovou (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:649 repõe local pr="$3" consent="${4:-}" ready sha request command_line rc=0 → repor a declaração anterior não muda o estado observado no subshell.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:649 retira local pr="$3" consent="${4:-}" ready sha request command_line instant rc=0 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:676 retira instant="$(date '+%Y-%m-%d %H:%M')" || return 3 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:677 retira printf -- '- %s · %s · merge · intent=pending repo=%s pr=%s head=%s mission=%q\n' \ → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:678 retira "$instant" "$lot" "$repo" "$pr" "$sha" "$mission" >> "$campaign/journal.md" || return 3 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:713 retira merge_recovery() { → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:714 retira [[ "$#" -eq 3 && "$1" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && "$2" =~ ^[1-9][0-9]*$ && → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:715 retira "$3" =~ ^[0-9a-f]{40}$ ]] || return 2 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:716 retira local repo="$1" pr="$2" head="$3" snapshot → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:717 retira if ! snapshot="$(gh pr view "$pr" --repo "$repo" \ → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:718 retira --json number,state,headRefOid,baseRefName,mergeCommit,isCrossRepository)" || → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:719 retira ! jq -ers --argjson pr "$pr" --arg head "$head" ' → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:720 retira select(length == 1) | .[0] → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:721 retira | select(.number == $pr and .headRefOid == $head and .isCrossRepository == false) → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:722 retira | select(.baseRefName | type == "string" and test("^[^[:space:]]+\\z")) → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:723 retira | if .state == "OPEN" and .mergeCommit == null then "retry" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:724 retira elif .state == "MERGED" then → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:725 retira select(.mergeCommit.oid | type == "string" and test("^[0-9a-f]{40}\\z")) → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:726 retira | "postmerge \(.mergeCommit.oid) \(.baseRefName)" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:727 retira else empty end → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:728 retira ' <<< "$snapshot"; then → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:729 retira printf 'postmerge: cannot confirm merge intent for %s#%s on %s\n' "$repo" "$pr" "$head" >&2 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:730 retira return 3 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:731 retira fi → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: commands/sdd-worker.md:732 retira } → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3472 retira # R17: the remote accepts a merge just before the local session loses its response. → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3473 retira r17_recovery() ( → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3474 retira local dir head merge_oid remote rc=0 out case_name mission_record → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3475 retira dir="$(mktemp -d "$BOX/r17.XXXXXX")" || exit 9 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3476 retira head=abcdefabcdefabcdefabcdefabcdefabcdefabcd → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3477 retira merge_oid=1234567890123456789012345678901234567890 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3478 retira command git init -q "$dir/repo" || exit 9 → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3479 retira mkdir -p "$dir/repo/mission" "$dir/campaign with spaces" "$dir/read-only" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3480 retira local journal="$dir/campaign with spaces/journal.md" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3481 retira mkdir "$dir/read-only/journal.md" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3482 retira printf -v mission_record '%q' "$dir/repo/mission" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3483 retira awk '/^merge_recovery\(\) \{$/ { on=1 } on; on && /^\}$/ { exit }' "$COMMAND" > "$dir/recovery" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3484 retira # shellcheck disable=SC1090 # Run the exact blocks in the command. → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3485 retira . "$BOX/merge-procedure" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3486 retira sdd-worker() { → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3487 retira case "$1" in → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3488 retira budget) return 0 ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3489 retira pr-ready) printf 'ready %s\n' "$head" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3490 retira allows) printf 'L17\n'; return "${grant_rc:-0}" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3491 retira *) return 9 ;; → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3492 retira esac → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3493 retira } → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3494 retira gh() { → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3495 retira case "$*" in → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3496 retira 'repo view --json nameWithOwner -q .nameWithOwner') printf '%s\n' fixture/repo ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3497 retira "pr merge 70 --merge --match-head-commit $head --repo fixture/repo") → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3498 retira printf 'called\n' >> "$dir/merges" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3499 retira local entry → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3500 retira IFS= read -r entry < "$journal" || exit 19 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3501 retira grep -Eq '^- [0-9-]{10} [0-9:]{5} · ' <<< "$entry" && → controle adverso 10 deixou de reprovar.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3502 retira [[ "${entry:18}" == " · L17 · merge · intent=pending repo=fixture/repo pr=70 head=$head mission=$mission_record" ]] || → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3503 retira exit 19 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3504 retira printf 'MERGED\n' > "$dir/remote" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3505 retira return 17 ;; → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3506 retira 'pr view 70 --repo fixture/repo --json number,state,headRefOid,baseRefName,mergeCommit,isCrossRepository') → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3507 retira case "$case_name" in → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3508 retira offline) printf '%s\n' "$remote"; return 17 ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3509 retira malformed) printf '{\n' ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3510 retira multiple) printf '%s\n%s\n' "$remote" "$remote" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3511 retira *) printf '%s\n' "$remote" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3512 retira esac ;; → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3513 retira *) return 9 ;; → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3514 retira esac → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3515 retira } → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3516 retira local grant_rc=1 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3517 retira merge_checked "$dir/campaign with spaces" "$dir/repo/mission" 70 > "$dir/request" || rc=$? → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3518 retira [[ "$rc" == 1 && -s "$dir/request" && ! -e "$journal" && ! -e "$dir/merges" ]] || → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3519 retira { printf 'assisted request wrote intent or called merge\n'; exit 1; } → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3520 retira grant_rc=0 rc=0 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3521 retira merge_checked "$dir/read-only" "$dir/repo/mission" 70 2>"$dir/err" || rc=$? → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3522 retira [[ "$rc" == 3 && ! -e "$dir/merges" ]] || { printf 'merge ran without a writable journal\n'; exit 1; } → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3523 retira date() { return 19; } → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3524 retira rc=0 → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3525 retira merge_checked "$dir/campaign with spaces" "$dir/repo/mission" 70 || rc=$? → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3526 retira unset -f date → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3527 retira [[ "$rc" == 3 && ! -e "$journal" && ! -e "$dir/merges" ]] || → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3528 retira { printf 'merge ran without a journal timestamp\n'; exit 1; } → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3529 retira rc=0 → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3530 retira merge_checked "$dir/campaign with spaces" "$dir/repo/mission" 70 || rc=$? → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3531 retira [[ "$rc" == 17 && "$(cat "$dir/remote")" == MERGED ]] || → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3532 retira { printf 'remote merge did not see the prior intent (rc %s)\n' "$rc"; exit 1; } → controle adverso 10 deixou de reprovar.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3533 retira [[ -s "$dir/recovery" ]] || { printf 'no recovery query after a lost response\n'; exit 1; } → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3534 retira # shellcheck disable=SC1090 # A new session needs only the recorded identity and GitHub. → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3535 retira . "$dir/recovery" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3536 retira local confirmed expected want_rc → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3537 retira confirmed="$(jq -cn --arg head "$head" --arg sha "$merge_oid" \ → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3538 retira '{number:70,state:"MERGED",headRefOid:$head,baseRefName:"main",mergeCommit:{oid:$sha},isCrossRepository:false}')" → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3539 retira for case_name in merged open closed head number fork base bad-commit missing-commit offline malformed multiple; do → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3540 retira remote="$confirmed" expected='' want_rc=3 rc=0 → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3541 retira case "$case_name" in → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3542 retira merged) expected="postmerge $merge_oid main"; want_rc=0 ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3543 retira open) remote="$(jq '.state = "OPEN" | .mergeCommit = null' <<< "$remote")"; expected=retry; want_rc=0 ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3544 retira closed) remote="$(jq '.state = "CLOSED"' <<< "$remote")" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3545 retira head) remote="$(jq --arg sha "$merge_oid" '.headRefOid = $sha' <<< "$remote")" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3546 retira number) remote="$(jq '.number = 71' <<< "$remote")" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3547 retira fork) remote="$(jq '.isCrossRepository = true' <<< "$remote")" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3548 retira base) remote="$(jq '.baseRefName = "main other"' <<< "$remote")" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3549 retira bad-commit) remote="$(jq '.mergeCommit.oid += "\n"' <<< "$remote")" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3550 retira missing-commit) remote="$(jq '.mergeCommit = null' <<< "$remote")" ;; → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3551 retira esac → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3552 retira out="$(merge_recovery fixture/repo 70 "$head" 2>"$dir/err")" || rc=$? → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3553 retira [[ "$rc" == "$want_rc" && "$out" == "$expected" ]] || → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3554 retira { printf '%s: rc %s, output %q\n' "$case_name" "$rc" "$out"; exit 1; } → controle adverso 9 deixou de reprovar.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3555 retira if [[ "$want_rc" != 0 ]] && → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3556 retira ! grep -qFx "postmerge: cannot confirm merge intent for fixture/repo#70 on $head" "$dir/err"; then → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3557 retira printf '%s: no diagnostic for the refused intent\n' "$case_name" → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3558 retira exit 1 → controle adverso 9 deixou de reprovar.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3559 retira fi → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3560 retira done → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3561 retira rc=0 → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3562 retira merge_recovery fixture/repo 70 invalid || rc=$? → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3563 retira [[ "$rc" == 2 ]] || { printf 'invalid recorded head was not rejected\n'; exit 1; } → controle adverso 11 deixou de reprovar.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3564 retira [[ "$(cat "$dir/merges")" == called && "$(wc -l < "$journal")" == 1 ]] || → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3565 retira { printf 'recovery repeated the merge or rewrote the intent\n'; exit 1; } → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3566 retira ) → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3567 retira linha vazia → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3568 retira if r17_got="$(r17_recovery 2>&1)"; then → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3569 retira pass 'worker recovers postmerge after a lost merge response' → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3570 retira else → controle verde da sonda R17 caiu (rc 1).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3571 retira fail 'worker recovers postmerge after a lost merge response' \ → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3572 retira 'intent precedes the only merge and recovery requires matching remote evidence' "$r17_got" → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3573 retira fi → controle verde da sonda R17 caiu (rc 2).
+- 2026-11-28 09:07 · `R17` · R17 sabotage: tests/check-worker.sh:3574 retira linha vazia → a linha prepara o fixture ou não diferencia os controles exercitados.
+- 2026-11-28 09:07 · `R17` · A releitura cruzada do procedimento e do pipeline confirmou a precedência do journal sobre next e a revisão própria do acompanhamento, sem inferir merge pelo avanço do lote.
+- 2026-11-28 09:07 · `R17` · Controles executados em cópias descartáveis, grupo próprio por teste, teto de 18 s e 256 MiB. A matriz registrou 104 perdas do marcador verde, 5 perdas de testemunha adversa, 2 reprovações de âncora, 1 reposição equivalente, 18 linhas de preparação ou diagnóstico sem efeito nos controles e 37 linhas revistas como prosa.
+- 2026-11-28 09:07 · `R17` · Vermelho antes da implementação: o GitHub simulado recebeu a tentativa mesmo sem journal gravável. Depois, o journal registra repo, PR, lote e head antes de chamar o merge. A retomada exige confirmação do mesmo PR e head e preserva a fila quando a resposta falta ou diverge. O controle de pós-merge reaproveita o PR de acompanhamento pela branch.
+- 2026-11-28 09:07 · `R17` · A primeira suíte após o conserto reprovou o encadeamento da asserção de diagnóstico no sensor de pipefail. O teste separou a comparação e a verificação do diagnóstico, sem alterar a lógica de merge.
+- 2026-11-28 09:07 · `R17` · Check R17 → 1 em 87dcf28c. Com SDD_MUTATION_FIXTURE_ROOT no checkout da missão, tests/run-all.sh saiu com rc 0, 21 etapas, 119 sondas do worker e 3 casos Codex em skipped. R18 e R19 continuam pending.
+- 2026-11-28 09:42 · `R18` · Na cópia sem implementação, o título único no item não iniciou o planner, a duplicata raiz/item iniciou e a CLI sem raiz falhou com IndexError. Após a correção, o título único inicia uma vez antes da espera e a duplicata não inicia. A raiz padrão funciona fora do checkout e a chamada explícita segue verde.
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:110 retira block_line = line[offset:] → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:111 retira if not fence and (html_end or (html_end := raw_html_end(block_line, in_paragraph))): → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:110 recoloca html_line = line[offset:] → equivalente nos controles executados ou linha apenas estrutural.
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:111 recoloca if not fence and (html_end or (html_end := raw_html_end(html_line, in_paragraph))): → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:117 retira r" {0,3}(?:(`{3,}|~{3,})(.*)|#{1,6}[ \t]+(.+))", line if fence else block_line, → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:117 recoloca r" {0,3}(?:((?:[-+*]|[0-9]{1,9}[.)]) {1,4})?(`{3,}|~{3,})(.*)|#{1,6}[ \t]+(.+))", line, → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:119 retira if not fence and (not block_line.startswith("    ") or not line.strip()): → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:119 recoloca if not fence and (not html_line.startswith("    ") or not line.strip()): → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:122 retira marker, suffix, title = match.groups() → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:122 recoloca list_prefix, marker, suffix, title = match.groups() → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:128 retira fence, fence_indent = marker, offset → atx-nested-fence (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:129 retira elif marker.startswith(fence) and not suffix.strip(): → atx-nested-fence (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:128 recoloca if list_prefix and list_prefix[0].isdigit() and in_paragraph and int(list_prefix.rstrip()[:-1]) != 1: → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:129 recoloca continue → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:130 recoloca fence, fence_indent = marker, match.end(1) if list_prefix else 0 → atx-nested-fence (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: bin/sdd-worker-ahead:131 recoloca elif not list_prefix and marker.startswith(fence) and not suffix.strip(): → atx-list-unique (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:15 retira root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:15 recoloca root = Path(sys.argv[1]) → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:294 retira "atx-list-unique": ("- " + instruction, True), → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:295 retira "atx-list-duplicate": (instruction + "\n- " + instruction, False), → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:296 retira "atx-nested-unique": ("- 2. " + instruction, True), → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:297 retira "atx-nested-continuation": ("1. Outer\n   - Inner\n     " + instruction, True), → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:298 retira "atx-indented-code": ("- Item\n\n      " + instruction + "\n" + instruction, True), → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:299 retira "atx-nested-fence": ("- - ```text\n    # Owner request\n    ```\n" + instruction, True), → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker-ahead.py:300 retira "atx-ordered-paragraph": ("Intro\n2. " + instruction, False), → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7011 retira # --- R18: ATX uniqueness includes list items and the wrapper works outside the kit ------------- → equivalente nos controles executados ou linha apenas estrutural.
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7012 retira atx_failures= → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7013 retira for markup_case in atx-{list-unique,list-duplicate,nested-unique,nested-continuation,indented-code,nested-fence,ordered-paragraph}; do → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7014 retira if ! result="$(python3 "$ROOT/tests/check-worker-ahead.py" "$ROOT" --preceding-markup "$markup_case" 2>&1)"; then → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7015 retira atx_failures="${atx_failures:+$atx_failures$'\n'}$markup_case: $result" → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7016 retira fi → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7017 retira done → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7018 retira if ! result="$( (CDPATH='' cd "$BOX" && python3 "$ROOT/tests/check-worker-ahead.py") 2>&1)" || → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7019 retira [ "$result" != 'ahead journey verified' ]; then → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7020 retira atx_failures="${atx_failures:+$atx_failures$'\n'}default root: $result" → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7021 retira fi → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7022 retira if [ -z "$atx_failures" ]; then → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7023 retira pass 'ahead planning counts container relative owner headings' → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7024 retira else → marcador R18 ausente ou sonda vermelha (rc 1).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7025 retira fail 'ahead planning counts container relative owner headings' \ → testemunha adversa atx-list-unique deixou de ser registrada.
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7026 retira 'unique visible ATX heading starts once before wait, and the CLI works with or without a root argument' "$atx_failures" → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7027 retira fi → marcador R18 ausente ou sonda vermelha (rc 2).
+- 2026-11-28 09:42 · `R18` · R18 sabotage: tests/check-worker.sh:7028 retira linha vazia → equivalente nos controles executados ou linha apenas estrutural.
+- 2026-11-28 09:42 · `R18` · Sabotagem em cópias descartáveis, com grupo por chamada, teto de 12 s por caso ou 58 s para a sonda agregada e 256 MiB de memória virtual por processo. Houve 39 sondas vermelhas, uma perda de testemunha adversa, uma reposição equivalente por ser atribuição sem leitura e duas linhas estruturais sem efeito. O manual e a descrição do pipeline concordam sobre unicidade e recuo do item, sem mudar os controles R5–R12.
+- 2026-11-28 09:42 · `R18` · A primeira suíte após a correção detectou uma âncora do TODO deslocada por uma linha de prosa do manual. A reorganização do parágrafo preservou a numeração das seções seguintes e as 82 âncoras voltaram a passar.
+- 2026-11-28 09:42 · `R18` · Check R18 → 1 em 97dab4ba. Com SDD_MUTATION_FIXTURE_ROOT no checkout da missão, tests/run-all.sh saiu com rc 0, 21 etapas, 120 sondas do worker e 3 casos Codex em skipped. Resolução vinculada ao item ATX existente. R19 segue pending.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:2889 repõe # The pager call passes the fields the runner's escalation_hook passes (bin/sdd), the project and → estrutura, prosa ou reposição equivalente nos controles.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:2890 repõe # the phase among them: a hook that reads ${SDD_PROJECT:?} aborts on a stop of the worker, and the → estrutura, prosa ou reposição equivalente nos controles.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:2891 repõe # owner is not paged (P2 of the Codex on PR #414). Read inside the code fence, not in prose. → estrutura, prosa ou reposição equivalente nos controles.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:2892 repõe items="$(awk '/^```/ { c = !c; next } c' <<< "$s")" → estrutura, prosa ou reposição equivalente nos controles.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:2893 repõe for p in 'SDD_PROJECT=' 'SDD_PHASE='; do → sonda R19 vermelha ou marcador ausente (rc 2).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:2894 repõe grep -qF "$p" <<< "$items" || printf 'stops: %s in the pager call\n' "$p" → controles R32 vermelhos (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:2895 repõe done → sonda R19 vermelha ou marcador ausente (rc 2).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:2995 repõe control 'no project in the call' prose_missing 'stops: SDD_PROJECT= in the pager call' 's/ SDD_PROJECT="\${PROJECT_NAME:-}"//' → controles R32 vermelhos (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:2996 repõe control 'no phase in the call' prose_missing 'stops: SDD_PHASE= in the pager call' 's/ SDD_PHASE="\$act"//' → controles R32 vermelhos (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:2997 repõe control 'project only beside the call' prose_missing 'stops: SDD_PROJECT= in the pager call' 's/ SDD_PROJECT="\${PROJECT_NAME:-}"// → sonda R19 vermelha ou marcador ausente (rc 2).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:2998 repõe /^## The five stops$/a\ → sonda R19 vermelha ou marcador ausente (rc 2).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:2999 repõe SDD_PROJECT="${PROJECT_NAME:-}"' → sonda R19 vermelha ou marcador ausente (rc 2).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:5741 retira CEIL_PIPE='**The campaign ceiling applies to known costs.**' → controles R67 vermelhos (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:5753 repõe CEIL_PIPE='**The campaign ceiling is a hard limit.**' → estrutura, prosa ou reposição equivalente nos controles.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:5798 retira /^\*\*The campaign ceiling applies to known costs\.\*\*/ s/$/ (`no room — …`)/' → rc 2 no trecho, sem chegar a todas as sondas.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:5810 repõe /^\*\*The campaign ceiling is a hard limit\.\*\*/ s/$/ (`no room — …`)/' → rc 2 no trecho, sem chegar a todas as sondas.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:5806 retira 's/^\*\*The campaign ceiling applies to known costs\.\*\*/**The campaign ceiling.**/' → controles R67 vermelhos (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:5818 repõe 's/^\*\*The campaign ceiling is a hard limit\.\*\*/**The campaign ceiling.**/' → controles R67 vermelhos (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:5811 retira /^\*\*The campaign ceiling applies to known costs\.\*\*/ s/$/ a phase may spend past `BUDGET_MISSION_USD`/' → rc 2 no trecho, sem chegar a todas as sondas.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:5823 repõe /^\*\*The campaign ceiling is a hard limit\.\*\*/ s/$/ a phase may spend past `BUDGET_MISSION_USD`/' → rc 2 no trecho, sem chegar a todas as sondas.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6756 retira # --- Mission R19: the fields must reach the pager ------------------------------------------------ → marcador utilizado para extrair a sonda.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6757 retira pager_call_missing() ( → sonda R19 vermelha ou marcador ausente (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6758 retira CDPATH='' cd "$stop_box" || exit 1 → sonda R19 vermelha ou marcador ausente (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6759 retira unset SDD_REASON SDD_PHASE SDD_MISSION SDD_PROJECT SDD_GATE_WHY → sonda R19 vermelha ou marcador ausente (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6760 retira act=next mission=stop-mission reason=next-stop lot=L1 campaign_dir=campaign rc=1 → sonda R19 vermelha ou marcador ausente (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6761 retira why="stop L1 — the owner's settings leave US\$ 10" → sonda R19 vermelha ou marcador ausente (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6762 retira : > pager → registro residual contaminou a sonda R19.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6763 retira eval "$(section "$1" 'The five stops' | stop_example 1)" && → sonda R19 vermelha ou marcador ausente (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6764 retira [ "$(cat pager)" = "$(printf '%s\n' "$reason" "$act" "$mission" stop-fixture "$why")" ] || → sonda R19 vermelha ou marcador ausente (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6765 retira printf '%s\n' "$pager_missing" → sonda R19 vermelha ou marcador ausente (rc 2).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6766 retira ) → sonda R19 vermelha ou marcador ausente (rc 2).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6767 retira linha vazia → estrutura, prosa ou reposição equivalente nos controles.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6768 retira pager_missing='stops: pager did not receive the five fields exactly once' → sonda R19 vermelha ou marcador ausente (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6769 retira got="$(pager_call_missing "$COMMAND")" → a chamada defeituosa no arquivo real perdeu sua testemunha de falha.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6770 retira control 'no project in the call' pager_call_missing "$pager_missing" 's/ SDD_PROJECT="\${PROJECT_NAME:-}"//' → testemunha adversa no project in the call deixou de ser registrada com o sensor cego.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6771 retira control 'no phase in the call' pager_call_missing "$pager_missing" 's/ SDD_PHASE="\$act"//' → testemunha adversa no phase in the call deixou de ser registrada com o sensor cego.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6772 retira control 'project only beside the call' pager_call_missing "$pager_missing" 's/ SDD_PROJECT="\${PROJECT_NAME:-}"// → sonda R19 vermelha ou marcador ausente (rc 2).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6773 retira /^## The five stops$/a\ → testemunha da presença do campo fora da chamada perdida: project only beside the call.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6774 retira SDD_PROJECT="${PROJECT_NAME:-}"' → sonda R19 vermelha ou marcador ausente (rc 2).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6775 retira control 'project only as a comment in the pager fence' pager_call_missing "$pager_missing" \ → testemunha adversa project only as a comment in the pager fence deixou de ser registrada com o sensor cego.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6776 retira 's/ SDD_PROJECT="\${PROJECT_NAME:-}"// → sonda R19 vermelha ou marcador ausente (rc 2).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6777 retira /^[[:blank:]]*( \. \.sdd\/config\.sh/ i\ → testemunha da presença do campo fora da chamada perdida: project only as a comment in the pager fence.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6778 retira # SDD_PROJECT="${PROJECT_NAME:-}"' → sonda R19 vermelha ou marcador ausente (rc 2).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6779 retira control 'phase only in another command in the pager fence' pager_call_missing "$pager_missing" \ → testemunha adversa phase only in another command in the pager fence deixou de ser registrada com o sensor cego.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6780 retira 's/ SDD_PHASE="\$act"// → sonda R19 vermelha ou marcador ausente (rc 2).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6781 retira /^[[:blank:]]*( \. \.sdd\/config\.sh/ i\ → testemunha da presença do campo fora da chamada perdida: phase only in another command in the pager fence.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6782 retira : SDD_PHASE="$act"' → sonda R19 vermelha ou marcador ausente (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6783 retira control 'no reason in the call' pager_call_missing "$pager_missing" 's/ SDD_REASON="\$reason"//' → testemunha adversa no reason in the call deixou de ser registrada com o sensor cego.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6784 retira control 'no mission in the call' pager_call_missing "$pager_missing" 's/SDD_MISSION="\$mission" //' → testemunha adversa no mission in the call deixou de ser registrada com o sensor cego.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6785 retira control 'why rewritten in the call' pager_call_missing "$pager_missing" 's/SDD_GATE_WHY="\$why"/SDD_GATE_WHY="rewritten"/' → testemunha adversa why rewritten in the call deixou de ser registrada com o sensor cego.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6786 retira if [ -z "$got" ]; then → rc 2 no trecho, sem chegar a todas as sondas.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6787 retira pass 'worker pager checks the invocation that sends the event' → sonda R19 vermelha ou marcador ausente (rc 2).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6788 retira else → sonda R19 vermelha ou marcador ausente (rc 1).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6789 retira fail 'worker pager checks the invocation that sends the event' \ → controle adverso deixou de emitir a falha R19.
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6790 retira 'one delivery with the five original fields, and no credit for fields outside the call' "$got" → sonda R19 vermelha ou marcador ausente (rc 2).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6791 retira fi → sonda R19 vermelha ou marcador ausente (rc 2).
+- 2026-11-28 10:24 · `R19` · R19 sabotage: tests/check-worker.sh:6792 retira linha vazia → estrutura, prosa ou reposição equivalente nos controles.
+- 2026-11-28 10:24 · `R19` · Vermelho reproduzido na sonda local: cinco controles adversos ainda eram aceitos pelo leitor de menções. A sonda verde passou a executar o trecho documentado com pager simulado e a comparar os campos recebidos.
+- 2026-11-28 10:24 · `R19` · Sabotagem repetida em cópias descartáveis com diretório e grupo próprios, 8 s e 256 MiB por processo, após o controle verde sob os mesmos tetos. Foram 37 vermelhos, 12 perdas de testemunha e 8 equivalências por comentários, linhas vazias ou atribuições imediatamente sobrescritas. Removido o arquivo vazio que a primeira retirada de cd criou no checkout.
+- 2026-11-28 10:24 · `R19` · A renderização GFM preservou os cinco comandos com pipes. O teto se refere aos custos conhecidos, o README explica o local/ci por head e o Kaizen cita 1446b628, que a r9 mediu.
+- 2026-11-28 10:24 · `R19` · A tentativa de suíte integral na cópia em /tmp não serve de evidência: a sonda do ledger exige uma testemunha fora dos temporários. A suíte foi repetida no checkout da missão.
+- 2026-11-28 10:24 · `R19` · Check R19 → 1 em c7061447. SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh saiu com rc 0, 21 etapas, 121 sondas do worker e 3 casos Codex em skipped. Não há incremento pending.
+- 2026-11-28 11:07 · `R16` · Bloqueado por Jidoka. No gate `gate-exec-test-20261128-102425-Th3YGc.log`, os 12 cenários de merge falharam antes das asserções. `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 bash tests/check-worker.sh` reproduziu a única sonda vermelha em `0b6fb54f` (rc 1), com R19 verde. O `git commit` de `r16_merge`, introduzido em `ccbacbbd`, saiu com rc 128 sem identidade e rc 0 com nome e e-mail explícitos de fixture no controle isolado. Com a configuração Git desta sessão, `tests/run-all.sh` em `0b6fb54f` saiu com rc 0, 21 etapas e 3 casos Codex em `skipped`. Para desbloquear, configurar a identidade no commit da fixture e repetir a sonda sem configuração global nem de sistema.
+- 2026-11-28 11:07 · `R16` · A linha reaberta passa ao fim da tabela para preservar os fechamentos anteriores de R17–R19 e respeitar o sensor, que não admite `done` abaixo de `blocked`. O SHA original do R16 continua na célula Commit.
+- 2026-11-28 14:55 · `R16` · A sonda do worker voltou a reproduzir o bloqueio sem identidade Git global, de sistema ou herdada. A fixture passou a declarar nome e e-mail no próprio commit. Em `055a0dad`, o mesmo comando passou com 121 sondas. R16 volta a `done`, com a implementação em `ccbacbbd` e o reteste da fixture em `055a0dad`. A próxima rodada ainda depende do gate integral.
+- intervention: sdd run --phase REVIEW (the starting phase was forced from the CLI) — REVIEW — 2026-11-28 15:29 · written by the runner
+- 2026-11-28 15:51 · `R20` · REVIEW r11, achado #1 — Não publicar sucesso se o comando de teste contiver apenas comentários.
+- 2026-11-28 15:51 · `R21` · REVIEW r11, achado #2 — Executar a suíte do kit no snapshot com a testemunha do ledger fora dos temporários.
+- 2026-11-28 15:51 · `R22` · REVIEW r11, achado #3 — Preservar escolhas reais do grill na presença de cercas Markdown.
+- 2026-11-28 15:51 · `R23` · REVIEW r11, achado #4 — Recuperar uma intenção de merge obsoleta sem saltar os gates do novo head.
+- 2026-11-28 16:28 · `R20` · R20 sabotage: reconhecer comentários só na primeira coluna → `local ci rejects commands containing only comments` falhou (rc 1).
+- 2026-11-28 16:28 · `R20` · R20 sabotage: retirar só o prefixo até o `#`, deixando o texto do comentário → `local ci rejects commands containing only comments` falhou (rc 1).
+- 2026-11-28 16:28 · `R20` · R20 sabotage: retirar o fechamento do laço → `local ci rejects commands containing only comments` falhou (rc 1), com a suíte válida retida. Controle restaurado verde. As três execuções usaram grupo próprio, prazo de 60 s com 5 s até SIGKILL e 1 GiB de memória virtual por processo.
+- 2026-11-28 16:28 · `R20` · TDD: antes da correção, comentários publicavam `success` sem executar a suíte e `pr-ready` liberava o SHA. Check R20 → 1 em `74631feb`. `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` saiu com rc 0, 21 etapas, 122 sondas do worker e 3 casos Codex em `skipped`.
+- 2026-11-28 17:27 · `R21` · R21 sabotage: retirar a exportação da raiz deixou a testemunha dentro do snapshot → `local ci runs the kit suite in a supported snapshot` falhou (rc 1).
+- 2026-11-28 17:27 · `R21` · R21 sabotage: sobrescrever a raiz explícita fez a testemunha cair no checkout de origem → `local ci runs the kit suite in a supported snapshot` falhou (rc 1).
+- 2026-11-28 17:27 · `R21` · TDD: antes da correção, o controle de escrita esperava `3 silent 1`, recebeu `1 refused 0` e o worker publicou `failure` no SHA testado. Em `6be1fb07`, os quatro controles passaram com a raiz padrão e a explícita, e os dois casos publicaram `pending` e `success` no mesmo SHA. Controle verde e duas sabotagens com grupo próprio, prazo de 420 s, 10 s até SIGKILL e 1 GiB de memória virtual por processo. Check R21 → 1. `tests/run-all.sh` → rc 0, 21 etapas, 123 sondas do worker e 3 casos Codex em `skipped`.
+- 2026-11-28 18:08 · `R22` · R22 sabotage: cópia de análise vazia → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: não reconhecer tabs de continuação → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: tratar tab como um único espaço → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: desconsiderar o recuo da linha → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: tratar linha em branco como saída da lista → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: não encerrar cerca ao sair da lista → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: descartar toda a pilha ao desempilhar → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: não entrar na leitura de margem → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: analisar linha como se estivesse fora da lista → timeout de 20 s (rc 124).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: reconhecer marcador de lista dentro da cerca → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: usar margem errada após o marcador → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: não empilhar a margem de novo item → timeout de 20 s (rc 124).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: considerar cercas como texto estrutural → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: não reconhecer comprimento e sufixo da cerca → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: permitir crase na informação de cerca de crases → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: não reconhecer a abertura da cerca → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: não reconhecer o fechamento da cerca → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: aceitar título de grill dentro da cerca → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: aceitar título de grill dentro de lista → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: deixar título cercado encerrar a seção → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: deixar título de lista encerrar a seção → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: começar o recibo numa escolha simulada dentro de cerca → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: voltar a descartar as linhas cercadas → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: voltar a tratar todo fence indentado como estrutura → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: recolocar a abertura que pula a linha → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: recolocar o fechamento que pula a linha → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · R22 sabotage: recolocar o descarte do conteúdo de todas as cercas → `worker preserves real grill decisions across markdown fences` falhou (rc 1).
+- 2026-11-28 18:08 · `R22` · Controles íntegros verdes antes e depois das 27 sabotagens. Sonda isolada com as mesmas fixtures e asserções do worker, grupo próprio, prazo de 20 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo. Chaves de fechamento e comentário do awk não têm comportamento isolado para sabotar.
+- 2026-11-28 18:08 · `R22` · TDD: na base `ab05b215`, `pr-ready` aceitou tanto corpo sem decisões após exemplo cercado em lista quanto corpo sem código da escolha. No conteúdo de `4f0dbe40`, o renderer preservou o recibo, o gate recusou os dois corpos incompletos e o Check produziu `1`. `tests/run-all.sh` → rc 0, 21 etapas, 124 sondas do worker e 3 casos em `skipped`.
+- 2026-11-28 19:24 · `R23` · R23 sabotage: repor a igualdade de SHA no filtro comum → worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: deixar passar outro número de PR → worker recovers postmerge after a lost merge response, worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: deixar passar um PR de fork → worker recovers postmerge after a lost merge response, worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: remover a validação do novo SHA → worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: tratar um estado diferente de OPEN como reabertura → worker recovers postmerge after a lost merge response, worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: tratar campo de merge ausente como nulo → worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: ignorar um merge presente num PR aberto → worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: repor o retry incondicional para PR aberto → worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: devolver retry mesmo quando o SHA mudou → worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: devolver stale mesmo quando o SHA não mudou → worker recovers postmerge after a lost merge response (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: devolver o SHA antigo na resposta stale → worker recovers a stale merge intent before rerunning the gates (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: confirmar merge de outro SHA → worker recovers postmerge after a lost merge response (rc 1).
+- 2026-11-28 19:24 · `R23` · R23 sabotage: confirmar merge sem exigir estado MERGED → worker recovers postmerge after a lost merge response (rc 1).
+- 2026-11-28 19:24 · `R23` · Controles íntegros verdes antes e depois das 13 sabotagens. A sonda isolada reaproveitou as fixtures do worker, em grupo próprio, com prazo de 20 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo. O contrato em prosa foi relido no comando e no pipeline.
+- 2026-11-28 19:24 · `R23` · TDD: na base `f79f6c48`, o PR aberto no SHA novo deixou a intenção presa (rc 3). No conteúdo de `5ee9c7d0`, a sonda confirmou `stale <new-head>`, manteve as recusas ambíguas e voltou à ordem orçamento, prontidão e concessão sem aceitar o consentimento antigo. `tests/run-all.sh` → rc 0, 21 etapas, 125 sondas do worker e 3 casos Codex em `skipped`. Check R23 → `1`.
+- intervention: sdd run --phase REVIEW (the starting phase was forced from the CLI) — REVIEW — 2026-11-28 19:45 · written by the runner
+- 2026-11-28 20:06 · `R24` · REVIEW r12, achado #1 — título válido do grill some após continuação de parágrafo e pr-ready aceita corpo sem escolhas.
+- 2026-11-28 20:06 · `R25` · REVIEW r12, achado #2 — nova sonda de local/ci reprova a cópia sob /tmp antes dos controles do ledger.
+- 2026-11-28 20:45 · `R24` · R24 sabotage: voltar a abrir lista ordenada no meio do parágrafo → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: carregar o parágrafo de um item para seu irmão → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: impedir também a lista que começa em 1 → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: ignorar o delimitador de lista ) → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: não encerrar o parágrafo ao encontrar linha em branco → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: não encerrar o parágrafo ao fechar uma cerca → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: não encerrar o parágrafo em título ATX → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: não encerrar o parágrafo em título Setext → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: não encerrar o parágrafo em separador temático → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: não encerrar o parágrafo em citação → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: iniciar parágrafo em código recuado → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · R24 sabotage: não registrar parágrafo em texto → worker requires grill choices after paragraph continuations (rc 1).
+- 2026-11-28 20:45 · `R24` · Controles íntegros verdes antes e depois de 12 sabotagens em cópia do worker, com grupo próprio, prazo de 45 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo. Contrato relido no comando e no pipeline.
+- 2026-11-28 20:45 · `R24` · TDD: na base `f7387e6d`, `pr-grill` omitiu a escolha e `pr-ready` aceitou o corpo incompleto em três continuações (sonda rc 1). No conteúdo de `6a8538f8`, a sonda publica o título recuado, exige o corpo completo e distingue a lista real iniciada em 2 após linha em branco. As oito escolhas da missão mantiveram a saída idêntica. `tests/run-all.sh` → rc 0, 21 etapas, 126 sondas do worker e 3 casos Codex em `skipped`. Check R24 → `1`.
+- 2026-11-28 21:25 · `R25` · R25 sabotage: não canonizar a raiz da origem → worker suite supports a temporary checkout (rc 1).
+- 2026-11-28 21:25 · `R25` · R25 sabotage: escolher /tmp no lugar de /var/tmp → worker suite supports a temporary checkout (rc 1).
+- 2026-11-28 21:25 · `R25` · R25 sabotage: continuar alocando sob a raiz antiga → worker suite supports a temporary checkout (rc 1).
+- 2026-11-28 21:25 · `R25` · R25 sabotage: ignorar a raiz explícita → local ci runs the kit suite in a supported snapshot (rc 1).
+- 2026-11-28 21:25 · `R25` · R25 sabotage: deixar o override ambiente mascarar a regressão → worker suite supports a temporary checkout (rc 1).
+- 2026-11-28 21:25 · `R25` · R25 sabotage: entregar o nome da função mktemp em vez do executável à suíte filha → prazo de 45 s (rc 124).
+- 2026-11-28 21:25 · `R25` · R25 sabotage: repor a âncora antiga do TODO → tests/check-todo.sh --anchors TODO.md (rc 1, grade_is fora do alcance).
+- 2026-11-28 21:25 · `R25` · Os controles intactos passaram antes e depois das sabotagens feitas em cópia. Cada execução teve grupo próprio, prazo de 45 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo.
+- 2026-11-28 21:25 · `R25` · TDD: com a seleção de bcf8d5f7, a sonda nova falhou antes dos controles com fixture must be outside /tmp. O conteúdo de  passou os quatro controles do ledger e conferiu pending → success no mesmo SHA, com raiz padrão e explícita. Em cópia sob /tmp, sem override, o worker passou 127 sondas com a alocação de /var/tmp redirecionada para uma raiz gravável externa. tests/run-all.sh no checkout → rc 0, 21 etapas, 127 sondas do worker, 3 casos Codex em skipped e 1017 âncoras de mutação. Check R25 → 1.
+- 2026-11-28 21:25 · `R25` · A evidência da nota anterior corresponde ao commit `60256f73`, que contém a correção e a âncora revalidada do TODO.
+- intervention: sdd run --phase REVIEW (the starting phase was forced from the CLI) — REVIEW — 2026-11-28 21:44 · written by the runner
+- 2026-11-29 09:33 · REVIEW r13 · O preflight passou no head publicado `9b711c83`. A triagem defensiva do CodeRabbit confirmou os pontos de orçamento, suíte, revisão e sensores registrados em R26–R30. O gate de merge permanece pendente até a revisão integral do head final e as disposições verificadas.
+- 2026-11-29 10:32 · `R26` · R26 sabotage: prefixo apenas → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: sufixo apenas → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: tratar missão ausente como texto → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: ignorar a identidade no recorte da missão → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: perder a precisão da linha na passagem pelo jq → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: repor a extração de custos pelo jq → mission budgets compare canonical identity and exact spend (rc 2).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: repassar registros sem recorte → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: não entregar as linhas selecionadas ao comparador → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: descartar decimais do ledger → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: descartar inteiros do ledger → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: somar estimativa como custo → codex cost: a signed scoped exception permits unknown USD, without adding estimates to known spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: aceitar valores não numéricos → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: aceitar números negativos → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: arredondar o subtotal antes da comparação → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: trocar a linha original por um registro sem custo → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: comparar contra um teto diferente do configurado → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: aceitar igualdade com o teto → mission budgets compare canonical identity and exact spend (rc 1).
+- 2026-11-29 10:32 · `R26` · R26 sabotage: repor a âncora antiga de `round_grades` → `tests/check-todo.sh --anchors` (rc 1).
+- 2026-11-29 10:32 · `R26` · Os controles intactos passaram antes e depois das 18 sabotagens em cópia. Cada execução teve grupo próprio, prazo de 20 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo. A releitura do ADR 0022, do pipeline e do template confirmou o mesmo limite de gasto conhecido. A prova `RESOLVED by ac581c8` da #434 foi preservada.
+- 2026-11-29 10:32 · `R26` · TDD: antes da correção, a sonda saiu 1 com US$ 0.80 no subtotal legado, admissão indevida no teto com barras e recusa indevida abaixo do teto. Em `8e7df7df`, o subtotal esperado de US$ 10.50, a igualdade em US$ 10 e os valores abaixo do teto passaram. `tests/run-all.sh` → rc 0, 21 etapas. Check R26 → 1. As 86 âncoras do TODO ficaram no alvo.
+- 2026-11-29 11:17 · `R27` · R27 sabotage: usar modo de recibo no allows normal → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ignorar modo de recibo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: dispensar orçamento no recibo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não ler a assinatura do recibo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: imprimir outro teto no recibo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: misturar veredito ao recibo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor o arquivo vivo como fonte inicial → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a validação inicial dos termos vivos → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: perder o modo de saída do orçamento → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: vazar modo de saída como escopo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ler a identidade de outro campo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: deixar de comparar com a identidade admitida → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ignorar renovação durante o orçamento → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar troca de concessão no primeiro recheck → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ocultar orçamento do planner → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ocultar orçamento de saída no modo report → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: perder verificação de teto Codex da missão → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: alterar despacho do allows normal → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar argumentos excedentes no recibo → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: despachar o recibo como veredito → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não levar identidade à admissão Codex → `tests/check-codex-runner.sh` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: omitir a nova conferência Claude → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não passar a identidade à conferência Claude → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não consultar o recibo da missão Claude → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não parar abertura Claude recusada → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: perder a prova no run → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: perder a prova no retry → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: exportar a prova ao filho do run → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: exportar a prova ao filho do retry → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ocultar recibo da ajuda → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ignorar prova Claude sem teto → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar teto Claude diferente da prova → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: deixar preflight herdar a prova → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: colher recibo antes da seleção → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não inicializar o estado do recibo → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: substituir o recibo por allows separado → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: reutilizar identidade numa abertura assistida → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: dispensar validação do recibo → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: reutilizar teto anterior em vez do recebido → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não carregar a identidade recebida → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar ask diferente do autorizado → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: ignorar recusa do orçamento assistido → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar teto assistido diferente → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não transmitir dados do recibo ao processo → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não reinicializar status da nova consulta assistida → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não consultar o ask após orçamento → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar um ask diferente após orçamento → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: não parar quando o consentimento mudou → sonda do bloco de lançamento do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar expiração durante o orçamento → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: aceitar troca após a conferência de validade → sonda de concessão do `tests/check-worker-admission.py` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:1635` no lugar de `bin/sdd-worker:1647` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:2037` no lugar de `bin/sdd-worker:2053` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:539` no lugar de `commands/sdd-worker.md:551` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:625` no lugar de `commands/sdd-worker.md:637` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:1698` no lugar de `bin/sdd-worker:1716` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:836` no lugar de `commands/sdd-worker.md:848` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:340` no lugar de `commands/sdd-worker.md:362` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:925` no lugar de `bin/sdd-worker:941` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:1436` no lugar de `bin/sdd-worker:1448` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:1762` no lugar de `bin/sdd-worker:1776` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:677` no lugar de `bin/sdd-worker:693` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:1226` no lugar de `bin/sdd-worker:1238` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:701` no lugar de `commands/sdd-worker.md:713` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:476` no lugar de `commands/sdd-worker.md:488` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:526` no lugar de `commands/sdd-worker.md:544` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:480` no lugar de `commands/sdd-worker.md:502` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:339` no lugar de `commands/sdd-worker.md:361` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:401` no lugar de `commands/sdd-worker.md:423` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd:10861` no lugar de `bin/sdd:10874` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd-worker:1347` no lugar de `bin/sdd-worker:1367` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `commands/sdd-worker.md:480` no lugar de `commands/sdd-worker.md:502` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · R27 sabotage: repor a referência `bin/sdd:10908` no lugar de `bin/sdd:10921` → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 11:17 · `R27` · Os controles intactos passaram antes e depois das 72 sabotagens em cópia. Cada execução teve grupo de processos próprio, prazo de 15, 40 ou 100 s, 5 s até SIGKILL e 1 GiB de memória virtual por processo.
+- 2026-11-29 11:17 · `R27` · TDD vermelho: a renovação de uma concessão com o mesmo teto abriu sessão Claude em `run` e `retry`, e o guard Codex admitiu o digest anterior. Sondas adicionais reproduziram a abertura com teto de lançamento ausente ou divergente e com pedido assistido alterado depois do orçamento.
+- 2026-11-29 11:17 · `R27` · TDD verde em `f9bbadc6`: mesma cópia assinada para autorização e teto, recusa da troca ou expiração antes da sessão, consentimento assistido conferido após o orçamento e redução válida de US$ 60 para US$ 40 aplicada ao processo simulado. Nenhuma sessão paga foi aberta.
+- 2026-11-29 11:17 · `R27` · `tests/run-all.sh` → rc 0 antes e depois, 21 etapas. Check R27 → 1. As 22 referências deslocadas foram repostas nas mesmas linhas de conteúdo e as 86 âncoras atuais do TODO passaram.
+- 2026-11-29 12:00 · `R28` · TDD vermelho em `76a89801`: placeholders citados foram admitidos, e preâmbulos seguidos da suíte real foram recusados. No GitHub simulado, o placeholder recebeu sucesso sem marca da suíte e a suíte composta ficou em pending.
+- 2026-11-29 12:00 · `R28` · A suíte do worker revelou uma regressão no primeiro verde: `true; false || true` chegava a success sem suíte. A sonda direta reproduziu a admissão, e o leitor passou a percorrer `||` e a reconhecer `false` como placeholder. O controle `false || "bash" src/test-ci.sh` executou a suíte e deixou a marca do SHA no controle isolado.
+- 2026-11-29 12:00 · `R28` · R28 sabotage: ignorar o comando recebido → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: desconsiderar aspas simples → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: desconsiderar aspas duplas → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: desconsiderar escapes fora de aspas → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: tratar redirecionamento composto como separador → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: deixar separador virar parte do nome → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: remover o limite de nome literal → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: ler só um caractere como nome → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: tratar cerquilha no meio de palavra como comentário → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: pular a varredura de instruções → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não descartar comentários iniciais → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: consumir apenas o primeiro caractere do comentário → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não aparar o espaço antes da instrução → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: admitir entrada vazia → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não contar o primeiro nome da instrução → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: usar a entrada toda como nome → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: pular a validação de nome literal → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não retirar as aspas do nome → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: admitir exit inicial → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: aceitar TODO como suíte isolada → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: aceitar true como suíte isolada → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: aceitar false como suíte isolada → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: aceitar : como suíte isolada → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: aceitar echo como suíte isolada → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: aceitar printf como suíte isolada → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: continuar a varredura sobre um executável → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: recusar sintaxe fora da lista simples → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não avançar depois do nome → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não ler os argumentos → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: avaliar separador antes dos argumentos → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: admitir placeholder sem sucessor → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: avançar apenas um caractere no operador lógico → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não reconhecer a separação por || → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: ignorar separador de nova linha → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: ignorar separador de ponto e vírgula → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: descartar a regra de listagem → sonda de classificação de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '1|' $'1| \t\n' $'1| # onl → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture "1|'true'" '1|"exit" 0' '1 → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '1|:; echo ready && true' → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '1|true; false || true' '0 → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '1|: > /dev/null' '1|: && → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '1|echo ready >&2' '1|echo → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture "0|'bash' src/test-ci.sh" → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '0|"true helper" src/test- → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '0|printf "ready; " && "ba → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '0|printf "say \"; ready" → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '0|echo ready # ; ignored\ → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '0|printf ready | bash src → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: inverter expectativa da fixture '0|echo ready#tag; "bash" → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: omitir fixtures de classificação → recorte R28 de `tests/check-worker.sh` (rc 2).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: classificador da sonda não chega ao leitor → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não registrar divergências de classificação → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: omitir o placeholder com aspas da integração → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: substituir placeholder citado por suíte → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: trocar a suíte composta por placeholder → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não exigir sucesso da suíte composta → recorte R28 de `tests/check-worker.sh` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: calar a marca específica do R28 → recorte R28 de `tests/check-worker.sh` perdeu a marca esperada (rc 0 sem aprovação).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: apagar a acumulação da divergência no controle vermelho → o controle negativo da sonda detectou a perda da falha.
+- 2026-11-29 12:00 · `R28` · R28 sabotage: calar a saída da falha no controle vermelho → o controle negativo da sonda detectou a perda da falha.
+- 2026-11-29 12:00 · `R28` · R28 sabotage: começar a sonda com rc diferente de zero → sondas de classificação do R28 (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: não guardar o rc do leitor → sondas de classificação do R28 (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: repor a regra antiga para o primeiro comando → sondas de classificação do R28 (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: repor a referência bin/sdd:10249 no lugar de bin/sdd:10261 → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: repor a referência bin/sdd:10466 no lugar de bin/sdd:10478 → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: repor a referência bin/sdd:13633 no lugar de bin/sdd:13644 → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 12:00 · `R28` · R28 sabotage: repor a referência bin/sdd:14434 no lugar de bin/sdd:14445 → `tests/check-todo.sh --anchors TODO.md` (rc 1).
+- 2026-11-29 12:00 · `R28` · Sabotagens em cópias com grupos próprios, `timeout -k 5` de 15 ou 30 s e 1 GiB de memória virtual por processo. Controles intactos verdes antes e depois. O vermelho original cobre a restauração da antiga regra do primeiro comando. Fechos sintáticos não mudam o comportamento isoladamente, e as descrições foram conferidas com o código e o esquema.
+- 2026-11-29 12:00 · `R28` · TDD verde em `a97917cc`: o leitor descartou placeholders isolados ou encadeados e preservou o executável citado. A suíte composta gravou uma marca com o SHA entre os eventos pending e success. A simulação não publicou no GitHub.
+- 2026-11-29 12:00 · `R28` · `tests/run-all.sh` → rc 0 na base `76a89801` e no worktree corrigido, 21 etapas. `bash tests/check-worker.sh` → rc 0 e Check R28 → 1. `tests/check-todo.sh --anchors TODO.md` → 86 âncoras, zero fora do alvo.
+- 2026-11-29 12:43 · `R29` · R29 sabotage: remover a releitura das revisões → sondas de pedido de alteração, corpo e página de revisão (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: engolir o erro na releitura das revisões → sonda da página de revisão (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: remover a releitura dos threads → sondas de novo thread e página de threads (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: engolir o erro na releitura dos threads → sonda da página de threads (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: reter o marcador entre linhas → sondas da seção raiz, que passaram a incluir a introdução (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: não registrar o marcador de decisão → sondas de renderização e exigência de ambos os marcadores (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: admitir marcador de lista aninhada → sondas de renderização sem o exemplo aninhado (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: aceitar apenas ponto → sondas de renderização e exigência da decisão com parêntese (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: aceitar apenas parêntese → sondas de renderização e exigência da decisão com ponto (rc 1).
+- 2026-11-29 12:43 · `R29` · R29 sabotage: repor a detecção antiga que lia a linha crua → sondas com decisão marcada por parêntese (rc 1).
+- 2026-11-29 12:43 · `R29` · Sabotagens em cópias isoladas, com grupo próprio, timeout de 60 s, carência de 5 s e 1 GiB de memória virtual por processo. Controles intactos verdes antes e depois. As linhas de fixture e asserção compondo a própria sonda foram verificadas pelo vermelho comportamental e pelos controles. As alterações de prosa foram confrontadas com os parágrafos, o procedimento e o código, sem mutante aplicável.
+- 2026-11-29 12:43 · `R29` · Em `d2bf7186`, a sonda falhou ao aceitar inventário desatualizado ou ilegível e omitir decisões com parêntese. Em `17f2a5ca`, recusou os novos achados e as páginas ilegíveis e exigiu a decisão literal para os dois marcadores. Resposta e resolução ocorreram apenas no simulador.
+- 2026-11-29 12:43 · `R29` · `tests/run-all.sh` → rc 0 e 21 etapas na base `d2bf7186` e na correção `17f2a5ca`. A etapa `tests/check-worker.sh` emitiu a marca do Check uma vez. `tests/check-todo.sh --anchors TODO.md` → 86 âncoras, zero fora do alvo.
+- 2026-11-29 14:06 · `R30` · A árvore inicial continha `checkpoint.md` e `tests/check-worker.sh` modificados. Os dois diffs pertenciam à correção da r13. Não havia backup ou mutante aplicado.
+- 2026-11-29 14:06 · `R30` · Na base `37c6344c` com a sonda nova, ela foi a única falha de `bash tests/check-worker.sh` (rc 1): a segunda página ausente deixou rc 0 e a asserção aceitou stdout de erro. Os 14 Checks originais deram rc 0 e contagem 1 mesmo quando o sensor simulado emitiu a marca e saiu com rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: engolir erro de leitura da fixture → sonda da segunda página ausente, rc 1.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: inverter páginas de comentários → sonda da ordem no stdout, rc 1.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: ignorar bytes no stdout esperado vazio → sonda com uma quebra de linha, rc 1.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: ignorar o rc na asserção → sonda do rc divergente, rc 1.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I1 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I2 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I3 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I4 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I5 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I6 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I7 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I8 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I9 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I10 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I11 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I12 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I13 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · R30 sabotage: repor o separador antigo em I14 → a sonda detectou a contagem 1 e o rc 0 indevidos com sensor em rc 7.
+- 2026-11-29 14:06 · `R30` · Cada sabotagem rodou fora da árvore em grupo próprio, com timeout de 15 s, carência de 5 s e memória virtual de 1 GiB. Controles verdes antes e depois. As linhas da própria fixture e da asserção foram verificadas pelo vermelho comportamental e pelos controles.
+- 2026-11-29 14:06 · `R30` · `tests/run-all.sh` no conteúdo de 2f465319 → rc 0, 21 etapas, 132 sondas do worker e 3 casos Codex em `skipped`. Check R30 → 1. `tests/check-todo.sh --anchors TODO.md` → 86 âncoras, zero fora do alvo.
+- 2026-11-29 14:06 · `R24` · Resumo para retomada: `6a8538f8` conserva decisões numeradas do grill após continuações de parágrafo e exige as escolhas no corpo do PR. O Check exige as duas marcas correspondentes.
+- 2026-11-29 14:06 · `R25` · Resumo para retomada: `60256f73` mede a suíte de `local/ci` também com origem sob `/tmp`. A testemunha do ledger fica fora do snapshot, com quatro controles e `pending → success` no mesmo SHA.
+- 2026-11-29 19:26 · `R31` · O pacote defensivo em `d278eb25` passou nos controles de valor fracionário, teto da concessão e exatidão da sessão observada. A suíte do worker mediu 133 sondas.
+- 2026-11-29 19:26 · `R32` · O mesmo pacote preservou as formas válidas de TEST_CMD nos controles de sequenciamento e composição. O parecer integral permanece na etapa de revisão.
+- 2026-11-29 19:43 · `R31` · A checagem independente do pacote pediu a separação entre o veredito do teto e a falha de medição. Em `6f01d052`, os controles de valor abaixo e no teto, journal ausente e erro de leitura passaram. A suíte do worker manteve 133 sondas verdes.
+- 2026-11-29 20:09 · `R31` · O preflight identificou dois controles que dependem do subtotal legado com journal inacessível. `02d61447` restaura esse contrato e preserva a parada sob erro do cálculo. Os controles locais validaram o subtotal comum, o valor no teto, a ausência do journal e a saída de erro.
+- 2026-11-29 23:19 · `R33` · Achado P2 do recibo Codex. A jornada de review com reserva ativa e handoff ausente retornou rc 0 antes de `f9f84b0a`. O mesmo comando passou depois da correção, com recusa explícita para handoff ausente, malformado ou de outra campanha, e retomada do mesmo relay com pedido válido. O cenário sem reserva continua sem abrir planner.
+- 2026-11-30 00:35 · `R34` · P2 do recibo Codex. A sonda do lançamento saudável observou preflight e runner sem as leituras da configuração no estado anterior. Em `006c6d48` o bloco registra o hash antes do preflight e confere o mesmo valor antes da execução. A retomada conserva o hash registrado no diagnóstico. A sonda passou e os cenários de admissão passaram com a configuração estável na fixture.
+- 2026-11-30 00:52 · `R35` · A revisão independente encontrou divergência possível entre o engine selecionado e o carregado. A fixture de admissão saudável falhou antes de receber a expectativa de engine. Em `c12ba552`, o preflight e o runner conferem o engine efetivo, e run-grant compara com o harness na mesma cópia validada. A suíte direcionada de admissão e as sondas de preflight e concessão passaram.
