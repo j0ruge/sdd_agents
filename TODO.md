@@ -94,7 +94,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   o comentário diz "a partial review is not a review", mas o gate conta linhas, não critérios: uma
   `### Overall Grade` só com a linha `**Overall**` em A passa (`rows > 0`), e o gate não nomeia os
   oito critérios do `templates/review.md`. O `pr-ready` do worker já tem uma lista explícita.
-  Direção: o gate exige uma linha por critério do template e nomeia no motivo o que falta.
+  Direção: o gate exige uma linha por critério do template e nomeia no motivo o que falta. RESOLVED by bceac57a
   Fonte: `docs/handoffs/20261117-o-worker-orquestrador/40-review-r6.md` — descoberto por `sdd-reviewer` na
   missão `20261117-o-worker-orquestrador` (2026-11-18)
 
@@ -145,7 +145,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `bin/sdd-worker:1465` (`round_grades`) — ele, o `round_unjustified` e o `round_missing` pulam a linha que não
   é de tabela e seguem até o próximo heading: uma linha de critério solta abaixo da tabela, na mesma seção
   `### Overall Grade`, conta. O `gate_REVIEW` do `bin/sdd` lê igual, e consertar só o worker quebra a paridade
-  que o `check-worker.sh` segura. Direção: parar na primeira linha fora da tabela, nos três e no runner, com probe.
+  que o `check-worker.sh` mede. Direção: encerrar nas quatro leituras. RESOLVED by bceac57a
   Fonte: `docs/handoffs/20261117-o-worker-orquestrador/triagem-coderabbit.md`, item 6 — descoberto pelo
   `coderabbitai` no PR #414, triado pela sessão orquestradora (2026-11-19)
 
