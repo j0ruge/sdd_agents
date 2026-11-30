@@ -328,7 +328,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `bin/sdd:10346` (`cmd_approve`) — o commit leva só a pasta e o ADR. No `dotp-remake`, o planner da 7b1 deixou a página
   do llm_wiki, a linha dela no `indice.md`, no `log.md` e no índice do `CLAUDE.md`, sem commit; o relay as commitou à
   parte (`fa9bd84`). Com a regra do alvo de gravar o que se explora, isso vira rotina. Direção: o approve lista o que
-  está modificado ou não rastreado fora da pasta e pergunta se entra, ou recusa com a lista.
+  está modificado ou não rastreado fora da pasta e pergunta se entra, ou recusa com a lista. RESOLVED by 59d02c78
   — descoberto pelo relay do `/sdd-plan` na missão `20261117-plano-7-b1-a-mesa-cheia` (2026-11-17)
 
 - [ ] **Mitigação de risco do plano sem incremento se perde, e a REVIEW dá A mesmo assim** —
