@@ -67,3 +67,10 @@
 - 2026-11-30 14:58 · `I8` · Check `1 0` → `0 1`. Claude usa a lista da sonda e Codex usa as raízes ativas. As formas separada, combinada, parcial e ausente foram medidas, incluindo cache sem instalação. A calibração voltou a reconhecer o prefixo da suíte após ajustar a asserção. `bash tests/run-all.sh` deu rc 0 na base e em `5b0c3385`, com 1020 mutantes aplicáveis. O TODO segue com 70 itens e zero âncoras fora do alvo.
 - 2026-11-30 16:21 · `R1` · REVIEW r1, achado 1. Provar no preflight a capacidade de Git exigida pela projeção e preservar o controle do publisher.
 - 2026-11-30 16:21 · `R2` · REVIEW r1, achados 2 a 4. Provar a branch da missão, a versão em rascunho novo e a recusa quando faltam asserções.
+- 2026-11-30 18:37 · `R1` · R1 sabotage: condição forçada a passar → a sonda de capacidade do Git falhou (rc 1).
+- 2026-11-30 18:37 · `R1` · R1 sabotage: diagnóstico de suporte suprimido → a sonda de capacidade do Git falhou (rc 1).
+- 2026-11-30 18:37 · `R1` · R1 sabotage: ramo de recusa removido → a sonda de capacidade do Git falhou (rc 1).
+- 2026-11-30 18:37 · `R1` · R1 sabotage: diagnóstico de recusa sem contabilizar a falha → a sonda de capacidade do Git falhou (rc 1).
+- 2026-11-30 18:37 · `R1` · R1 sabotage: fecho do condicional removido → o controle de instalação falhou com erro de sintaxe. A cópia restaurada passou.
+- 2026-11-30 18:37 · `R1` · Sob o teto de memória, o npm 12 tentou consultar o registro em HOME novo e o fixture de READ_EXTRA falhou, conforme o TODO já aberto. Com npm_config_update_notifier=false só na verificação isolada, o preflight e o controle do catálogo passaram. PRE_merge_tree_unchecked morreu com rc 1.
+- 2026-11-30 18:37 · `R1` · A sonda dirigida falhou sem a implementação e passou com ela. Check 0 1 0 1, com a prova do publisher preservada. Suíte completa rc 0 em 53fd54a8 (21 etapas, 1021 âncoras de mutantes válidas). A documentação de diagnóstico ficou em 5e22c963. R2 segue pending.
