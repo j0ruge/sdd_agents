@@ -194,7 +194,8 @@ link to one exact checkpoint ID carrying an executable Check, or name a concrete
 mission. A plan without risks uses the explicit declaration from the template. The kit's
 `tests/check-checkpoint.sh --risks <mission-directory>` checks structure without running Checks.
 PLAN-AUTO, `sdd approve` and Codex draft materialization enforce the same links. A refusal points
-to the offending line. Missions without the version marker keep the legacy format.
+to the offending line. Already materialized missions without the marker keep the legacy format.
+The Codex relay requires exactly one `risk_links: v1` declaration before materializing a new draft.
 
 **And that explicit approval is a command, not a hand edit.** `sdd approve <mission>` prints what is
 being approved — the title, the PLAN-AUTO evidence, the increments, the open questions — asks
@@ -616,8 +617,9 @@ it left; a diff git cannot list refuses too; absent, it passes. The owner is `sd
 `50-pr.md` alone in the mission folder and pushes it, and on a lap runs step 2 again and rewrites the
 sha. A **merged** PR is not compared.
 
-**Every publisher push has its own projected TODO proof** (ADR 0028). From the target repository,
-the publisher fetches the configured base from `origin`, pins the base and mission-head commits,
+**Every publisher push has its own projected TODO proof** (ADR 0028). In the target repository,
+the publisher first verifies that the checked-out branch matches the mission's `branch:` and is
+not the base. It then fetches the configured base from `origin`, pins the base and mission-head commits,
 and runs the trusted kit's `check-todo.sh --projected-merge` with those SHAs and the configured
 `TODO_FILE`. The push uses the measured head SHA as its source. This applies to the initial push,
 updates to an existing PR, and the push of the `50-pr.md` commit itself. A failed fetch or

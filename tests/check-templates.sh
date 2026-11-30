@@ -464,7 +464,7 @@ else
 fi
 
 publisher_push_probe() (
-  local hat="$ROOT/agents/sdd-publisher.md" box base head result wants route
+  local hat="$ROOT/agents/sdd-publisher.md" box base head result wants route expected_branch actual_branch
   box="$(mktemp -d "${TMPDIR:-/tmp}/sdd-publisher-XXXXXX")" || return 1
   trap 'rm -rf -- "$box"' EXIT
   awk '/^```bash publisher-checked-push$/ { read_block=1; next }
@@ -482,7 +482,7 @@ publisher_push_probe() (
   done
   [ "$(grep -Fc 'git push' "$hat")" -eq 1 ] || return 1
 
-  local SDD_HOME="$ROOT" DEFAULT_BRANCH=main TODO_FILE='notes/team TODO.md'
+  local SDD_HOME="$ROOT" DEFAULT_BRANCH=main MISSION_BRANCH=mission TODO_FILE='notes/team TODO.md'
   export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
   git init -q --template= -b "$DEFAULT_BRANCH" "$box/base" &&
     git -C "$box/base" config user.name Fixture &&
@@ -515,6 +515,28 @@ publisher_push_probe() (
   }
   # shellcheck disable=SC1091
   . "$box/sequence" || return 1
+  if [ "${1:-}" = branch ]; then
+    git branch other || return 1
+    for route in other main --detach mission; do
+      git switch -q "$route" || return 1
+      case "$route" in
+        main) expected_branch=main ;;
+        mission) expected_branch='' ;;
+        *) expected_branch="$MISSION_BRANCH" ;;
+      esac
+      actual_branch="$(git symbolic-ref --quiet HEAD)" || actual_branch='<detached HEAD>'
+      : > "$box/trace"
+      result="$(MISSION_BRANCH="$expected_branch" publisher_checked_push 2>&1)" && {
+        printf 'publisher accepted branch fixture %s\n' "$route" >&2
+        return 1
+      }
+      [[ "$result" == *'status: blocked'* &&
+         "$result" == *"Expected the mission branch '${expected_branch:-<unset>}'"* &&
+         "$result" == *"found '$actual_branch'"* && ! -s "$box/trace" ]] ||
+        { printf 'branch fixture %s did not stop before fetch: %s\n' "$route" "$result" >&2; return 1; }
+    done
+    return 0
+  fi
   for route in initial record retry; do
     base="$(git -C "$box/base" rev-parse HEAD)" && head="$(git rev-parse HEAD)" || return 1
     : > "$box/trace"
@@ -557,6 +579,12 @@ if [ "$SELFTEST_SKIPPED" -eq 0 ]; then
     pass 'publisher verifies the projected todo before each push'
   else
     printf '  FAIL publisher verifies the projected todo before each push\n' >&2
+    fails=$((fails + 1))
+  fi
+  if publisher_push_probe branch; then
+    pass 'publisher refuses an unexpected branch before push'
+  else
+    printf '  FAIL publisher refuses an unexpected branch before push\n' >&2
     fails=$((fails + 1))
   fi
 fi
@@ -882,11 +910,12 @@ REVIEW_ASSERTIONS=$((CHECKS_RUN - REVIEW_MARK))
 # 23 → 24 in `20260901-o-revisor-so-acha`, with the `## Incrementos de conserto` section, then
 # 24 → 26 in the F1 of the same mission, with the two `refute` rules above, then 26 → 27 in the I2
 # of `20261121-l3-gates-do-fim-da-linha`, with the `status:` rule, then 27 → 28 in the I8 of the
-# same mission, with the `gate:` rule, then 28 → 32 in L5c I2, with the Check replay contract.
+# same mission, with the `gate:` rule, then 28 → 32 in L5c I2, with the Check replay contract,
+# and 32 → 34 in L5c R2, after counting both assertions about mitigation coverage.
 # A floor left behind
 # still PASSES while describing a smaller surface than the one it reads, which is the same
 # fail-open as a floor of zero — recounted in the commit that adds the rule, never later.
-REVIEW_FLOOR=32
+REVIEW_FLOOR=34
 if [ "$REVIEW_ASSERTIONS" -lt "$REVIEW_FLOOR" ]; then
   printf '  FAIL review.md: only %d assertion(s) ran, expected at least %d — a clean report over\n' \
     "$REVIEW_ASSERTIONS" "$REVIEW_FLOOR" >&2
@@ -899,6 +928,38 @@ elif [ "$fails" -ne "$REVIEW_FAILS_BEFORE" ]; then
 else
   printf '  ok    rule: the review template carries the heading and table gate_REVIEW parses, and none of the prose the round no longer honours (%d assertion(s))\n' \
     "$REVIEW_ASSERTIONS"
+fi
+
+review_floor_probe() (
+  local box child rc=0
+  box="$(mktemp -d "${TMPDIR:-/tmp}/sdd-review-floor-XXXXXX")" || return 1
+  trap 'rm -rf -- "$box"' EXIT
+  mkdir "$box/tests" &&
+    ln -s "$ROOT/agents" "$ROOT/templates" "$box/" &&
+    ln -s "$ROOT/tests/isolate-git.sh" "$ROOT/tests/check-todo.sh" "$box/tests/" || return 1
+  child="$box/tests/check-templates.sh"
+  cp "$SELF_PATH" "$child" || return 1
+  ulimit -v 524288 || return 1
+  export SDD_TPL_SELFTEST_CHILD=1
+  timeout -k 2 30 bash "$child" > "$box/control" 2>&1 &&
+    grep -qF '(34 assertion(s))' "$box/control" || { cat "$box/control" >&2; return 1; }
+  sed -e '/^check agents\/sdd-reviewer\.md .*For each mitigation linked/,+1d' \
+      -e '/^check agents\/sdd-reviewer\.md .*finding and reflect it in the grade/,+1d' \
+      "$SELF_PATH" > "$child" || return 1
+  timeout -k 2 30 bash "$child" > "$box/reduced" 2>&1 || rc=$?
+  if [ "$rc" -ne 1 ] || ! grep -qF 'FAIL review.md: only 32 assertion(s) ran, expected at least 34' "$box/reduced"; then
+    tail -10 "$box/reduced" >&2
+    return 1
+  fi
+)
+
+if [ "$SELFTEST_SKIPPED" -eq 0 ]; then
+  if review_floor_probe; then
+    pass 'review template floor notices missing assertions'
+  else
+    printf '  FAIL review template floor notices missing assertions\n' >&2
+    fails=$((fails + 1))
+  fi
 fi
 
 echo

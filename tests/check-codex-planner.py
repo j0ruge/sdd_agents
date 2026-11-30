@@ -56,6 +56,32 @@ class PlannerTest(unittest.TestCase):
                 module["materialize"](root, mission, state)
                 self.assertEqual((dest / "01-plano.md").read_text(), plan.format("I1"))
 
+    def test_new_draft_requires_risk_link_version(self):
+        module = runpy.run_path(str(ROOT / "bin/sdd-plan-codex"))
+        mission = "20261124-test"
+        for marker in ("", "risk_links:\n", "risk_links: v2\n",
+                       "risk_links: v1\n  risk_links : v1\n", "---\nrisk_links: v1\n"):
+            with self.subTest(marker=marker), tempfile.TemporaryDirectory() as scratch:
+                root = Path(scratch)
+                (root / ".sdd").mkdir()
+                (root / ".sdd/config.sh").write_text("HANDOFF_DIR=docs/handoffs\n")
+                frontmatter = f"---\nmissao: {mission}\nbranch: branch\naprovacao:\n"
+                state = {"stage": "draft", "answers": [], "draft": {
+                    "00-missao.md": frontmatter + marker + "---\n",
+                    "01-plano.md": "## Riscos e não-feitos\n\nSem riscos.\n",
+                    "checkpoint.md": ("| ID | Increment | Check | Status | Commit |\n"
+                                      "|---|---|---|---|---|\n"
+                                      "| I1 | fixture | `echo ok` → `ok` | pending | — |\n"),
+                }}
+                with patch.dict(module["materialize"].__globals__, {"git": lambda *_: "branch"}):
+                    with self.assertRaisesRegex(ValueError, "risk_links must be declared once as v1"):
+                        module["materialize"](root, mission, state)
+                    self.assertFalse((root / "docs").exists())
+                    state["draft"]["00-missao.md"] = frontmatter + "risk_links: v1\n---\n"
+                    module["materialize"](root, mission, state)
+                dest = root / "docs/handoffs" / mission
+                self.assertIn("risk_links: v1\n", (dest / "00-missao.md").read_text())
+
     def test_grill_renders_legacy_receipts(self):
         module = runpy.run_path(str(ROOT / "bin/sdd-plan-codex"))
         rendered = module["record_grill"]("# Mission\n", [{"question_id": "legacy-id", "answer": "Use A"}])
@@ -102,8 +128,8 @@ class PlannerTest(unittest.TestCase):
                 "if latest.startswith(('Write the plan', 'Revise the last planner draft')):\n"
                 "    branch = 'work' if latest.startswith('Revise the last planner draft') else 'incorrect'\n"
                 "    question = json.dumps({\n"
-                "      '00-missao.md': f'---\\nmissao: 20261124-test\\nbranch: {branch}\\naprovacao:\\n---\\n# Mission\\n\\n## Decisoes do grill\\n   - answer: (recommended)\\n   - answer: (other: Use B)\\n',\n"
-                "      '01-plano.md': '# Plan\\n',\n"
+                "      '00-missao.md': f'---\\nmissao: 20261124-test\\nbranch: {branch}\\naprovacao:\\nrisk_links: v1\\n---\\n# Mission\\n\\n## Decisoes do grill\\n   - answer: (recommended)\\n   - answer: (other: Use B)\\n',\n"
+                "      '01-plano.md': '# Plan\\n\\n## Riscos e não-feitos\\n\\nSem riscos.\\n',\n"
                 "      'checkpoint.md': '| ID | Incremento | Check (comando → esperado) | Status | Commit |\\n|---|---|---|---|---|\\n| I1 | Change | `false` → 0 | pending | — |\\n',\n"
                 "    })\n"
                 "print(json.dumps(dict(type='result',is_error=False,result=question)))\n"

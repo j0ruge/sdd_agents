@@ -246,6 +246,8 @@ def materialize(root, mission, state):
         expected.update(campaign=Path(state["campaign"]).name, lot=state["lot"])
     if not branch or any(fields.get(key) != [value] for key, value in expected.items()):
         raise ValueError("mission draft must name this mission and branch once, with one blank approval")
+    if fields.get("risk_links") != ["v1"]:
+        raise ValueError("00-missao.md: risk_links must be declared once as v1")
     draft = {**draft, "00-missao.md": record_grill(mission_text, state["answers"])}
     base.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=base, prefix=".sdd-plan-") as temp:

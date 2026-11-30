@@ -30,7 +30,7 @@ Every handoff in `docs/handoffs/<mission>/`: `00-missao.md`, `01-plano.md`, `che
 
 - clean working tree (`git status --porcelain` empty);
 - suite green (`TEST_CMD`), and `E2E_CMD` green if there is one;
-- the current branch is **not** `DEFAULT_BRANCH`.
+- the current branch matches `branch:` in `00-missao.md` and is **not** `DEFAULT_BRANCH`.
 
 Any of them failing: **stop** and write down the reason. Do not fix it — it is not your phase.
 
@@ -45,15 +45,17 @@ the stamp is all its gate misses, the runner stops on its own with rc 2 and hand
 
 Use `publisher_checked_push` for the initial push and **every** later push. Run the whole block from
 the target repo in one Bash command. Set `SDD_HOME` to the trusted kit root (the parent of the
-templates directory in the boot prompt), `DEFAULT_BRANCH` to the configured base and `TODO_FILE`
-to the configured repository-relative path (default `TODO.md`).
+templates directory in the boot prompt), `DEFAULT_BRANCH` to the configured base, `MISSION_BRANCH`
+to the value of `branch:` in this mission's `00-missao.md` frontmatter, and `TODO_FILE` to the
+configured repository-relative path (default `TODO.md`).
 
 ```bash publisher-checked-push
 publisher_checked_push() (
   block() { printf 'status: blocked\n%s\n' "$*" >&2; }
   branch_ref="$(git symbolic-ref --quiet HEAD)" &&
+    [ "$branch_ref" = "refs/heads/${MISSION_BRANCH:-}" ] &&
     [ "$branch_ref" != "refs/heads/$DEFAULT_BRANCH" ] ||
-    { block 'Expected the mission branch, not the base or a detached HEAD'; return 1; }
+    { block "Expected the mission branch '${MISSION_BRANCH:-<unset>}' other than the base, found '${branch_ref:-<detached HEAD>}'"; return 1; }
   base_ref="refs/remotes/origin/$DEFAULT_BRANCH"
   git fetch --no-tags origin "+refs/heads/$DEFAULT_BRANCH:$base_ref" >&2 ||
     { block "Could not fetch origin/$DEFAULT_BRANCH"; return 1; }
