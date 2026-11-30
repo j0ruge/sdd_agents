@@ -202,7 +202,7 @@ def main(args):
     if not reservation.exists() and mode == "plan":
         print("manual")
         return
-    if mode == "review" and (not source or not reservation.exists()):
+    if mode == "review" and not reservation.exists():
         return
     if not source:
         raise ValueError("owner request missing for the reserved lot")

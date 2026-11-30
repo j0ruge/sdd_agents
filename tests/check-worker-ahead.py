@@ -181,10 +181,12 @@ else:
         executable.write_text(stub)
         executable.chmod(0o755)
 
-    def action(name, rc=0):
+    def action(name, rc=0, diagnostic=None):
         result = subprocess.run(["bash", "-c", blocks[name]], env=env, cwd=primary,
                                 text=True, capture_output=True, timeout=20)
         assert result.returncode == rc, (name, env["WORLD"], result.returncode, result.stderr, result.stdout)
+        if diagnostic is not None:
+            assert diagnostic in result.stderr, (name, result.stderr)
         return result.stdout
 
     def lines(event):
@@ -382,6 +384,9 @@ else:
                 assert dying.wait(timeout=2) == 0 and not lines("start")
             env.pop("FOREIGN_OWNER")
             env.update(WORLD="slow-start", pid=str(runner.pid), ROUND="review")
+            handoff.unlink()
+            action("review")
+            handoff.write_text(request)
             action("review")
             assert not lines("start"), "review alone cannot start a planner"
             env.update(ROUND="1", engine="claude")
@@ -410,6 +415,14 @@ else:
             assert recent.index(lines("start")[0]) < len(recent) - 1
             assert recent[-1].startswith("wait|")
             env.update(WORLD="ok", ROUND="review")
+            before = trace.read_text()
+            handoff.unlink()
+            action("review", 1, "owner request missing for the reserved lot")
+            for invalid in ("ahead-request: incomplete\n", request.replace("fixture", "other")):
+                handoff.write_text(invalid)
+                action("review", 1, "owner request missing for the reserved lot")
+            assert trace.read_text() == before, "invalid requests must leave the reserved relay untouched"
+            handoff.write_text(request)
             assert question[0] in action("review")
             env.update(ROUND="plan", lot="L2")
             assert question[0] in action("plan")

@@ -533,8 +533,9 @@ by a push to the base.
 
 On a resumed Codex campaign, reconcile an already reserved lookahead before opening a review
 round. Pass the same verified request handoff and campaign paths used by `run`, and the mission
-slug of the current review. A pending relay returns its existing question or stage. Do not start
-a planner from the review signal alone.
+slug of the current review. A pending relay returns its existing question or stage. An absent or
+invalid owner request stops review when a reservation exists. Recover the request before continuing.
+Do not start a planner from the review signal alone.
 
 ```bash
   # Lookahead: rejoin the existing relay during review.
