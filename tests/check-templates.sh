@@ -74,9 +74,9 @@ CHECKS_RUN=0
 # file had none (issue 151). Since issue 113 calibrate() reads every line that opens a quoted ok
 # prefix, whatever prints it, and counts this file among the sixteen sensors either way.
 pass() { printf '  ok    %s\n' "$*"; }
-check() { # check <file> <regex> <description>
+check() { # check <file> <regex> <description> [root, defaults to templates]
   local rc=0
-  grep -qE "$2" "$T/$1" || rc=1
+  grep -qE "$2" "${4:-$T}/$1" || rc=1
   CHECKS_RUN=$((CHECKS_RUN + 1))
   if [ "$rc" -eq 0 ]; then
     pass "$1: $3"
@@ -696,6 +696,13 @@ worker_tpl missao.md "missao.md offers the optional campaign and lot keys" \
 REVIEW_MARK="$CHECKS_RUN"
 REVIEW_ASSERTIONS=0
 REVIEW_FAILS_BEFORE="$fails"
+check agents/sdd-reviewer.md '^Before grading every round, including DELTA, inspect the Check cells' \
+  "the reviewer inspects the cells before grading full and delta rounds" "$ROOT"
+check agents/sdd-reviewer.md 'tests/check-checkpoint[.]sh --green ' \
+  "the reviewer replays completed checks" "$ROOT"
+check agents/sdd-reviewer.md '^Record the command, result and `reviewed_head:`' \
+  "the reviewer records the replay evidence on the reviewed head" "$ROOT"
+
 review_check() { # review_check <regex> <description> — check(), counted for the floor below
   check review.md "$1" "$2"
 }
@@ -716,6 +723,7 @@ done
 review_check '^## TL;DR'               "section 'TL;DR'"
 review_check '^## Pendências / Decisions for a Human' "section 'Pendências / Decisions for a Human'"
 review_check '^## Achados da rodada'   "section 'Achados da rodada'"
+review_check 'check-checkpoint[.]sh --green' "the round records the replay of completed Checks"
 review_check '^## O que foi refutado'  "section 'O que foi refutado'"
 review_check '^## Achados fora de escopo' "section 'Achados fora de escopo'"
 # Item 3 of the same mission, the same rule on the other half of the seal (see handoff.md above).
@@ -764,10 +772,11 @@ REVIEW_ASSERTIONS=$((CHECKS_RUN - REVIEW_MARK))
 # 23 → 24 in `20260901-o-revisor-so-acha`, with the `## Incrementos de conserto` section, then
 # 24 → 26 in the F1 of the same mission, with the two `refute` rules above, then 26 → 27 in the I2
 # of `20261121-l3-gates-do-fim-da-linha`, with the `status:` rule, then 27 → 28 in the I8 of the
-# same mission, with the `gate:` rule. A floor left behind
+# same mission, with the `gate:` rule, then 28 → 32 in L5c I2, with the Check replay contract.
+# A floor left behind
 # still PASSES while describing a smaller surface than the one it reads, which is the same
 # fail-open as a floor of zero — recounted in the commit that adds the rule, never later.
-REVIEW_FLOOR=28
+REVIEW_FLOOR=32
 if [ "$REVIEW_ASSERTIONS" -lt "$REVIEW_FLOOR" ]; then
   printf '  FAIL review.md: only %d assertion(s) ran, expected at least %d — a clean report over\n' \
     "$REVIEW_ASSERTIONS" "$REVIEW_FLOOR" >&2

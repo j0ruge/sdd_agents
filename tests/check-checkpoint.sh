@@ -85,6 +85,9 @@
 # `test -f x && echo yes` has no before to write down, and a command that was never found (rc 127)
 # looks exactly like one that ran and said no. Only the strict form `command` → `expected` runs —
 # one pair per cell; two pairs, or prose after the arrow, are refused as unmeasurable.
+# Before grading, the reviewer inspects the cells and asks for `--green <checkpoint>` explicitly.
+# It validates the table before running only `done` Checks. Like --red, it compares normalized
+# stdout, not the shell status. A Check that needs a command's rc must include it in stdout.
 # DECLARED LIMITS of --red, both measured on I0 and I6 of 20260918-a-excecao-do-chapeu-e-o-genero-
 # diferido at its plan commit (79dd4df). The expected is compared with the WHOLE stdout, blanks
 # folded: a Check whose expected is only the tail of what it prints (`sdd adr check …; echo rc=$?`
@@ -124,6 +127,10 @@
 #                                                `<k> of <n> … — a partial measure`, never `every one
 #                                                red at HEAD`, even when the list names them all.
 #                                                Run by the planner, never by run-all.sh)
+#        tests/check-checkpoint.sh --green <checkpoint>
+#                                               (run only done Checks from the checkpoint's repository
+#                                                root; report drift with expected and actual stdout
+#                                                and the shell rc; rc 93 when there is no done row)
 #
 # ── Known limits, stated so nobody re-discovers them as surprises ──────────────────────────────
 # NOT measured: a Check that reads a sensor WITHOUT merging stderr and greps for the assertion
@@ -400,9 +407,9 @@
 # Exit codes, one per cause, FIRST failure wins:
 #    0  clean                        1  a checkpoint has violations
 #   89  no temp dir (probes never ran)      90/91/92  a selftest probe failed
-#   93  a floor was breached (the scan was vacuous; for --red, no pending row)
+#   93  a floor was breached (the scan was vacuous, or --red/--green had no selected rows)
 #   94  a checkpoint named on the command line is missing or unreadable
-#   95  --red: the checkpoint is not inside a git work tree, so there is no root to run from
+#   95  --red/--green: the checkpoint is not inside a git work tree, so there is no root to run from
 #   96  unknown option (for --red, also an argument after the checkpoint that is no mode, and an
 #       --only whose list is missing, empty, or holds an empty id, a space or a line break)
 
@@ -1620,16 +1627,16 @@ check_one() { # check_one <path> — one checkpoint, no floors, no doc assertion
   return 1
 }
 
-# --- --red: is each pending Check red at HEAD? (issue 92) --------------------------------------
+# --- Explicit Check replay: --red for PLAN, --green for REVIEW ---------------------------------
 #
-# The scan above never runs a Check, on purpose (see the header). This mode does, and only when a
-# person asks: the planner, before closing PLAN-AUTO, with the human in the room. A Check that is
+# The scan above never runs a Check, on purpose (see the header). Replay runs only on request.
+# The planner uses --red before closing PLAN-AUTO, with the human in the room. A Check that is
 # already green before its increment exists cannot tell done from not done — measured once in the
 # kit, I7 of 20260918-a-excecao-do-chapeu-e-o-genero-diferido, whose `105 finding(s)` was already
 # printed at the plan commit because a RESOLVED item stays in TODO.md until the merge.
 #
-# It EXECUTES the cell, which a model wrote. That is why it is a tool and never a gate: nothing in
-# the runner calls it, and run-all.sh does not either. Each cell runs in a FRESH `bash -c`, from
+# Replay EXECUTES the cell, which a model wrote. That is why it is a tool and never a gate: neither
+# the runner nor the suite runs mission Checks this way. Each cell runs in a FRESH `bash -c`, from
 # the root of the repository the checkpoint lives in, with stdin closed — never `eval`: even inside
 # $(…) an eval'd cell inherits this file's `set -uo pipefail` and functions, and `printf … | grep -q`
 # answers differently under pipefail than in the shell the executor runs the Check in.
@@ -1666,22 +1673,40 @@ red_cell() {
 # argument grammar. `list` runs nothing; `only` runs the named Checks and ends with a line of its own,
 # because `every one red at HEAD` is what the acceptance and PLAN-AUTO read, and a partial measure
 # must never print it — not even when the list names every pending row.
+# `green` is selected only by --green and verifies completed Checks under the same stdout contract.
 red_one() {
   local path="${1-}" mode="${2-whole}" ids="${3-}" label top rows nf id st chk out rc got want
-  local n=0 k=0 bad=0 i p hit
+  local n=0 k=0 bad=0 i p hit target=pending option=--red shown
   local -a named=() pend=()
   if [ -z "$path" ] || [ ! -r "$path" ]; then
     fail "checkpoint not readable: ${path:-<none>}"
     return 94
   fi
   label="$(basename -- "$path")"
+  if [ "$mode" = green ]; then target='done'; option=--green; fi
   # The root is the checkpoint's repository, never the cwd — the same resolution as rule 5.
   top="$(git -C "$(dirname -- "$path")" rev-parse --show-toplevel 2>/dev/null)" || top=''
   if [ -z "$top" ]; then
-    fail "$label is not inside a git work tree — --red runs each Check from the root of the checkpoint's repository, and there is none"
+    fail "$label is not inside a git work tree — $option runs each Check from the root of the checkpoint's repository, and there is none"
     return 95
   fi
-  rows="$(rows_of "$path")"
+  if [ "$mode" = green ]; then check_one "$path" >/dev/null || return $?; fi
+  rows="$(rows_of "$path")" || return 1
+  if [ "$mode" = green ]; then
+    while IFS=$'\t' read -r nf id st chk; do
+      [ -n "$nf" ] || continue
+      case "$st" in
+        pending|doing|blocked) ;;
+        done)
+          if ! red_cell "$chk"; then
+            fail "$label: $id has a Check outside the strict form \`command\` → \`expected\` — no Check was run"
+            bad=1
+          fi ;;
+        *) fail "$label: $id has invalid status '$st' — no Check was run"; bad=1 ;;
+      esac
+    done <<< "$rows"
+    [ "$bad" -eq 0 ] || return 1
+  fi
   # --only checks its ids against the pending rows BEFORE any Check runs: an id that names no pending
   # row is a typo or a closed increment, and running the others first would open the very windows
   # the relay reached for --only to spare. Each id is compared WHOLE, as an element of an array and
@@ -1720,7 +1745,7 @@ red_one() {
       fail "$label: row $id splits into $((nf - 2)) column(s) — --red cannot tell its Status from its Check; run --check first"
       bad=$((bad + 1)); continue
     fi
-    [ "$st" = pending ] || continue
+    [ "$st" = "$target" ] || continue
     n=$((n + 1))
     if [ "$mode" = only ]; then
       hit=0
@@ -1740,7 +1765,16 @@ red_one() {
     fi
     out="$(CDPATH='' cd -- "$top" && bash -c "$RED_CMD" 2>/dev/null < /dev/null)"; rc=$?
     got="$(red_norm "$out")"; want="$(red_norm "$RED_EXP")"
-    if [ -z "$got" ]; then
+    if [ "$mode" = green ]; then
+      if [ -n "$got" ] && [ "$got" = "$want" ]; then
+        pass "$label: $id is green (prints '$got', rc $rc)"
+      else
+        shown="'$got'"
+        if [ -z "$got" ]; then shown='<empty stdout>'; fi
+        fail "$label: $id: expected '$want', got $shown (rc $rc)"
+        bad=1
+      fi
+    elif [ -z "$got" ]; then
       fail "$label: $id printed nothing (rc $rc) — a Check has to print a value before the work exists, or its red cannot be written down as the before"
       bad=$((bad + 1))
     elif [ "$got" = "$want" ]; then
@@ -1751,11 +1785,12 @@ red_one() {
     fi
   done <<< "$rows"
   if [ "$n" -eq 0 ]; then
-    fail "$label has no pending row — --red measured nothing"
+    fail "$label has no $target row — $option measured nothing"
     return 93
   fi
   [ "$bad" -eq 0 ] || return 1
   case "$mode" in
+    green) pass "$label: $n done Check(s), every one green" ;;
     list) pass "$label: $n pending Check(s) listed, none run" ;;
     only) pass "$label: $k of $n pending Check(s) run, each red at HEAD; $((n - k)) not run — a partial measure" ;;
     *)    pass "$label: $n pending Check(s), every one red at HEAD" ;;
@@ -1814,7 +1849,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=461
+PROBE_FLOOR=474
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -3582,6 +3617,42 @@ ARGV
     "$rf" --red --only I1
   [ "$FAILS" -eq "$rl_f0" ] && \
     rule_ok "--red --list runs no Check, and --red --only never says every one red at HEAD ($((PROBES - rl_p0)) probe(s))"
+  local green_f0="$FAILS" green_witness="$red/ran-check"
+  cp_head "$rf"
+  cp_row "$rf" I1 '`cat rootmark; exit 7` → `before`'
+  cp_row "$rf" I2 '`touch ran-check; echo pending` → `pending`' pending
+  cp_row "$rf" R1 '`touch ran-fix; echo fixed` → `fixed`'
+  probe 'review reports what changed in a completed Check after a fix' 1 \
+    "I1: expected 'before', got 'here' (rc 7)" "$rf" --green
+  probe_on 'review leaves the pending Check untouched' 1 notran "$green_witness" "$rf" --green
+  probe_on 'review still runs later completed Checks after a mismatch' 1 ran "$red/ran-fix" "$rf" --green
+  cp_head "$rf"
+  cp_row "$rf" I1 '`cat rootmark; printf "  again\n"; echo noise >&2; exit 7` → `here again`'
+  cp_row "$rf" I2 '`touch ran-check; echo pending` → `pending`' pending
+  probe_on 'review compares normalized stdout from the checkpoint repository and skips pending' 0 \
+    notran "$green_witness" "$rf" --green
+  probe 'review reports how many completed Checks matched' 0 '1 done Check(s), every one green' "$rf" --green
+  cp_head "$rf"; cp_row "$rf" I1 '`false` → `before`'
+  probe 'review refuses empty stdout and reports expected, actual and rc' 1 \
+    "I1: expected 'before', got <empty stdout> (rc 1)" "$rf" --green
+  cp_head "$rf"; cp_row "$rf" I2 '`echo pending` → `pending`' pending
+  probe 'review distinguishes no completed Checks from a green measure' 93 'has no done row' "$rf" --green
+  cp_head "$rf"; cp_row "$rf" I1 '`touch ran-check; echo here` → `here`'
+  probe_on 'the static check does not run a completed Check' 0 notran "$green_witness" "$rf" --check
+  printf 'I2 | slice | `echo here` → `here` | done | abc1234 |\n' >> "$rf"
+  probe 'review refuses an unreadable row by name' 1 "row I2 has no leading '|'" "$rf" --green
+  probe_on 'review validates the whole table before running any Check' 1 notran "$green_witness" "$rf" --green
+  cp_head "$rf"; cp_row "$rf" I1 '`touch ran-check; echo here` → `here`'
+  cp_row "$rf" I2 'echo here → here'
+  probe 'review names a completed Check it cannot parse' 1 "I2 has a Check outside the strict form" "$rf" --green
+  probe_on 'review refuses an unreadable completed Check before running any Check' 1 \
+    notran "$green_witness" "$rf" --green
+  cp_head "$rf"; cp_row "$rf" I1 '`echo here` → `here`' complete
+  probe 'review refuses a row with an unknown status' 1 "I1 has invalid status 'complete'" "$rf" --green
+  if [ "$FAILS" -eq "$green_f0" ]; then
+    pass 'review replays completed checks and reports drift'
+  fi
+
   # bash 4.0-4.3 call an EMPTY array unbound under `set -u`, and the kit promises bash 4+ (issue
   # #223): `"${w[*]}"` over a Check that printed nothing killed red_norm with `w[*]: unbound
   # variable` on stderr — measured in docker bash:4.3, the verdict right only because the dead
@@ -3629,6 +3700,8 @@ case "${1:-}" in
   --scan)     scan "${2-}"; exit $? ;;
   --calibrate) calibrate "${2-}"; exit $? ;;
   --red)      red_args "$@"; exit $? ;;
+  --green)    if [ "$#" -gt 2 ]; then fail '--green takes one checkpoint path'; exit 96; fi
+              red_one "${2-}" green; exit $? ;;
   '')         selftest || exit $?
               rc=0
               calibrate "$ROOT" || rc=1

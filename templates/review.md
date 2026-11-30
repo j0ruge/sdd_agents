@@ -22,6 +22,10 @@ Esta rodada não conserta: o que ela entrega é a nota, os achados e os incremen
 
 ## Nota da rodada
 
+Antes da nota, registre o comando `tests/check-checkpoint.sh --green <checkpoint>`, o resultado e o
+SHA avaliado. Se um Check divergir, inclua nos achados o ID, o esperado, o obtido e o rc. Nenhuma
+linha `done` significa que não houve medição.
+
 ⚠️ **O heading abaixo é `###` — três sustenidos — e a tabela é a do `codereview`.** O
 `gate_REVIEW` procura o literal `^###[[:space:]]+Overall Grade` e faz parse das colunas
 `Criterion` / `Grade` / `Rationale`. Escrito como `##`, o gate responde `NO-TABLE` e a rodada

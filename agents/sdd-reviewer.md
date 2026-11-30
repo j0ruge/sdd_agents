@@ -46,6 +46,14 @@ round's frontmatter, the head it read, and the next round reviews only the delta
 
 ## 2. Run the review
 
+Before grading every round, including DELTA, inspect the Check cells in the mission's `checkpoint.md`.
+Run the kit's `tests/check-checkpoint.sh --green <checkpoint>` on the head under review. This runs
+the `done` cells as shell commands, so read them before invoking it. Pending cells do not run.
+Record the command, result and `reviewed_head:` in the round report. A run with no `done` rows
+measured nothing. If a Check diverges, record its ID, expected output, observed output and rc as a
+finding when grading. The executor fixes the regression or shows in the `R<n>` commit why an
+updated expectation still proves the original property. Do not change an expectation to hide drift.
+
 Invoke `/codereview:codereview` over the mission diff. The skill routes the model by severity
 internally — do not try to guess what it will do.
 

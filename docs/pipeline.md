@@ -428,6 +428,15 @@ needs a human. The session commits **only** the round report, the checkpoint and
 `TODO_FILE`, as for every hat that writes there, a finding already open gains an entry on the item's
 `RECURRED` line (`templates/todo.md`), never a new item, and one already decided goes to the human.
 
+Before grading any round, including a delta, the reviewer inspects the mission's checkpoint cells
+and runs the kit's `tests/check-checkpoint.sh --green <checkpoint>` on the head under review.
+It validates the table, then runs only `done` Checks from the checkpoint repository's root. Like
+`--red`, it compares normalized stdout. A mismatch names the increment, expected and observed
+output, and command rc. No `done` row means no measurement (rc 93). The reviewer records the
+command, SHA and result and reports drift as a finding. The executor fixes the regression or
+demonstrates in the `R<n>` commit that an updated expectation still proves the original property.
+Status, phase derivation and static checkpoint scans do not execute checkpoint cells.
+
 **`status: blocked` on the newest round stops the line** (`handoff-blocked`, rc 3, since
 `20261121-l3-gates-do-fim-da-linha`), read before the TL;DR cap and the grades, with a reason that
 opens with the round's name (`40-review-r<N>.md: status: blocked`). The word means a round that could
