@@ -24,6 +24,22 @@ If the relevant base or head changes, the responsible publisher or merger
 repeats that proof. The build result, review receipt, and merge authorization
 remain independent checks on the published head.
 
+From the target repository, use the trusted kit's sensor with the two local
+commit SHAs and the repository-relative `TODO_FILE`:
+
+```bash
+bash "$SDD_HOME/tests/check-todo.sh" --projected-merge "$base_sha" "$head_sha" "$TODO_FILE"
+```
+
+The sensor uses `git merge-tree --write-tree` in a temporary object store and
+reads regular file blobs directly, without executing scripts or checkout filters
+from the projection. The branch, index, and working files stay unchanged. The
+backlog and its anchor targets must be present as regular files in that tree.
+An open item number is the decimal prefix of a bold title such as `85. Title`.
+Body references and decided records do not reserve numbers. Conflicts and
+unavailable measurements return nonzero, as do anchor drift and repeated open
+item numbers. The result identifies the pair so it can be reproduced.
+
 ## Alternatives
 
 - Replay the completed checks after every increment. This repeats the same
