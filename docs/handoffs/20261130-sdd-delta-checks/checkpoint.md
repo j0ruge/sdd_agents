@@ -1,0 +1,17 @@
+---
+missao: 20261130-sdd-delta-checks
+atualizado: 2026-11-30 20:51
+---
+
+# Checkpoint — Replay seletivo dos Checks na REVIEW
+
+> O runner lê a tabela abaixo. Após o commit da entrega, registrar seu SHA nu na coluna Commit e atualizar o status por último. O plano contém as condições de aceite do piloto e a verificação end-to-end.
+
+| ID | Incremento | Check (comando → esperado) | Status | Commit |
+|---|---|---|---|---|
+| I1 | Provar a seleção por Check e demonstrar economia no piloto real da L5c | `o=$(bash tests/check-checkpoint.sh --selftest 2>&1); r=$?; a=$(grep -c '^  ok    selective review replays every check without valid input evidence$' <<< "$o"); echo "$r $a"` → `0 1` | pending | — |
+| I2 | Integrar o replay à REVIEW e provar continuidade, falha e integração no SHA exato | `o=$(bash tests/check-codex-runner.sh 2>&1); r=$?; a=$(grep -c '^  ok    review rounds preserve original evidence and exact-head integration$' <<< "$o"); echo "$r $a"` → `0 1` | pending | — |
+
+## Incrementos de fix (QA e REVIEW)
+
+A QA acrescenta `F<n>` por correção sanável, com teste de regressão e nova execução da jornada afetada. A REVIEW acrescenta `R<n>` conforme a gravidade e registra a evidência no relatório da rodada. As linhas novas entram na mesma tabela com status `pending`. O executor fecha cada linha com o Check medido e o SHA da entrega.

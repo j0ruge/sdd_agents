@@ -264,6 +264,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Custo e escala
 
+- [ ] **A rodada delta reexecuta todos os Checks já verdes** — `agents/sdd-reviewer.md:47` (`Run the review`) —
+  Na L5c, a REVIEW integral levou 20min43s e a delta 44min23s. Na segunda, a suíte levou 1.244 s e os 10 Checks
+  levaram 1.298 s. Direção: reaproveitar provas verdes de insumos iguais e medir quais Checks voltam a rodar.
+  Fonte: `docs/handoffs/20261130-sdd-delta-checks/01-plano.md`
+  — descoberto por `sdd-worker` na avaliação da L5c (2026-11-30)
+
 - [ ] **Um incremento que roda por quase 1 h não cabe no `sdd-executor`, que não tem `Monitor`** —
   `agents/sdd-executor.md:7` (`disallowedTools`) — a fronteira do chapéu
   (`docs/superpowers/specs/2026-09-03-a-fronteira-do-chapeu-design.md`) tira o `Monitor` e o `ScheduleWakeup` do
