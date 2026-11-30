@@ -40,6 +40,10 @@ matou o backend do humano e o relançou com `nohup`, e o `sdd run` ficou vivo at
 Desde `20261012-a-rota-da-qa` o `turn_rule` diz também que todo carimbo de hora que a fase escreve
 (`data:`, `atualizado:`, nota) sai de `date` rodado no mesmo lote de comandos: no L4 do `sales_quote`
 o `10-ticket.md` dizia 12:10 para uma sessão às 17:03, e o `45-docs.md` 18:10 para uma às 18:02.
+O `turn_rule` também orienta todas as fases, inclusive KAIZEN, sobre o teto da chamada Bash
+e como recolher PID, saída e código de saída no mesmo turno. Para remoção autorizada, manda
+verificar o caminho resolvido e passá-lo literalmente numa chamada separada das operações Git.
+As permissões continuam a cargo do harness.
 
 ## 2. Ferramentas — capacidades, não todas as possíveis
 

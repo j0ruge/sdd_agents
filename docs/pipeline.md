@@ -758,6 +758,13 @@ fingerprints that tell "the session moved the disk" from "the session did nothin
 walks the canonical order and prints **every** phase whose gate is unsatisfied, each with its
 model, agent, session id, the full `claude` command and the boot prompt.
 
+The shared turn rule, also delivered to KAIZEN, explains the Claude Code Bash wait limits
+(120000 ms by default, 600000 ms at most). For commands that exceed a single call, it tells the
+session to track its own process by PID, keep output and exit status in separate temporary files
+outside the repo, and collect the result in the same turn. A process that dies without recording
+its status is a failure. For authorized removals, the rule says to verify the resolved path and
+pass it literally in a Bash call separate from Git operations. The harness permissions still apply.
+
 **It projects the present, it does not simulate the future.** The projection lists the gates
 unsatisfied **today**. It does not try to guess that the EXEC phase would satisfy its own gate and
 unblock QA. That is a deliberate choice: honest information is worth more than complete but

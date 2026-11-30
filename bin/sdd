@@ -3920,7 +3920,21 @@ A process you start in the background (\`nohup … &\`) joins the pipeline's fam
 not finish, and the checkout stays held, until it dies. Never stop or restart a process you did not
 start — the app under test is the human's; a restart, or another environment, goes to the handoff.
 Every timestamp you write (a data: or atualizado: field, a note) comes from \`date '+%Y-%m-%d %H:%M'\` run in the same batch of commands, never from a log you read or from memory.
-What you started for your own check, stop before you end the turn."
+What you started for your own check, stop before you end the turn.
+
+In Claude Code, the Bash call stops waiting at 120000 ms by default, 600000 ms at most,
+then backgrounds the command. For a command that may exceed 2 min, set the call's timeout
+to 600000. If it may exceed 10 min, use a fresh directory from \`mktemp -d\` outside the repository.
+Start \`( <command> > <output> 2>&1; printf '%s\n' \"\$?\" > <rcfile> ) &\` and record its PID (\`\$!\`).
+In a foreground call with \`timeout: 600000\`, wait with
+\`timeout 590 bash -c 'until [ -s <rcfile> ]; do sleep 5; done'\`.
+If the wait expires and \`kill -0 <pid>\` says the process is still alive, repeat the wait in this same turn.
+If the PID is gone and the status file is still empty or missing, report failure with the last output.
+Otherwise, read both the output and exit status before continuing.
+
+For an authorized removal, resolve and verify the path first. Pass the inspected literal path
+to \`rm\` in its own Bash call, separate from Git operations. Do not use command substitution
+as the removal target or try to bypass the harness if it refuses the call."
   slash="$(phase_slash "$step")"
   agent="$(phase_agent "$step")"
   # Why the session was opened — decision 1 of 20260922-o-motivo-da-fase, ONE line for every phase.
