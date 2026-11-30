@@ -7339,6 +7339,14 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
     export engine kit_mission expected_config_hash
     worktree="$launch_worktree" cap="$launch_cap" mission=launch-mission log="$launch_box/run.log"
     campaign_dir="$launch_campaign" lot=L1 mission_dir="$worktree/docs/handoffs/$mission"
+    if [ "$launch_case" = codex-kit ]; then
+      git() {
+        if [ "$*" = 'hash-object --no-filters -- .sdd/config.sh' ]; then
+          printf 'config hash|%s\n' "$PWD" >> "$LAUNCH_TRACE"
+        fi
+        command git "$@"
+      }
+    fi
     sdd-worker() {
       case "$1" in
         next) printf '%s\n' "run $lot $mission — approved" ;;
@@ -7352,6 +7360,10 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
     [ "$(cat "$log")" = 'sdd run rc=0' ] || exit 92
   ) 2> "$launch_box/preflight" || launch_rc=$?
   expected="preflight|$launch_worktree|$engine|||"
+  if [ "$launch_case" = codex-kit ]; then
+    hash_trace="config hash|$launch_worktree"
+    expected="$hash_trace"$'\n'"$expected"$'\n'"$hash_trace"
+  fi
   if [ "$expected_rc" = 0 ]; then
     expected+=$'\n'"run launch-mission|$launch_worktree|$engine|40|40|"
   elif [ -s "$launch_box/pid" ] || [ -e "$launch_box/run.log" ]; then

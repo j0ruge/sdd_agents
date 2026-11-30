@@ -24,6 +24,9 @@ def launch_cases(box, env):
     command = (ROOT / "commands/sdd-worker.md").read_text()
     block = command.split("### `run`\n", 1)[1].split("```bash\n", 1)[1].split("\n```", 1)[0]
     marker = box / "trace"
+    config = box / ".sdd/config.sh"
+    config.parent.mkdir()
+    config.write_text("PROJECT_NAME=fixture\n")
     # Answers become available only after the simulated preflight.
     script = r'''
 trap 'wait' EXIT

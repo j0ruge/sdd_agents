@@ -304,8 +304,9 @@ cap, `mission` to the slug, and `log` to the absolute path of the new run log. U
 unset unless the owner explicitly approved this exact launch in assisted mode. In that case set
 it to the original `allows` ask line for this launch only. Set `kit_mission` to `false` only for
 a target other than the kit. Leave `expected_config_hash` unset for the first launch.
-The preflight runs in the same checkout and with the same engine as the runner. Only the launch
-receives the cap so the preflight suite does not inherit a delegated limit.
+The preflight runs in the same checkout and with the same engine as the runner. The block hashes
+the mission config before preflight and checks that same hash immediately before launch. Only
+the launch receives the cap so the preflight suite does not inherit a delegated limit.
 A failed preflight stops before `sdd run`. For the kit under Codex, an exit code of zero must
 come with `TEST_CMD ran green`. After preflight, require the same run, lot and mission in `next`.
 Then `run-grant` checks `allows run` and budget against the same signed terms and returns the cap
@@ -316,6 +317,7 @@ stop to the owner.
 
 ```bash
 CDPATH='' cd -- "$worktree" || exit 1
+preflight_config_hash="$(git hash-object --no-filters -- .sdd/config.sh)" || exit 1
 preflight_rc=0
 preflight_output="$(env -u CLAUDECODE -u BUDGET_MISSION_USD -u SDD_DELEGATED_MISSION_CAP_USD \
   -u SDD_DELEGATED_RUN_GRANT -u SDD_DELEGATED_CAMPAIGN_DIR \
@@ -350,8 +352,9 @@ else
   [[ "$ask_rc" = 1 && "$ask" == "$grant" ]] ||
     { printf 'Assisted run consent changed: %s\n' "$ask" >&2; exit 1; }
 fi
-if [ -n "${expected_config_hash:-}" ] &&
-   [ "$(git hash-object --no-filters -- .sdd/config.sh)" != "$expected_config_hash" ]; then
+if ! launch_config_hash="$(git hash-object --no-filters -- .sdd/config.sh)" ||
+   [ "$launch_config_hash" != "$preflight_config_hash" ] ||
+   [ "$launch_config_hash" != "${expected_config_hash:-$preflight_config_hash}" ]; then
   printf '%s\n' 'mission config changed or could not be read after preflight' >&2
   exit 1
 fi
