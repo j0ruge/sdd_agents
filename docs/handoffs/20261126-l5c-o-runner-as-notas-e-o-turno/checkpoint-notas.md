@@ -74,3 +74,13 @@
 - 2026-11-30 18:37 · `R1` · R1 sabotage: fecho do condicional removido → o controle de instalação falhou com erro de sintaxe. A cópia restaurada passou.
 - 2026-11-30 18:37 · `R1` · Sob o teto de memória, o npm 12 tentou consultar o registro em HOME novo e o fixture de READ_EXTRA falhou, conforme o TODO já aberto. Com npm_config_update_notifier=false só na verificação isolada, o preflight e o controle do catálogo passaram. PRE_merge_tree_unchecked morreu com rc 1.
 - 2026-11-30 18:37 · `R1` · A sonda dirigida falhou sem a implementação e passou com ela. Check 0 1 0 1, com a prova do publisher preservada. Suíte completa rc 0 em 53fd54a8 (21 etapas, 1021 âncoras de mutantes válidas). A documentação de diagnóstico ficou em 5e22c963. R2 segue pending.
+- 2026-11-30 19:26 · `R2` · RED antes do conserto: a sonda aceitou a branch divergente, o relay materializou sem marcador e a cópia do sensor aceitou só 32 asserções. Ambos os comandos retornaram rc 1.
+- 2026-11-30 19:26 · `R2` · R2 sabotage: branch efetiva substituída pela declarada → a sonda do publisher falhou (rc 1).
+- 2026-11-30 19:26 · `R2` · R2 sabotage: comparação da branch removida → a sonda do publisher falhou (rc 1).
+- 2026-11-30 19:26 · `R2` · R2 sabotage: proteção da base suprimida → a sonda do publisher falhou (rc 1).
+- 2026-11-30 19:26 · `R2` · R2 sabotage: diagnóstico anterior restaurado → a sonda do publisher falhou (rc 1).
+- 2026-11-30 19:26 · `R2` · R2 sabotage: predicado da versão neutralizado → o teste do relay falhou (rc 1).
+- 2026-11-30 19:26 · `R2` · R2 sabotage: recusa do rascunho substituída por passagem → o teste do relay falhou (rc 1).
+- 2026-11-30 19:26 · `R2` · R2 sabotage: piso anterior de 32 restaurado → a sonda de asserções da REVIEW falhou (rc 1).
+- 2026-11-30 19:26 · `R2` · Controles e cópias restauradas verdes nos mesmos tetos: grupo próprio, 45 s e 512 MiB de memória virtual por processo. A sonda do piso confirmou o rc e o diagnóstico da falta de duas asserções, com controle de 34.
+- 2026-11-30 19:26 · `R2` · Check 0 1 1 0 1. Espelho do publisher sincronizado pelo instalador e conferido byte a byte. Prosa conferida nos caminhos de publicação e no contrato de novos rascunhos. Suíte completa rc 0 na base 2918c52c e em c2a8db59 (21 etapas, 1021 âncoras de mutantes válidas). O TODO tem 71 itens e zero âncoras fora do alvo.

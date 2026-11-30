@@ -1,6 +1,6 @@
 ---
 missao: 20261126-l5c-o-runner-as-notas-e-o-turno
-atualizado: 2026-11-30 18:37
+atualizado: 2026-11-30 19:26
 ---
 
 # Checkpoint — O runner, as notas, o plano e o turno
@@ -18,7 +18,7 @@ atualizado: 2026-11-30 18:37
 | I7 | Entregar as duas regras no turno comum | `o=$(bash tests/check-dry-run.sh 2>&1); r=$?; a=$(grep -c '^  ok    phase prompts carry bash timeout rules$' <<< "$o"); b=$(grep -c '^  ok    phase prompts require literal removal targets$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | 1b6f504b |
 | I8 | Escolher a forma disponível do grill | `o=$(bash tests/check-preflight.sh 2>&1); r=$?; a=$(grep -c '^  ok    planner skill discovery covers split combined and absent forms$' <<< "$o"); echo "$r $a"` → `0 1` | done | 5b0c3385 |
 | R1 | Diagnosticar antes da execução um Git que não projeta a mescla | `o=$(bash tests/check-preflight.sh 2>&1); r=$?; a=$(grep -c '^  ok    preflight detects missing merge-tree write-tree before publication$' <<< "$o"); p=$(bash tests/check-templates.sh 2>&1); s=$?; b=$(grep -c '^  ok    publisher verifies the projected todo before each push$' <<< "$p"); echo "$r $a $s $b"` → `0 1 0 1` | done | 53fd54a8 |
-| R2 | Cobrir a identidade da branch, a versão do rascunho e o piso do sensor | `o=$(bash tests/check-templates.sh 2>&1); r=$?; a=$(grep -c '^  ok    publisher refuses an unexpected branch before push$' <<< "$o"); b=$(grep -c '^  ok    review template floor notices missing assertions$' <<< "$o"); p=$(python3 tests/check-codex-planner.py PlannerTest.test_new_draft_requires_risk_link_version 2>&1); s=$?; c=0; [[ "$p" == *"Ran 1 test in "* && "$p"$'\n' == *$'\nOK\n'* ]] && c=1; echo "$r $a $b $s $c"` → `0 1 1 0 1` | pending | — |
+| R2 | Cobrir a identidade da branch, a versão do rascunho e o piso do sensor | `o=$(bash tests/check-templates.sh 2>&1); r=$?; a=$(grep -c '^  ok    publisher refuses an unexpected branch before push$' <<< "$o"); b=$(grep -c '^  ok    review template floor notices missing assertions$' <<< "$o"); p=$(python3 tests/check-codex-planner.py PlannerTest.test_new_draft_requires_risk_link_version 2>&1); s=$?; c=0; [[ "$p" == *"Ran 1 test in "* && "$p"$'\n' == *$'\nOK\n'* ]] && c=1; echo "$r $a $b $s $c"` → `0 1 1 0 1` | done | c2a8db59 |
 
 > Atualizar a linha depois do commit. As notas de execução do layout separado ficam em `checkpoint-notas.md`, em ordem de acréscimo.
 
