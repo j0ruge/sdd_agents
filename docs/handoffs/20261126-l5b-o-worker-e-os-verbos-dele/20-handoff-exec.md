@@ -271,4 +271,4 @@ subir aplicação, chamar GitHub ou iniciar Codex real.
 
 ## Reteste defensivo de R31 e R32
 
-O conteúdo de `d278eb25` passou em `tests/check-worker.sh` com 133 sondas e 86 âncoras válidas. O checkpoint aponta os Checks do pacote atual. O roteiro de revisão segue o SHA que o PR publicar.
+O conteúdo de `d278eb25` passou em `tests/check-worker.sh` com 133 sondas. No preflight de `aacfc58d`, o sensor do TODO confirmou 86 âncoras válidas. O checkpoint aponta os Checks do pacote atual. O roteiro de revisão segue o SHA que o PR publicar.
