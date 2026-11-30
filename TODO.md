@@ -26,12 +26,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Prioridade — resolver logo
 
-- [ ] **O `review-ci` publica `local/ci` verde com `TEST_CMD` só de espaços** — `bin/sdd-worker:1647` (`TEST_CMD`) —
-  Dois espaços passam no teste de vazio. O Bash retorna zero sem executar comando e `pr-ready` lê `ready` no mesmo SHA.
-  Direção: tratar valor composto só de espaços como vazio e testar que a prontidão continua bloqueada.
-  Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/40-review-r2.md` — descoberto por `sdd-reviewer`
-  na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-27) RESOLVED by cc349c5e
-
 - [ ] **Missão: fazer o worker de campanhas funcionar também no Codex** — `commands/sdd-worker.md:59`
   (`harness:`) — só aceita `claude`, embora o Codex já consiga chamar os verbos de `bin/sdd-worker`.
   Direção: aceitar `harness: codex`, retomar planner e grill e definir a integração com `sdd run` (hoje `claude -p`).
@@ -98,23 +92,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Fonte: `docs/handoffs/20261117-o-worker-orquestrador/40-review-r6.md` — descoberto por `sdd-reviewer` na
   missão `20261117-o-worker-orquestrador` (2026-11-18)
 
-- [ ] **O `pr-ready` não lê o corpo de uma revisão, a `CHANGES_REQUESTED` sem inline nem o `local/ci`** —
-  `bin/sdd-worker:2064` (`cmd_pr_ready`) — a régua original só nomeava threads. No PR #414, 18 dos 38
-  achados do CodeRabbit estavam no corpo da revisão. O I8 da L5b já exige `local/ci` no SHA testado e
-  atribui a publicação ao ato `review`. Faltava ler o corpo da revisão e a `CHANGES_REQUESTED` sem inline.
-  Direção: o I9 registra o tratamento dos achados e bloqueia o merge com pendência. RESOLVED by 2d81fe7
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/40-review-r6.md` — descoberto por `sdd-reviewer` na
-  missão `20261117-o-worker-orquestrador` (2026-11-18)
-
-- [ ] **Nenhum ato do worker resolve os threads de review, e o item `threads` do `pr-ready` fica sem dono** —
-  `commands/sdd-worker.md:551` (`merge`) — um rc 1 do `pr-ready` manda voltar "to the act that fixes it", e
-  para `not-ready threads` não havia ato: o `review` conserta o que a rodada acha e pede o `@codex review`, mas nada
-  resolve o thread de bot cujo achado um commit já fechou. No PR #414 os R6–R10 consertaram os achados do
-  CodeRabbit e os 20 threads seguiram abertos (princípio 1: item que nenhum ato escreve). Direção: o `review`
-  resolve o thread cujo achado um commit fechou, nomeando o commit na resposta. RESOLVED by 2d81fe7
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/checkpoint-notas.md` — descoberto pela sessão
-  orquestradora na missão `20261117-o-worker-orquestrador` (2026-11-19)
-
 - [ ] **O LOW de comportamento que a rodada do worker manda ao chore volta como achado do Codex** —
   `commands/sdd-worker.md:637` (`Fix what the round finds`) — sob a régua A (decisão do dono, 2026-11-18) o
   LOW vai ao chore, mas o item `codex` do `pr-ready` pede recibo sem achado aberto. Duas vezes o Codex deu P2
@@ -149,15 +126,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   trecho sem parâmetro posicional (`${1}`, ou a missão numa variável) e um sensor que recuse `$<dígito>` em `commands/`.
   — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-22)
 
-- [ ] **O `budget` esquece calado o gasto de uma missão que nunca chegou à base e cujo worktree saiu** —
-  `bin/sdd-worker:941` (`cmd_budget`) — o conjunto lê o disco e a base, e o ledger não sabe de campanha: com o
-  PR fechado sem merge ou a missão largada e o worktree removido, o `budget` dá US$ 0.00 no lugar dos US$ 85 do
-  ledger, rc 0, e o teto que o R14 chama de limite duro passa por esse gasto. O R16 só o declara. Direção
-  (decisão do dono na pendência 1 da r7): a linha `session` do ledger ganha `campaign:`, que o runner lê do
-  `00-missao.md`, e o `budget` soma o gasto da campanha por esse campo. RESOLVED by 1af340a
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/40-review-r7.md` — descoberto por `sdd-reviewer` na
-  missão `20261117-o-worker-orquestrador` (2026-11-18)
-
 - [ ] **O PR sem conflito ainda quebra o `TODO.md` do alvo quando a missão paralela entra antes** —
   `agents/sdd-publisher.md:48` (`status: blocked`) — o publisher só para no conflito textual, o GitHub dá
   `MERGEABLE CLEAN` e o `TEST_CMD` mede o HEAD, não a mescla. O `j0ruge/magic_tutor#254` moveu o `descrever` da
@@ -174,23 +142,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   que o `check-worker.sh` segura. Direção: parar na primeira linha fora da tabela, nos três e no runner, com probe.
   Fonte: `docs/handoffs/20261117-o-worker-orquestrador/triagem-coderabbit.md`, item 6 — descoberto pelo
   `coderabbitai` no PR #414, triado pela sessão orquestradora (2026-11-19)
-
-- [ ] **O mutante `range_ancestry_unchecked` só troca a mensagem, e o ancestral segue conferido** —
-  `tests/check-mutation.sh:7526` (`mut_WORKER_range_ancestry_unchecked`) — ele desliga o `"$anc" -eq 1` do
-  `cmd_pr_ready`, e o `"$anc" -ne 0` logo abaixo recusa o mesmo rc 1 com outra frase: o catálogo o pega pela
-  mensagem, e o mundo que o comentário dele promete (uma rodada sobre um commit que o PR largou) nunca é montado.
-  Direção: trocar também o `-ne 0` por `-gt 1`, provado por `--only WORKER_range_ancestry_unchecked check-worker.sh`.
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/triagem-coderabbit.md`, item 13 RESOLVED by f7b8071
-  — descoberto pelo `coderabbitai` no PR #414, triado pela sessão orquestradora (2026-11-19)
-
-- [ ] **Os probes de nota do `pr-ready` passariam pelo item `dirty` com o leitor de nota frouxo** —
-  `tests/check-worker.sh:2300` (`grade_is`) — as sondas `Security B`, `Overall A-`, a da linha recuada e a da
-  tabela sem linha editam o `40-review-r2.md` sem `land` e casam só `not-ready review: `, e o `dirty` também
-  reprova a árvore suja com esse prefixo: um `pr-ready` que aceitasse B ou A- seguiria vermelho pelo motivo
-  errado. Direção: `land` depois de cada edição e exigir o texto do ramo (`grades B`, `has no row for`), como a
-  sonda do `deadbeefdead` já faz.
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/triagem-coderabbit.md`, item 16 RESOLVED by f7b8071
-  — descoberto pelo `coderabbitai` no PR #414, triado pela sessão orquestradora (2026-11-19)
 
 - [ ] **Dois leitores de "o que mudou" listam com detecção de rename, e um `git mv` esconde o caminho que saiu** —
   `bin/sdd:14462` (`review_head_ok`) — e `hat_diff_names`, a guarda do chapéu: `git diff --name-only` sem
@@ -225,13 +176,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Direção: medir o recuo de até três espaços e testar a recusa de uma disposição dentro de uma cerca recuada.
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/checkpoint-notas.md` — descoberto por `sdd-executor`
   na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-28)
-
-- [ ] **O leitor de lookahead não conta o título ATX na linha de um marcador de lista** —
-  `bin/sdd-worker-ahead:116` (`re.fullmatch`) — o título de `- # Owner request` não entra na contagem.
-  A sonda pública reproduziu a recusa do título único e o disparo com dois títulos na base e no head.
-  Direção: provar os dois casos e resolver o título pelo conteúdo Markdown do item. RESOLVED by 97dab4ba
-  Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/40-review-r7.md`
-  — descoberto por `sdd-reviewer` na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-27)
 
 - [ ] **O plano manda o EXEC editar em `.claude/`, o `claude -p` recusa, e a sessão contorna pelo Bash** —
   `config/schema.md:149` (`claude -p`) — no I6 da missão `20261020-narracao-com-dicas` do `magic_tutor`
@@ -289,74 +233,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   o humano seguiu a receita no `magic_tutor` (`74c5610`) e só o achou na retro da sessão. Direção: o passo 4
   manda levar antes os achados do kit ao `TODO.md` do kit, ou o runner os colhe antes do `git rm`.
   — descoberto pela retro do `sdd` no `20261103-perfil-por-tipo` do `magic_tutor` (2026-11-03)
-
-- [ ] **O `config_key` do worker põe o valor do ambiente sem `export`, e o filho que o config abre lê vazio** —
-  `bin/sdd-worker:374` (`config_key`) — o `printf -v "$key"` vale só para o shell que sourceia o `.sdd/config.sh`,
-  e o runner lançado com a chave no ambiente a recebe exportada: um config que escolhe o teto num `bash -c` ou
-  num `$(…)` dá o default (150) ao `budget` e o 40 ao `sdd run` (reproduzido: o filho lê `[]`, e com `export`
-  antes, `[40]`). Direção: `export "$key"` depois do `printf -v`, antes de sourcear. RESOLVED by d1e8d0f
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/triagem-coderabbit.md`, item 1 — descoberto pelo
-  `coderabbitai` no PR #414, triado pela sessão orquestradora (2026-11-19)
-
-- [ ] **O `effective_level` confere o `expires:` antes do conjunto e publica o nível depois dele** —
-  `bin/sdd-worker:489` (`expired`) — o `expired "$exp"` roda antes do `campaign_set` e do `checkouts_of`, e o
-  `LEVEL` acima de `assisted`, o teto do lote incluso, sai depois: a delegação que vence nessa janela (de
-  milissegundos, não reproduzida) ainda dá o nível assinado. O laço pergunta `allows` antes de cada ato, o que
-  estreita a janela sem fechá-la. Direção: reler o `expired` logo antes de publicar um `LEVEL` acima de `assisted`.
-  RESOLVED by d1e8d0f
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/triagem-coderabbit.md`, item 2 — descoberto pelo
-  `coderabbitai` no PR #414, triado pela sessão orquestradora (2026-11-19)
-
-- [ ] **O `checkouts_of` lê o `worktree list` sem `-z`, e o worktree com quebra de linha no caminho some** —
-  `bin/sdd-worker:693` (`checkouts_of`) — o git 2.43 imprime o caminho cru, e o `sed 's/^worktree //p'` parte
-  `…/wt` + `nl` em `…/wt` e uma linha solta (reproduzido): a missão desse worktree some calada do `budget`, do
-  `level` e do `next`. Direção: `--porcelain -z`, lido por NUL e com o rc guardado; o `-z` pede git 2.36+, então
-  antes decidir a versão mínima do git no kit. RESOLVED by 064098e
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/triagem-coderabbit.md`, item 3 — descoberto pelo
-  `coderabbitai` no PR #414, triado pela sessão orquestradora (2026-11-19)
-  RECURRED 1: sdd_agents/20261121-l5-saida-humana-e-contrato-do-runner (2026-11-26)
-
-- [ ] **O `pr_states` descarta o PR de fork depois de o `gh pr list` cortar a lista em 30** —
-  `bin/sdd-worker:1238` (`pr_states`) — o `gh pr list --head <branch> --state all` roda sem `--limit` (o padrão é
-  30) e o `isCrossRepository` é lido depois do corte: com 30 PRs de fork na mesma branch, o PR da missão fica fora
-  e o `next` não o vê. Direção: `--limit 1000`, ou parar com veredito não lido quando a contagem bater no limite.
-  RESOLVED by 9ce1943
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/triagem-coderabbit.md`, item 5 — descoberto pelo
-  `coderabbitai` no PR #414, triado pela sessão orquestradora (2026-11-19)
-
-- [ ] **O yes do dono no passo 3 do laço do worker vale para o ato e não amarra o sha do merge** —
-  `commands/sdd-worker.md:102` (`sdd-worker allows`) — "the yes stands for this step's rc 0" deixa o yes de um
-  `merge` dado sobre o head A valer para o head B, quando os passos 1 e 2 trazem o mesmo ato. O `pr-ready` ainda
-  exige rodada A e recibo do Codex no B; o risco é o dono não ter visto o B. Direção: o yes só se reaproveita com
-  campanha, lote, missão, PR e comando iguais, e no `merge` também o sha.
-  RESOLVED by 4edda89
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/triagem-coderabbit.md`, item 7 — descoberto pelo
-  `coderabbitai` no PR #414, triado pela sessão orquestradora (2026-11-19)
-
-- [ ] **O `postmerge` manda a linha do journal nomear o PR do que sobra para a base, sem dizer o que ela leva** —
-  `commands/sdd-worker.md:713` (`postmerge`) — o `next` não deriva esse ato, e a frase não exige o número do PR de
-  acompanhamento nem o estado da revisão dele: a sessão que retoma do journal não sabe se o PR abriu nem se a
-  rodada dele fechou. Direção: a linha do merge traz o número do PR e `review pendente`, e a sessão retomada o
-  conclui antes de chamar o `next`. RESOLVED by f3b4056
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/triagem-coderabbit.md`, item 8 — descoberto pelo
-  `coderabbitai` no PR #414, triado pela sessão orquestradora (2026-11-19)
-
-- [ ] **A parada do worker roda o `budget` de novo para montar o `SDD_GATE_WHY` do pager** —
-  `commands/sdd-worker.md:85` (`sdd-worker budget`) — o `why` sai de rodar outra vez o verbo cuja linha parou o
-  laço, e entre as duas leituras o teto pode ter subido ou um gasto entrado: o pager recebe uma linha que não é a
-  que parou. Direção: guardar a saída do verbo no momento da parada (arquivo ou variável do mesmo lote) e reusá-la
-  no journal e no `SDD_GATE_WHY`. RESOLVED by d7ca654
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/triagem-coderabbit.md`, item 9 — descoberto pelo
-  `coderabbitai` no PR #414, triado pela sessão orquestradora (2026-11-19)
-
-- [ ] **Uma edição do `.sdd/config.sh` durante a fase tira o teto de missão que a delegação assinou** —
-  `bin/sdd:10774` (`delegated_claude_cap_check`) — o `config_reload` do runner relê o arquivo a cada volta, e
-  uma edição que zerava o teto deixava as voltas seguintes sem limite. A escolha 8 da L5b preservou no Codex
-  a parada por mudança de configuração. Só uma redução exclusivamente numérica permite retomar em nova
-  invocação após revalidar delegação, saldo e preflight. Zero ou aumento acima do assinado exige correção.
-  RESOLVED by ac581c8
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/triagem-coderabbit.md`, item 12 — descoberto pelo
-  `coderabbitai` no PR #414, triado pela sessão orquestradora (2026-11-19)
 
 ### Saída humana e cosmética
 
@@ -438,33 +314,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   coluna Mitigação aponta o incremento e o Check, ou "adiado → <missão>", e o PLAN-AUTO reprova a linha sem nenhum.
   — descoberto pelo dono e pelo relay na missão `20261116-plano-7-b-o-palco-3d` (2026-11-17)
 
-- [ ] **A missão pedida fora da fila da campanha não tem rota, e a linha nova derruba a delegação** —
-  `commands/sdd-worker.md:165` (`lot: <L>`) — o ato `plan` só conhece lote da tabela, e nada diz o que fazer
-  quando o dono pede uma missão fora dela: sem `lot:` o `allows` dá `assisted`, com um `lot:` alheio o merge dá
-  aquele lote por feito, e uma linha nova no `campaign.md` depois da assinatura muda o digest. Medido, diferencial
-  sobre a delegação assinada de `cc8509a` com e sem a linha `L1b`: o L1 em voo passa a `edited after signing`.
-  Com o L1b já planejado (17:58), o `next` responde `ahead plan L2` sem derivar o `approve` dele.
-  Direção: publicar fila e `lots:` com a assinatura no mesmo commit. RESOLVED by f3b4056
-  — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-19)
-
-- [ ] **O ato `review` do worker mergeia a base antes da rodada, e o `review-base` dá `full` quando a `main` andou** —
-  `commands/sdd-worker.md:544` (`review_scope`) — o ato manda `git merge origin/<base>` e só depois
-  pergunta ao `sdd review-base`, que lê um merge depois da última rodada como rodada inteira; então a rodada
-  do worker, a mais cara, só é delta quando a `main` não andou. Medido na r3 do #452: `full — merge 59be5eb
-  entered after 40-review-r2.md`, 30 arquivos e 2 086 linhas, onde a branch andara 11 commits desde o
-  `reviewed_head:` da r2. Direção: o `review-base` aceita o merge cujo lado da base não toca caminho que a
-  branch mudou, ou o ato só mergeia a base quando o PR não é `MERGEABLE`. RESOLVED by 20ffaab
-  — descoberto pela sessão orquestradora na missão `20261119-l1b-a-rodada-delta` (2026-11-20)
-
-- [ ] **O merge delegado não confere que o corpo do PR lista as escolhas do grill** —
-  `commands/sdd-worker.md:502` (`including ◆ choices`) — sob delegação o aceite do dono sobre as
-  escolhas do grill vem depois do merge, pelo corpo do PR, e quem o escreve é o ato `pr`, que o `next` não deriva
-  (todo PR aberto vira `review`). O `cmd_pr_ready` lê do PR só `headRefOid,mergeable,state`, e o único `.body`
-  dele é o dos comentários do Codex: um lote pode mergear sem o registro que o dono aceitaria.
-  Direção: o `pr-ready` confere no corpo uma linha por decisão `- answer:` do `00-missao.md` da missão.
-  RESOLVED by 4edda89
-  — descoberto pelo `coderabbitai` no PR #455, na campanha `20261117-zerar-as-issues` (2026-11-20)
-
 - [ ] **A regra do teto da chamada `Bash` mora no revisor, e não no `turn_rule` de toda fase** —
   `bin/sdd:3878` (`turn_rule`) — a chamada `Bash` do harness para de esperar aos 120 s (600 s no máximo),
   e no L1 isso voltou três vezes: o item N (o `sdd why … EXEC` cortado aos 2 min no `magic_tutor`), a
@@ -488,22 +337,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   um turno, e uma que não refaça deixa a rodada fora do commit. Direção: uma frase no `turn_rule` (rodar a
   substituição antes e apagar o caminho literal), com asserção no `tests/check-dry-run.sh`.
   — descoberto por `sdd-worker` na missão `20261119-l1b-a-rodada-delta` (2026-11-20)
-
-- [ ] **O ato `run` do worker lança o `sdd run` sem rodar o `sdd preflight`** — `commands/sdd-worker.md:361`
-  (`setsid`) — e o `cmd_run` também não o chama, então a corrida de uma noite descobre na primeira fase o que as
-  sondas achariam em segundos: sessão expirada, chapéu velho, skill ausente, hook quebrado. Custo a decidir no
-  grill: o preflight roda o `TEST_CMD` inteiro, que no kit é a suíte toda. Direção, pedida pelo dono: o ato `run`
-  roda o `sdd preflight` no worktree da missão antes de lançar, e para no `_fail`. RESOLVED by 2e8bd53
-  — descoberto por `sdd-worker` na missão `20261119-l1b-a-rodada-delta` (2026-11-20)
-
-- [ ] **O worker lê o `budget-exhausted` como o teto da missão, e o runner grava o mesmo `kind` no teto da fase** —
-  `commands/sdd-worker.md:423` (`budget-exhausted`) — o `bin/sdd` grava `budget-exhausted` para os dois tetos e
-  deixa o `gate_why` dizer qual (`bin/sdd:6656`). O ato `run` e a parada 4 do comando leem o `kind` sozinho como
-  `mission-ceiling`. No L2, às 23:56, a fase PR esgotou as sessões dela (2 publishers sem `pr_url:`) com US$ 37 de
-  60 gastos, e o ledger diz `budget-exhausted`. Um worker que lesse o ledger pararia a campanha pelo teto errado.
-  Direção: o ato `run` separa os dois pelo `gate_why`, ou o runner ganha um `kind` próprio para o teto da fase.
-  RESOLVED by d7ca654
-  — descoberto por `sdd-worker` no pós-merge da missão `20261120-l2-o-sdd-plan-e-o-planner` (2026-11-21)
 
 - [ ] **O `failure-modes.md` só conhece o `blocked` da suíte vermelha, e não o da parada que o plano manda** —
   `docs/failure-modes.md:161` (`found the suite red`) — a seção diz que a linha para "sem abrir sessão", porque a
