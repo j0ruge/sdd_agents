@@ -266,6 +266,26 @@ assert_has "a modern git is told it speaks --path-format" "git speaks --path-for
 assert_lacks "...and is not warned about an old git" \
   "this git does not know 'rev-parse --path-format'" "$out_newgit"
 
+# Simulate the older merge-tree without changing the version or rev-parse capability.
+mkdir -p "$FIX/.no-write-tree"
+{
+  printf '#!/usr/bin/env bash\n'
+  printf 'if [ "$1" = merge-tree ]; then echo "usage: git merge-tree <base-tree> <branch1> <branch2>" >&2; exit 129; fi\n'
+  printf 'exec %q "$@"\n' "$(command -v git)"
+} > "$FIX/.no-write-tree/git"
+chmod +x "$FIX/.no-write-tree/git"
+out_no_write_tree="$( PATH="$FIX/.no-write-tree:$PATH" "$SDD" preflight 2>&1 )"
+assert_has "the Git without merge-tree write-tree still supports the ledger flag" \
+  "ok   git speaks --path-format (2.31+)" "$out_no_write_tree"
+merge_tree_lines='^  (ok|warn|fail) +git .*merge-tree --write-tree'
+base_failures="$(sed -nE 's/^([0-9]+) check\(s\) failed$/\1/p' <<< "$out_newgit")"
+assert_eq "preflight detects missing merge-tree write-tree before publication" \
+  "$(printf '  %s   git supports merge-tree --write-tree\n%s\n%s\n' ok \
+    '  fail  git does not support merge-tree --write-tree. Upgrade to Git 2.38+ before publishing' \
+    "$(( ${base_failures:-0} + 1 )) check(s) failed")" \
+  "$(grep -E "$merge_tree_lines" <<< "$out_newgit"
+     grep -E "$merge_tree_lines|^[0-9]+ check\(s\) failed$" <<< "$out_no_write_tree")"
+
 # The same warning, read for what it must NOT say outside the kit (QA-1 of mission
 # 20261026-health-pula-catalogo). The fix wave 291d9af taught it that the mutation stamps and the
 # killer map take the same fallback: true, and about the KIT's own machinery. This fixture is a

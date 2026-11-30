@@ -7600,6 +7600,12 @@ cmd_preflight() {
         ledger stays correct.$kit_fallback Upgrading git removes the extra rev-parse."
   fi
 
+  if grep -Eq '^[[:space:]]+--write-tree[[:space:]]' <<< "$(git merge-tree --write-tree -h 2>&1)"; then
+    ok "git supports merge-tree --write-tree"
+  else
+    _fail "git does not support merge-tree --write-tree. Upgrade to Git 2.38+ before publishing"
+  fi
+
   if [ -z "$gnu" ]; then
     ok "GNU userland (md5sum, date -Iseconds, sort -V)"
   else

@@ -1976,6 +1976,9 @@ mut_PRE_path_format_warn_silent() {
 mut_PRE_path_format_probe_inverted() {
   sed -i '/^cmd_preflight()/,/^}/ s@grep -c [.] )" = 1 \]; then@grep -c . )" = 99 ]; then@' "$1"
 }
+mut_PRE_merge_tree_unchecked() {
+  sed -i '/^  if .*git merge-tree --write-tree -h/c\  if true; then' "$1"
+}
 # The same warning's sentence about the KIT's stamps and killer map, unscoped again: the shape the
 # fix wave 291d9af shipped, where a target repo on a git older than 2.31 was told about a
 # tests/check-mutation.sh it does not have (QA-1 of mission 20261026-health-pula-catalogo).
@@ -8269,6 +8272,7 @@ CATALOG=(
   PRE_testcmd_never_run
   PRE_path_format_warn_silent
   PRE_path_format_probe_inverted
+  PRE_merge_tree_unchecked
   PRE_path_format_kit_note_unscoped
   PRE_path_format_kit_note_never
   RUN_approve_next_unconditional

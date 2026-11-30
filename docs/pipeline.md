@@ -626,6 +626,10 @@ diagnostic. The handoff records the proof before the record commit without chang
 `verified_head:` means. The last pre-push result identifies the actual pair sent, including the
 record commit. If the base advances afterward, the person merging repeats the projection on the new pair.
 
+Publishing requires support for `git merge-tree --write-tree` (Git 2.38+).
+`sdd preflight` checks the Git command's supported options and fails if this one is missing.
+That check does not replace the projected TODO proof before each push.
+
 **`status: blocked` in `50-pr.md` stops the line** (`handoff-blocked`, rc 3, since
 `20261121-l3-gates-do-fim-da-linha`), read **before** the `pr_url:`. A blocked handoff need not name a PR.
 Refusing it for a missing url bought a second publisher session. The reason names the way out

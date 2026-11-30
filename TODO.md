@@ -45,6 +45,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Sensores que faltam
 
+- [ ] **O fixture de READ_EXTRA deixa o npm real alterar o veredito do preflight** —
+  `tests/check-preflight.sh:1917` (`out_rx_none`) — em cópia sob os tetos do catálogo, a primeira
+  chamada com HOME vazio falhou sem evidência de package.json e a segunda avisou da ausência do manifesto.
+  A diferença derrubou o controle de mutação sem relação com READ_EXTRA. Direção: usar um comando de teste estável.
+  Fonte: `docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/checkpoint-notas.md`
+  — descoberto por `sdd-executor` na missão `20261126-l5c-o-runner-as-notas-e-o-turno` (2026-11-30)
+
 - [ ] **O autocontrole dos templates altera a origem quando o diretório é um link simbólico** —
   `tests/check-templates.sh:282` (`T_KEEP`) — a cópia preserva o link e o probe acrescenta prosa no original.
   Direção: copiar um diretório real para o fixture e medir que a fonte permanece intacta.
@@ -58,7 +65,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-executor` na missão `20261126-l5c-o-runner-as-notas-e-o-turno` (2026-11-30)
 
 - [ ] **O probe do processo deixado pelo TEST_CMD falha de forma intermitente** —
-  `tests/check-preflight.sh:1649` (`st_warn_at`) — o sensor isolado do I15 não viu o aviso do processo residual,
+  `tests/check-preflight.sh:1669` (`st_warn_at`) — o sensor isolado do I15 não viu o aviso do processo residual,
   embora a suíte de base e a execução isolada seguinte o tenham visto. Isso pode bloquear o controle de mutação.
   Direção: verificar a prontidão do filho antes de o fixture devolver o controle ao preflight.
   Fonte: `docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/checkpoint-notas.md`
@@ -580,7 +587,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 
 - [ ] **Duas alocações concorrentes de ADR reservam o mesmo número em worktrees distintos** —
-  `bin/sdd:10008` (`adr_next_id`) — duas chamadas reais sincronizadas após a leitura do máximo
+  `bin/sdd:10037` (`adr_next_id`) — duas chamadas reais sincronizadas após a leitura do máximo
   reservaram 0001 com rc 0 em ambos os worktrees. A exclusividade por caminho não serializa a
   escolha do número entre checkouts. Direção: desenhar uma reserva compartilhada por ID.
   Fonte: `docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/40-review-r1.md`
