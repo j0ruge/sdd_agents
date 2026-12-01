@@ -2238,7 +2238,7 @@ stderr and leaves rc 2 for ordinary calls. A Codex guard can refuse an unavailab
 | `sdd-worker pr-grill <mission-dir>` | numbered grill decisions from the committed mission, or no output when there are none | 0 rendered; 1 unreadable mission or choices; 2 invalid arguments |
 | `sdd-worker pr-ready <mission-dir> <pr>` | `ready <full head sha>`, or `not-ready <item>: <reason>` | 0 ready; 1 not ready; 3 when `gh` did not answer |
 | `sdd-worker review-ci <mission-dir> <pr>` | suite output and `local/ci <head sha> <result> (TEST_CMD rc <code>)` after publication | 0 suite passed and status published; 1 refused or suite failed; 3 GitHub evidence unreadable or write unverified |
-| `sdd-worker review-findings <mission-dir> <pr> [--resolve]` | review and thread records as JSON lines, or a reason why findings remain | 0 complete inventory or no findings left after resolution; 1 refused or pending; 3 incomplete GitHub evidence or unverified write |
+| `sdd-worker review-findings <mission-dir> <pr> [--resolve]` | review, thread and follow-up comment records as JSON lines, or a reason why findings remain | 0 complete inventory or no findings left after resolution; 1 refused or pending; 3 incomplete GitHub evidence or unverified write |
 
 For Codex campaigns with incomplete billing the normal total starts with `campaign known US$`, also used after
 `no room —`. When legible terms opt into `allow_unknown_cost: true` but lack a valid signature,
@@ -2446,7 +2446,7 @@ requires a new yes if that request changes.
 
 The `review` act runs `sdd-worker review-findings <mission-dir> <pr>` to collect the complete
 review and thread inventory before the round. It records dispositions as
-`review-disposition <review|thread> <id> <fingerprint> <full-evidence-commit> <finding and evidence>`
+`review-disposition <review|thread|comment> <id> <fingerprint> <full-evidence-commit> <finding and evidence>`
 in the round. `sdd-worker review-findings <mission-dir> <pr> --resolve` uses the round on the
 clean, published PR head. For a single bot finding in an open thread with verified evidence, it
 replies with the commit. Before resolving the thread, it fetches the thread again, verifies the
@@ -2454,7 +2454,11 @@ unchanged finding and the exact reply from the authenticated worker, and recheck
 The same checks apply when reusing a reply left by an interrupted attempt. It then reads the
 resolution back. Before returning success, it checks the open PR head and fetches all review and
 thread pages again, including when there were no threads to resolve. Human or ambiguous findings
-stay pending. An unreadable page or failed verification stops the act.
+stay pending. The worker reads every comment page for longer threads and refuses incomplete or
+inconsistent snapshots. A resolved thread with a worker reply keeps its original disposition and
+reply checks. Each additional bot comment needs a disposition bound to its thread, exact comment
+and evidence commit in the PR history. A later human comment in that thread still needs a reviewer.
+An unreadable page or failed verification stops the act.
 GitHub does not make the read and write atomic, so the merge act still reads the
 evidence again immediately before merging.
 
