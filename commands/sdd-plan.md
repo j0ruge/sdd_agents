@@ -322,7 +322,8 @@ and it never paraphrases either side.
    TODO entries or recurrences from `01-plano.md` with the plan. Do not edit `TODO_FILE`, commit on
    the base, or switch branches to get to the question. Report existing external changes and stop
    without moving or hiding them. After a successful YES, confirm that the mission branch is
-   checked out and record those entries there under step 4. On NO or EOF, leave them in the plan.
+   checked out and record those entries there under step 4. If TICKET will name the branch later,
+   or the answer is NO or EOF, leave them in the plan until the mission branch is checked out.
 
    3. **Ask** with the harness's question tool (`AskUserQuestion` in Claude Code), never in prose:
       one question, two options, `YES` and `NO`. The question names the mission, names every

@@ -1411,13 +1411,13 @@ plan_approves_itself() {
 GATE_WHY=""
 
 plan_risk_links() {
-  local why
-  if ! frontmatter_has "$MISSION_DIR/00-missao.md" risk_links; then
-    [ "${1:-}" = required ] || return 0
-    GATE_WHY="risk links: 00-missao.md must declare risk_links: v1 before approval"
-    return 1
+  local why mode=--risks
+  if [ "${1:-}" = required ]; then
+    mode=--risks-required
+  else
+    frontmatter_has "$MISSION_DIR/00-missao.md" risk_links || return 0
   fi
-  if ! why="$(bash "$SDD_HOME/tests/check-checkpoint.sh" --risks "$MISSION_DIR" 2>&1)"; then
+  if ! why="$(bash "$SDD_HOME/tests/check-checkpoint.sh" "$mode" "$MISSION_DIR" 2>&1)"; then
     GATE_WHY="risk links: ${why:-validator failed without a diagnostic}"
     return 1
   fi

@@ -132,8 +132,8 @@
 #                                                root; report drift with expected and actual stdout
 #                                                and the shell rc; rc 93 when there is no done row)
 #
-#        tests/check-checkpoint.sh --risks <mission-directory>
-#                                               (validate risk links without running Checks)
+#        tests/check-checkpoint.sh {--risks|--risks-required} <mission-directory>
+#                                               (validate links without running Checks; required also demands the marker)
 #
 # ── Known limits, stated so nobody re-discovers them as surprises ──────────────────────────────
 # NOT measured: a Check that reads a sensor WITHOUT merging stderr and greps for the assertion
@@ -1681,7 +1681,11 @@ risk_links() {
     /^[ \t]*risk_links[ \t]*:/ {
       sub(/^[^:]*:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print "version:" $0
     }' "$dir/00-missao.md")" || return 1
-  [ -n "$marker" ] || return 0
+  if [ -z "$marker" ]; then
+    [ "$2" = --risks-required ] || return 0
+    fail '00-missao.md must declare risk_links: v1 before approval'
+    return 1
+  fi
   if [ "$marker" != version:v1 ]; then
     fail '00-missao.md: risk_links must be declared once as v1'
     return 1
@@ -3782,8 +3786,9 @@ case "${1:-}" in
   --selftest) selftest; exit $? ;;
   # `${2-}` and not `${2:-}`: an EMPTY argument is a caller passing an unset variable, and it must
   # not default into a path that answers "ok" about a file nobody named.
-  --risks)    if [ "$#" -ne 2 ] || [ -z "$2" ]; then fail '--risks takes one mission directory'; exit 96; fi
-              risk_links "$2"; exit $? ;;
+  --risks|--risks-required)
+              if [ "$#" -ne 2 ] || [ -z "$2" ]; then fail "$1 takes one mission directory"; exit 96; fi
+              risk_links "$2" "$1"; exit $? ;;
   --check)    check_one "${2-}"; exit $? ;;
   --scan)     scan "${2-}"; exit $? ;;
   --calibrate) calibrate "${2-}"; exit $? ;;

@@ -5208,6 +5208,12 @@ plan_risk_probe() (
   out="$("$SDD" why "$mission" PLAN 2>&1)"
   [[ $out == *'plan approved (auto)'* ]] || { printf 'legacy: %s\n' "$out"; exit 1; }
 
+  bash "$ROOT/tests/check-checkpoint.sh" --risks "$dir" || exit 1
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  [[ $rc -eq 1 && $out == *'must declare risk_links: v1'* ]] \
+    || { printf 'strict validator without marker, rc %s: %s\n' "$rc" "$out"; exit 1; }
+
   sed -i 's/^aprovacao: auto$/aprovacao:/' "$dir/00-missao.md"
   approval="$(git hash-object "$dir/00-missao.md")"
   rc=0
@@ -5244,7 +5250,7 @@ plan_risk_probe() (
   mkdir "$crlf" || exit 90
   awk '{ printf "%s\r\n", $0 }' "$dir/00-missao.md" > "$crlf/00-missao.md"
   cp "$plan" "$crlf/01-plano.md" || exit 90
-  bash "$ROOT/tests/check-checkpoint.sh" --risks "$crlf" || exit 1
+  bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$crlf" || exit 1
   mv "$crlf/01-plano.md" "$crlf/plan-evidence.md" || exit 90
   rc=0
   out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks "$crlf" 2>&1)" || rc=$?

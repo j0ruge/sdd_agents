@@ -194,8 +194,9 @@ link to one exact checkpoint ID carrying an executable Check, or name a concrete
 mission. A plan without risks uses the explicit declaration from the template. The kit's
 `tests/check-checkpoint.sh --risks <mission-directory>` checks structure without running Checks.
 PLAN-AUTO and Codex draft materialization use the current template. For a new approval,
-`sdd approve` requires `risk_links: v1` and valid links before confirmation and after changing
-branches. Plans already approved without the marker retain their legacy format.
+`sdd approve` uses the validator's `--risks-required` mode before confirmation and after changing
+branches. That mode checks the marker and links together. Plans already approved without the
+marker retain their legacy format.
 
 **And that explicit approval is a command, not a hand edit.** `sdd approve <mission>` prints what is
 being approved — the title, the PLAN-AUTO evidence, the increments, the open questions — asks
@@ -214,8 +215,9 @@ Before asking for confirmation and again after entering the mission branch, the 
 for changes outside the mission directory and its declared ADR. See [approval refusals in the
 PLAN-only guide](plan-only.md#per-mission) for which paths are listed and how to retry.
 On the base before the mission branch is cut, the planner records proposed TODO entries in the
-plan. The operator presents them at approval and records them in the TODO after switching to
-the mission branch on YES. This keeps the pre-approval guard and leaves the base untouched.
+plan. The operator presents them at approval and records them in the TODO only on the mission
+branch. On YES, a declared branch is entered or created. If TICKET will still name the branch,
+approval can stay on the base and the proposed TODO entries stay in the plan until the branch exists.
 
 **And `auto` is refused outright on a kaizen-born plan.** When `05-verdict.md` sits beside the
 mission's artifacts, the plan came out of [the kaizen loop](#the-kaizen-loop) — the kit planning

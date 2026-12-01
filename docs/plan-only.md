@@ -79,8 +79,9 @@ the ADR. Ignored files are unaffected. Commit plan-related changes separately an
 work for its owner before retrying. An already approved plan remains a no-op.
 When the plan is still on the base and the mission branch has not been cut, keep proposed TODO
 entries or recurrences in the plan. Present them at approval and record them in the TODO in a
-separate commit on the mission branch after approval. Do not move existing external changes to
-make the approval prompt appear.
+separate commit once the mission branch is checked out. If TICKET will still name the branch,
+leave the proposals in the plan even if approval succeeds on the base. Do not move existing
+external changes to make the approval prompt appear.
 
 ### Codex planner
 
