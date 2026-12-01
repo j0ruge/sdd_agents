@@ -6777,7 +6777,7 @@ approval_fixture_risks "$QMDIR"
 printf -- '---\nmissao: %s\n---\n# Verdict\n' "$QM" > "$QMDIR/05-verdict.md"
 ( cd "$FIX" && git add -A && git commit -qm "fixture: a kaizen-born plan carrying auto" ) >/dev/null
 
-# The SIBLING that keeps the fix honest: `auto` with no verdict beside it is an ordinary
+# The SIBLING that keeps the fix honest: `auto` with no verdict beside it is a legacy
 # planner-written plan, already approved, and `sdd approve` must go on declining it. Without this
 # half the cheapest way to satisfy the assertion above is to drop `auto` from the bail case
 # altogether — which would rewrite every legitimate `auto` into `humano-<today>` on contact,
@@ -6787,7 +6787,7 @@ QN="20260107-planner-auto"
 QNDIR="$FIX/docs/handoffs/$QN"
 mkdir -p "$QNDIR"
 sed -e "s/$QM/$QN/" -e 's/^titulo:.*/titulo: fixture — an ordinary plan the planner approved/' \
-    "$QMDIR/00-missao.md" > "$QNDIR/00-missao.md"
+    -e '/^risk_links:/d' "$QMDIR/00-missao.md" > "$QNDIR/00-missao.md"
 : > "$QNDIR/01-plano.md"
 cp "$QMDIR/checkpoint.md" "$QNDIR/checkpoint.md"
 ( cd "$FIX" && git add -A && git commit -qm "fixture: a planner-written plan approved auto" ) >/dev/null
