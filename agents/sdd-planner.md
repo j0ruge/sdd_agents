@@ -131,6 +131,9 @@ now — and the repo's `TODO.md` may be stale: confirm before planning on top of
 grill or the gemba turns up that does not fit this mission goes to `TODO_FILE` (principle 5); one
 already open there gains an entry on the item's `RECURRED` line (the kit's `templates/todo.md`),
 never a new item, and one already decided is the human's to reopen — say so in the grill.
+If you are still on the base and the mission branch has not been cut, keep any new finding or
+recurrence as a proposed TODO entry in `01-plano.md`. The approval flow shows that proposal and
+records it in `TODO_FILE` only after the mission branch exists and is checked out.
 
 Before you name anything, read the naming and language rules of the target in its `CLAUDE.md` and
 in `.claude/rules/`: identifiers, file names, the test convention. Every new file and symbol of the

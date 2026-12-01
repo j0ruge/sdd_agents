@@ -1092,7 +1092,8 @@ projected_probe() {
 projected_fixture() {
   local repo="$1" file='notes/team TODO.md' root base anchor numbered before after
   mkdir -p "$repo/notes" "$repo/src" && cd -- "$repo" && git init -q &&
-    git config user.name 'Fixture' && git config user.email fixture@example.invalid || return 92
+    git config user.name 'Fixture' && git config user.email fixture@example.invalid &&
+    git config --local commit.gpgsign false || return 92
   {
     printf '%s\n' '## Open' '<!-- sdd:open -->' '' '### First' ''
     seq 1 10 | sed 's/^/> Context /'
@@ -2941,8 +2942,10 @@ EOF
   rule_end 2 '--resolved bounds work on consecutive blank lines'
 
   rule_begin
-  local projected_cwd="$PWD"
-  if ! projected_fixture "$box/projected"; then
+  local projected_cwd="$PWD" signing_config="$box/projected-signing.conf"
+  git config --file "$signing_config" commit.gpgsign true &&
+    git config --file "$signing_config" gpg.program false || return 92
+  if ! GIT_CONFIG_GLOBAL="$signing_config" projected_fixture "$box/projected"; then
     printf '  SELFTEST FAIL  could not prepare the projected merge fixture\n' >&2
     FAILS=$((FAILS + 1)); fail_rc 92
   fi

@@ -5182,7 +5182,7 @@ else
 fi
 
 plan_risk_probe() (
-  local mission=20260102-risk-links dir out row approval rc plan
+  local mission=20260102-risk-links dir out row approval rc plan crlf
   local -a format=()
   mapfile -t format < "$ROOT/templates/risk-links.pt-BR.txt" || exit 90
   dir="$FIX/docs/handoffs/$mission"
@@ -5198,12 +5198,12 @@ plan_risk_probe() (
   [[ $out == *'plan approved (auto)'* ]] || { printf 'legacy: %s\n' "$out"; exit 1; }
 
   sed -i '/^aprovacao:/a risk_links: v1' "$dir/00-missao.md"
-  for row in I99 I1-extra 'adiado →' I1 'adiado → 20270101-follow-up'; do
+  for row in I99 I1-extra 'adiado →' I1 'adiado → 20270101-follow--up' 'adiado → 20270101-follow-up'; do
     printf '%s\n\n%s\n|---|---|---|---|\n| fixture | low | verify | %s |\n' \
       "${format[0]}" "${format[1]}" "$row" > "$plan"
     out="$("$SDD" why "$mission" PLAN 2>&1)"
     case "$row" in
-      I1|*follow-up) [[ $out == *'plan approved (auto)'* ]] ;;
+      I1|*follow--up|*follow-up) [[ $out == *'plan approved (auto)'* ]] ;;
       *) [[ $out == *'01-plano.md:5:'* && $out == *"$row"* ]] ;;
     esac || { printf '%s: %s\n' "$row" "$out"; exit 1; }
   done
@@ -5220,6 +5220,16 @@ plan_risk_probe() (
   printf '%s\n\n%s\n' "${format[0]}" "${format[2]}" > "$plan"
   out="$("$SDD" why "$mission" PLAN 2>&1)"
   [[ $out == *'plan approved (auto)'* ]] || { printf 'no risks: %s\n' "$out"; exit 1; }
+
+  crlf="$dir/crlf"
+  mkdir "$crlf" || exit 90
+  awk '{ printf "%s\r\n", $0 }' "$dir/00-missao.md" > "$crlf/00-missao.md"
+  cp "$plan" "$crlf/01-plano.md" || exit 90
+  bash "$ROOT/tests/check-checkpoint.sh" --risks "$crlf" || exit 1
+  mv "$crlf/01-plano.md" "$crlf/plan-evidence.md" || exit 90
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks "$crlf" 2>&1)" || rc=$?
+  [[ $rc -ne 0 && $out == *01-plano.md* ]] || { printf 'CRLF plan diagnostic rc %s: %s\n' "$rc" "$out"; exit 1; }
 
   printf '%s\n\n%s |\n|---|---|---|\n| fixture | low | verify |\n' \
     "${format[0]}" "${format[1]% |* |}" > "$plan"

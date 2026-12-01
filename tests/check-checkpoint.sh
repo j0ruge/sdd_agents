@@ -1675,6 +1675,7 @@ red_cell() {
 risk_links() {
   local dir="$1" marker links rows line link nf id chk matches cell
   marker="$(awk '
+    { sub(/\r$/, "") }
     NR == 1 && $0 == "---" { inside=1; next }
     !inside || $0 == "---" { exit }
     /^[ \t]*risk_links[ \t]*:/ {
@@ -1734,7 +1735,7 @@ risk_links() {
     }' "$dir/01-plano.md")" || return 1
   [ -n "$links" ] || return 0
   rows="$(rows_of "$dir/checkpoint.md")" || return 1
-  local deferred='^adiado → [0-9]{8}-[a-z0-9]+(-[a-z0-9]+)*$'
+  local deferred='^adiado → [0123456789]{8}-[abcdefghijklmnopqrstuvwxyz0123456789-]+$'
   while IFS=$'\t' read -r line link; do
     [[ $link =~ $deferred ]] && continue
     matches=0; cell=''
