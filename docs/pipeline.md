@@ -210,6 +210,10 @@ writes nothing, because rc 0 there read exactly like a human who typed N. Whenev
 refusal that does not carry its remedy sends the human back to typing `humano-YYYY-MM-DD` into the
 frontmatter by hand — which is the failure the command exists to end.
 
+Before asking for confirmation and again after entering the mission branch, the command checks
+for changes outside the mission directory and its declared ADR. See [approval refusals in the
+PLAN-only guide](plan-only.md#per-mission) for which paths are listed and how to retry.
+
 **And `auto` is refused outright on a kaizen-born plan.** When `05-verdict.md` sits beside the
 mission's artifacts, the plan came out of [the kaizen loop](#the-kaizen-loop) — the kit planning
 its own next change, with no human in the room. The premise `auto` rests on is false there, so the
@@ -634,10 +638,12 @@ That check does not replace the projected TODO proof before each push.
 
 **`status: blocked` in `50-pr.md` stops the line** (`handoff-blocked`, rc 3, since
 `20261121-l3-gates-do-fim-da-linha`), read **before** the `pr_url:`. A blocked handoff need not name a PR.
-Refusing it for a missing url bought a second publisher session. The reason names the way out
-of a conflict with the base: `git merge origin/<DEFAULT_BRANCH>` on the mission branch, never a
-rebase, because the checkpoint and the handoffs cite hashes `gate_EXEC` looks up in the history of
-`HEAD`; then the human removes the `status:` line and runs `sdd run`. Present, the enum is read
+Refusing it for a missing url bought a second publisher session. Use the recorded reason to fix
+the cause before removing the `status:` line and running `sdd run` again. For a textual conflict,
+merge the base into the mission branch with `git merge origin/<DEFAULT_BRANCH>` and resolve the
+conflict there. Do not rebase: the checkpoint and handoffs cite commits `gate_EXEC` looks up in
+`HEAD`'s history. If the projected TODO has an invalid anchor or a repeated number, fix the
+reported item and let the publisher check the new pair. Present, the enum is read
 positively (`done` or `blocked`, any other value refused by name); absent, it passes.
 
 **When `45-docs.md` carries `⛔` rows, the PR body has to name each of their documents on a line
