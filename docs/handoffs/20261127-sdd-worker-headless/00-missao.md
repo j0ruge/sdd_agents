@@ -7,6 +7,7 @@ branch: feat/sdd-worker-headless
 aprovacao:
 adr: none
 ddd: aplicado
+risk_links: v1
 qa:
 kaizen_log:
 campaign: 20261117-zerar-as-issues

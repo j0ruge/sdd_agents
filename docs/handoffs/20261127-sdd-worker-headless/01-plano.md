@@ -57,13 +57,13 @@ data: 2026-11-27
 
 ## Riscos e não-feitos
 
-| Risco | Probabilidade | Mitigação |
-|---|---|---|
-| Planejar contra uma L5b ainda em revisão | Alta neste rascunho | `git merge-base --is-ancestor 6344f01 origin/main` devolveu rc 1. Suspender a aprovação até obter prova no merge efetivamente integrado. |
-| A L5c alterar um contrato consumido | Em aberto | Comparar a interface e os sensores na base de aceite. Registrar o contrato concreto se for necessário aguardar. |
-| Perder o efeito de um ato entre a resposta remota e a gravação local | Em aberto até I1/I2 | Reconciliar pelo dono do checkout, identidade do PR, SHA e handoff antes de repetir o ato. Resposta ambígua interrompe a mutação. |
-| Confundir emissão do aviso com recebimento | Em aberto até I1 e piloto | `.sdd/config.sh:87` configura o desktop. O destinatário local comprova I1. O mantenedor confirma o canal do host antes do piloto. |
-| Tomar a simulação como autorização operacional | Controlada pelo mantenedor | O piloto usa apenas uma campanha assinada para o escopo e teto reais. Deixar explícitos o gasto conhecido, a exceção assinada de custo e os atos pendentes. |
+| Risco | Probabilidade | Mitigação | Vínculo |
+|---|---|---|---|
+| Planejar contra uma L5b ainda em revisão | Alta neste rascunho | `git merge-base --is-ancestor 6344f01 origin/main` devolveu rc 1. Suspender a aprovação até obter prova no merge efetivamente integrado. | I2 |
+| A L5c alterar um contrato consumido | Em aberto | Comparar a interface e os sensores na base de aceite. Registrar o contrato concreto se for necessário aguardar. | I2 |
+| Perder o efeito de um ato entre a resposta remota e a gravação local | Em aberto até I1/I2 | Reconciliar pelo dono do checkout, identidade do PR, SHA e handoff antes de repetir o ato. Resposta ambígua interrompe a mutação. | I2 |
+| Confundir emissão do aviso com recebimento | Em aberto até I1 e piloto | `.sdd/config.sh:87` configura o desktop. O destinatário local comprova I1. O mantenedor confirma o canal do host antes do piloto. | I1 |
+| Tomar a simulação como autorização operacional | Controlada pelo mantenedor | O piloto usa apenas uma campanha assinada para o escopo e teto reais. Deixar explícitos o gasto conhecido, a exceção assinada de custo e os atos pendentes. | I2 |
 
 ## Verificação end-to-end
 
