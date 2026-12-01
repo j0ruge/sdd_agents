@@ -193,9 +193,9 @@ New mission templates declare `risk_links: v1`. Every mitigation in the plan's r
 link to one exact checkpoint ID carrying an executable Check, or name a concrete deferred
 mission. A plan without risks uses the explicit declaration from the template. The kit's
 `tests/check-checkpoint.sh --risks <mission-directory>` checks structure without running Checks.
-PLAN-AUTO, `sdd approve` and Codex draft materialization enforce the same links. A refusal points
-to the offending line. Already materialized missions without the marker keep the legacy format.
-The Codex relay requires exactly one `risk_links: v1` declaration before materializing a new draft.
+PLAN-AUTO and Codex draft materialization use the current template. For a new approval,
+`sdd approve` requires `risk_links: v1` and valid links before confirmation and after changing
+branches. Plans already approved without the marker retain their legacy format.
 
 **And that explicit approval is a command, not a hand edit.** `sdd approve <mission>` prints what is
 being approved — the title, the PLAN-AUTO evidence, the increments, the open questions — asks

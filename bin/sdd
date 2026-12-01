@@ -1412,7 +1412,11 @@ GATE_WHY=""
 
 plan_risk_links() {
   local why
-  frontmatter_has "$MISSION_DIR/00-missao.md" risk_links || return 0
+  if ! frontmatter_has "$MISSION_DIR/00-missao.md" risk_links; then
+    [ "${1:-}" = required ] || return 0
+    GATE_WHY="risk links: 00-missao.md must declare risk_links: v1 before approval"
+    return 1
+  fi
   if ! why="$(bash "$SDD_HOME/tests/check-checkpoint.sh" --risks "$MISSION_DIR" 2>&1)"; then
     GATE_WHY="risk links: ${why:-validator failed without a diagnostic}"
     return 1
@@ -10428,6 +10432,7 @@ cmd_approve() {
       ;;
   esac
 
+  plan_risk_links required || die "$GATE_WHY"
   local mission_rel adr_value; mission_rel="$HANDOFF_DIR/$(mission_id "$MISSION")"
   adr_value="$(approval_adr_path "$m" quiet)"
   approval_check_changes "$mission_rel" "$adr_value"
@@ -10525,7 +10530,7 @@ cmd_approve() {
   # definition the run and the retry call — the rule "the runner enters the declared branch" had
   # reached those two doors only, and the approve kept committing into wherever the human stood.
   ensure_mission_branch
-  plan_risk_links || die "$GATE_WHY"
+  plan_risk_links required || die "$GATE_WHY"
   adr_value="$(approval_adr_path "$m" report)"
   approval_check_changes "$mission_rel" "$adr_value"
 

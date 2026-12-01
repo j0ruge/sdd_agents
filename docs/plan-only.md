@@ -68,9 +68,9 @@ sdd approve <mission>          # writes 'aprovacao: humano-YYYY-MM-DD' and commi
 `sdd why` is the cheap validator this mode needs. Without a runner ever booting, nothing else looks
 at the artifacts, and format drift enters in silence.
 
-For a new plan, keep the template's `risk_links: v1` marker and give every mitigation a checkpoint
-Check or a deferred mission. See the [risk-link rules](pipeline.md#plan--the-only-one-the-runner-does-not-execute)
-for validation and legacy plans.
+Before approving a draft, include `risk_links: v1` and give each mitigation a checkpoint Check or
+a deferred mission. See the [risk-link rules](pipeline.md#plan--the-only-one-the-runner-does-not-execute)
+for validation and compatibility with plans already approved.
 
 For a new approval, `sdd approve` refuses staged, unstaged, or untracked changes outside the
 mission directory and its declared ADR, even with stdin closed. It lists the paths before asking
