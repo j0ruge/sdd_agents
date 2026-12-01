@@ -84,3 +84,4 @@
 - 2026-11-30 19:26 · `R2` · R2 sabotage: piso anterior de 32 restaurado → a sonda de asserções da REVIEW falhou (rc 1).
 - 2026-11-30 19:26 · `R2` · Controles e cópias restauradas verdes nos mesmos tetos: grupo próprio, 45 s e 512 MiB de memória virtual por processo. A sonda do piso confirmou o rc e o diagnóstico da falta de duas asserções, com controle de 34.
 - 2026-11-30 19:26 · `R2` · Check 0 1 1 0 1. Espelho do publisher sincronizado pelo instalador e conferido byte a byte. Prosa conferida nos caminhos de publicação e no contrato de novos rascunhos. Suíte completa rc 0 na base 2918c52c e em c2a8db59 (21 etapas, 1021 âncoras de mutantes válidas). O TODO tem 71 itens e zero âncoras fora do alvo.
+- 2026-11-30 21:18 · `DOCS` · Manual, glossário e KAIZEN em `91e74918`. TODO 71, zero âncoras fora do alvo, catraca 71. A projeção local não substitui a do envio. Consulte `45-docs.md`.
