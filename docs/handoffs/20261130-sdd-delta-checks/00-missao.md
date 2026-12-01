@@ -10,8 +10,8 @@ ddd: aplicado
 risk_links: v1
 qa:
 kaizen_log:
-campaign:
-lot:
+campaign: 20261117-zerar-as-issues
+lot: L5e
 ---
 
 # Missão — Aplicar o delta aos Checks de uma nova rodada de REVIEW
