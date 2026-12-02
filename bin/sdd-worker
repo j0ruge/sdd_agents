@@ -1893,9 +1893,30 @@ review_disposition_commit() {
   printf '%s\n' "$sha"
 }
 
+review_historical_claims() {
+  if [ "$3" = "[]" ]; then
+    printf '%s\n' '{"thread":{},"comment":{}}'
+    return 0
+  fi
+  review_historical_dispositions "$1" "$2" | review_claim_ids || {
+    printf 'not-ready threads: could not read complete committed review history\n' >&2; return 3
+  }
+}
+
+review_followup_positions() {
+  local displaced_comment
+  displaced_comment="$(printf '%s\n' "$1" "$2" | jq -rs '
+    .[0].comment as $known
+    | first(.[1][] | .comments.nodes[:2][]? | .id | select($known[.])) // empty
+  ')" || return 3
+  if [ -n "$displaced_comment" ]; then
+    printf 'not-ready threads: recorded follow-up %s occupies an earlier comment position\n' "$displaced_comment"; return 1
+  fi
+}
+
 review_findings_ready() {
   local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" dir="$6" request items item record id open total sha body
-  local claims history='{"thread":{},"comment":{}}' missing_comment displaced_comment
+  local claims missing_comment history="${7:-}"
   local followups followup login=""
   request="$(jq -r '[.[] | select(.activeRequest)][0] | if . == null then "" else "\(.author) (review \(.id))" end' <<< "$GH_REVIEWS")"
   if [ -n "$request" ]; then printf 'not-ready findings: changes requested by %s\n' "$request"; return 1; fi
@@ -1919,19 +1940,10 @@ review_findings_ready() {
   if [ -n "$missing_comment" ]; then
     printf 'not-ready threads: comment %s is missing from the current follow-ups\n' "$missing_comment"; return 1
   fi
-  if [ "$total" -gt 0 ]; then
-    history="$(review_historical_dispositions "$dir" "$head" | review_claim_ids)" || {
-      printf 'not-ready threads: could not read complete committed review history\n' >&2; return 3
-    }
+  if [ -z "$history" ]; then
+    history="$(review_historical_claims "$dir" "$head" "$GH_THREADS")" || return $?
   fi
-
-  displaced_comment="$(printf '%s\n' "$history" "$GH_THREADS" | jq -rs '
-    .[0].comment as $known
-    | first(.[1][] | .comments.nodes[:2][]? | .id | select($known[.])) // empty
-  ')" || return 3
-  if [ -n "$displaced_comment" ]; then
-    printf 'not-ready threads: recorded follow-up %s occupies an earlier comment position\n' "$displaced_comment"; return 1
-  fi
+  review_followup_positions "$history" "$GH_THREADS" || return $?
 
   # Historical claims select the thread. The current round supplies its proof.
   items="$(printf '%s\n' "$claims" "$history" "$GH_THREADS" | jq -cs '
@@ -2041,7 +2053,7 @@ review_resolve_thread() {
 cmd_review_findings() {
   { [ "$#" -eq 2 ] || { [ "$#" -eq 3 ] && [ "$3" = --resolve ]; }; } &&
     [ -d "$1" ] && [[ "$2" =~ ^[1-9][0-9]*$ ]] || { usage; return 2; }
-  local dir="$1" pr="$2" root head state repo round round_text dispositions items item record sha login=""
+  local dir="$1" pr="$2" root head state repo round round_text dispositions history items item record sha login=""
   repo_root "$dir" root
   if [ -z "$root" ]; then printf 'sdd-worker: review findings require a git checkout\n' >&2; return 1; fi
   gh_pr_snapshot "$root" "$pr" || return $?
@@ -2064,6 +2076,8 @@ cmd_review_findings() {
       printf 'sdd-worker: review resolution requires a committed round on %s\n' "$head" >&2; return 1
     fi
     dispositions="$(review_dispositions "$round_text")" || return 1
+    history="$(review_historical_claims "$dir" "$head" "$GH_THREADS")" || return $?
+    review_followup_positions "$history" "$GH_THREADS" || return $?
   fi
   items="$(jq -c '.[]' <<< "$GH_THREADS")"
   while IFS= read -r item && [ -n "$item" ]; do
@@ -2083,7 +2097,7 @@ cmd_review_findings() {
     review_pr_still_open "$root" "$pr" "$head" || return $?
     gh_pr_reviews "$root" "$repo" "$pr" || return $?
     gh_review_threads "$root" "$repo" "$pr" || return $?
-    review_findings_ready "$root" "$repo" "$pr" "$head" "$dispositions" "$dir"
+    review_findings_ready "$root" "$repo" "$pr" "$head" "$dispositions" "$dir" "$history"
   fi
 }
 

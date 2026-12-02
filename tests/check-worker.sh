@@ -2769,6 +2769,20 @@ ready_is 'a known follow-up cannot supply worker reply evidence' \
 finding_worker f-followup-in-reply-position --resolve
 [[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: recorded follow-up followup_A occupies an earlier comment position' && ! -e "$shifted/review-events" ]] \
   || got="${got:+$got; }displaced follow-up: review resolution rc $W_RC or write"
+serve f-reopened-with-followup
+reopened="$BOX/ghfx/f-reopened-with-followup"
+jq --slurpfile page "$historical/thread-comments" '
+  .data.repository.pullRequest.reviewThreads.nodes[0] |=
+    (.isResolved = false | .comments.totalCount = 1 | .comments.nodes = [$page[0].data.node.comments.nodes[2]])
+' "$historical/threads" > "$reopened/threads"
+finding_worker f-reopened-with-followup
+record_finding thread_A thread "$Z1"
+land f-reopened-with-disposition
+cp "$reopened/threads" "$BOX/ghfx/f-reopened-with-disposition/threads"
+finding_worker f-reopened-with-disposition --resolve
+[[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: recorded follow-up followup_A occupies an earlier comment position' &&
+   ! -e "$BOX/ghfx/f-reopened-with-disposition/review-events" ]] \
+  || got="${got:+$got; }reopened follow-up: position must be refused before any GitHub write"
 ready_reset
 serve f-edited-original-unclaimed
 cp "$only_original/threads" "$BOX/ghfx/f-edited-original-unclaimed/threads"

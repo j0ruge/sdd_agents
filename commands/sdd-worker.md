@@ -627,7 +627,8 @@ comment after the original finding and worker reply as a separate `comment` reco
 follow-up and record its own disposition. The original reply must still match the current finding
 and its evidence commit. Earlier committed dispositions identify a handled thread even with one
 comment left. A known follow-up cannot supply the finding or reply evidence. The newest round supplies
-current evidence. Leave human and ambiguous findings for GitHub action by the
+current evidence. Verify comment positions before any reply or resolution. Leave human and
+ambiguous findings for GitHub action by the
 authorized reviewer. A change request must be withdrawn, superseded by approval from the
 same reviewer, or dismissed by an authorized maintainer in GitHub. An ordinary comment or
 a local disposition does not clear it.

@@ -7734,11 +7734,15 @@ mut_WORKER_comment_claim_ignored() {
 }
 # A published claim keeps a resolved thread's follow-ups under verification.
 mut_WORKER_historical_claims_ignored() {
-  sed -i '/^review_findings_ready() {/,/^}/ s@^  if \[ "\$total" -gt 0 \]; then$@  if false; then@' "${1%/*}/sdd-worker"
+  sed -i '/^review_historical_claims() {/,/^}/ s@^  if \[ "\$3" = "\[\]" \]; then$@  if true; then@' "${1%/*}/sdd-worker"
 }
 # A known follow-up cannot stand in for the original finding or the worker reply.
 mut_WORKER_displaced_followup_ignored() {
-  sed -i '/^review_findings_ready() {/,/^}/ s@^  if \[ -n "\$displaced_comment" \]; then$@  if false; then@' "${1%/*}/sdd-worker"
+  sed -i '/^review_followup_positions() {/,/^}/ s@^  if \[ -n "\$displaced_comment" \]; then$@  if false; then@' "${1%/*}/sdd-worker"
+}
+# The worker must check a known follow-up's position before any remote write.
+mut_WORKER_prewrite_followup_position_ignored() {
+  sed -i '/^cmd_review_findings() {/,/^}/ s@^    review_followup_positions .* || return .*@    :@' "${1%/*}/sdd-worker"
 }
 # A follow-up recorded in the current round needs a matching comment in the inventory.
 mut_WORKER_missing_comment_ignored() {
@@ -8946,6 +8950,7 @@ CATALOG=(
   WORKER_comment_claim_ignored
   WORKER_historical_claims_ignored
   WORKER_displaced_followup_ignored
+  WORKER_prewrite_followup_position_ignored
   WORKER_missing_comment_ignored
   WORKER_local_ci_ignored
   WORKER_grill_body_unchecked
