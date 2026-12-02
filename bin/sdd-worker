@@ -1859,6 +1859,27 @@ review_dispositions() {
   ' <<< "$1"
 }
 
+# A published disposition remains evidence that the worker handled the thread.
+review_historical_dispositions() {
+  local dir="$1" head="$2" blobs oid text
+  [ "$(git -C "$dir" rev-parse --is-shallow-repository)" = false ] || return 3
+  blobs="$(git -C "$dir" --no-replace-objects log --full-history --root -m --relative --no-renames --no-abbrev \
+    --format= --raw --diff-filter=AMT "$head" -- . |
+    awk -F '\t' '$2 ~ /^40-review-r[0-9]+\.md$/ {
+      split($1, fields, " ")
+      if (fields[2] ~ /^100(644|755)$/ && !seen[fields[4]]++) print fields[4]
+    }')" || return 3
+  while IFS= read -r oid && [ -n "$oid" ]; do
+    text="$(git -C "$dir" --no-replace-objects cat-file blob "$oid")" || return 3
+    review_dispositions "$text" || return 3
+  done <<< "$blobs"
+}
+
+review_claim_ids() {
+  awk 'NF >= 3 && ($2 == "thread" || $2 == "comment") { print $2, $3 }' |
+    jq -Rn 'reduce inputs as $line ({thread:{},comment:{}}; ($line | split(" ")) as [$kind,$id] | .[$kind][$id] = true)'
+}
+
 review_disposition_commit() {
   local root="$1" head="$2" dispositions="$3" record="$4" kind id fingerprint line sha reason
   read -r kind id fingerprint <<< "$(jq -r '[.kind, .id, .fingerprint] | @tsv' <<< "$record")"
@@ -1873,8 +1894,8 @@ review_disposition_commit() {
 }
 
 review_findings_ready() {
-  local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" request items item record id open total sha body
-  local claims missing_comment
+  local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" dir="$6" request items item record id open total sha body
+  local claims history='{"thread":{},"comment":{}}' missing_comment
   local followups followup login=""
   request="$(jq -r '[.[] | select(.activeRequest)][0] | if . == null then "" else "\(.author) (review \(.id))" end' <<< "$GH_REVIEWS")"
   if [ -n "$request" ]; then printf 'not-ready findings: changes requested by %s\n' "$request"; return 1; fi
@@ -1891,22 +1912,27 @@ review_findings_ready() {
     printf 'not-ready threads: %s of %s review thread(s) not resolved\n' "$open" "$total"; return 1
   fi
 
-  claims="$(awk 'NF >= 3 && ($2 == "thread" || $2 == "comment") { print $2, $3 }' <<< "$dispositions" |
-    jq -Rn 'reduce inputs as $line ({thread:{},comment:{}}; ($line | split(" ")) as [$kind,$id] | .[$kind][$id] = true)'
-  )" || return 3
+  claims="$(review_claim_ids <<< "$dispositions")" || return 3
   missing_comment="$(printf '%s\n' "$claims" "$GH_THREADS" | jq -rs '
     ((.[0].comment | keys) - [.[1][] | .comments.nodes[2:][]?.id])[0] // empty
   ')" || return 3
   if [ -n "$missing_comment" ]; then
     printf 'not-ready threads: comment %s is missing from the current follow-ups\n' "$missing_comment"; return 1
   fi
-  # A recorded ID still claims the thread after the worker reply changes.
-  items="$(printf '%s\n' "$claims" "$GH_THREADS" | jq -cs '
-    .[0] as $claims | .[1][] | select(.isResolved and (
+  if jq -e 'any(.[]; .comments.totalCount > 2)' >/dev/null <<< "$GH_THREADS"; then
+    history="$(review_historical_dispositions "$dir" "$head" | review_claim_ids)" || {
+      printf 'not-ready threads: could not read complete committed review history\n' >&2; return 3
+    }
+  fi
+
+  # Historical claims select the thread. The current round supplies its proof.
+  items="$(printf '%s\n' "$claims" "$history" "$GH_THREADS" | jq -cs '
+    .[0] as $claims | .[1] as $history | .[2][] | select(.isResolved and (
       $claims.thread[.id] or
-      any(.comments.nodes[2:][]?; $claims.comment[.id]) or
-      (.comments.totalCount > 2 and
-        (.comments.nodes[1].body | test("^Fixed in [a-f0-9]{40} \\(finding [a-f0-9]{40}\\)\\.\\s*$")))
+      (.comments.totalCount > 2 and (
+        $history.thread[.id] or
+        any(.comments.nodes[2:][]?; $claims.comment[.id] or $history.comment[.id]) or
+        (.comments.nodes[1].body | test("^Fixed in [a-f0-9]{40} \\(finding [a-f0-9]{40}\\)\\.\\s*$"))))
     ))')" || return 3
   while IFS= read -r item && [ -n "$item" ]; do
     record="$(review_finding_record "$root" "$repo" "$pr" thread "$item")" || return 3
@@ -2050,7 +2076,7 @@ cmd_review_findings() {
     review_pr_still_open "$root" "$pr" "$head" || return $?
     gh_pr_reviews "$root" "$repo" "$pr" || return $?
     gh_review_threads "$root" "$repo" "$pr" || return $?
-    review_findings_ready "$root" "$repo" "$pr" "$head" "$dispositions"
+    review_findings_ready "$root" "$repo" "$pr" "$head" "$dispositions" "$dir"
   fi
 }
 
@@ -2293,7 +2319,7 @@ cmd_pr_ready() {
     printf 'not-ready findings: no committed round on %s\n' "$head"; return 1
   fi
   dispositions="$(review_dispositions "$round_text")" || return 1
-  review_findings_ready "$root" "$repo" "$pr" "$head" "$dispositions" || return $?
+  review_findings_ready "$root" "$repo" "$pr" "$head" "$dispositions" "$dir" || return $?
 
   if [ "$state" != OPEN ] || [ "$mergeable" != MERGEABLE ]; then
     printf 'not-ready mergeable: the pull request is %s and %s, not OPEN and MERGEABLE\n' "$state" "$mergeable"

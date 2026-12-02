@@ -2724,6 +2724,29 @@ jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.totalCount = 2'
   "$fx/threads" > "$no_thread/threads"
 ready_is 'a recorded follow-up missing from GitHub stops readiness' \
   1 'not-ready threads: comment followup_A is missing' f-followups-without-thread
+sed -i '/^review-disposition /d' "$MD/40-review-r2.md"
+land f-followups-historical
+historical="$BOX/ghfx/f-followups-historical"
+cp "$no_thread"/thread-comments "$historical/"
+cp "$fx"/thread-comments.next "$historical/"
+jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[1].body += " Edited."' \
+  "$fx/threads" > "$historical/threads"
+ready_is 'a previous committed round still identifies a handled thread' \
+  1 'not-ready threads: resolved thread thread_A ' f-followups-historical
+finding_worker f-followups-historical --resolve
+[[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: resolved thread thread_A '* && ! -e "$historical/review-events" ]] \
+  || got="${got:+$got; }historical thread: review resolution rc $W_RC or write"
+ready_reset
+serve f-followups-unclaimed
+unclaimed="$BOX/ghfx/f-followups-unclaimed"
+cp "$historical"/{threads,thread-comments,thread-comments.next} "$unclaimed/"
+ready_is 'an unrelated resolved thread remains outside worker reconciliation' 0 "ready $B" f-followups-unclaimed
+finding_worker f-followups-unclaimed
+record_finding followup_A comment "$Z1"
+land f-followups-comment-only
+cp "$unclaimed"/{threads,thread-comments,thread-comments.next} "$BOX/ghfx/f-followups-comment-only/"
+ready_is 'a comment disposition alone claims its thread' \
+  1 'not-ready threads: resolved thread thread_A ' f-followups-comment-only
 ready_reset
 if [ -z "$got" ]; then
   pass 'later bot comments require complete pages and individual evidence'
