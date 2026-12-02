@@ -1267,6 +1267,32 @@ MARKDOWN_EXAMPLES_AWK='
     gsub(/[ \t]/, "", compact)
     return compact ~ /^(---+|[*][*][*]+|___+)$/
   }
+  function markdown_inline_comment(text,   i, mark, run, end, closer) {
+    if (!index(text, "<!--") || text ~ /^>/) return 0
+    for (i = 1; i <= length(text);) {
+      mark = substr(text, i, 1)
+      if (mark == "\\") { i += 2; continue }
+      if (mark == "`") {
+        match(substr(text, i), /^`+/)
+        run = RLENGTH
+        end = i + run
+        while (match(substr(text, end), /`+/)) {
+          end += RSTART - 1 + RLENGTH
+          if (RLENGTH == run) break
+        }
+        i = RLENGTH == run ? end : i + run
+        continue
+      }
+      if (substr(text, i, 4) == "<!--") {
+        closer = index(substr(text, i + 4), "-->")
+        if (!closer) return 1
+        i += closer + 6
+        continue
+      }
+      i++
+    }
+    return 0
+  }
   function markdown_example(line,   text, indent, margin, prefix, item, width, n, run, mark, rest) {
     sub(/\r$/, "", line)
     match(line, /^[ \t]*/)
@@ -1322,6 +1348,12 @@ MARKDOWN_EXAMPLES_AWK='
       if (!index(substr(text, 5), "-->")) {
         example_comment = 1; example_margin = margin
       }
+      example_paragraph = 0
+      return 1
+    }
+    # Inline comments can span physical lines. A balanced code span keeps its markers literal.
+    if (markdown_inline_comment(text)) {
+      example_comment = 1; example_margin = margin
       example_paragraph = 0
       return 1
     }
@@ -2023,7 +2055,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=480
+PROBE_FLOOR=483
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -3841,6 +3873,19 @@ ARGV
   cp_row "$rf" I1 '`echo actual` → `actual`'
   probe 'review reads actual Check rows after a Setext heading and numbered list' \
     0 'I1 is green' "$rf" --green
+  cp_head "$rf"; cp_row "$rf" I1 '`echo actual` → `actual`'
+  printf '\n%s\n' 'Notes <!--' \
+    '| I9 | example | `echo example` → `example` | done | abc1234 |' '-->' >> "$rf"
+  probe 'review continues to select the actual Check after an inline comment' \
+    0 'I1 is green' "$rf" --green
+  probe_on 'review never selects a Check inside a multiline inline comment' \
+    0 absent 'I9 is green' "$rf" --green
+
+  printf '%s\n' 'Notes `` literal ` and <!-- ``' 'Also \<!--' '' \
+    '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' > "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'code spans and escaped comment markers leave actual Check rows visible' \
+    0 '1 done Check(s), every one green' "$rf" --green
   cp_head "$rf"; cp_row "$rf" I1 '`false` → `before`'
   probe 'review refuses empty stdout and reports expected, actual and rc' 1 \
     "I1: expected 'before', got <empty stdout> (rc 1)" "$rf" --green
