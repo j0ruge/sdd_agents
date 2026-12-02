@@ -189,6 +189,7 @@ human asked for it in the grill — then the grill is the approval, because the 
 chose to skip the reading ([ADR 0018](adr/0018-the-qa-route-and-the-read-plan.md) §3). Any criterion
 left open and the planner leaves `aprovacao` empty, and the runner stops asking for explicit approval.
 
+Fenced examples and HTML comments supply no risk declarations or Check rows.
 New mission templates declare `risk_links: v1`. Every mitigation in the plan's risk table must
 link to one exact checkpoint ID carrying an executable Check, or name a concrete deferred
 mission. A plan without risks uses the explicit declaration from the template. The kit's
@@ -631,7 +632,8 @@ sha. A **merged** PR is not compared.
 the publisher first verifies that the checked-out branch matches the mission's `branch:` and is
 not the base. It then fetches the configured base from `origin`, pins the base and mission-head commits,
 and runs the trusted kit's `check-todo.sh --projected-merge` with those SHAs and the configured
-`TODO_FILE`. The push uses the measured head SHA as its source. This applies to the initial push,
+`TODO_FILE`. The sensor normalizes leading `./` and trailing slashes as the runner does.
+The push uses the measured head SHA as its source. This applies to the initial push,
 updates to an existing PR, and the push of the `50-pr.md` commit itself. A failed fetch or
 unavailable or invalid projection stops that push and leaves a local blocked handoff with the
 diagnostic. The handoff records the proof before the record commit without changing what

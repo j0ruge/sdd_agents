@@ -5193,7 +5193,7 @@ else
 fi
 
 plan_risk_probe() (
-  local mission=20260102-risk-links dir out row approval rc plan crlf
+  local mission=20260102-risk-links dir out row approval rc plan crlf markup opening closing
   local -a format=()
   mapfile -t format < "$ROOT/templates/risk-links.pt-BR.txt" || exit 90
   dir="$FIX/docs/handoffs/$mission"
@@ -5254,6 +5254,28 @@ plan_risk_probe() (
   out="$("$SDD" why "$mission" PLAN 2>&1)"
   [[ $out == *'plan approved (auto)'* ]] || { printf 'no risks: %s\n' "$out"; exit 1; }
 
+  for markup in fenced comment; do
+    if [ "$markup" = fenced ]; then opening='   ````markdown'; closing='   ````'
+    else opening='<!--'; closing='-->'; fi
+    printf '%s\n' "$opening" "${format[0]}" "${format[2]}" '## Next section' "$closing" > "$plan"
+    rc=0
+    out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+    [[ "$rc" == 1 && $out == *'missing risk rows or explicit no-risks declaration'* ]] \
+      || { printf 'hidden risk declaration in %s, rc %s: %s\n' "$markup" "$rc" "$out"; exit 1; }
+    printf '%s\n' '' "${format[0]}" '' "${format[2]}" >> "$plan"
+    bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" || exit 1
+  done
+
+  printf '%s\n\n%s\n|---|---|---|---|\n| fixture | low | verify | I1 |\n' \
+    "${format[0]}" "${format[1]}" > "$plan"
+  printf '%s\n' '```markdown' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' \
+    '| I1 | fixture | `echo ok` → `ok` | pending | — |' '```' > "$dir/checkpoint.md"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  [[ "$rc" == 1 && $out == *"link 'I1' must name exactly one increment"* ]] \
+    || { printf 'fenced Check accepted, rc %s: %s\n' "$rc" "$out"; exit 1; }
+  printf '%s\n\n%s\n' "${format[0]}" "${format[2]}" > "$plan"
+
   crlf="$dir/crlf"
   mkdir "$crlf" || exit 90
   awk '{ printf "%s\r\n", $0 }' "$dir/00-missao.md" > "$crlf/00-missao.md"
@@ -5280,6 +5302,44 @@ if RISK_LINKS_OUT="$(plan_risk_probe)"; then
 else
   fail "new plans bind each risk to a check or a destination" \
        "the gate checks exact IDs and deferrals, and approve refuses a missing link column" "$RISK_LINKS_OUT"
+fi
+
+post_switch_risk_probe() (
+  local scratch mission=20260102-risk-at-destination branch dir dest rc=0 out
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/sdd-risk-at-destination-XXXXXX")" || exit 90
+  trap 'rm -rf -- "$scratch"' EXIT
+  cd -- "$scratch" || exit 90
+  branch="missao/$mission"
+  dir="docs/handoffs/$mission"
+  git init -qb main && git config user.name Fixture &&
+    git config user.email fixture@example.invalid && git config commit.gpgsign false &&
+    mkdir -p .sdd "$dir" || exit 90
+  printf 'PROJECT_NAME=fixture\nDEFAULT_BRANCH=main\nJIRA_ENABLED=false\nTEST_CMD=true\n' > .sdd/config.sh
+  printf -- '---\nmissao: %s\nbranch: %s\naprovacao:\nrisk_links: v1\n---\n# Draft fixture\n' \
+    "$mission" "$branch" > "$dir/00-missao.md"
+  {
+    sed -n '1p;2p' "$ROOT/templates/risk-links.pt-BR.txt"
+    printf '|---|---|---|---|\n| fixture | low | verify | I1 |\n'
+  } > "$dir/01-plano.md"
+  printf '%s\n' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' \
+    '| I1 | fixture | `echo ok` → `ok` | pending | — |' > "$dir/checkpoint.md"
+  git add . && git commit -qm 'fixture: reviewed draft' &&
+    git switch -qc "$branch" || exit 90
+  sed -i 's/| I1 |/| I2 |/' "$dir/checkpoint.md"
+  git commit -qam 'fixture: destination has another Check' && dest="$(git rev-parse HEAD)" &&
+    git switch -q main || exit 90
+  out="$("$SDD" approve "$mission" 2>&1 <<< y)" || rc=$?
+  printf 'after checkout: rc %s, branch %s\n%s\n' "$rc" "$(git branch --show-current)" "$out"
+  [[ "$rc" == 1 && $out == *"link 'I1' must name exactly one increment"* ]] &&
+    [ "$(git branch --show-current)" = "$branch" ] && [ "$(git rev-parse HEAD)" = "$dest" ] &&
+    [ -z "$(git status --porcelain)" ] && grep -qx 'aprovacao:' "$dir/00-missao.md"
+)
+
+if POST_SWITCH_RISK_OUT="$(post_switch_risk_probe)"; then
+  pass "approval revalidates linked Checks in the destination branch"
+else
+  fail "approval revalidates linked Checks in the destination branch" \
+       "a changed Check is refused after branch switch and approval remains empty" "$POST_SWITCH_RISK_OUT"
 fi
 
 # --- 1. the preview, and `n` as a real no-op.

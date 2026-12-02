@@ -1124,6 +1124,8 @@ projected_fixture() {
   cd notes || return 92
   projected_probe 0 "$root" "$root" "$file" '0 measured, 0 off target'
   projected_probe 0 "$root" "$anchor" "$file" '1 measured, 0 off target'
+  projected_probe 0 "$root" "$anchor" "././$file/" '1 measured, 0 off target'
+  projected_probe 1 "$root" "$anchor" './../TODO.md' 'expected a repository-relative TODO path'
   projected_probe 0 "$root" "$numbered" "$file" '1 measured, 0 off target'
   projected_probe 1 "$base" "$anchor" "$file" 'anchor `src/code.sh:20` is off target'
   projected_probe 1 "$base" "$numbered" "$file" 'duplicate open item number 85'
@@ -3239,6 +3241,9 @@ projected_merge() (
     return 1
   fi
   projection_failure() { printf '  FAIL  projected merge base=%s head=%s: %s\n' "$base" "$head" "$1" >&2; }
+  # Use the same relative-path spelling accepted for TODO_FILE by load_config.
+  while [ "${file#./}" != "$file" ]; do file="${file#./}"; done
+  while [ "${file%/}" != "$file" ]; do file="${file%/}"; done
   case "/$file/" in *'//'* | *'/../'* | *'/./'*)
     projection_failure "expected a repository-relative TODO path: $file"; return 1 ;; esac
   objects="$(git rev-parse --path-format=absolute --git-path objects)" &&

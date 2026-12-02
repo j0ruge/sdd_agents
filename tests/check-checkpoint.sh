@@ -1253,6 +1253,40 @@ surface() {
   ( cd "$1" && ls -1 docs/handoffs/*/checkpoint.md templates/checkpoint.md 2>/dev/null )
 }
 
+# Ignore top-level fenced examples and HTML comments in both evidence readers.
+MARKDOWN_EXAMPLES_AWK='
+  function markdown_example(line,   text, run, rest, mark, n) {
+    text = line
+    sub(/\r$/, "", text)
+    match(text, /^ */)
+    if (RLENGTH <= 3) text = substr(text, RLENGTH + 1)
+    if (example_comment) {
+      if (index(text, "-->")) example_comment = 0
+      return 1
+    }
+    if (match(text, /^(```+|~~~+)/)) {
+      n = RLENGTH
+      run = substr(text, 1, n)
+      rest = substr(text, n + 1)
+      mark = substr(run, 1, 1)
+      if (example_length) {
+        if (mark == example_mark && n >= example_length && rest ~ /^[ \t]*$/) example_length = 0
+        return 1
+      }
+      if (mark != "`" || rest !~ /`/) {
+        example_mark = mark; example_length = n
+        return 1
+      }
+    }
+    if (example_length) return 1
+    if (text ~ /^<!--/) {
+      if (!index(substr(text, 5), "-->")) example_comment = 1
+      return 1
+    }
+    return 0
+  }
+'
+
 # rows_of <path> — one line per table row: "NF<TAB>ID<TAB>Status<TAB>Check cell".
 #
 # The row recognition is the raw `awk -F'|'` split, with NO rejoin of GFM's `\|` — deliberately
@@ -1279,7 +1313,8 @@ surface() {
 # that quotes a pipe is refused with it, as GFM renders it a row; a blank line cures it, and
 # build_tree's template carries that blank line, as the real one does.
 rows_of() {
-  awk -F'|' '
+  awk -F'|' "$MARKDOWN_EXAMPLES_AWK"'
+    markdown_example($0) { tbl = 0; next }
     /^[ \t]*$/ { tbl = 0 }
     { bare = (tbl && /\|/ && !/^[ \t]*\|/) }
     bare { $0 = "|" $0 }
@@ -1697,12 +1732,13 @@ risk_links() {
     fail 'kit risk-link format must define a heading, table header and no-risks declaration'
     return 1
   fi
-  links="$(awk -F'|' -v heading="${format[0]}" -v header_line="${format[1]}" -v none="${format[2]}" '
+  links="$(awk -F'|' -v heading="${format[0]}" -v header_line="${format[1]}" -v none="${format[2]}" "$MARKDOWN_EXAMPLES_AWK"'
     BEGIN { split(header_line, labels, /\|/) }
     function trim(s) { gsub(/^[ \t]+|[ \t\r]+$/, "", s); return s }
     function reject(why) { print "01-plano.md:" NR ": " why > "/dev/stderr"; bad=1; exit 1 }
     {
       sub(/\r$/, "")
+      if (markdown_example($0)) next
       if ($0 == heading) {
         if (section) reject("duplicate risk section")
         section=NR; inside=1; next
@@ -3727,6 +3763,15 @@ ARGV
   probe_on 'review compares normalized stdout from the checkpoint repository and skips pending' 0 \
     notran "$green_witness" "$rf" --green
   probe 'review reports how many completed Checks matched' 0 '1 done Check(s), every one green' "$rf" --green
+  printf '\n%s\n' '   ````markdown' >> "$rf"
+  cp_row "$rf" I9 '`echo 1` → `1`'
+  printf '%s\n' '   ```' >> "$rf"
+  cp_row "$rf" R9 '`echo 1` → `1`'
+  printf '%s\n' '   ````' '' '<!--' >> "$rf"
+  cp_row "$rf" R8 '`echo 1` → `1`'
+  printf '%s\n' '-->' >> "$rf"
+  probe 'review ignores example rows in fences and comments' \
+    0 '1 done Check(s), every one green' "$rf" --green
   cp_head "$rf"; cp_row "$rf" I1 '`false` → `before`'
   probe 'review refuses empty stdout and reports expected, actual and rc' 1 \
     "I1: expected 'before', got <empty stdout> (rc 1)" "$rf" --green

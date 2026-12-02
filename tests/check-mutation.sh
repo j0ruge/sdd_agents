@@ -7150,6 +7150,15 @@ mut_RUN_approve_external_ignored() {
 mut_RUN_plan_risk_links_ignored() {
   sed -i '/^gate_PLAN() {/,/^}/ s@^  plan_risk_links || return 1$@  :@' "$1"
 }
+# Approval must validate the destination checkpoint before writing consent.
+mut_RUN_approve_post_switch_risks_ignored() {
+  sed -i '/^cmd_approve() {/,/^}/ {
+    /^  ensure_mission_branch$/ {
+      n
+      s@^  plan_risk_links required || die "\$GATE_WHY"$@  :@
+    }
+  }' "$1"
+}
 
 # Item I of TODO.md, one mutant per half of "sdd status names the TEST_CMD before the gate that
 # runs it, and a missing mission is told about --no-gates" (check-gates.sh): the announcement in
@@ -8879,6 +8888,7 @@ CATALOG=(
   RUN_approve_adr_outside_rewritten
   RUN_approve_external_ignored
   RUN_plan_risk_links_ignored
+  RUN_approve_post_switch_risks_ignored
   RUN_status_suite_unannounced
   RUN_missing_mission_no_gates_unsaid
   RUN_mission_dash_unrefused
