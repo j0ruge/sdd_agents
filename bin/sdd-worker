@@ -1919,7 +1919,7 @@ review_findings_ready() {
   if [ -n "$missing_comment" ]; then
     printf 'not-ready threads: comment %s is missing from the current follow-ups\n' "$missing_comment"; return 1
   fi
-  if jq -e 'any(.[]; .comments.totalCount > 2)' >/dev/null <<< "$GH_THREADS"; then
+  if jq -e 'any(.[]; .comments.totalCount > 1)' >/dev/null <<< "$GH_THREADS"; then
     history="$(review_historical_dispositions "$dir" "$head" | review_claim_ids)" || {
       printf 'not-ready threads: could not read complete committed review history\n' >&2; return 3
     }
@@ -1929,10 +1929,10 @@ review_findings_ready() {
   items="$(printf '%s\n' "$claims" "$history" "$GH_THREADS" | jq -cs '
     .[0] as $claims | .[1] as $history | .[2][] | select(.isResolved and (
       $claims.thread[.id] or
-      (.comments.totalCount > 2 and (
+      (.comments.totalCount > 1 and (
         $history.thread[.id] or
-        any(.comments.nodes[2:][]?; $claims.comment[.id] or $history.comment[.id]) or
-        (.comments.nodes[1].body | test("^Fixed in [a-f0-9]{40} \\(finding [a-f0-9]{40}\\)\\.\\s*$"))))
+        any(.comments.nodes[1:][]?; $claims.comment[.id] or $history.comment[.id]) or
+        (.comments.totalCount > 2 and (.comments.nodes[1].body | test("^Fixed in [a-f0-9]{40} \\(finding [a-f0-9]{40}\\)\\.\\s*$")))))
     ))')" || return 3
   while IFS= read -r item && [ -n "$item" ]; do
     record="$(review_finding_record "$root" "$repo" "$pr" thread "$item")" || return 3

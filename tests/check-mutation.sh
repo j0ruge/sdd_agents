@@ -7734,7 +7734,7 @@ mut_WORKER_comment_claim_ignored() {
 }
 # A published claim keeps a resolved thread's follow-ups under verification.
 mut_WORKER_historical_claims_ignored() {
-  sed -i '/^review_findings_ready() {/,/^}/ s@^  if jq -e .*comments\.totalCount > 2.*; then$@  if false; then@' "${1%/*}/sdd-worker"
+  sed -i '/^review_findings_ready() {/,/^}/ s@^  if jq -e .*comments\.totalCount > 1.*; then$@  if false; then@' "${1%/*}/sdd-worker"
 }
 # A follow-up recorded in the current round needs a matching comment in the inventory.
 mut_WORKER_missing_comment_ignored() {

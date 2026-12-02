@@ -2736,11 +2736,25 @@ ready_is 'a previous committed round still identifies a handled thread' \
 finding_worker f-followups-historical --resolve
 [[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: resolved thread thread_A '* && ! -e "$historical/review-events" ]] \
   || got="${got:+$got; }historical thread: review resolution rc $W_RC or write"
+land f-followups-worker-reply-removed
+removed_reply="$BOX/ghfx/f-followups-worker-reply-removed"
+jq --slurpfile page "$historical/thread-comments" '
+  .data.repository.pullRequest.reviewThreads.nodes[0].comments |=
+    (.totalCount = 2 | .nodes = [.nodes[0], $page[0].data.node.comments.nodes[2]])
+' "$historical/threads" > "$removed_reply/threads"
+ready_is 'a surviving follow-up retains its scope after the worker reply is removed' \
+  1 'not-ready threads: resolved thread thread_A ' f-followups-worker-reply-removed
+finding_worker f-followups-worker-reply-removed --resolve
+[[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: resolved thread thread_A '* && ! -e "$removed_reply/review-events" ]] \
+  || got="${got:+$got; }removed worker reply: review resolution rc $W_RC or write"
 ready_reset
 serve f-followups-unclaimed
 unclaimed="$BOX/ghfx/f-followups-unclaimed"
 cp "$historical"/{threads,thread-comments,thread-comments.next} "$unclaimed/"
 ready_is 'an unrelated resolved thread remains outside worker reconciliation' 0 "ready $B" f-followups-unclaimed
+serve f-removed-reply-unclaimed
+cp "$removed_reply/threads" "$BOX/ghfx/f-removed-reply-unclaimed/threads"
+ready_is 'a surviving bot comment alone does not make a thread worker-handled' 0 "ready $B" f-removed-reply-unclaimed
 finding_worker f-followups-unclaimed
 record_finding followup_A comment "$Z1"
 land f-followups-comment-only
