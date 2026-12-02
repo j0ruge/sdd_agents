@@ -1751,7 +1751,7 @@ risk_links() {
       fi
     done <<< "$rows"
     if [ "$matches" -eq 1 ] && [ "$linked_fields" -gt 7 ]; then
-      fail "01-plano.md:$line: checkpoint.md row $link has extra columns; remove pipes from its Check cell, including escaped pipes"
+      fail "01-plano.md:$line: checkpoint.md row $link has extra columns. Check cells cannot contain pipes, including escaped pipes"
       return 1
     fi
     if [ -z "$link" ] || [ "$matches" -ne 1 ] || ! red_cell "$cell" ||
