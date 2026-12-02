@@ -5281,6 +5281,11 @@ plan_risk_probe() (
     || { printf 'literal fence accepted a risk example, rc %s: %s\n' "$rc" "$out"; exit 1; }
   printf '%s\n' '    ~~~literal' '' "${format[0]}" "${format[2]}" > "$plan"
   bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" || exit 1
+  printf '%s\n' 'A heading' '===' '2. Example list' '   ~~~markdown' \
+    '   example' '    ~~~' '' "${format[0]}" "${format[2]}" > "$plan"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  if [ "$rc" != 0 ]; then printf 'Setext plus list refused actual risk declaration, rc %s: %s\n' "$rc" "$out"; exit 1; fi
   printf '%s\n\n%s\n' "${format[0]}" "${format[2]}" > "$plan"
 
   crlf="$dir/crlf"

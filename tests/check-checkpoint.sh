@@ -1291,6 +1291,10 @@ MARKDOWN_EXAMPLES_AWK='
     }
     margin = example_depth ? example_list[example_depth] : 0
     if (indent > margin + 3) return 1
+    if (example_paragraph && text ~ /^(=+|-+)[\t ]*$/) {
+      example_paragraph = 0
+      return 0
+    }
     while (!markdown_break(text) && match(text, /^([-+*]|[0-9]+[.)])[ \t]+/)) {
       n = RLENGTH
       prefix = substr(text, 1, n)
@@ -2019,7 +2023,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=479
+PROBE_FLOOR=480
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -3831,6 +3835,12 @@ ARGV
   cp_row "$rf" I1 '`echo actual` → `actual`'
   probe 'an indented literal cannot open a fence over actual Check rows' \
     0 '1 done Check(s), every one green' "$rf" --green
+  printf '%s\n' 'A heading' '===' '2. Example list' '   ~~~markdown' \
+    '   | I9 | example | `echo example` → `example` | done | abc1234 |' '    ~~~' '' \
+    '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' > "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'review reads actual Check rows after a Setext heading and numbered list' \
+    0 'I1 is green' "$rf" --green
   cp_head "$rf"; cp_row "$rf" I1 '`false` → `before`'
   probe 'review refuses empty stdout and reports expected, actual and rc' 1 \
     "I1: expected 'before', got <empty stdout> (rc 1)" "$rf" --green
