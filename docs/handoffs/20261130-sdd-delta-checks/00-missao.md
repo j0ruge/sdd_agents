@@ -1,6 +1,6 @@
 ---
 missao: 20261130-sdd-delta-checks
-titulo: A REVIEW reexecuta os Checks afetados e demonstra quais resultados anteriores continuam válidos
+titulo: A REVIEW reexecuta Checks afetados e reaproveita provas válidas dos Checks e do TEST_CMD
 data: 2026-11-30
 versao:
 branch: feat/sdd-delta-checks
@@ -14,7 +14,7 @@ campaign: 20261117-zerar-as-issues
 lot: L5e
 ---
 
-# Missão — Aplicar o delta aos Checks de uma nova rodada de REVIEW
+# Missão — Reaproveitar provas dos Checks e da suíte na REVIEW
 
 ## Problema (Gemba)
 
@@ -22,24 +22,24 @@ Na L5c, a primeira REVIEW levou 1.243 s sobre uma diferença de 40 arquivos. A s
 
 ## Métrica
 
-Comparar o replay integral e o seletivo no mesmo HEAD da segunda rodada, no mesmo ambiente, com as mesmas células e a mesma exigência de suíte. O piloto só avança se os vereditos coincidirem, R1 e R2 executarem, e pelo menos um dos oito Checks reais anteriores deixar de executar por uma razão verificável. Registrar por modo os IDs, contagens, decisão e motivo por Check, duração dos Checks, duração da suíte e tempo de rodada. Publicar a diferença observada, inclusive se o tempo total aumentar. O critério de economia é execução real evitada, sem meta percentual de tempo.
+Comparar o replay integral e o seletivo no mesmo HEAD da segunda rodada, no mesmo ambiente, com as mesmas células e a mesma exigência de suíte. O piloto só avança se os vereditos coincidirem, R1 e R2 executarem, e pelo menos um dos oito Checks reais anteriores deixar de executar por uma razão verificável. Registrar por modo os IDs, contagens, decisão e motivo por Check, duração dos Checks, duração da suíte e tempo de rodada. Publicar a diferença observada, inclusive se o tempo total aumentar. O critério de economia é execução real evitada, sem meta percentual de tempo. Em um ensaio separado, manter a seleção de Checks fixa e comparar a REVIEW com e sem o reúso do `TEST_CMD` no mesmo SHA. Contar invocações integrais em cada modo, medir a duração e exigir o mesmo veredito, com pelo menos uma repetição comprovadamente evitada.
 
 ## Resultado esperado
 
-A primeira REVIEW e o replay integral explícito executam todas as linhas `done`. Em reiteração, o revisor usa a base validada por `sdd review-base` e pode reaproveitar um verde cuja execução original, passagens intermediárias e insumos completos continuem verificáveis. Um Check novo, afetado ou incerto executa. O relatório identifica o que rodou, o que foi reaproveitado e por quê. Um Check obrigatório que diverge aparece no resultado agregado. O revisor executa `TEST_CMD` mesmo nesse caso. A integração exige a suíte, `local/ci` e o recibo no HEAD exato do PR.
+A primeira REVIEW e o replay integral explícito executam todas as linhas `done`. Em reiteração, o revisor usa a base validada por `sdd review-base` e pode reaproveitar um verde cuja execução original, passagens intermediárias e insumos completos continuem verificáveis. Um Check novo, afetado ou incerto executa. O relatório identifica o que rodou, o que foi reaproveitado e por quê. Um Check obrigatório que diverge aparece no resultado agregado. O revisor registra a prova do `TEST_CMD` mesmo quando um Check diverge. Pode reaproveitar uma execução integral concluída e verde do dono da rodada quando a prova confirmar o mesmo SHA, comando e ambiente efetivos. Sem essa comprovação, roda a suíte integral. A integração exige execução independente do `TEST_CMD`, `local/ci` e o recibo no HEAD exato do PR.
 
 ## Fora de escopo
 
-Mudanças na L5c, na fila ou na delegação da campanha ativa. Esta é a proposta de um novo lote independente, sem número ou teto atribuído neste rascunho. Também ficam fora cache global, catálogo de dependências, interpretação de Bash arbitrário, comparação parcial de arquivo, deduplicação de `TEST_CMD`, alterações nos critérios de `pr-ready` e migração de checkpoints históricos. A execução usa fixtures benignas e testes nominais.
+Mudanças na L5c, na fila ou na delegação da campanha ativa. A L5e mantém sua posição na fila assinada. Também ficam fora cache global, catálogo de dependências, interpretação de Bash arbitrário, seleção interna de etapas de `TEST_CMD`, reúso da suíte entre SHAs, alterações nos critérios de `pr-ready` e migração de checkpoints históricos. A execução usa fixtures benignas e testes nominais.
 
 ## Gate PLAN-AUTO
 
 | # | Critério | Status | Evidência |
 |---|---|---|---|
-| a | Grill sem questão de escopo em aberto | ✅ | Quatro decisões registradas abaixo. O destino do piloto sem ganho já foi decidido. |
+| a | Grill sem questão de escopo em aberto | ✅ | Quatro decisões registradas abaixo. A terceira foi atualizada em 02/12 para incluir o `TEST_CMD`. |
 | b | Kaizen e DDD | ✅ | As duas tabelas identificam a prova, o dono e a fronteira de cada decisão. |
 | c | Autocontenção | ✅ | O plano contém a precedência, os dois HEADs históricos, o primeiro candidato, como produzir prova fresca, os comandos de aceitação e a condição de parada. |
-| d | Checks vermelhos no HEAD integrado | ✗ | Duas células propostas. O `--red` ainda não foi executado no SHA integrado da L5c. Guardar o SHA, a saída por ID e o rc antes de iniciar EXEC. |
+| d | Checks vermelhos no HEAD integrado | ✗ | Três células propostas. O `--red` ainda não foi executado no SHA integrado da L5c. Guardar o SHA, a saída por ID e o rc antes de iniciar EXEC. |
 | e | Versão confirmada ou Jira desabilitado | ✅ | `.sdd/config.sh` declara `JIRA_ENABLED=false`. |
 | f | ADR alocado | ✗ | A decisão está proposta no plano. O relay aloca o ADR e substitui `TBD` antes da aprovação regular. |
 
@@ -48,11 +48,11 @@ Mudanças na L5c, na fila ou na delegação da campanha ativa. Esta é a propost
 | # | Item | Status | Nota |
 |---|---|---|---|
 | K1 | Gemba | ✅ | Checkpoint, relatórios, contrato e log reais da L5c, com SHAs no plano. |
-| K2 | Problema com métrica | ✅ | Menos execuções no mesmo HEAD com vereditos iguais. Tempo medido separadamente. |
-| K3 | Desperdício | ✅ | A decisão de construir depende de evitar trabalho em pelo menos um Check real. |
-| K4 | Fatiamento | ✅ | I1 prova seleção e viabilidade. I2 prova o caminho real de REVIEW até a fronteira de integração. |
+| K2 | Problema com métrica | ✅ | Menos execuções no mesmo HEAD com vereditos iguais. Tempo de Checks e de suíte medidos separadamente. |
+| K3 | Desperdício | ✅ | O piloto dos Checks exige evitar ao menos uma execução real. O da suíte exige evitar uma invocação integral duplicada. |
+| K4 | Fatiamento | ✅ | I1 prova seleção e viabilidade. I2 integra os Checks à REVIEW. I3 mede o reúso da suíte e sua fronteira com a integração. |
 | K5 | Check por artefato | ✅ | Os Checks exigem rc da suíte de teste e presença da asserção nominal da entrega. O piloto conserva também as medições brutas. |
-| K6 | Jidoka | ✅ | Incerteza executa. Divergência permanece visível. Piloto sem economia interrompe o lote. |
+| K6 | Jidoka | ✅ | Incerteza executa. Divergência permanece visível. Piloto dos Checks sem economia interrompe o lote. Piloto da suíte sem ganho bloqueia I3. |
 | K7 | Padronização | ✅ | Fixtures executáveis, contrato do revisor, templates e documentação acompanham a implementação. |
 | K8 | Registro | ✅ | DOCS deve registrar os números medidos e os limites no `KAIZEN_LOG.md`, citando a missão. |
 
@@ -62,10 +62,10 @@ Mudanças na L5c, na fila ou na delegação da campanha ativa. Esta é a propost
 |---|---|---|---|
 | D1 | Linguagem | ✅ | Check, incremento, rodada, `reviewed_head` e recibo conservam seus significados no kit. |
 | D2 | Identidade | ✅ | A missão e o ID identificam a linha. O HEAD identifica o código medido. A célula, o esperado e o contrato identificam o que foi medido. |
-| D3 | Fronteiras | ✅ | `review-base` decide a base. O sensor decide por Check. O worker julga a integração. |
-| D4 | Invariantes | ✅ | Toda decisão de reúso chega a uma execução verde original. Cada passagem precisa de prova válida. |
+| D3 | Fronteiras | ✅ | `review-base` decide a base. O sensor decide por Check. O runner ou o worker atesta a suíte da rodada. O worker julga a integração. |
+| D4 | Invariantes | ✅ | Toda decisão de reúso chega a uma execução verde original. Cada passagem de um Check precisa de prova válida. A suíte só é reutilizável no mesmo SHA e contexto efetivo. |
 | D5 | Donos | ✅ | O autor do Check declara os insumos, o revisor inspeciona a célula e a declaração, o sensor produz o resultado, o executor corrige uma divergência. |
-| D6 | Compatibilidade | ✅ | Check ou rodada sem o novo contrato continua executável pelo replay integral. |
+| D6 | Compatibilidade | ✅ | Check ou rodada sem o novo contrato continua executável pelo fluxo integral. |
 
 ## Decisões do grill (não re-litigar)
 
@@ -79,7 +79,7 @@ Mudanças na L5c, na fila ou na delegação da campanha ativa. Esta é a propost
 
 3. Question 5856295835fc4f8b86e7b8b476658232
    - question: Esta missão deve otimizar também a chamada de \`TEST\_CMD\` feita pelo revisor? Na L5c, o revisor roda a suíte para preencher o campo \`gate:\`. Na integração, \`sdd-worker review-ci\` executa o \`TEST\_CMD\` configurado em uma cópia limpa do HEAD do PR e publica \`local/ci\` nesse SHA.&#10;&#10;A) Limitar a mudança aos Checks do checkpoint (recomendada). O revisor continua executando \`TEST\_CMD\`, inclusive quando um Check do delta falha. Isso permite atribuir a diferença medida no piloto à seleção de Checks. A suíte e o recibo seguem obrigatórios no HEAD exato do PR.&#10;&#10;B) Permitir que o revisor aproveite uma execução de \`TEST\_CMD\` quando já existir prova do mesmo SHA, do produtor autorizado e da cobertura integral do comando configurado. O piloto mede esse ganho separadamente. Se a prova faltar, o revisor roda a suíte, inclusive quando o delta falha. A integração continua exigindo \`local/ci\` e recibo no HEAD exato do PR.
-   - answer: (other: A) Limitar a mudança aos Checks do checkpoint (recomendada). O revisor continua executando \`TEST\_CMD\`, inclusive quando um Check do delta falha. Isso permite atribuir a diferença medida no piloto à seleção de Checks. A suíte e o recibo seguem obrigatórios no HEAD exato do PR.)
+   - answer: (other: B) Incluir o reúso de \`TEST\_CMD\` na REVIEW por solicitação do dono em 02/12/2026. A decisão inicial A limitava a missão aos Checks. Reaproveitar uma execução integral e verde do mesmo SHA e contexto efetivo, atestada pelo produtor autorizado da rodada. Sem prova válida, executar a suíte integral, inclusive quando o delta falhar. Medir o ganho separadamente dos Checks. A integração conserva execução independente da suíte, \`local/ci\` e recibo no HEAD exato do PR.)
 
 4. Question d60ad1c174e145bf83cb3780055b0d75
    - question: No piloto, que comparação deve invalidar a prova quando muda um arquivo compartilhado? Entre as duas rodadas reais da L5c, \`bin/sdd\` mudou. Ele contém tanto o leitor que determina a base da REVIEW quanto funções de outras fases. A escolha pode decidir se algum dos oito Checks anteriores é reaproveitável.&#10;&#10;A) Comparar arquivos inteiros por padrão e admitir uma exceção comprovada para um leitor compartilhado (recomendada). Se o arquivo mudar, o reúso só vale quando for possível verificar que o leitor efetivamente usado, suas dependências transitivas e a forma de invocá-lo continuam idênticos. Isso também exige inspecionar os efeitos do carregamento do arquivo. Qualquer dúvida manda executar o Check. O piloto começaria pela comparação de arquivos inteiros e só usaria a exceção se ela fosse necessária para demonstrar o ganho real.&#10;&#10;B) Comparar sempre os arquivos inteiros. Qualquer alteração em um arquivo que participe do contrato de confiança invalida os Checks que dependem dele. A regra é mais simples. Se ela impedir todo reúso no par real da L5c, o piloto registra o resultado e volta ao dono.
@@ -87,4 +87,4 @@ Mudanças na L5c, na fila ou na delegação da campanha ativa. Esta é a propost
 
 ## Pendências para o humano
 
-O dono recebe nova decisão somente se o piloto não demonstrar economia real sob as regras aceitas. A inclusão administrativa como novo lote segue fora da campanha ativa deste planejamento. A aprovação regular é posterior à alocação do ADR e à verificação na base integrada.
+Se um piloto não demonstrar economia no caminho real, registrar o resultado e devolver a decisão do incremento correspondente ao dono. A L5e já integra a fila assinada. A aprovação regular é posterior à alocação do ADR e à verificação na base integrada.

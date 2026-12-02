@@ -1,9 +1,9 @@
 ---
 missao: 20261130-sdd-delta-checks
-atualizado: 2026-11-30 20:51
+atualizado: 2026-12-02 12:32
 ---
 
-# Checkpoint — Replay seletivo dos Checks na REVIEW
+# Checkpoint — Replay seletivo dos Checks e reúso da suíte na REVIEW
 
 > O runner lê a tabela abaixo. Após o commit da entrega, registrar seu SHA nu na coluna Commit e atualizar o status por último. O plano contém as condições de aceite do piloto e a verificação end-to-end.
 
@@ -11,6 +11,7 @@ atualizado: 2026-11-30 20:51
 |---|---|---|---|---|
 | I1 | Provar a seleção por Check e demonstrar economia no piloto real da L5c | `o=$(bash tests/check-checkpoint.sh --selftest 2>&1); r=$?; a=$(grep -c '^  ok    selective review replays every check without valid input evidence$' <<< "$o"); echo "$r $a"` → `0 1` | pending | — |
 | I2 | Integrar o replay à REVIEW e provar continuidade, falha e integração no SHA exato | `o=$(bash tests/check-codex-runner.sh 2>&1); r=$?; a=$(grep -c '^  ok    review rounds preserve original evidence and exact-head integration$' <<< "$o"); echo "$r $a"` → `0 1` | pending | — |
+| I3 | Reaproveitar a suíte integral da REVIEW com prova do mesmo SHA | `o=$(bash tests/check-codex-runner.sh 2>&1); r=$?; a=$(grep -c '^  ok    review reuses only a verified full suite on the same head$' <<< "$o"); echo "$r $a"` → `0 1` | pending | — |
 
 ## Incrementos de fix (QA e REVIEW)
 
