@@ -617,12 +617,18 @@ If the body is informational but not recognized as such, explain why.
 For each handled body or corrected bot thread, put a separate, unquoted
 line in the newest round, outside any code block:
 
-    review-disposition <review|thread> <id> <fingerprint> <full-evidence-commit> <finding and evidence>
+    review-disposition <review|thread|comment> <id> <fingerprint> <full-evidence-commit> <finding and evidence>
 
 Use the inventory's exact ID and fingerprint and name the test or code evidence for each finding.
 If the body contains multiple findings, identify each and cite its evidence in the disposition.
 Carry still-valid dispositions into each new round. The command verifies that each cited commit
-is in the PR head's history. A missing or changed fingerprint needs review again. Leave human and ambiguous findings for GitHub action by the
+is in the PR head's history. For an already resolved worker thread, the inventory lists each
+comment after the original finding and worker reply as a separate `comment` record. Review each bot
+follow-up and record its own disposition. The original reply must still match the current finding
+and its evidence commit. Earlier committed dispositions identify a handled thread even with one
+comment left. A known follow-up cannot supply the finding or reply evidence. The newest round supplies
+current evidence. Verify comment positions before any reply or resolution. Leave human and
+ambiguous findings for GitHub action by the
 authorized reviewer. A change request must be withdrawn, superseded by approval from the
 same reviewer, or dismissed by an authorized maintainer in GitHub. An ordinary comment or
 a local disposition does not clear it.

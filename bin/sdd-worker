@@ -1716,9 +1716,60 @@ gh_pr_reviews() {
   fi
 }
 
+REVIEW_PAGE_JQ='
+  def node_id: type == "string" and test("^[A-Za-z0-9_+/=-]+$");
+  def count: type == "number" and . >= 0 and floor == .;
+  def connection: (.totalCount | count) and (.nodes | type) == "array" and
+    (.pageInfo.hasNextPage | type) == "boolean" and
+    (if .pageInfo.hasNextPage then (.pageInfo.endCursor | node_id) else true end);
+  def comment: (.id | node_id) and (.body | type) == "string" and
+    (.author == null or ((.author.login | type) == "string" and (.author.__typename | type) == "string"));
+  if length != 1 or (.[0].errors // [] | length) != 0 then error("bad response") else .[0] end'
+
+# Re-read a long thread by ID and require the original prefix so a moved snapshot fails closed.
+gh_review_comments() {
+  local root="$1" thread="$2" id total resolved query page page_count more next
+  local cursor="" seen=0 pages=""
+  local -a args
+  read -r id total resolved <<< "$(jq -r '[.id,.comments.totalCount,.isResolved] | @tsv' <<< "$thread")"
+  query='query($thread:ID!,$cursor:String){node(id:$thread){... on PullRequestReviewThread{id isResolved'
+  query+=' comments(first:100,after:$cursor){totalCount pageInfo{hasNextPage endCursor} nodes{id body author{login __typename}}}}}}'
+  while :; do
+    args=(api graphql -f "query=$query" -f "thread=$id")
+    if [ -n "$cursor" ]; then args+=(-f "cursor=$cursor"); fi
+    if ! gh_at "$root" "${args[@]}" ||
+       ! page="$(jq -ces --arg id "$id" --argjson total "$total" --argjson resolved "$resolved" "$REVIEW_PAGE_JQ"'
+          | .data.node | select(.id == $id and .isResolved == $resolved)
+          | .comments | select(connection and .totalCount == $total and all(.nodes[]; comment))
+        ' 2>/dev/null <<< "$GH_OUT")"; then
+      gh_unread "gh api graphql (comments of review thread $id) failed or answered an invalid page"; return 3
+    fi
+    read -r page_count more next <<< "$(jq -r '
+      [(.nodes | length), .pageInfo.hasNextPage, (.pageInfo.endCursor // "-")] | @tsv' <<< "$page")"
+    seen=$((seen + page_count))
+    if [ "$seen" -gt "$total" ] ||
+       { [ "$more" = true ] && { [ "$page_count" -eq 0 ] || [ "$seen" -eq "$total" ] || [ "$next" = "$cursor" ]; }; }; then
+      gh_unread "gh api graphql answered inconsistent comment pages for review thread $id"; return 3
+    fi
+    pages+="$(jq -c '.nodes' <<< "$page")"$'\n'
+    if [ "$more" = false ]; then break; fi
+    cursor="$next"
+  done
+  if [ "$seen" -ne "$total" ] ||
+     ! printf '%s\n' "$thread" "$pages" | jq -ces '
+       .[0] as $thread | (.[1:] | add) as $comments
+       | select(($comments | map(.id) | unique | length) == ($comments | length)
+           and $comments[:2] == $thread.comments.nodes)
+       | $thread | .comments.nodes = $comments
+     '; then
+    gh_unread "gh api graphql answered incomplete, duplicate or changed comments for review thread $id"; return 3
+  fi
+}
+
 gh_review_threads() {
   local root="$1" repo="$2" pr="$3" query page page_total count more next
   local cursor="" total=-1 seen=0 pages=""
+  local long_threads thread full expanded=""
   local -a args
   query='query($cursor:String){repository(owner:"'"${repo%%/*}"'",name:"'"${repo#*/}"'"){pullRequest(number:'"$pr"'){'
   query+='reviewThreads(first:100,after:$cursor){totalCount pageInfo{hasNextPage endCursor}'
@@ -1727,21 +1778,14 @@ gh_review_threads() {
     args=(api graphql -f "query=$query")
     if [ -n "$cursor" ]; then args+=(-f "cursor=$cursor"); fi
     if ! gh_at "$root" "${args[@]}" ||
-       ! page="$(jq -ces '
-      def node_id: type == "string" and test("^[A-Za-z0-9_+/=-]+$");
-      def count: type == "number" and . >= 0 and floor == .;
-      if length != 1 or (.[0].errors // [] | length) != 0 then error("bad response") else .[0] end
+       ! page="$(jq -ces "$REVIEW_PAGE_JQ"'
       | .data.repository.pullRequest.reviewThreads
-      | select((.totalCount | count) and (.nodes | type) == "array" and
-          (.pageInfo.hasNextPage | type) == "boolean" and
-          (if .pageInfo.hasNextPage then (.pageInfo.endCursor | node_id) else true end) and
+      | select(connection and
           all(.nodes[]; (.id | node_id) and (.isResolved | type) == "boolean" and
             ((.isResolved and (has("comments") | not)) or ((.comments.totalCount | count) and .comments.totalCount > 0 and
               (.comments.nodes | type) == "array" and
               (.comments.nodes | length) == ([.comments.totalCount, 2] | min) and
-              all(.comments.nodes[]; (.id | node_id) and (.body | type) == "string" and
-                (.author == null or ((.author.login | type) == "string" and
-                  (.author.__typename | type) == "string")))))))' 2>/dev/null <<< "$GH_OUT")"; then
+              all(.comments.nodes[]; comment)))))' 2>/dev/null <<< "$GH_OUT")"; then
       gh_unread "gh api graphql (review threads of #$pr) failed or answered an invalid page"; return 3
     fi
     read -r page_total count more next <<< "$(jq -r '
@@ -1760,6 +1804,15 @@ gh_review_threads() {
      ! GH_THREADS="$(jq -ces 'add | select((map(.id) | unique | length) == length)' <<< "$pages")"; then
     gh_unread "gh api graphql answered incomplete or duplicate review thread pages for #$pr"; return 3
   fi
+  long_threads="$(jq -c '.[] | select(.comments.totalCount > 2)' <<< "$GH_THREADS")" || return 3
+  if [ -z "$long_threads" ]; then return 0; fi
+  while IFS= read -r thread; do
+    full="$(gh_review_comments "$root" "$thread")" || return $?
+    expanded+="$full"$'\n'
+  done <<< "$long_threads"
+  GH_THREADS="$(printf '%s\n' "$GH_THREADS" "$expanded" | jq -cs '
+    .[0] as $threads | (.[1:] | INDEX(.id)) as $full | $threads | map($full[.id] // .)
+  ')" || return 3
 }
 
 # Hash only the finding, not the PR head or a subsequent reply. The record survives a fix commit,
@@ -1773,6 +1826,14 @@ review_finding_record() {
   fi
   fingerprint="$(printf '%s\n' "$repo#$pr:$kind" "$identity" | git -C "$root" hash-object --stdin)" || return 3
   jq -c --arg kind "$kind" --arg fingerprint "$fingerprint" '. + {$kind, $fingerprint}' <<< "$item"
+}
+
+review_followup_records() {
+  local root="$1" repo="$2" pr="$3" thread="$4" comments comment
+  comments="$(jq -c '.id as $thread | .comments.nodes[2:][]? | . + {$thread}' <<< "$thread")" || return 3
+  while IFS= read -r comment && [ -n "$comment" ]; do
+    review_finding_record "$root" "$repo" "$pr" comment "$comment" || return 3
+  done <<< "$comments"
 }
 
 review_round_text() {
@@ -1798,6 +1859,27 @@ review_dispositions() {
   ' <<< "$1"
 }
 
+# A published disposition remains evidence that the worker handled the thread.
+review_historical_dispositions() {
+  local dir="$1" head="$2" blobs oid text
+  [ "$(git -C "$dir" rev-parse --is-shallow-repository)" = false ] || return 3
+  blobs="$(git -C "$dir" --no-replace-objects log --full-history --root -m --relative --no-renames --no-abbrev \
+    --format= --raw --diff-filter=AMT "$head" -- . |
+    awk -F '\t' '$2 ~ /^40-review-r[0-9]+\.md$/ {
+      split($1, fields, " ")
+      if (fields[2] ~ /^100(644|755)$/ && !seen[fields[4]]++) print fields[4]
+    }')" || return 3
+  while IFS= read -r oid && [ -n "$oid" ]; do
+    text="$(git -C "$dir" --no-replace-objects cat-file blob "$oid")" || return 3
+    review_dispositions "$text" || return 3
+  done <<< "$blobs"
+}
+
+review_claim_ids() {
+  awk 'NF >= 3 && ($2 == "thread" || $2 == "comment") { print $2, $3 }' |
+    jq -Rn 'reduce inputs as $line ({thread:{},comment:{}}; ($line | split(" ")) as [$kind,$id] | .[$kind][$id] = true)'
+}
+
 review_disposition_commit() {
   local root="$1" head="$2" dispositions="$3" record="$4" kind id fingerprint line sha reason
   read -r kind id fingerprint <<< "$(jq -r '[.kind, .id, .fingerprint] | @tsv' <<< "$record")"
@@ -1811,8 +1893,31 @@ review_disposition_commit() {
   printf '%s\n' "$sha"
 }
 
+review_historical_claims() {
+  if [ "$3" = "[]" ]; then
+    printf '%s\n' '{"thread":{},"comment":{}}'
+    return 0
+  fi
+  review_historical_dispositions "$1" "$2" | review_claim_ids || {
+    printf 'not-ready threads: could not read complete committed review history\n' >&2; return 3
+  }
+}
+
+review_followup_positions() {
+  local displaced_comment
+  displaced_comment="$(printf '%s\n' "$1" "$2" | jq -rs '
+    .[0].comment as $known
+    | first(.[1][] | .comments.nodes[:2][]? | .id | select($known[.])) // empty
+  ')" || return 3
+  if [ -n "$displaced_comment" ]; then
+    printf 'not-ready threads: recorded follow-up %s occupies an earlier comment position\n' "$displaced_comment"; return 1
+  fi
+}
+
 review_findings_ready() {
-  local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" request items item record id open total ids sha body
+  local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" dir="$6" request items item record id open total sha body
+  local claims missing_comment history="${7:-}"
+  local followups followup login=""
   request="$(jq -r '[.[] | select(.activeRequest)][0] | if . == null then "" else "\(.author) (review \(.id))" end' <<< "$GH_REVIEWS")"
   if [ -n "$request" ]; then printf 'not-ready findings: changes requested by %s\n' "$request"; return 1; fi
   items="$(jq -c '.[] | select(.finding)' <<< "$GH_REVIEWS")"
@@ -1828,25 +1933,63 @@ review_findings_ready() {
     printf 'not-ready threads: %s of %s review thread(s) not resolved\n' "$open" "$total"; return 1
   fi
 
-  # A GitHub resolution with no local record is left alone. A disposition this round does
-  # claim cannot keep an edited or newly discussed finding closed.
-  ids="$(awk '$2 == "thread" { print $3 }' <<< "$dispositions" | jq -Rsc 'split("\n")')" || return 3
-  items="$(jq -c --argjson ids "$ids" '.[] | select(.isResolved and (.id as $id | $ids | index($id) != null))' <<< "$GH_THREADS")"
+  claims="$(review_claim_ids <<< "$dispositions")" || return 3
+  missing_comment="$(printf '%s\n' "$claims" "$GH_THREADS" | jq -rs '
+    ((.[0].comment | keys) - [.[1][] | .comments.nodes[2:][]?.id])[0] // empty
+  ')" || return 3
+  if [ -n "$missing_comment" ]; then
+    printf 'not-ready threads: comment %s is missing from the current follow-ups\n' "$missing_comment"; return 1
+  fi
+  if [ -z "$history" ]; then
+    history="$(review_historical_claims "$dir" "$head" "$GH_THREADS")" || return $?
+  fi
+  review_followup_positions "$history" "$GH_THREADS" || return $?
+
+  # Historical claims select the thread. The current round supplies its proof.
+  items="$(printf '%s\n' "$claims" "$history" "$GH_THREADS" | jq -cs '
+    .[0] as $claims | .[1] as $history | .[2][] | select(.isResolved and (
+      $claims.thread[.id] or $history.thread[.id] or
+      any(.comments.nodes[]?; $claims.comment[.id] or $history.comment[.id]) or
+      (.comments.totalCount > 2 and
+        (.comments.nodes[1].body | test("^Fixed in [a-f0-9]{40} \\(finding [a-f0-9]{40}\\)\\.\\s*$")))
+    ))')" || return 3
   while IFS= read -r item && [ -n "$item" ]; do
     record="$(review_finding_record "$root" "$repo" "$pr" thread "$item")" || return 3
     id="$(jq -r .id <<< "$record")"
-    if sha="$(review_disposition_commit "$root" "$head" "$dispositions" "$record")"; then
-      body="$(review_reply_body "$sha" "$record")"
-      if jq -e --arg body "$body" '
-          .comments.totalCount == 1 or (.comments.totalCount == 2 and .comments.nodes[1].body == $body)
-        ' >/dev/null <<< "$record"; then continue; fi
+    if ! sha="$(review_disposition_commit "$root" "$head" "$dispositions" "$record")" ||
+       ! body="$(review_reply_body "$sha" "$record")" ||
+       ! jq -e --arg body "$body" '
+          .comments.totalCount == 1 or (.comments.totalCount >= 2 and .comments.nodes[1].body == $body)
+        ' >/dev/null <<< "$record"; then
+      printf 'not-ready threads: resolved thread %s changed after its disposition\n' "$id"; return 1
     fi
-    printf 'not-ready threads: resolved thread %s changed after its disposition\n' "$id"; return 1
+    followups="$(review_followup_records "$root" "$repo" "$pr" "$item")" || return 3
+    if [ -z "$followups" ]; then continue; fi
+    if [ -z "$login" ]; then login="$(review_reply_login "$root")" || return $?; fi
+    if ! jq -e --arg login "$login" '
+      .comments.nodes[0].author.__typename == "Bot" and .comments.nodes[1].author.login == $login
+    ' >/dev/null <<< "$record"; then
+      printf 'not-ready threads: resolved thread %s has no verified worker reply\n' "$id"; return 1
+    fi
+    while IFS= read -r followup; do
+      if ! jq -e '.author.__typename == "Bot"' >/dev/null <<< "$followup" ||
+         ! review_disposition_commit "$root" "$head" "$dispositions" "$followup" >/dev/null; then
+        printf 'not-ready threads: comment %s in resolved thread %s has no verified bot disposition\n' \
+          "$(jq -r .id <<< "$followup")" "$id"; return 1
+      fi
+    done <<< "$followups"
   done <<< "$items"
 }
 
 review_reply_body() {
   printf 'Fixed in %s (finding %s).\n' "$1" "$(jq -r .fingerprint <<< "$2")"
+}
+
+review_reply_login() {
+  if ! gh_at "$1" api user --jq .login || ! [[ "$GH_OUT" =~ ^[A-Za-z0-9_-]+(\[bot\])?$ ]]; then
+    gh_unread 'gh api user could not identify the review reply author'; return 3
+  fi
+  printf '%s\n' "$GH_OUT"
 }
 
 review_thread_stage() {
@@ -1910,7 +2053,7 @@ review_resolve_thread() {
 cmd_review_findings() {
   { [ "$#" -eq 2 ] || { [ "$#" -eq 3 ] && [ "$3" = --resolve ]; }; } &&
     [ -d "$1" ] && [[ "$2" =~ ^[1-9][0-9]*$ ]] || { usage; return 2; }
-  local dir="$1" pr="$2" root head state repo round round_text dispositions items item record sha login=""
+  local dir="$1" pr="$2" root head state repo round round_text dispositions history items item record sha login=""
   repo_root "$dir" root
   if [ -z "$root" ]; then printf 'sdd-worker: review findings require a git checkout\n' >&2; return 1; fi
   gh_pr_snapshot "$root" "$pr" || return $?
@@ -1933,26 +2076,30 @@ cmd_review_findings() {
       printf 'sdd-worker: review resolution requires a committed round on %s\n' "$head" >&2; return 1
     fi
     dispositions="$(review_dispositions "$round_text")" || return 1
+    history="$(review_historical_claims "$dir" "$head" "$GH_THREADS")" || return $?
+    review_followup_positions "$history" "$GH_THREADS" || return $?
+    # The final inventory may contain historical threads absent from the first read.
+    if [ "$GH_THREADS" = "[]" ]; then history=""; fi
   fi
   items="$(jq -c '.[]' <<< "$GH_THREADS")"
   while IFS= read -r item && [ -n "$item" ]; do
     record="$(review_finding_record "$root" "$repo" "$pr" thread "$item")" || return 3
-    if [ "$#" -eq 2 ]; then printf '%s\n' "$record"; continue; fi
-    if ! jq -e '.isResolved == false and .comments.nodes[0].author.__typename == "Bot"' >/dev/null <<< "$record" ||
-       ! sha="$(review_disposition_commit "$root" "$head" "$dispositions" "$record")"; then continue; fi
-    if [ -z "$login" ]; then
-      if ! gh_at "$root" api user --jq .login || ! [[ "$GH_OUT" =~ ^[A-Za-z0-9_-]+(\[bot\])?$ ]]; then
-        gh_unread 'gh api user could not identify the review reply author'; return 3
-      fi
-      login="$GH_OUT"
+    if [ "$#" -eq 2 ]; then
+      printf '%s\n' "$record"
+      review_followup_records "$root" "$repo" "$pr" "$item" || return 3
+      continue
     fi
+    if ! jq -e '.isResolved == false and .comments.totalCount <= 2 and
+      .comments.nodes[0].author.__typename == "Bot"' >/dev/null <<< "$record" ||
+       ! sha="$(review_disposition_commit "$root" "$head" "$dispositions" "$record")"; then continue; fi
+    if [ -z "$login" ]; then login="$(review_reply_login "$root")" || return $?; fi
     review_resolve_thread "$root" "$repo" "$pr" "$head" "$login" "$record" "$sha" || return $?
   done <<< "$items"
   if [ "$#" -eq 3 ]; then
     review_pr_still_open "$root" "$pr" "$head" || return $?
     gh_pr_reviews "$root" "$repo" "$pr" || return $?
     gh_review_threads "$root" "$repo" "$pr" || return $?
-    review_findings_ready "$root" "$repo" "$pr" "$head" "$dispositions"
+    review_findings_ready "$root" "$repo" "$pr" "$head" "$dispositions" "$dir" "$history"
   fi
 }
 
@@ -2195,7 +2342,7 @@ cmd_pr_ready() {
     printf 'not-ready findings: no committed round on %s\n' "$head"; return 1
   fi
   dispositions="$(review_dispositions "$round_text")" || return 1
-  review_findings_ready "$root" "$repo" "$pr" "$head" "$dispositions" || return $?
+  review_findings_ready "$root" "$repo" "$pr" "$head" "$dispositions" "$dir" || return $?
 
   if [ "$state" != OPEN ] || [ "$mergeable" != MERGEABLE ]; then
     printf 'not-ready mergeable: the pull request is %s and %s, not OPEN and MERGEABLE\n' "$state" "$mergeable"

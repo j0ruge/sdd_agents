@@ -101,6 +101,9 @@
 #       other than the bot — anybody can comment on a public repo; the receipt is the real one of PR
 #       409
 #   R26 the threads item fails for one unresolved thread; I9 also exercises later and missing pages
+#       A reply arriving after inventory stops resolution with rc 1. The race fixture must serve
+#       the complete comment page with the new reply. Raising totalCount without serving the nested
+#       page exercises the separate unreadable-evidence case, which returns rc 3.
 #   R27 the mergeable item fails for a conflicting pull request, a closed one GitHub calls
 #       mergeable, and a merged one (the answer of PR 409, copied)
 #   R28 the head item fails for a local HEAD ahead of the pull request head, and for one behind it
@@ -1878,7 +1881,18 @@ case "$*" in
       give threads.fail-next-page "$fx/threads.next"
     else
       if [ -f "$fx/view-armed" ]; then mv "$fx/view-armed" "$fx/view"; fi
+      if [ -f "$fx/threads-after-first-read" ]; then
+        if [ -f "$fx/initial-threads-read" ]; then give threads "$fx/threads-after-first-read"; fi
+        : > "$fx/initial-threads-read"
+      fi
       give threads "$fx/threads"
+    fi
+    ;;
+  "api graphql -f query="*"PullRequestReviewThread"*" -f thread=thread_A"*)
+    if [[ "$*" == *" -f cursor=more" ]]; then
+      give thread-comments-next "$fx/thread-comments.next"
+    else
+      give thread-comments "$fx/thread-comments"
     fi
     ;;
   "api graphql -f query="*"addPullRequestReviewThreadReply"*)
@@ -2574,8 +2588,14 @@ for race in edit extra unread head new-head; do
   case "$race" in
     edit) jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[0].body += " Edited."' \
       "$fx/threads" > "$fx/threads-after-login" ;;
-    extra) jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.totalCount += 1' \
-      "$fx/threads" > "$fx/threads-after-login" ;;
+    extra)
+      jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.totalCount += 1' \
+        "$fx/threads" > "$fx/threads-after-login"
+      jq '{data:{node:(.data.repository.pullRequest.reviewThreads.nodes[0] |
+        .comments.pageInfo = {hasNextPage:false,endCursor:null} | .comments.nodes +=
+        [{id:"new_reply",body:"I have a question.",author:{login:"reviewer",__typename:"User"}}])}}' \
+        "$fx/threads-after-login" > "$fx/thread-comments"
+      ;;
     unread) printf '{}\n' > "$fx/threads-after-login"; want=3 ;;
     head) jq --arg head "$B" '.headRefOid = $head' "$fx/view" > "$fx/view-after-refresh" ;;
     new-head) jq --arg head "$B" '.headRefOid = $head' "$fx/view" > "$fx/view-after-login" ;;
@@ -2640,6 +2660,165 @@ if [ -z "$got" ]; then
 else
   fail 'review findings have verified dispositions' \
     'complete pages, evidence for the current finding, and only verified fixes auto-resolve bot threads' "$got"
+fi
+
+got=""
+serve f-followups
+followup_source="$BOX/ghfx/f-followups"
+jq '.data.repository.pullRequest.reviewThreads.nodes[0] |= (
+      .isResolved = true | .comments.totalCount = 4 | .comments.nodes +=
+      [{id:"worker_reply",body:"",author:{login:"worker-account",__typename:"User"}}])' \
+  "$BOX/ghfx/f-thread/threads" > "$followup_source/threads"
+jq '{data:{node:(.data.repository.pullRequest.reviewThreads.nodes[0] |
+      .comments.pageInfo = {hasNextPage:true,endCursor:"more"} | .comments.nodes +=
+      [{id:"followup_A",body:"The first result still differs.",author:{login:"reviewer",__typename:"Bot"}}])}}' \
+  "$followup_source/threads" > "$followup_source/thread-comments"
+jq '.data.node.comments |= (.pageInfo = {hasNextPage:false,endCursor:null} | .nodes =
+      [{id:"followup_B",body:"The second result still differs.",author:{login:"reviewer",__typename:"Bot"}}])' \
+  "$followup_source/thread-comments" > "$followup_source/thread-comments.next"
+finding_worker f-followups
+record_finding thread_A thread "$Z1"
+original_fingerprint="$(jq -r 'select(.id == "thread_A").fingerprint' <<< "$W_OUT")"
+record_finding followup_A comment "$Z1"
+record_finding followup_B comment "$Z1"
+land f-followups-handled
+fx="$BOX/ghfx/f-followups-handled"
+cp "$followup_source"/thread-comments{,.next} "$fx/"
+reply="Fixed in $Z1 (finding $original_fingerprint)."
+jq --arg reply "$reply" '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[1].body = $reply' \
+  "$followup_source/threads" > "$fx/threads"
+jq --arg reply "$reply" '.data.node.comments.nodes[1].body = $reply' "$fx/thread-comments" > "$fx/next"
+mv "$fx/next" "$fx/thread-comments"
+ready_is 'two later bot comments have evidence' 0 "ready $HEADNOW" f-followups-handled
+finding_worker f-followups-handled --resolve
+[[ "$W_RC" == 0 && ! -e "$fx/review-events" ]] || got="${got:+$got; }resolved threads were rewritten or refused"
+cp "$fx/thread-comments.next" "$fx/last-page"
+jq '.data.node.comments.nodes[0].body += " Edited."' "$fx/last-page" > "$fx/thread-comments.next"
+ready_is 'edit on a later comment page invalidates only its disposition' 1 'not-ready threads: comment followup_B ' f-followups-handled
+jq '.data.node.comments.nodes[0].id = "followup_A"' "$fx/last-page" > "$fx/thread-comments.next"
+ready_is 'duplicate nested comment pages are unreadable' 3 '' f-followups-handled
+cp "$fx/last-page" "$fx/thread-comments.next"
+touch "$fx/thread-comments-next.fail"
+finding_worker f-followups-handled
+[[ "$W_RC" == 3 && -z "$W_OUT" ]] || got="${got:+$got; }incomplete comment inventory was emitted"
+ready_is 'missing nested comment page' 3 '' f-followups-handled
+rm "$fx/thread-comments-next.fail"
+sed -i '/^review-disposition comment followup_B /d' "$MD/40-review-r2.md"
+land f-followups-without-record
+no_record="$BOX/ghfx/f-followups-without-record"
+cp "$fx"/{threads,thread-comments,thread-comments.next} "$no_record/"
+ready_is 'every follow-up needs its own disposition' 1 'not-ready threads: comment followup_B ' f-followups-without-record
+jq '.data.node.comments.nodes[0].author.__typename = "User"' "$fx/last-page" > "$no_record/thread-comments.next"
+finding_worker f-followups-without-record
+record_finding followup_B comment "$Z1"
+land f-followups-human
+cp "$no_record"/{threads,thread-comments,thread-comments.next} "$BOX/ghfx/f-followups-human/"
+ready_is 'a later human comment cannot be disposed by the worker' 1 'not-ready threads: comment followup_B ' f-followups-human
+sed -i '/^review-disposition thread thread_A /d' "$MD/40-review-r2.md"
+land f-followups-without-thread
+no_thread="$BOX/ghfx/f-followups-without-thread"
+cp "$fx"/{threads,thread-comments,thread-comments.next} "$no_thread/"
+ready_is 'dropping a worker thread disposition does not hide it' 1 'not-ready threads: resolved thread thread_A ' f-followups-without-thread
+jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[1].body += " Edited."' \
+  "$fx/threads" > "$no_thread/threads"
+jq '.data.node.comments.nodes[1].body += " Edited."' "$fx/thread-comments" > "$no_thread/thread-comments"
+ready_is 'a comment disposition still claims its thread after the worker reply is edited' \
+  1 'not-ready threads: resolved thread thread_A ' f-followups-without-thread
+jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.totalCount = 2' \
+  "$fx/threads" > "$no_thread/threads"
+ready_is 'a recorded follow-up missing from GitHub stops readiness' \
+  1 'not-ready threads: comment followup_A is missing' f-followups-without-thread
+sed -i '/^review-disposition /d' "$MD/40-review-r2.md"
+land f-followups-historical
+historical="$BOX/ghfx/f-followups-historical"
+cp "$no_thread"/thread-comments "$historical/"
+cp "$fx"/thread-comments.next "$historical/"
+jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[1].body += " Edited."' \
+  "$fx/threads" > "$historical/threads"
+ready_is 'a previous committed round still identifies a handled thread' \
+  1 'not-ready threads: resolved thread thread_A ' f-followups-historical
+finding_worker f-followups-historical --resolve
+[[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: resolved thread thread_A '* && ! -e "$historical/review-events" ]] \
+  || got="${got:+$got; }historical thread: review resolution rc $W_RC or write"
+land f-followups-worker-reply-removed
+removed_reply="$BOX/ghfx/f-followups-worker-reply-removed"
+jq --slurpfile page "$historical/thread-comments" '
+  .data.repository.pullRequest.reviewThreads.nodes[0].comments |=
+    (.totalCount = 2 | .nodes = [.nodes[0], $page[0].data.node.comments.nodes[2]])
+' "$historical/threads" > "$removed_reply/threads"
+ready_is 'a surviving follow-up retains its scope after the worker reply is removed' \
+  1 'not-ready threads: recorded follow-up followup_A occupies an earlier comment position' f-followups-worker-reply-removed
+finding_worker f-followups-worker-reply-removed --resolve
+[[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: recorded follow-up followup_A occupies an earlier comment position' && ! -e "$removed_reply/review-events" ]] \
+  || got="${got:+$got; }removed worker reply: review resolution rc $W_RC or write"
+land f-followups-only-edited-original
+only_original="$BOX/ghfx/f-followups-only-edited-original"
+jq '
+  .data.repository.pullRequest.reviewThreads.nodes[0].comments |=
+    (.totalCount = 1 | .nodes = [.nodes[0] | .body += " Edited finding."])
+' "$removed_reply/threads" > "$only_original/threads"
+ready_is 'a historical thread with only its edited finding still needs evidence' \
+  1 'not-ready threads: resolved thread thread_A ' f-followups-only-edited-original
+finding_worker f-followups-only-edited-original --resolve
+[[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: resolved thread thread_A '* && ! -e "$only_original/review-events" ]] \
+  || got="${got:+$got; }historical single comment: review resolution rc $W_RC or write"
+land f-historical-thread-at-final-read
+final_only="$BOX/ghfx/f-historical-thread-at-final-read"
+jq '.data.repository.pullRequest.reviewThreads |= (.totalCount = 0 | .nodes = [])' \
+  "$only_original/threads" > "$final_only/threads"
+cp "$only_original/threads" "$final_only/threads-after-first-read"
+finding_worker f-historical-thread-at-final-read --resolve
+[[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: resolved thread thread_A '* &&
+   -e "$final_only/initial-threads-read" && ! -e "$final_only/review-events" ]] \
+  || got="${got:+$got; }historical thread in final inventory: rc $W_RC or missing refusal"
+finding_worker f-followups
+record_finding thread_A thread "$Z1"
+land f-followup-in-reply-position
+shifted="$BOX/ghfx/f-followup-in-reply-position"
+jq --arg reply "$reply" '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[1].body = $reply' \
+  "$removed_reply/threads" > "$shifted/threads"
+ready_is 'a known follow-up cannot supply worker reply evidence' \
+  1 'not-ready threads: recorded follow-up followup_A occupies an earlier comment position' f-followup-in-reply-position
+finding_worker f-followup-in-reply-position --resolve
+[[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: recorded follow-up followup_A occupies an earlier comment position' && ! -e "$shifted/review-events" ]] \
+  || got="${got:+$got; }displaced follow-up: review resolution rc $W_RC or write"
+serve f-reopened-with-followup
+reopened="$BOX/ghfx/f-reopened-with-followup"
+jq --slurpfile page "$historical/thread-comments" '
+  .data.repository.pullRequest.reviewThreads.nodes[0] |=
+    (.isResolved = false | .comments.totalCount = 1 | .comments.nodes = [$page[0].data.node.comments.nodes[2]])
+' "$historical/threads" > "$reopened/threads"
+finding_worker f-reopened-with-followup
+record_finding thread_A thread "$Z1"
+land f-reopened-with-disposition
+cp "$reopened/threads" "$BOX/ghfx/f-reopened-with-disposition/threads"
+finding_worker f-reopened-with-disposition --resolve
+[[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: recorded follow-up followup_A occupies an earlier comment position' &&
+   ! -e "$BOX/ghfx/f-reopened-with-disposition/review-events" ]] \
+  || got="${got:+$got; }reopened follow-up: position must be refused before any GitHub write"
+ready_reset
+serve f-edited-original-unclaimed
+cp "$only_original/threads" "$BOX/ghfx/f-edited-original-unclaimed/threads"
+ready_is 'an unrelated bot finding closed without a worker reply stays outside reconciliation' \
+  0 "ready $B" f-edited-original-unclaimed
+serve f-followups-unclaimed
+unclaimed="$BOX/ghfx/f-followups-unclaimed"
+cp "$historical"/{threads,thread-comments,thread-comments.next} "$unclaimed/"
+ready_is 'an unrelated resolved thread remains outside worker reconciliation' 0 "ready $B" f-followups-unclaimed
+serve f-removed-reply-unclaimed
+cp "$removed_reply/threads" "$BOX/ghfx/f-removed-reply-unclaimed/threads"
+ready_is 'a surviving bot comment alone does not make a thread worker-handled' 0 "ready $B" f-removed-reply-unclaimed
+finding_worker f-followups-unclaimed
+record_finding followup_A comment "$Z1"
+land f-followups-comment-only
+cp "$unclaimed"/{threads,thread-comments,thread-comments.next} "$BOX/ghfx/f-followups-comment-only/"
+ready_is 'a comment disposition alone claims its thread' \
+  1 'not-ready threads: resolved thread thread_A ' f-followups-comment-only
+ready_reset
+if [ -z "$got" ]; then
+  pass 'later bot comments require complete pages and individual evidence'
+else
+  fail 'later bot comments require complete pages and individual evidence' 'matching evidence passes; changed, human and unreadable comments stop' "$got"
 fi
 
 
