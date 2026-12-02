@@ -1881,6 +1881,10 @@ case "$*" in
       give threads.fail-next-page "$fx/threads.next"
     else
       if [ -f "$fx/view-armed" ]; then mv "$fx/view-armed" "$fx/view"; fi
+      if [ -f "$fx/threads-after-first-read" ]; then
+        if [ -f "$fx/initial-threads-read" ]; then give threads "$fx/threads-after-first-read"; fi
+        : > "$fx/initial-threads-read"
+      fi
       give threads "$fx/threads"
     fi
     ;;
@@ -2758,6 +2762,15 @@ ready_is 'a historical thread with only its edited finding still needs evidence'
 finding_worker f-followups-only-edited-original --resolve
 [[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: resolved thread thread_A '* && ! -e "$only_original/review-events" ]] \
   || got="${got:+$got; }historical single comment: review resolution rc $W_RC or write"
+land f-historical-thread-at-final-read
+final_only="$BOX/ghfx/f-historical-thread-at-final-read"
+jq '.data.repository.pullRequest.reviewThreads |= (.totalCount = 0 | .nodes = [])' \
+  "$only_original/threads" > "$final_only/threads"
+cp "$only_original/threads" "$final_only/threads-after-first-read"
+finding_worker f-historical-thread-at-final-read --resolve
+[[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: resolved thread thread_A '* &&
+   -e "$final_only/initial-threads-read" && ! -e "$final_only/review-events" ]] \
+  || got="${got:+$got; }historical thread in final inventory: rc $W_RC or missing refusal"
 finding_worker f-followups
 record_finding thread_A thread "$Z1"
 land f-followup-in-reply-position

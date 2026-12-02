@@ -2453,8 +2453,9 @@ replies with the commit. Before resolving the thread, it fetches the thread agai
 unchanged finding and the exact reply from the authenticated worker, and rechecks the open PR head.
 The same checks apply when reusing a reply left by an interrupted attempt. It then reads the
 resolution back. Before returning success, it checks the open PR head and fetches all review and
-thread pages again, including when there were no threads to resolve. Human or ambiguous findings
-stay pending. The worker reads every comment page for longer threads and refuses incomplete or
+thread pages again, including when there were no threads to resolve. If the first inventory was
+empty, the final check consults the committed history for any threads it now sees. Human or
+ambiguous findings stay pending. The worker reads every comment page for longer threads and refuses incomplete or
 inconsistent snapshots. A resolved thread with a worker reply keeps its original disposition and
 reply checks. Each additional bot comment needs a disposition bound to its thread, exact comment
 and evidence commit in the PR history. A historical thread or follow-up disposition identifies the

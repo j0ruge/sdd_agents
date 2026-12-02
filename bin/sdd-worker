@@ -2078,6 +2078,8 @@ cmd_review_findings() {
     dispositions="$(review_dispositions "$round_text")" || return 1
     history="$(review_historical_claims "$dir" "$head" "$GH_THREADS")" || return $?
     review_followup_positions "$history" "$GH_THREADS" || return $?
+    # The final inventory may contain historical threads absent from the first read.
+    if [ "$GH_THREADS" = "[]" ]; then history=""; fi
   fi
   items="$(jq -c '.[]' <<< "$GH_THREADS")"
   while IFS= read -r item && [ -n "$item" ]; do
