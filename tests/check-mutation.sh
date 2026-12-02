@@ -7746,6 +7746,30 @@ mut_WORKER_reuse_limit_dropped() {
 mut_WORKER_body_disposition_unchecked() {
   sed -i '/^review_findings_ready() {/,/^}/ s@^    if ! jq -e .*review_disposition_commit .*; then$@    if false; then@' "${1%/*}/sdd-worker"
 }
+# An edited worker reply can hide a recorded follow-up if its ID does not select the thread.
+mut_WORKER_comment_claim_ignored() {
+  sed -i '/^review_findings_ready() {/,/^}/ s@^      any(.*\$claims\.comment.*) or$@      false or@' "${1%/*}/sdd-worker"
+}
+# A published claim keeps a resolved thread's follow-ups under verification.
+mut_WORKER_historical_claims_ignored() {
+  sed -i '/^review_historical_claims() {/,/^}/ s@^  if \[ "\$3" = "\[\]" \]; then$@  if true; then@' "${1%/*}/sdd-worker"
+}
+# A known follow-up cannot stand in for the original finding or the worker reply.
+mut_WORKER_displaced_followup_ignored() {
+  sed -i '/^review_followup_positions() {/,/^}/ s@^  if \[ -n "\$displaced_comment" \]; then$@  if false; then@' "${1%/*}/sdd-worker"
+}
+# The worker must check a known follow-up's position before any remote write.
+mut_WORKER_prewrite_followup_position_ignored() {
+  sed -i '/^cmd_review_findings() {/,/^}/ s@^    review_followup_positions .* || return .*@    :@' "${1%/*}/sdd-worker"
+}
+# An initial empty inventory cannot stand in for verified historical claims.
+mut_WORKER_empty_history_reused() {
+  sed -i '/^cmd_review_findings() {/,/^}/ s@^    if \[ "\$GH_THREADS" = "\[\]" \]; then history=""; fi$@    :@' "${1%/*}/sdd-worker"
+}
+# A follow-up recorded in the current round needs a matching comment in the inventory.
+mut_WORKER_missing_comment_ignored() {
+  sed -i '/^review_findings_ready() {/,/^}/ s@^  if \[ -n "\$missing_comment" \]; then$@  if false; then@' "${1%/*}/sdd-worker"
+}
 # Without the status verdict, an untested head can merge.
 # Caught by "merge requires local ci on the tested head" (check-worker.sh).
 mut_WORKER_local_ci_ignored() {
@@ -8949,6 +8973,12 @@ CATALOG=(
   WORKER_gone_copy_shown
   WORKER_reuse_limit_dropped
   WORKER_body_disposition_unchecked
+  WORKER_comment_claim_ignored
+  WORKER_historical_claims_ignored
+  WORKER_displaced_followup_ignored
+  WORKER_prewrite_followup_position_ignored
+  WORKER_empty_history_reused
+  WORKER_missing_comment_ignored
   WORKER_local_ci_ignored
   WORKER_grill_body_unchecked
   WORKER_ceiling_room_unchecked
