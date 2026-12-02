@@ -1673,7 +1673,7 @@ red_cell() {
 
 # Validate links without running the Check cells. REVIEW decides whether they prove the mitigation.
 risk_links() {
-  local dir="$1" marker links rows line link nf id chk matches cell
+  local dir="$1" marker links rows line link nf id chk matches cell linked_fields
   marker="$(awk '
     { sub(/\r$/, "") }
     NR == 1 && $0 == "---" { inside=1; next }
@@ -1742,13 +1742,18 @@ risk_links() {
   local deferred='^adiado → [0123456789]{8}-[abcdefghijklmnopqrstuvwxyz0123456789-]+$'
   while IFS=$'\t' read -r line link; do
     [[ $link =~ $deferred ]] && continue
-    matches=0; cell=''
+    matches=0; cell=''; linked_fields=0
     while IFS=$'\t' read -r nf id _ chk; do
       if [ "$id" = "$link" ]; then
         matches=$((matches + 1))
+        linked_fields="$nf"
         [ "$nf" != 7 ] || cell="$chk"
       fi
     done <<< "$rows"
+    if [ "$matches" -eq 1 ] && [ "$linked_fields" -gt 7 ]; then
+      fail "01-plano.md:$line: checkpoint.md row $link has extra columns; remove pipes from its Check cell, including escaped pipes"
+      return 1
+    fi
     if [ -z "$link" ] || [ "$matches" -ne 1 ] || ! red_cell "$cell" ||
        [ -z "$(red_norm "$RED_CMD")" ] || [ -z "$(red_norm "$RED_EXP")" ] ||
        ! bash -n -c "$RED_CMD" 2>/dev/null; then

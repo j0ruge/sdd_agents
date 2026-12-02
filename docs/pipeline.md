@@ -195,8 +195,9 @@ mission. A plan without risks uses the explicit declaration from the template. T
 `tests/check-checkpoint.sh --risks <mission-directory>` checks structure without running Checks.
 PLAN-AUTO and Codex draft materialization use the current template. For a new approval,
 `sdd approve` uses the validator's `--risks-required` mode before confirmation and after changing
-branches. That mode checks the marker and links together. Plans already approved without the
-marker retain their legacy format.
+branches. That mode checks the marker and links together. If a linked checkpoint row has extra
+columns, the diagnostic identifies the row and calls out the ban on pipes in Check cells, including
+escaped pipes. Plans already approved without the marker retain their legacy format.
 
 **And that explicit approval is a command, not a hand edit.** `sdd approve <mission>` prints what is
 being approved — the title, the PLAN-AUTO evidence, the increments, the open questions — asks

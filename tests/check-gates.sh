@@ -5242,6 +5242,14 @@ plan_risk_probe() (
   [[ $out == *'01-plano.md:5:'* && $out == *'I1'* && $out == *'executable Check'* ]] \
     || { printf 'malformed Check: %s\n' "$out"; exit 1; }
 
+  printf '| ID | Increment | Check | Status | Commit |\n|---|---|---|---|---|\n' > "$dir/checkpoint.md"
+  printf '%s\n' '| I1 | fixture | `echo ok\|again` → `ok` | pending | — |' >> "$dir/checkpoint.md"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  [[ $rc -eq 1 && $out == *'01-plano.md:5:'* && $out == *'checkpoint.md row I1'* &&
+     $out == *'including escaped pipes'* && $out != *'must name exactly one increment'* ]] \
+    || { printf 'escaped pipe in linked Check, rc %s: %s\n' "$rc" "$out"; exit 1; }
+
   printf '%s\n\n%s\n' "${format[0]}" "${format[2]}" > "$plan"
   out="$("$SDD" why "$mission" PLAN 2>&1)"
   [[ $out == *'plan approved (auto)'* ]] || { printf 'no risks: %s\n' "$out"; exit 1; }
