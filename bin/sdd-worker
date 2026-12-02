@@ -1873,7 +1873,8 @@ review_disposition_commit() {
 }
 
 review_findings_ready() {
-  local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" request items item record id open total ids sha body
+  local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" request items item record id open total sha body
+  local claims missing_comment
   local followups followup login=""
   request="$(jq -r '[.[] | select(.activeRequest)][0] | if . == null then "" else "\(.author) (review \(.id))" end' <<< "$GH_REVIEWS")"
   if [ -n "$request" ]; then printf 'not-ready findings: changes requested by %s\n' "$request"; return 1; fi
@@ -1890,12 +1891,23 @@ review_findings_ready() {
     printf 'not-ready threads: %s of %s review thread(s) not resolved\n' "$open" "$total"; return 1
   fi
 
-  # A manually resolved thread is left alone. A worker reply still claims a long thread
-  # when its local disposition is missing.
-  ids="$(awk '$2 == "thread" { print $3 }' <<< "$dispositions" | jq -Rsc 'split("\n")')" || return 3
-  items="$(jq -c --argjson ids "$ids" '.[] | select(.isResolved and
-    ((.id as $id | $ids | index($id) != null) or (.comments.totalCount > 2 and
-      (.comments.nodes[1].body | test("^Fixed in [a-f0-9]{40} \\(finding [a-f0-9]{40}\\)\\.\\s*$")))))' <<< "$GH_THREADS")" || return 3
+  claims="$(awk 'NF >= 3 && ($2 == "thread" || $2 == "comment") { print $2, $3 }' <<< "$dispositions" |
+    jq -Rn 'reduce inputs as $line ({thread:{},comment:{}}; ($line | split(" ")) as [$kind,$id] | .[$kind][$id] = true)'
+  )" || return 3
+  missing_comment="$(printf '%s\n' "$claims" "$GH_THREADS" | jq -rs '
+    ((.[0].comment | keys) - [.[1][] | .comments.nodes[2:][]?.id])[0] // empty
+  ')" || return 3
+  if [ -n "$missing_comment" ]; then
+    printf 'not-ready threads: comment %s is missing from the current follow-ups\n' "$missing_comment"; return 1
+  fi
+  # A recorded ID still claims the thread after the worker reply changes.
+  items="$(printf '%s\n' "$claims" "$GH_THREADS" | jq -cs '
+    .[0] as $claims | .[1][] | select(.isResolved and (
+      $claims.thread[.id] or
+      any(.comments.nodes[2:][]?; $claims.comment[.id]) or
+      (.comments.totalCount > 2 and
+        (.comments.nodes[1].body | test("^Fixed in [a-f0-9]{40} \\(finding [a-f0-9]{40}\\)\\.\\s*$")))
+    ))')" || return 3
   while IFS= read -r item && [ -n "$item" ]; do
     record="$(review_finding_record "$root" "$repo" "$pr" thread "$item")" || return 3
     id="$(jq -r .id <<< "$record")"

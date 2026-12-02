@@ -2712,8 +2712,18 @@ cp "$no_record"/{threads,thread-comments,thread-comments.next} "$BOX/ghfx/f-foll
 ready_is 'a later human comment cannot be disposed by the worker' 1 'not-ready threads: comment followup_B ' f-followups-human
 sed -i '/^review-disposition thread thread_A /d' "$MD/40-review-r2.md"
 land f-followups-without-thread
-cp "$fx"/{threads,thread-comments,thread-comments.next} "$BOX/ghfx/f-followups-without-thread/"
+no_thread="$BOX/ghfx/f-followups-without-thread"
+cp "$fx"/{threads,thread-comments,thread-comments.next} "$no_thread/"
 ready_is 'dropping a worker thread disposition does not hide it' 1 'not-ready threads: resolved thread thread_A ' f-followups-without-thread
+jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[1].body += " Edited."' \
+  "$fx/threads" > "$no_thread/threads"
+jq '.data.node.comments.nodes[1].body += " Edited."' "$fx/thread-comments" > "$no_thread/thread-comments"
+ready_is 'a comment disposition still claims its thread after the worker reply is edited' \
+  1 'not-ready threads: resolved thread thread_A ' f-followups-without-thread
+jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.totalCount = 2' \
+  "$fx/threads" > "$no_thread/threads"
+ready_is 'a recorded follow-up missing from GitHub stops readiness' \
+  1 'not-ready threads: comment followup_A is missing' f-followups-without-thread
 ready_reset
 if [ -z "$got" ]; then
   pass 'later bot comments require complete pages and individual evidence'
