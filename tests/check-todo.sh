@@ -2952,7 +2952,7 @@ EOF
     FAILS=$((FAILS + 1)); fail_rc 92
   fi
   cd -- "$projected_cwd" || return 92
-  rule_end 12 'projected merge checks anchors and item numbers'
+  rule_end 14 'projected merge checks anchors and item numbers'
   if [ "$FAILS" -eq "$RULE_MARK_FAILS" ]; then
     printf '  ok    projected merge checks anchors and item numbers\n'
   fi

@@ -1253,13 +1253,12 @@ surface() {
   ( cd "$1" && ls -1 docs/handoffs/*/checkpoint.md templates/checkpoint.md 2>/dev/null )
 }
 
-# Ignore top-level fenced examples and HTML comments in both evidence readers.
+# Ignore fenced examples and HTML comments in both evidence readers.
 MARKDOWN_EXAMPLES_AWK='
   function markdown_example(line,   text, run, rest, mark, n) {
     text = line
     sub(/\r$/, "", text)
-    match(text, /^ */)
-    if (RLENGTH <= 3) text = substr(text, RLENGTH + 1)
+    sub(/^[ \t]+/, "", text)
     if (example_comment) {
       if (index(text, "-->")) example_comment = 0
       return 1
@@ -1980,7 +1979,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=474
+PROBE_FLOOR=476
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -3771,6 +3770,13 @@ ARGV
   cp_row "$rf" R8 '`echo 1` → `1`'
   printf '%s\n' '-->' >> "$rf"
   probe 'review ignores example rows in fences and comments' \
+    0 '1 done Check(s), every one green' "$rf" --green
+  printf '%s\n' '1. Example list' '' '    ~~~markdown' \
+    '    | I9 | example | `echo one` → `one` | done | abc1234 |' '    ~~~' \
+    '    <!--' '    | R9 | example | `echo two` → `two` | done | abc1234 |' '    -->' '' \
+    '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' > "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'review ignores fenced and commented examples nested in a list' \
     0 '1 done Check(s), every one green' "$rf" --green
   cp_head "$rf"; cp_row "$rf" I1 '`false` → `before`'
   probe 'review refuses empty stdout and reports expected, actual and rc' 1 \
