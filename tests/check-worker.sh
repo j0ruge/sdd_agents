@@ -101,6 +101,9 @@
 #       other than the bot — anybody can comment on a public repo; the receipt is the real one of PR
 #       409
 #   R26 the threads item fails for one unresolved thread; I9 also exercises later and missing pages
+#       A reply arriving after inventory stops resolution with rc 1. The race fixture must serve
+#       the complete comment page with the new reply. Raising totalCount without serving the nested
+#       page exercises the separate unreadable-evidence case, which returns rc 3.
 #   R27 the mergeable item fails for a conflicting pull request, a closed one GitHub calls
 #       mergeable, and a merged one (the answer of PR 409, copied)
 #   R28 the head item fails for a local HEAD ahead of the pull request head, and for one behind it
