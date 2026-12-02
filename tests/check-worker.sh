@@ -2743,11 +2743,37 @@ jq --slurpfile page "$historical/thread-comments" '
     (.totalCount = 2 | .nodes = [.nodes[0], $page[0].data.node.comments.nodes[2]])
 ' "$historical/threads" > "$removed_reply/threads"
 ready_is 'a surviving follow-up retains its scope after the worker reply is removed' \
-  1 'not-ready threads: resolved thread thread_A ' f-followups-worker-reply-removed
+  1 'not-ready threads: recorded follow-up followup_A occupies an earlier comment position' f-followups-worker-reply-removed
 finding_worker f-followups-worker-reply-removed --resolve
-[[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: resolved thread thread_A '* && ! -e "$removed_reply/review-events" ]] \
+[[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: recorded follow-up followup_A occupies an earlier comment position' && ! -e "$removed_reply/review-events" ]] \
   || got="${got:+$got; }removed worker reply: review resolution rc $W_RC or write"
+land f-followups-only-edited-original
+only_original="$BOX/ghfx/f-followups-only-edited-original"
+jq '
+  .data.repository.pullRequest.reviewThreads.nodes[0].comments |=
+    (.totalCount = 1 | .nodes = [.nodes[0] | .body += " Edited finding."])
+' "$removed_reply/threads" > "$only_original/threads"
+ready_is 'a historical thread with only its edited finding still needs evidence' \
+  1 'not-ready threads: resolved thread thread_A ' f-followups-only-edited-original
+finding_worker f-followups-only-edited-original --resolve
+[[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: resolved thread thread_A '* && ! -e "$only_original/review-events" ]] \
+  || got="${got:+$got; }historical single comment: review resolution rc $W_RC or write"
+finding_worker f-followups
+record_finding thread_A thread "$Z1"
+land f-followup-in-reply-position
+shifted="$BOX/ghfx/f-followup-in-reply-position"
+jq --arg reply "$reply" '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[1].body = $reply' \
+  "$removed_reply/threads" > "$shifted/threads"
+ready_is 'a known follow-up cannot supply worker reply evidence' \
+  1 'not-ready threads: recorded follow-up followup_A occupies an earlier comment position' f-followup-in-reply-position
+finding_worker f-followup-in-reply-position --resolve
+[[ "$W_RC" == 1 && "$W_OUT" == 'not-ready threads: recorded follow-up followup_A occupies an earlier comment position' && ! -e "$shifted/review-events" ]] \
+  || got="${got:+$got; }displaced follow-up: review resolution rc $W_RC or write"
 ready_reset
+serve f-edited-original-unclaimed
+cp "$only_original/threads" "$BOX/ghfx/f-edited-original-unclaimed/threads"
+ready_is 'an unrelated bot finding closed without a worker reply stays outside reconciliation' \
+  0 "ready $B" f-edited-original-unclaimed
 serve f-followups-unclaimed
 unclaimed="$BOX/ghfx/f-followups-unclaimed"
 cp "$historical"/{threads,thread-comments,thread-comments.next} "$unclaimed/"

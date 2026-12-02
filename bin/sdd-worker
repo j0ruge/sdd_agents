@@ -1895,7 +1895,7 @@ review_disposition_commit() {
 
 review_findings_ready() {
   local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" dir="$6" request items item record id open total sha body
-  local claims history='{"thread":{},"comment":{}}' missing_comment
+  local claims history='{"thread":{},"comment":{}}' missing_comment displaced_comment
   local followups followup login=""
   request="$(jq -r '[.[] | select(.activeRequest)][0] | if . == null then "" else "\(.author) (review \(.id))" end' <<< "$GH_REVIEWS")"
   if [ -n "$request" ]; then printf 'not-ready findings: changes requested by %s\n' "$request"; return 1; fi
@@ -1919,20 +1919,27 @@ review_findings_ready() {
   if [ -n "$missing_comment" ]; then
     printf 'not-ready threads: comment %s is missing from the current follow-ups\n' "$missing_comment"; return 1
   fi
-  if jq -e 'any(.[]; .comments.totalCount > 1)' >/dev/null <<< "$GH_THREADS"; then
+  if [ "$total" -gt 0 ]; then
     history="$(review_historical_dispositions "$dir" "$head" | review_claim_ids)" || {
       printf 'not-ready threads: could not read complete committed review history\n' >&2; return 3
     }
   fi
 
+  displaced_comment="$(printf '%s\n' "$history" "$GH_THREADS" | jq -rs '
+    .[0].comment as $known
+    | first(.[1][] | .comments.nodes[:2][]? | .id | select($known[.])) // empty
+  ')" || return 3
+  if [ -n "$displaced_comment" ]; then
+    printf 'not-ready threads: recorded follow-up %s occupies an earlier comment position\n' "$displaced_comment"; return 1
+  fi
+
   # Historical claims select the thread. The current round supplies its proof.
   items="$(printf '%s\n' "$claims" "$history" "$GH_THREADS" | jq -cs '
     .[0] as $claims | .[1] as $history | .[2][] | select(.isResolved and (
-      $claims.thread[.id] or
-      (.comments.totalCount > 1 and (
-        $history.thread[.id] or
-        any(.comments.nodes[1:][]?; $claims.comment[.id] or $history.comment[.id]) or
-        (.comments.totalCount > 2 and (.comments.nodes[1].body | test("^Fixed in [a-f0-9]{40} \\(finding [a-f0-9]{40}\\)\\.\\s*$")))))
+      $claims.thread[.id] or $history.thread[.id] or
+      any(.comments.nodes[]?; $claims.comment[.id] or $history.comment[.id]) or
+      (.comments.totalCount > 2 and
+        (.comments.nodes[1].body | test("^Fixed in [a-f0-9]{40} \\(finding [a-f0-9]{40}\\)\\.\\s*$")))
     ))')" || return 3
   while IFS= read -r item && [ -n "$item" ]; do
     record="$(review_finding_record "$root" "$repo" "$pr" thread "$item")" || return 3

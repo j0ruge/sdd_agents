@@ -2458,8 +2458,9 @@ stay pending. The worker reads every comment page for longer threads and refuses
 inconsistent snapshots. A resolved thread with a worker reply keeps its original disposition and
 reply checks. Each additional bot comment needs a disposition bound to its thread, exact comment
 and evidence commit in the PR history. A historical thread or follow-up disposition identifies the
-handled thread after a reply edit or removal and an omission from the newest round. Readiness requires
-current evidence. A follow-up recorded in the newest round but absent from GitHub stops readiness.
+handled thread regardless of its comment count. Readiness requires current evidence and refuses a
+known follow-up in the finding or reply position. A follow-up recorded in the newest round but absent
+from GitHub stops readiness.
 A later human comment in that thread still needs a reviewer.
 An unreadable page or failed verification stops the act.
 GitHub does not make the read and write atomic, so the merge act still reads the
