@@ -1253,35 +1253,75 @@ surface() {
   ( cd "$1" && ls -1 docs/handoffs/*/checkpoint.md templates/checkpoint.md 2>/dev/null )
 }
 
-# Ignore fenced examples and HTML comments in both evidence readers.
+# Fence markers are interpreted relative to the active list, never after trimming away its indent.
 MARKDOWN_EXAMPLES_AWK='
-  function markdown_example(line,   text, run, rest, mark, n) {
-    text = line
-    sub(/\r$/, "", text)
-    sub(/^[ \t]+/, "", text)
+  function markdown_column(prefix, column,   i) {
+    for (i = 1; i <= length(prefix); i++) {
+      if (substr(prefix, i, 1) == "\t") column += 4 - column % 4
+      else column++
+    }
+    return column
+  }
+  function markdown_break(text,   compact) {
+    compact = text
+    gsub(/[ \t]/, "", compact)
+    return compact ~ /^(---+|[*][*][*]+|___+)$/
+  }
+  function markdown_example(line,   text, indent, margin, prefix, item, width, n, run, mark, rest) {
+    sub(/\r$/, "", line)
+    match(line, /^[ \t]*/)
+    indent = markdown_column(substr(line, 1, RLENGTH), 0)
+    text = substr(line, RLENGTH + 1)
+    if ((example_length || example_comment) && example_margin && text != "" && indent < example_margin) {
+      example_length = 0; example_comment = 0
+    }
+    if (example_length) {
+      if (indent >= example_margin && indent <= example_margin + 3 &&
+          match(text, /^(```+|~~~+)/) && substr(text, 1, 1) == example_mark &&
+          RLENGTH >= example_length && substr(text, RLENGTH + 1) ~ /^[ \t]*$/) example_length = 0
+      return 1
+    }
     if (example_comment) {
       if (index(text, "-->")) example_comment = 0
       return 1
+    }
+    if (text == "") { example_paragraph = 0; return 0 }
+    while (example_depth && indent < example_list[example_depth]) {
+      example_depth--; example_paragraph = 0
+    }
+    margin = example_depth ? example_list[example_depth] : 0
+    if (indent > margin + 3) return 1
+    while (!markdown_break(text) && match(text, /^([-+*]|[0-9]+[.)])[ \t]+/)) {
+      n = RLENGTH
+      prefix = substr(text, 1, n)
+      item = prefix; sub(/[ \t]+$/, "", item)
+      width = markdown_column(prefix, indent)
+      if (length(item) > 10 || width - indent - length(item) > 4 || n == length(text) ||
+          (example_paragraph && item ~ /^[0-9]/ && item !~ /^0*1[.)]$/)) break
+      margin = width; indent = width
+      example_list[++example_depth] = margin
+      example_paragraph = 0
+      text = substr(text, n + 1)
     }
     if (match(text, /^(```+|~~~+)/)) {
       n = RLENGTH
       run = substr(text, 1, n)
       rest = substr(text, n + 1)
       mark = substr(run, 1, 1)
-      if (example_length) {
-        if (mark == example_mark && n >= example_length && rest ~ /^[ \t]*$/) example_length = 0
-        return 1
-      }
       if (mark != "`" || rest !~ /`/) {
-        example_mark = mark; example_length = n
+        example_mark = mark; example_length = n; example_margin = margin
+        example_paragraph = 0
         return 1
       }
     }
-    if (example_length) return 1
     if (text ~ /^<!--/) {
-      if (!index(substr(text, 5), "-->")) example_comment = 1
+      if (!index(substr(text, 5), "-->")) {
+        example_comment = 1; example_margin = margin
+      }
+      example_paragraph = 0
       return 1
     }
+    example_paragraph = text !~ /^#+[ \t]/ && text !~ /^[|]/ && !markdown_break(text)
     return 0
   }
 '
@@ -1979,7 +2019,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=476
+PROBE_FLOOR=479
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -3777,6 +3817,19 @@ ARGV
     '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' > "$rf"
   cp_row "$rf" I1 '`echo actual` → `actual`'
   probe 'review ignores fenced and commented examples nested in a list' \
+    0 '1 done Check(s), every one green' "$rf" --green
+  printf '%s\n' '~~~markdown' '    ~~~' \
+    '| I9 | example | `echo one` → `one` | done | abc1234 |' '~~~' '' \
+    '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' > "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'an indented literal cannot close a root fence during replay' \
+    0 'I1 is green' "$rf" --green
+  probe_on 'a literal inside a root fence never selects the example row' \
+    0 absent 'I9 is green' "$rf" --green
+  printf '%s\n' '    ~~~literal' '' \
+    '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' > "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'an indented literal cannot open a fence over actual Check rows' \
     0 '1 done Check(s), every one green' "$rf" --green
   cp_head "$rf"; cp_row "$rf" I1 '`false` → `before`'
   probe 'review refuses empty stdout and reports expected, actual and rc' 1 \

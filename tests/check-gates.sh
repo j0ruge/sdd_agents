@@ -5274,6 +5274,13 @@ plan_risk_probe() (
   out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
   [[ "$rc" == 1 && $out == *"link 'I1' must name exactly one increment"* ]] \
     || { printf 'fenced Check accepted, rc %s: %s\n' "$rc" "$out"; exit 1; }
+  printf '%s\n' '~~~markdown' '    ~~~' "${format[0]}" "${format[2]}" '~~~' > "$plan"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  [[ "$rc" == 1 && $out == *'missing risk rows or explicit no-risks declaration'* ]] \
+    || { printf 'literal fence accepted a risk example, rc %s: %s\n' "$rc" "$out"; exit 1; }
+  printf '%s\n' '    ~~~literal' '' "${format[0]}" "${format[2]}" > "$plan"
+  bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" || exit 1
   printf '%s\n\n%s\n' "${format[0]}" "${format[2]}" > "$plan"
 
   crlf="$dir/crlf"
