@@ -39,11 +39,15 @@ cada fatia — o detalhe que não cabe numa célula.
 de por que só cabe checagem manual efêmera aqui>
 **Reversível por:** <como desfazer, se for a única fatia revertida>
 
+<!-- Preencha a tabela com um ID exato do checkpoint, como I1, ou com um destino concreto, como
+`adiado → 20270101-proxima-missao`. O comando e o esperado ficam no Check do incremento.
+Não use pipes dentro das células. Se não houver riscos, substitua a tabela por `Sem riscos.`. -->
+
 ## Riscos e não-feitos
 
-| Risco | Probabilidade | Mitigação |
-|---|---|---|
-| <o quê> | <alta/média/baixa> | <o que fazemos se acontecer; mitigação que cita um sensor traz o comando rodado contra o alvo e a saída> |
+| Risco | Probabilidade | Mitigação | Vínculo |
+|---|---|---|---|
+| <o quê> | <alta/média/baixa> | <o que fazemos se acontecer> | <ID exato ou destino do adiamento> |
 
 ## Verificação end-to-end
 

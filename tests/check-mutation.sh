@@ -1465,7 +1465,12 @@ mut_QA_e2e_current_log_by_spelling() {
 }
 
 mut_REVIEW_stops_at_h3() {
-  sed -i 's|.*inside && /\^#{1,6}\[\[:space:\]\]/ { exit }.*|      inside \&\& /^###[[:space:]]/ { exit }|' "$1"
+  sed -i '/^gate_REVIEW() {/,/^}/ s@if (table) exit; next@if ($0 ~ /^###[[:space:]]/) exit; next@' "$1"
+}
+
+# The complete template must still reach the grade verdict when every required name is present.
+mut_REVIEW_required_names_unseen() {
+  sed -i '/^gate_REVIEW() {/,/^}/ s@if (!(want\[k\] in seen))@if (1)@' "$1"
 }
 
 mut_REVIEW_accepts_B() {      # any grade passes — the gate stops requiring Grade A
@@ -1970,6 +1975,9 @@ mut_PRE_path_format_warn_silent() {
 }
 mut_PRE_path_format_probe_inverted() {
   sed -i '/^cmd_preflight()/,/^}/ s@grep -c [.] )" = 1 \]; then@grep -c . )" = 99 ]; then@' "$1"
+}
+mut_PRE_merge_tree_unchecked() {
+  sed -i '/^  if .*git merge-tree --write-tree -h/c\  if true; then' "$1"
 }
 # The same warning's sentence about the KIT's stamps and killer map, unscoped again: the shape the
 # fix wave 291d9af shipped, where a target repo on a git older than 2.31 was told about a
@@ -4432,7 +4440,7 @@ mut_APPROVE_commits_only_missao() {
 # on the branch the plan now lives on. Only visible because the approve fixture leaves its ADR
 # UNTRACKED — committed and intact, leaving it out would change nothing in the diff.
 mut_APPROVE_adr_file_left_out() {
-  sed -i '/^cmd_approve() {/,/^}/ s@^         paths+=( "\$adr_value" )$@         :@' "$1"
+  sed -i '/^cmd_approve() {/,/^}/ s@^    paths+=( "\$adr_value" )$@    :@' "$1"
 }
 
 # The ORDER of the two guards in cmd_run, not their presence. Both calls stay — the warning simply
@@ -7124,15 +7132,34 @@ mut_RUN_install_guess_unsaid() {
 # ADR sdd adr new wrote `proposed` reaches the approval commit `proposed`. Caught by "sdd approve
 # turns the proposed ADR that adr: names into accepted, in the approval commit" (check-gates.sh).
 mut_RUN_approve_adr_left_proposed() {
-  sed -i '/^cmd_approve() {/,/^}/ s@^         adr_accept "\$REPO_ROOT/\$adr_value"$@         : "$REPO_ROOT/$adr_value"@' "$1"
+  sed -i '/^cmd_approve() {/,/^}/ s@^    adr_accept "\$REPO_ROOT/\$adr_value"$@    : "$REPO_ROOT/$adr_value"@' "$1"
 }
 # The adr: containment dropped (CodeRabbit on PR #391): `../x.md` and a path through a directory
 # symlinked out of the tree reach adr_accept again, which rewrites the Status line of a file outside
 # the checkout. Caught by "sdd approve leaves an ADR that resolves outside the checkout as it is, says
 # so, and commits the mission without it" (check-gates.sh).
 mut_RUN_approve_adr_outside_rewritten() {
-  sed -i '/^cmd_approve() {/,/^}/ s@ \&\& ! adr_dir_contained "\$REPO_ROOT" "\$adr_value"; then$@ \&\& false; then@' "$1"
+  sed -i '/^approval_adr_path() {/,/^}/ s@ \&\& ! adr_dir_contained "\$REPO_ROOT" "\$adr_value"; then$@ \&\& false; then@' "$1"
 }
+
+# Without the refusal, approval proceeds even when the inventory has external paths.
+mut_RUN_approve_external_ignored() {
+  sed -i '/^approval_check_changes() {/,/^}/ s@^  if \[ -n "\${external\[0\]+x}" \]; then$@  if false; then@' "$1"
+}
+# The PLAN gate accepts an unbound mitigation when it skips the structural validator.
+mut_RUN_plan_risk_links_ignored() {
+  sed -i '/^gate_PLAN() {/,/^}/ s@^  plan_risk_links || return 1$@  :@' "$1"
+}
+# Approval must validate the destination checkpoint before writing consent.
+mut_RUN_approve_post_switch_risks_ignored() {
+  sed -i '/^cmd_approve() {/,/^}/ {
+    /^  ensure_mission_branch$/ {
+      n
+      s@^  plan_risk_links required || die "\$GATE_WHY"$@  :@
+    }
+  }' "$1"
+}
+
 # Item I of TODO.md, one mutant per half of "sdd status names the TEST_CMD before the gate that
 # runs it, and a missing mission is told about --no-gates" (check-gates.sh): the announcement in
 # run_check_cmd turned into a no-op, and the --no-gates taken out of the not-found message.
@@ -7692,7 +7719,7 @@ mut_WORKER_criteria_counted() {
 # Caught by "criteria: a round that leaves out the row of a criterion fails review and names it, an A
 # in every row present is not an A in every criterion" (check-worker.sh).
 mut_WORKER_criteria_past_heading() {
-  sed -i '/^round_missing() {/,/^}/ s@^\(    /^#+\[ \\t]/ \){ exit }$@\1{ next }@' "${1%/*}/sdd-worker"
+  sed -i "/^GRADE_TABLE_AWK='\$/,/^'\$/ s/if (table) exit; next/next/" "${1%/*}/sdd-worker"
 }
 # The base is no longer read: a mission merged into it whose worktree was removed, with the
 # campaign's checkout behind, is found nowhere, next plans its lot again and budget forgets its
@@ -8207,6 +8234,7 @@ CATALOG=(
   QA_e2e_unnamed_project_dropped
   QA_e2e_current_log_by_spelling
   REVIEW_stops_at_h3
+  REVIEW_required_names_unseen
   REVIEW_accepts_B
   REVIEW_every_row_as_prose
   REVIEW_floor_ignored
@@ -8277,6 +8305,7 @@ CATALOG=(
   PRE_testcmd_never_run
   PRE_path_format_warn_silent
   PRE_path_format_probe_inverted
+  PRE_merge_tree_unchecked
   PRE_path_format_kit_note_unscoped
   PRE_path_format_kit_note_never
   RUN_approve_next_unconditional
@@ -8857,6 +8886,9 @@ CATALOG=(
   RUN_install_guess_unsaid
   RUN_approve_adr_left_proposed
   RUN_approve_adr_outside_rewritten
+  RUN_approve_external_ignored
+  RUN_plan_risk_links_ignored
+  RUN_approve_post_switch_risks_ignored
   RUN_status_suite_unannounced
   RUN_missing_mission_no_gates_unsaid
   RUN_mission_dash_unrefused

@@ -189,6 +189,19 @@ human asked for it in the grill — then the grill is the approval, because the 
 chose to skip the reading ([ADR 0018](adr/0018-the-qa-route-and-the-read-plan.md) §3). Any criterion
 left open and the planner leaves `aprovacao` empty, and the runner stops asking for explicit approval.
 
+Fenced examples and HTML comments supply no risk declarations or Check rows.
+Inline comments close within their paragraph. A marker inside a code span stays literal,
+including when the span crosses a line break.
+New mission templates declare `risk_links: v1`. Every mitigation in the plan's risk table must
+link to one exact checkpoint ID carrying an executable Check, or name a concrete deferred
+mission. A plan without risks uses the explicit declaration from the template. The kit's
+`tests/check-checkpoint.sh --risks <mission-directory>` checks structure without running Checks.
+PLAN-AUTO and Codex draft materialization use the current template. For a new approval,
+`sdd approve` uses the validator's `--risks-required` mode before confirmation and after changing
+branches. That mode checks the marker and links together. If a linked checkpoint row has extra
+columns, the diagnostic identifies the row and calls out the ban on pipes in Check cells, including
+escaped pipes. Plans already approved without the marker retain their legacy format.
+
 **And that explicit approval is a command, not a hand edit.** `sdd approve <mission>` prints what is
 being approved — the title, the PLAN-AUTO evidence, the increments, the open questions — asks
 `[y/N]`, and only on an explicit yes switches to the branch `00-missao.md` declares, writes
@@ -201,6 +214,14 @@ prompt (stdin closed, an empty pipe, a harness with no terminal) it exits **66**
 writes nothing, because rc 0 there read exactly like a human who typed N. Whenever the gate stalls on the field it names the command in its own reason, because a
 refusal that does not carry its remedy sends the human back to typing `humano-YYYY-MM-DD` into the
 frontmatter by hand — which is the failure the command exists to end.
+
+Before asking for confirmation and again after entering the mission branch, the command checks
+for changes outside the mission directory and its declared ADR. See [approval refusals in the
+PLAN-only guide](plan-only.md#per-mission) for which paths are listed and how to retry.
+On the base before the mission branch is cut, the planner records proposed TODO entries in the
+plan. The operator presents them at approval and records them in the TODO only on the mission
+branch. On YES, a declared branch is entered or created. If TICKET will still name the branch,
+approval can stay on the base and the proposed TODO entries stay in the plan until the branch exists.
 
 **And `auto` is refused outright on a kaizen-born plan.** When `05-verdict.md` sits beside the
 mission's artifacts, the plan came out of [the kaizen loop](#the-kaizen-loop) — the kit planning
@@ -428,6 +449,18 @@ needs a human. The session commits **only** the round report, the checkpoint and
 `TODO_FILE`, as for every hat that writes there, a finding already open gains an entry on the item's
 `RECURRED` line (`templates/todo.md`), never a new item, and one already decided goes to the human.
 
+Before grading any round, including a delta, the reviewer inspects the mission's checkpoint cells
+and runs the kit's `tests/check-checkpoint.sh --green <checkpoint>` on the head under review.
+It validates the table, then runs only `done` Checks from the checkpoint repository's root. Like
+`--red`, it compares normalized stdout. A mismatch names the increment, expected and observed
+output, and command rc. No `done` row means no measurement (rc 93). The reviewer records the
+command, SHA and result and reports drift as a finding. The executor fixes the regression or
+demonstrates in the `R<n>` commit that an updated expectation still proves the original property.
+Status, phase derivation and static checkpoint scans do not execute checkpoint cells.
+For missions declaring `risk_links: v1`, the reviewer also compares every linked mitigation
+with the assertions in its Check. Report inadequate coverage as a finding even if the link
+passed the structural validator.
+
 **`status: blocked` on the newest round stops the line** (`handoff-blocked`, rc 3, since
 `20261121-l3-gates-do-fim-da-linha`), read before the TL;DR cap and the grades, with a reason that
 opens with the round's name (`40-review-r<N>.md: status: blocked`). The word means a round that could
@@ -497,6 +530,10 @@ grade. A grade is a label the model writes; the gate keeps requiring A where the
 behind it and stops buying rounds where it has only prose. A prose finding goes to `TODO_FILE`,
 never to an `R<n>`.
 
+Both the runner and the worker read one contiguous table under that heading. Blank lines or prose
+may precede the table within the section. Once the table starts, the first non-table line ends
+the read. Both require a row for each of the seven names in the template and for `Overall`, and
+name any criteria missing from the table. A duplicate does not satisfy a different criterion.
 A criterion graded `—` (not analysed) fails too: a partial review is not a review.
 
 The gate reads the `Rationale` column as well, and a placeholder there fails the round: an empty
@@ -593,12 +630,30 @@ it left; a diff git cannot list refuses too; absent, it passes. The owner is `sd
 `50-pr.md` alone in the mission folder and pushes it, and on a lap runs step 2 again and rewrites the
 sha. A **merged** PR is not compared.
 
+**Every publisher push has its own projected TODO proof** (ADR 0028). In the target repository,
+the publisher first verifies that the checked-out branch matches the mission's `branch:` and is
+not the base. It then fetches the configured base from `origin`, pins the base and mission-head commits,
+and runs the trusted kit's `check-todo.sh --projected-merge` with those SHAs and the configured
+`TODO_FILE`, normalizing leading `./` and trailing slashes. The backlog and anchor paths must
+be regular files in the projected tree. Cite the regular target directly for a symlink alias,
+which `--anchors` can follow inside the checkout. Every push uses the measured head SHA.
+A failed fetch or an unavailable or invalid projection leaves a local blocked handoff with the
+diagnostic. The handoff records the proof before the record commit without changing what
+`verified_head:` means. The last pre-push result identifies the actual pair sent, including the
+record commit. If the base advances afterward, the person merging repeats the projection on the new pair.
+
+Publishing requires support for `git merge-tree --write-tree` (Git 2.38+).
+`sdd preflight` checks the Git command's supported options and fails if this one is missing.
+That check does not replace the projected TODO proof before each push.
+
 **`status: blocked` in `50-pr.md` stops the line** (`handoff-blocked`, rc 3, since
-`20261121-l3-gates-do-fim-da-linha`), read **before** the `pr_url:` — a blocked `50-pr.md` has no PR,
-and refusing it for the missing url bought a second publisher session. The reason names the way out
-of a conflict with the base: `git merge origin/<DEFAULT_BRANCH>` on the mission branch, never a
-rebase, because the checkpoint and the handoffs cite hashes `gate_EXEC` looks up in the history of
-`HEAD`; then the human removes the `status:` line and runs `sdd run`. Present, the enum is read
+`20261121-l3-gates-do-fim-da-linha`), read **before** the `pr_url:`. A blocked handoff need not name a PR.
+Refusing it for a missing url bought a second publisher session. Use the recorded reason to fix
+the cause before removing the `status:` line and running `sdd run` again. For a textual conflict,
+merge the base into the mission branch with `git merge origin/<DEFAULT_BRANCH>` and resolve the
+conflict there. Do not rebase: the checkpoint and handoffs cite commits `gate_EXEC` looks up in
+`HEAD`'s history. If the projected TODO has an invalid anchor or a repeated number, fix the
+reported item and let the publisher check the new pair. Present, the enum is read
 positively (`done` or `blocked`, any other value refused by name); absent, it passes.
 
 **When `45-docs.md` carries `⛔` rows, the PR body has to name each of their documents on a line
@@ -724,6 +779,13 @@ fingerprints that tell "the session moved the disk" from "the session did nothin
 `sdd run <mission> --dry-run` answers *"what happens if I run this?"* before spending tokens. It
 walks the canonical order and prints **every** phase whose gate is unsatisfied, each with its
 model, agent, session id, the full `claude` command and the boot prompt.
+
+The shared turn rule, also delivered to KAIZEN, explains the Claude Code Bash wait limits
+(120000 ms by default, 600000 ms at most). For commands that exceed a single call, it tells the
+session to track its own process by PID, keep output and exit status in separate temporary files
+outside the repo, and collect the result in the same turn. A process that dies without recording
+its status is a failure. For authorized removals, the rule says to verify the resolved path and
+pass it literally in a Bash call separate from Git operations. The harness permissions still apply.
 
 **It projects the present, it does not simulate the future.** The projection lists the gates
 unsatisfied **today**. It does not try to guess that the EXEC phase would satisfy its own gate and
@@ -1211,6 +1273,14 @@ entry fixes either. What to do is in
 [`docs/failure-modes.md`](failure-modes.md#sdd-run-stops-at-launch-sdd-stops-before-any-session).
 The kit's own suite runs with `SDD_SKILLS_ROOT` at an empty directory (`tests/isolate-git.sh`), so
 its fixture runs never meet the machine's skills.
+
+The interactive planner checks its own session's skill list. It prefers the split
+`grilling` and `domain-modeling` skills, uses `grill-with-docs` when the full pair is not
+listed, and follows its written contract for any part left uncovered. Preflight reports
+the same alternatives from Claude's existing probe init list, or from Codex's active
+skill directories. Cache copies do not count. Missing planner skills are advisory and
+do not change the requirements for other phases. If Claude's probe does not provide a
+skill list, preflight does not claim to have measured planner skill availability.
 
 No argv assertion says whether the **harness** honours the rule, so `sdd preflight` asks (ADR 0019
 §3). Next to the `Bash` probe it opens a second session, isolated: `--setting-sources ""` (no
@@ -2376,7 +2446,7 @@ naming the first that fails:
    cell), is exactly `A`, the header and the separator known by the shape of the line (the
    separator's every cell `:?-+:?`, the header the first row, its criterion `Criterion`), never by
    the grade; the table has a row for each of the eight names of the table of
-   `templates/review.md` (the seven criteria and `Overall`: `REVIEW_CRITERIA` in the worker, held
+   `templates/review.md` (the seven criteria and `Overall`: `REVIEW_CRITERIA` in both readers, held
    equal to the template by `tests/check-worker.sh`), found by the criterion cell with its `*` and
    backticks removed, never counted, so a round that leaves one out is not ready and the reason
    names it: an `A` in every row present is not an `A` in every criterion, and a row beyond the

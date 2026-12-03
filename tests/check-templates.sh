@@ -74,9 +74,9 @@ CHECKS_RUN=0
 # file had none (issue 151). Since issue 113 calibrate() reads every line that opens a quoted ok
 # prefix, whatever prints it, and counts this file among the sixteen sensors either way.
 pass() { printf '  ok    %s\n' "$*"; }
-check() { # check <file> <regex> <description>
+check() { # check <file> <regex> <description> [root, defaults to templates]
   local rc=0
-  grep -qE "$2" "$T/$1" || rc=1
+  grep -qE "$2" "${4:-$T}/$1" || rc=1
   CHECKS_RUN=$((CHECKS_RUN + 1))
   if [ "$rc" -eq 0 ]; then
     pass "$1: $3"
@@ -463,6 +463,132 @@ else
   selftest
 fi
 
+publisher_push_probe() (
+  local hat="$ROOT/agents/sdd-publisher.md" box base head result wants route expected_branch actual_branch
+  box="$(mktemp -d "${TMPDIR:-/tmp}/sdd-publisher-XXXXXX")" || return 1
+  trap 'rm -rf -- "$box"' EXIT
+  awk '/^```bash publisher-checked-push$/ { read_block=1; next }
+       read_block && /^```$/ { exit }
+       read_block' "$hat" > "$box/sequence"
+  if [ ! -s "$box/sequence" ]; then
+    echo 'publisher has no executable pre-push sequence' >&2
+    return 1
+  fi
+  for route in '### 3.' '### 4.' '### 5.'; do
+    awk -v route="$route" 'index($0, route " ") == 1 { active=1; next }
+         /^### / { active=0 }
+         active && /`publisher_checked_push`/ { found=1 }
+         END { exit !found }' "$hat" || { echo "missing checked push in $route" >&2; return 1; }
+  done
+  [ "$(grep -Fc 'git push' "$hat")" -eq 1 ] || return 1
+
+  local SDD_HOME="$ROOT" DEFAULT_BRANCH=main MISSION_BRANCH=mission TODO_FILE='notes/team TODO.md'
+  export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+  git init -q --template= -b "$DEFAULT_BRANCH" "$box/base" &&
+    git -C "$box/base" config user.name Fixture &&
+    git -C "$box/base" config user.email fixture@example.invalid &&
+    mkdir -- "$box/base/notes" &&
+    cp -- "$ROOT/templates/todo.md" "$box/base/$TODO_FILE" &&
+    printf 'anchor_symbol\n' > "$box/base/anchor.txt" &&
+    git -C "$box/base" add . &&
+    git -C "$box/base" commit -qm root &&
+    git clone -q --template= -b "$DEFAULT_BRANCH" "$box/base" "$box/mission" &&
+    git -C "$box/mission" remote set-url --push origin "$box/no-push" &&
+    cd -- "$box/mission" &&
+    git config user.name Fixture &&
+    git config user.email fixture@example.invalid &&
+    git switch -qc mission &&
+    sed -i '/^<!-- sdd:open -->$/a\- [ ] **Publish a checked finding** — `anchor.txt:1` (`anchor_symbol`) — keeps evidence.' "$TODO_FILE" &&
+    git add -- "$TODO_FILE" &&
+    git commit -qm implementation || return 1
+
+  git() {
+    case "$1" in
+      fetch) printf 'fetch\n' >> "$box/trace" ;;
+      push) printf 'push %s %s\n' "$2" "$3" >> "$box/trace"; return ;;
+    esac
+    command git "$@"
+  }
+  bash() {
+    printf 'measure %s %s %s %s %s\n' "$@" >> "$box/trace"
+    command bash "$@"
+  }
+  # shellcheck disable=SC1091
+  . "$box/sequence" || return 1
+  if [ "${1:-}" = branch ]; then
+    git branch other || return 1
+    for route in other main --detach mission; do
+      git switch -q "$route" || return 1
+      case "$route" in
+        main) expected_branch=main ;;
+        mission) expected_branch='' ;;
+        *) expected_branch="$MISSION_BRANCH" ;;
+      esac
+      actual_branch="$(git symbolic-ref --quiet HEAD)" || actual_branch='<detached HEAD>'
+      : > "$box/trace"
+      result="$(MISSION_BRANCH="$expected_branch" publisher_checked_push 2>&1)" && {
+        printf 'publisher accepted branch fixture %s\n' "$route" >&2
+        return 1
+      }
+      [[ "$result" == *'status: blocked'* &&
+         "$result" == *"Expected the mission branch '${expected_branch:-<unset>}'"* &&
+         "$result" == *"found '$actual_branch'"* && ! -s "$box/trace" ]] ||
+        { printf 'branch fixture %s did not stop before fetch: %s\n' "$route" "$result" >&2; return 1; }
+    done
+    return 0
+  fi
+  for route in initial record retry; do
+    base="$(git -C "$box/base" rev-parse HEAD)" && head="$(git rev-parse HEAD)" || return 1
+    : > "$box/trace"
+    if [ "$route" = retry ]; then
+      result="$(publisher_checked_push --proof-only 2>&1)" || { printf '%s\n' "$result" >&2; return 1; }
+      wants="$(printf 'fetch\nmeasure %s --projected-merge %s %s %s\n' "$SDD_HOME/tests/check-todo.sh" "$base" "$head" "$TODO_FILE")"
+      [[ "$result" == *"projected merge base=$base head=$head"* && "$(cat "$box/trace")" == "$wants" ]] ||
+        { printf 'proof-only retry did not stop before push: %s\n%s\n' "$result" "$(cat "$box/trace")" >&2; return 1; }
+      : > "$box/trace"
+    fi
+    result="$(publisher_checked_push 2>&1)" || { printf '%s\n' "$result" >&2; return 1; }
+    wants="$(printf 'fetch\nmeasure %s --projected-merge %s %s %s\npush origin %s:refs/heads/mission\n' \
+      "$SDD_HOME/tests/check-todo.sh" "$base" "$head" "$TODO_FILE" "$head")"
+    [[ "$result" == *"projected merge base=$base head=$head"* && "$result" == *"1 measured, 0 off target"* &&
+       "$(cat "$box/trace")" == "$wants" ]] ||
+      { printf 'wrong order or pair in %s: %s\n%s\n' "$route" "$result" "$(cat "$box/trace")" >&2; return 1; }
+    git -C "$box/base" commit --allow-empty -qm "base after $route" &&
+      git commit --allow-empty -qm "head after $route" || return 1
+  done
+
+  git -C "$box/base" rm -q -- anchor.txt &&
+    git -C "$box/base" commit -qm 'remove anchor target' &&
+    base="$(git -C "$box/base" rev-parse HEAD)" && head="$(git rev-parse HEAD)" || return 1
+  : > "$box/trace"
+  if result="$(publisher_checked_push 2>&1)"; then return 1; fi
+  wants="$(printf 'fetch\nmeasure %s --projected-merge %s %s %s\n' "$SDD_HOME/tests/check-todo.sh" "$base" "$head" "$TODO_FILE")"
+  [[ "$result" == *'status: blocked'* && "$result" == *"base=$base head=$head"* &&
+     "$result" == *'anchor `anchor.txt` names no file'* && "$(cat "$box/trace")" == "$wants" ]] ||
+    { printf 'failed projection did not block push: %s\n%s\n' "$result" "$(cat "$box/trace")" >&2; return 1; }
+
+  git remote set-url origin "$box/missing" || return 1
+  : > "$box/trace"
+  if result="$(publisher_checked_push 2>&1)"; then return 1; fi
+  [[ "$result" == *'status: blocked'* && "$result" == *'fetch'* && "$(cat "$box/trace")" == fetch ]] ||
+    { printf 'failed fetch reused a stale base: %s\n%s\n' "$result" "$(cat "$box/trace")" >&2; return 1; }
+)
+
+if [ "$SELFTEST_SKIPPED" -eq 0 ]; then
+  if publisher_push_probe; then
+    pass 'publisher verifies the projected todo before each push'
+  else
+    printf '  FAIL publisher verifies the projected todo before each push\n' >&2
+    fails=$((fails + 1))
+  fi
+  if publisher_push_probe branch; then
+    pass 'publisher refuses an unexpected branch before push'
+  else
+    printf '  FAIL publisher refuses an unexpected branch before push\n' >&2
+    fails=$((fails + 1))
+  fi
+fi
+
 echo "== templates/missao.md =="
 for k in missao titulo data versao branch aprovacao ddd adr qa kaizen_log; do
   check missao.md "^${k}:" "frontmatter key '${k}'"
@@ -483,6 +609,8 @@ done
 # names the run that measures it (issue 92). "Executable" alone let a Check born green close
 # PLAN-AUTO; the row now asks for the red, and cites the kit's --red by name.
 check missao.md '^\| d \|.*tests/check-checkpoint\.sh --red' "PLAN-AUTO criterion d cites the --red run"
+check missao.md '^risk_links: v1$' "new missions declare the risk-link format"
+check missao.md '^\| d \|.*tests/check-checkpoint\.sh --risks' "PLAN-AUTO records the risk-link validation"
 
 echo "== templates/plano.md =="
 check plano.md '^## Contexto verificado'      "section 'Contexto verificado'"
@@ -492,7 +620,13 @@ check plano.md '^## Incrementos'              "section 'Incrementos'"
 check plano.md '\*\*Check:\*\*'               "per-increment 'Check' field"
 check plano.md '\*\*Sensor durável:\*\*'      "per-increment 'Sensor durável' field"
 check plano.md '^## Riscos e não-feitos'      "section 'Riscos e não-feitos'"
-check plano.md 'mitigação que cita um sensor' "a mitigation that names a sensor carries the command run against its target"
+check plano.md '^\| Risco \| Probabilidade \| Mitigação \| Vínculo \|$' "risk table carries the exact link column"
+check plano.md 'adiado → 20270101-proxima-missao' "deferred risks name a destination mission"
+check plano.md 'Sem riscos\.' "a plan can explicitly declare no risks"
+check plano.md 'O comando e o esperado ficam no Check' "the checkpoint owns the executable proof"
+check risk-links.pt-BR.txt '^## Riscos e não-feitos$' "the validator reads the plan's risk heading"
+check risk-links.pt-BR.txt '^\| Risco \| Probabilidade \| Mitigação \| Vínculo \|$' "the validator reads the plan's link column"
+check risk-links.pt-BR.txt '^Sem riscos\.$' "the validator reads the explicit no-risks declaration"
 check plano.md '^## Verificação end-to-end'   "section 'Verificação end-to-end'"
 
 echo "== templates/checkpoint.md =="
@@ -696,6 +830,17 @@ worker_tpl missao.md "missao.md offers the optional campaign and lot keys" \
 REVIEW_MARK="$CHECKS_RUN"
 REVIEW_ASSERTIONS=0
 REVIEW_FAILS_BEFORE="$fails"
+check agents/sdd-reviewer.md '^For each mitigation linked to an increment, compare the property promised' \
+  "review tests mitigation coverage, not only the risk link" "$ROOT"
+check agents/sdd-reviewer.md '^finding and reflect it in the grade\.' \
+  "review grades a mitigation whose Check does not prove it" "$ROOT"
+check agents/sdd-reviewer.md '^Before grading every round, including DELTA, inspect the Check cells' \
+  "the reviewer inspects the cells before grading full and delta rounds" "$ROOT"
+check agents/sdd-reviewer.md 'tests/check-checkpoint[.]sh --green ' \
+  "the reviewer replays completed checks" "$ROOT"
+check agents/sdd-reviewer.md '^Record the command, result and `reviewed_head:`' \
+  "the reviewer records the replay evidence on the reviewed head" "$ROOT"
+
 review_check() { # review_check <regex> <description> — check(), counted for the floor below
   check review.md "$1" "$2"
 }
@@ -707,13 +852,7 @@ done
 review_check '^### Overall Grade' "the '### Overall Grade' heading gate_REVIEW greps, at level 3"
 review_check '^\| Criterion \| Grade \| Rationale \|' "the exact table header the gate parses"
 review_check '^\| \*\*Overall\*\* \|'  "the '**Overall**' row"
-# The seven criteria, one assertion each, because the gate CANNOT check them. gate_REVIEW reads
-# whatever rows it finds and demands Grade A on each; a table that lost six of its seven criteria
-# still passes it, and passes it with a real seal. The template is the only carrier of the list,
-# and it says so itself two lines above the table ("não traduza os critérios: eles são contrato do
-# skill"). Measured: deleting all seven rows left this sensor green, still printing its `ok rule:`
-# line — the rule was written and never probed. Sibling tables in this file already assert each
-# row individually (missao.md's PLAN-AUTO criteria, `for c in a b c d e`); this follows them.
+# The seven required names are checked in the template as well as in the readers.
 # English on purpose, in a pt-BR template: the names belong to the codereview skill, not to us.
 for c in 'Code Quality (Zen)' 'Type Safety' 'Error Handling' 'Security' 'Performance' \
          'Test Coverage' 'Documentation'; do
@@ -722,6 +861,7 @@ done
 review_check '^## TL;DR'               "section 'TL;DR'"
 review_check '^## Pendências / Decisions for a Human' "section 'Pendências / Decisions for a Human'"
 review_check '^## Achados da rodada'   "section 'Achados da rodada'"
+review_check 'check-checkpoint[.]sh --green' "the round records the replay of completed Checks"
 review_check '^## O que foi refutado'  "section 'O que foi refutado'"
 review_check '^## Achados fora de escopo' "section 'Achados fora de escopo'"
 # Item 3 of the same mission, the same rule on the other half of the seal (see handoff.md above).
@@ -770,10 +910,12 @@ REVIEW_ASSERTIONS=$((CHECKS_RUN - REVIEW_MARK))
 # 23 → 24 in `20260901-o-revisor-so-acha`, with the `## Incrementos de conserto` section, then
 # 24 → 26 in the F1 of the same mission, with the two `refute` rules above, then 26 → 27 in the I2
 # of `20261121-l3-gates-do-fim-da-linha`, with the `status:` rule, then 27 → 28 in the I8 of the
-# same mission, with the `gate:` rule. A floor left behind
+# same mission, with the `gate:` rule, then 28 → 32 in L5c I2, with the Check replay contract,
+# and 32 → 34 in L5c R2, after counting both assertions about mitigation coverage.
+# A floor left behind
 # still PASSES while describing a smaller surface than the one it reads, which is the same
 # fail-open as a floor of zero — recounted in the commit that adds the rule, never later.
-REVIEW_FLOOR=28
+REVIEW_FLOOR=34
 if [ "$REVIEW_ASSERTIONS" -lt "$REVIEW_FLOOR" ]; then
   printf '  FAIL review.md: only %d assertion(s) ran, expected at least %d — a clean report over\n' \
     "$REVIEW_ASSERTIONS" "$REVIEW_FLOOR" >&2
@@ -786,6 +928,38 @@ elif [ "$fails" -ne "$REVIEW_FAILS_BEFORE" ]; then
 else
   printf '  ok    rule: the review template carries the heading and table gate_REVIEW parses, and none of the prose the round no longer honours (%d assertion(s))\n' \
     "$REVIEW_ASSERTIONS"
+fi
+
+review_floor_probe() (
+  local box child rc=0
+  box="$(mktemp -d "${TMPDIR:-/tmp}/sdd-review-floor-XXXXXX")" || return 1
+  trap 'rm -rf -- "$box"' EXIT
+  mkdir "$box/tests" &&
+    ln -s "$ROOT/agents" "$ROOT/templates" "$box/" &&
+    ln -s "$ROOT/tests/isolate-git.sh" "$ROOT/tests/check-todo.sh" "$box/tests/" || return 1
+  child="$box/tests/check-templates.sh"
+  cp "$SELF_PATH" "$child" || return 1
+  ulimit -v 524288 || return 1
+  export SDD_TPL_SELFTEST_CHILD=1
+  timeout -k 2 30 bash "$child" > "$box/control" 2>&1 &&
+    grep -qF '(34 assertion(s))' "$box/control" || { cat "$box/control" >&2; return 1; }
+  sed -e '/^check agents\/sdd-reviewer\.md .*For each mitigation linked/,+1d' \
+      -e '/^check agents\/sdd-reviewer\.md .*finding and reflect it in the grade/,+1d' \
+      "$SELF_PATH" > "$child" || return 1
+  timeout -k 2 30 bash "$child" > "$box/reduced" 2>&1 || rc=$?
+  if [ "$rc" -ne 1 ] || ! grep -qF 'FAIL review.md: only 32 assertion(s) ran, expected at least 34' "$box/reduced"; then
+    tail -10 "$box/reduced" >&2
+    return 1
+  fi
+)
+
+if [ "$SELFTEST_SKIPPED" -eq 0 ]; then
+  if review_floor_probe; then
+    pass 'review template floor notices missing assertions'
+  else
+    printf '  FAIL review template floor notices missing assertions\n' >&2
+    fails=$((fails + 1))
+  fi
 fi
 
 echo

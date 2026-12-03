@@ -4,6 +4,37 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-11-30 — L5c: a REVIEW relê os Checks e o publisher prova a mescla
+
+**Missão:** `20261126-l5c-o-runner-as-notas-e-o-turno`, L5c da campanha `20261117-zerar-as-issues`.
+O [aceite do plano](docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/aceite-do-plano.md)
+registra oito Checks vermelhos em `8419a3ec`. A
+[QA](docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/30-handoff-qa.md#o-que-foi-feito)
+registrou nove disposições em oito incrementos. A
+[REVIEW r2](docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/40-review-r2.md)
+confirmou os dez Checks concluídos e as 21 etapas da suíte. O
+[checkpoint](docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/checkpoint.md)
+conserva o comando, o esperado e o SHA de cada entrega.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Tabela de notas e releitura | O runner contava linhas sem exigir os nomes, e o worker podia continuar depois da tabela. Nenhum Check concluído era reexecutado pelo procedimento de REVIEW. | Os dois exigem sete critérios e `Overall` na mesma tabela (`bceac57a`). O reviewer relê só as linhas `done` e o sensor mostra ID, esperado, obtido e rc (`7862a9cf`). A distinção entre critério ausente e árvore suja já tinha prova em `f7b8071`, do L5b. |
+| TODO no envio | A prova no HEAD não media os arquivos combinados com a base. | Âncora fora do alvo ou número repetido reprova a projeção (`8016c436`). Os três caminhos de push usam o SHA medido e param sem push se a prova falhar (`af9bb52f`). O preflight verifica a capacidade do Git (`53fd54a8`) e o publisher recusa branch divergente antes do fetch (`c2a8db59`). |
+| Provas do plano e da REVIEW | Os riscos podiam ficar sem vínculo, o relay aceitava rascunho novo sem versão e o sensor da REVIEW aceitava 32 asserções. | O vínculo identifica Check ou missão de destino (`6ca59ad5`). O relay Codex exige uma única declaração `risk_links: v1` ao materializar um rascunho novo e o piso do sensor da REVIEW passou a 34 (`c2a8db59`). O próximo aceite exige a chave e os planos já aprovados preservam o formato legado. |
+| TODO e catraca | 66 itens, 66 âncoras medidas e nenhuma fora do alvo em `8419a3ec`. | 71 itens, 71 âncoras medidas e nenhuma fora do alvo após o R2. Os itens com `RESOLVED by` continuam contados até o pós-merge. |
+
+**Padronização.** A releitura antes da nota e a prova por par antes do envio ficaram nos chapéus
+de REVIEW e PR e na [ADR 0028](docs/adr/0028-review-checks-and-projected-merge.md).
+O bloqueio de alterações externas entrou no `approve` (`59d02c78`). As duas orientações de Bash
+passaram ao turno comum (`1b6f504b`), e o planner passou a escolher a forma de grill pela lista da
+sessão (`5b0c3385`). Essas regras já têm sensores nos caminhos que as usam.
+
+**Limite.** A QA mediu um par local. Essa prova não autoriza enviar ou mesclar outro par.
+Se a base avançar após o envio, quem fizer o merge repete a medição. A contagem de 71 não
+antecipa o resultado da limpeza, que será medido na base integrada.
+
+---
+
 ## 2026-11-28 — L5b: o worker antecipa o próximo plano e exige prova para o merge
 
 **Missão:** `20261126-l5b-o-worker-e-os-verbos-dele`, L5b da campanha `20261117-zerar-as-issues`.

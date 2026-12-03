@@ -68,6 +68,21 @@ sdd approve <mission>          # writes 'aprovacao: humano-YYYY-MM-DD' and commi
 `sdd why` is the cheap validator this mode needs. Without a runner ever booting, nothing else looks
 at the artifacts, and format drift enters in silence.
 
+Before approving a draft, include `risk_links: v1` and give each mitigation a checkpoint Check or
+a deferred mission. See the [risk-link rules](pipeline.md#plan--the-only-one-the-runner-does-not-execute)
+for validation and compatibility with plans already approved.
+
+For a new approval, `sdd approve` refuses staged, unstaged, or untracked changes outside the
+mission directory and its declared ADR, even with stdin closed. It lists the paths before asking
+for confirmation and checks again after any branch switch, before writing the approval or accepting
+the ADR. Ignored files are unaffected. Commit plan-related changes separately and leave unrelated
+work for its owner before retrying. An already approved plan remains a no-op.
+When the plan is still on the base and the mission branch has not been cut, keep proposed TODO
+entries or recurrences in the plan. Present them at approval and record them in the TODO in a
+separate commit once the mission branch is checked out. If TICKET will still name the branch,
+leave the proposals in the plan even if approval succeeds on the base. Do not move existing
+external changes to make the approval prompt appear.
+
 ### Codex planner
 
 On a mission branch in its own worktree, set `SDD_KIT` to the absolute kit path and use its

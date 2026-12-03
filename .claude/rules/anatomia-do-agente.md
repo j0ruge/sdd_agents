@@ -40,6 +40,10 @@ matou o backend do humano e o relançou com `nohup`, e o `sdd run` ficou vivo at
 Desde `20261012-a-rota-da-qa` o `turn_rule` diz também que todo carimbo de hora que a fase escreve
 (`data:`, `atualizado:`, nota) sai de `date` rodado no mesmo lote de comandos: no L4 do `sales_quote`
 o `10-ticket.md` dizia 12:10 para uma sessão às 17:03, e o `45-docs.md` 18:10 para uma às 18:02.
+O `turn_rule` também orienta todas as fases, inclusive KAIZEN, sobre o teto da chamada Bash
+e como recolher PID, saída e código de saída no mesmo turno. Para remoção autorizada, manda
+verificar o caminho resolvido e passá-lo literalmente numa chamada separada das operações Git.
+As permissões continuam a cargo do harness.
 
 ## 2. Ferramentas — capacidades, não todas as possíveis
 
@@ -117,6 +121,12 @@ o alvo que a gramática recusa seguem aviso, porque nenhuma entrada os conserta.
 do preflight reprova (`_fail`) a skill que uma fase vai invocar e que o `.skills` da linha `init`
 não lista: é a resposta do harness, e a busca em diretórios é convenção. A suíte do kit roda com o
 `SDD_SKILLS_ROOT` vazio (`tests/isolate-git.sh`).
+
+O planner se orienta pela lista da própria sessão: prefere o par `grilling` e `domain-modeling`,
+usa `grill-with-docs` quando falta parte do par e recorre ao contrato escrito para o que faltar.
+O preflight informa essas alternativas pelo `.skills` do probe Claude ou pelas raízes ativas do
+Codex. Uma cópia apenas no cache não prova disponibilidade. O aviso é informativo e não reduz
+as exigências das skills que as fases invocam.
 
 **Dívida declarada.** Fechada em `20260903-a-fronteira-do-chapeu`: cada `agents/*.md` declara
 `disallowedTools:`, `writes:` e `mcp:`, o runner passa `--disallowedTools` e `--strict-mcp-config`
@@ -310,6 +320,10 @@ do kit. A árvore suja sai com os caminhos, e o processo que o `TEST_CMD` deixou
 pelo executável (`SDD_CHECK_TAG`). Dois sensores ganharam regra: o `check-checkpoint.sh` recusa
 `atualizado:` no futuro (regra 7) e o `check-todo.sh`, sob `--baseline`, o `PR #N` solto sem
 commit que o cite (regra 8).
+
+O `sdd preflight` confere se o Git anuncia `merge-tree --write-tree` e reprova se a opção
+faltar. A sonda não projeta uma mescla. O publisher continua verificando o TODO do par exato
+de base e missão antes de cada push, conforme a ADR 0028.
 
 **Dívida declarada.** A nota de revisão continua sendo rótulo; o que L1 fechou foi que rótulo
 sem sensor comprava rodada — hoje `gate_REVIEW` tolera `REVIEW_PROSE_MIN_GRADE` só nas linhas

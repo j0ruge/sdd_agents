@@ -2981,7 +2981,7 @@ i3_why   "gate: escapes survive verbatim" 'placeholder \(<a\\tb>\)' "tree dirty|
 #     defect this round's second pass found, which is the loop CLAUDE.md says to break by asking
 #     what state is missing. The missing state was the COUNT of the backslashes.
 write_r11 "measured, nothing open"
-sed -i 's/^| Code Quality (Zen) | A | measured, nothing open |$/| Escaping (\\\\| A | measured, nothing open |/' \
+sed -i 's/^| Code Quality (Zen) | A | measured, nothing open |$/&\n| Escaping (\\\\| A | measured, nothing open |/' \
   "$MDIR/40-review-r11.md"
 commit_r11
 i3_phase "a cell ending in an escaped backslash sits against a REAL delimiter" "DOCS"
@@ -3447,8 +3447,11 @@ if ( cd "$SHA256_FIX" && git init -q --object-format=sha256 -b main \
      && echo one > code.txt && git add -A && git commit -qm init ) >/dev/null 2>&1; then
   s256_head="$(git -C "$SHA256_FIX" rev-parse HEAD)"
   echo two > "$SHA256_FIX/code.txt"; git -C "$SHA256_FIX" commit -qam "code after the reviewed head"
-  printf -- '---\nfase: REVIEW\nrodada: 1\nreviewed_head: %s\n---\n\n# Review r1\n\n### Overall Grade\n\n| Criterion | Grade | Rationale |\n|---|---|---|\n| Code Quality (Zen) | A | clean |\n' \
-    "$s256_head" > "$SHA256_FIX/docs/handoffs/$MISSION/40-review-r1.md"
+  {
+    printf -- '---\nfase: REVIEW\nrodada: 1\nreviewed_head: %s\n---\n\n# Review r1\n\n### Overall Grade\n\n' "$s256_head"
+    printf '| Criterion | Grade | Rationale |\n|---|---|---|\n'
+    for c in "${i3_rows[@]}" Overall; do printf '| %s | A | clean |\n' "$c"; done
+  } > "$SHA256_FIX/docs/handoffs/$MISSION/40-review-r1.md"
   git -C "$SHA256_FIX" add -A && git -C "$SHA256_FIX" commit -qm "review r1"
 fi
 s256_base="$( ( cd "$SHA256_FIX" && "$SDD" review-base "$MISSION" 2>&1 ) || true )"
@@ -5056,6 +5059,16 @@ echo "== sdd approve =="
 # tests/check-lang.sh (which scans this file) owns the rule that kit surface carries no Portuguese.
 # `titulo:` deliberately differs from the body's own heading: grepping it in the output is then
 # proof the frontmatter key was READ, not that the body happened to contain the words.
+# Ordinary draft fixtures use the current risk contract so each probe reaches its own approval check.
+approval_fixture_risks() {
+  local dir="$1"
+  if ! grep -q '^risk_links:' "$dir/00-missao.md"; then
+    sed -i '2i risk_links: v1' "$dir/00-missao.md"
+  fi
+  printf '\n' >> "$dir/01-plano.md"
+  sed -n '1p;3p' "$ROOT/templates/risk-links.pt-BR.txt" >> "$dir/01-plano.md"
+}
+
 AM="20260102-approve"
 AMDIR="$FIX/docs/handoffs/$AM"
 mkdir -p "$AMDIR"
@@ -5091,11 +5104,11 @@ cat > "$AMDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | fatia-de-fixture | `true` → 0 | pending | — |
 EOF
+approval_fixture_risks "$AMDIR"
 # The three artifacts are left UNTRACKED on purpose, and it buys two things for free. First, the
 # real first-approval state: nothing says the planner committed, and `git commit -- <path>` refuses
 # a path git has never heard of — the command has to stage it. Second, the commit's blast radius
-# below has a control: the whole mission directory belongs in it, and an unrelated dirty file does
-# not, so `git add -A` and `-- 00-missao.md` both fail the same assertion from opposite sides.
+# below checks that the whole mission directory belongs in the approval commit.
 #
 # The `adr:` above names a file that is also left UNTRACKED, and that is the only shape in which
 # leaving it out of the commit is visible: committed and intact, it would add nothing to the diff.
@@ -5110,6 +5123,249 @@ EOF
 mkdir -p "$FIX/docs/adr"
 ( cd "$FIX" && "$SDD" adr new --slug approve-fixture >/dev/null 2>&1 ) || true
 APPROVE_ADR_BORN="$(grep -c '^- \*\*Status\*\*: proposed (' "$FIX/docs/adr/0001-approve-fixture.md" 2>/dev/null)" || true
+
+approval_external_probe() (
+  local repo="$SDD_STATE_FIX/approval-external" mission="docs/handoffs/$AM"
+  local adr=docs/adr/0001-approve-fixture.md sibling="$mission"$'-other/new\nfile'
+  local head index mission_blob adr_blob out rc answer path failed=0
+  mkdir -p "$repo/.sdd" "$repo/$mission" "$repo/docs/adr" "${repo}/${sibling%/*}" \
+    && cp "$FIX/.sdd/config.sh" "$repo/.sdd/" \
+    && cp "$AMDIR/"*.md "$repo/$mission/" \
+    && cp "$FIX/$adr" "$repo/$adr" && cd "$repo" \
+    && git init -qb main || exit 90
+  printf 'rename source\n' > 'rename source.txt'
+  printf 'delete source\n' > deleted.txt
+  printf '/ignored.txt\n' > .gitignore
+  git add -A && git -c user.name=Fixture -c user.email=fixture@example.com commit -qm 'approval fixture' \
+    && git config user.name Fixture && git config user.email fixture@example.com \
+    && git mv 'rename source.txt' "$mission/renamed.txt" && rm deleted.txt || exit 91
+  printf 'staged\n' > 'staged file.txt'
+  printf 'untracked\n' > "$sibling"
+  printf 'ignored\n' > ignored.txt
+  git add -- 'staged file.txt' || exit 92
+  head="$(git rev-parse HEAD)" && index="$(git hash-object .git/index)" \
+    && mission_blob="$(git hash-object "$mission/00-missao.md")" \
+    && adr_blob="$(git hash-object "$adr")" || exit 93
+
+  for answer in eof yes; do
+    rc=0
+    if [ "$answer" = eof ]; then
+      out="$("$SDD" approve "$AM" </dev/null 2>&1)" || rc=$?
+    else
+      out="$("$SDD" approve "$AM" <<< y 2>&1)" || rc=$?
+    fi
+    printf '%s: rc=%s, HEAD=%s, index=%s, approval=%s, ADR=%s\n%s\n' \
+      "$answer" "$rc" "$(git rev-parse HEAD)" "$(git hash-object .git/index)" \
+      "$(grep -m1 '^aprovacao:' "$mission/00-missao.md")" \
+      "$(grep -m1 '^- \*\*Status\*\*:' "$adr")" "$out"
+    if [ "$rc" -ne 1 ] || [ "$(git rev-parse HEAD)" != "$head" ] \
+      || [ "$(git branch --show-current)" != main ] || [ "$(git hash-object .git/index)" != "$index" ] \
+      || [ "$(git hash-object "$mission/00-missao.md")" != "$mission_blob" ] \
+      || [ "$(git hash-object "$adr")" != "$adr_blob" ] \
+      || ! grep -qF 'external changes' <<< "$out" || [[ "$out" == *ignored.txt* ]]; then
+      failed=1
+    fi
+    for path in 'staged file.txt' "$sibling" deleted.txt 'rename source.txt'; do
+      grep -qxF "  $(printf '%q' "$path")" <<< "$out" || failed=1
+    done
+  done
+  [ "$failed" -eq 0 ] || return "$failed"
+
+  # The checkout may change the inventory even when the approved artifacts still match.
+  git reset -q --hard HEAD && rm -- "$sibling" || exit 94
+  printf '#!/usr/bin/env bash\nprintf "checkout output\\n" > checkout-output.txt\n' > .git/hooks/post-checkout
+  chmod +x .git/hooks/post-checkout || exit 95
+  rc=0
+  out="$("$SDD" approve "$AM" <<< y 2>&1)" || rc=$?
+  printf 'after checkout: rc=%s\n%s\n' "$rc" "$out"
+  [ "$rc" -eq 1 ] && grep -qxF '  checkout-output.txt' <<< "$out" \
+    && [ "$(git branch --show-current)" = "missao/$AM" ] && [ "$(git rev-parse HEAD)" = "$head" ] \
+    && [ "$(git hash-object "$mission/00-missao.md")" = "$mission_blob" ] \
+    && [ "$(git hash-object "$adr")" = "$adr_blob" ]
+)
+
+if APPROVE_EXTERNAL_OUT="$(approval_external_probe)"; then
+  pass "approval refuses external changes before writing"
+else
+  fail "approval refuses external changes before writing" \
+       "both input modes refuse without writes, and changes after checkout also stop approval" \
+       "$APPROVE_EXTERNAL_OUT"
+fi
+
+plan_risk_probe() (
+  local mission=20260102-risk-links dir out row approval rc plan crlf markup opening closing
+  local -a format=()
+  mapfile -t format < "$ROOT/templates/risk-links.pt-BR.txt" || exit 90
+  dir="$FIX/docs/handoffs/$mission"
+  plan="$dir/01-plano.md"
+  mkdir -p "$dir" || exit 90
+  trap 'rm -rf "$dir"' EXIT
+  sed -e "s/$AM/$mission/g" -e 's/^aprovacao:$/aprovacao: auto/' -e '/^risk_links:/d' \
+    "$AMDIR/00-missao.md" > "$dir/00-missao.md"
+  printf '| ID | Increment | Check | Status | Commit |\n|---|---|---|---|---|\n' > "$dir/checkpoint.md"
+  printf '| I1 | fixture | `echo ok` → `ok` | pending | — |\n' >> "$dir/checkpoint.md"
+  cp "${SDD_MUTATION_FIXTURE_ROOT:-$ROOT}/docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/01-plano.md" "$plan" || exit 90
+  out="$("$SDD" why "$mission" PLAN 2>&1)"
+  [[ $out == *'plan approved (auto)'* ]] || { printf 'legacy: %s\n' "$out"; exit 1; }
+
+  bash "$ROOT/tests/check-checkpoint.sh" --risks "$dir" || exit 1
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  [[ $rc -eq 1 && $out == *'must declare risk_links: v1'* ]] \
+    || { printf 'strict validator without marker, rc %s: %s\n' "$rc" "$out"; exit 1; }
+
+  sed -i 's/^aprovacao: auto$/aprovacao:/' "$dir/00-missao.md"
+  approval="$(git hash-object "$dir/00-missao.md")"
+  rc=0
+  out="$("$SDD" approve "$mission" 2>&1 <<< n)" || rc=$?
+  [[ $rc -eq 1 && $out == *'risk links:'* && $out == *'risk_links: v1'* &&
+     $out != *'approve this plan'* && $(git hash-object "$dir/00-missao.md") == "$approval" ]] \
+    || { printf 'missing marker before approval, rc %s: %s\n' "$rc" "$out"; exit 1; }
+
+  sed -i '/^aprovacao:/s/$/ auto/; /^aprovacao:/a risk_links: v1' "$dir/00-missao.md"
+  for row in I99 I1-extra 'adiado →' I1 'adiado → 20270101-follow--up' 'adiado → 20270101-follow-up'; do
+    printf '%s\n\n%s\n|---|---|---|---|\n| fixture | low | verify | %s |\n' \
+      "${format[0]}" "${format[1]}" "$row" > "$plan"
+    out="$("$SDD" why "$mission" PLAN 2>&1)"
+    case "$row" in
+      I1|*follow--up|*follow-up) [[ $out == *'plan approved (auto)'* ]] ;;
+      *) [[ $out == *'01-plano.md:5:'* && $out == *"$row"* ]] ;;
+    esac || { printf '%s: %s\n' "$row" "$out"; exit 1; }
+  done
+  printf '| second risk | low | verify | I99 |\n' >> "$plan"
+  out="$("$SDD" why "$mission" PLAN 2>&1)"
+  [[ $out == *'01-plano.md:6:'* && $out == *I99* ]] || { printf 'second risk: %s\n' "$out"; exit 1; }
+  sed -i '$d' "$plan"
+  sed -i 's/`echo ok` → `ok`/manual check/' "$dir/checkpoint.md"
+  sed -i 's/adiado → 20270101-follow-up/I1/' "$plan"
+  out="$("$SDD" why "$mission" PLAN 2>&1)"
+  [[ $out == *'01-plano.md:5:'* && $out == *'I1'* && $out == *'executable Check'* ]] \
+    || { printf 'malformed Check: %s\n' "$out"; exit 1; }
+
+  printf '| ID | Increment | Check | Status | Commit |\n|---|---|---|---|---|\n' > "$dir/checkpoint.md"
+  printf '%s\n' '| I1 | fixture | `echo ok\|again` → `ok` | pending | — |' >> "$dir/checkpoint.md"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  [[ $rc -eq 1 && $out == *'01-plano.md:5:'* && $out == *'checkpoint.md row I1'* &&
+     $out == *'including escaped pipes'* && $out != *'must name exactly one increment'* ]] \
+    || { printf 'escaped pipe in linked Check, rc %s: %s\n' "$rc" "$out"; exit 1; }
+
+  printf '%s\n\n%s\n' "${format[0]}" "${format[2]}" > "$plan"
+  out="$("$SDD" why "$mission" PLAN 2>&1)"
+  [[ $out == *'plan approved (auto)'* ]] || { printf 'no risks: %s\n' "$out"; exit 1; }
+
+  for markup in fenced comment; do
+    if [ "$markup" = fenced ]; then opening='   ````markdown'; closing='   ````'
+    else opening='<!--'; closing='-->'; fi
+    printf '%s\n' "$opening" "${format[0]}" "${format[2]}" '## Next section' "$closing" > "$plan"
+    rc=0
+    out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+    [[ "$rc" == 1 && $out == *'missing risk rows or explicit no-risks declaration'* ]] \
+      || { printf 'hidden risk declaration in %s, rc %s: %s\n' "$markup" "$rc" "$out"; exit 1; }
+    printf '%s\n' '' "${format[0]}" '' "${format[2]}" >> "$plan"
+    bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" || exit 1
+  done
+
+  printf '%s\n\n%s\n|---|---|---|---|\n| fixture | low | verify | I1 |\n' \
+    "${format[0]}" "${format[1]}" > "$plan"
+  printf '%s\n' '```markdown' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' \
+    '| I1 | fixture | `echo ok` → `ok` | pending | — |' '```' > "$dir/checkpoint.md"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  [[ "$rc" == 1 && $out == *"link 'I1' must name exactly one increment"* ]] \
+    || { printf 'fenced Check accepted, rc %s: %s\n' "$rc" "$out"; exit 1; }
+  printf '%s\n' '~~~markdown' '    ~~~' "${format[0]}" "${format[2]}" '~~~' > "$plan"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  [[ "$rc" == 1 && $out == *'missing risk rows or explicit no-risks declaration'* ]] \
+    || { printf 'literal fence accepted a risk example, rc %s: %s\n' "$rc" "$out"; exit 1; }
+  printf '%s\n' '    ~~~literal' '' "${format[0]}" "${format[2]}" > "$plan"
+  bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" || exit 1
+  printf '%s\n' 'A heading' '===' '2. Example list' '   ~~~markdown' \
+    '   example' '    ~~~' '' "${format[0]}" "${format[2]}" > "$plan"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  if [ "$rc" != 0 ]; then printf 'Setext plus list refused actual risk declaration, rc %s: %s\n' "$rc" "$out"; exit 1; fi
+  printf '%s\n' 'Notes `` literal' 'and <!-- here ``' '' "${format[0]}" "${format[2]}" > "$plan"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  if [ "$rc" != 0 ]; then printf 'multiline code span hid the risk declaration, rc %s: %s\n' "$rc" "$out"; exit 1; fi
+  printf '%s\n' 'Notes <!--' "${format[0]}" "${format[2]}" > "$plan"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  if [ "$rc" != 0 ]; then printf 'ATX heading did not end the inline context, rc %s: %s\n' "$rc" "$out"; exit 1; fi
+  printf '%s\n' "${format[0]}" 'Notes <!--' "${format[2]}" '-->' > "$plan"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  [[ "$rc" == 1 && $out == *'missing risk rows or explicit no-risks declaration'* ]] \
+    || { printf 'inline comment accepted a risk example, rc %s: %s\n' "$rc" "$out"; exit 1; }
+  printf '%s\n\n%s\n' "${format[0]}" "${format[2]}" > "$plan"
+
+  crlf="$dir/crlf"
+  mkdir "$crlf" || exit 90
+  awk '{ printf "%s\r\n", $0 }' "$dir/00-missao.md" > "$crlf/00-missao.md"
+  cp "$plan" "$crlf/01-plano.md" || exit 90
+  bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$crlf" || exit 1
+  mv "$crlf/01-plano.md" "$crlf/plan-evidence.md" || exit 90
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks "$crlf" 2>&1)" || rc=$?
+  [[ $rc -ne 0 && $out == *01-plano.md* ]] || { printf 'CRLF plan diagnostic rc %s: %s\n' "$rc" "$out"; exit 1; }
+
+  printf '%s\n\n%s |\n|---|---|---|\n| fixture | low | verify |\n' \
+    "${format[0]}" "${format[1]% |* |}" > "$plan"
+  sed -i 's/^aprovacao: auto$/aprovacao:/' "$dir/00-missao.md"
+  approval="$(git hash-object "$dir/00-missao.md")"
+  rc=0
+  out="$("$SDD" approve "$mission" 2>&1 <<< y)" || rc=$?
+  [[ $rc -ne 0 && $out == *'01-plano.md:3:'* && $out == *'link column'* \
+     && $(git hash-object "$dir/00-missao.md") == "$approval" ]] \
+    || { printf 'approve rc %s: %s\n' "$rc" "$out"; exit 1; }
+)
+
+if RISK_LINKS_OUT="$(plan_risk_probe)"; then
+  pass "new plans bind each risk to a check or a destination"
+else
+  fail "new plans bind each risk to a check or a destination" \
+       "the gate checks exact IDs and deferrals, and approve refuses a missing link column" "$RISK_LINKS_OUT"
+fi
+
+post_switch_risk_probe() (
+  local scratch mission=20260102-risk-at-destination branch dir dest rc=0 out
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/sdd-risk-at-destination-XXXXXX")" || exit 90
+  trap 'rm -rf -- "$scratch"' EXIT
+  cd -- "$scratch" || exit 90
+  branch="missao/$mission"
+  dir="docs/handoffs/$mission"
+  git init -qb main && git config user.name Fixture &&
+    git config user.email fixture@example.invalid && git config commit.gpgsign false &&
+    mkdir -p .sdd "$dir" || exit 90
+  printf 'PROJECT_NAME=fixture\nDEFAULT_BRANCH=main\nJIRA_ENABLED=false\nTEST_CMD=true\n' > .sdd/config.sh
+  printf -- '---\nmissao: %s\nbranch: %s\naprovacao:\nrisk_links: v1\n---\n# Draft fixture\n' \
+    "$mission" "$branch" > "$dir/00-missao.md"
+  {
+    sed -n '1p;2p' "$ROOT/templates/risk-links.pt-BR.txt"
+    printf '|---|---|---|---|\n| fixture | low | verify | I1 |\n'
+  } > "$dir/01-plano.md"
+  printf '%s\n' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' \
+    '| I1 | fixture | `echo ok` → `ok` | pending | — |' > "$dir/checkpoint.md"
+  git add . && git commit -qm 'fixture: reviewed draft' &&
+    git switch -qc "$branch" || exit 90
+  sed -i 's/| I1 |/| I2 |/' "$dir/checkpoint.md"
+  git commit -qam 'fixture: destination has another Check' && dest="$(git rev-parse HEAD)" &&
+    git switch -q main || exit 90
+  out="$("$SDD" approve "$mission" 2>&1 <<< y)" || rc=$?
+  printf 'after checkout: rc %s, branch %s\n%s\n' "$rc" "$(git branch --show-current)" "$out"
+  [[ "$rc" == 1 && $out == *"link 'I1' must name exactly one increment"* ]] &&
+    [ "$(git branch --show-current)" = "$branch" ] && [ "$(git rev-parse HEAD)" = "$dest" ] &&
+    [ -z "$(git status --porcelain)" ] && grep -qx 'aprovacao:' "$dir/00-missao.md"
+)
+
+if POST_SWITCH_RISK_OUT="$(post_switch_risk_probe)"; then
+  pass "approval revalidates linked Checks in the destination branch"
+else
+  fail "approval revalidates linked Checks in the destination branch" \
+       "a changed Check is refused after branch switch and approval remains empty" "$POST_SWITCH_RISK_OUT"
+fi
 
 # --- 1. the preview, and `n` as a real no-op.
 #
@@ -5185,11 +5441,6 @@ fi
 # human in fact typed y. House rule: the text of the right branch AND the absence of the other's
 # marker.
 #
-# The unrelated dirty file is planted here and read by assertion 3 — the commit has to carry the
-# mission directory and nothing else, and a fixture with a clean tree cannot tell
-# `git commit -- <dir>` from `git commit -a`. It rides along through the branch switch below: the
-# switch is `git checkout -b`, which carries a dirty tree instead of refusing it.
-echo "unrelated change" >> file.txt
 # Everything except the FIRST `aprovacao:` line — the one in the frontmatter, the only line the
 # write is allowed to touch. `grep -v '^aprovacao:'` would have been the obvious filter and is the
 # wrong one: it also hides the copy the fixture body carries at column 0, which is precisely what a
@@ -5253,8 +5504,8 @@ fi
 # exactly four paths here — because a plan approved with 01-plano.md and checkpoint.md left as `??`
 # is a plan no commit carries, and its checkpoint.md half is one the next gate_REVIEW refuses as a
 # dirty tree (since issue 115 that gate reads the round's files, checkpoint.md among them, and no
-# longer 01-plano.md). And the unrelated edit planted above must
-# still be uncommitted afterwards. The second call has to be a no-op — a human who runs it twice, or
+# longer 01-plano.md). The second call has to be a no-op even with an external edit — a human who
+# runs it twice, or
 # a script that retries, must not stack a second `chore(missao)` commit onto an approved plan; it is
 # run while still ON the mission branch, because on `main` the directory no longer exists.
 #
@@ -5283,6 +5534,7 @@ APPROVE_FILES="$(grep -c . <<< "$APPROVE_TOUCHED")"
 APPROVE_DIR_ENTRIES=( "$AMDIR"/* )
 APPROVE_DIR_N="${#APPROVE_DIR_ENTRIES[@]}"
 APPROVE_HEAD_1="$(git rev-parse HEAD)"
+echo "unrelated change after approval" >> file.txt
 APPROVE_AGAIN_OUT="$( cd "$FIX" && "$SDD" approve "$AM" 2>&1 <<< "y" )"; APPROVE_AGAIN_RC=$?
 if [ "$APPROVE_SUBJECT" = "chore(missao): plan $AM approved by the human" ] \
    && [ "$APPROVE_FILES" -eq 4 ] \
@@ -5291,13 +5543,14 @@ if [ "$APPROVE_SUBJECT" = "chore(missao): plan $AM approved by the human" ] \
    && grep -qx "docs/handoffs/$AM/01-plano.md" <<< "$APPROVE_TOUCHED" \
    && grep -qx "docs/handoffs/$AM/checkpoint.md" <<< "$APPROVE_TOUCHED" \
    && grep -qx "docs/adr/0001-approve-fixture.md" <<< "$APPROVE_TOUCHED" \
-   && grep -q '^ M file.txt' <<< "$APPROVE_STATUS" \
+   && [ -z "$APPROVE_STATUS" ] \
+   && grep -qF 'is already approved' <<< "$APPROVE_AGAIN_OUT" \
    && [ "$APPROVE_AGAIN_RC" -eq 0 ] \
    && [ "$(git rev-parse HEAD)" = "$APPROVE_HEAD_1" ]; then
   pass "sdd approve commits the mission directory and nothing else"
 else
   fail "sdd approve commits the mission directory and nothing else" \
-       "the three artifacts and the adr: file in the commit, the unrelated edit left dirty, HEAD unmoved on the second call" \
+       "exactly the three artifacts and the declared ADR in the commit, and an already approved no-op" \
        "subject '$APPROVE_SUBJECT', $APPROVE_FILES file(s): ${APPROVE_TOUCHED//$'\n'/ · }, rc2 $APPROVE_AGAIN_RC, status: ${APPROVE_STATUS//$'\n'/ · }, second call: $(tail -2 <<< "$APPROVE_AGAIN_OUT")"
 fi
 # --- 3b. and the ADR it commits is accepted (item G of TODO.md).
@@ -5320,19 +5573,19 @@ sed -e "s/^missao: .*/missao: $AC/" -e "s|^branch: .*|branch: missao/$AC|" -e 's
     -e 's|^adr: .*|adr: docs/adr/0009-hand-accepted.md|' <<< "$AC_MISSAO" > "$FIX/docs/handoffs/$AC/00-missao.md"
 printf '# Plano\n' > "$FIX/docs/handoffs/$AC/01-plano.md"
 git show "missao/$AM:docs/handoffs/$AM/checkpoint.md" > "$FIX/docs/handoffs/$AC/checkpoint.md" 2>/dev/null || true
+approval_fixture_risks "$FIX/docs/handoffs/$AC"
 # `mkdir -p` again: docs/adr/ held only the first ADR, which now lives on that mission's branch, so
 # git removed the directory with it when the checkout came back to main.
 mkdir -p "$FIX/docs/adr"
 printf '# ADR 0009 — hand accepted\n\n- **Status**: accepted (—, 2026-01-01)\n- **Spec**: TBD\n\nbody\n' \
   > "$FIX/docs/adr/0009-hand-accepted.md"
-cp "$FIX/docs/adr/0009-hand-accepted.md" "$FIX/hand-accepted.expected"
+cp "$FIX/docs/adr/0009-hand-accepted.md" "$SDD_STATE_FIX/hand-accepted.expected"
 AC_RC=0; AC_OUT="$( cd "$FIX" && "$SDD" approve "$AC" 2>&1 <<< "y" )" || AC_RC=$?
 AC_SAME=no
 # `-s` on the expected file first: a control whose ADR was never written would compare nothing.
-[ -s "$FIX/hand-accepted.expected" ] && git show HEAD:docs/adr/0009-hand-accepted.md 2>/dev/null \
-  | cmp -s - "$FIX/hand-accepted.expected" && AC_SAME=yes
+[ -s "$SDD_STATE_FIX/hand-accepted.expected" ] && git show HEAD:docs/adr/0009-hand-accepted.md 2>/dev/null \
+  | cmp -s - "$SDD_STATE_FIX/hand-accepted.expected" && AC_SAME=yes
 AC_SUBJECT="$(git log -1 --format=%s)"
-rm -f "$FIX/hand-accepted.expected"
 if [ "$APPROVE_ADR_BORN" = 1 ] \
    && grep -qx -- '- \*\*Status\*\*: accepted (—, [0-9-]*)' <<< "$APPROVE_ADR_STATUS" \
    && ! grep -qF 'proposed' <<< "$APPROVE_ADR_STATUS" \
@@ -5359,14 +5612,17 @@ mkdir -p "$OUTADR"
 printf '# ADR 0010 — outside\n\n- **Status**: proposed (—, 2026-01-01)\n- **Spec**: TBD\n\nbody\n' \
   > "$OUTADR/0010-outside.md"
 cp "$OUTADR/0010-outside.md" "$OUTADR.expected"
-ln -s "$OUTADR" "$FIX/docs/adr-out"
 out_world() { # out_world <mission> <adr: value> → "rc:<n> same:<yes|no> committed:<n> warned:<0|1> subject:<0|1>"
   local m="$1" v="$2" rc=0 out same=no
   mkdir -p "$FIX/docs/handoffs/$m"
+  case "$v" in
+    docs/handoffs/*) ln -s "$OUTADR" "$FIX/docs/handoffs/$m/adr-out" ;;
+  esac
   sed -e "s/^missao: .*/missao: $m/" -e "s|^branch: .*|branch: missao/$m|" -e 's/^aprovacao: .*/aprovacao:/' \
       -e "s|^adr: .*|adr: $v|" <<< "$AC_MISSAO" > "$FIX/docs/handoffs/$m/00-missao.md"
   printf '# Plano\n' > "$FIX/docs/handoffs/$m/01-plano.md"
   git show "missao/$AM:docs/handoffs/$AM/checkpoint.md" > "$FIX/docs/handoffs/$m/checkpoint.md" 2>/dev/null || true
+  approval_fixture_risks "$FIX/docs/handoffs/$m"
   out="$( cd "$FIX" && "$SDD" approve "$m" 2>&1 <<< "y" )" || rc=$?
   # `-s` first: an expected file never written would compare nothing.
   [ -s "$OUTADR.expected" ] && cmp -s "$OUTADR/0010-outside.md" "$OUTADR.expected" && same=yes
@@ -5378,8 +5634,8 @@ out_world() { # out_world <mission> <adr: value> → "rc:<n> same:<yes|no> commi
   git checkout -q main 2>/dev/null || true
 }
 OUT_DOTDOT="$(out_world 20260103-approve-adr-dotdot "../${OUTADR##*/}/0010-outside.md")"
-OUT_LINK="$(out_world 20260103-approve-adr-link docs/adr-out/0010-outside.md)"
-rm -f "$FIX/docs/adr-out" "$OUTADR.expected"
+OUT_LINK="$(out_world 20260103-approve-adr-link docs/handoffs/20260103-approve-adr-link/adr-out/0010-outside.md)"
+rm -f "$OUTADR.expected"
 rm -rf "$OUTADR"
 assert_eq "sdd approve leaves an ADR that resolves outside the checkout as it is, says so, and commits the mission without it" \
   "dotdot rc:0 same:yes committed:0 warned:1 subject:1 · link rc:0 same:yes committed:0 warned:1 subject:1" \
@@ -5424,11 +5680,13 @@ cat > "$SHUTDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | slice one | `true` → 0 | pending | — |
 EOF
+approval_fixture_risks "$SHUTDIR"
+SHUT_CONFIG_HEAD="$(git rev-parse HEAD)"
 sed -i 's/^JIRA_ENABLED=false/JIRA_ENABLED=true/' .sdd/config.sh
+git add -f -- .sdd/config.sh && git commit -qm 'fixture: enable Jira before approval' || exit 1
 SHUT_OUT="$( cd "$FIX" && "$SDD" approve "$SHUT" 2>&1 <<< "y" )"; SHUT_RC=$?
 SHUT_LINE="$(grep -m1 '^aprovacao:' "$SHUTDIR/00-missao.md")"
 SHUT_WHY="$( cd "$FIX" && "$SDD" why "$SHUT" 2>&1 )"
-sed -i 's/^JIRA_ENABLED=true/JIRA_ENABLED=false/' .sdd/config.sh
 
 # Composed into one string so the red names which term went wrong. Four terms, and each is a
 # different way the fix could be wrong: the approval still has to be WRITTEN (a fix that refused to
@@ -5451,6 +5709,7 @@ assert_eq "and the reason really is one approving does not touch" \
 # field, not JIRA_ENABLED). A `rm -rf` would leave tracked deletions behind, and every block below
 # would then run on this branch with a dirty tree.
 git checkout -q main
+git reset -q --keep "$SHUT_CONFIG_HEAD" || exit 1
 
 # --- 3b. the declared branch already exists and carries ANOTHER plan.
 #
@@ -5479,6 +5738,7 @@ EOF
 |---|---|---|---|---|
 | I1 | fatia de fixture | `true` → `0` | pending | — |
 EOF
+  approval_fixture_risks "$TKDIR"
 }
 git checkout -q -b missao/20260104-approve-taken
 tk_mission A
@@ -5529,6 +5789,7 @@ cat > "$PHDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | fatia de fixture | `true` → `0` | pending | — |
 EOF
+approval_fixture_risks "$PHDIR"
 PH_HEAD_0="$(git rev-parse HEAD)"
 PH_OUT="$( cd "$FIX" && "$SDD" approve "$PH" 2>&1 <<< "y" )"; PH_RC=$?
 PH_CURRENT="$(git branch --show-current)"
@@ -5595,6 +5856,7 @@ cat > "$NKDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | fatia-de-fixture | `true` → 0 | pending | — |
 EOF
+approval_fixture_risks "$NKDIR"
 NK_BEFORE="$(cat "$NKDIR/00-missao.md")"
 NK_HEAD_0="$(git rev-parse HEAD)"
 NK_OUT="$( cd "$FIX" && "$SDD" approve "$NK" 2>&1 <<< "y" )"; NK_RC=$?
@@ -6610,10 +6872,11 @@ cat > "$QMDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | fatia de fixture | `true` → `0` | pending | — |
 EOF
+approval_fixture_risks "$QMDIR"
 printf -- '---\nmissao: %s\n---\n# Verdict\n' "$QM" > "$QMDIR/05-verdict.md"
 ( cd "$FIX" && git add -A && git commit -qm "fixture: a kaizen-born plan carrying auto" ) >/dev/null
 
-# The SIBLING that keeps the fix honest: `auto` with no verdict beside it is an ordinary
+# The SIBLING that keeps the fix honest: `auto` with no verdict beside it is a legacy
 # planner-written plan, already approved, and `sdd approve` must go on declining it. Without this
 # half the cheapest way to satisfy the assertion above is to drop `auto` from the bail case
 # altogether — which would rewrite every legitimate `auto` into `humano-<today>` on contact,
@@ -6623,7 +6886,7 @@ QN="20260107-planner-auto"
 QNDIR="$FIX/docs/handoffs/$QN"
 mkdir -p "$QNDIR"
 sed -e "s/$QM/$QN/" -e 's/^titulo:.*/titulo: fixture — an ordinary plan the planner approved/' \
-    "$QMDIR/00-missao.md" > "$QNDIR/00-missao.md"
+    -e '/^risk_links:/d' "$QMDIR/00-missao.md" > "$QNDIR/00-missao.md"
 : > "$QNDIR/01-plano.md"
 cp "$QMDIR/checkpoint.md" "$QNDIR/checkpoint.md"
 ( cd "$FIX" && git add -A && git commit -qm "fixture: a planner-written plan approved auto" ) >/dev/null
@@ -6702,6 +6965,7 @@ cat > "$QWDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | fatia de fixture | `true` → `0` | pending | — |
 EOF
+approval_fixture_risks "$QWDIR"
 ( cd "$FIX" && git add -A && git commit -qm "fixture: a plan waiting for approval" ) >/dev/null
 
 ( cd "$FIX" && git checkout -q main )
@@ -6770,6 +7034,7 @@ cat > "$FIX/elsewhere/real-missao.md" <<'EOF'
 missao: 20260109-linked-mission
 titulo: fixture — a mission file that is a link
 aprovacao:
+risk_links: v1
 branch: <placeholder>
 ---
 # Mission
@@ -6781,6 +7046,7 @@ cat > "$FLDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | fatia de fixture | `true` → `0` | pending | — |
 EOF
+approval_fixture_risks "$FLDIR"
 ( cd "$FIX" && git add -A && git commit -qm "fixture: a linked mission file" ) >/dev/null
 FL_HEAD_0="$( cd "$FIX" && git rev-parse HEAD )"
 FL_OUT="$( cd "$FIX" && "$SDD" approve "$FL" 2>&1 <<< "y" )"; FL_RC=$?
@@ -6825,6 +7091,7 @@ cat > "$FCDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | fatia de fixture | `true` → `0` | pending | — |
 EOF
+approval_fixture_risks "$FCDIR"
 printf '#!/bin/sh\nexit 1\n' > "$FIX/.nochmod/chmod"
 /bin/chmod +x "$FIX/.nochmod/chmod"
 ( cd "$FIX" && printf '.nochmod/\n' >> .git/info/exclude && git add -A && git commit -qm "fixture: a plan whose chmod fails" ) >/dev/null
@@ -6864,6 +7131,7 @@ cat > "$FTDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 |  | `true` → `0` | pending | — |
 EOF
+approval_fixture_risks "$FTDIR"
 ( cd "$FIX" && git add -A && git commit -qm "fixture: a plan with an empty Title cell" ) >/dev/null
 FT_OUT="$( cd "$FIX" && "$SDD" approve "$FT" 2>&1 <<< "n" )"
 assert_eq "an empty Title cell leaves the approve listing reading the increment's own status" "1" \

@@ -49,7 +49,7 @@ export PATH="$HOME/repos/sdd_agents/bin:$PATH"     # or ln -s .../bin/sdd ~/.loc
 cd ~/repos/my-project
 sdd install            # creates .sdd/config.sh and copies .claude/agents/sdd-*.md
 $EDITOR .sdd/config.sh # set TEST_CMD, E2E_CMD, APP_URL, OUTPUT_LANG, JIRA_ENABLED...
-sdd preflight          # environment sensor: claude, gh, GNU userland, git 2.31+, agent-browser, clean tree
+sdd preflight          # checks CLI tools, GNU userland, Git capabilities, agent-browser and a clean tree
 ```
 
 Adopting **only** the planning half — the three artifacts, executed by an interactive session
@@ -292,7 +292,10 @@ authenticated `claude` CLI · authenticated `gh` · `bash` 4+ · `git` · `uuidg
 Worker operations that read the worktree inventory require Git with
 `git worktree list --porcelain -z` support (Git 2.36+). If Git cannot list the worktrees,
 the worker reports the failed command and its exit status without acting on a partial list.
-Other operations keep their existing Git requirements.
+
+Publishing requires `git merge-tree --write-tree` support (Git 2.38+).
+`sdd preflight` checks for this capability before a run. The publisher still verifies
+the projected TODO for the exact base and head before each push.
 
 **Linux with the GNU userland.** The kit calls `md5sum`, `date -Iseconds` and `sort -V`,
 and its own suite calls `sed -i` with no argument and `grep -P`. `sdd preflight` measures these

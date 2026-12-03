@@ -1453,17 +1453,22 @@ Test Coverage
 Documentation
 Overall'
 
+# Stay within the section before the table, then stop at the first line outside the table.
+GRADE_TABLE_AWK='
+    inside && !table && /^[ \t]*#+[ \t]/ { exit }
+    /^###[[:space:]]+Overall Grade/ && !inside { inside = 1; next }
+    !inside { next }
+    !/^[ \t]*\|/ { if (table) exit; next }
+    { table = 1 }
+'
+
 # round_grades <round> — the Grade cell of every row of the table under `### Overall Grade`, one per
 # line, read as the runner's gate_REVIEW reads it: the third column of the row as cells() splits it,
 # a row indented or not, its bold and code-span marks removed; the header row and the separator are
-# skipped by their shape (graded), and the read ends at the next heading. An empty cell prints
+# skipped by their shape (graded), and the read ends at the first line outside the table. An empty cell prints
 # <empty>. Prints nothing when the section has no row.
 round_grades() {
-  awk "$GRADE_ROW_AWK"'
-    /^###[ \t]+Overall Grade/ { sec = 1; next }
-    !sec { next }
-    /^#+[ \t]/ { exit }
-    $0 !~ /^[ \t]*\|/ { next }
+  awk "$GRADE_ROW_AWK$GRADE_TABLE_AWK"'
     {
       n = cells($0, c)
       if (!graded(c, n)) next
@@ -1507,14 +1512,11 @@ placeholder() { SDD_PLACEHOLDER_TEXT="$1" awk "$PLACEHOLDER_AWK"' BEGIN { exit p
 # (placeholder), as `<criterion><TAB><rationale>`, the rationale read as gate_REVIEW reads it: the
 # fourth column of the row as cells() splits it, a `\|` inside it given back as the pipe, its `*`
 # and backticks removed, its blanks trimmed, `<empty>` for an empty one. The header and the
-# separator are skipped by their shape (graded) and the read ends at the next heading, like
+# separator are skipped by their shape (graded) and the read stops at the table boundary, like
 # round_grades. Prints nothing when every row is justified.
 round_unjustified() {
-  awk "$PLACEHOLDER_AWK$GRADE_ROW_AWK"'
-    /^###[ \t]+Overall Grade/ { sec = 1; next }
-    !sec { next }
-    /^#+[ \t]/ { exit }
-    /^[ \t]*\|/ {
+  awk "$PLACEHOLDER_AWK$GRADE_ROW_AWK$GRADE_TABLE_AWK"'
+    {
       n = cells($0, c)
       if (!graded(c, n)) next
       r = c[4]; gsub(/[*`]/, "", r); r = trim(r)
@@ -1526,14 +1528,11 @@ round_unjustified() {
 # in that order, joined by `, `: a row carries a name when its criterion cell, as cells() splits it,
 # its `*` and backticks removed and its blanks trimmed, is that name exactly. A name is found, never
 # counted, so a criterion written twice stands in for none left out. The header and the separator
-# are skipped by their shape (graded) and the read ends at the next heading, like round_grades.
+# are skipped by their shape (graded) and the read stops at the table boundary, like round_grades.
 # Prints nothing when every criterion has a row.
 round_missing() {
-  SDD_REVIEW_CRITERIA="$REVIEW_CRITERIA" awk "$GRADE_ROW_AWK"'
-    /^###[ \t]+Overall Grade/ { sec = 1; next }
-    !sec { next }
-    /^#+[ \t]/ { exit }
-    /^[ \t]*\|/ {
+  SDD_REVIEW_CRITERIA="$REVIEW_CRITERIA" awk "$GRADE_ROW_AWK$GRADE_TABLE_AWK"'
+    {
       n = cells($0, c)
       if (!graded(c, n)) next
       k = c[2]; gsub(/[*`]/, "", k); seen[trim(k)] = 1

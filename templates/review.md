@@ -22,12 +22,20 @@ Esta rodada não conserta: o que ela entrega é a nota, os achados e os incremen
 
 ## Nota da rodada
 
+Antes da nota, registre o comando `tests/check-checkpoint.sh --green <checkpoint>`, o resultado e o
+SHA avaliado. Se um Check divergir, inclua nos achados o ID, o esperado, o obtido e o rc. Nenhuma
+linha `done` significa que não houve medição.
+
 ⚠️ **O heading abaixo é `###` — três sustenidos — e a tabela é a do `codereview`.** O
 `gate_REVIEW` procura o literal `^###[[:space:]]+Overall Grade` e faz parse das colunas
 `Criterion` / `Grade` / `Rationale`. Escrito como `##`, o gate responde `NO-TABLE` e a rodada
 não fecha — duas sessões independentes já derivaram esse erro, e este template existe por causa
 delas. Não renomeie as colunas, não traduza os critérios: eles são contrato do skill, inglês em
 qualquer repo.
+
+A tabela deve conter as sete linhas de critérios e `Overall`, com os nomes abaixo. Mantenha
+as linhas contíguas. Depois do início da tabela, a primeira linha em branco, linha de prosa,
+novo título ou fim do arquivo encerra a leitura.
 
 Qualquer critério com nota diferente de `A` reprova, **exceto** os nomeados em
 `REVIEW_PROSE_CRITERIA` (`Documentation` e `Overall`), que passam com `REVIEW_PROSE_MIN_GRADE`
