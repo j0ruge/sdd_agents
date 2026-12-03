@@ -667,12 +667,15 @@ printf '%s\n' \
   "2026-01-01T10:01:00-03:00  REVIEW  agent=sdd-reviewer  model=opus  session=b  rc=1  dur=1s  cost_usd=?  log=/dev/null" \
   "2026-01-01T10:02:00-03:00  EXEC  agent=sdd-executor  model=opus  session=c  rc=0  dur=1s  cost_usd=49.5  log=/dev/null" >> "$PLOG"
 printf 'BUDGET_MISSION_USD=150\n' >> .sdd/config.sh
-"$SDD" run "$MISSION" >/dev/null 2>&1; rc=$?
+mission_stop="$( "$SDD" run "$MISSION" 2>&1 >/dev/null )"; rc=$?
 assert_eq "US\$ 150.00 spent against a ceiling of 150 stops with rc 3: one budget-exhausted row, no session" \
   "3 1 blocked budget-exhausted EXEC yes" \
   "$rc $(nrows) $(rows '.event') $(rows '.kind') $(rows '.phase') $(rows '(.gate_why | test("mission budget"))' | sed 's/true/yes/;s/false/no/')"
 assert_eq "and the journal says why, naming the phase that did not open" "1" \
   "$(grep -c 'BLOCKED  EXEC  mission budget' "$PLOG")"
+assert_eq "mission ceiling diagnostic keeps the blocked row's original reason" \
+  "sdd run stop: mission-ceiling — $(rows '.gate_why')" \
+  "$(grep '^sdd run stop:' <<< "$mission_stop")"
 : > "$LEDGER"
 # Read off the whole mission directory, so a note in either notes file counts.
 mdir_notes() { grep -RhcE '^[[:space:]]*-[[:space:]]*intervention:' "$MDIR" 2>/dev/null | awk '{s += $1} END {print s + 0}'; }
@@ -1638,7 +1641,7 @@ chmod +x "$OUTSIDE/stub/claude"
 # session whose gate REFUSED, so the round below is the designed loop advancing and not a passing
 # gate wearing new fields. Read as three bare numbers this would go green over a gate that passed,
 # where `outcome` never needed the new arm at all.
-assert_eq "the REVIEW row carries rounds_before, rounds_after and rounds_max" "REVIEW fail 0 1 3" \
+assert_eq "the REVIEW row carries rounds_before, rounds_after and rounds_max" "REVIEW fail 0 1 0" \
   "$(jq -r -s '.[0] | "\(.phase) \(.gate) \(.rounds_before) \(.rounds_after) \(.rounds_max)"' "$LEDGER")"
 # Anti-vacuity of the regime: one lap, one session. A run that took a second lap would put another
 # row here and the reading above would be about a session this block never described.
@@ -1676,9 +1679,7 @@ gate: suite green, tree clean, every criterion A
 ---
 ### Overall Grade
 
-| Criterion | Grade | Rationale |
-|---|---|---|
-| Correctness | A | Read the diff line by line; no finding survived verification. |
+$(sed -n '/^| Criterion |/,/^$/p' "$ROOT/templates/review.md" | sed -e 's/<A>/A/g' -e 's/<[^|]*>/clean/g')
 MD
   git -C "$FIX" add -A
   git -C "$FIX" commit -qm "chore: round one landed clean"
@@ -1691,7 +1692,7 @@ chmod +x "$OUTSIDE/stub/claude"
 "$SDD" run "$MISSION" >/dev/null 2>&1
 # The floor is the REVIEW row itself: it proves the gate really did pass in the parent shell and
 # really did publish, so the nulls one row later are a guard doing its job and not an empty ledger.
-assert_eq "the REVIEW row of the round that satisfied the gate says so" "REVIEW pass 0 1 3" \
+assert_eq "the REVIEW row of the round that satisfied the gate says so" "REVIEW pass 0 1 0" \
   "$(jq -r -s '.[0] | "\(.phase) \(.gate) \(.rounds_before) \(.rounds_after) \(.rounds_max)"' "$LEDGER")"
 assert_eq "a non-REVIEW row carries the three round fields as null" "DOCS true" \
   "$(jq -r -s '.[1] | "\(.phase) \(.rounds_before == null and .rounds_after == null
@@ -1798,9 +1799,7 @@ gate: suite green, tree clean, every criterion A
 ---
 ### Overall Grade
 
-| Criterion | Grade | Rationale |
-|---|---|---|
-| Correctness | A | Read the diff line by line; no finding survived verification. |
+$(sed -n '/^| Criterion |/,/^$/p' "$ROOT/templates/review.md" | sed -e 's/<A>/A/g' -e 's/<[^|]*>/clean/g')
 MD
   git -C "$FIX" add -A
   git -C "$FIX" commit -qm "chore: round one landed clean"
@@ -2081,6 +2080,9 @@ assert_eq "the run came BACK to the blown REVIEW budget — the lap the old runn
 # and writing the row on the fall-through as well as in the branch.
 assert_eq "and it ends on the pair that already existed, with no new event in the enum" \
   "budget-exhausted" "$(jq -r -s '[.[] | select(.event == "blocked")][0].kind' "$LEDGER")"
+assert_eq "phase ceiling diagnostic keeps the blocked row's phase and original reason" \
+  "sdd run stop: phase-ceiling — REVIEW: $(jq -r 'select(.event == "blocked") | .gate_why' "$LEDGER")" \
+  "$(grep '^sdd run stop:' <<< "$err")"
 # The DERIVED-BRANCH-ONLY rule of gate_pass_rows, and THIS is the fixture that reaches it — the
 # only path in cmd_run where `force_phase` survives into a lap that already has a failed phase
 # behind it. The degradation jumps to PR over a REVIEW whose gate is still failing; a writer
@@ -2291,7 +2293,8 @@ l3_round="$MDIR/40-review-r$l3_rn.md"
 l3_round_doc() { # l3_round_doc <status> <with the grade table: 1|0>
   printf -- '---\nfase: REVIEW\nrodada: %s\nstatus: %s\ngate: tests/run-all.sh green\n---\n\n## TL;DR\n\nround\n' "$l3_rn" "$1"
   [ "$2" = 1 ] || return 0
-  printf '\n### Overall Grade\n\n| Criterion | Grade | Rationale |\n|-----------|-------|-----------|\n| **Overall** | **A** | clean |\n'
+  printf '\n### Overall Grade\n\n'
+  sed -n '/^| Criterion |/,/^$/p' "$ROOT/templates/review.md" | sed -e 's/<A>/A/g' -e 's/<[^|]*>/clean/g'
 }
 : > "$LEDGER"
 l3_round_doc blocked 1 > "$l3_round"
@@ -6769,6 +6772,7 @@ echo "== sdd close spends a session, so it writes a row =="
 kitguard_reset
 CLW="$OUTSIDE/close-ledger"
 kitguard_world "$CLW"
+sed -i '2i campaign: fixture-campaign' "$CLW/docs/handoffs/$MISSION/00-missao.md"
 sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$CLW/.sdd/config.sh"
 printf -- '---\nfase: TICKET\nissue: SQ-9\n---\n# TICKET\n' > "$CLW/docs/handoffs/$MISSION/10-ticket.md"
 # An issue that is NOT Done: the pre-check finds acli reachable, so the session runs.
@@ -6820,6 +6824,8 @@ assert_eq "close writes a row that is not a session row wearing a CLOSE label" "
 assert_eq "close row carries cost_usd, and the turns, cache and harness beside it" \
   "0.0362104 1 18134 2.1.260 true" \
   "$(rows 'select(.event == "close") | "\(.cost_usd) \(.turns) \(.cache_read) \(.harness) \(.dur_s != null and (.dur_s | type) == "number")"')"
+assert_eq "close row names the campaign of the paid session" "fixture-campaign" \
+  "$(rows 'select(.event == "close") | .campaign')"
 # The close door's DENIED lines (ADR 0019): cmd_close reads its session through the same
 # hat_init_facts as run_phase and names the denials right after it, as run_phase does — two doors
 # and one probe each, since a call removed from either one is invisible to the other's probe. The

@@ -85,6 +85,9 @@
 # `test -f x && echo yes` has no before to write down, and a command that was never found (rc 127)
 # looks exactly like one that ran and said no. Only the strict form `command` → `expected` runs —
 # one pair per cell; two pairs, or prose after the arrow, are refused as unmeasurable.
+# Before grading, the reviewer inspects the cells and asks for `--green <checkpoint>` explicitly.
+# It validates the table before running only `done` Checks. Like --red, it compares normalized
+# stdout, not the shell status. A Check that needs a command's rc must include it in stdout.
 # DECLARED LIMITS of --red, both measured on I0 and I6 of 20260918-a-excecao-do-chapeu-e-o-genero-
 # diferido at its plan commit (79dd4df). The expected is compared with the WHOLE stdout, blanks
 # folded: a Check whose expected is only the tail of what it prints (`sdd adr check …; echo rc=$?`
@@ -124,6 +127,13 @@
 #                                                `<k> of <n> … — a partial measure`, never `every one
 #                                                red at HEAD`, even when the list names them all.
 #                                                Run by the planner, never by run-all.sh)
+#        tests/check-checkpoint.sh --green <checkpoint>
+#                                               (run only done Checks from the checkpoint's repository
+#                                                root; report drift with expected and actual stdout
+#                                                and the shell rc; rc 93 when there is no done row)
+#
+#        tests/check-checkpoint.sh {--risks|--risks-required} <mission-directory>
+#                                               (validate links without running Checks; required also demands the marker)
 #
 # ── Known limits, stated so nobody re-discovers them as surprises ──────────────────────────────
 # NOT measured: a Check that reads a sensor WITHOUT merging stderr and greps for the assertion
@@ -400,9 +410,9 @@
 # Exit codes, one per cause, FIRST failure wins:
 #    0  clean                        1  a checkpoint has violations
 #   89  no temp dir (probes never ran)      90/91/92  a selftest probe failed
-#   93  a floor was breached (the scan was vacuous; for --red, no pending row)
+#   93  a floor was breached (the scan was vacuous, or --red/--green had no selected rows)
 #   94  a checkpoint named on the command line is missing or unreadable
-#   95  --red: the checkpoint is not inside a git work tree, so there is no root to run from
+#   95  --red/--green: the checkpoint is not inside a git work tree, so there is no root to run from
 #   96  unknown option (for --red, also an argument after the checkpoint that is no mode, and an
 #       --only whose list is missing, empty, or holds an empty id, a space or a line break)
 
@@ -1243,6 +1253,181 @@ surface() {
   ( cd "$1" && ls -1 docs/handoffs/*/checkpoint.md templates/checkpoint.md 2>/dev/null )
 }
 
+# Fence markers are interpreted relative to the active list, never after trimming away its indent.
+MARKDOWN_EXAMPLES_AWK='
+  function markdown_column(prefix, column,   i) {
+    for (i = 1; i <= length(prefix); i++) {
+      if (substr(prefix, i, 1) == "\t") column += 4 - column % 4
+      else column++
+    }
+    return column
+  }
+  function markdown_break(text,   compact) {
+    compact = text
+    gsub(/[ \t]/, "", compact)
+    return compact ~ /^(---+|[*][*][*]+|___+)$/
+  }
+  function markdown_atx(text) {
+    return match(text, /^#+/) && RLENGTH <= 6 && substr(text, RLENGTH + 1) ~ /^([ \t]|$)/
+  }
+  function markdown_table_columns(line, delimiter,   cells, columns, i) {
+    gsub(/\\[\\|]/, "x", line)
+    gsub(/^[ \t\r]+|[ \t\r]+$/, "", line)
+    sub(/^\|/, "", line)
+    sub(/\|$/, "", line)
+    columns = split(line, cells, /\|/)
+    if (delimiter)
+      for (i = 1; i <= columns; i++)
+        if (cells[i] !~ /^[ \t]*:?-+:?[ \t]*$/) return 0
+    return columns
+  }
+  function markdown_continuation(row, margin,   line, text, indent, delimiter, columns, delimiter_indent) {
+    line = markdown_rows[row]
+    sub(/\r$/, "", line)
+    match(line, /^[ \t]*/)
+    indent = markdown_column(substr(line, 1, RLENGTH), 0)
+    text = substr(line, RLENGTH + 1)
+    if (text == "") return ""
+    # Indented code cannot interrupt a paragraph and list prose can omit its indentation.
+    if (indent > margin + 3) return text
+    if (markdown_atx(text) || text ~ /^(>|<!--|[-+*][ \t]|0*1[.)][ \t])/ ||
+        text ~ /^(=+|-+)[ \t]*$/ || markdown_break(text) ||
+        (indent < margin && text ~ /^[0-9]+[.)][ \t]/)) return ""
+    if (match(text, /^(```+|~~~+)/) &&
+        (substr(text, 1, 1) == "~" || substr(text, RLENGTH + 1) !~ /`/)) return ""
+    delimiter = markdown_rows[row + 1]
+    if (indent >= margin && index(text, "|") && index(delimiter, "|") &&
+        delimiter ~ /^[ \t\r|:-]+$/) {
+      match(delimiter, /^[ \t]*/)
+      delimiter_indent = markdown_column(substr(delimiter, 1, RLENGTH), 0)
+      # A lazy continuation cannot start a table by moving to an ancestor container.
+      if (delimiter_indent >= margin && delimiter_indent <= margin + 3) {
+        columns = markdown_table_columns(delimiter, 1)
+        if (columns && columns == markdown_table_columns(text, 0)) return ""
+      }
+    }
+    return text
+  }
+  function markdown_inline_end(text, width, margin,   row, closer, offset) {
+    for (row = markdown_row; row <= NR; row++) {
+      if (row != markdown_row) {
+        if (margin < 0) return 0
+        text = markdown_continuation(row, margin)
+        if (text == "") return 0
+      }
+      if (!width) {
+        closer = index(text, "-->")
+        if (!closer) continue
+        offset = closer + 2
+      } else {
+        offset = 0
+        while (match(substr(text, offset + 1), /`+/)) {
+          offset += RSTART - 1 + RLENGTH
+          if (RLENGTH == width) break
+        }
+        if (RLENGTH != width) continue
+      }
+      inline_close_row = row
+      inline_close_tail = length(text) - offset
+      return 1
+    }
+    return 0
+  }
+  function markdown_inline_example(text, margin,   i, mark, width, excluded) {
+    if (inline_close_row > markdown_row) return 1
+    i = 1
+    if (inline_close_row == markdown_row) {
+      i = length(text) - inline_close_tail + 1
+      excluded = 1
+    }
+    if (text ~ /^>/ || (!index(text, "`") && !index(text, "<!--"))) return excluded
+    if (!excluded && (markdown_atx(text) || text ~ /^[|]/)) margin = -1
+    for (; i <= length(text); i++) {
+      mark = substr(text, i, 1)
+      if (mark == "\\") { i++; continue }
+      if (mark == "`") {
+        match(substr(text, i), /^`+/)
+        width = RLENGTH
+        if (!markdown_inline_end(substr(text, i + width), width, margin)) {
+          i += width - 1
+          continue
+        }
+        if (inline_close_row > markdown_row) return excluded
+        i = length(text) - inline_close_tail
+      } else if (substr(text, i, 4) == "<!--" &&
+                 markdown_inline_end(substr(text, i + 4), 0, margin)) {
+        if (inline_close_row > markdown_row) return 1
+        i = length(text) - inline_close_tail
+      }
+    }
+    return excluded
+  }
+  function markdown_example(line,   text, indent, margin, prefix, item, width, n, run, mark, rest) {
+    sub(/\r$/, "", line)
+    match(line, /^[ \t]*/)
+    indent = markdown_column(substr(line, 1, RLENGTH), 0)
+    text = substr(line, RLENGTH + 1)
+    if ((example_length || example_comment) && example_margin && text != "" && indent < example_margin) {
+      example_length = 0; example_comment = 0
+    }
+    if (example_length) {
+      if (indent >= example_margin && indent <= example_margin + 3 &&
+          match(text, /^(```+|~~~+)/) && substr(text, 1, 1) == example_mark &&
+          RLENGTH >= example_length && substr(text, RLENGTH + 1) ~ /^[ \t]*$/) example_length = 0
+      return 1
+    }
+    if (example_comment) {
+      if (index(text, "-->")) example_comment = 0
+      return 1
+    }
+    if (inline_close_row >= markdown_row)
+      return markdown_inline_example(text, example_depth ? example_list[example_depth] : 0)
+    if (text == "") { example_paragraph = 0; return 0 }
+    while (example_depth && indent < example_list[example_depth]) {
+      example_depth--; example_paragraph = 0
+    }
+    margin = example_depth ? example_list[example_depth] : 0
+    if (indent > margin + 3) return 1
+    if (example_paragraph && text ~ /^(=+|-+)[\t ]*$/) {
+      example_paragraph = 0
+      return 0
+    }
+    while (!markdown_break(text) && match(text, /^([-+*]|[0-9]+[.)])[ \t]+/)) {
+      n = RLENGTH
+      prefix = substr(text, 1, n)
+      item = prefix; sub(/[ \t]+$/, "", item)
+      width = markdown_column(prefix, indent)
+      if (length(item) > 10 || width - indent - length(item) > 4 || n == length(text) ||
+          (example_paragraph && item ~ /^[0-9]/ && item !~ /^0*1[.)]$/)) break
+      margin = width; indent = width
+      example_list[++example_depth] = margin
+      example_paragraph = 0
+      text = substr(text, n + 1)
+    }
+    if (match(text, /^(```+|~~~+)/)) {
+      n = RLENGTH
+      run = substr(text, 1, n)
+      rest = substr(text, n + 1)
+      mark = substr(run, 1, 1)
+      if (mark != "`" || rest !~ /`/) {
+        example_mark = mark; example_length = n; example_margin = margin
+        example_paragraph = 0
+        return 1
+      }
+    }
+    if (text ~ /^<!--/) {
+      if (!index(substr(text, 5), "-->")) {
+        example_comment = 1; example_margin = margin
+      }
+      example_paragraph = 0
+      return 1
+    }
+    # Resolve spans within their paragraph before treating an inline marker as HTML.
+    example_paragraph = !markdown_atx(text) && text !~ /^[|]/ && !markdown_break(text)
+    return markdown_inline_example(text, margin)
+  }
+'
+
 # rows_of <path> — one line per table row: "NF<TAB>ID<TAB>Status<TAB>Check cell".
 #
 # The row recognition is the raw `awk -F'|'` split, with NO rejoin of GFM's `\|` — deliberately
@@ -1269,22 +1454,32 @@ surface() {
 # that quotes a pipe is refused with it, as GFM renders it a row; a blank line cures it, and
 # build_tree's template carries that blank line, as the real one does.
 rows_of() {
-  awk -F'|' '
-    /^[ \t]*$/ { tbl = 0 }
-    { bare = (tbl && /\|/ && !/^[ \t]*\|/) }
-    bare { $0 = "|" $0 }
-    /^[ \t]*\|/ {
-      if (!tbl) wide = (NF >= 6)
-      tbl = 1
-      if (NF < 6 && !wide) next
-      id = $2; gsub(/^[ \t]+|[ \t]+$/, "", id)
-      if (id == "ID" || id ~ /^-+$/ || id == "") next
-      status = $5; gsub(/^[ \t]+|[ \t]+$/, "", status)
-      if (status == "Status") next
-      chk = $4; gsub(/^[ \t]+|[ \t]+$/, "", chk)
-      # An empty Status prints as "-": a tab is IFS whitespace to the reader, so an empty field
-      # would collapse and hand the Check cell over as the status.
-      printf "%d\t%s\t%s\t%s\n", (bare ? 0 : NF), id, (status == "" ? "-" : status), chk
+  awk -F'|' "$MARKDOWN_EXAMPLES_AWK"'
+    function checkpoint_record(   id, status, chk) {
+      if ($0 ~ /^[ \t]*$/) tbl = 0
+      bare = (tbl && /\|/ && !/^[ \t]*\|/)
+      if (bare) $0 = "|" $0
+      if ($0 ~ /^[ \t]*\|/) {
+        if (!tbl) wide = (NF >= 6)
+        tbl = 1
+        if (NF < 6 && !wide) return
+        id = $2; gsub(/^[ \t]+|[ \t]+$/, "", id)
+        if (id == "ID" || id ~ /^-+$/ || id == "") return
+        status = $5; gsub(/^[ \t]+|[ \t]+$/, "", status)
+        if (status == "Status") return
+        chk = $4; gsub(/^[ \t]+|[ \t]+$/, "", chk)
+        # An empty Status prints as "-": a tab is IFS whitespace to the reader, so an empty field
+        # would collapse and hand the Check cell over as the status.
+        printf "%d\t%s\t%s\t%s\n", (bare ? 0 : NF), id, (status == "" ? "-" : status), chk
+      }
+    }
+    { markdown_rows[NR] = $0 }
+    END {
+      for (markdown_row = 1; markdown_row <= NR; markdown_row++) {
+        $0 = markdown_rows[markdown_row]
+        if (markdown_example($0)) tbl = 0
+        else checkpoint_record()
+      }
     }' "$1"
 }
 
@@ -1620,16 +1815,16 @@ check_one() { # check_one <path> — one checkpoint, no floors, no doc assertion
   return 1
 }
 
-# --- --red: is each pending Check red at HEAD? (issue 92) --------------------------------------
+# --- Explicit Check replay: --red for PLAN, --green for REVIEW ---------------------------------
 #
-# The scan above never runs a Check, on purpose (see the header). This mode does, and only when a
-# person asks: the planner, before closing PLAN-AUTO, with the human in the room. A Check that is
+# The scan above never runs a Check, on purpose (see the header). Replay runs only on request.
+# The planner uses --red before closing PLAN-AUTO, with the human in the room. A Check that is
 # already green before its increment exists cannot tell done from not done — measured once in the
 # kit, I7 of 20260918-a-excecao-do-chapeu-e-o-genero-diferido, whose `105 finding(s)` was already
 # printed at the plan commit because a RESOLVED item stays in TODO.md until the merge.
 #
-# It EXECUTES the cell, which a model wrote. That is why it is a tool and never a gate: nothing in
-# the runner calls it, and run-all.sh does not either. Each cell runs in a FRESH `bash -c`, from
+# Replay EXECUTES the cell, which a model wrote. That is why it is a tool and never a gate: neither
+# the runner nor the suite runs mission Checks this way. Each cell runs in a FRESH `bash -c`, from
 # the root of the repository the checkpoint lives in, with stdin closed — never `eval`: even inside
 # $(…) an eval'd cell inherits this file's `set -uo pipefail` and functions, and `printf … | grep -q`
 # answers differently under pipefail than in the shell the executor runs the Check in.
@@ -1661,27 +1856,142 @@ red_cell() {
   [ -n "$RED_EXP" ]
 }
 
+# Validate links without running the Check cells. REVIEW decides whether they prove the mitigation.
+risk_links() {
+  local dir="$1" marker links rows line link nf id chk matches cell linked_fields
+  marker="$(awk '
+    { sub(/\r$/, "") }
+    NR == 1 && $0 == "---" { inside=1; next }
+    !inside || $0 == "---" { exit }
+    /^[ \t]*risk_links[ \t]*:/ {
+      sub(/^[^:]*:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print "version:" $0
+    }' "$dir/00-missao.md")" || return 1
+  if [ -z "$marker" ]; then
+    [ "$2" = --risks-required ] || return 0
+    fail '00-missao.md must declare risk_links: v1 before approval'
+    return 1
+  fi
+  if [ "$marker" != version:v1 ]; then
+    fail '00-missao.md: risk_links must be declared once as v1'
+    return 1
+  fi
+
+  local -a format=()
+  mapfile -t format < "$ROOT/templates/risk-links.pt-BR.txt" || return 1
+  if [ -z "${format[0]-}" ] || [ -z "${format[1]-}" ] || [ -z "${format[2]-}" ] || [ -n "${format[3]+x}" ]; then
+    fail 'kit risk-link format must define a heading, table header and no-risks declaration'
+    return 1
+  fi
+  links="$(awk -F'|' -v heading="${format[0]}" -v header_line="${format[1]}" -v none="${format[2]}" "$MARKDOWN_EXAMPLES_AWK"'
+    BEGIN { split(header_line, labels, /\|/) }
+    function trim(s) { gsub(/^[ \t]+|[ \t\r]+$/, "", s); return s }
+    function reject(why) { print "01-plano.md:" markdown_row ": " why > "/dev/stderr"; bad=1; exit 1 }
+    function risk_record(   i) {
+      if ($0 == heading) {
+        if (section) reject("duplicate risk section")
+        section=markdown_row; inside=1; return
+      }
+      if (!inside) return
+      if (/^##? /) { inside=0; return }
+      if (/^[ \t]*$/) {
+        if (header && !risks) reject("risk table has no rows")
+        if (risks) ended=1
+        return
+      }
+      if (!header && !risks && $0 == none) { risks=1; ended=1; return }
+      if (ended) reject("unexpected content after the risk declaration")
+      if (!header) {
+        if (NF != 6) reject("risk table needs its link column (or declare no risks)")
+        for (i=1; i<=6; i++) if (trim($i) != trim(labels[i]))
+          reject("risk table needs its link column (or declare no risks)")
+        header=1; return
+      }
+      if (NF != 6 || trim($1) != "" || trim($6) != "") reject("expected four risk columns with a link")
+      if (!separator) {
+        for (i=2; i<=5; i++) if (trim($i) !~ /^:?-+:?$/) reject("missing risk table separator")
+        separator=1; return
+      }
+      if (trim($2) == "" || trim($4) == "") reject("risk and mitigation must not be empty")
+      printf "%d\t%s\n", markdown_row, trim($5)
+      risks++
+    }
+    { markdown_rows[NR] = $0 }
+    END {
+      for (markdown_row = 1; markdown_row <= NR; markdown_row++) {
+        $0 = markdown_rows[markdown_row]
+        sub(/\r$/, "")
+        if (!markdown_example($0)) risk_record()
+      }
+      if (!bad && !risks) {
+        printf "01-plano.md:%d: missing risk rows or explicit no-risks declaration\n", (section ? section : 1) > "/dev/stderr"
+        exit 1
+      }
+    }' "$dir/01-plano.md")" || return 1
+  [ -n "$links" ] || return 0
+  rows="$(rows_of "$dir/checkpoint.md")" || return 1
+  local deferred='^adiado → [0123456789]{8}-[abcdefghijklmnopqrstuvwxyz0123456789-]+$'
+  while IFS=$'\t' read -r line link; do
+    [[ $link =~ $deferred ]] && continue
+    matches=0; cell=''; linked_fields=0
+    while IFS=$'\t' read -r nf id _ chk; do
+      if [ "$id" = "$link" ]; then
+        matches=$((matches + 1))
+        linked_fields="$nf"
+        [ "$nf" != 7 ] || cell="$chk"
+      fi
+    done <<< "$rows"
+    if [ "$matches" -eq 1 ] && [ "$linked_fields" -gt 7 ]; then
+      fail "01-plano.md:$line: checkpoint.md row $link has extra columns. Check cells cannot contain pipes, including escaped pipes"
+      return 1
+    fi
+    if [ -z "$link" ] || [ "$matches" -ne 1 ] || ! red_cell "$cell" ||
+       [ -z "$(red_norm "$RED_CMD")" ] || [ -z "$(red_norm "$RED_EXP")" ] ||
+       ! bash -n -c "$RED_CMD" 2>/dev/null; then
+      fail "01-plano.md:$line: link '${link:-<empty>}' must name exactly one increment with an executable Check or a concrete deferred mission"
+      return 1
+    fi
+  done <<< "$links"
+}
+
 # red_one <checkpoint> [whole | list | only <id>[,<id>…]] — 0 every pending Check is red at HEAD (or
 # listed, or the named ones red); 1 one is not; 93/94/95. The mode comes from red_args, which owns the
 # argument grammar. `list` runs nothing; `only` runs the named Checks and ends with a line of its own,
 # because `every one red at HEAD` is what the acceptance and PLAN-AUTO read, and a partial measure
 # must never print it — not even when the list names every pending row.
+# `green` is selected only by --green and verifies completed Checks under the same stdout contract.
 red_one() {
   local path="${1-}" mode="${2-whole}" ids="${3-}" label top rows nf id st chk out rc got want
-  local n=0 k=0 bad=0 i p hit
+  local n=0 k=0 bad=0 i p hit target=pending option=--red shown
   local -a named=() pend=()
   if [ -z "$path" ] || [ ! -r "$path" ]; then
     fail "checkpoint not readable: ${path:-<none>}"
     return 94
   fi
   label="$(basename -- "$path")"
+  if [ "$mode" = green ]; then target='done'; option=--green; fi
   # The root is the checkpoint's repository, never the cwd — the same resolution as rule 5.
   top="$(git -C "$(dirname -- "$path")" rev-parse --show-toplevel 2>/dev/null)" || top=''
   if [ -z "$top" ]; then
-    fail "$label is not inside a git work tree — --red runs each Check from the root of the checkpoint's repository, and there is none"
+    fail "$label is not inside a git work tree — $option runs each Check from the root of the checkpoint's repository, and there is none"
     return 95
   fi
-  rows="$(rows_of "$path")"
+  if [ "$mode" = green ]; then check_one "$path" >/dev/null || return $?; fi
+  rows="$(rows_of "$path")" || return 1
+  if [ "$mode" = green ]; then
+    while IFS=$'\t' read -r nf id st chk; do
+      [ -n "$nf" ] || continue
+      case "$st" in
+        pending|doing|blocked) ;;
+        done)
+          if ! red_cell "$chk"; then
+            fail "$label: $id has a Check outside the strict form \`command\` → \`expected\` — no Check was run"
+            bad=1
+          fi ;;
+        *) fail "$label: $id has invalid status '$st' — no Check was run"; bad=1 ;;
+      esac
+    done <<< "$rows"
+    [ "$bad" -eq 0 ] || return 1
+  fi
   # --only checks its ids against the pending rows BEFORE any Check runs: an id that names no pending
   # row is a typo or a closed increment, and running the others first would open the very windows
   # the relay reached for --only to spare. Each id is compared WHOLE, as an element of an array and
@@ -1720,7 +2030,7 @@ red_one() {
       fail "$label: row $id splits into $((nf - 2)) column(s) — --red cannot tell its Status from its Check; run --check first"
       bad=$((bad + 1)); continue
     fi
-    [ "$st" = pending ] || continue
+    [ "$st" = "$target" ] || continue
     n=$((n + 1))
     if [ "$mode" = only ]; then
       hit=0
@@ -1740,7 +2050,16 @@ red_one() {
     fi
     out="$(CDPATH='' cd -- "$top" && bash -c "$RED_CMD" 2>/dev/null < /dev/null)"; rc=$?
     got="$(red_norm "$out")"; want="$(red_norm "$RED_EXP")"
-    if [ -z "$got" ]; then
+    if [ "$mode" = green ]; then
+      if [ -n "$got" ] && [ "$got" = "$want" ]; then
+        pass "$label: $id is green (prints '$got', rc $rc)"
+      else
+        shown="'$got'"
+        if [ -z "$got" ]; then shown='<empty stdout>'; fi
+        fail "$label: $id: expected '$want', got $shown (rc $rc)"
+        bad=1
+      fi
+    elif [ -z "$got" ]; then
       fail "$label: $id printed nothing (rc $rc) — a Check has to print a value before the work exists, or its red cannot be written down as the before"
       bad=$((bad + 1))
     elif [ "$got" = "$want" ]; then
@@ -1751,11 +2070,12 @@ red_one() {
     fi
   done <<< "$rows"
   if [ "$n" -eq 0 ]; then
-    fail "$label has no pending row — --red measured nothing"
+    fail "$label has no $target row — $option measured nothing"
     return 93
   fi
   [ "$bad" -eq 0 ] || return 1
   case "$mode" in
+    green) pass "$label: $n done Check(s), every one green" ;;
     list) pass "$label: $n pending Check(s) listed, none run" ;;
     only) pass "$label: $k of $n pending Check(s) run, each red at HEAD; $((n - k)) not run — a partial measure" ;;
     *)    pass "$label: $n pending Check(s), every one red at HEAD" ;;
@@ -1814,7 +2134,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=461
+PROBE_FLOOR=493
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -3582,6 +3902,151 @@ ARGV
     "$rf" --red --only I1
   [ "$FAILS" -eq "$rl_f0" ] && \
     rule_ok "--red --list runs no Check, and --red --only never says every one red at HEAD ($((PROBES - rl_p0)) probe(s))"
+  local green_f0="$FAILS" green_witness="$red/ran-check"
+  cp_head "$rf"
+  cp_row "$rf" I1 '`cat rootmark; exit 7` → `before`'
+  cp_row "$rf" I2 '`touch ran-check; echo pending` → `pending`' pending
+  cp_row "$rf" R1 '`touch ran-fix; echo fixed` → `fixed`'
+  probe 'review reports what changed in a completed Check after a fix' 1 \
+    "I1: expected 'before', got 'here' (rc 7)" "$rf" --green
+  probe_on 'review leaves the pending Check untouched' 1 notran "$green_witness" "$rf" --green
+  probe_on 'review still runs later completed Checks after a mismatch' 1 ran "$red/ran-fix" "$rf" --green
+  cp_head "$rf"
+  cp_row "$rf" I1 '`cat rootmark; printf "  again\n"; echo noise >&2; exit 7` → `here again`'
+  cp_row "$rf" I2 '`touch ran-check; echo pending` → `pending`' pending
+  probe_on 'review compares normalized stdout from the checkpoint repository and skips pending' 0 \
+    notran "$green_witness" "$rf" --green
+  probe 'review reports how many completed Checks matched' 0 '1 done Check(s), every one green' "$rf" --green
+  printf '\n%s\n' '   ````markdown' >> "$rf"
+  cp_row "$rf" I9 '`echo 1` → `1`'
+  printf '%s\n' '   ```' >> "$rf"
+  cp_row "$rf" R9 '`echo 1` → `1`'
+  printf '%s\n' '   ````' '' '<!--' >> "$rf"
+  cp_row "$rf" R8 '`echo 1` → `1`'
+  printf '%s\n' '-->' >> "$rf"
+  probe 'review ignores example rows in fences and comments' \
+    0 '1 done Check(s), every one green' "$rf" --green
+  printf '%s\n' '1. Example list' '' '    ~~~markdown' \
+    '    | I9 | example | `echo one` → `one` | done | abc1234 |' '    ~~~' \
+    '    <!--' '    | R9 | example | `echo two` → `two` | done | abc1234 |' '    -->' '' \
+    '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' > "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'review ignores fenced and commented examples nested in a list' \
+    0 '1 done Check(s), every one green' "$rf" --green
+  printf '%s\n' '~~~markdown' '    ~~~' \
+    '| I9 | example | `echo one` → `one` | done | abc1234 |' '~~~' '' \
+    '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' > "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'an indented literal cannot close a root fence during replay' \
+    0 'I1 is green' "$rf" --green
+  probe_on 'a literal inside a root fence never selects the example row' \
+    0 absent 'I9 is green' "$rf" --green
+  printf '%s\n' '    ~~~literal' '' \
+    '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' > "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'an indented literal cannot open a fence over actual Check rows' \
+    0 '1 done Check(s), every one green' "$rf" --green
+  printf '%s\n' 'A heading' '===' '2. Example list' '   ~~~markdown' \
+    '   | I9 | example | `echo example` → `example` | done | abc1234 |' '    ~~~' '' \
+    '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' > "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'review reads actual Check rows after a Setext heading and numbered list' \
+    0 'I1 is green' "$rf" --green
+  cp_head "$rf"; cp_row "$rf" I1 '`echo actual` → `actual`'
+  printf '\n' >> "$rf"
+  printf '%s\n' 'Notes <!--' \
+    '| I9 | example | `echo example` → `example` | done | abc1234 |' '-->' >> "$rf"
+  probe 'review continues to select the actual Check after an inline comment' \
+    0 'I1 is green' "$rf" --green
+  probe_on 'review never selects a Check inside a multiline inline comment' \
+    0 absent 'I9 is green' "$rf" --green
+
+  printf '%s\n' 'Notes `` literal ` and <!-- ``' 'Also \<!--' '' \
+    '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' > "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'code spans and escaped comment markers leave actual Check rows visible' \
+    0 '1 done Check(s), every one green' "$rf" --green
+  printf '%s\n' 'Notes `` literal' 'and <!-- here ``' '' \
+    '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' > "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'a multiline code span keeps its comment marker literal during replay' \
+    0 '1 done Check(s), every one green' "$rf" --green
+  printf '%s\n' 'Notes <!--' 'First note' '--> <!--' \
+    '| I9 | example | Sample | done | abc1234 |' '-->' '' > "$rf"
+  printf '%s\n' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' >> "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'static checkpoint reading keeps adjacent comments together through their closing lines' \
+    0 '1 row(s)' "$rf" --check
+  printf '%s\n' '- Notes <!--' '  First note' \
+    '| I9 | example | Sample | done | abc1234 |' '  -->' '' > "$rf"
+  printf '%s\n' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' >> "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'static checkpoint reading keeps a lazy list continuation inside its paragraph' \
+    0 '1 row(s)' "$rf" --check
+  printf '%s\n' 'Notes <!--' '| Label | Example |' '| --- |' \
+    '| I9 | example | Sample | done | abc1234 |' '-->' '' > "$rf"
+  printf '%s\n' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' >> "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'static checkpoint reading keeps mismatched table columns inside the paragraph' \
+    0 '1 row(s)' "$rf" --check
+  printf '%s\n' 'Notes <!--' '    Indented note' \
+    '| I9 | example | Sample | done | abc1234 |' '-->' '' > "$rf"
+  printf '%s\n' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' >> "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'static checkpoint reading keeps an indented continuation inside its paragraph' \
+    0 '1 row(s)' "$rf" --check
+  printf '%s\n' 'Notes <!--' '| Topic | Description |' '    | --- | --- |' \
+    '| I9 | example | Sample | done | abc1234 |' '-->' '' > "$rf"
+  printf '%s\n' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' >> "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'static checkpoint reading keeps a code-indented delimiter inside its paragraph' \
+    0 '1 row(s)' "$rf" --check
+  printf '%s\n' 'Notes <!--' \
+    '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' > "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  printf '%s\n' '-->' >> "$rf"
+  probe 'static checkpoint reading sees the table when its delimiter starts in the same container' \
+    0 '1 row(s)' "$rf" --check
+  printf '%s\n' '- Notes <!--' '| Topic | Description |' '| --- | --- |' \
+    '| I9 | example | Sample | done | abc1234 |' '-->' '' > "$rf"
+  printf '%s\n' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' >> "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'static checkpoint reading keeps an unindented table lookalike inside list prose' \
+    0 '1 row(s)' "$rf" --check
+  printf '%s\n' 'Notes <!--' '####### Continued paragraph' \
+    '| I9 | example | Sample | done | abc1234 |' '-->' '' > "$rf"
+  printf '%s\n' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' >> "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'static checkpoint reading keeps seven hashes inside paragraph text' \
+    0 '1 row(s)' "$rf" --check
+  printf '%s\n' '- Notes <!--' \
+    '  | ID | Increment | Check | Status | Commit |' '  |---|---|---|---|---|' > "$rf"
+  printf '  ' >> "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  printf '%s\n' '  -->' >> "$rf"
+  probe 'static checkpoint reading sees a table that starts inside the active list item' \
+    0 '1 row(s)' "$rf" --check
+  cp_head "$rf"; cp_row "$rf" I1 '`false` → `before`'
+  probe 'review refuses empty stdout and reports expected, actual and rc' 1 \
+    "I1: expected 'before', got <empty stdout> (rc 1)" "$rf" --green
+  cp_head "$rf"; cp_row "$rf" I2 '`echo pending` → `pending`' pending
+  probe 'review distinguishes no completed Checks from a green measure' 93 'has no done row' "$rf" --green
+  cp_head "$rf"; cp_row "$rf" I1 '`touch ran-check; echo here` → `here`'
+  probe_on 'the static check does not run a completed Check' 0 notran "$green_witness" "$rf" --check
+  printf 'I2 | slice | `echo here` → `here` | done | abc1234 |\n' >> "$rf"
+  probe 'review refuses an unreadable row by name' 1 "row I2 has no leading '|'" "$rf" --green
+  probe_on 'review validates the whole table before running any Check' 1 notran "$green_witness" "$rf" --green
+  cp_head "$rf"; cp_row "$rf" I1 '`touch ran-check; echo here` → `here`'
+  cp_row "$rf" I2 'echo here → here'
+  probe 'review names a completed Check it cannot parse' 1 "I2 has a Check outside the strict form" "$rf" --green
+  probe_on 'review refuses an unreadable completed Check before running any Check' 1 \
+    notran "$green_witness" "$rf" --green
+  cp_head "$rf"; cp_row "$rf" I1 '`echo here` → `here`' complete
+  probe 'review refuses a row with an unknown status' 1 "I1 has invalid status 'complete'" "$rf" --green
+  if [ "$FAILS" -eq "$green_f0" ]; then
+    pass 'review replays completed checks and reports drift'
+  fi
+
   # bash 4.0-4.3 call an EMPTY array unbound under `set -u`, and the kit promises bash 4+ (issue
   # #223): `"${w[*]}"` over a Check that printed nothing killed red_norm with `w[*]: unbound
   # variable` on stderr — measured in docker bash:4.3, the verdict right only because the dead
@@ -3625,10 +4090,15 @@ case "${1:-}" in
   --selftest) selftest; exit $? ;;
   # `${2-}` and not `${2:-}`: an EMPTY argument is a caller passing an unset variable, and it must
   # not default into a path that answers "ok" about a file nobody named.
+  --risks|--risks-required)
+              if [ "$#" -ne 2 ] || [ -z "$2" ]; then fail "$1 takes one mission directory"; exit 96; fi
+              risk_links "$2" "$1"; exit $? ;;
   --check)    check_one "${2-}"; exit $? ;;
   --scan)     scan "${2-}"; exit $? ;;
   --calibrate) calibrate "${2-}"; exit $? ;;
   --red)      red_args "$@"; exit $? ;;
+  --green)    if [ "$#" -gt 2 ]; then fail '--green takes one checkpoint path'; exit 96; fi
+              red_one "${2-}" green; exit $? ;;
   '')         selftest || exit $?
               rc=0
               calibrate "$ROOT" || rc=1

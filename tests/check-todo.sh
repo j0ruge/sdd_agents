@@ -139,6 +139,9 @@
 #                                           (measure the anchors only — ADR 0011 — of every open item,
 #                                            or of those whose anchor starts with <prefix>; one
 #                                            `FAIL  line …` per violation, then one summary line)
+#        tests/check-todo.sh --projected-merge <base> <head> <repo-relative-file>
+#                                           (measure anchors and duplicate open item numbers in
+#                                            the clean merge of two local commits)
 #
 # Env: SDD_TODO_FILE overrides which file the no-arg form checks; SDD_TODO_CAP overrides the
 #      per-item line budget (a positive integer; anything else exits 95).
@@ -566,11 +569,19 @@ todo_awk() {
         tt = spans(ttl); gsub(/\t/, "\t\036", tt)
         print start tt spans(rest)
       }
-      if (mode == "lint") {
-        # Rule 7: the file numbers its items when one title opens with digits and a dot.
-        if (first ~ /^- \[ \] \*\*[0-9]+\. /) {
-          nn = substr(first, 9); sub(/\..*$/, "", nn); itemno[nn + 0] = 1
+      # Rule 7 and the projection share the numbered open title grammar.
+      if ((mode == "lint" || mode == "numbers") && first ~ /^- \[ \] \*\*[0-9]+\. /) {
+        nn = substr(first, 9); sub(/\..*$/, "", nn)
+        if (mode == "lint") itemno[nn + 0] = 1
+        else {
+          sub(/^0+/, "", nn); if (nn == "") nn = "0"
+          key = "n" nn
+          if (key in first_number)
+            print "  line " start ": duplicate open item number " nn " (first at line " first_number[key] ")"
+          else first_number[key] = start
         }
+      }
+      if (mode == "lint") {
         bare_scan(body, start)
         if (first !~ /^- \[ \] \*\*/)
           print "  line " start ": item does not open with `- [ ] **<title>**`"
@@ -894,6 +905,8 @@ todo_awk() {
             print "  line " cand_at[k] ": a bare #" cand_n[k] " names item " cand_n[k] " of this file — write `item " cand_n[k] "`, or `PR #" cand_n[k] "` / `owner/repo#" cand_n[k] "` when it is not the item"
       if (marked && !dseen && mode == "lint")
         print "  line " NR ": no decided section — the skeleton ends with a `##` whose next line is " dmark
+      if (mode == "numbers" && (!oseen || !dseen))
+        print "  line " NR ": cannot identify the open and decided sections"
       if (mode == "count") print items + 0
     }
   ' "$f"
@@ -1063,6 +1076,71 @@ EOF
   [ "$cfail" -eq 0 ] || { FAILS=$((FAILS + cfail)); fail_rc 90; }
   rm -rf "$box"
   HELPER_CONTROLS_RAN=1
+}
+
+projected_probe() {
+  local want="$1" base="$2" head="$3" file="$4" expected="$5" out rc=0
+  PROBES=$((PROBES + 1))
+  out="$(bash "$SELF" --projected-merge "$base" "$head" "$file" 2>&1)" || rc=$?
+  if [ "$rc" -ne "$want" ] || [[ "$out" != *"$expected"* || "$out" != *"$base"* || "$out" != *"$head"* ]]; then
+    printf '  SELFTEST FAIL  projected merge expected rc %s and %s for %s + %s, got rc %s: %s\n' \
+      "$want" "$expected" "$base" "$head" "$rc" "$out" >&2
+    FAILS=$((FAILS + 1)); fail_rc 92
+  fi
+}
+
+projected_fixture() {
+  local repo="$1" file='notes/team TODO.md' root base anchor numbered linked before after
+  mkdir -p "$repo/notes" "$repo/src" && cd -- "$repo" && git init -q &&
+    git config user.name 'Fixture' && git config user.email fixture@example.invalid &&
+    git config --local commit.gpgsign false || return 92
+  {
+    printf '%s\n' '## Open' '<!-- sdd:open -->' '' '### First' ''
+    seq 1 10 | sed 's/^/> Context /'
+    printf '%s\n' '' '### Second' '' '## Decided' '<!-- sdd:decided -->' \
+      '- **85. A decided entry** — `evidence.md` (2026-11-30)'
+  } > "$file"
+  seq 1 40 | sed '20s/.*/target_symbol/' > src/code.sh
+  printf '%s\n' 'src/code.sh export-ignore' > .gitattributes
+  git add . && git commit -qm root && root="$(git rev-parse HEAD)" || return 92
+
+  sed -i '/^### First$/a\- [ ] **85. First entry** — `src/code.sh:1` (`target_symbol`) — relates to issue #85.\n  Direction: keep it. — found by `sdd-qa` in mission `20261130-probe` (2026-11-30)' "$file"
+  seq 1 16 | sed 's/^/padding /' | cat - src/code.sh > src/shifted && mv src/shifted src/code.sh
+  git add . && git commit -qm base && base="$(git rev-parse HEAD)" || return 92
+  assert_rc 0 'base TODO passes on its own tree' bash "$SELF" --check "$file"
+
+  git checkout -q --detach "$root" || return 92
+  sed -i '/^### Second$/a\- [ ] **A line anchor** — `src/code.sh:20` (`target_symbol`) — relates to issue #85.\n  Direction: keep it. — found by `sdd-qa` in mission `20261130-probe` (2026-11-30)' "$file"
+  git commit -qam anchor && anchor="$(git rev-parse HEAD)" || return 92
+  assert_rc 0 'line anchor passes on its own tree' bash "$SELF" --check "$file"
+
+  mv -- src/code.sh src/target.sh && ln -s -- target.sh src/code.sh &&
+    git add -- src/code.sh src/target.sh && git commit -qm linked &&
+    linked="$(git rev-parse HEAD)" || return 92
+  assert_rc 0 'local anchors follow an internal symlink' bash "$SELF" --anchors "$file"
+
+  git checkout -q --detach "$root" || return 92
+  sed -i '/^### Second$/a\- [ ] **85. Second entry** — `src/code.sh:1` (`target_symbol`) — matters.\n  Direction: keep it. — found by `sdd-qa` in mission `20261130-probe` (2026-11-30)' "$file"
+  git commit -qam numbered && numbered="$(git rev-parse HEAD)" || return 92
+  assert_rc 0 'numbered TODO passes on its own tree' bash "$SELF" --check "$file"
+
+  printf 'staged\n' > staged.txt && git add staged.txt && printf 'unstaged\n' > staged.txt || return 92
+  before="$(git symbolic-ref -q HEAD || git rev-parse HEAD) $(sha256sum .git/index staged.txt "$file" src/code.sh)" || return 92
+  cd notes || return 92
+  projected_probe 0 "$root" "$root" "$file" '0 measured, 0 off target'
+  projected_probe 0 "$root" "$anchor" "$file" '1 measured, 0 off target'
+  projected_probe 1 "$root" "$linked" "$file" 'For a symlink alias, cite the regular target file directly in the TODO.'
+  projected_probe 0 "$root" "$anchor" "././$file/" '1 measured, 0 off target'
+  projected_probe 1 "$root" "$anchor" './../TODO.md' 'expected a repository-relative TODO path'
+  projected_probe 0 "$root" "$numbered" "$file" '1 measured, 0 off target'
+  projected_probe 1 "$base" "$anchor" "$file" 'anchor `src/code.sh:20` is off target'
+  projected_probe 1 "$base" "$numbered" "$file" 'duplicate open item number 85'
+  projected_probe 1 "$anchor" "$numbered" "$file" 'merge conflict'
+  projected_probe 1 "$root" "$anchor" 'notes/missing.md' 'missing.md'
+  projected_probe 1 "$root" 'missing-commit' "$file" 'not a commit'
+  cd .. || return 92
+  after="$(git symbolic-ref -q HEAD || git rev-parse HEAD) $(sha256sum .git/index staged.txt "$file" src/code.sh)" || return 92
+  assert_rc 0 'projection leaves HEAD, the index and working files unchanged' test "$before" = "$after"
 }
 
 selftest() {
@@ -2871,6 +2949,20 @@ EOF
   done
   rule_end 2 '--resolved bounds work on consecutive blank lines'
 
+  rule_begin
+  local projected_cwd="$PWD" signing_config="$box/projected-signing.conf"
+  git config --file "$signing_config" commit.gpgsign true &&
+    git config --file "$signing_config" gpg.program false || return 92
+  if ! GIT_CONFIG_GLOBAL="$signing_config" projected_fixture "$box/projected"; then
+    printf '  SELFTEST FAIL  could not prepare the projected merge fixture\n' >&2
+    FAILS=$((FAILS + 1)); fail_rc 92
+  fi
+  cd -- "$projected_cwd" || return 92
+  rule_end 16 'projected merge checks anchors and item numbers'
+  if [ "$FAILS" -eq "$RULE_MARK_FAILS" ]; then
+    printf '  ok    projected merge checks anchors and item numbers\n'
+  fi
+
   # Floor on the probe COUNT, for the same reason every other floor here exists: neutering all the
   # assert_* call sites made the summary print "0 probe(s)" and exit 0 — a selftest that ran
   # nothing reads exactly like a selftest that passed. The number moves only on purpose.
@@ -2965,7 +3057,7 @@ check_file() {
   # Lint BEFORE the floor, and the order is load-bearing: a stray unclosed fence above the first
   # item swallows every item, so the floor would fire first and answer "did the format change?"
   # when the parser knows the precise cause and has it ready to print.
-  collect_violations "$file" "$cap"
+  collect_violations "$file" "$cap" || return $?
   violations="$VIOLATIONS"
   if [ -n "$violations" ]; then
     printf '  FAIL  %s does not hold its shape:\n' "$(basename -- "$file")" >&2
@@ -2997,7 +3089,7 @@ check_file() {
 # can never disagree about what a violation is.
 collect_violations() {
   VIOLATIONS="$(lint_todo "$1" "$2")"
-  anchor_scan "$1" "" lint
+  anchor_scan "$1" "" lint || return $?
   if [ -n "$ANCHOR_VIOLATIONS" ]; then
     VIOLATIONS="${VIOLATIONS:+$VIOLATIONS$'\n'}$ANCHOR_VIOLATIONS"
   fi
@@ -3032,9 +3124,8 @@ ANCHOR_BASE_OVERRIDE=''
 # would answer about the wrong files, and a file that exists only in the kit would pass. `git -C`
 # and no `cd`, so no CDPATH can print into the substitution.
 #
-# ANCHOR_BASE_OVERRIDE wins when set, and only baseline_file sets it, for the one call that collects
-# the ref's copy: that copy lives in a temp file whose own directory is the wrong root, and every
-# anchor of it would name no file. Initialised empty below, so the environment cannot inject it.
+# ANCHOR_BASE_OVERRIDE wins when set. The baseline's temporary copy resolves against its repo;
+# the projected file resolves against the root of its materialized tree, not against its directory.
 anchor_base() {
   [ -z "$ANCHOR_BASE_OVERRIDE" ] || { printf '%s\n' "$ANCHOR_BASE_OVERRIDE"; return 0; }
   local dir; dir="$(dirname -- "$1")"
@@ -3050,15 +3141,18 @@ anchor_base() {
 #   ANCHOR_VIOLATIONS  one `  line <L>: anchor `…` …` per violation, the lint's own shape
 # The caller has already refused an unreadable or unmarked file.
 anchor_scan() {
-  local file="$1" prefix="${2-}" lint="${3-}" base breal real line start anchor ai i path n sp sym hits hit best dist
+  local file="$1" prefix="${2-}" lint="${3-}" base breal real line start anchor ai i path n sp sym hits hit best dist rows
   # Every loop over these reads `${a[@]+"${a[@]}"}`: under `set -u`, bash 4.0-4.3 calls an EMPTY
   # array unbound and aborts, and the kit promises bash 4+ (bin/sdd reads its probe_agent the same
   # way). An item whose head carries no span at all is exactly an empty `sp_list` (PR #167 review).
   local -a sp_list
   ANCHOR_MEASURED=0; ANCHOR_VIOLATIONS=''
+  rows="$(todo_awk "$file" 1 anchors)" || {
+    printf '  FAIL  could not parse anchors in %s\n' "$file" >&2; return 93; }
   base="$(anchor_base "$file")"
   breal="$(realpath -e -- "$base" 2>/dev/null)" || breal="$base"
   while IFS= read -r line; do
+    [ -n "$line" ] || continue
     start="${line%%$'\t'*}"
     IFS=$'\t' read -r -a sp_list <<< "${line#"$start"}"
     if [ "$lint" = lint ]; then
@@ -3124,7 +3218,7 @@ anchor_scan() {
     elif [ "$n" -gt 1 ] && [ $(( best > n ? best - n : n - best )) -gt "$ANCHOR_REACH" ]; then
       ANCHOR_VIOLATIONS+="  line $start: anchor \`$anchor\` is off target — nearest \`$sym\` is at line $best"$'\n'
     fi
-  done < <(todo_awk "$file" 1 anchors)
+  done <<< "$rows"
   ANCHOR_VIOLATIONS="${ANCHOR_VIOLATIONS%$'\n'}"
 }
 
@@ -3133,7 +3227,7 @@ anchor_scan() {
 anchors_file() {
   local file="${1-}" m=0
   require_marked_file "$file" || return $?
-  anchor_scan "$file" "${2-}"
+  anchor_scan "$file" "${2-}" || return $?
   if [ -n "$ANCHOR_VIOLATIONS" ]; then
     m="$(grep -c . <<< "$ANCHOR_VIOLATIONS")"
     sed 's/^  /  FAIL  /' <<< "$ANCHOR_VIOLATIONS" >&2
@@ -3142,6 +3236,80 @@ anchors_file() {
   fi
   printf '  ok    anchors: %d measured, 0 off target\n' "$ANCHOR_MEASURED"
 }
+
+projected_merge() (
+  local base_ref="$1" head_ref="$2" file="$3" base head objects format scratch projection rc=0 tree
+  local entry path mode oid diagnostics anchor_report
+  if ! base="$(git --no-replace-objects rev-parse --verify --end-of-options "${base_ref}^{commit}" 2>/dev/null)" ||
+     ! head="$(git --no-replace-objects rev-parse --verify --end-of-options "${head_ref}^{commit}" 2>/dev/null)"; then
+    printf '  FAIL  projected merge base=%s head=%s: base or head is not a commit of this repository\n' \
+      "$base_ref" "$head_ref" >&2
+    return 1
+  fi
+  projection_failure() { printf '  FAIL  projected merge base=%s head=%s: %s\n' "$base" "$head" "$1" >&2; }
+  # Use the same relative-path spelling accepted for TODO_FILE by load_config.
+  while [ "${file#./}" != "$file" ]; do file="${file#./}"; done
+  while [ "${file%/}" != "$file" ]; do file="${file%/}"; done
+  case "/$file/" in *'//'* | *'/../'* | *'/./'*)
+    projection_failure "expected a repository-relative TODO path: $file"; return 1 ;; esac
+  objects="$(git rev-parse --path-format=absolute --git-path objects)" &&
+    format="$(git rev-parse --show-object-format)" &&
+    scratch="$(mktemp -d "${TMPDIR:-/tmp}/sdd-projected-todo-XXXXXX")" || {
+      projection_failure 'could not prepare a temporary repository'; return 1; }
+  trap 'rm -rf -- "$scratch"' EXIT
+
+  # A scratch object store keeps merge objects out of the checkout and uses no local merge drivers.
+  export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ATTR_NOSYSTEM=1
+  local -a projection_git=(git --git-dir="$scratch/repo")
+  git init -q --bare --template= --object-format="$format" "$scratch/repo" &&
+    printf '%s\n' "$objects" > "$scratch/repo/objects/info/alternates" &&
+    mkdir -- "$scratch/tree" || { projection_failure 'could not initialize the temporary repository'; return 1; }
+
+  projection="$("${projection_git[@]}" merge-tree --write-tree "$base" "$head" 2>&1)" || rc=$?
+  case "$rc" in
+    0) tree="${projection%%$'\n'*}" ;;
+    1) projection_failure "merge conflict: $projection"; return 1 ;;
+    *) projection_failure "git merge-tree failed (rc $rc): $projection"; return 1 ;;
+  esac
+
+  # Raw blobs avoid checkout filters and archive attributes. Never follow links from the projection.
+  "${projection_git[@]}" ls-tree -rz "$tree" > "$scratch/entries" || {
+    projection_failure 'could not list the projected tree'; return 1; }
+  while IFS= read -r -d '' entry; do
+    path="${entry#*$'\t'}"
+    case "/$path/" in *'//'* | *'/../'* | *'/./'*)
+      projection_failure "invalid path in the projected tree: $path"; return 1 ;; esac
+    read -r mode _ oid <<< "${entry%%$'\t'*}"
+    case "$mode" in 100644 | 100755) ;; *) continue ;; esac
+    if [[ "$path" == */* ]]; then
+      mkdir -p -- "$scratch/tree/${path%/*}" || {
+        projection_failure "could not prepare directory for: $path"; return 1; }
+    fi
+    "${projection_git[@]}" cat-file blob "$oid" > "$scratch/tree/$path" || {
+        projection_failure "could not read projected file: $path"; return 1; }
+  done < "$scratch/entries"
+
+  ANCHOR_BASE_OVERRIDE="$scratch/tree"
+  rc=0
+  anchor_report="$(anchors_file "$scratch/tree/$file" 2>&1)" || rc=$?
+  if [ "$rc" -gt 1 ]; then
+    projection_failure "could not measure projected TODO: $file"; printf '%s\n' "$anchor_report" >&2; return 1
+  fi
+  diagnostics="$(todo_awk "$scratch/tree/$file" 1 numbers)" || {
+    projection_failure "could not parse projected item numbers: $file"; return 1; }
+  if [ "$rc" -ne 0 ] || [ -n "$diagnostics" ]; then
+    projection_failure "TODO check failed for $file"
+    if [ "$rc" -ne 0 ]; then
+      printf '%s\n' "$anchor_report" >&2
+      printf '%s\n' '  Each TODO anchor path must name a regular file in the projected merge.' \
+        '  For a symlink alias, cite the regular target file directly in the TODO.' >&2
+    fi
+    [ -z "$diagnostics" ] || printf '%s\n' "$diagnostics" >&2
+    return 1
+  fi
+  printf '  ok    projected merge base=%s head=%s: no duplicate open item numbers in %s; %s\n' \
+    "$base" "$head" "$file" "${anchor_report#*anchors: }"
+)
 
 # violation_keys <file> <violations> — one key per violation: the message (the text after
 # `line N: `) and the text of line N of <file>, joined by \x1f. Never the number: an item added
@@ -3244,7 +3412,7 @@ baseline_file() {
     # anchor of an old item rots it in the copy too, and that violation reads as inherited. The
     # plain --check, with no baseline, still reports it.
     ANCHOR_BASE_OVERRIDE="$top"
-    collect_violations "$copy" "$cap"
+    collect_violations "$copy" "$cap" || { rm -f -- "$copy"; return 93; }
     ANCHOR_BASE_OVERRIDE=''
     base_v="$VIOLATIONS"
   fi
@@ -3261,7 +3429,7 @@ baseline_file() {
     base_count["$k"]=$(( ${base_count["$k"]:-0} + 1 ))
   done < <(violation_keys "$copy" "$base_v")
   rm -f "$copy"
-  collect_violations "$file" "$cap"
+  collect_violations "$file" "$cap" || return $?
   if [ -z "$PR_UNREAD" ]; then
     k="$(pr_scan "$file" "$PR_CITED")"
     [ -z "$k" ] || VIOLATIONS="${VIOLATIONS:+$VIOLATIONS$'\n'}$k"
@@ -3336,6 +3504,10 @@ case "${1:-}" in
   --anchors)
     [ "$#" -le 3 ] || { printf '  FAIL  too many arguments to --anchors\n' >&2; exit 96; }
     anchors_file "${2-}" "${3-}"; exit $? ;;
+  --projected-merge)
+    [ "$#" -eq 4 ] && [ -n "$2" ] && [ -n "$3" ] && [ -n "$4" ] || {
+      printf '  FAIL  usage: --projected-merge <base> <head> <repo-relative-file>\n' >&2; exit 96; }
+    projected_merge "$2" "$3" "$4"; exit $? ;;
   '')         selftest || exit $?; check_file "$TODO" "$CAP"; exit $? ;;
   *)          printf '  FAIL  unknown option: %s (see the usage header)\n' "$1" >&2; exit 96 ;;
 esac

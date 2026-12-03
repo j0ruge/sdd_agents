@@ -1303,10 +1303,10 @@ publisher_head_probes() {
   rec="$(awk '/^### 5\. /{on=1; next} /^### /{on=0} on' "$pub")"
   if [ -n "$rec" ] && grep -qF 'verified_head:' <<< "$rec" \
      && grep -qF 'in a commit that touches the mission directory alone' <<< "$rec" \
-     && grep -qF 'git push' <<< "$rec"; then
+     && grep -qF 'publisher_checked_push' <<< "$rec"; then
     pass "hat: the publisher records verified_head, commits 50-pr.md alone in the mission folder and pushes it"
   else
-    fail "hat: the publisher's ### 5. lost verified_head:, the commit of the mission directory alone, or the git push after it"
+    fail "hat: the publisher's ### 5. lost verified_head:, the commit of the mission directory alone, or the checked push after it"
   fi
   # The route of ### 4. for a PR that already exists (CodeRabbit 4654284452 on PR #458): gate_PR reads
   # verified_head: BEFORE the body, so a session that only fixes the body loses the lap. The paragraph

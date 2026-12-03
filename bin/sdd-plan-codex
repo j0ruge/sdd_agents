@@ -102,6 +102,7 @@ def opening_prompt(root, args):
     campaign = ""
     if args.campaign:
         campaign = f"Set campaign to {Path(args.campaign).name} and lot to {args.lot} in the mission frontmatter."
+        campaign += f"\nRead the canonical queue at `{args.campaign / 'campaign.md'}` before planning lot {args.lot}."
     return f"""Act as the registered SDD planner for mission {args.mission} in {root}.
 Read {instructions}, the repository instructions and .sdd/config.sh. Follow the planner contract and OUTPUT_LANG.
 Use these source templates (read all of them):
@@ -245,6 +246,8 @@ def materialize(root, mission, state):
         expected.update(campaign=Path(state["campaign"]).name, lot=state["lot"])
     if not branch or any(fields.get(key) != [value] for key, value in expected.items()):
         raise ValueError("mission draft must name this mission and branch once, with one blank approval")
+    if fields.get("risk_links") != ["v1"]:
+        raise ValueError("00-missao.md: risk_links must be declared once as v1")
     draft = {**draft, "00-missao.md": record_grill(mission_text, state["answers"])}
     base.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=base, prefix=".sdd-plan-") as temp:
@@ -253,6 +256,12 @@ def materialize(root, mission, state):
         for filename, content in draft.items():
             (staging / filename).write_text(content.rstrip() + "\n", encoding="utf-8")
         subprocess.run([str(KIT / "tests/check-checkpoint.sh"), "--check", str(staging / "checkpoint.md")], check=True)
+        risks = subprocess.run(
+            [str(KIT / "tests/check-checkpoint.sh"), "--risks", str(staging)],
+            capture_output=True, text=True,
+        )
+        if risks.returncode:
+            raise ValueError(risks.stderr.strip() or "risk link validation failed")
         staging.rename(dest)
     print(dest)
 

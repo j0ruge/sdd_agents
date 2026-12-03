@@ -1308,8 +1308,10 @@ cat > "$DMDIR/checkpoint.md" <<EOF
 EOF
 : > "$DMDIR/20-handoff-exec.md"
 printf -- '---\nstatus: skipped\n---\n# QA\n' > "$DMDIR/30-handoff-qa.md"
-printf '# Review\n\n### Overall Grade\n\n| Criterion | Grade | Rationale |\n|---|---|---|\n| Correctness | A | ok |\n' \
-  > "$DMDIR/40-review-r1.md"
+{
+  printf '# Review\n\n### Overall Grade\n\n'
+  sed -n '/^| Criterion |/,/^$/p' "$ROOT/templates/review.md" | sed -e 's/<A>/A/g' -e 's/<[^|]*>/clean/g'
+} > "$DMDIR/40-review-r1.md"
 printf '# Docs\n\ndrift checklist\n\n| Area | Doc | Status | Evidence |\n|---|---|---|---|\n| runner | README | ✅ | commit abc1234 |\n' \
   > "$DMDIR/45-docs.md"
 printf -- '---\npr_url: https://example.com/pr/1\n---\n# PR\n' > "$DMDIR/50-pr.md"

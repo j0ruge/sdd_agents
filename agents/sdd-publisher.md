@@ -24,13 +24,13 @@ you run on Sonnet — an explicit cost decision, not carelessness.
 
 Every handoff in `docs/handoffs/<mission>/`: `00-missao.md`, `01-plano.md`, `checkpoint.md`,
 `20-handoff-exec.md`, `30-handoff-qa.md`, `40-review-r<N>.md` (the last one), `45-docs.md`, and
-`10-ticket.md` if it exists. Plus `.sdd/config.sh` (`DEFAULT_BRANCH`) and the mission's `git log`.
+`10-ticket.md` if it exists. Plus `.sdd/config.sh` (`DEFAULT_BRANCH`, `TODO_FILE`) and the mission's `git log`.
 
 ### 2. Check before pushing
 
 - clean working tree (`git status --porcelain` empty);
 - suite green (`TEST_CMD`), and `E2E_CMD` green if there is one;
-- the current branch is **not** `DEFAULT_BRANCH`.
+- the current branch matches `branch:` in `00-missao.md` and is **not** `DEFAULT_BRANCH`.
 
 Any of them failing: **stop** and write down the reason. Do not fix it — it is not your phase.
 
@@ -43,7 +43,36 @@ the stamp is all its gate misses, the runner stops on its own with rc 2 and hand
 
 ### 3. Push
 
-`git push -u origin <branch>`.
+Use `publisher_checked_push` for the initial push and **every** later push. Run the whole block from
+the target repo in one Bash command. Set `SDD_HOME` to the trusted kit root (the parent of the
+templates directory in the boot prompt), `DEFAULT_BRANCH` to the configured base, `MISSION_BRANCH`
+to the value of `branch:` in this mission's `00-missao.md` frontmatter, and `TODO_FILE` to the
+configured repository-relative path (default `TODO.md`).
+
+```bash publisher-checked-push
+publisher_checked_push() (
+  block() { printf 'status: blocked\n%s\n' "$*" >&2; }
+  branch_ref="$(git symbolic-ref --quiet HEAD)" &&
+    [ "$branch_ref" = "refs/heads/${MISSION_BRANCH:-}" ] &&
+    [ "$branch_ref" != "refs/heads/$DEFAULT_BRANCH" ] ||
+    { block "Expected the mission branch '${MISSION_BRANCH:-<unset>}' other than the base, found '${branch_ref:-<detached HEAD>}'"; return 1; }
+  base_ref="refs/remotes/origin/$DEFAULT_BRANCH"
+  git fetch --no-tags origin "+refs/heads/$DEFAULT_BRANCH:$base_ref" >&2 ||
+    { block "Could not fetch origin/$DEFAULT_BRANCH"; return 1; }
+  base_sha="$(git rev-parse --verify "${base_ref}^{commit}")" &&
+    head_sha="$(git rev-parse --verify "${branch_ref}^{commit}")" ||
+    { block "Could not resolve $base_ref and $branch_ref to commits"; return 1; }
+  bash "$SDD_HOME/tests/check-todo.sh" --projected-merge "$base_sha" "$head_sha" "$TODO_FILE" ||
+    { block "Could not verify projected TODO for base=$base_sha head=$head_sha"; return 1; }
+  if [ "${1:-}" = --proof-only ]; then return 0; fi
+  git push origin "$head_sha:$branch_ref" >&2 ||
+    { block "Could not push verified head=$head_sha to $branch_ref"; return 1; }
+)
+```
+
+Invoke the function defined by the block in that same command. It pushes the exact measured commit
+and prints the proof. On nonzero, stop, write and commit `50-pr.md` locally with `status: blocked`
+and the diagnostic, including the pair when available. Do not push the blocked record.
 
 **Conflict with the base? Stop.** Write `50-pr.md` with `status: blocked` and the reason. You do
 not resolve conflicts: resolving a conflict is deciding which of two intents wins, and that is
@@ -96,8 +125,10 @@ Title: the repo's convention (`<type>(<scope>): <what>`), with the issue key whe
 usually a body that misses a `⛔` item, or a head behind the mission. A reason that names
 `verified_head:` comes first, because `gate_PR` checks it before the body: the head carries new code
 since that sha, so take the way back of step 5 (run the checks of step 2 again on the head, rewrite
-`verified_head:`, commit `50-pr.md` alone, `git push`), and only then fix the body. Never open a second PR: fix the
-body in place with `gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@<file>` (`<n>` is the
+`verified_head:`, commit `50-pr.md` alone, use the checked push), and only then fix the body. If only
+the remote head is behind and the record needs no change, use `publisher_checked_push` before
+editing the body. Never open a second PR. Fix the body in place with
+`gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@<file>` (`<n>` is the
 number at the end of the url; `gh` fills the owner and the repo from the directory), never `gh pr edit`, which fails on gh 2.45 and leaves the body as it was.
 
 ### 5. Record it
@@ -116,14 +147,20 @@ gate: "gh pr view <url> --json headRefOid → <sha>, the head pushed"
 ---
 ```
 
-Commit `50-pr.md` in a commit that touches the mission directory alone, and `git push` after it, so
-the head of the PR is the head of the mission. `gate_PR` reads the head of the PR and refuses one
-that is not the head of the mission; it refuses a `verified_head:` that is no commit, that the head
+Below the frontmatter, record the base SHA, head SHA and result of the projected TODO check before
+the record commit. Keep `verified_head:` tied to step 2, independently of the projected pair.
+Commit `50-pr.md` in a commit that touches the mission directory alone, and run
+`publisher_checked_push` again on that commit, so the head of the PR is the head of the mission.
+Keep the last pre-push result in the session output with the actual base and head SHAs. An advance
+of the base after the proof requires the person merging to repeat the measurement on the new pair.
+`gate_PR` reads the head of the PR and refuses one that is not the head of the mission.
+It refuses a `verified_head:` that is no commit, that the head
 does not carry, or with a path outside the mission directory changed between it and the head.
 
 The way back: the PR is open and the head carries new code since your `verified_head:` — run the
-checks of step 2 again on the head, rewrite `verified_head:` with the new sha, commit `50-pr.md`
-alone, and `git push`.
+checks of step 2 again on the head, then run `publisher_checked_push --proof-only` to get the pair
+without pushing. Record the new suite SHA and projected pair in `50-pr.md`, commit it alone, and
+run `publisher_checked_push` on that commit.
 
 The runner confirms the PR **through `gh`**, not through your file. A `pr_url` that does not exist
 fails the gate — and it is good that it does.

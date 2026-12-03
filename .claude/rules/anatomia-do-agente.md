@@ -40,6 +40,10 @@ matou o backend do humano e o relançou com `nohup`, e o `sdd run` ficou vivo at
 Desde `20261012-a-rota-da-qa` o `turn_rule` diz também que todo carimbo de hora que a fase escreve
 (`data:`, `atualizado:`, nota) sai de `date` rodado no mesmo lote de comandos: no L4 do `sales_quote`
 o `10-ticket.md` dizia 12:10 para uma sessão às 17:03, e o `45-docs.md` 18:10 para uma às 18:02.
+O `turn_rule` também orienta todas as fases, inclusive KAIZEN, sobre o teto da chamada Bash
+e como recolher PID, saída e código de saída no mesmo turno. Para remoção autorizada, manda
+verificar o caminho resolvido e passá-lo literalmente numa chamada separada das operações Git.
+As permissões continuam a cargo do harness.
 
 ## 2. Ferramentas — capacidades, não todas as possíveis
 
@@ -117,6 +121,12 @@ o alvo que a gramática recusa seguem aviso, porque nenhuma entrada os conserta.
 do preflight reprova (`_fail`) a skill que uma fase vai invocar e que o `.skills` da linha `init`
 não lista: é a resposta do harness, e a busca em diretórios é convenção. A suíte do kit roda com o
 `SDD_SKILLS_ROOT` vazio (`tests/isolate-git.sh`).
+
+O planner se orienta pela lista da própria sessão: prefere o par `grilling` e `domain-modeling`,
+usa `grill-with-docs` quando falta parte do par e recorre ao contrato escrito para o que faltar.
+O preflight informa essas alternativas pelo `.skills` do probe Claude ou pelas raízes ativas do
+Codex. Uma cópia apenas no cache não prova disponibilidade. O aviso é informativo e não reduz
+as exigências das skills que as fases invocam.
 
 **Dívida declarada.** Fechada em `20260903-a-fronteira-do-chapeu`: cada `agents/*.md` declara
 `disallowedTools:`, `writes:` e `mcp:`, o runner passa `--disallowedTools` e `--strict-mcp-config`
@@ -311,6 +321,10 @@ pelo executável (`SDD_CHECK_TAG`). Dois sensores ganharam regra: o `check-check
 `atualizado:` no futuro (regra 7) e o `check-todo.sh`, sob `--baseline`, o `PR #N` solto sem
 commit que o cite (regra 8).
 
+O `sdd preflight` confere se o Git anuncia `merge-tree --write-tree` e reprova se a opção
+faltar. A sonda não projeta uma mescla. O publisher continua verificando o TODO do par exato
+de base e missão antes de cada push, conforme a ADR 0028.
+
 **Dívida declarada.** A nota de revisão continua sendo rótulo; o que L1 fechou foi que rótulo
 sem sensor comprava rodada — hoje `gate_REVIEW` tolera `REVIEW_PROSE_MIN_GRADE` só nas linhas
 de `REVIEW_PROSE_CRITERIA` (prosa) e exige A em todo o resto, nome desconhecido incluído. As
@@ -420,6 +434,9 @@ do `load_config`. Re-exec do `bin/sdd` entre voltas foi recusado: o runner não 
 julgaria a própria REVIEW. Limites no comentário do `config_reload`: o que o `cmd_run` derivou antes
 do laço (branch da missão, `MISSION_DIR`) fica com o valor do lançamento; edição feita durante a
 sessão chega ao gate da volta **seguinte**; `sdd retry`, `sdd close` e `sdd kaizen` leem uma vez só.
+Para Claude delegado, o runner confere o teto assinado no config recarregado e relê só o valor
+efetivo do teto para decidir a tentativa na mesma volta. Codex mantém a guarda do arquivo inteiro
+e não aplica edição na mesma invocação. O worker revalida uma redução de teto antes de reabrir.
 Desde `20261020-a-sessao-le-o-que-o-boot-manda` (ADR 0019 §1 e §2) a permissão que o runner pede ao
 harness para fora do repo do alvo é **só de leitura**: as regras do `kit_read_rules` nos templates do
 kit e nos diretórios que o `READ_EXTRA` do projeto declara. Com a regra, um `Write` no mesmo
@@ -613,6 +630,10 @@ pergunta, só `y` assina, e sai 66 sem escrever nada quando não lê resposta, o
 de um worktree que guarda missão dela (o conjunto estreito: worktree sem missão da campanha não é
 lido, e ler o arquivo seria executá-lo). As paradas do worker (sem recibo do Codex 60 min depois do pedido, nota abaixo de A depois de
 3 rodadas, conflito no merge fora do `TODO.md` e da catraca, e os dois tetos) chamam o mesmo pager.
+O worker conserva a saída e o rc do ato que decidiu parar, e leva a mesma linha ao diário e ao
+pager. No `sdd run` com rc 3 ele não pagina de novo. O log da invocação distingue
+`mission-ceiling` de `phase-ceiling`, sem mudar o `budget-exhausted` que o ledger registra nos
+dois casos. Sem diagnóstico legível, o worker não atribui a parada a um teto.
 
 **Dívida declarada.** "Pare depois desta fase" existe: `--phase X --max-phases 1` — a linha
 anterior desta seção dizia que não existia, e estava errada (foi o comando do incidente das 18:45).

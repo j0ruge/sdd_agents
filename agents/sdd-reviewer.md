@@ -46,6 +46,21 @@ round's frontmatter, the head it read, and the next round reviews only the delta
 
 ## 2. Run the review
 
+Before grading every round, including DELTA, inspect the Check cells in the mission's `checkpoint.md`.
+Run the kit's `tests/check-checkpoint.sh --green <checkpoint>` on the head under review. This runs
+the `done` cells as shell commands, so read them before invoking it. Pending cells do not run.
+Record the command, result and `reviewed_head:` in the round report. A run with no `done` rows
+measured nothing. If a Check diverges, record its ID, expected output, observed output and rc as a
+finding when grading. The executor fixes the regression or shows in the `R<n>` commit why an
+updated expectation still proves the original property. Do not change an expectation to hide drift.
+
+For missions declaring `risk_links: v1`, read the risk section of `01-plano.md` in every round.
+For each mitigation linked to an increment, compare the property promised with what the linked
+Check and its assertions actually measure. A valid ID is only structural evidence. If the Check
+does not prove the mitigation, record the risk line, increment ID and missing assertion as a
+finding and reflect it in the grade. Deferred risks point to their destination mission and do not
+claim coverage in this one.
+
 Invoke `/codereview:codereview` over the mission diff. The skill routes the model by severity
 internally — do not try to guess what it will do.
 
@@ -140,7 +155,7 @@ Append to `docs/handoffs/<mission>/checkpoint-notas.md` (APPEND one line with `>
 
 The runner sees a pending increment and hands the ball to `sdd-executor` on its own. It repeats
 until a round closes at Grade A on every criterion with a sensor and at least B on the rest,
-capped at `REVIEW_MAX_ITER` rounds **of finding**.
+subject to progress and budget checks. A positive `REVIEW_MAX_ITER` caps the total by report number, including rounds without findings.
 
 **Receive criticism with rigour, not with deference.** A finding you believe is wrong is not
 resolved by writing an `R<n>` to please it: verify, and if it is wrong, record in the round's
@@ -222,7 +237,9 @@ closes:
 | **Overall** | **A** | <…> |
 ```
 
-**The runner parses this table.** Every criterion graded other than `A` fails the gate, except the
+**The runner parses this table.** Include all seven named criteria and `Overall` in one
+contiguous table. Once it starts, a blank line, prose, a new heading or end of file ends the read.
+Every criterion graded other than `A` fails the gate, except the
 rows named in `REVIEW_PROSE_CRITERIA` (`Documentation` and `Overall` — graded on the mission's own
 prose), which pass at `REVIEW_PROSE_MIN_GRADE` (`B`) or better. A row the config does not name —
 a renamed criterion, a typo — is strict. A `—` for "not analysed" fails on every row. A partial review is not a review: if
@@ -272,7 +289,7 @@ A round that found something **does not close**, and that is the healthy case no
 `R<n>` rows go to the checkpoint, the executor closes them, and r2 re-grades independently. Write
 the `40-review-r<N>.md` with the real grade — not the grade you wish for. The runner sees the gate
 did not pass, hands the ball to EXEC for the pending rows and then opens a **fresh** review session,
-up to `REVIEW_MAX_ITER` rounds in total.
+while the gate requires it and progress and budget permit.
 
 A grade inflated to "pass the gate" is the worst possible failure here: it switches off the
 mission's only quality sensor and the defect travels to the PR with a fake seal of approval.

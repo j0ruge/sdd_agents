@@ -49,7 +49,7 @@ export PATH="$HOME/repos/sdd_agents/bin:$PATH"     # or ln -s .../bin/sdd ~/.loc
 cd ~/repos/my-project
 sdd install            # creates .sdd/config.sh and copies .claude/agents/sdd-*.md
 $EDITOR .sdd/config.sh # set TEST_CMD, E2E_CMD, APP_URL, OUTPUT_LANG, JIRA_ENABLED...
-sdd preflight          # environment sensor: claude, gh, GNU userland, git 2.31+, agent-browser, clean tree
+sdd preflight          # checks CLI tools, GNU userland, Git capabilities, agent-browser and a clean tree
 ```
 
 Adopting **only** the planning half — the three artifacts, executed by an interactive session
@@ -121,8 +121,7 @@ sdd run <mission> --max-phases 2    # stop after N phases
 sdd adr new --slug <s> --spec <path>  # reserve the id after the highest visible ADR and write both sides of the link
 sdd adr check [--mission <m>]         # read the links back; rc 0 clean, 1 violation, 2 bad configuration
 
-sdd-worker <verb> <dir> [args]        # the campaign worker's verbs (delegate, level, allows, budget, next, pr-ready);
-                                      #   they answer from artifacts and never act — see below
+sdd-worker <verb> <dir> [args]        # the campaign worker's verbs (delegate, level, allows, budget, next, pr-grill, pr-ready, review-ci, review-findings)
 ```
 
 For `setsid nohup sdd run`, see `sdd help` and the [detached-run guide](docs/failure-modes.md#the-sdd-run-process-itself-disappeared).
@@ -166,8 +165,11 @@ worker** ([ADR 0022](docs/adr/0022-the-worker-is-a-session-orchestrator.md)): an
 session, following `commands/sdd-worker.md`, that takes a queue of missions through plan, approval,
 run, review and merge inside a delegation the owner signed with `sdd-worker delegate` — a file with
 a level (`assisted` < `pr` < `plan` < `merge` < `full`), the lots it covers, an end and two
-ceilings. The verbs only answer: the effective level, whether an act fits it, the spend, the next
-act, and whether a pull request meets the merge bar on its head sha. An absent, unsigned, expired
+ceilings. The read verbs report the effective level, whether an act fits it, the spend, the next
+act, and whether a pull request meets the merge bar. The review act uses `review-ci` to publish the
+suite result as `local/ci` on the tested PR head and `review-findings --resolve` to post replies
+and mark verified bot threads resolved on GitHub. `pr-ready` requires success from the worker's
+GitHub account on that same PR head. An absent, unsigned, expired
 or illegible delegation answers `assisted`, and then the worker does nothing alone. With the
 `bin/` directory on the `PATH`, `sdd-worker` is there too; with only `sdd` symlinked, link
 `sdd-worker` as well, or call it by the path `commands/sdd-worker.md` resolves:
@@ -286,6 +288,14 @@ no kit agent.
 
 authenticated `claude` CLI · authenticated `gh` · `bash` 4+ · `git` · `uuidgen` (util-linux) ·
 `jq` · Python 3.9+ · Linux 5.3+ procfs and flock/subreaper/pidfd support · `agent-browser` (only for the QA phase of projects with a UI).
+
+Worker operations that read the worktree inventory require Git with
+`git worktree list --porcelain -z` support (Git 2.36+). If Git cannot list the worktrees,
+the worker reports the failed command and its exit status without acting on a partial list.
+
+Publishing requires `git merge-tree --write-tree` support (Git 2.38+).
+`sdd preflight` checks for this capability before a run. The publisher still verifies
+the projected TODO for the exact base and head before each push.
 
 **Linux with the GNU userland.** The kit calls `md5sum`, `date -Iseconds` and `sort -V`,
 and its own suite calls `sed -i` with no argument and `grep -P`. `sdd preflight` measures these

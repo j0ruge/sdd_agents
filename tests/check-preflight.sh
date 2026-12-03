@@ -266,6 +266,26 @@ assert_has "a modern git is told it speaks --path-format" "git speaks --path-for
 assert_lacks "...and is not warned about an old git" \
   "this git does not know 'rev-parse --path-format'" "$out_newgit"
 
+# Simulate the older merge-tree without changing the version or rev-parse capability.
+mkdir -p "$FIX/.no-write-tree"
+{
+  printf '#!/usr/bin/env bash\n'
+  printf 'if [ "$1" = merge-tree ]; then echo "usage: git merge-tree <base-tree> <branch1> <branch2>" >&2; exit 129; fi\n'
+  printf 'exec %q "$@"\n' "$(command -v git)"
+} > "$FIX/.no-write-tree/git"
+chmod +x "$FIX/.no-write-tree/git"
+out_no_write_tree="$( PATH="$FIX/.no-write-tree:$PATH" "$SDD" preflight 2>&1 )"
+assert_has "the Git without merge-tree write-tree still supports the ledger flag" \
+  "ok   git speaks --path-format (2.31+)" "$out_no_write_tree"
+merge_tree_lines='^  (ok|warn|fail) +git .*merge-tree --write-tree'
+base_failures="$(sed -nE 's/^([0-9]+) check\(s\) failed$/\1/p' <<< "$out_newgit")"
+assert_eq "preflight detects missing merge-tree write-tree before publication" \
+  "$(printf '  %s   git supports merge-tree --write-tree\n%s\n%s\n' ok \
+    '  fail  git does not support merge-tree --write-tree. Upgrade to Git 2.38+ before publishing' \
+    "$(( ${base_failures:-0} + 1 )) check(s) failed")" \
+  "$(grep -E "$merge_tree_lines" <<< "$out_newgit"
+     grep -E "$merge_tree_lines|^[0-9]+ check\(s\) failed$" <<< "$out_no_write_tree")"
+
 # The same warning, read for what it must NOT say outside the kit (QA-1 of mission
 # 20261026-health-pula-catalogo). The fix wave 291d9af taught it that the mutation stamps and the
 # killer map take the same fallback: true, and about the KIT's own machinery. This fixture is a
@@ -451,6 +471,51 @@ assert_eq "preflight fails a skill a phase will invoke when the init line of the
 assert_eq "preflight says nothing about hooks or the skills list without an init line" \
   "noinit:hooks=0,saw-none=0,skill=0 nokey:skill=0" \
   "noinit:hooks=$(grep -cF -- "$HK_ANY" <<< "$out_hk_noinit"),saw-none=$(grep -cF 'the probe session ran no hook' <<< "$out_hk_noinit"),skill=$(grep -cF 'is not in the skills list' <<< "$out_hk_noinit") nokey:skill=$(grep -cF 'is not in the skills list' <<< "$out_sk_nokey")"
+
+# The combined name is in the captured init fixture above. Alter only its planner entries.
+# Cache copies that the init stream does not advertise must not count as available.
+planner_root="$FIX/planner-skills"
+for planner_skill in grilling domain-modeling grill-with-docs; do
+  planner_cache="$planner_root/plugins/cache/market/grill/1/skills/$planner_skill"
+  mkdir -p "$planner_cache" || exit 1
+  printf '# Fixture\n' > "$planner_cache/SKILL.md"
+done
+planner_world() {
+  local list="$1"
+  jq -c --argjson list "$list" '.skills = ["codereview:codereview"] + $list' \
+    "$FIX/.stub/init-with-bash.jsonl" > "$FIX/.stub/init-planner.jsonl" || return 1
+  SDD_SKILLS_ROOT="$planner_root" hk_world "$FIX/.stub/init-planner.jsonl" "$FIX/.stub/hooks-green.jsonl"
+}
+planner_lines() {
+  sed -n 's/^  \(ok\|warn\)  *\(planner skills:.*\)$/\1 \2/p' <<< "$1"
+}
+planner_split="$(planner_world '["grilling","domain-modeling"]')"
+planner_combined="$(planner_world '["grill-with-docs"]')"
+planner_both="$(planner_world '["grilling","domain-modeling","grill-with-docs"]')"
+planner_partial="$(planner_world '["grilling"]')"
+planner_domain="$(planner_world '["domain-modeling"]')"
+planner_absent="$(planner_world '[]')"
+planner_contract="$FIX/.claude/agents/sdd-planner.md"
+planner_mark='planner skill discovery covers split combined and absent forms'
+if [ "$(planner_lines "$planner_split")" = 'ok planner skills: grilling + domain-modeling' ] &&
+   [ "$(planner_lines "$planner_both")" = "$(planner_lines "$planner_split")" ] &&
+   [ "$(planner_lines "$planner_combined")" = 'ok planner skills: grill-with-docs' ] &&
+   [[ "$(planner_lines "$planner_partial")" == 'warn planner skills: missing domain-modeling.'*'Install'* ]] &&
+   [[ "$(planner_lines "$planner_domain")" == 'warn planner skills: missing grilling.'*'Install'* ]] &&
+   [[ "$(planner_lines "$planner_absent")" == 'warn planner skills: missing grilling and domain-modeling.'*'Install'* ]] &&
+   [ -z "$(planner_lines "$out_sk_nokey")" ] &&
+   [ "$(fails_of "$planner_absent")" = "$fo_green" ] &&
+   cmp -s "$ROOT/agents/sdd-planner.md" "$planner_contract" &&
+   grep -Fq 'Check the skills listed for this session' "$planner_contract" &&
+   grep -Fq 'use `Skill(grill-with-docs)`' "$planner_contract" &&
+   grep -Fq 'use `Skill(grilling)` for the grill and `Skill(domain-modeling)`' "$planner_contract" &&
+   grep -Fq 'use each available split skill for its part' "$planner_contract" &&
+   grep -Fq 'follow the written contract for the missing part' "$planner_contract"; then
+  pass "$planner_mark"
+else
+  fail "$planner_mark" 'split preferred, combined accepted, actionable partial/absent warnings, matching installed hat' \
+    "split=$(planner_lines "$planner_split"); combined=$(planner_lines "$planner_combined"); both=$(planner_lines "$planner_both"); partial=$(planner_lines "$planner_partial"); domain=$(planner_lines "$planner_domain"); absent=$(planner_lines "$planner_absent")"
+fi
 
 # Stub B: no Bash when asked AS THE HAT, Bash otherwise — the harness of 2026-09-06.
 cat > "$FIX/.stub/claude" <<STUB

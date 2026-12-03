@@ -5,6 +5,7 @@ data: <YYYY-MM-DD>
 versao: <ex.: 0.7.0 — obrigatório quando JIRA_ENABLED=true; confirmado pelo humano no planejamento>
 branch: <nome da branch de trabalho — sdd approve/run/retry faz checkout dela, criando-a da atual se não existir; placeholder entre <> = não troca nada, e só vale com JIRA_ENABLED=true (sem Jira o gate_PLAN exige um nome real)>
 aprovacao: <auto | humano-YYYY-MM-DD>
+risk_links: v1
 adr: <none | TBD | docs/adr/NNNN-slug.md — allocate it with `sdd adr new --slug <s> --spec <este arquivo>`; sob ADR_CHECK=block o gate de PLAN recusa vazio, TBD e este placeholder>
 ddd: <aplicado | n/a>
 qa: <vazio, ou skipped quando o grill decide que o diff não chega ao usuário — só o literal skipped desvia a rota da QA; a justificativa vai nas Decisões do grill>
@@ -48,7 +49,7 @@ Qualquer ✗ → `aprovacao` fica vazio e o runner para pedindo aprovação huma
 | a | Grill sem perguntas abertas não endereçadas (🚩 vazia ou itens deferidos com dono) | <✅/✗> | <onde ver> |
 | b | Checklist kaizen 100% ✅ e checklist DDD 100% ✅ ou `n/a` justificado | <✅/✗> | <seção abaixo> |
 | c | Plano passa no teste de autocontenção (sessão nova só com 00/01/checkpoint executa) | <✅/✗> | <como foi testado> |
-| d | Todo incremento do `checkpoint.md` tem Check executável (comando → esperado), vermelho no HEAD pelo `tests/check-checkpoint.sh --red` do kit | <✅/✗> | <contagem; o rc do `--red`> |
+| d | Todo incremento do `checkpoint.md` tem Check executável (comando → esperado), vermelho no HEAD pelo `tests/check-checkpoint.sh --red` do kit | <✅/✗> | <contagem, rc do `--red` e rc de `tests/check-checkpoint.sh --risks <pasta-da-missão>`> |
 | e | `versao:` confirmada pelo humano (ou `JIRA_ENABLED=false`) | <✅/✗> | <valor / n/a> |
 | f | `adr:` é uma decisão — um caminho, ou o literal `none` (alocado por `sdd adr new`) | <✅/✗> | <qual ADR, ou por que `none`> |
 

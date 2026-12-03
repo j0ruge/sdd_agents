@@ -873,6 +873,44 @@ sed -i 's|^JIRA_ENABLED=true|JIRA_ENABLED=false|' .sdd/config.sh
 rm -f .jira-project
 assert_eq "the fixture comes back clean after the TICKET test" "" "$(git status --porcelain)"
 
+# KAIZEN has its own prompt branch and only projects from a kit checkout.
+kaizen_kit="$SDD_STATE_FIX/kit"
+kaizen_out="$(
+  mkdir -p "$kaizen_kit" &&
+    cp -r "$ROOT/bin" "$ROOT/templates" "$ROOT/config" "$ROOT/agents" "$kaizen_kit/" &&
+    CDPATH='' cd "$kaizen_kit" &&
+    git init -q -b main &&
+    git add -A &&
+    git -c user.name=Fixture -c user.email=fixture@example.com commit -qm "init kit fixture" &&
+    ./bin/sdd install >/dev/null &&
+    SDD_STATE_DIR="$SDD_STATE_FIX/kaizen" ./bin/sdd kaizen --dry-run 2>&1
+)"; kaizen_rc=$?
+if [ "$kaizen_rc" -ne 0 ]; then
+  fail "the KAIZEN fixture projects without opening a session" "rc 0" "rc $kaizen_rc: $kaizen_out"
+fi
+
+turn_out="$out"$'\n'"$out2"$'\n'"$out_r3"$'\n'"$outt"$'\n'"$kaizen_out"
+turn_rule_gaps() {
+  local ph block witness
+  for ph in EXEC QA:plan QA:exec QA:close REVIEW DOCS PR TICKET KAIZEN; do
+    block="$(out="$turn_out" prompt_of "$ph")"
+    for witness; do
+      if ! grep -Fq -- "$witness" <<< "$block"; then
+        printf '%s missing %s\n' "$ph" "$witness"
+        break
+      fi
+    done
+  done
+}
+assert_eq "phase prompts carry bash timeout rules" "" "$(turn_rule_gaps \
+  '120000 ms by default' '600000 ms at most' 'may exceed 2 min' 'may exceed 10 min' \
+  'mktemp -d' '> <output> 2>&1' '> <rcfile>' '$!' 'timeout: 600000' 'timeout 590' \
+  'kill -0 <pid>' 'in this same turn' 'status file is still empty or missing' \
+  'read both the output and exit status')"
+assert_eq "phase prompts require literal removal targets" "" "$(turn_rule_gaps \
+  'authorized removal, resolve and verify the path first' 'inspected literal path' \
+  'separate from Git operations' 'as the removal target')"
+
 # --- the projection must not write to the mission journal ------------------
 # Found by the QA phase of mission 20260814-dry-run-completo: with a `blocked` increment, the
 # dry-run escapes through the `cmd_run` Jidoka BEFORE reaching the DRY_RUN block, and that path
