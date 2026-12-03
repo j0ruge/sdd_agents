@@ -4,7 +4,7 @@ titulo: Operar uma campanha SDD full sem manter um terminal aberto
 data: 2026-11-27
 versao:
 branch: feat/sdd-worker-headless
-aprovacao:
+aprovacao: humano-2026-12-03
 adr: none
 ddd: aplicado
 risk_links: v1
