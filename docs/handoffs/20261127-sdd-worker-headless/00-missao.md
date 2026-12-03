@@ -18,7 +18,7 @@ lot: L5d
 
 ## Problema (Gemba)
 
-O comando do worker já descreve como lançar `sdd run` separado do terminal e como descobrir o dono do checkout (`commands/sdd-worker.md:63` e `:188`). Isso resolve a vida de um runner. Ainda falta provar que a sessão que conduz a campanha sobrevive à saída de quem a lançou, retoma um ato interrompido e entrega um aviso sem desktop. O pager configurado neste checkout usa `notify-send` e `spd-say` (`.sdd/config.sh:87`). A prova de planejamento antecipado existe na branch da L5b. Sua integração ainda não está demonstrada na base consultada.
+O comando do worker já descreve como lançar `sdd run` separado do terminal e como descobrir o dono do checkout (`commands/sdd-worker.md:68` e `:366`). Isso resolve a vida de um runner. Ainda falta provar que a sessão que conduz a campanha sobrevive à saída de quem a lançou, retoma um ato interrompido e entrega um aviso sem desktop. O pager configurado neste checkout usa `notify-send` e `spd-say` (`.sdd/config.sh:87`). A base integrada já traz o despacho de planejamento antecipado da L5b e os contratos de revisão e de plano da L5c.
 
 ## Métrica
 
@@ -40,11 +40,11 @@ Esta missão é independente. Ficam fora a alteração ou reassinatura da campan
 | a | Grill sem perguntas abertas não endereçadas | ✅ | As duas decisões materiais estão registradas abaixo. |
 | b | Checklist kaizen e checklist DDD | ✅ | K1–K8 e D1–D6 cobrem as decisões e as obrigações da execução. |
 | c | Autocontenção do plano | ✅ | O roteiro de I1 identifica entrada, coordenação, fonte de autoridade, comportamento sob sinais, fixture, Check e condição de retomada. |
-| d | Todo Check executável e vermelho no HEAD pelo verificador do kit | ✗ | As duas células executadas na raiz imprimiram `red`. `--check` retornou rc 0 no checkpoint materializado em `7aea4ec`. O `--red` confirmou dois Checks vermelhos porque o novo sensor ainda não existe. Repetir na base integrada e guardar o controle de comportamento antes da correção. |
+| d | Todo Check executável e vermelho no HEAD pelo verificador do kit | ✅ | --check rc 0 e --red rc 0 em eca027ca, dois incrementos pendentes e ambos vermelhos. O sensor ainda será criado no EXEC. |
 | e | Versão confirmada ou Jira desativado | ✅ | `JIRA_ENABLED=false` em `.sdd/config.sh`. |
 | f | ADR decidida | ✅ | `adr: none`. A ADR 0022 já atribui a campanha à sessão e as decisões de autoridade aos verbos. O lançamento sem TTY preserva essa divisão. |
 
-**Aprovação pendente.** O mantenedor só aprova após comprovar a integração da L5b, conferir a cobertura da L5c, atualizar este rascunho contra a base efetiva e obter o vermelho dos dois Checks pelo verificador do kit. A decisão de aceitar o rascunho agora não autoriza EXEC. Na aprovação, revalidar a delegação `full` assinada do lote L5d.
+**Aprovação pendente.** A integração da L5b e os contratos da L5c foram conferidos em `eca027ca`. O aceite depende das provas do worker e do checkpoint nessa base. Na aprovação, revalidar a delegação `full` assinada do lote L5d.
 
 ## Checklist kaizen (`kaizen-software`)
 
