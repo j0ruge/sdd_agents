@@ -19,3 +19,4 @@
 > É o que a próxima sessão lê para não repetir um erro que já custou caro.
 
 - 2026-12-03 16:22 · `I1` · O Check ficou vermelho com rc 2 pela ausência do verbo. Em `dcd826c2`, `python3 -B tests/check-worker-headless.py lifecycle` confirmou posse exclusiva, retomada e aviso local. `tests/run-all.sh` passou na base `facaf28c` e na cópia isolada com a mesma árvore do incremento. O controle de ledger usou o diretório de fixture fora de `/tmp`.
+- 2026-12-03 17:11 · `I2` · O cenário `full` falhou com rc 1 pela ausência dos verbos no PATH. Na árvore de `3f2b1a8e`, `tests/run-all.sh` terminou com `suite green` em 21 etapas. O cenário confirmou a sobreposição, dois PRs de missão e um de acompanhamento, além de dois avisos com zero mutações posteriores. Os controles ficaram vermelhos sem sobreposição e com uma mutação injetada após o bloqueio.

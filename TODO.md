@@ -225,6 +225,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   manda levar antes os achados do kit ao `TODO.md` do kit, ou o runner os colhe antes do `git rm`.
   — descoberto pela retro do `sdd` no `20261103-perfil-por-tipo` do `magic_tutor` (2026-11-03)
 
+- [ ] **A prova do adaptador Codex requer `tomllib`** —
+  `tests/check-codex-adapter.py:9` (`tomllib`) — sem esse módulo, a suíte falha antes de executar as asserções.
+  O README declara Python 3.9+, e a biblioteca padrão passou a incluir `tomllib` no Python 3.11.
+  Direção: alinhar o requisito da suíte ou executar o sensor na versão mínima documentada.
+  Fonte: `docs/handoffs/20261127-sdd-worker-headless/20-handoff-exec.md`
+  — descoberto por `sdd-executor` na missão `20261127-sdd-worker-headless` (2026-12-03)
+
 ### Saída humana e cosmética
 
 ### Comentário e registro
