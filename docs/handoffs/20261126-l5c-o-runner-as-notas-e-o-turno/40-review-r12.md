@@ -66,7 +66,7 @@ A rodada usou os resultados de execução guardados. O registro de bloqueio ante
 
 ## Código sem uso
 
-A varredura do delta encontrou zero símbolos ou arquivos introduzidos ou deixados órfãos. A função nova tem chamada no filtro compartilhado, o piso continua lido pelo sensor e a sonda de riscos permanece no caminho da suíte. A varredura de itens preexistentes pode ser selecionada com o foco `dead-code`.
+A varredura do delta encontrou zero símbolos ou arquivos introduzidos ou deixados órfãos. A função nova tem chamada no filtro compartilhado, o piso continua lido pelo sensor e a sonda de riscos permanece no caminho da suíte. A varredura de itens preexistentes pode ser selecionada com o foco `dead-code`. [Chamada do leitor](https://github.com/j0ruge/sdd_agents/blob/bf6f8c7e46d52ed6ff284bd9d4c2bd0614635a83/tests/check-checkpoint.sh#L1355) · [Uso do piso](https://github.com/j0ruge/sdd_agents/blob/bf6f8c7e46d52ed6ff284bd9d4c2bd0614635a83/tests/check-checkpoint.sh#L3926) · [Controle de riscos](https://github.com/j0ruge/sdd_agents/blob/bf6f8c7e46d52ed6ff284bd9d4c2bd0614635a83/tests/check-gates.sh#L5289)
 
 ## Disposições do inventário
 
