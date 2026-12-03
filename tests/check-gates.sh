@@ -5286,7 +5286,15 @@ plan_risk_probe() (
   rc=0
   out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
   if [ "$rc" != 0 ]; then printf 'Setext plus list refused actual risk declaration, rc %s: %s\n' "$rc" "$out"; exit 1; fi
-  printf '%s\n' 'Notes <!--' "${format[0]}" "${format[2]}" '## Next section' '-->' > "$plan"
+  printf '%s\n' 'Notes `` literal' 'and <!-- here ``' '' "${format[0]}" "${format[2]}" > "$plan"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  if [ "$rc" != 0 ]; then printf 'multiline code span hid the risk declaration, rc %s: %s\n' "$rc" "$out"; exit 1; fi
+  printf '%s\n' 'Notes <!--' "${format[0]}" "${format[2]}" > "$plan"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  if [ "$rc" != 0 ]; then printf 'ATX heading did not end the inline context, rc %s: %s\n' "$rc" "$out"; exit 1; fi
+  printf '%s\n' "${format[0]}" 'Notes <!--' "${format[2]}" '-->' > "$plan"
   rc=0
   out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
   [[ "$rc" == 1 && $out == *'missing risk rows or explicit no-risks declaration'* ]] \

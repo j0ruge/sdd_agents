@@ -190,6 +190,8 @@ chose to skip the reading ([ADR 0018](adr/0018-the-qa-route-and-the-read-plan.md
 left open and the planner leaves `aprovacao` empty, and the runner stops asking for explicit approval.
 
 Fenced examples and HTML comments supply no risk declarations or Check rows.
+Inline comments close within their paragraph. A marker inside a code span stays literal,
+including when the span crosses a line break.
 New mission templates declare `risk_links: v1`. Every mitigation in the plan's risk table must
 link to one exact checkpoint ID carrying an executable Check, or name a concrete deferred
 mission. A plan without risks uses the explicit declaration from the template. The kit's

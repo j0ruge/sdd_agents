@@ -1267,31 +1267,75 @@ MARKDOWN_EXAMPLES_AWK='
     gsub(/[ \t]/, "", compact)
     return compact ~ /^(---+|[*][*][*]+|___+)$/
   }
-  function markdown_inline_comment(text,   i, mark, run, end, closer) {
-    if (!index(text, "<!--") || text ~ /^>/) return 0
-    for (i = 1; i <= length(text);) {
-      mark = substr(text, i, 1)
-      if (mark == "\\") { i += 2; continue }
-      if (mark == "`") {
-        match(substr(text, i), /^`+/)
-        run = RLENGTH
-        end = i + run
-        while (match(substr(text, end), /`+/)) {
-          end += RSTART - 1 + RLENGTH
-          if (RLENGTH == run) break
+  function markdown_continuation(row, margin,   line, text, indent, delimiter) {
+    line = markdown_rows[row]
+    sub(/\r$/, "", line)
+    match(line, /^[ \t]*/)
+    indent = markdown_column(substr(line, 1, RLENGTH), 0)
+    text = substr(line, RLENGTH + 1)
+    if (text == "" || indent < margin || indent > margin + 3 ||
+        text ~ /^(>|<!--|#+[ \t]|#+$|[-+*][ \t]|0*1[.)][ \t])/ ||
+        text ~ /^(=+|-+)[ \t]*$/ || markdown_break(text)) return ""
+    if (match(text, /^(```+|~~~+)/) &&
+        (substr(text, 1, 1) == "~" || substr(text, RLENGTH + 1) !~ /`/)) return ""
+    delimiter = markdown_rows[row + 1]
+    if (index(text, "|") && index(delimiter, "|") &&
+        delimiter ~ /^[ \t\r|:-]+$/ && index(delimiter, "-")) return ""
+    return text
+  }
+  function markdown_inline_end(text, width, margin,   row, closer, offset) {
+    for (row = markdown_row; row <= NR; row++) {
+      if (row != markdown_row) {
+        if (margin < 0) return 0
+        text = markdown_continuation(row, margin)
+        if (text == "") return 0
+      }
+      if (!width) {
+        closer = index(text, "-->")
+        if (!closer) continue
+        offset = closer + 2
+      } else {
+        offset = 0
+        while (match(substr(text, offset + 1), /`+/)) {
+          offset += RSTART - 1 + RLENGTH
+          if (RLENGTH == width) break
         }
-        i = RLENGTH == run ? end : i + run
-        continue
+        if (RLENGTH != width) continue
       }
-      if (substr(text, i, 4) == "<!--") {
-        closer = index(substr(text, i + 4), "-->")
-        if (!closer) return 1
-        i += closer + 6
-        continue
-      }
-      i++
+      inline_close_row = row
+      inline_close_tail = length(text) - offset
+      return 1
     }
     return 0
+  }
+  function markdown_inline_example(text, margin,   i, mark, width, excluded) {
+    if (inline_close_row > markdown_row) return 1
+    i = 1
+    if (inline_close_row == markdown_row) {
+      i = length(text) - inline_close_tail + 1
+      excluded = 1
+    }
+    if (text ~ /^>/ || (!index(text, "`") && !index(text, "<!--"))) return excluded
+    if (text ~ /^(#+[ \t]|[|])/) margin = -1
+    for (; i <= length(text); i++) {
+      mark = substr(text, i, 1)
+      if (mark == "\\") { i++; continue }
+      if (mark == "`") {
+        match(substr(text, i), /^`+/)
+        width = RLENGTH
+        if (!markdown_inline_end(substr(text, i + width), width, margin)) {
+          i += width - 1
+          continue
+        }
+        if (inline_close_row > markdown_row) return excluded
+        i = length(text) - inline_close_tail
+      } else if (substr(text, i, 4) == "<!--" &&
+                 markdown_inline_end(substr(text, i + 4), 0, margin)) {
+        if (inline_close_row > markdown_row) return 1
+        i = length(text) - inline_close_tail
+      }
+    }
+    return excluded
   }
   function markdown_example(line,   text, indent, margin, prefix, item, width, n, run, mark, rest) {
     sub(/\r$/, "", line)
@@ -1351,14 +1395,9 @@ MARKDOWN_EXAMPLES_AWK='
       example_paragraph = 0
       return 1
     }
-    # Inline comments can span physical lines. A balanced code span keeps its markers literal.
-    if (markdown_inline_comment(text)) {
-      example_comment = 1; example_margin = margin
-      example_paragraph = 0
-      return 1
-    }
+    # Resolve spans within their paragraph before treating an inline marker as HTML.
     example_paragraph = text !~ /^#+[ \t]/ && text !~ /^[|]/ && !markdown_break(text)
-    return 0
+    return markdown_inline_example(text, margin)
   }
 '
 
@@ -1389,22 +1428,31 @@ MARKDOWN_EXAMPLES_AWK='
 # build_tree's template carries that blank line, as the real one does.
 rows_of() {
   awk -F'|' "$MARKDOWN_EXAMPLES_AWK"'
-    markdown_example($0) { tbl = 0; next }
-    /^[ \t]*$/ { tbl = 0 }
-    { bare = (tbl && /\|/ && !/^[ \t]*\|/) }
-    bare { $0 = "|" $0 }
-    /^[ \t]*\|/ {
-      if (!tbl) wide = (NF >= 6)
-      tbl = 1
-      if (NF < 6 && !wide) next
-      id = $2; gsub(/^[ \t]+|[ \t]+$/, "", id)
-      if (id == "ID" || id ~ /^-+$/ || id == "") next
-      status = $5; gsub(/^[ \t]+|[ \t]+$/, "", status)
-      if (status == "Status") next
-      chk = $4; gsub(/^[ \t]+|[ \t]+$/, "", chk)
-      # An empty Status prints as "-": a tab is IFS whitespace to the reader, so an empty field
-      # would collapse and hand the Check cell over as the status.
-      printf "%d\t%s\t%s\t%s\n", (bare ? 0 : NF), id, (status == "" ? "-" : status), chk
+    function checkpoint_record(   id, status, chk) {
+      if ($0 ~ /^[ \t]*$/) tbl = 0
+      bare = (tbl && /\|/ && !/^[ \t]*\|/)
+      if (bare) $0 = "|" $0
+      if ($0 ~ /^[ \t]*\|/) {
+        if (!tbl) wide = (NF >= 6)
+        tbl = 1
+        if (NF < 6 && !wide) return
+        id = $2; gsub(/^[ \t]+|[ \t]+$/, "", id)
+        if (id == "ID" || id ~ /^-+$/ || id == "") return
+        status = $5; gsub(/^[ \t]+|[ \t]+$/, "", status)
+        if (status == "Status") return
+        chk = $4; gsub(/^[ \t]+|[ \t]+$/, "", chk)
+        # An empty Status prints as "-": a tab is IFS whitespace to the reader, so an empty field
+        # would collapse and hand the Check cell over as the status.
+        printf "%d\t%s\t%s\t%s\n", (bare ? 0 : NF), id, (status == "" ? "-" : status), chk
+      }
+    }
+    { markdown_rows[NR] = $0 }
+    END {
+      for (markdown_row = 1; markdown_row <= NR; markdown_row++) {
+        $0 = markdown_rows[markdown_row]
+        if (markdown_example($0)) tbl = 0
+        else checkpoint_record()
+      }
     }' "$1"
 }
 
@@ -1810,39 +1858,43 @@ risk_links() {
   links="$(awk -F'|' -v heading="${format[0]}" -v header_line="${format[1]}" -v none="${format[2]}" "$MARKDOWN_EXAMPLES_AWK"'
     BEGIN { split(header_line, labels, /\|/) }
     function trim(s) { gsub(/^[ \t]+|[ \t\r]+$/, "", s); return s }
-    function reject(why) { print "01-plano.md:" NR ": " why > "/dev/stderr"; bad=1; exit 1 }
-    {
-      sub(/\r$/, "")
-      if (markdown_example($0)) next
+    function reject(why) { print "01-plano.md:" markdown_row ": " why > "/dev/stderr"; bad=1; exit 1 }
+    function risk_record(   i) {
       if ($0 == heading) {
         if (section) reject("duplicate risk section")
-        section=NR; inside=1; next
+        section=markdown_row; inside=1; return
       }
-      if (!inside) next
-      if (/^##? /) { inside=0; next }
+      if (!inside) return
+      if (/^##? /) { inside=0; return }
       if (/^[ \t]*$/) {
         if (header && !risks) reject("risk table has no rows")
         if (risks) ended=1
-        next
+        return
       }
-      if (!header && !risks && $0 == none) { risks=1; ended=1; next }
+      if (!header && !risks && $0 == none) { risks=1; ended=1; return }
       if (ended) reject("unexpected content after the risk declaration")
       if (!header) {
         if (NF != 6) reject("risk table needs its link column (or declare no risks)")
         for (i=1; i<=6; i++) if (trim($i) != trim(labels[i]))
           reject("risk table needs its link column (or declare no risks)")
-        header=1; next
+        header=1; return
       }
       if (NF != 6 || trim($1) != "" || trim($6) != "") reject("expected four risk columns with a link")
       if (!separator) {
         for (i=2; i<=5; i++) if (trim($i) !~ /^:?-+:?$/) reject("missing risk table separator")
-        separator=1; next
+        separator=1; return
       }
       if (trim($2) == "" || trim($4) == "") reject("risk and mitigation must not be empty")
-      printf "%d\t%s\n", NR, trim($5)
+      printf "%d\t%s\n", markdown_row, trim($5)
       risks++
     }
+    { markdown_rows[NR] = $0 }
     END {
+      for (markdown_row = 1; markdown_row <= NR; markdown_row++) {
+        $0 = markdown_rows[markdown_row]
+        sub(/\r$/, "")
+        if (!markdown_example($0)) risk_record()
+      }
       if (!bad && !risks) {
         printf "01-plano.md:%d: missing risk rows or explicit no-risks declaration\n", (section ? section : 1) > "/dev/stderr"
         exit 1
@@ -2055,7 +2107,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=483
+PROBE_FLOOR=485
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -3874,7 +3926,8 @@ ARGV
   probe 'review reads actual Check rows after a Setext heading and numbered list' \
     0 'I1 is green' "$rf" --green
   cp_head "$rf"; cp_row "$rf" I1 '`echo actual` → `actual`'
-  printf '\n%s\n' 'Notes <!--' \
+  printf '\n' >> "$rf"
+  printf '%s\n' 'Notes <!--' \
     '| I9 | example | `echo example` → `example` | done | abc1234 |' '-->' >> "$rf"
   probe 'review continues to select the actual Check after an inline comment' \
     0 'I1 is green' "$rf" --green
@@ -3886,6 +3939,17 @@ ARGV
   cp_row "$rf" I1 '`echo actual` → `actual`'
   probe 'code spans and escaped comment markers leave actual Check rows visible' \
     0 '1 done Check(s), every one green' "$rf" --green
+  printf '%s\n' 'Notes `` literal' 'and <!-- here ``' '' \
+    '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' > "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'a multiline code span keeps its comment marker literal during replay' \
+    0 '1 done Check(s), every one green' "$rf" --green
+  printf '%s\n' 'Notes <!--' 'First note' '--> <!--' \
+    '| I9 | example | Sample | done | abc1234 |' '-->' '' > "$rf"
+  printf '%s\n' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' >> "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'static checkpoint reading keeps adjacent comments together through their closing lines' \
+    0 '1 row(s)' "$rf" --check
   cp_head "$rf"; cp_row "$rf" I1 '`false` → `before`'
   probe 'review refuses empty stdout and reports expected, actual and rc' 1 \
     "I1: expected 'before', got <empty stdout> (rc 1)" "$rf" --green
