@@ -109,24 +109,50 @@ def describe(label, root, value):
              value.get('started_at', 'unknown')))
 
 
-def holds_lock(value, lock):
-    """The recorded supervisor is alive and its kernel FD holds a WRITE flock on this lock file.
+def holds_lock(value, lock, role='supervisor'):
+    """The recorded process is alive and its kernel FD holds a WRITE flock on this lock file.
 
     Read from /proc, never by taking the lock: `show` and `check` only ask, and a question that
     grabbed the exclusive flock, even for an instant, made a concurrent `enter` fail CHECKOUT-BUSY
     against metadata of an owner that had already finished (CodeRabbit on PR #48)."""
     try:
-        if not same(value['supervisor']):
+        holder = value[role]
+        if not same(holder):
             return False
-        supervisor = value['supervisor']['pid']
-        fd_path = '/proc/%d/fd/%d' % (supervisor, value['lock_fd'])
+        pid = holder['pid']
+        fd_path = '/proc/%d/fd/%d' % (pid, value['lock_fd'])
         held, expected = os.stat(fd_path), os.fstat(lock)
         if (held.st_dev, held.st_ino) != (expected.st_dev, expected.st_ino):
             return False
-        fdinfo = Path('/proc/%d/fdinfo/%d' % (supervisor, value['lock_fd'])).read_text()
+        fdinfo = Path('/proc/%d/fdinfo/%d' % (pid, value['lock_fd'])).read_text()
         return any('FLOCK' in line and 'WRITE' in line for line in fdinfo.splitlines())
     except (KeyError, TypeError, ValueError, OSError):
         return False
+
+
+def campaign_owner(value, root, lock):
+    boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+    if value.get('checkout') != root or value.get('boot_id') != boot:
+        return {}
+    if holds_lock(value, lock):
+        return dict(value, owner=value['supervisor'])
+    if holds_lock(value, lock, 'worker'):
+        return dict(value, owner=value['worker'], supervisor=None)
+    return {}
+
+
+def stop_campaign(root, lock, meta_path):
+    value = campaign_owner(metadata(meta_path), root, lock)
+    if value:
+        fd = os.pidfd_open(value['owner']['pid'])
+        try:
+            if campaign_owner(metadata(meta_path), root, lock) == value:
+                signal.pidfd_send_signal(fd, signal.SIGTERM)
+                return 0
+        finally:
+            os.close(fd)
+    print('headless stop refused — no verified campaign owner', file=sys.stderr)
+    return 1
 
 
 def authorized(value, root, lock, caller, boot):
@@ -581,6 +607,7 @@ def main():
       check <root> <dir> <kind>                  0 when the caller descends from the lock holder;
                                                  kind `pipeline` further requires the worker itself
       show  <root> <dir> <kind>                  print the current owner, if any; never locks
+      stop  <root> <dir> campaign                send TERM to the verified campaign owner
       capable                                    0 when THIS interpreter meets every requirement;
                                                  the probe behind the refusal's remedy
     """
@@ -597,27 +624,36 @@ def main():
     if sys.argv[1:2] == ['hook']:
         return bounded_hook(*sys.argv[2:])
     if len(sys.argv) < 5:
-        print('usage: sdd-coordination.py capable|hook|enter|detach|check|show <root> <dir> <kind> [args...]',
+        print('usage: sdd-coordination.py capable|hook|enter|detach|check|show|stop <root> <dir> <kind> [args...]',
               file=sys.stderr)
         return 2
     mode, root, directory, kind, *args = sys.argv[1:]
+    if mode == 'stop' and (kind != 'campaign' or args):
+        print('usage: sdd-coordination.py stop <root> <dir> campaign', file=sys.stderr)
+        return 2
     root = os.path.realpath(root)
     directory = Path(directory)
-    # Two questions that must not write: nothing to show, and nothing a caller could descend from.
-    if mode in ('show', 'check') and not directory.exists():
+    # Queries and stop requests need an existing coordination scope.
+    if mode in ('show', 'check', 'stop') and not directory.exists():
         return 0 if mode == 'show' else 1
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     lock_path = directory / 'sdd-coordination.lock'
     meta_path = directory / 'sdd-coordination.json'
-    if mode in ('show', 'check') and not lock_path.exists():
+    if mode in ('show', 'check', 'stop') and not lock_path.exists():
         return 0 if mode == 'show' else 1
     lock = os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     if not stat.S_ISREG(os.fstat(lock).st_mode):
         raise OSError('checkout lock is not a regular file')
-    # The two questions answer from /proc (holds_lock) and never take the flock themselves.
+    # Observe the flock from /proc so these operations never compete with an owner.
+    if mode == 'stop':
+        return stop_campaign(root, lock, meta_path)
     if mode == 'show':
         value = metadata(meta_path)
-        if holds_lock(value, lock):
+        if kind == 'campaign':
+            value = campaign_owner(value, root, lock)
+        elif not holds_lock(value, lock):
+            return 0
+        if value:
             print(describe('CHECKOUT-OWNER', root, value))
         return 0
     if mode == 'check':
@@ -632,7 +668,10 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         log = f' log={meta_path.with_name("headless.log")}' if mode == 'detach' else ''
-        print(describe('CHECKOUT-BUSY', root, metadata(meta_path)) + log, file=sys.stderr)
+        value = metadata(meta_path)
+        if mode == 'detach':
+            value = campaign_owner(value, root, lock)
+        print(describe('CHECKOUT-BUSY', root, value) + log, file=sys.stderr)
         return BUSY
     boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
     if mode == 'detach':

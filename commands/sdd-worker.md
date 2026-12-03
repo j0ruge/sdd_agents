@@ -910,12 +910,20 @@ comes from `/dev/null` and display variables are cleared. Closing the launching 
 the supervisor running. An equivalent campaign path reaches the same lock and a live owner
 causes a `CHECKOUT-BUSY` refusal with rc 75.
 
-To request a stop, query the live owner with the installed helper:
+Query the live owner with
 `python3 -I -S <kit>/bin/sdd-coordination.py show <canonical-campaign-dir> <log-directory> campaign`.
-When it reports `CHECKOUT-OWNER`, send `TERM` to the reported supervisor. It holds the campaign
-lock while it reaps the session's process family and records
-the stop. Session failures are journaled and paged, and a failed pager remains visible in the
-log. A runner escalation already delivered by `sdd run` follows the procedure in
+After supervisor loss, `CHECKOUT-OWNER` reports the Codex session as `owner=<pid>` and
+`supervisor=unknown` while the session holds the inherited lock. A duplicate launch also reports
+that owner with `CHECKOUT-BUSY`.
+
+Request a stop with
+`python3 -I -S <kit>/bin/sdd-coordination.py stop <canonical-campaign-dir> <log-directory> campaign`.
+The helper rechecks ownership and sends `TERM` through a pidfd. A live supervisor holds the
+campaign lock until it reaps the family and records the stop. After supervisor loss, the signal
+goes to the verified session. Let surviving work finish if a relaunch still reports
+`CHECKOUT-BUSY`, then reconcile the last act on resume.
+Session failures observed by the supervisor are journaled and paged, and a failed pager remains
+visible in the log. A runner escalation already delivered by `sdd run` follows the procedure in
 [The five stops](#the-five-stops).
 For a campaign of the kit itself, the supervisor records its stop in `headless-stops.md` in
 the campaign's state directory, so the kit checkout can remain guarded by a surviving runner.

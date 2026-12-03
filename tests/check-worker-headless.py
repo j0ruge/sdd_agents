@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Exercise headless campaign ownership and delivery against local fixtures."""
+from contextlib import redirect_stderr
 import errno
+import io
 import json
 import os
 from pathlib import Path
 import re
+import runpy
 import select
 import shlex
 import shutil
@@ -13,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from unittest.mock import patch
 from uuid import NAMESPACE_URL, uuid5
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -96,6 +100,16 @@ def external(which, args):
         with (box / "effect").open("x") as output:
             output.write("fixture publication 17\n")
         wait_for(lambda: False, "SIGKILL")
+        return
+
+    if turn == 4:
+        signal.signal(signal.SIGTERM, lambda *_: (box / "orphan-term").touch())
+        (box / "orphan-ready").touch()
+        wait_for((box / "orphan-term").exists, "orphan TERM")
+        return
+    if turn == 5:
+        (box / "orphan-resumed").touch()
+        wait_for((box / "orphan-resume-release").exists, "resumed session release")
         return
 
     runner = box / "mission-worktree"
@@ -205,6 +219,11 @@ signed:
 
     owned = []
     runner_process = None
+    scope = repo / ".git/sdd-worker-headless" / SLUG
+
+    def coordinate(mode, *, kind="campaign", root=campaign, directory=scope, check=True):
+        return call(sys.executable, "-I", ROOT / "bin/sdd-coordination.py", mode,
+                    root, directory, kind, check=check)
 
     def launch(path, extra=None):
         return call(worker, "headless", path, cwd=runner, env=dict(env, **(extra or {})), check=False,
@@ -230,9 +249,7 @@ signed:
         (box / "launcher-exited").touch()
         wait_for((box / "after-launcher").exists, "progress after launcher exit")
         wait_for((box / "waiting-for-term").exists, "TERM handler")
-        scope = repo / ".git/sdd-worker-headless" / SLUG
-        owner = call(sys.executable, "-I", ROOT / "bin/sdd-coordination.py", "show",
-                     campaign, scope, "campaign").stdout
+        owner = coordinate("show").stdout
         assert first.stdout.split(" log=", 1)[0] == owner.strip(), owner
         busy = launch(alias)
         assert busy.returncode == 75 and "CHECKOUT-BUSY" in busy.stderr, busy
@@ -282,7 +299,96 @@ signed:
         assert (box / "effect").read_text() == "fixture publication 17\n"
         assert len(mailbox()) == 2
         print("  ok    abrupt model death, failed delivery logged, runner observed and effect reconciled once")
+
+        supervisor_fd = record(launch(campaign))
+        wait_for((box / "orphan-ready").exists, "orphan stop handler")
+        sessions = box / "sessions"
+        model = int(sessions.read_text().splitlines()[3])
+        orphan_fd = os.pidfd_open(model)
+        owned.append(orphan_fd)
+        signal.pidfd_send_signal(supervisor_fd, signal.SIGKILL)
+        stopped(supervisor_fd)
+        assert not select.select([orphan_fd], [], [], 0)[0], "model died with its supervisor"
+        owner = coordinate("show").stdout.strip()
+        prefix = f"CHECKOUT-OWNER checkout={campaign} owner={model} supervisor=unknown "
+        assert owner.startswith(prefix), f"live lock holder {model} missing from show: {owner!r}"
+        assert coordinate("show", kind="query").stdout == ""
+        busy = launch(alias)
+        assert busy.returncode == 75 and busy.stderr.startswith(
+            owner.replace("CHECKOUT-OWNER", "CHECKOUT-BUSY", 1) + " log="
+        ), busy
+        assert len(sessions.read_text().splitlines()) == 4
+
+        meta = scope / "sdd-coordination.json"
+        original = meta.read_text()
+        saved = json.loads(original)
+        missing = box / "missing-scope"
+        assert coordinate("stop", directory=missing, check=False).returncode == 1
+        assert not missing.exists()
+        missing.mkdir()
+        assert coordinate("stop", directory=missing, check=False).returncode == 1
+        assert list(missing.iterdir()) == []
+        try:
+            for field, wrong in (
+                ("boot_id", "previous-boot"),
+                ("lock_fd", 0),
+                ("worker", dict(saved["worker"], start="0")),
+                ("worker", None),
+            ):
+                meta.write_text(json.dumps(dict(saved, **{field: wrong})))
+                assert coordinate("show").stdout == "", field
+                refused = coordinate("stop", check=False)
+                assert refused.returncode == 1 and "no verified campaign owner" in refused.stderr, refused
+                assert not select.select([orphan_fd], [], [], 0)[0], field
+            busy = launch(alias)
+            assert busy.returncode == 75 and "owner=unknown supervisor=unknown" in busy.stderr, busy
+
+            meta.write_text(original)
+            coordination = runpy.run_path(str(ROOT / "bin/sdd-coordination.py"))
+            open_pidfd = os.pidfd_open
+            pinned = []
+
+            def replace_after_pin(pid):
+                pinned.append(open_pidfd(pid))
+                meta.write_text(json.dumps(dict(saved, boot_id="previous-boot")))
+                return pinned[-1]
+
+            # Change the record between selection and signaling without racing the scheduler.
+            with (scope / "sdd-coordination.lock").open("rb") as lock:
+                with patch.object(os, "pidfd_open", side_effect=replace_after_pin), redirect_stderr(io.StringIO()):
+                    rc = coordination["stop_campaign"](str(campaign), lock.fileno(), meta)
+            assert rc == 1 and len(pinned) == 1 and not (box / "orphan-term").exists()
+            try:
+                os.fstat(pinned[0])
+            except OSError as error:
+                assert error.errno == errno.EBADF
+            else:
+                os.close(pinned[0])
+                raise AssertionError("stop leaked its pidfd")
+        finally:
+            meta.write_text(original)
+        assert coordinate("show", root=repo).stdout == ""
+        assert coordinate("stop", root=repo, check=False).returncode == 1
+        invalid = coordinate("stop", kind="query", check=False)
+        assert invalid.returncode == 2 and "usage: sdd-coordination.py stop" in invalid.stderr, invalid
+        usage = call(sys.executable, "-I", ROOT / "bin/sdd-coordination.py", "stop", check=False)
+        assert usage.returncode == 2 and "|show|stop " in usage.stderr, usage
+        assert not (box / "orphan-term").exists()
+
+        coordinate("stop")
+        stopped(orphan_fd)
+        assert (box / "orphan-term").exists(), "orphan did not receive TERM"
+        assert coordinate("show").stdout == ""
+        assert coordinate("stop", check=False).returncode == 1
+        resumed_fd = record(launch(alias))
+        wait_for((box / "orphan-resumed").exists, "campaign resumed after orphan stop")
+        assert len(sessions.read_text().splitlines()) == 5
+        meta.write_text(json.dumps(dict(json.loads(meta.read_text()), owner={"pid": 0})))
+        coordinate("stop")
+        stopped(resumed_fd)
+        print("  ok    supervisor loss keeps a verifiable owner and allows safe recovery")
     finally:
+        (box / "orphan-resume-release").touch()
         (box / "runner-release").touch()
         if runner_process is not None and runner_process.poll() is None:
             runner_process.terminate()
