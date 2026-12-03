@@ -94,23 +94,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Fonte: PR `j0ruge/dotp-remake#10`, Evidências (r2 e r3) — descoberto por `/codereview:codereview` (r2) na
   missão `20261019-plano-3-2-a-magicas-de-uma-vez` (2026-10-19)
 
-- [ ] **Nenhum sensor relê os Checks `done`, e o R que estende a família de um I o deixa vermelho calado** —
-  `tests/check-checkpoint.sh:1956` (`red_one`) — o `--red` roda só as linhas `pending`. Na r5 do worker, o R9 e
-  o R10 puseram linhas nas famílias `worker templates:` e `command:`, que o I1 e o I9 contavam com número exato:
-  os dois ficaram vermelhos no head sem aviso, achados por um script da sessão (`5565a41`, `995c4ad`). Direção:
-  um `--green <checkpoint>` que roda o Check de cada linha `done` e nomeia a que não dá o esperado, e o
-  `sdd-reviewer` registra o achado, e o executor preserva a prova no R. RESOLVED by 7862a9cf
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/checkpoint-notas.md` — descoberto pela sessão
-  orquestradora na missão `20261117-o-worker-orquestrador` (2026-11-18)
-
-- [ ] **O `gate_REVIEW` aprova a tabela de notas a que falta um critério** — `bin/sdd:2186` (`gate_REVIEW`) —
-  o comentário diz "a partial review is not a review", mas o gate conta linhas, não critérios: uma
-  `### Overall Grade` só com a linha `**Overall**` em A passa (`rows > 0`), e o gate não nomeia os
-  oito critérios do `templates/review.md`. O `pr-ready` do worker já tem uma lista explícita.
-  Direção: o gate exige uma linha por critério do template e nomeia no motivo o que falta. RESOLVED by bceac57a
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/40-review-r6.md` — descoberto por `sdd-reviewer` na
-  missão `20261117-o-worker-orquestrador` (2026-11-18)
-
 - [ ] **O LOW de comportamento que a rodada do worker manda ao chore volta como achado do Codex** —
   `commands/sdd-worker.md:648` (`Fix what the round finds`) — sob a régua A (decisão do dono, 2026-11-18) o
   LOW vai ao chore, mas o item `codex` do `pr-ready` pede recibo sem achado aberto. Duas vezes o Codex deu P2
@@ -145,23 +128,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   trecho sem parâmetro posicional (`${1}`, ou a missão numa variável) e um sensor que recuse `$<dígito>` em `commands/`.
   — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-22)
 
-- [ ] **O PR sem conflito ainda quebra o `TODO.md` do alvo quando a missão paralela entra antes** —
-  `agents/sdd-publisher.md:53` (`status: blocked`) — o publisher só para no conflito textual, o GitHub dá
-  `MERGEABLE CLEAN` e o `TEST_CMD` mede o HEAD, não a mescla. O `j0ruge/magic_tutor#254` moveu o `descrever` da
-  `monitor/bancada.py` meia hora antes de o `j0ruge/magic_tutor#259` abrir, com o item 150 ancorado no lugar velho
-  (o espelho das issues trava; `b8cf0cc`); no `j0ruge/magic_tutor#176` (2026-11-04), dois itens 85. Direção: antes do
-  push, o publisher mede a árvore de `git merge-tree --write-tree origin/<base> HEAD` (`--anchors` e número repetido) e
-  para com `status: blocked`. Quem faz o merge repete a prova se a base avançar. Medidor: `8016c436`.
-  RESOLVED by af9bb52f — descoberto pela sessão que acompanhou o `sdd run` no `magic_tutor` (2026-11-18)
-
-- [ ] **Os leitores da tabela de notas seguem lendo depois da linha em branco, no worker e no runner** —
-  `bin/sdd-worker:1465` (`round_grades`) — ele, o `round_unjustified` e o `round_missing` pulam a linha que não
-  é de tabela e seguem até o próximo heading: uma linha de critério solta abaixo da tabela, na mesma seção
-  `### Overall Grade`, conta. O `gate_REVIEW` do `bin/sdd` lê igual, e consertar só o worker quebra a paridade
-  que o `check-worker.sh` mede. Direção: encerrar nas quatro leituras. RESOLVED by bceac57a
-  Fonte: `docs/handoffs/20261117-o-worker-orquestrador/triagem-coderabbit.md`, item 6 — descoberto pelo
-  `coderabbitai` no PR #414, triado pela sessão orquestradora (2026-11-19)
-
 - [ ] **Dois leitores de "o que mudou" listam com detecção de rename, e um `git mv` esconde o caminho que saiu** —
   `bin/sdd:14581` (`review_head_ok`) — e `hat_diff_names`, a guarda do chapéu: `git diff --name-only` sem
   `--no-renames` mostra só o destino de um arquivo movido sem mudança (git 2.43.0: `git mv run.sh d/m/run.sh` dá
@@ -189,12 +155,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-25)
 
 ### Contrato e configuração
-
-- [ ] **O espelho do planner não entrega a orientação Ponytail** —
-  `agents/sdd-planner.md:154` (`For a mission planned by`) — o chapéu fonte tem a regra e o espelho versionado não.
-  Direção: sincronizar o espelho e conferir a instrução que o harness carrega. RESOLVED by 6ca59ad5
-  Fonte: `docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/checkpoint-notas.md`
-  — descoberto por `sdd-executor` na missão `20261126-l5c-o-runner-as-notas-e-o-turno` (2026-11-30)
 
 - [ ] **A busca da rodada falha com colchetes no caminho do checkout** —
   `bin/sdd:1147` (`latest_matching`) — o runner não localizou uma rodada presente no checkout do fixture.
@@ -331,48 +291,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   "LOW sem efeito na nota → fica no relatório, com motivo", decidida junto da régua do `CONTEXT.md:140`.
   — descoberto pela retro do `codereview` na r3 da `20261028-whf-162-jdb-na-descricao` (2026-10-30)
   RECURRED 1: sdd_agents/20261117-o-worker-orquestrador (2026-11-18)
-
-- [ ] **O `sdd approve` deixa fora do commit o que o planner escreveu fora da pasta da missão** —
-  `bin/sdd:10393` (`cmd_approve`) — o commit leva só a pasta e o ADR. No `dotp-remake`, o planner da 7b1 deixou a página
-  do llm_wiki, a linha dela no `indice.md`, no `log.md` e no índice do `CLAUDE.md`, sem commit; o relay as commitou à
-  parte (`fa9bd84`). Com a regra do alvo de gravar o que se explora, isso vira rotina. Direção: o approve lista o que
-  está modificado ou não rastreado fora da pasta e pergunta se entra, ou recusa com a lista. RESOLVED by 59d02c78
-  — descoberto pelo relay do `/sdd-plan` na missão `20261117-plano-7-b1-a-mesa-cheia` (2026-11-17)
-
-- [ ] **Mitigação de risco do plano sem incremento se perde, e a REVIEW dá A mesmo assim** —
-  `templates/plano.md:46` (`Riscos e não-feitos`) — o `01-plano.md:840` da 7b previu o engasgo da assadura e propôs
-  assar os decks antes do primeiro quadro; nenhum incremento levou isso, o portão do I12 provava só que a arte chega,
-  e a REVIEW deu A. O dono viu as janelas pretas no jogo, e o conserto foi à mão (`322aca8`..`1d1a0b7`). Direção: a
-  coluna Mitigação aponta o incremento e o Check, ou "adiado → <missão>", e o PLAN-AUTO reprova a linha sem nenhum.
-  RESOLVED by 6ca59ad5
-  — descoberto pelo dono e pelo relay na missão `20261116-plano-7-b-o-palco-3d` (2026-11-17)
-
-- [ ] **A regra do teto da chamada `Bash` mora no revisor, e não no `turn_rule` de toda fase** —
-  `bin/sdd:3916` (`turn_rule`) — a chamada `Bash` do harness para de esperar aos 120 s (600 s no máximo),
-  e no L1 isso voltou três vezes: o item N (o `sdd why … EXEC` cortado aos 2 min no `magic_tutor`), a
-  suíte do executor no I6 e no I9, e o R1 da r1. Só o revisor e a ajuda do `sdd why` dizem a regra.
-  Direção: aplicar ao `turn_rule` o texto `⛔` do `45-docs.md` do L1, com asserção no `tests/check-dry-run.sh`.
-  Prova: `phase prompts carry bash timeout rules`. RESOLVED by 1b6f504b
-  Fonte: `docs/handoffs/20261117-l1-a-prosa-do-chapeu/45-docs.md`
-  — descoberto por `sdd-docs` na missão `20261117-l1-a-prosa-do-chapeu` (2026-11-19)
-
-- [ ] **O planner manda chamar duas skills que a sessão pode não listar** — `agents/sdd-planner.md:42`
-  (`skills listed`) — o § 1 manda `Skill(grilling)` e `Skill(domain-modeling)` e diz que o `grill-with-docs` é o
-  pacote que "the model cannot invoke". No planner do L2 (subagente, Claude Code 2.1.327) a lista de skills trazia
-  o `grill-with-docs` (cópia avulsa em `~/.claude/skills/`, sem `disable-model-invocation`) e nenhuma das duas, que
-  só existem no clone do marketplace, sem plugin instalado; o grill seguiu só pelas regras do chapéu. Direção: o
-  § 1 manda chamar a forma que a sessão lista, e o `sdd preflight` avisa quando nenhuma está instalada.
-  Prova: `planner skill discovery covers split combined and absent forms`. RESOLVED by 5b0c3385
-  — descoberto por `sdd-planner` na missão `20261120-l2-o-sdd-plan-e-o-planner` (2026-11-20)
-
-- [ ] **O harness recusa o `rm` cujo alvo é um `$(…)`, e o `turn_rule` não avisa** — `bin/sdd:3916`
-  (`turn_rule`) — no Claude Code 2.1.327 o `claude -p` nega a chamada `Bash` inteira quando um `rm` apaga a
-  saída de uma substituição de comando ("cannot be auto-allowed by permission rules"). Na REVIEW r1 do L1b a
-  negativa levou junto o `git add` e o `git commit` da rodada; a sessão refez com o caminho literal, ao custo de
-  um turno, e uma que não refaça deixa a rodada fora do commit. Direção: uma frase no `turn_rule` (rodar a
-  substituição antes e apagar o caminho literal), com asserção no `tests/check-dry-run.sh`.
-  Prova: `phase prompts require literal removal targets`. RESOLVED by 1b6f504b
-  — descoberto por `sdd-worker` na missão `20261119-l1b-a-rodada-delta` (2026-11-20)
 
 - [ ] **O `failure-modes.md` só conhece o `blocked` da suíte vermelha, e não o da parada que o plano manda** —
   `docs/failure-modes.md:161` (`found the suite red`) — a seção diz que a linha para "sem abrir sessão", porque a
