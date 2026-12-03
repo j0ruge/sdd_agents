@@ -1267,6 +1267,9 @@ MARKDOWN_EXAMPLES_AWK='
     gsub(/[ \t]/, "", compact)
     return compact ~ /^(---+|[*][*][*]+|___+)$/
   }
+  function markdown_atx(text) {
+    return match(text, /^#+/) && RLENGTH <= 6 && substr(text, RLENGTH + 1) ~ /^([ \t]|$)/
+  }
   function markdown_table_columns(line, delimiter,   cells, columns, i) {
     gsub(/\\[\\|]/, "x", line)
     gsub(/^[ \t\r]+|[ \t\r]+$/, "", line)
@@ -1278,7 +1281,7 @@ MARKDOWN_EXAMPLES_AWK='
         if (cells[i] !~ /^[ \t]*:?-+:?[ \t]*$/) return 0
     return columns
   }
-  function markdown_continuation(row, margin,   line, text, indent, delimiter, columns, depth, table_margin, delimiter_indent) {
+  function markdown_continuation(row, margin,   line, text, indent, delimiter, columns, delimiter_indent) {
     line = markdown_rows[row]
     sub(/\r$/, "", line)
     match(line, /^[ \t]*/)
@@ -1287,21 +1290,18 @@ MARKDOWN_EXAMPLES_AWK='
     if (text == "") return ""
     # Indented code cannot interrupt a paragraph and list prose can omit its indentation.
     if (indent > margin + 3) return text
-    if (text ~ /^(>|<!--|#+[ \t]|#+$|[-+*][ \t]|0*1[.)][ \t])/ ||
+    if (markdown_atx(text) || text ~ /^(>|<!--|[-+*][ \t]|0*1[.)][ \t])/ ||
         text ~ /^(=+|-+)[ \t]*$/ || markdown_break(text) ||
         (indent < margin && text ~ /^[0-9]+[.)][ \t]/)) return ""
     if (match(text, /^(```+|~~~+)/) &&
         (substr(text, 1, 1) == "~" || substr(text, RLENGTH + 1) !~ /`/)) return ""
     delimiter = markdown_rows[row + 1]
-    if (index(text, "|") && index(delimiter, "|") && delimiter ~ /^[ \t\r|:-]+$/) {
-      depth = example_depth
-      while (depth && indent < example_list[depth]) depth--
-      table_margin = depth ? example_list[depth] : 0
+    if (indent >= margin && index(text, "|") && index(delimiter, "|") &&
+        delimiter ~ /^[ \t\r|:-]+$/) {
       match(delimiter, /^[ \t]*/)
       delimiter_indent = markdown_column(substr(delimiter, 1, RLENGTH), 0)
-      # A table header and its delimiter must both start as blocks in the same container.
-      if (indent <= table_margin + 3 && delimiter_indent >= table_margin &&
-          delimiter_indent <= table_margin + 3) {
+      # A lazy continuation cannot start a table by moving to an ancestor container.
+      if (delimiter_indent >= margin && delimiter_indent <= margin + 3) {
         columns = markdown_table_columns(delimiter, 1)
         if (columns && columns == markdown_table_columns(text, 0)) return ""
       }
@@ -1341,7 +1341,7 @@ MARKDOWN_EXAMPLES_AWK='
       excluded = 1
     }
     if (text ~ /^>/ || (!index(text, "`") && !index(text, "<!--"))) return excluded
-    if (!excluded && text ~ /^(#+[ \t]|[|])/) margin = -1
+    if (!excluded && (markdown_atx(text) || text ~ /^[|]/)) margin = -1
     for (; i <= length(text); i++) {
       mark = substr(text, i, 1)
       if (mark == "\\") { i++; continue }
@@ -1423,7 +1423,7 @@ MARKDOWN_EXAMPLES_AWK='
       return 1
     }
     # Resolve spans within their paragraph before treating an inline marker as HTML.
-    example_paragraph = text !~ /^#+[ \t]/ && text !~ /^[|]/ && !markdown_break(text)
+    example_paragraph = !markdown_atx(text) && text !~ /^[|]/ && !markdown_break(text)
     return markdown_inline_example(text, margin)
   }
 '
@@ -2134,7 +2134,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=490
+PROBE_FLOOR=493
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -4006,6 +4006,25 @@ ARGV
   cp_row "$rf" I1 '`echo actual` → `actual`'
   printf '%s\n' '-->' >> "$rf"
   probe 'static checkpoint reading sees the table when its delimiter starts in the same container' \
+    0 '1 row(s)' "$rf" --check
+  printf '%s\n' '- Notes <!--' '| Topic | Description |' '| --- | --- |' \
+    '| I9 | example | Sample | done | abc1234 |' '-->' '' > "$rf"
+  printf '%s\n' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' >> "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'static checkpoint reading keeps an unindented table lookalike inside list prose' \
+    0 '1 row(s)' "$rf" --check
+  printf '%s\n' 'Notes <!--' '####### Continued paragraph' \
+    '| I9 | example | Sample | done | abc1234 |' '-->' '' > "$rf"
+  printf '%s\n' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' >> "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'static checkpoint reading keeps seven hashes inside paragraph text' \
+    0 '1 row(s)' "$rf" --check
+  printf '%s\n' '- Notes <!--' \
+    '  | ID | Increment | Check | Status | Commit |' '  |---|---|---|---|---|' > "$rf"
+  printf '  ' >> "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  printf '%s\n' '  -->' >> "$rf"
+  probe 'static checkpoint reading sees a table that starts inside the active list item' \
     0 '1 row(s)' "$rf" --check
   cp_head "$rf"; cp_row "$rf" I1 '`false` → `before`'
   probe 'review refuses empty stdout and reports expected, actual and rc' 1 \
