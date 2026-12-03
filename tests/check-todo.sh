@@ -1090,7 +1090,7 @@ projected_probe() {
 }
 
 projected_fixture() {
-  local repo="$1" file='notes/team TODO.md' root base anchor numbered before after
+  local repo="$1" file='notes/team TODO.md' root base anchor numbered linked before after
   mkdir -p "$repo/notes" "$repo/src" && cd -- "$repo" && git init -q &&
     git config user.name 'Fixture' && git config user.email fixture@example.invalid &&
     git config --local commit.gpgsign false || return 92
@@ -1114,6 +1114,11 @@ projected_fixture() {
   git commit -qam anchor && anchor="$(git rev-parse HEAD)" || return 92
   assert_rc 0 'line anchor passes on its own tree' bash "$SELF" --check "$file"
 
+  mv -- src/code.sh src/target.sh && ln -s -- target.sh src/code.sh &&
+    git add -- src/code.sh src/target.sh && git commit -qm linked &&
+    linked="$(git rev-parse HEAD)" || return 92
+  assert_rc 0 'local anchors follow an internal symlink' bash "$SELF" --anchors "$file"
+
   git checkout -q --detach "$root" || return 92
   sed -i '/^### Second$/a\- [ ] **85. Second entry** — `src/code.sh:1` (`target_symbol`) — matters.\n  Direction: keep it. — found by `sdd-qa` in mission `20261130-probe` (2026-11-30)' "$file"
   git commit -qam numbered && numbered="$(git rev-parse HEAD)" || return 92
@@ -1124,6 +1129,7 @@ projected_fixture() {
   cd notes || return 92
   projected_probe 0 "$root" "$root" "$file" '0 measured, 0 off target'
   projected_probe 0 "$root" "$anchor" "$file" '1 measured, 0 off target'
+  projected_probe 1 "$root" "$linked" "$file" 'For a symlink alias, cite the regular target file directly in the TODO.'
   projected_probe 0 "$root" "$anchor" "././$file/" '1 measured, 0 off target'
   projected_probe 1 "$root" "$anchor" './../TODO.md' 'expected a repository-relative TODO path'
   projected_probe 0 "$root" "$numbered" "$file" '1 measured, 0 off target'
@@ -3293,7 +3299,11 @@ projected_merge() (
     projection_failure "could not parse projected item numbers: $file"; return 1; }
   if [ "$rc" -ne 0 ] || [ -n "$diagnostics" ]; then
     projection_failure "TODO check failed for $file"
-    [ "$rc" -eq 0 ] || printf '%s\n' "$anchor_report" >&2
+    if [ "$rc" -ne 0 ]; then
+      printf '%s\n' "$anchor_report" >&2
+      printf '%s\n' '  Each TODO anchor path must name a regular file in the projected merge.' \
+        '  For a symlink alias, cite the regular target file directly in the TODO.' >&2
+    fi
     [ -z "$diagnostics" ] || printf '%s\n' "$diagnostics" >&2
     return 1
   fi
