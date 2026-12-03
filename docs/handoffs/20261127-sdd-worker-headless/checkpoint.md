@@ -1,13 +1,13 @@
 ---
 missao: 20261127-sdd-worker-headless
-atualizado: 2026-11-27 20:10
+atualizado: 2026-12-03 16:22
 ---
 
 # Checkpoint — Operar a campanha SDD sem terminal
 
 | ID | Incremento | Check (comando → esperado) | Status | Commit |
 |---|---|---|---|---|
-| I1 | Lançamento, posse e retomada | `if python3 -B tests/check-worker-headless.py lifecycle >/dev/null; then echo green; else echo red; fi` → `green` | pending | — |
+| I1 | Lançamento, posse e retomada | `if python3 -B tests/check-worker-headless.py lifecycle >/dev/null; then echo green; else echo red; fi` → `green` | done | dcd826c2 |
 | I2 | Dois lotes sob delegação full | `if python3 -B tests/check-worker-headless.py full >/dev/null; then echo green; else echo red; fi` → `green` | pending | — |
 
 ## Incrementos de fix (QA e REVIEW)
