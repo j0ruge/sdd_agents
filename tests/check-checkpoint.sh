@@ -1278,7 +1278,7 @@ MARKDOWN_EXAMPLES_AWK='
         if (cells[i] !~ /^[ \t]*:?-+:?[ \t]*$/) return 0
     return columns
   }
-  function markdown_continuation(row, margin,   line, text, indent, delimiter, columns) {
+  function markdown_continuation(row, margin,   line, text, indent, delimiter, columns, depth, table_margin, delimiter_indent) {
     line = markdown_rows[row]
     sub(/\r$/, "", line)
     match(line, /^[ \t]*/)
@@ -1294,8 +1294,17 @@ MARKDOWN_EXAMPLES_AWK='
         (substr(text, 1, 1) == "~" || substr(text, RLENGTH + 1) !~ /`/)) return ""
     delimiter = markdown_rows[row + 1]
     if (index(text, "|") && index(delimiter, "|") && delimiter ~ /^[ \t\r|:-]+$/) {
-      columns = markdown_table_columns(delimiter, 1)
-      if (columns && columns == markdown_table_columns(text, 0)) return ""
+      depth = example_depth
+      while (depth && indent < example_list[depth]) depth--
+      table_margin = depth ? example_list[depth] : 0
+      match(delimiter, /^[ \t]*/)
+      delimiter_indent = markdown_column(substr(delimiter, 1, RLENGTH), 0)
+      # A table header and its delimiter must both start as blocks in the same container.
+      if (indent <= table_margin + 3 && delimiter_indent >= table_margin &&
+          delimiter_indent <= table_margin + 3) {
+        columns = markdown_table_columns(delimiter, 1)
+        if (columns && columns == markdown_table_columns(text, 0)) return ""
+      }
     }
     return text
   }
@@ -2125,7 +2134,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=488
+PROBE_FLOOR=490
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -3985,6 +3994,18 @@ ARGV
   printf '%s\n' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' >> "$rf"
   cp_row "$rf" I1 '`echo actual` → `actual`'
   probe 'static checkpoint reading keeps an indented continuation inside its paragraph' \
+    0 '1 row(s)' "$rf" --check
+  printf '%s\n' 'Notes <!--' '| Topic | Description |' '    | --- | --- |' \
+    '| I9 | example | Sample | done | abc1234 |' '-->' '' > "$rf"
+  printf '%s\n' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' >> "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  probe 'static checkpoint reading keeps a code-indented delimiter inside its paragraph' \
+    0 '1 row(s)' "$rf" --check
+  printf '%s\n' 'Notes <!--' \
+    '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' > "$rf"
+  cp_row "$rf" I1 '`echo actual` → `actual`'
+  printf '%s\n' '-->' >> "$rf"
+  probe 'static checkpoint reading sees the table when its delimiter starts in the same container' \
     0 '1 row(s)' "$rf" --check
   cp_head "$rf"; cp_row "$rf" I1 '`false` → `before`'
   probe 'review refuses empty stdout and reports expected, actual and rc' 1 \

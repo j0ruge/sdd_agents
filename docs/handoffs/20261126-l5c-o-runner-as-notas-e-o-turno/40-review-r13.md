@@ -120,3 +120,7 @@ review-disposition review 6160760383 5f9343d0f8c10f5f506af881f88092191d81b9d6 ab
 - **Fora do escopo** — classificação global da proveniência de PLAN-AUTO em `gate_PLAN`. O verificador registrou zero itens fora das unidades e zero cortes.
 
 _Codereview 2.30.1, perfil Bash genérico. Um agente por grupo dos dois arquivos e um verificador de prosa gpt-6.1-terra, com quatro e 96 chamadas declaradas. O verificador leu 79 unidades. A sessão principal conferiu as referências e cruzou o leitor Bash com a especificação GFM e os resultados guardados._
+
+## Rechecagem das referências
+
+A rechecagem estática posterior ao fechamento da r14 guardou os nomes do delta e a saída de `git grep -nE` no head original em `l5c-markdown-reference-scan.log`. O leitor de continuação tem chamada na linha 1290. O leitor de fechamento tem chamadas nas linhas 1326 e 1333. O filtro compartilhado é chamado na 1400, o leitor de checkpoint na 1454 e o de riscos na 1896. [Continuação](https://github.com/j0ruge/sdd_agents/blob/ab39fc64a0194ef7887b50eec21e6ab999acbeea/tests/check-checkpoint.sh#L1290) · [Checkpoint](https://github.com/j0ruge/sdd_agents/blob/ab39fc64a0194ef7887b50eec21e6ab999acbeea/tests/check-checkpoint.sh#L1454) · [Riscos](https://github.com/j0ruge/sdd_agents/blob/ab39fc64a0194ef7887b50eec21e6ab999acbeea/tests/check-checkpoint.sh#L1896)
