@@ -22,3 +22,53 @@
 - 2026-12-03 17:11 · `I2` · O cenário `full` falhou com rc 1 pela ausência dos verbos no PATH. Na árvore de `3f2b1a8e`, `tests/run-all.sh` terminou com `suite green` em 21 etapas. O cenário confirmou a sobreposição, dois PRs de missão e um de acompanhamento, além de dois avisos com zero mutações posteriores. Os controles ficaram vermelhos sem sobreposição e com uma mutação injetada após o bloqueio.
 - 2026-12-03 18:48 · `R1` · A r1 reproduziu a perda da identificação do dono após a queda do supervisor. O Check exige posse verificável, parada e retomada seguras.
 - 2026-12-03 18:48 · `R2` · A r1 agrupou os achados 2–4 sobre a recusa tardia, a reconciliação inconclusiva e o relatório de custos. Os Checks atuais de I1 e I2 passaram e os dois novos ficaram vermelhos.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: assinatura antiga de holds_lock recolocada em `bin/sdd-coordination.py:112` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: supervisor padrão trocado pelo worker em `bin/sdd-coordination.py:112` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: escolha do processo sempre usa o supervisor em `bin/sdd-coordination.py:119` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: verificação da identidade do processo ignorada em `bin/sdd-coordination.py:120` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: verificação antiga exclusiva do supervisor recolocada em `bin/sdd-coordination.py:120` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: PID do supervisor usado no lugar do detentor em `bin/sdd-coordination.py:122` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: caminho do FD do supervisor recolocado em `bin/sdd-coordination.py:123` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: fdinfo do supervisor recolocado em `bin/sdd-coordination.py:127` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: verificador de campanha desconectado em `bin/sdd-coordination.py:133` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: identidade da inicialização do host substituída em `bin/sdd-coordination.py:134` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: vínculo do boot removido em `bin/sdd-coordination.py:135` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: vínculo da raiz canônica removido em `bin/sdd-coordination.py:135` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: registro da raiz ou boot divergente aceito em `bin/sdd-coordination.py:136` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: preferência pelo supervisor vivo removida em `bin/sdd-coordination.py:137` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: campo owner do registro aceito sem normalização em `bin/sdd-coordination.py:138` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: prova do flock no worker ignorada em `bin/sdd-coordination.py:139` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: dono órfão reportado com o supervisor antigo em `bin/sdd-coordination.py:140` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: registro sem detentor verificável aceito em `bin/sdd-coordination.py:141` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: parada da campanha desconectada em `bin/sdd-coordination.py:144` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: seleção do dono sem verificação em `bin/sdd-coordination.py:145` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: parada continua sem dono eleito em `bin/sdd-coordination.py:146` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: pidfd aberto para o PID zero em `bin/sdd-coordination.py:147` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: falha na operação protegida da parada em `bin/sdd-coordination.py:148` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: revalidação após abrir pidfd ignorada em `bin/sdd-coordination.py:149` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: envio de TERM retirado em `bin/sdd-coordination.py:150` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: pedido entregue reportado como falha em `bin/sdd-coordination.py:151` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: limpeza passa a depender de exceção em `bin/sdd-coordination.py:152` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: fechamento do pidfd retirado em `bin/sdd-coordination.py:153` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: diagnóstico de recusa retirado em `bin/sdd-coordination.py:154` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: recusa retorna sucesso em `bin/sdd-coordination.py:155` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: uso geral antigo sem stop recolocado em `bin/sdd-coordination.py:627` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: validação do tipo da parada retirada em `bin/sdd-coordination.py:631` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: diagnóstico de uso inválido retirado em `bin/sdd-coordination.py:632` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: uso inválido retorna sucesso em `bin/sdd-coordination.py:633` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: stop pode criar diretório de coordenação em `bin/sdd-coordination.py:637` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: stop pode criar arquivo de trava em `bin/sdd-coordination.py:642` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: despacho da parada ignorado em `bin/sdd-coordination.py:648` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: parada retorna antes de conferir e sinalizar em `bin/sdd-coordination.py:649` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: consulta de campanha não usa o verificador em `bin/sdd-coordination.py:652` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: consulta de campanha confia no metadado cru em `bin/sdd-coordination.py:653` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: consulta comum pula a prova do flock em `bin/sdd-coordination.py:654` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: consulta comum sem dono retorna erro em `bin/sdd-coordination.py:655` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: consulta exige o supervisor como antes em `bin/sdd-coordination.py:656` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: consulta imprime dono desconhecido em `bin/sdd-coordination.py:656` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: metadado da recusa não é lido em `bin/sdd-coordination.py:671` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: recusa de relançamento pula verificação em `bin/sdd-coordination.py:672` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: recusa de relançamento usa dono registrado em `bin/sdd-coordination.py:673` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · R1 sabotage: recusa antiga volta a listar o PID morto em `bin/sdd-coordination.py:674` → `lifecycle` vermelho com rc 1.
+- 2026-12-03 19:19 · `R1` · As 48 sabotagens executáveis rodaram em cópias isoladas sob grupo de processos próprio, prazo de 36 s com 2 s de tolerância e 512 MiB de memória virtual por processo. O cenário intacto passou antes e depois. As linhas de documentação foram conferidas no procedimento de parada e retomada e nas referências do pipeline. As linhas do sensor descrevem a prova e foram exercitadas pelo vermelho inicial e pelas sabotagens do código.
+- 2026-12-03 19:19 · `R1` · Em `c65478eb`, `lifecycle` saiu com rc 1 após matar só o supervisor, com a sessão viva e `show` vazio. Em `d6eb0e39`, o Check confirmou posse pelo flock herdado, recusa com rc 75, parada verificada por pidfd e retomada. `tests/run-all.sh` terminou com `suite green` na base e nas 21 etapas da cópia isolada com os mesmos arquivos da correção.
