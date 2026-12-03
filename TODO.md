@@ -234,6 +234,18 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Saída humana e cosmética
 
+- [ ] **As aspas escapadas quebram comandos copiáveis do plano headless** —
+  `docs/handoffs/20261127-sdd-worker-headless/01-plano.md:70` (`cp_missao`)
+  — o shell mantém as aspas no caminho e `--check` retorna rc 94. Direção: publicar os comandos copiáveis.
+  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r1.md`
+  — descoberto por `sdd-reviewer` na missão `20261127-sdd-worker-headless` (2026-12-03)
+
+- [ ] **A missão headless aprovada ainda declara aprovação pendente** —
+  `docs/handoffs/20261127-sdd-worker-headless/00-missao.md:47` (`Aprovação pendente`)
+  — o estado narrado contradiz a aprovação registrada. Direção: identificar a nota como anterior ao aceite.
+  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r1.md`
+  — descoberto por `sdd-reviewer` na missão `20261127-sdd-worker-headless` (2026-12-03)
+
 ### Comentário e registro
 
 - [ ] **O handoff de R8 da L5b não vincula a saída das sabotagens aos resultados** —
