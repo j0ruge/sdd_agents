@@ -7886,6 +7886,11 @@ if python3 -B "$ROOT/tests/check-worker-headless.py" lifecycle; then
 else
   fail 'headless campaign ownership and recovery' 'lifecycle exits 0' 'lifecycle failed'
 fi
+if python3 -B "$ROOT/tests/check-worker-headless.py" full; then
+  pass 'headless campaign completes two lots and stops safely'
+else
+  fail 'headless campaign completes two lots and stops safely' 'full exits 0' 'full failed'
+fi
 
 # --- verdict ------------------------------------------------------------------------------------
 if [ "$PROBES" -lt "$PROBE_FLOOR" ]; then

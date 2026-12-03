@@ -2452,6 +2452,7 @@ respect the configured phase hats. Answer eligible relay questions once with the
 On refusal or ambiguous outcome, retain the original diagnostic, journal and page per the
 procedure, then exit. For a runner escalation already paged, journal its result and exit.
 Leave durable evidence of effects and do not put credentials in the journal, handoffs or log.'
+  export PATH="$kit/bin:$PATH"
   exec codex --ask-for-approval never exec --json --model "$model" -- "$prompt"
 }
 

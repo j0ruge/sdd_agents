@@ -900,7 +900,8 @@ the primary checkout. The host's Codex configuration must allow the campaign's w
 authenticated GitHub commands. Configure `ON_ESCALATION_CMD` with a recipient reachable without
 a desktop and confirm delivery before a live campaign. The launcher checks the delegation,
 including the signed exception for unknown Codex costs, and the campaign budget. The session uses
-the signed `exec_model` and runs the procedure above.
+the signed `exec_model` and runs the procedure above. It puts the installed kit's `bin/` directory
+first on `PATH` so the procedure's commands resolve to that installation.
 
 A successful launch prints `CHECKOUT-OWNER` with the campaign path, supervisor PID and
 `log=<path>`. The append-only log is `sdd-worker-headless/<campaign-id>/headless.log` under the
