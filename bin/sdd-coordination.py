@@ -460,7 +460,7 @@ def bounded_hook(duration, grace, command):
     return wait_family(child, signals, deadline, grace, relay=child)
 
 
-def supervise(root, lock, meta_path, args, caller, boot):
+def supervise(root, lock, meta_path, args, caller, boot, ready=None):
     """The public Bash launcher may die; this separate session holds the lock until ECHILD."""
     os.setsid()
     subreaper()
@@ -469,7 +469,8 @@ def supervise(root, lock, meta_path, args, caller, boot):
     # before fork so exec restores catchable signals in the worker.
     signals = signal_state()
     value = {'checkout': root,
-             'owner': process(caller), 'supervisor': process(os.getpid()), 'boot_id': boot,
+             'owner': process(os.getpid() if ready is not None else caller),
+             'supervisor': process(os.getpid()), 'boot_id': boot,
              'lock_fd': lock, 'execution_id': str(uuid.uuid4()),
              'started_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
              'command': args[1],
@@ -481,7 +482,12 @@ def supervise(root, lock, meta_path, args, caller, boot):
     if child == 0:
         try:
             os.close(writer)
-            os.close(lock)
+            if ready is None:
+                os.close(lock)
+            else:
+                os.close(ready)
+                # Keep admission closed if the detached supervisor dies under its live session.
+                os.set_inheritable(lock, True)
             go = os.read(reader, 1)
             os.close(reader)
             if go != b'1':
@@ -492,12 +498,23 @@ def supervise(root, lock, meta_path, args, caller, boot):
         except BaseException:
             os._exit(1)
     os.close(reader)
+    admitted = False
     try:
         value['worker'] = process(child)
         temporary = meta_path.with_name(meta_path.name + '.' + value['execution_id'])
         temporary.write_text(json.dumps(value) + '\n')
         os.replace(temporary, meta_path)
+        if ready is not None and not holds_lock(value, lock):
+            raise OSError('detached campaign ownership could not be verified')
         os.write(writer, b'1')
+        admitted = True
+        if ready is not None:
+            try:
+                with os.fdopen(ready, 'w') as report:
+                    print(describe('CHECKOUT-OWNER', root, value), file=report)
+            except BrokenPipeError:
+                # The launcher can go away as soon as the supervisor takes the lock.
+                pass
     except BaseException:
         # Startup failure never releases a live child or lets it enter the command.
         signals['number'] = signal.SIGTERM
@@ -510,16 +527,57 @@ def supervise(root, lock, meta_path, args, caller, boot):
         os.close(writer)
     result = wait_family(child, signals, announce=value['command'])
     # The kernel, not a process-tree snapshot or timer, established the absence of descendants.
-    if metadata(meta_path).get('execution_id') == value['execution_id']:
-        meta_path.unlink(missing_ok=True)
+    try:
+        if ready is not None and admitted:
+            if result:
+                import subprocess
+                subprocess.run([args[0], '_headless-stop', root, str(meta_path.parent), str(result)],
+                               env=dict(os.environ, SDD_COORDINATION_ID=value['execution_id']),
+                               check=False)
+            else:
+                print('headless: Codex campaign session exited with rc 0', flush=True)
+    finally:
+        if metadata(meta_path).get('execution_id') == value['execution_id']:
+            meta_path.unlink(missing_ok=True)
     return result
 
 
+def detach(root, lock, meta_path, args, boot):
+    log = meta_path.with_name('headless.log')
+    descriptor = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK,
+                         0o600)
+    if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+        raise OSError('headless log is not a regular file')
+    reader, writer = os.pipe()
+    child = os.fork()
+    if child:
+        os.close(writer)
+        os.close(descriptor)
+        with os.fdopen(reader) as report:
+            owner = report.read().strip()
+        if owner:
+            print(f'{owner} log={log}')
+            return 0
+        os.waitpid(child, 0)
+        print(f'headless refused — ownership not established; log={log}', file=sys.stderr)
+        return 1
+    os.close(reader)
+    with open(os.devnull, 'rb') as stdin:
+        os.dup2(stdin.fileno(), 0)
+    os.dup2(descriptor, 1)
+    os.dup2(descriptor, 2)
+    os.close(descriptor)
+    for key in ('DISPLAY', 'WAYLAND_DISPLAY'):
+        os.environ.pop(key, None)
+    return supervise(root, lock, meta_path, args, os.getpid(), boot, ready=writer)
+
+
 def main():
-    """The CLI bin/sdd calls — its only caller:
+    """The coordination CLI shared by the runner, planner and campaign worker:
 
       hook  <seconds> <grace> <command>          run ON_ESCALATION_CMD, the whole family bounded
       enter <root> <dir> <kind> <sdd> <args...>  take the checkout lock and supervise <sdd>
+      detach <root> <dir> campaign <worker> <args...>  start a detached campaign with the same lock
       check <root> <dir> <kind>                  0 when the caller descends from the lock holder;
                                                  kind `pipeline` further requires the worker itself
       show  <root> <dir> <kind>                  print the current owner, if any; never locks
@@ -539,7 +597,7 @@ def main():
     if sys.argv[1:2] == ['hook']:
         return bounded_hook(*sys.argv[2:])
     if len(sys.argv) < 5:
-        print('usage: sdd-coordination.py capable|hook|enter|check|show <root> <dir> <kind> [args...]',
+        print('usage: sdd-coordination.py capable|hook|enter|detach|check|show <root> <dir> <kind> [args...]',
               file=sys.stderr)
         return 2
     mode, root, directory, kind, *args = sys.argv[1:]
@@ -573,9 +631,12 @@ def main():
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        print(describe('CHECKOUT-BUSY', root, metadata(meta_path)), file=sys.stderr)
+        log = f' log={meta_path.with_name("headless.log")}' if mode == 'detach' else ''
+        print(describe('CHECKOUT-BUSY', root, metadata(meta_path)) + log, file=sys.stderr)
         return BUSY
     boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+    if mode == 'detach':
+        return detach(root, lock, meta_path, args, boot)
     return supervise(root, lock, meta_path, args, os.getppid(), boot)
 
 

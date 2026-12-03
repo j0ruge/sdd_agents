@@ -892,3 +892,36 @@ asks for the mutation stamp, so `sdd run` leaves with rc 2 when the pull request
 the stamp is missing. That rc 2 goes to `pr` as an rc 0 does (**The transitions**), by the owner's
 standing rule that a mission's pull request of the kit merges without the stamp: the pull request
 is open, and its body still owes the owner what `pr` writes.
+
+## Headless launch and recovery
+
+From the Linux host, run `sdd-worker headless <campaign-dir>` with the signed Codex campaign in
+the primary checkout. The host's Codex configuration must allow the campaign's worktrees and
+authenticated GitHub commands. Configure `ON_ESCALATION_CMD` with a recipient reachable without
+a desktop and confirm delivery before a live campaign. The launcher checks the delegation,
+including the signed exception for unknown Codex costs, and the campaign budget. The session uses
+the signed `exec_model` and runs the procedure above.
+
+A successful launch prints `CHECKOUT-OWNER` with the campaign path, supervisor PID and
+`log=<path>`. The append-only log is `sdd-worker-headless/<campaign-id>/headless.log` under the
+common Git directory. It contains Codex's event stream and launcher diagnostics. Standard input
+comes from `/dev/null` and display variables are cleared. Closing the launching terminal leaves
+the supervisor running. An equivalent campaign path reaches the same lock and a live owner
+causes a `CHECKOUT-BUSY` refusal with rc 75.
+
+To request a stop, query the live owner with the installed helper:
+`python3 -I -S <kit>/bin/sdd-coordination.py show <canonical-campaign-dir> <log-directory> campaign`.
+When it reports `CHECKOUT-OWNER`, send `TERM` to the reported supervisor. It holds the campaign
+lock while it reaps the session's process family and records
+the stop. Session failures are journaled and paged, and a failed pager remains visible in the
+log. A runner escalation already delivered by `sdd run` follows the procedure in
+[The five stops](#the-five-stops).
+For a campaign of the kit itself, the supervisor records its stop in `headless-stops.md` in
+the campaign's state directory, so the kit checkout can remain guarded by a surviving runner.
+
+To resume, run the same command. The session starts from the journal, handoffs and logs on
+disk. It follows a verified live runner found through `sdd status <mission> --no-gates` and
+reconciles results against the original PR and SHA or relay identity before repeating an act.
+Keep records made while a kit checkout is guarded in the campaign's state directory. Append
+them to the campaign journal once the runner exits and the result is verified. Reconcile
+supervisor stops by their execution IDs.

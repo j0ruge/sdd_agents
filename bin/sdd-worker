@@ -18,7 +18,8 @@
 #   review-ci  test the published review head and record local/ci on that sha
 #   review-findings  inventory review findings and resolve verified bot threads
 #
-# Only delegate, review-ci and review-findings --resolve write. Launching sdd run, opening the
+# The headless entry starts the session. Only delegate, review-ci and review-findings --resolve
+# act on delegation or remote state directly. Launching sdd run, opening the
 # pull request and merging stay with the session, through the commands that already exist.
 # The runner (`bin/sdd`) owns ONE mission; this program owns the campaign and never writes what the
 # runner owns. The sensor is tests/check-worker.sh.
@@ -46,6 +47,7 @@ CODEX_LOGIN='chatgpt-codex-connector[bot]'
 usage() {
   cat >&2 <<'USAGE'
 usage: sdd-worker <verb> <args>
+  headless <campaign-dir>                      start or resume a detached Codex campaign session
   delegate <campaign-dir>                      show the delegation, ask, and sign it
   level    <campaign-dir> [--lot L<n>]         the effective level of autonomy, with the reason
   allows   <campaign-dir> <act> --mission <mission-dir>
@@ -2378,8 +2380,114 @@ cmd_pr_ready() {
   printf 'ready %s\n' "$head"
 }
 
+headless_grant() {
+  local dir="$1"
+  effective_level "$dir"
+  codex_cost_consent "$dir" || return 1
+  if [ "$LEVEL" = assisted ]; then
+    printf 'headless refused — assisted: %s\n' "$LEVEL_WHY" >&2
+    return 1
+  fi
+  signed_budget_guard "$dir" quiet || return 1
+  fm_value "${LEVEL_SIGNED_TERMS%/*}/campaign.md" exec_model
+}
+
+cmd_headless() (
+  [ "$#" -eq 1 ] || { usage; return 2; }
+  local dir id primary common scope worker local_names
+  local -a git_local
+  # Git hooks and aliases can leave discovery bound to a different worktree.
+  local_names="$(git rev-parse --local-env-vars)" || return 1
+  mapfile -t git_local <<< "$local_names"
+  unset "${git_local[@]}"
+  if ! dir="$(realpath -e -- "$1")" || [ ! -d "$dir" ] || ! checkouts_of "$dir"; then
+    printf 'headless refused — cannot resolve the campaign checkout: %s\n' "$1" >&2
+    return 1
+  fi
+  primary="$PRIMARY_CHECKOUT"
+  id="${dir##*/}"
+  if ! [[ "$id" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]] ||
+     { [ "${dir%/*}" != "$primary/docs/campaigns" ] &&
+       [ "${dir%/*}" != "$primary/docs/superpowers/campaigns" ]; } ||
+     [ -L "$dir/campaign.md" ] || [ -L "$dir/delegation.md" ] ||
+     { [ -f "$primary/docs/campaigns/$id/campaign.md" ] &&
+       [ -f "$primary/docs/superpowers/campaigns/$id/campaign.md" ]; }; then
+    printf 'headless refused — use the unambiguous campaign directory in the primary worktree\n' >&2
+    return 1
+  fi
+  headless_grant "$dir" >/dev/null || return 1
+  command -v codex >/dev/null || { printf 'headless refused — codex is missing from PATH\n' >&2; return 1; }
+  common="$(git -C "$primary" rev-parse --path-format=absolute --git-common-dir)" || return 1
+  common="$(realpath -e -- "$common")" && [ -d "$common" ] || return 1
+  scope="$common/sdd-worker-headless/$id"
+  worker="$(readlink -f -- "${BASH_SOURCE[0]}")" || return 1
+  CDPATH='' cd -- "$primary" || return 1
+  exec python3 -I -S "${worker%/*}/sdd-coordination.py" detach "$dir" \
+    "$scope" campaign "$worker" _headless-session "$dir" "$scope"
+)
+
+cmd_headless_session() {
+  local dir="$1" scope="$2" model worker kit prompt
+  worker="$(readlink -f -- "${BASH_SOURCE[0]}")" || return 1
+  python3 -I -S "${worker%/*}/sdd-coordination.py" check "$dir" "$scope" campaign || return 1
+  kit="${worker%/bin/*}"
+  # The caller's verdict can age while the supervisor acquires ownership.
+  if ! model="$(headless_grant "$dir" 2>&1)"; then
+    cmd_headless_stop "$dir" "$scope" 1 delegation-refused "$model"
+    return 0
+  fi
+  printf -v prompt 'You are the headless SDD campaign worker. Campaign: %q. Installed kit: %q. Campaign state and log directory: %q.\n' \
+    "$dir" "$kit" "$scope"
+  prompt+='Read commands/sdd-worker.md from the installed kit and follow that procedure in order.
+Use the installed bin/sdd-worker, bin/sdd-worker-ahead, bin/sdd-plan-codex and bin/sdd.
+Recover only from disk. Read level, budget, next, the campaign journal, and any saved handoffs and
+launch logs. Before another act, reconcile the last effect against its original PR and SHA or
+relay identity. A live checkout owner named by sdd status <mission> --no-gates takes precedence
+over a missing journal entry. Follow that verified runner, read its outcome, then revalidate.
+Never launch into an occupied checkout. Keep transit records in the state directory until the
+guarded run ends, then reconcile them into the campaign journal once.
+Read headless-stops.md in the state directory if present, and reconcile its entries by execution ID.
+Before each act and after waits, recheck level, budget and allows using the signed terms and
+respect the configured phase hats. Answer eligible relay questions once with the recommendation.
+On refusal or ambiguous outcome, retain the original diagnostic, journal and page per the
+procedure, then exit. For a runner escalation already paged, journal its result and exit.
+Leave durable evidence of effects and do not put credentials in the journal, handoffs or log.'
+  exec codex --ask-for-approval never exec --json --model "$model" -- "$prompt"
+}
+
+cmd_headless_stop() {
+  local dir="$1" scope="$2" rc="$3" reason=codex-exit why project pager worker journal pager_rc=0
+  if [ "$#" -eq 5 ]; then
+    reason="$4"
+    why="$5"
+  else
+    case "$rc" in 129|130|143) reason=interrupted ;; esac
+    why="Codex campaign session exited with rc $rc"
+  fi
+  worker="$(readlink -f -- "${BASH_SOURCE[0]}")" || return 1
+  journal="$dir/journal.md"
+  # A runner adopted from disk can still guard the primary kit checkout after our session dies.
+  if [ "$PWD" = "${worker%/bin/*}" ]; then journal="$scope/headless-stops.md"; fi
+  printf 'headless: %s\n' "$why" >&2
+  printf -- '- %s · - · headless · %s (rc %s, execution %s) — %s\n' \
+    "$(date '+%Y-%m-%d %H:%M')" "$reason" "$rc" "${SDD_COORDINATION_ID:-unknown}" \
+    "${why%%$'\n'*}" >> "$journal" || printf 'headless: failed to record the stop in %s\n' "$journal" >&2
+  pager="$(config_key "$PWD" ON_ESCALATION_CMD)"
+  project="$(config_key "$PWD" PROJECT_NAME)"
+  if [ -z "$pager" ]; then
+    printf 'headless: pager missing (ON_ESCALATION_CMD)\n' >&2
+    return 0
+  fi
+  SDD_PROJECT="$project" SDD_MISSION="${dir##*/}" SDD_PHASE=headless SDD_REASON="$reason" SDD_GATE_WHY="$why" \
+    python3 -I -S "${worker%/*}/sdd-coordination.py" hook 5 1 "$pager" </dev/null || pager_rc=$?
+  [ "$pager_rc" = 0 ] || printf 'headless: pager failed (rc %s)\n' "$pager_rc" >&2
+}
+
 main() {
   case "${1:-}" in
+    headless) shift; cmd_headless "$@" ;;
+    _headless-session) [ "$#" -eq 3 ] || return 2; cmd_headless_session "$2" "$3" ;;
+    _headless-stop) [ "$#" -eq 4 ] || return 2; cmd_headless_stop "$2" "$3" "$4" ;;
     delegate) shift; cmd_delegate "$@" ;;
     level) shift; cmd_level "$@" ;;
     allows) shift; cmd_allows verdict "$@" ;;
