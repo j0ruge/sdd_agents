@@ -1,6 +1,6 @@
 ---
 missao: 20261127-sdd-worker-headless
-atualizado: 2026-12-04 05:59
+atualizado: 2026-12-04 12:54
 ---
 
 # Checkpoint — Operar a campanha SDD sem terminal
@@ -14,6 +14,7 @@ atualizado: 2026-12-04 05:59
 | R3 | Recusar consulta e parada de campanha sobre a posse de um runner comum | `if o=$(python3 -B tests/check-worker-headless.py lifecycle) && grep -Fxq '  ok    campaign control ignores a live pipeline owner and stops only the campaign' <<< "$o"; then echo green; else echo red; fi` → `green` | done | d5bfeea4 |
 | R4 | Distinguir encerramento concorrente do dono de falha do ambiente ao solicitar parada | `if o=$(python3 -B tests/check-worker-headless.py lifecycle) && grep -Fxq '  ok    campaign stop handles owner exit before pidfd open and before signal' <<< "$o"; then echo green; else echo red; fi` → `green` | done | a40f1444 |
 | R5 | Distinguir a troca de dono da ausência de posse quando a sessão sobrevive ao supervisor durante o stop | `if o=$(python3 -B tests/check-worker-headless.py lifecycle) && grep -Fxq '  ok    campaign stop reports owner change when the verified session survives' <<< "$o"; then echo green; else echo red; fi` → `green` | done | 8609cf04 |
+| R6 | Diagnosticar parada sem dono e falha ao admitir campanha | `if o=$(python3 -B tests/check-worker-headless.py lifecycle) && grep -Fxq '  ok    campaign stop diagnoses missing coordination state without creating it' <<< "$o" && grep -Fxq '  ok    headless admission logs a metadata failure and cleans its temporary file' <<< "$o"; then echo green; else echo red; fi` → `green` | done | 61cab4e02300 |
 
 
 ## Incrementos de fix (QA e REVIEW)

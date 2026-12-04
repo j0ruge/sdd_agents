@@ -239,13 +239,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **As aspas escapadas quebram comandos copiáveis do plano headless** —
   `docs/handoffs/20261127-sdd-worker-headless/01-plano.md:70` (`cp_missao`)
   — o shell mantém as aspas no caminho e `--check` retorna rc 94. Direção: publicar os comandos copiáveis.
-  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r1.md`
+  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r1.md` RESOLVED by 46d053d3bcc9
   — descoberto por `sdd-reviewer` na missão `20261127-sdd-worker-headless` (2026-12-03)
 
 - [ ] **A missão headless aprovada ainda declara aprovação pendente** —
   `docs/handoffs/20261127-sdd-worker-headless/00-missao.md:47` (`Aprovação pendente`)
   — o estado narrado contradiz a aprovação registrada. Direção: identificar a nota como anterior ao aceite.
-  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r1.md`
+  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r1.md` RESOLVED by 61cab4e02300
   — descoberto por `sdd-reviewer` na missão `20261127-sdd-worker-headless` (2026-12-03)
 
 ### Comentário e registro
@@ -253,13 +253,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **A busca por instruções antigas da revisão r3 carece de evidência** —
   `docs/handoffs/20261127-sdd-worker-headless/40-review-r3.md:63` (`A busca pela`)
   — falta o comando com padrão, escopo e resultado. Direção: guardar a busca e o código de retorno junto da revisão.
-  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r4.md`
+  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r4.md` RESOLVED by 61cab4e02300
   — descoberto por `sdd-reviewer` na missão `20261127-sdd-worker-headless` (2026-12-04)
 
 - [ ] **A revisão r2 carece da saída bruta da varredura de credenciais** —
   `docs/handoffs/20261127-sdd-worker-headless/40-review-r2.md:34` (`gitleaks`)
   — os arquivos citados comprovam suíte e Checks. Direção: associar o JSON dos scanners à tabela da revisão.
-  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r3.md`
+  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r3.md` RESOLVED by 61cab4e02300
   — descoberto por `sdd-reviewer` na missão `20261127-sdd-worker-headless` (2026-12-04)
 
 - [ ] **O handoff de R8 da L5b não vincula a saída das sabotagens aos resultados** —
