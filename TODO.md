@@ -248,6 +248,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
+- [ ] **A revisão r2 carece da saída bruta da varredura de credenciais** —
+  `docs/handoffs/20261127-sdd-worker-headless/40-review-r2.md:34` (`gitleaks`)
+  — os arquivos citados comprovam suíte e Checks. Direção: associar o JSON dos scanners à tabela da revisão.
+  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r3.md`
+  — descoberto por `sdd-reviewer` na missão `20261127-sdd-worker-headless` (2026-12-04)
+
 - [ ] **O handoff de R8 da L5b não vincula a saída das sabotagens aos resultados** —
   `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/20-handoff-exec.md:88`
   (`sabotagens do leitor`) — a contagem resume o resultado, mas não aponta a saída de cada mutante e controle.
