@@ -2037,6 +2037,9 @@ kanban, and the line disappears once the verdict exists.
 
 For a signed Codex campaign without a terminal, see the
 [headless launch and recovery procedure](../commands/sdd-worker.md#headless-launch-and-recovery).
+Campaign ownership has its own scope in the common Git directory. If a stop request reports
+`CHECKOUT-UNAVAILABLE`, inspect the reported environment or permission failure. When the owner
+changes during the request, consult `show` before retrying.
 
 The runner owns **one** mission: its phases, its gates, its ledger rows. The **campaign worker**
 owns a queue of them — a session that plans, approves, runs, reviews and merges one
