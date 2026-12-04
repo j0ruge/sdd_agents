@@ -101,3 +101,4 @@
 - 2026-12-04 00:03 · `R2` · R2 sabotage: sem-excecao-assinada → positive vermelho com rc 1 em 66.4 s.
 - 2026-12-04 00:03 · `R2` · R2 sabotage: sem-itens-fora-da-fila → positive vermelho com rc 1 em 66.2 s.
 - 2026-12-04 00:03 · `R2` · Em `c6bd2bd7`, o diff preservado passou em lifecycle e full com as três linhas do Check. O controle aos 550 s expirou com rc 124 em the worker answers from artifacts. Com 650 s, suite-650.log registrou suite green. O pré-voo Codex e os gates da retomada são medições independentes no checkout limpo.
+- 2026-12-04 01:29 · REVIEW r2 · R3 registra o achado 1 sobre escopo da parada e R4 registra o achado 2 sobre saída concorrente do dono. Quatro Checks concluídos e suíte verdes em b460eda6.
