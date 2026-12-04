@@ -144,13 +144,16 @@ def campaign_owner(value, root, lock):
 def stop_campaign(root, lock, meta_path):
     value = campaign_owner(metadata(meta_path), root, lock)
     if value:
-        fd = os.pidfd_open(value['owner']['pid'])
         try:
-            if campaign_owner(metadata(meta_path), root, lock) == value:
-                signal.pidfd_send_signal(fd, signal.SIGTERM)
-                return 0
-        finally:
-            os.close(fd)
+            fd = os.pidfd_open(value['owner']['pid'])
+            try:
+                if campaign_owner(metadata(meta_path), root, lock) == value:
+                    signal.pidfd_send_signal(fd, signal.SIGTERM)
+                    return 0
+            finally:
+                os.close(fd)
+        except ProcessLookupError:
+            pass
     print('headless stop refused — no verified campaign owner', file=sys.stderr)
     return 1
 

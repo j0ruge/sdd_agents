@@ -53,6 +53,41 @@ def call(*args, check=True, **kwargs):
     return subprocess.run(args, check=check, text=True, capture_output=True, timeout=15, **kwargs)
 
 
+def stop_probe(args):
+    operation, outcome, helper, campaign, scope = args
+    runpy.run_path(helper)["subreaper"]()
+    detached = call(sys.executable, "-I", helper, "detach", campaign, scope, "campaign",
+                    sys.executable, Path(__file__).resolve(), "fixture-runner")
+    pid = int(re.search(r"\bsupervisor=(\d+)", detached.stdout).group(1))
+    scope = Path(scope)
+    reaped = False
+
+    def finish_owner():
+        nonlocal reaped
+        if not reaped:
+            (scope / "runner-release").touch()
+            wait_for(lambda: os.waitpid(pid, os.WNOHANG)[0], "campaign owner to be reaped")
+            reaped = True
+
+    module = os if operation == "pidfd_open" else signal
+    syscall = getattr(module, operation)
+
+    def request(*args):
+        if outcome == "denied":
+            raise PermissionError(errno.EPERM, "fixture pidfd denied")
+        finish_owner()
+        syscall(*args)
+        raise AssertionError(f"{operation} accepted the exited owner")
+
+    stop_args = [helper, "stop", campaign, str(scope), "campaign"]
+    try:
+        wait_for((scope / "runner-ready").exists, "campaign ready for stop")
+        with patch.object(module, operation, request), patch.object(sys, "argv", stop_args):
+            runpy.run_path(helper, run_name="__main__")
+    finally:
+        finish_owner()
+
+
 def external(which, args):
     box = Path(os.environ["HEADLESS_FIXTURE"])
     campaign = box / "repo/docs/campaigns" / SLUG
@@ -431,6 +466,25 @@ fi
         assert f"headless: {why}" in attempt_log and "exited with rc 0" not in attempt_log, attempt_log
         assert sessions.read_text() == sessions_before and coordinate("show").stdout == ""
         print("  ok    delegation refusal after ownership records one stop without a success exit")
+
+        helper = ROOT / "bin/sdd-coordination.py"
+        refusals = {}
+        for operation in ("pidfd_open", "pidfd_send_signal"):
+            for outcome in ("denied", "exit"):
+                attempt = box / f"{operation}-{outcome}"
+                attempt.mkdir()
+                result = call(sys.executable, "-I", "-B", Path(__file__).resolve(), "fixture-stop",
+                              operation, outcome, helper, campaign, attempt, check=False,
+                              env=dict(env, HEADLESS_FIXTURE=str(attempt)))
+                assert result.returncode == 1, (operation, outcome, result)
+                if outcome == "denied":
+                    assert result.stderr.startswith("CHECKOUT-UNAVAILABLE:"), result
+                    assert "fixture pidfd denied" in result.stderr, result
+                else:
+                    refusals[operation] = result.stderr.strip()
+        refusal = "headless stop refused — no verified campaign owner"
+        assert refusals == dict.fromkeys(("pidfd_open", "pidfd_send_signal"), refusal), refusals
+        print("  ok    campaign stop handles owner exit before pidfd open and before signal")
     finally:
         (box / "orphan-resume-release").touch()
         (box / "runner-release").touch()
@@ -1283,6 +1337,8 @@ if __name__ == "__main__":
     elif mode.startswith("full-"):
         box, *arguments = arguments
         full_external(mode, Path(box), arguments)
+    elif mode == "fixture-stop":
+        stop_probe(arguments)
     elif mode.startswith("fixture-"):
         external(mode, arguments)
     else:

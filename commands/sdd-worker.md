@@ -928,8 +928,10 @@ Both commands require possession recorded with campaign scope by the headless la
 A campaign started by a helper that predates this record becomes eligible at its next launch.
 The helper rechecks ownership and sends `TERM` through a pidfd. A live supervisor holds the
 campaign lock until it reaps the family and records the stop. After supervisor loss, the signal
-goes to the verified session. Let surviving work finish if a relaunch still reports
-`CHECKOUT-BUSY`, then reconcile the last act on resume.
+goes to the verified session. If the owner exits before the pidfd opens or before the signal
+is sent, `stop` reports `headless stop refused — no verified campaign owner` with rc 1.
+Let surviving work finish if a relaunch still reports `CHECKOUT-BUSY`, then reconcile the last
+act on resume.
 Session failures observed by the supervisor are journaled and paged, and a failed pager remains
 visible in the log. If admission is refused after the lock is acquired, the log and the single
 stop record report the delegation refusal. The launch receipt confirms acquisition of the lock.
