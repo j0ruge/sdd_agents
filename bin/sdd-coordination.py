@@ -154,6 +154,9 @@ def stop_campaign(root, lock, meta_path):
                 os.close(fd)
         except ProcessLookupError:
             pass
+        if campaign_owner(metadata(meta_path), root, lock):
+            print('headless stop refused — campaign owner changed; run show before retrying', file=sys.stderr)
+            return 1
     print('headless stop refused — no verified campaign owner', file=sys.stderr)
     return 1
 

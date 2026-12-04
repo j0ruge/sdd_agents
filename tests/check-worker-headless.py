@@ -60,12 +60,16 @@ def stop_probe(args):
                     sys.executable, Path(__file__).resolve(), "fixture-runner")
     pid = int(re.search(r"\bsupervisor=(\d+)", detached.stdout).group(1))
     scope = Path(scope)
+    worker = json.loads((scope / "sdd-coordination.json").read_text())["worker"]["pid"]
     reaped = False
 
     def finish_owner():
         nonlocal reaped
         if not reaped:
-            (scope / "runner-release").touch()
+            if outcome == "handover":
+                os.kill(pid, signal.SIGKILL)
+            else:
+                (scope / "runner-release").touch()
             wait_for(lambda: os.waitpid(pid, os.WNOHANG)[0], "campaign owner to be reaped")
             reaped = True
 
@@ -80,12 +84,25 @@ def stop_probe(args):
         raise AssertionError(f"{operation} accepted the exited owner")
 
     stop_args = [helper, "stop", campaign, str(scope), "campaign"]
+    show_args = [sys.executable, "-I", helper, "show", campaign, str(scope), "campaign"]
     try:
         wait_for((scope / "runner-ready").exists, "campaign ready for stop")
         with patch.object(module, operation, request), patch.object(sys, "argv", stop_args):
             runpy.run_path(helper, run_name="__main__")
+    except SystemExit:
+        if outcome == "handover":
+            shown = call(*show_args)
+            assert f" owner={worker} supervisor=unknown " in shown.stdout, shown
+            call(sys.executable, "-I", *stop_args)
+        raise
     finally:
         finish_owner()
+        if outcome == "handover":
+            (scope / "runner-release").touch()
+            status = wait_for(lambda: os.waitid(os.P_PID, worker, os.WEXITED | os.WNOHANG),
+                              "surviving session to be reaped")
+            assert (status.si_code, status.si_status) == (os.CLD_KILLED, signal.SIGTERM), status
+            assert call(*show_args).stdout == ""
 
 
 def external(which, args):
@@ -468,9 +485,10 @@ fi
         print("  ok    delegation refusal after ownership records one stop without a success exit")
 
         helper = ROOT / "bin/sdd-coordination.py"
-        refusals = {}
-        for operation in ("pidfd_open", "pidfd_send_signal"):
-            for outcome in ("denied", "exit"):
+        refusals = {"exit": {}, "handover": {}}
+        operations = ("pidfd_open", "pidfd_send_signal")
+        for operation in operations:
+            for outcome in ("denied", "exit", "handover"):
                 attempt = box / f"{operation}-{outcome}"
                 attempt.mkdir()
                 result = call(sys.executable, "-I", "-B", Path(__file__).resolve(), "fixture-stop",
@@ -481,10 +499,13 @@ fi
                     assert result.stderr.startswith("CHECKOUT-UNAVAILABLE:"), result
                     assert "fixture pidfd denied" in result.stderr, result
                 else:
-                    refusals[operation] = result.stderr.strip()
+                    refusals[outcome][operation] = result.stderr.strip()
         refusal = "headless stop refused — no verified campaign owner"
-        assert refusals == dict.fromkeys(("pidfd_open", "pidfd_send_signal"), refusal), refusals
+        assert refusals["exit"] == dict.fromkeys(operations, refusal), refusals
         print("  ok    campaign stop handles owner exit before pidfd open and before signal")
+        changed = "headless stop refused — campaign owner changed; run show before retrying"
+        assert refusals["handover"] == dict.fromkeys(operations, changed), refusals
+        print("  ok    campaign stop reports owner change when the verified session survives")
     finally:
         (box / "orphan-resume-release").touch()
         (box / "runner-release").touch()
