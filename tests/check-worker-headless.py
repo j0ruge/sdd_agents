@@ -257,7 +257,8 @@ signed:
             r"\bsupervisor=(\d+)", first.stdout
         ).group(1)
         assert len((box / "sessions").read_text().splitlines()) == 1
-        signal.pidfd_send_signal(first_fd, signal.SIGTERM)
+        stop = coordinate("stop", check=False)
+        assert stop.returncode == 0, stop
         stopped(first_fd)
         assert (box / "handled-term").exists()
         stop_records = scope / "headless-stops.md"
@@ -288,11 +289,22 @@ signed:
                                           env=dict(env, HEADLESS_RUNNER="yes"), stdin=subprocess.DEVNULL,
                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         wait_for((box / "runner-ready").exists, "real checkout runner")
+        runner_scope = git("-C", runner, "rev-parse", "--absolute-git-dir").stdout.strip()
+        pipeline = coordinate("show", kind="pipeline", root=runner, directory=runner_scope).stdout
+        assert pipeline.startswith(f"CHECKOUT-OWNER checkout={runner} "), pipeline
+        assert f"mission={MISSION}" in pipeline, pipeline
+        campaign_query = coordinate("show", root=runner, directory=runner_scope)
+        refused = coordinate("stop", root=runner, directory=runner_scope, check=False)
+        assert (campaign_query.stdout, refused.returncode, refused.stderr.strip()) == (
+            "", 1, "headless stop refused — no verified campaign owner"
+        ), (campaign_query, refused)
+        assert runner_process.poll() is None
         third_fd = record(launch(campaign))
         wait_for((box / "following-owner").exists, "resumed campaign following the owner")
         assert "reconciled" not in journal.read_text()
         (box / "runner-release").touch()
         assert runner_process.wait(timeout=15) == 0
+        print("  ok    campaign control ignores a live pipeline owner and stops only the campaign")
         (box / "runner-ended").touch()
         stopped(third_fd)
         assert journal.read_text().count("reconciled fixture publication 17") == 1
@@ -330,6 +342,7 @@ signed:
         assert list(missing.iterdir()) == []
         try:
             for field, wrong in (
+                ("campaign", "true"),
                 ("boot_id", "previous-boot"),
                 ("lock_fd", 0),
                 ("worker", dict(saved["worker"], start="0")),

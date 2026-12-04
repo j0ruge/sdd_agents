@@ -132,7 +132,7 @@ def holds_lock(value, lock, role='supervisor'):
 
 def campaign_owner(value, root, lock):
     boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
-    if value.get('checkout') != root or value.get('boot_id') != boot:
+    if value.get('campaign') is not True or value.get('checkout') != root or value.get('boot_id') != boot:
         return {}
     if holds_lock(value, lock):
         return dict(value, owner=value['supervisor'])
@@ -495,6 +495,7 @@ def supervise(root, lock, meta_path, args, caller, boot, ready=None):
     # before fork so exec restores catchable signals in the worker.
     signals = signal_state()
     value = {'checkout': root,
+             'campaign': ready is not None,
              'owner': process(os.getpid() if ready is not None else caller),
              'supervisor': process(os.getpid()), 'boot_id': boot,
              'lock_fd': lock, 'execution_id': str(uuid.uuid4()),

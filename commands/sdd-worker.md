@@ -924,6 +924,8 @@ that owner with `CHECKOUT-BUSY`.
 
 Request a stop with
 `python3 -I -S <kit>/bin/sdd-coordination.py stop <canonical-campaign-dir> <log-directory> campaign`.
+Both commands require possession recorded with campaign scope by the headless launcher.
+A campaign started by a helper that predates this record becomes eligible at its next launch.
 The helper rechecks ownership and sends `TERM` through a pidfd. A live supervisor holds the
 campaign lock until it reaps the family and records the stop. After supervisor loss, the signal
 goes to the verified session. Let surviving work finish if a relaunch still reports
