@@ -1,6 +1,6 @@
 ---
 missao: 20261127-sdd-worker-headless
-atualizado: 2026-12-04 05:05
+atualizado: 2026-12-04 05:59
 ---
 
 # Checkpoint — Operar a campanha SDD sem terminal

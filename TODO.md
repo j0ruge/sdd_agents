@@ -248,6 +248,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
+- [ ] **A busca por instruções antigas da revisão r3 carece de evidência** —
+  `docs/handoffs/20261127-sdd-worker-headless/40-review-r3.md:63` (`A busca pela`)
+  — falta o comando com padrão, escopo e resultado. Direção: guardar a busca e o código de retorno junto da revisão.
+  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r4.md`
+  — descoberto por `sdd-reviewer` na missão `20261127-sdd-worker-headless` (2026-12-04)
+
 - [ ] **A revisão r2 carece da saída bruta da varredura de credenciais** —
   `docs/handoffs/20261127-sdd-worker-headless/40-review-r2.md:34` (`gitleaks`)
   — os arquivos citados comprovam suíte e Checks. Direção: associar o JSON dos scanners à tabela da revisão.
