@@ -141,6 +141,11 @@ def campaign_owner(value, root, lock):
     return {}
 
 
+def no_campaign_owner():
+    print('headless stop refused — no verified campaign owner', file=sys.stderr)
+    return 1
+
+
 def stop_campaign(root, lock, meta_path):
     value = campaign_owner(metadata(meta_path), root, lock)
     if value:
@@ -157,8 +162,7 @@ def stop_campaign(root, lock, meta_path):
         if campaign_owner(metadata(meta_path), root, lock):
             print('headless stop refused — campaign owner changed; run show before retrying', file=sys.stderr)
             return 1
-    print('headless stop refused — no verified campaign owner', file=sys.stderr)
-    return 1
+    return no_campaign_owner()
 
 
 def authorized(value, root, lock, caller, boot):
@@ -548,10 +552,20 @@ def supervise(root, lock, meta_path, args, caller, boot, ready=None):
             except BrokenPipeError:
                 # The launcher can go away as soon as the supervisor takes the lock.
                 pass
-    except BaseException:
+    except BaseException as error:
         # Startup failure never releases a live child or lets it enter the command.
         signals['number'] = signal.SIGTERM
         signals['time'] = time.monotonic()
+        diagnostic = f'coordination admission failed — {error}'
+        try:
+            print(diagnostic, file=sys.stderr, flush=True)
+        except OSError:
+            pass
+        if ready is not None:
+            try:
+                os.write(ready, diagnostic.encode(errors='replace'))
+            except OSError:
+                pass
         try:
             temporary.unlink(missing_ok=True)   # a write that landed but was never renamed
         except (NameError, OSError):
@@ -587,11 +601,13 @@ def detach(root, lock, meta_path, args, boot):
         os.close(writer)
         os.close(descriptor)
         with os.fdopen(reader) as report:
-            owner = report.read().strip()
-        if owner:
-            print(f'{owner} log={log}')
+            outcome = report.read().strip()
+        if outcome.startswith('CHECKOUT-OWNER '):
+            print(f'{outcome} log={log}')
             return 0
         os.waitpid(child, 0)
+        if outcome:
+            print(outcome, file=sys.stderr)
         print(f'headless refused — ownership not established; log={log}', file=sys.stderr)
         return 1
     os.close(reader)
@@ -640,15 +656,18 @@ def main():
         return 2
     root = os.path.realpath(root)
     directory = Path(directory)
-    # Queries and stop requests need an existing coordination scope.
-    if mode in ('show', 'check', 'stop') and not directory.exists():
-        return 0 if mode == 'show' else 1
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     lock_path = directory / 'sdd-coordination.lock'
     meta_path = directory / 'sdd-coordination.json'
-    if mode in ('show', 'check', 'stop') and not lock_path.exists():
-        return 0 if mode == 'show' else 1
-    lock = os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    if mode in ('show', 'check', 'stop'):
+        try:
+            lock = os.open(lock_path, os.O_RDWR | os.O_NOFOLLOW)
+        except FileNotFoundError:
+            if mode == 'stop':
+                return no_campaign_owner()
+            return 0 if mode == 'show' else 1
+    else:
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        lock = os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     if not stat.S_ISREG(os.fstat(lock).st_mode):
         raise OSError('checkout lock is not a regular file')
     # Observe the flock from /proc so these operations never compete with an owner.

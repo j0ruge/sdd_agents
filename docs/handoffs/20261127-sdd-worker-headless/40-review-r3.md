@@ -64,6 +64,24 @@ marcador é produzido pelo supervisor e consultado pelo seletor de dono. A busca
 instrução antiga de enviar `TERM` ao supervisor ficou sem correspondências na
 superfície consultada.
 
+### Evidência recuperada na publicação
+
+O evento nativo item_59 em `9c24288659f0d88f06cb7976c127023367592a65` executou `rg -n`
+com o padrão abaixo em `bin`, `commands`, `docs` e `README.md`,
+excluído `**/checkpoint-notas.md`. Retornou rc 1 e stdout vazio.
+
+```text
+send `TERM` directly|send `TERM` to (its |the )?supervisor|kill -TERM.*supervisor
+```
+
+Os replays por árvore Git no SHA histórico e no candidato integrado
+usaram o mesmo padrão e também retornaram rc 1 e zero linhas em ambos.
+
+```bash
+git grep -n -E send\ \`TERM\`\ directly\|send\ \`TERM\`\ to\ \(its\ \|the\ \)\?supervisor\|kill\ -TERM.\*supervisor 9c24288659f0d88f06cb7976c127023367592a65 -- bin commands docs README.md :\(glob\,exclude\)\*\*/checkpoint-notas.md
+git grep -n -E send\ \`TERM\`\ directly\|send\ \`TERM\`\ to\ \(its\ \|the\ \)\?supervisor\|kill\ -TERM.\*supervisor 8874b5ec5c7c823ac9ad0e270b736a893a8dc44f -- bin commands docs README.md :\(glob\,exclude\)\*\*/checkpoint-notas.md
+```
+
 ### Overall Grade
 
 | Criterion | Grade | Rationale |

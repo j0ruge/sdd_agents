@@ -35,6 +35,27 @@ R1 e R2 passaram no replay dos quatro Checks. A revisão delta encontrou duas fa
 
 A primeira chamada de escopo automatizado incluiu indevidamente o diário de notas no diff. A varredura usada na tabela e o recorte enviado à verificação de prosa excluíram esse arquivo. Os resultados automatizados iniciais sobre o diário ficaram fora dos achados.
 
+### Evidência recuperada na publicação
+
+A execução nativa item_12 confirmou o diff de `1d0aad6ea37139e7a61f4e05c8ae1cf6a7bd7d72` a
+`b460eda66ba8392c1e7314409f166208094e0008`, excluído `checkpoint-notas.md`. A parte da saída
+correspondente ao scanner foi conferida com o JSON preservado.
+
+```json
+{
+  "findings": [],
+  "scanners": [
+    "regex",
+    "gitleaks"
+  ],
+  "errors": [],
+  "scanned": {
+    "files": 9,
+    "added_lines": 434
+  }
+}
+```
+
 ### Cobertura e vínculos de risco
 
 | Superfície | Medição |

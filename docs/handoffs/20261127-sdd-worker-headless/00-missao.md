@@ -44,7 +44,7 @@ Esta missão é independente. Ficam fora a alteração ou reassinatura da campan
 | e | Versão confirmada ou Jira desativado | ✅ | `JIRA_ENABLED=false` em `.sdd/config.sh`. |
 | f | ADR decidida | ✅ | `adr: none`. A ADR 0022 já atribui a campanha à sessão e as decisões de autoridade aos verbos. O lançamento sem TTY preserva essa divisão. |
 
-**Aprovação pendente.** A integração da L5b e os contratos da L5c foram conferidos em `eca027ca`. O aceite depende das provas do worker e do checkpoint nessa base. Na aprovação, revalidar a delegação `full` assinada do lote L5d.
+**Aprovação pendente no rascunho.** A integração da L5b e os contratos da L5c foram conferidos em `eca027ca`. O [aceite de 2026-12-03](aceite-do-plano.md) registra a revalidação e a aprovação sob delegação `full`.
 
 ## Checklist kaizen (`kaizen-software`)
 

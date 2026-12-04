@@ -151,6 +151,7 @@ def external(which, args):
         # This file represents an effect whose receipt outlives the model that made it.
         with (box / "effect").open("x") as output:
             output.write("fixture publication 17\n")
+        (box / "effect-ready").touch()
         wait_for(lambda: False, "SIGKILL")
         return
 
@@ -293,6 +294,31 @@ signed:
     def mailbox():
         return [json.loads(line) for line in (box / "mailbox").read_text().splitlines()]
 
+    empty_scope = box / "empty-coordination"
+    empty_scope.mkdir()
+    refusal = "headless stop refused — no verified campaign owner"
+    for directory in (scope, empty_scope):
+        stopped_without_owner = coordinate("stop", directory=directory, check=False)
+        assert (stopped_without_owner.returncode, stopped_without_owner.stdout,
+                stopped_without_owner.stderr.strip()) == (1, "", refusal), stopped_without_owner
+    assert not scope.exists() and not list(empty_scope.iterdir())
+    print("  ok    campaign stop diagnoses missing coordination state without creating it")
+
+    bad_scope = box / "metadata-error"
+    bad_scope.mkdir()
+    (bad_scope / "sdd-coordination.json").mkdir()
+    refused = call(sys.executable, "-I", ROOT / "bin/sdd-coordination.py", "detach",
+                   campaign, bad_scope, "campaign", sys.executable, "-c", "raise SystemExit(99)",
+                   check=False, stdin=subprocess.DEVNULL)
+    admission_log = bad_scope / "headless.log"
+    assert (refused.returncode, refused.stdout) == (1, ""), refused
+    assert f"ownership not established; log={admission_log}" in refused.stderr, refused
+    assert "coordination admission failed" in refused.stderr and "[Errno 21]" in refused.stderr, refused
+    diagnostic = admission_log.read_text()
+    assert "coordination admission failed" in diagnostic and "[Errno 21]" in diagnostic, diagnostic
+    assert not list(bad_scope.glob("sdd-coordination.json.*"))
+    print("  ok    headless admission logs a metadata failure and cleans its temporary file")
+
     try:
         first = launch(campaign)
         first_fd = record(first)
@@ -324,7 +350,8 @@ signed:
         second = launch(alias, {"DISPLAY": ":99", "WAYLAND_DISPLAY": "fixture",
                                 "FIXTURE_FAIL_DELIVERY": "yes"})
         second_fd = record(second)
-        wait_for((box / "effect").exists, "durable effect before crash")
+        wait_for((box / "effect-ready").exists, "durable effect before crash")
+        assert (box / "effect").read_text() == "fixture publication 17\n"
         model = int((box / "sessions").read_text().splitlines()[1])
         model_fd = os.pidfd_open(model)
         try:
@@ -810,7 +837,7 @@ def full_remote(box, args):
             if (box / "world").read_text() in {"expired", "no-receipt"}:
                 assert old != head
                 head = old
-                emit_event(box, "stale-receipt", pr=number, head=old)
+                emit_event(box, "stale-receipt", pr=number, head=old, state=state, refs=git("show-ref"))
             receipt = dict(code_review=dict(commit_sha=head, status="completed", has_unresolved_findings=False))
             body = f"<!-- codex-review-state:v1 {json.dumps(receipt)} -->"
             print(json.dumps([{"user": {"login": "chatgpt-codex-connector[bot]"}, "body": body}]))
@@ -919,7 +946,7 @@ def full_session(box, args):
     def stop(dest, lot, reason, why, *, act="review", rc=1):
         why = why.splitlines()[0]
         section('SDD_GATE_WHY="$why"', lot=lot, act=act, mission=dest.name, reason=reason, why=why, rc=rc)
-        (box / f"handoff-{lot}.md").write_text(phase_record("blocked", f"{reason} — {why}\n"))
+        (campaign / f"handoff-{lot}.md").write_text(phase_record("blocked", f"{reason} — {why}\n"))
 
     def merge(worktree, dest, pr, lot, *, follow_up=False):
         authority("review", lot, dest)
@@ -967,11 +994,13 @@ def full_session(box, args):
     dest = worktree / "docs/handoffs" / mission
     selected("plan L1 -")
     authority("plan", lot)
-    assert section("# Lookahead: reconcile before starting the ordinary plan act.", lot=lot).stdout.strip() == "manual"
+    first_plan = section("# Lookahead: reconcile before starting the ordinary plan act.", lot=lot)
+    assert first_plan.stdout.strip() == "manual", first_plan
     run("sdd-plan-codex", "start", mission, "Plan the first local effect", "--campaign", campaign, "--lot", lot,
         cwd=worktree)
     question = answer(worktree, mission)
-    assert str(dest) in run("sdd-plan-codex", "finish", mission, cwd=worktree).stdout
+    finished = run("sdd-plan-codex", "finish", mission, cwd=worktree)
+    assert str(dest) in finished.stdout, finished
     assert f"Question {question}" in (dest / "00-missao.md").read_text()
 
     predecessor_merge = None
@@ -1047,7 +1076,7 @@ def full_session(box, args):
             log(lot, "postmerge", f"pr={follow_pr} review=done head={follow_head} merge_sha={follow_merge}")
             authority("postmerge", lot, dest)
             run("gh", "issue", "close", "101")
-            (box / "handoff-L1.md").write_text(phase_record("done", f"PR {pr} {head} merged {merge_sha}. Follow-up {follow_pr} merged {follow_merge}.\n"))
+            (campaign / "handoff-L1.md").write_text(phase_record("done", f"PR {pr} {head} merged {merge_sha}. Follow-up {follow_pr} merged {follow_merge}.\n"))
             predecessor_merge = merge_sha
             worktree, mission, lot = next_worktree, successor["mission"], "L2"
             assert selected("plan L2 -")
@@ -1055,7 +1084,8 @@ def full_session(box, args):
             fixture_git("merge", "--ff-only", "origin/main", cwd=worktree)
             fork = fixture_git("rev-parse", "HEAD", cwd=worktree)
             assert fork == follow_merge
-            assert run("sdd-plan-codex", "recover", mission, cwd=worktree).stdout.startswith("draft ")
+            recovered = run("sdd-plan-codex", "recover", mission, cwd=worktree)
+            assert recovered.stdout.startswith("draft "), recovered
             dest = worktree / "docs/handoffs" / mission
             run("sdd-plan-codex", "finish", mission, cwd=worktree)
             assert f"Question {successor['question']}" in (dest / "00-missao.md").read_text()
@@ -1064,7 +1094,7 @@ def full_session(box, args):
             log(lot, "merge", f"{identity} followup=none — no base work remains")
             authority("postmerge", lot, dest)
             run("gh", "issue", "close", "102")
-            (box / "handoff-L2.md").write_text(phase_record("done", f"PR {pr} {head} merged {merge_sha}. No base work remains.\n"))
+            (campaign / "handoff-L2.md").write_text(phase_record("done", f"PR {pr} {head} merged {merge_sha}. No base work remains.\n"))
             selected("done - -")
             budget = run("sdd-worker", "budget", campaign).stdout.splitlines()
             log("-", "done", "Two lots merged. TODO-3 and issue 103 remain outside the signed queue. "
@@ -1184,9 +1214,6 @@ signed:
     with ledger.open("a") as output:
         print(json.dumps(dict(event="close", repo=str(repo), campaign=SLUG, cost_usd=1.23)), file=output)
 
-    def snapshot():
-        return state_file.read_text(), git("ls-remote", "origin"), len(events(box, "mutation"))
-
     launched = call(kit / "bin/sdd-worker", "headless", campaign, cwd=repo, env=env, check=False,
                     stdin=subprocess.DEVNULL, start_new_session=True)
     assert launched.returncode == 0, launched.stderr
@@ -1215,7 +1242,6 @@ signed:
         (box / "release-exec").touch()
         if world in {"expired", "no-receipt"}:
             running_until(lambda: events(box, "stale-receipt"), "receipt on the old head")
-            blocked_remote = snapshot()
             delta = 10800 if world == "expired" else 3660
             (box / "next-clock").write_text(str(int(time.time()) + delta))
             (box / "next-clock").replace(box / "clock")
@@ -1263,9 +1289,14 @@ signed:
             budget = call(kit / "bin/sdd-worker", "budget", campaign, cwd=repo, env=env).stdout.splitlines()
             assert budget[0].startswith("campaign known US$ 1.23 of 10.00"), budget
             assert budget[0] in final_report and budget[1] in final_report, final_report
+            ledger_rows = [json.loads(line) for line in ledger.read_text().splitlines()]
+            unknown = sum(row.get("campaign") == SLUG and row.get("cost_usd") is None
+                          and row.get("event") in {"session", "codex_plan_usage"}
+                          for row in ledger_rows)
+            assert unknown > 0 and f"; {unknown} unknown session(s);" in final_report, final_report
             assert "signed allow_unknown_cost: true" in final_report, final_report
             print("  ok    final report records known spend and signed cost exception")
-            assert all("status: done" in (box / f"handoff-L{n}.md").read_text() for n in (1, 2))
+            assert all("status: done" in (campaign / f"handoff-L{n}.md").read_text() for n in (1, 2))
             assert not (box / "mailbox").exists()
             print("  ok    EXEC1 < PLAN2 < EXEC1 exit, two mission PRs, independent follow-up and reconciled queue",
                   flush=True)
@@ -1286,13 +1317,18 @@ signed:
             notice, = [json.loads(line) for line in (box / "mailbox").read_text().splitlines()]
             assert notice == dict(zip(PAGER_FIELDS, ("fixture", "20261201-lot-one", "postmerge",
                                                     "merge-unconfirmed", why))), notice
-            handoff = (box / "handoff-L1.md").read_text()
+            handoff = (campaign / "handoff-L1.md").read_text()
             assert "status: blocked" in handoff and why in handoff
-            assert not (box / "handoff-L2.md").exists()
+            assert not (campaign / "handoff-L2.md").exists()
             assert [row["lot"] for row in events(box, "approved")] == ["L1"]
             print("  ok    ambiguous merge recovery retains the intent and stops before another mutation")
         else:
-            assert snapshot() == blocked_remote, "remote changed after the blocked receipt boundary"
+            boundary = next(index for index, row in enumerate(trace) if row["kind"] == "stale-receipt")
+            assert all(row["kind"] != "mutation" for row in trace[boundary + 1:]), trace[boundary + 1:]
+            receipt_boundary = trace[boundary]
+            assert state == receipt_boundary["state"] and fixture_git(
+                "--git-dir", origin, "show-ref", env=env
+            ) == receipt_boundary["refs"], "remote changed after the blocked receipt boundary"
             assert state["issues"] == initial_issues and state["prs"]["1"]["state"] == "OPEN"
             expected = "delegation-expired" if world == "expired" else "no-receipt"
             notice, = [json.loads(line) for line in (box / "mailbox").read_text().splitlines()]
@@ -1306,8 +1342,8 @@ signed:
                 current_head = state["requests"]["1"]
                 assert why.startswith("not-ready codex:") and old_head in why and current_head in why, why
             assert f"{expected} (rc 1) — {why}" in (campaign / "journal.md").read_text()
-            assert f"{expected} — {why}" in (box / "handoff-L1.md").read_text()
-            assert not (box / "handoff-L2.md").exists()
+            assert f"{expected} — {why}" in (campaign / "handoff-L1.md").read_text()
+            assert not (campaign / "handoff-L2.md").exists()
             print(f"  ok    {expected} during wait, delivered notice and zero subsequent remote mutations", flush=True)
     except Exception:
         print(log.read_text(), file=sys.stderr)
@@ -1341,6 +1377,8 @@ def full_external(mode, box, arguments):
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("check-worker-headless.py requires Python assertions enabled")
     mode, *arguments = sys.argv[1:]
     if mode == "lifecycle" and not arguments:
         with tempfile.TemporaryDirectory(prefix="sdd-worker-headless-") as tmp:

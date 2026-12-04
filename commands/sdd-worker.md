@@ -913,8 +913,8 @@ A successful launch prints `CHECKOUT-OWNER` with the campaign path, supervisor P
 `log=<path>`. The append-only log is `sdd-worker-headless/<campaign-id>/headless.log` under the
 common Git directory. It contains Codex's event stream and launcher diagnostics. Standard input
 comes from `/dev/null` and display variables are cleared. Closing the launching terminal leaves
-the supervisor running. An equivalent campaign path reaches the same lock and a live owner
-causes a `CHECKOUT-BUSY` refusal with rc 75.
+the supervisor running. Delegation and budget are checked before lock acquisition. After admission,
+an equivalent path reaches the same lock and a live owner causes `CHECKOUT-BUSY` with rc 75.
 
 Query the live owner with
 `python3 -I -S <kit>/bin/sdd-coordination.py show <canonical-campaign-dir> <log-directory> campaign`.
