@@ -120,13 +120,14 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   catraca, os arquivos de estado que o worker resolve pela união (hoje a gaveta), nomeada no merge e no diário.
   — registrado a pedido do dono na parada `conflict` do L4, campanha `20261117-zerar-as-issues` (2026-11-22)
 
-- [ ] **O `/sdd-worker` chamado com argumento entrega o trecho do `sdd run` com o `$1` trocado** —
-  `commands/sdd-worker.md:362` (`bash -c`) — o carregador de comando do Claude Code troca `$0`, `$1` e `$2` (base
-  zero) pelas palavras do argumento, também dentro de aspas, e deixa `${1}`, `$@`, `$?`, `$!` e o `$N` sem argumento.
-  Medido em 2.1.327: a sonda `/subst-probe alfa beta gama` deu `"$1"` → `"beta"` e `${1}` intacto, e o `/sdd-worker`
-  chamado com "Continuar a campanha …" mostrou `sdd run "a"`. Quem copia o trecho roda a missão errada. Direção: o
-  trecho sem parâmetro posicional (`${1}`, ou a missão numa variável) e um sensor que recuse `$<dígito>` em `commands/`.
-  — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-22)
+- [ ] **O `/sdd-worker` chamado com argumento troca o `$0`–`$3` dos trechos de bash** — `commands/sdd-worker.md:367`
+  (`bash -c`) — o carregador do Claude Code troca `$0`, `$1` e `$2` (base zero) pelas palavras do argumento, também
+  dentro de aspas, e deixa `${1}`, `${4:-}`, `$@`, `$?` e `$!`. Medido em 2.1.327 (`/subst-probe alfa beta gama`:
+  `"$1"` → `"beta"`) e em 2026-12-03 (com "A run do L1 …"): `sdd run "run"`, o `local pr="L1"` das cinco funções do
+  `pr` ao `postmerge` e o `$0` do `awk` da causa do rc 3 (`line = A`), que nunca casa e dá sempre `indeterminate`.
+  Direção: nenhum `$<dígito>` em `commands/` (variável ou `${1}`; no `awk`, `$(0)`, a medir) e um sensor que o recuse.
+  — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-22); reforçado na campanha
+  `20261203-som-do-dotp-2014` (2026-12-03)
 
 - [ ] **Dois leitores de "o que mudou" listam com detecção de rename, e um `git mv` esconde o caminho que saiu** —
   `bin/sdd:14581` (`review_head_ok`) — e `hat_diff_names`, a guarda do chapéu: `git diff --name-only` sem
