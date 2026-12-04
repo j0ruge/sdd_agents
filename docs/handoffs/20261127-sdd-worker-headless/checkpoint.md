@@ -1,6 +1,6 @@
 ---
 missao: 20261127-sdd-worker-headless
-atualizado: 2026-12-04 04:10
+atualizado: 2026-12-04 05:05
 ---
 
 # Checkpoint — Operar a campanha SDD sem terminal
@@ -13,7 +13,7 @@ atualizado: 2026-12-04 04:10
 | R2 | Achados 2–4 da r1: diagnóstico da recusa, parada sob leitura ambígua e prestação de contas | `if a=$(python3 -B tests/check-worker-headless.py lifecycle) && grep -Fxq '  ok    delegation refusal after ownership records one stop without a success exit' <<< "$a" && b=$(python3 -B tests/check-worker-headless.py full) && grep -Fxq '  ok    ambiguous merge recovery retains the intent and stops before another mutation' <<< "$b" && grep -Fxq '  ok    final report records known spend and signed cost exception' <<< "$b"; then echo green; else echo red; fi` → `green` | done | c6bd2bd7 |
 | R3 | Recusar consulta e parada de campanha sobre a posse de um runner comum | `if o=$(python3 -B tests/check-worker-headless.py lifecycle) && grep -Fxq '  ok    campaign control ignores a live pipeline owner and stops only the campaign' <<< "$o"; then echo green; else echo red; fi` → `green` | done | d5bfeea4 |
 | R4 | Distinguir encerramento concorrente do dono de falha do ambiente ao solicitar parada | `if o=$(python3 -B tests/check-worker-headless.py lifecycle) && grep -Fxq '  ok    campaign stop handles owner exit before pidfd open and before signal' <<< "$o"; then echo green; else echo red; fi` → `green` | done | a40f1444 |
-| R5 | Distinguir a troca de dono da ausência de posse quando a sessão sobrevive ao supervisor durante o stop | `if o=$(python3 -B tests/check-worker-headless.py lifecycle) && grep -Fxq '  ok    campaign stop reports owner change when the verified session survives' <<< "$o"; then echo green; else echo red; fi` → `green` | pending | — |
+| R5 | Distinguir a troca de dono da ausência de posse quando a sessão sobrevive ao supervisor durante o stop | `if o=$(python3 -B tests/check-worker-headless.py lifecycle) && grep -Fxq '  ok    campaign stop reports owner change when the verified session survives' <<< "$o"; then echo green; else echo red; fi` → `green` | done | 8609cf04 |
 
 
 ## Incrementos de fix (QA e REVIEW)

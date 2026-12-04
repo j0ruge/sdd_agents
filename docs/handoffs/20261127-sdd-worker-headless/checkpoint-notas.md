@@ -194,3 +194,41 @@
 - 2026-12-04 03:16 · `R4` · R4 sabotage: ESRCH deixa de receber tratamento apenas na abertura do pidfd → `lifecycle` vermelho.
 - 2026-12-04 03:16 · `R4` · A base `851453ff` passou na suíte. Antes da correção, `lifecycle` retornou rc 1 após reproduzir `CHECKOUT-UNAVAILABLE` com ESRCH nas duas chamadas. O diff preservado em `a40f1444` passou no Check de R4 e em `tests/run-all.sh` com `suite green` em 21 etapas, rc 0. O controle das sabotagens ficou verde em 7,71 s sob sessão isolada, teto de 45 s e 512 MiB de espaço virtual por processo. Evidências em `/tmp/sdd-r4.jMjwM6`.
 - 2026-12-04 04:10 · `R5` · A r3 reproduziu a perda do supervisor nas duas chamadas de pidfd com a sessão ainda dona do lock. O primeiro stop recusou com diagnóstico de ausência, e o segundo entregou TERM à sessão verificada. Evidência em `/tmp/sdd-review-r3.xio8e3/stop-handover.log`.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `bin/sdd-coordination.py:157` (`if campaign_owner(metadata(meta_path), root, lock):`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `bin/sdd-coordination.py:158` (`print('headless stop refused — campaign owner changed; run show before retrying', file=sys.stderr)`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `bin/sdd-coordination.py:159` (`return 1`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:63` (`worker = json.loads((scope / "sdd-coordination.json").read_text())["worker"]["pid"]`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:69` (`if outcome == "handover":`) → lifecycle vermelho por sintaxe Python.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:70` (`os.kill(pid, signal.SIGKILL)`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:71` (`else:`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:72` (`(scope / "runner-release").touch()`) → lifecycle vermelho por sintaxe Python.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha anterior recolocada em `tests/check-worker-headless.py:68` (`(scope / "runner-release").touch()`) → lifecycle vermelho por sintaxe Python.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:87` (`show_args = [sys.executable, "-I", helper, "show", campaign, str(scope), "campaign"]`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:92` (`except SystemExit:`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:93` (`if outcome == "handover":`) → lifecycle vermelho por sintaxe Python.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:94` (`shown = call(*show_args)`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:95` (`assert f" owner={worker} supervisor=unknown " in shown.stdout, shown`) → replay diferencial vermelho ao verificar identidade indevida em show.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:96` (`call(sys.executable, "-I", *stop_args)`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:97` (`raise`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:100` (`if outcome == "handover":`) → lifecycle vermelho por sintaxe Python.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:101` (`(scope / "runner-release").touch()`) → prova de limpeza vermelha ao verificar sem liberação de emergência a fixture excede a espera local após falha do segundo stop.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:102` (`status = wait_for(lambda: os.waitid(os.P_PID, worker, os.WEXITED | os.WNOHANG),`) → lifecycle vermelho por sintaxe Python.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:103` (`"surviving session to be reaped")`) → lifecycle vermelho por sintaxe Python.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:104` (`assert (status.si_code, status.si_status) == (os.CLD_KILLED, signal.SIGTERM), status`) → replay diferencial vermelho ao verificar encerramento normal no lugar de TERM.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:105` (`assert call(*show_args).stdout == ""`) → replay diferencial vermelho ao verificar show ainda informa posse após o término.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:488` (`refusals = {"exit": {}, "handover": {}}`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:489` (`operations = ("pidfd_open", "pidfd_send_signal")`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:490` (`for operation in operations:`) → lifecycle vermelho por sintaxe Python.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:491` (`for outcome in ("denied", "exit", "handover"):`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha anterior recolocada em `tests/check-worker-headless.py:471` (`refusals = {}`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha anterior recolocada em `tests/check-worker-headless.py:472` (`for operation in ("pidfd_open", "pidfd_send_signal"):`) → lifecycle vermelho por sintaxe Python.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha anterior recolocada em `tests/check-worker-headless.py:473` (`for outcome in ("denied", "exit"):`) → lifecycle vermelho por sintaxe Python.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:502` (`refusals[outcome][operation] = result.stderr.strip()`) → lifecycle vermelho por sintaxe Python.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha anterior recolocada em `tests/check-worker-headless.py:484` (`refusals[operation] = result.stderr.strip()`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:504` (`assert refusals["exit"] == dict.fromkeys(operations, refusal), refusals`) → replay diferencial vermelho ao verificar diagnóstico incorreto após a saída da sessão.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha anterior recolocada em `tests/check-worker-headless.py:486` (`assert refusals == dict.fromkeys(("pidfd_open", "pidfd_send_signal"), refusal), refusals`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:506` (`changed = "headless stop refused — campaign owner changed; run show before retrying"`) → lifecycle vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:507` (`assert refusals["handover"] == dict.fromkeys(operations, changed), refusals`) → replay diferencial vermelho ao verificar diagnóstico antigo de ausência com sessão sobrevivente.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: linha degradada em `tests/check-worker-headless.py:508` (`print("  ok    campaign stop reports owner change when the verified session survives")`) → Check de R5 vermelho.
+- 2026-12-04 05:05 · `R5` · R5 sabotage: condicional sempre verdadeira em `bin/sdd-coordination.py:157` → lifecycle vermelho ao verificar classificar qualquer saída como troca acusa falso positivo.
+- 2026-12-04 05:05 · `R5` · A base `ebad2939` passou na suíte. Antes da correção, `lifecycle` saiu com rc 1 pelo diagnóstico de ausência nas duas janelas com sessão viva. A árvore de `8609cf04` passou no Check de R5 e em `tests/run-all.sh` com `suite green` nas 21 etapas. As 36 sabotagens de linhas Python usaram grupo isolado, limite de 45 s e 512 MiB de espaço virtual por processo. Os controles íntegros passaram antes e depois. Evidências em `/tmp/sdd-r5.qfEkWZ`.
