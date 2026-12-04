@@ -102,3 +102,23 @@
 - 2026-12-04 00:03 · `R2` · R2 sabotage: sem-itens-fora-da-fila → positive vermelho com rc 1 em 66.2 s.
 - 2026-12-04 00:03 · `R2` · Em `c6bd2bd7`, o diff preservado passou em lifecycle e full com as três linhas do Check. O controle aos 550 s expirou com rc 124 em the worker answers from artifacts. Com 650 s, suite-650.log registrou suite green. O pré-voo Codex e os gates da retomada são medições independentes no checkout limpo.
 - 2026-12-04 01:29 · REVIEW r2 · R3 registra o achado 1 sobre escopo da parada e R4 registra o achado 2 sobre saída concorrente do dono. Quatro Checks concluídos e suíte verdes em b460eda6.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: removida a exigência de escopo → `lifecycle` vermelho na recusa do runner, rc 1 em 2,7 s.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: removida a marca no registro → `lifecycle` vermelho na consulta positiva da campanha, rc 1 em 1,2 s.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: runner marcado como campanha → `lifecycle` vermelho na recusa do runner, rc 1 em 2,7 s.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: marca textual aceita como verdadeira → `lifecycle` vermelho na recusa do registro adulterado, rc 1 em 4,9 s.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: escopo inválido no pedido positivo de parada → `lifecycle` vermelho no rc da parada.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: retirada a asserção do rc positivo → `lifecycle` verde com a implementação íntegra. A sabotagem do pedido positivo mede essa asserção e a entrega de `TERM` é verificada à parte.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: reposto o envio direto de `TERM` na fixture → `lifecycle` verde. O sinal adicional ao mesmo processo não tem efeito distinto garantido e o pedido público continuou presente.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: diretório da campanha passado à consulta do runner → `lifecycle` vermelho na testemunha de posse.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: consulta de campanha usada como testemunha do runner → `lifecycle` vermelho na testemunha de posse.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: retirada a asserção do prefixo da posse comum → `lifecycle` verde. A retomada mede o mesmo prefixo pelo `sdd status --no-gates`.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: retirada a asserção da missão da posse comum → `lifecycle` verde. A retomada mede a missão pelo `sdd status --no-gates`.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: consulta de runner usada no pedido de campanha → `lifecycle` vermelho na saída da consulta.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: pedido de parada direcionado a estado inexistente → `lifecycle` vermelho no diagnóstico da recusa.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: comparada a saída de runner no lugar da consulta de campanha → `lifecycle` vermelho na comparação.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: rc de sucesso aceito como valor esperado na recusa → `lifecycle` vermelho na comparação.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: removido o detalhe da asserção → `lifecycle` verde. O detalhe só aparece em falha e a condição da asserção continua medida.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: retirada a observação imediata do processo vivo → `lifecycle` verde. A barreira e a saída rc 0 do runner ainda medem sua continuidade.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: alterada a linha de sucesso → Check de R3 vermelho com `lifecycle` em rc 0.
+- 2026-12-04 02:26 · `R3` · R3 sabotage: retirada a variante de registro adulterado → `lifecycle` verde com a implementação íntegra. A sabotagem que aceita a marca textual mede a variante.
+- 2026-12-04 02:26 · `R3` · O diff preservado em `d5bfeea4` passou no Check e em `tests/run-all.sh` → `suite green` em 21 etapas, rc 0. A base `8b2307cf` passou na suíte. Antes da correção, `lifecycle` publicou o runner comum e aceitou `stop` sobre ele, rc 1 no teste. Controle das sabotagens verde em 6,8 s com grupos isolados, teto de 45 s e 512 MiB de espaço virtual por processo. A documentação cobre a exigência de escopo e a próxima inicialização para registros antigos. Evidências em `/tmp/sdd-r3.VwnaRE`.
