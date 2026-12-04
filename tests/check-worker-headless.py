@@ -65,7 +65,7 @@ def external(which, args):
         payload = {key: os.environ[key] for key in PAGER_FIELDS}
         with (box / "mailbox").open("a") as output:
             output.write(json.dumps(payload) + "\n")
-        if (box / "fail-delivery").exists():
+        if os.environ.get("FIXTURE_FAIL_DELIVERY") == "yes":
             sys.exit(42)
         return
 
@@ -268,8 +268,8 @@ signed:
         assert journal.read_text() == ""
         print("  ok    launcher exit, zero TTY, one verified owner, TERM and local delivery")
 
-        (box / "fail-delivery").touch()
-        second = launch(alias, {"DISPLAY": ":99", "WAYLAND_DISPLAY": "fixture"})
+        second = launch(alias, {"DISPLAY": ":99", "WAYLAND_DISPLAY": "fixture",
+                                "FIXTURE_FAIL_DELIVERY": "yes"})
         second_fd = record(second)
         wait_for((box / "effect").exists, "durable effect before crash")
         model = int((box / "sessions").read_text().splitlines()[1])
@@ -387,6 +387,37 @@ signed:
         coordinate("stop")
         stopped(resumed_fd)
         print("  ok    supervisor loss keeps a verifiable owner and allows safe recovery")
+
+        date = stubs / "date"
+        date.write_text(r"""#!/bin/sh
+if [ "$1" = '+%Y-%m-%d %H:%M' ] && [ -f "$FIXTURE_OWNER" ]; then
+    timeout 10 sh -c 'until [ -f "$FIXTURE_RELEASE" ]; do sleep .02; done' || exit 1
+    printf '%s\n' "$FIXTURE_EXPIRES"
+else
+    exec /usr/bin/date "$@"
+fi
+""")
+        date.chmod(0o700)
+        sessions_before = sessions.read_text()
+        notices_before = len(mailbox())
+        stops_before = len(stop_records.read_text())
+        log_before = len(log.read_text())
+        release = box / "late-launch-returned"
+        late = record(launch(campaign, {"FIXTURE_OWNER": str(meta), "FIXTURE_EXPIRES": expires,
+                                        "FIXTURE_RELEASE": str(release)}))
+        release.touch()
+        stopped(late)
+        notice, = mailbox()[notices_before:]
+        why = notice["SDD_GATE_WHY"]
+        assert "expired:" in why, notice
+        assert notice == dict(zip(PAGER_FIELDS, ("fixture", SLUG, "headless", "delegation-refused", why))), notice
+        stop, = stop_records.read_text()[stops_before:].splitlines()
+        assert "delegation-refused (rc 1, execution " in stop and stop.endswith(f" — {why}"), stop
+        attempt_log = log.read_text()[log_before:]
+        assert "pager failed" not in attempt_log, attempt_log
+        assert f"headless: {why}" in attempt_log and "exited with rc 0" not in attempt_log, attempt_log
+        assert sessions.read_text() == sessions_before and coordinate("show").stdout == ""
+        print("  ok    delegation refusal after ownership records one stop without a success exit")
     finally:
         (box / "orphan-resume-release").touch()
         (box / "runner-release").touch()
@@ -607,6 +638,10 @@ def full_remote(box, args):
         key = args[2].rsplit("/", 1)[-1] if not args[2].startswith("-") else next(
             n for n, pr in prs.items() if pr["headRefName"] == fixture_git("branch", "--show-current"))
         pr = snapshot(prs[key])
+        if (key == "1" and pr["state"] == "MERGED" and (box / "world").read_text() == "ambiguous"
+                and opt("--json") == "number,state,headRefOid,baseRefName,mergeCommit,isCrossRepository"):
+            emit_event(box, "merge-read-blocked", state=state, refs=git("show-ref"))
+            sys.exit(1)
         if "--jq" in args:
             for field in opt("--jq").split(","):
                 value = pr[field.strip().lstrip(".")]
@@ -684,7 +719,7 @@ def full_remote(box, args):
                 return
             head = state["requests"][number]
             old = prs[number]["opened_head"]
-            if (box / "world").read_text() != "positive":
+            if (box / "world").read_text() in {"expired", "no-receipt"}:
                 assert old != head
                 head = old
                 emit_event(box, "stale-receipt", pr=number, head=old)
@@ -793,9 +828,9 @@ def full_session(box, args):
         assert "success (TEST_CMD rc 0)" in ci.stdout
         run("sdd-worker", "review-findings", dest, pr, "--resolve", cwd=worktree)
 
-    def stop(dest, lot, reason, why):
+    def stop(dest, lot, reason, why, *, act="review", rc=1):
         why = why.splitlines()[0]
-        section('SDD_GATE_WHY="$why"', lot=lot, act="review", mission=dest.name, reason=reason, why=why, rc=1)
+        section('SDD_GATE_WHY="$why"', lot=lot, act=act, mission=dest.name, reason=reason, why=why, rc=rc)
         (box / f"handoff-{lot}.md").write_text(phase_record("blocked", f"{reason} — {why}\n"))
 
     def merge(worktree, dest, pr, lot, *, follow_up=False):
@@ -829,9 +864,14 @@ def full_session(box, args):
                          cwd=worktree, check=False, mission_dir=dest, pr=pr)
         assert result.returncode == 0 or "response lost after merge" in result.stderr, result
         recovered = section("merge_recovery() {", 'merge_recovery fixture/local "$pr" "$head"',
-                            cwd=worktree, pr=pr, head=approved_head).stdout.split()
-        assert recovered[0] == "postmerge" and recovered[2] == "main", recovered
-        return approved_head, recovered[1]
+                            cwd=worktree, pr=pr, head=approved_head, check=False)
+        if recovered.returncode:
+            why = recovered.stderr.strip().splitlines()[-1]
+            stop(dest, lot, "merge-unconfirmed", why, act="postmerge", rc=recovered.returncode)
+            return
+        outcome = recovered.stdout.split()
+        assert outcome[0] == "postmerge" and outcome[2] == "main", outcome
+        return approved_head, outcome[1]
 
     worktree = box / "lot-one"
     mission = "20261201-lot-one"
@@ -938,7 +978,9 @@ def full_session(box, args):
             run("gh", "issue", "close", "102")
             (box / "handoff-L2.md").write_text(phase_record("done", f"PR {pr} {head} merged {merge_sha}. No base work remains.\n"))
             selected("done - -")
-            log("-", "done", "Two lots merged. TODO-3 and issue 103 remain outside the signed queue.")
+            budget = run("sdd-worker", "budget", campaign).stdout.splitlines()
+            log("-", "done", "Two lots merged. TODO-3 and issue 103 remain outside the signed queue. "
+                + " · ".join([*budget, "signed allow_unknown_cost: true"]))
             return
 
 
@@ -1049,6 +1091,11 @@ signed:
     git("fetch", "--quiet", "origin")
     git("worktree", "add", "-qb", "lot-one", box / "lot-one")
 
+    ledger = box / "state/autonomy-log.jsonl"
+    ledger.parent.mkdir(exist_ok=True)
+    with ledger.open("a") as output:
+        print(json.dumps(dict(event="close", repo=str(repo), campaign=SLUG, cost_usd=1.23)), file=output)
+
     def snapshot():
         return state_file.read_text(), git("ls-remote", "origin"), len(events(box, "mutation"))
 
@@ -1078,7 +1125,7 @@ signed:
         assert [row["lot"] for row in events(box, "approved")] == ["L1"]
         assert not events(box, "exec-return")
         (box / "release-exec").touch()
-        if world != "positive":
+        if world in {"expired", "no-receipt"}:
             running_until(lambda: events(box, "stale-receipt"), "receipt on the old head")
             blocked_remote = snapshot()
             delta = 10800 if world == "expired" else 3660
@@ -1121,12 +1168,41 @@ signed:
             assert journal.count("intent=pending") == 2
             assert journal.count("followup=pending") == 1 and "pr=2 review=done" in journal
             assert "followup=none — no base work remains" in journal and "TODO-3 and issue 103" in journal
+            for record in (merges[0], merges[2]):
+                identity = f"pr={record['pr']} merge_sha={record['merge']} repo=fixture/local head={record['head']}"
+                assert identity in journal, identity
+            final_report = journal.splitlines()[-1]
+            budget = call(kit / "bin/sdd-worker", "budget", campaign, cwd=repo, env=env).stdout.splitlines()
+            assert budget[0].startswith("campaign known US$ 1.23 of 10.00"), budget
+            assert budget[0] in final_report and budget[1] in final_report, final_report
+            assert "signed allow_unknown_cost: true" in final_report, final_report
+            print("  ok    final report records known spend and signed cost exception")
             assert all("status: done" in (box / f"handoff-L{n}.md").read_text() for n in (1, 2))
             assert not (box / "mailbox").exists()
             print("  ok    EXEC1 < PLAN2 < EXEC1 exit, two mission PRs, independent follow-up and reconciled queue",
                   flush=True)
             for record in merges:
                 print(f"        #{record['pr']} reviewed={record['head']} merged={record['merge']}", flush=True)
+        elif world == "ambiguous":
+            boundary, = events(box, "merge-read-blocked")
+            assert state == boundary["state"] and fixture_git("--git-dir", origin, "show-ref",
+                                                               env=env) == boundary["refs"]
+            assert all(row["kind"] != "mutation" for row in trace[trace.index(boundary) + 1:])
+            assert state["issues"] == initial_issues and list(state["prs"]) == ["1"]
+            merged, = [row for row in events(box, "mutation") if row["act"] == "merge"]
+            why = f"postmerge: cannot confirm merge intent for fixture/local#1 on {merged['head']}"
+            journal = (campaign / "journal.md").read_text()
+            intent, = [line for line in journal.splitlines() if " · merge · " in line]
+            assert f"intent=pending repo=fixture/local pr=1 head={merged['head']} " in intent, intent
+            assert f" · L1 · postmerge · merge-unconfirmed (rc 3) — {why}" in journal
+            notice, = [json.loads(line) for line in (box / "mailbox").read_text().splitlines()]
+            assert notice == dict(zip(PAGER_FIELDS, ("fixture", "20261201-lot-one", "postmerge",
+                                                    "merge-unconfirmed", why))), notice
+            handoff = (box / "handoff-L1.md").read_text()
+            assert "status: blocked" in handoff and why in handoff
+            assert not (box / "handoff-L2.md").exists()
+            assert [row["lot"] for row in events(box, "approved")] == ["L1"]
+            print("  ok    ambiguous merge recovery retains the intent and stops before another mutation")
         else:
             assert snapshot() == blocked_remote, "remote changed after the blocked receipt boundary"
             assert state["issues"] == initial_issues and state["prs"]["1"]["state"] == "OPEN"
@@ -1188,7 +1264,7 @@ if __name__ == "__main__":
                     print(log.read_text(), file=sys.stderr)
                 raise
     elif mode == "full" and not arguments:
-        for world in ("positive", "expired", "no-receipt"):
+        for world in ("positive", "expired", "no-receipt", "ambiguous"):
             with tempfile.TemporaryDirectory(prefix=f"sdd-worker-full-{world}-") as tmp:
                 full(Path(tmp), world)
     elif mode.startswith("full-"):

@@ -561,7 +561,7 @@ def supervise(root, lock, meta_path, args, caller, boot, ready=None):
                                env=dict(os.environ, SDD_COORDINATION_ID=value['execution_id']),
                                check=False)
             else:
-                print('headless: Codex campaign session exited with rc 0', flush=True)
+                print('headless: campaign worker exited', flush=True)
     finally:
         if metadata(meta_path).get('execution_id') == value['execution_id']:
             meta_path.unlink(missing_ok=True)

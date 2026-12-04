@@ -746,8 +746,10 @@ of its own, from a branch cut from the updated base, never a push to it. Resume 
    fails, stop with the intent still pending. This closes only that older intent and confirms
    no merge or follow-up. Discard the old consent and start again at step 1 of the loop on the same
    mission and PR, including review evidence, readiness, delegation and any fresh consent.
-   Neither `retry` nor `stale` advances the queue. On any nonzero status, keep the intent pending
-   and stop. Keep the journal and checkout guards.
+   Neither `retry` nor `stale` advances the queue. On any nonzero status, keep the original intent
+   pending and apply the stop procedure with `act=postmerge`, `reason=merge-unconfirmed` and
+   the exit status and diagnostic from `merge_recovery`. Preserve that diagnostic in the lot
+   handoff. Stop before any further remote mutation. Keep the journal and checkout guards.
 
 ```bash
 merge_recovery() {
@@ -881,6 +883,10 @@ conversation:
 
 - One line per event, in `journal.md` and in what you write here: the act, the lot, the outcome.
 - A report, a plan or a review round goes to a file, and the subagent that wrote it returns only its verdict.
+- When `next` says `done - -`, include the final `sdd-worker budget` lines in the campaign
+  report alongside work outside the signed queue and any acts reserved for the owner. For Codex,
+  record the signed `allow_unknown_cost` exception and the billing breakdown. Preserve the
+  known subtotal, the count of unknown sessions and any estimate as separate figures.
 - At every lot closed, merged or stopped, a handoff to a file in the campaign directory (`handoff-<lot>.md`).
 - A new session resumes from `sdd-worker level` and `sdd-worker next`, and the journal's tail, with no memory of this one.
 
@@ -923,7 +929,9 @@ campaign lock until it reaps the family and records the stop. After supervisor l
 goes to the verified session. Let surviving work finish if a relaunch still reports
 `CHECKOUT-BUSY`, then reconcile the last act on resume.
 Session failures observed by the supervisor are journaled and paged, and a failed pager remains
-visible in the log. A runner escalation already delivered by `sdd run` follows the procedure in
+visible in the log. If admission is refused after the lock is acquired, the log and the single
+stop record report the delegation refusal. The launch receipt confirms acquisition of the lock.
+A runner escalation already delivered by `sdd run` follows the procedure in
 [The five stops](#the-five-stops).
 For a campaign of the kit itself, the supervisor records its stop in `headless-stops.md` in
 the campaign's state directory, so the kit checkout can remain guarded by a surviving runner.

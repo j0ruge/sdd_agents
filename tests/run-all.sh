@@ -177,6 +177,8 @@ run() { # run <name> <command...>
 # (R9 of 20261117-o-worker-orquestrador, achado #36 of the r5), nothing of the kit running and a
 # load of 1.1 to 2.0 on 20 cores: 66.0, 67.1, 67.0 and 67.9 s, so its line is 8 × 68 = 544, rounded
 # up to 550. A lone run at 14:36 of the same day took 29 s: the clock of this machine moves.
+# The ambiguous headless recovery fixture adds about 32 s on its own. The suite hit 550 s while
+# finishing this step after adding that fixture, so allow 650 s for it and for timing variation.
 step_timeout() { # step_timeout <step name> — prints the deadline in seconds; rc 1 when the step has none
   case "$1" in
   "runner syntax (bash -n)") echo 60 ;;
@@ -197,7 +199,7 @@ step_timeout() { # step_timeout <step name> — prints the deadline in seconds; 
   "every hat declares its boundary") echo 60 ;;
   "adr allocator and link check") echo 90 ;;
   "one checkout has one execution owner") echo 240 ;;
-  "the worker answers from artifacts") echo 550 ;;
+  "the worker answers from artifacts") echo 650 ;;
   "Codex campaign and planner") echo 180 ;;
   "catalogue anchors: every mutant still applies") echo 60 ;;
   "mutation: the suite dies when the runner is sabotaged") echo 0 ;;
