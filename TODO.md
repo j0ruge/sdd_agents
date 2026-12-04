@@ -126,9 +126,9 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Medido em 2.1.327 (`/subst-probe alfa beta gama`: `"$1"` → `"beta"`) e em 2026-12-03 (com "A run do L1 …"):
   `sdd run "run"`, o `local pr="L1"` das cinco funções do `pr` ao `postmerge` e o `$0` do `awk` da causa do rc 3
   (`line = A`), que nunca casa e dá sempre `indeterminate`. Direção: nenhum `$<dígito>` em `commands/` (variável
-  ou `${1}`; no `awk`, `$(0)`, a medir) e um sensor que o recuse.
+  ou `${1}`; no `awk`, `$(0)`, que passa intacto em 2.1.332) e um sensor que o recuse.
   — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-22)
-  RECURRED 1: dotp-remake/20261203-som-do-dotp-2014 (2026-12-03)
+  RECURRED 2: dotp-remake/20261203-som-do-dotp-2014 (2026-12-03); expiry_guardian/20261203-m4-interface (2026-12-04)
 
 - [ ] **Dois leitores de "o que mudou" listam com detecção de rename, e um `git mv` esconde o caminho que saiu** —
   `bin/sdd:14581` (`review_head_ok`) — e `hat_diff_names`, a guarda do chapéu: `git diff --name-only` sem
@@ -578,6 +578,22 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   origin/main` deu 0 violação nova; a sessão viu o efeito ao ler o template, e o `7a0a8f42` voltou o título.
   Direção: sob `--baseline`, listar os títulos abertos da base que sumiram, para o autor confirmar que o item fechou.
   — descoberto pela sessão orquestradora na campanha `20261203-som-do-dotp-2014` do dotp-remake (2026-12-03)
+
+- [ ] **O `/sdd-worker` não diz quem escreve o `campaign.md` de uma campanha nova** — `commands/sdd-worker.md:46`
+  (`campaign.md`) — o passo 1 só manda parar e perguntar qual campanha, e o `templates/campaign.md` diz que o
+  `sdd-planner` o escreve com o dono, mas o `/sdd-plan` planeja uma missão, não a fila. O dono pediu o worker
+  `full` para a M4 do expiry_guardian, sem campanha; a sessão perguntou lotes, grill e tetos e redigiu os dois
+  arquivos até `level assisted — unsigned`. Direção: um passo que diga quem redige, de quais templates, até o
+  `delegate`.
+  — descoberto pela sessão orquestradora na campanha `20261203-m4-interface` do expiry_guardian (2026-12-04)
+
+- [ ] **Campanha `harness: codex` com `plan_model: fable` tem dois caminhos de plano** — `commands/sdd-worker.md:165`
+  (`plan_model:`) — o ato `plan` manda o `/sdd-plan` no `plan_model:` e, no Codex, o `sdd-plan-codex` com o
+  `gpt-6.2-astra` (linha 183). Nenhum verbo de `bin/` lê o `plan_model:`, e o `allows plan` exige
+  `allow_unknown_cost: true` com harness Codex mesmo com o plano no Claude (`bin/sdd-worker:667`). O expiry_guardian
+  fixa o Codex no `.sdd/config.sh`, e o dono pediu o plano da M4 no Fable. Direção: dizer qual caminho vale para o
+  par e medir o `plan_model:` contra o harness.
+  — descoberto pela sessão orquestradora na campanha `20261203-m4-interface` do expiry_guardian (2026-12-04)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
