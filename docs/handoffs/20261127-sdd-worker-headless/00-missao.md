@@ -44,7 +44,7 @@ Esta missão é independente. Ficam fora a alteração ou reassinatura da campan
 | e | Versão confirmada ou Jira desativado | ✅ | `JIRA_ENABLED=false` em `.sdd/config.sh`. |
 | f | ADR decidida | ✅ | `adr: none`. A ADR 0022 já atribui a campanha à sessão e as decisões de autoridade aos verbos. O lançamento sem TTY preserva essa divisão. |
 
-**Aprovação pendente no rascunho.** A integração da L5b e os contratos da L5c foram conferidos em `eca027ca`. O [aceite de 2026-12-03](aceite-do-plano.md) registra a revalidação e a aprovação sob delegação `full`.
+**Aprovação pendente no rascunho.** A integração da L5b e os contratos da L5c foram conferidos em `eca027ca`. O [extrato do plano](aceite-do-plano.md) reúne as provas anteriores ao aceite. A [aprovação delegada de 2026-12-03](https://github.com/j0ruge/sdd_agents/commit/facaf28cb88294464095384e8577ff70b734f0bf) consta na chave `aprovacao` da missão.
 
 ## Checklist kaizen (`kaizen-software`)
 

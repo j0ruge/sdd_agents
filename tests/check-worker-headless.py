@@ -307,9 +307,9 @@ signed:
     bad_scope = box / "metadata-error"
     bad_scope.mkdir()
     (bad_scope / "sdd-coordination.json").mkdir()
-    refused = call(sys.executable, "-I", ROOT / "bin/sdd-coordination.py", "detach",
+    refused = call(sys.executable, "-I", "-X", "utf8=0", ROOT / "bin/sdd-coordination.py", "detach",
                    campaign, bad_scope, "campaign", sys.executable, "-c", "raise SystemExit(99)",
-                   check=False, stdin=subprocess.DEVNULL)
+                   env=dict(os.environ, LC_ALL="C"), check=False, stdin=subprocess.DEVNULL)
     admission_log = bad_scope / "headless.log"
     assert (refused.returncode, refused.stdout) == (1, ""), refused
     assert f"ownership not established; log={admission_log}" in refused.stderr, refused
