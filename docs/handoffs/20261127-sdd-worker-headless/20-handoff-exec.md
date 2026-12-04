@@ -63,3 +63,9 @@ Leia `00-missao.md`, `01-plano.md` e `checkpoint.md` deste diretório. Em Linux,
 ## Achados fora de escopo
 
 - A prova existente do adaptador Codex importa `tomllib`, disponível na biblioteca padrão a partir do Python 3.11. Ao simular a ausência do módulo, `tests/check-codex-adapter.py` falhou no import, antes das asserções. O README declara Python 3.9+ para o kit. O achado foi registrado em `TODO.md` › Contrato e configuração.
+
+## Retomada após a revisão r1
+
+R1 fechou a perda de identificação do dono após queda do supervisor em d6eb0e39. R2 fechou a recusa tardia, a leitura inconclusiva do merge e a prestação de contas em c6bd2bd7. O checkpoint conserva os quatro Checks e suas referências.
+
+No diff de R2, lifecycle e full retornaram rc 0 com as três linhas exatas do Check. A suíte desse diff registrou suite green após corrigir o prazo da etapa do worker de 550 para 650 s. As notas registram os controles negativos. Leia os artefatos de R1/R2 antes de revisar e meça novamente no contexto exigido pelo seu gate.

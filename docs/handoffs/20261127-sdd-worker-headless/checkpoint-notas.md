@@ -72,3 +72,32 @@
 - 2026-12-03 19:19 · `R1` · R1 sabotage: recusa antiga volta a listar o PID morto em `bin/sdd-coordination.py:674` → `lifecycle` vermelho com rc 1.
 - 2026-12-03 19:19 · `R1` · As 48 sabotagens executáveis rodaram em cópias isoladas sob grupo de processos próprio, prazo de 36 s com 2 s de tolerância e 512 MiB de memória virtual por processo. O cenário intacto passou antes e depois. As linhas de documentação foram conferidas no procedimento de parada e retomada e nas referências do pipeline. As linhas do sensor descrevem a prova e foram exercitadas pelo vermelho inicial e pelas sabotagens do código.
 - 2026-12-03 19:19 · `R1` · Em `c65478eb`, `lifecycle` saiu com rc 1 após matar só o supervisor, com a sessão viva e `show` vazio. Em `d6eb0e39`, o Check confirmou posse pelo flock herdado, recusa com rc 75, parada verificada por pidfd e retomada. `tests/run-all.sh` terminou com `suite green` na base e nas 21 etapas da cópia isolada com os mesmos arquivos da correção.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: recusa-sem-aviso → lifecycle vermelho com rc 1 em 6.9 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: sucesso-falso → lifecycle vermelho com rc 1 em 7.0 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: recusa-duplicada → lifecycle vermelho com rc 1 em 7.2 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: falha-de-entrega-pulada → lifecycle vermelho com rc 1 em 2.5 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: expira-antes-da-posse → lifecycle vermelho com rc 1 em 6.5 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: falha-de-entrega-vaza → lifecycle vermelho com rc 1 em 7.0 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: status-engolido → ambiguous vermelho com rc 1 em 32.1 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: consulta-inconclusiva-removida → ambiguous vermelho com rc 1 em 65.0 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: erro-ignorado → ambiguous vermelho com rc 1 em 31.6 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: custo-semeado-zerado → positive vermelho com rc 1 em 66.9 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: diagnostico-perdido → ambiguous vermelho com rc 1 em 32.6 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: sem-parada → ambiguous vermelho com rc 1 em 32.8 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: continua-apos-parada → ambiguous vermelho com rc 1 em 32.3 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: ato-errado → ambiguous vermelho com rc 1 em 31.9 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: codigo-errado → ambiguous vermelho com rc 1 em 31.8 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: assinatura-antiga-da-parada → ambiguous vermelho com rc 1 em 31.9 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: resposta-positiva-incorreta → positive vermelho com rc 1 em 34.0 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: retorno-antigo-da-consulta → ambiguous vermelho com rc 1 em 33.0 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: intencao-descartada → ambiguous vermelho com rc 1 em 35.2 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: sha-merge-trocado → positive vermelho com rc 1 em 37.8 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: head-trocado → positive vermelho com rc 1 em 69.8 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: mutacao-apos-bloqueio → ambiguous vermelho com rc 1 em 32.8 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: comentario-apos-bloqueio → ambiguous vermelho com rc 1 em 33.0 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: relatorio-sem-medicao → positive vermelho com rc 1 em 67.0 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: sem-detalhe-cobranca → positive vermelho com rc 1 em 67.6 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: sem-subtotal-conhecido → positive vermelho com rc 1 em 68.3 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: sem-excecao-assinada → positive vermelho com rc 1 em 66.4 s.
+- 2026-12-04 00:03 · `R2` · R2 sabotage: sem-itens-fora-da-fila → positive vermelho com rc 1 em 66.2 s.
+- 2026-12-04 00:03 · `R2` · Em `c6bd2bd7`, o diff preservado passou em lifecycle e full com as três linhas do Check. O controle aos 550 s expirou com rc 124 em the worker answers from artifacts. Com 650 s, suite-650.log registrou suite green. O pré-voo Codex e os gates da retomada são medições independentes no checkout limpo.
