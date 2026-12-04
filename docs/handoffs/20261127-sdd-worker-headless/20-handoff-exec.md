@@ -2,9 +2,9 @@
 missao: 20261127-sdd-worker-headless
 fase: EXEC
 status: done
-sessao: 01a23d5c-7639-7402-936c-414a3d6eb749
-data: 2026-12-03 17:11
-gate: Na árvore de 3f2b1a8e, tests/run-all.sh → suite green com 21 etapas e rc 0, python3 -B tests/check-worker-headless.py full → sobreposição temporal, três merges pelo SHA revisado e dois avisos com zero mutações posteriores.
+sessao: 01a23f84-a5d4-7cf3-8c02-2c957172e3bb
+data: 2026-12-04 03:16
+gate: Na árvore de a40f1444, tests/run-all.sh → suite green em 21 etapas, rc 0. python3 -B tests/check-worker-headless.py lifecycle → rc 0 com o Check de R4.
 ---
 
 # Handoff — EXEC — Operar uma campanha SDD full sem manter um terminal aberto
@@ -14,18 +14,17 @@ gate: Na árvore de 3f2b1a8e, tests/run-all.sh → suite green com 21 etapas e r
 
 ## TL;DR
 
-A sessão destacada resolve os verbos da instalação que a lançou.
-A prova integrou dois lotes e um PR de acompanhamento em Git local. PLAN2 começou com EXEC1 ativo.
-As paradas por expiração e recibo ausente entregaram o aviso local e preservaram o remoto.
-A próxima fase é QA.
+A parada exige posse de campanha. Se o dono terminar durante a solicitação, o comando informa ausência de dono verificado.
+O cenário de dois lotes passou com PLAN2 iniciado enquanto EXEC1 seguia ativo.
+A suíte passou nas 21 etapas. Na próxima fase, confira o Check de R4 e a parada normal.
 
 ## Estado do repo
 
 - **Branch** `feat/sdd-worker-headless`
-- **Último commit** `3f2b1a8e` com a correção e o sensor de I2
+- **Último commit de execução** `a40f1444` com a correção e o sensor de R4
 - **Working tree** limpa após o registro deste handoff
 - **Suíte** `tests/run-all.sh` → `suite green` com 21 etapas e rc 0
-- **E2E** `python3 -B tests/check-worker-headless.py full` → rc 0 nos três cenários locais
+- **E2E** `python3 -B tests/check-worker-headless.py full` → rc 0 nos cenários `positive`, `expired`, `no-receipt` e `ambiguous`
 
 ## O que foi feito
 
@@ -44,13 +43,13 @@ O relay de L2 recuperou a resposta no mesmo turno e revalidou o rascunho depois 
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | I1 e I2 concluídos, com Check e commit por incremento. |
+| `checkpoint.md` | Os seis incrementos concluídos, com Check e commit por incremento. |
 | `commands/sdd-worker.md` | Procedimento de lançamento e retomada sem terminal. |
 | `tests/check-worker-headless.py` | Sensores de posse, execução de dois lotes, avisos e estado remoto. |
 
 ## Boot da próxima fase
 
-Leia `00-missao.md`, `01-plano.md` e `checkpoint.md` deste diretório. Em Linux, a partir da raiz do kit, rode `python3 -B tests/check-worker-headless.py lifecycle` e `python3 -B tests/check-worker-headless.py full`. Reveja a saída `CHECKOUT-OWNER`, a retomada após interrupção, a ordem entre EXEC1 e PLAN2 e as duas paradas do fluxo. Os cenários criam seu Git local, worktrees, modelos de fixture e destinatário do aviso sob um diretório temporário. A mudança visível ao operador é a resolução dos comandos do procedimento pela instalação que abriu a sessão.
+Leia `00-missao.md`, `01-plano.md`, `checkpoint.md` e a seção da revisão r2 deste handoff. Em Linux, na raiz do kit, rode `python3 -B tests/check-worker-headless.py lifecycle` e `python3 -B tests/check-worker-headless.py full`. Confira a recusa quando falta posse de campanha, a saída concorrente nas duas chamadas de pidfd e a entrega normal de `TERM`. Confira também a ordem EXEC1/PLAN2, os merges pelo SHA revisado e as paradas do fluxo. Os cenários criam Git local, worktrees, modelos de teste e um destinatário de aviso em diretórios temporários.
 
 ## Pendências / Decisions for a Human
 
@@ -69,3 +68,10 @@ Leia `00-missao.md`, `01-plano.md` e `checkpoint.md` deste diretório. Em Linux,
 R1 fechou a perda de identificação do dono após queda do supervisor em d6eb0e39. R2 fechou a recusa tardia, a leitura inconclusiva do merge e a prestação de contas em c6bd2bd7. O checkpoint conserva os quatro Checks e suas referências.
 
 No diff de R2, lifecycle e full retornaram rc 0 com as três linhas exatas do Check. A suíte desse diff registrou suite green após corrigir o prazo da etapa do worker de 550 para 650 s. As notas registram os controles negativos. Leia os artefatos de R1/R2 antes de revisar e meça novamente no contexto exigido pelo seu gate.
+
+## Retomada após a revisão r2
+
+- `d5bfeea4` — R3 restringiu consulta e parada à posse de campanha. A prova mantém um runner comum ativo enquanto a consulta e a parada são recusadas nesse escopo.
+- `a40f1444` — R4 trata o encerramento durante `pidfd_open` ou `pidfd_send_signal` com rc 1 e `headless stop refused — no verified campaign owner`. O sensor aguarda a saída do dono descartável antes de chamar cada syscall real e verifica `CHECKOUT-UNAVAILABLE` para uma recusa de permissão nas duas chamadas.
+
+Em `a40f1444`, `tests/run-all.sh` registrou `suite green` nas 21 etapas. A etapa do worker executou os cenários `lifecycle` e `full`. O Check de R4 passou com a linha exata do cenário `lifecycle`. As evidências da referência, do vermelho e dos controles estão em `/tmp/sdd-r4.jMjwM6`.

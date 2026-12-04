@@ -122,3 +122,74 @@
 - 2026-12-04 02:26 · `R3` · R3 sabotage: alterada a linha de sucesso → Check de R3 vermelho com `lifecycle` em rc 0.
 - 2026-12-04 02:26 · `R3` · R3 sabotage: retirada a variante de registro adulterado → `lifecycle` verde com a implementação íntegra. A sabotagem que aceita a marca textual mede a variante.
 - 2026-12-04 02:26 · `R3` · O diff preservado em `d5bfeea4` passou no Check e em `tests/run-all.sh` → `suite green` em 21 etapas, rc 0. A base `8b2307cf` passou na suíte. Antes da correção, `lifecycle` publicou o runner comum e aceitou `stop` sobre ele, rc 1 no teste. Controle das sabotagens verde em 6,8 s com grupos isolados, teto de 45 s e 512 MiB de espaço virtual por processo. A documentação cobre a exigência de escopo e a próxima inicialização para registros antigos. Evidências em `/tmp/sdd-r3.VwnaRE`.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha reposta em `bin/sdd-coordination.py:147` (`fd = os.pidfd_open(value['owner']['pid'])`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `bin/sdd-coordination.py:148` (`fd = os.pidfd_open(value['owner']['pid'])`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `bin/sdd-coordination.py:149` (`try:`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `bin/sdd-coordination.py:150` (`if campaign_owner(metadata(meta_path), root, lock) == value:`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `bin/sdd-coordination.py:151` (`signal.pidfd_send_signal(fd, signal.SIGTERM)`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `bin/sdd-coordination.py:152` (`return 0`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `bin/sdd-coordination.py:153` (`finally:`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `bin/sdd-coordination.py:154` (`os.close(fd)`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `bin/sdd-coordination.py:155` (`except ProcessLookupError:`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `bin/sdd-coordination.py:156` (`pass`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha reposta em `bin/sdd-coordination.py:149` (`if campaign_owner(metadata(meta_path), root, lock) == value:`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha reposta em `bin/sdd-coordination.py:150` (`signal.pidfd_send_signal(fd, signal.SIGTERM)`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha reposta em `bin/sdd-coordination.py:151` (`return 0`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha reposta em `bin/sdd-coordination.py:152` (`finally:`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha reposta em `bin/sdd-coordination.py:153` (`os.close(fd)`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:56` (`def stop_probe(args):`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:57` (`operation, outcome, helper, campaign, scope = args`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:58` (`runpy.run_path(helper)["subreaper"]()`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:59` (`detached = call(sys.executable, "-I", helper, "detach", campaign, scope, "campaign",`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:60` (`sys.executable, Path(__file__).resolve(), "fixture-runner")`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:61` (`pid = int(re.search(r"\bsupervisor=(\d+)", detached.stdout).group(1))`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:62` (`scope = Path(scope)`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:63` (`reaped = False`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:65` (`def finish_owner():`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:66` (`nonlocal reaped`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:67` (`if not reaped:`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:68` (`(scope / "runner-release").touch()`) → teto de 45 s.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:69` (`wait_for(lambda: os.waitpid(pid, os.WNOHANG)[0], "campaign owner to be reaped")`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:70` (`reaped = True`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:72` (`module = os if operation == "pidfd_open" else signal`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:73` (`syscall = getattr(module, operation)`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:75` (`def request(*args):`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:76` (`if outcome == "denied":`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:77` (`raise PermissionError(errno.EPERM, "fixture pidfd denied")`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:78` (`finish_owner()`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:79` (`syscall(*args)`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:80` (`raise AssertionError(f"{operation} accepted the exited owner")`) → `lifecycle` verde. A linha só denuncia uma syscall que aceitou o dono já recolhido e o caso saudável recebe ESRCH do kernel. Omitir a syscall fez essa asserção falhar.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:82` (`stop_args = [helper, "stop", campaign, str(scope), "campaign"]`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:83` (`try:`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:84` (`wait_for((scope / "runner-ready").exists, "campaign ready for stop")`) → `lifecycle` verde. O recibo de detach já prova a posse. A espera mantém a fixture no ponto de liberação e o controle de remoção da liberação atingiu o teto.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:85` (`with patch.object(module, operation, request), patch.object(sys, "argv", stop_args):`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:86` (`runpy.run_path(helper, run_name="__main__")`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:87` (`finally:`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:88` (`finish_owner()`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:470` (`helper = ROOT / "bin/sdd-coordination.py"`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:471` (`refusals = {}`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:472` (`for operation in ("pidfd_open", "pidfd_send_signal"):`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:473` (`for outcome in ("denied", "exit"):`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:474` (`attempt = box / f"{operation}-{outcome}"`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:475` (`attempt.mkdir()`) → `lifecycle` verde. Detach também cria o diretório de coordenação. A preparação explícita do diretório de teste carece de efeito comportamental próprio.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:476` (`result = call(sys.executable, "-I", "-B", Path(__file__).resolve(), "fixture-stop",`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:477` (`operation, outcome, helper, campaign, attempt, check=False,`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:478` (`env=dict(env, HEADLESS_FIXTURE=str(attempt)))`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:479` (`assert result.returncode == 1, (operation, outcome, result)`) → `lifecycle` verde. O código saudável devolve rc 1. O mutante que devolve rc 0 com a mesma mensagem prova essa asserção.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:480` (`if outcome == "denied":`) → `lifecycle` verde. A variante salta as asserções de permissão com o código saudável. Os mutantes que capturam EPERM ou alteram o diagnóstico provam o ramo intacto.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:481` (`assert result.stderr.startswith("CHECKOUT-UNAVAILABLE:"), result`) → `lifecycle` verde. O prefixo correto ainda sai com o código saudável. O mutante que preserva o motivo e retira CHECKOUT-UNAVAILABLE prova essa asserção.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:482` (`assert "fixture pidfd denied" in result.stderr, result`) → `lifecycle` verde. O motivo correto ainda sai com o código saudável. O mutante que conserva CHECKOUT-UNAVAILABLE e apaga o motivo prova essa asserção.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:483` (`else:`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:484` (`refusals[operation] = result.stderr.strip()`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:485` (`refusal = "headless stop refused — no verified campaign owner"`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:486` (`assert refusals == dict.fromkeys(("pidfd_open", "pidfd_send_signal"), refusal), refusals`) → `lifecycle` verde. A comparação só acusa diagnósticos incorretos. O vermelho inicial e os mutantes sem tratamento em cada syscall provam essa comparação.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:487` (`print("  ok    campaign stop handles owner exit before pidfd open and before signal")`) → Check de R4 vermelho com `lifecycle` em rc 0.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:1340` (`elif mode == "fixture-stop":`) → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: linha degradada em `tests/check-worker-headless.py:1341` (`stop_probe(arguments)`) → `lifecycle` vermelho por sintaxe Python.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: captura de qualquer OSError no tratamento de saída → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: tratamento de saída com diagnóstico correto e rc 0 → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: diagnóstico de permissão sem o prefixo CHECKOUT-UNAVAILABLE → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: diagnóstico de permissão sem o erro original → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: ESRCH deixa de receber tratamento apenas no envio de sinal → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · R4 sabotage: ESRCH deixa de receber tratamento apenas na abertura do pidfd → `lifecycle` vermelho.
+- 2026-12-04 03:16 · `R4` · A base `851453ff` passou na suíte. Antes da correção, `lifecycle` retornou rc 1 após reproduzir `CHECKOUT-UNAVAILABLE` com ESRCH nas duas chamadas. O diff preservado em `a40f1444` passou no Check de R4 e em `tests/run-all.sh` com `suite green` em 21 etapas, rc 0. O controle das sabotagens ficou verde em 7,71 s sob sessão isolada, teto de 45 s e 512 MiB de espaço virtual por processo. Evidências em `/tmp/sdd-r4.jMjwM6`.
