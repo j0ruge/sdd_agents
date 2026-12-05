@@ -547,7 +547,8 @@ def supervise(root, lock, meta_path, args, caller, boot, ready=None):
         admitted = True
         if ready is not None:
             try:
-                with os.fdopen(ready, 'w', encoding='utf-8') as report:
+                # Preserve filesystem surrogates across the UTF-8 pipe without reinterpreting their bytes.
+                with os.fdopen(ready, 'w', encoding='utf-8', errors='surrogatepass') as report:
                     print(describe('CHECKOUT-OWNER', root, value), file=report)
             except BrokenPipeError:
                 # The launcher can go away as soon as the supervisor takes the lock.
@@ -600,7 +601,7 @@ def detach(root, lock, meta_path, args, boot):
     if child:
         os.close(writer)
         os.close(descriptor)
-        with os.fdopen(reader, encoding='utf-8') as report:
+        with os.fdopen(reader, encoding='utf-8', errors='surrogatepass') as report:
             outcome = report.read().strip()
         if outcome.startswith('CHECKOUT-OWNER '):
             print(f'{outcome} log={log}')

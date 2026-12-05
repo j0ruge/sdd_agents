@@ -304,6 +304,21 @@ signed:
     assert not scope.exists() and not list(empty_scope.iterdir())
     print("  ok    campaign stop diagnoses missing coordination state without creating it")
 
+    non_ascii_root = box / "campaña"
+    non_ascii_root.mkdir()
+    admitted_scope = box / "ascii-admission"
+    admitted = subprocess.run(
+        [sys.executable, "-I", "-S", "-X", "utf8=0", ROOT / "bin/sdd-coordination.py",
+         "detach", non_ascii_root, admitted_scope, "campaign", sys.executable, "-c", "pass"],
+        env=dict(os.environ, LC_ALL="C"), stdin=subprocess.DEVNULL, capture_output=True,
+        timeout=15,
+    )
+    assert admitted.returncode == 0, admitted
+    assert admitted.stdout.startswith(b"CHECKOUT-OWNER checkout=" + os.fsencode(non_ascii_root)), admitted
+    assert admitted.stdout.rstrip().endswith(b" log=" + os.fsencode(admitted_scope / "headless.log")), admitted
+    wait_for(lambda: not (admitted_scope / "sdd-coordination.json").exists(), "locale fixture exit")
+    print("  ok    headless admission preserves filesystem bytes in the C locale")
+
     bad_scope = box / "metadata-error"
     bad_scope.mkdir()
     (bad_scope / "sdd-coordination.json").mkdir()
