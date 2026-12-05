@@ -1,0 +1,28 @@
+# Evidências históricas da R6 e da R7 do worker headless
+
+Consulta complementar à [R6](40-review-r6.md#escopo-e-evidência) e à [R7](40-review-r7.md#revisão-independente-r7-do-worker-sdd-headless). Os SHAs e os códigos de saída abaixo vêm dos recibos do run `publish-l5d.mIzafC`. Os relatórios originais mantêm suas referências históricas. Os logs completos, o diário operacional e o registro de sessão ficam no armazenamento local da campanha. Esta página publica os resultados relevantes e os comandos para conferência a partir de um checkout.
+
+## R6
+
+- O recibo `r6.scope` seleciona o head `775afa7b1d451f0d7e2c2b6200f221a4d3146b96` e a base do delta `8dc8fd9a3ff6a19eaaca0e12d4882003f8b91f8a`, revisada na [R5](40-review-r5.md). `r6-select.log` contém a mesma seleção. O arquivo `r6-scope.log` citado na R6 tem zero bytes.
+- A leitura do [PR #549](https://github.com/j0ruge/sdd_agents/pull/549) no recibo `r6-selected-pr.json` registra `OPEN`, `MERGEABLE` e base `9e2f1bf2fef1e636e64744ef3b36edc1e3e28c0c`.
+- Os recibos `r6-preflight.head` e `r6-replay.head` identificam esse head. Ambos os arquivos `.rc` registram `0`. O pré-voo emite `TEST_CMD ran green (tests/run-all.sh)`. O replay emite `8 done Check(s), every one green`.
+
+## R7
+
+- O recibo `r7.scope` seleciona o head `453ddfce59999154ab7b58aa31e3929033bd1afd` e a base do delta `775afa7b1d451f0d7e2c2b6200f221a4d3146b96`, revisada na R6.
+- A leitura do [PR #549](https://github.com/j0ruge/sdd_agents/pull/549) no recibo `r7-selected-pr.json` registra `OPEN`, `MERGEABLE` e a mesma base do PR.
+- Os recibos `r7-preflight.head` e `r7-replay.head` identificam o head da R7. Ambos os arquivos `.rc` registram `0`. O pré-voo emite `TEST_CMD ran green (tests/run-all.sh)` e o replay emite `8 done Check(s), every one green`.
+- `r7-tmpdir-control.rc` e `r7-locale-red.rc` registram `1`. A execução com caminho não ASCII falhou na asserção de exibição do log. `r7-locale-green.rc` registra `0` no controle com a comparação ajustada. A [R8](40-review-r8.md) revisou o reparo em outro head e preservou a avaliação da R7.
+
+## Conferência em checkout
+
+Use o SHA da rodada indicada em um checkout isolado. Execute `bash tests/run-all.sh` e `tests/check-checkpoint.sh --green docs/handoffs/20261127-sdd-worker-headless/checkpoint.md`. O pré-voo completo usa `PHASE_ENGINE=codex sdd preflight` no ambiente Codex do kit. Para o controle da R7, execute `python3 -B tests/check-worker-headless.py lifecycle` com `TMPDIR` apontando para um diretório existente cujo nome contenha `á`. A correção desse controle está no [commit 69d85a42](https://github.com/j0ruge/sdd_agents/commit/69d85a4271f7d28990b441fc849d10a82ce19f9b).
+
+| Recibo original | SHA-256 |
+|---|---|
+| `r6.scope` | `b8bc221a52c2a82f81a3cd2100c8613afbeaad994119aac7011bbdcb8e020548` |
+| `r7.scope` | `5026842fe0182a2a0aa83edda7974a8dec58d714e72918fd16fd78238642715a` |
+| `r6-preflight.log` e `r7-preflight.log` | `ad5f1ebedc62dbaaf94a10adc5fdaf375db7b22c6e25637a6bf936d59bab19c9` |
+| `r6-replay.log` e `r7-replay.log` | `c8fa6236dfe49ba877dd9c03f7e286d5d13a274b202ac61752c8d9307043b892` |
+| `r7-tmpdir-control.log` | `1fa07aaf3ddf025efd1dc26a4fb36401ba2a79737848de9ef0a8696c2c5aa8d5` |
