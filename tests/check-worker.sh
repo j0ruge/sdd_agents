@@ -7881,6 +7881,17 @@ else
     'fixture pages in order, missing page fails, and no stray output allowed on read error' "$verification_failures"
 fi
 
+if python3 -B "$ROOT/tests/check-worker-headless.py" lifecycle; then
+  pass 'headless campaign ownership and recovery'
+else
+  fail 'headless campaign ownership and recovery' 'lifecycle exits 0' 'lifecycle failed'
+fi
+if python3 -B "$ROOT/tests/check-worker-headless.py" full; then
+  pass 'headless campaign completes two lots and stops safely'
+else
+  fail 'headless campaign completes two lots and stops safely' 'full exits 0' 'full failed'
+fi
+
 # --- verdict ------------------------------------------------------------------------------------
 if [ "$PROBES" -lt "$PROBE_FLOOR" ]; then
   printf '  FAIL  probe floor shrank to %d, expected at least %d — did a block stop being dispatched?\n' \

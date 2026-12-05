@@ -2035,8 +2035,14 @@ kanban, and the line disappears once the verdict exists.
 
 ## The worker
 
+For a signed Codex campaign without a terminal, see the
+[headless launch and recovery procedure](../commands/sdd-worker.md#headless-launch-and-recovery).
+Campaign ownership has its own scope in the common Git directory. If a stop request reports
+`CHECKOUT-UNAVAILABLE`, inspect the reported environment or permission failure. When the owner
+changes during the request, consult `show` before retrying.
+
 The runner owns **one** mission: its phases, its gates, its ledger rows. The **campaign worker**
-owns a queue of them — an interactive session that plans, approves, runs, reviews and merges one
+owns a queue of them — a session that plans, approves, runs, reviews and merges one
 mission after another, inside a level of autonomy the owner signed
 ([ADR 0022](adr/0022-the-worker-is-a-session-orchestrator.md), which revises D1, D2 and D5 of the
 worker roadmap of 2026-09-22 and sets its timer-fired tick aside). It is not the Bash worker of
@@ -2299,6 +2305,7 @@ stderr and leaves rc 2 for ordinary calls. A Codex guard can refuse an unavailab
 
 | Call | Stdout | rc |
 |---|---|---|
+| `sdd-worker headless <campaign-dir>` | verified campaign supervisor and log path | 0 launched; 1 refused; 2 invalid arguments; 75 campaign lock held |
 | `sdd-worker delegate <campaign-dir>` | the six keys and the lot ceilings, then `signed <file> — commit it: …` or `not signed — <reason>` | 0 signed, or the answer was not `y`; 1 illegible, expired, changed after it was shown (it signs the terms it showed) or while the signature was written, or a write that failed; 66 nothing on stdin |
 | `sdd-worker level <campaign-dir> [--lot L<n>]` | `level <name> — <reason>` | 0; 1 on `assisted — unread: …`, when the checkouts of the campaign do not read or no copy of the terms can be made |
 | `sdd-worker allows <campaign-dir> <act> --mission <mission-dir>`, and `sdd-worker allows <campaign-dir> plan --lot L<n>` | `allowed <act> at <level>`, or `ask <act> needs <floor>, effective <level> — <reason>` | 0 allowed; 1 back to the owner, a mission of another campaign, with no `lot:` or with a lot not covered among them; 2 not an act, no flag or the flag the act does not take, or a folder with no `00-missao.md` (every act is of one lot, and the lot's ceiling is the act's) |

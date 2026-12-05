@@ -121,7 +121,7 @@ sdd run <mission> --max-phases 2    # stop after N phases
 sdd adr new --slug <s> --spec <path>  # reserve the id after the highest visible ADR and write both sides of the link
 sdd adr check [--mission <m>]         # read the links back; rc 0 clean, 1 violation, 2 bad configuration
 
-sdd-worker <verb> <dir> [args]        # the campaign worker's verbs (delegate, level, allows, budget, next, pr-grill, pr-ready, review-ci, review-findings)
+sdd-worker <verb> <dir> [args]        # the campaign worker's verbs (headless, delegate, level, allows, budget, next, pr-grill, pr-ready, review-ci, review-findings)
 ```
 
 For `setsid nohup sdd run`, see `sdd help` and the [detached-run guide](docs/failure-modes.md#the-sdd-run-process-itself-disappeared).
@@ -161,8 +161,8 @@ Set `SPEC_DIR` if the repo keeps a SpecKit-style tree, and the same two-way chec
 [ADR 0008](docs/adr/0008-adr-ids-are-allocated-and-links-are-checked.md).
 
 `sdd-worker` lives beside `sdd` in the kit's `bin/`, and it is the program of the **campaign
-worker** ([ADR 0022](docs/adr/0022-the-worker-is-a-session-orchestrator.md)): an interactive
-session, following `commands/sdd-worker.md`, that takes a queue of missions through plan, approval,
+worker** ([ADR 0022](docs/adr/0022-the-worker-is-a-session-orchestrator.md)): a session that
+follows `commands/sdd-worker.md` and takes a queue of missions through plan, approval,
 run, review and merge inside a delegation the owner signed with `sdd-worker delegate` — a file with
 a level (`assisted` < `pr` < `plan` < `merge` < `full`), the lots it covers, an end and two
 ceilings. The read verbs report the effective level, whether an act fits it, the spend, the next
@@ -182,6 +182,9 @@ the declared limits are in [`docs/pipeline.md`](docs/pipeline.md#the-worker).
 
 For a Codex campaign, set `harness: codex`. Link the worker skill and use `$sdd-worker <campaign-dir>`
 in a new Codex session, or open the worker command instructions directly.
+On Linux, use `sdd-worker headless <campaign-dir>` to start or resume a signed Codex campaign
+without keeping a terminal open. See the [headless procedure](commands/sdd-worker.md#headless-launch-and-recovery)
+for the pager, ownership checks, and stop and recovery commands.
 
 ```bash
 mkdir -p ~/.agents/skills

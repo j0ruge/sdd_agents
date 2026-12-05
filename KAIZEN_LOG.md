@@ -4,6 +4,30 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-04 — L5d: a campanha Codex continua após a saída do terminal
+
+**Missão:** `20261127-sdd-worker-headless`, L5d da campanha `20261117-zerar-as-issues`.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Lançamento e retomada | Em `eca027ca`, o procedimento destacava o runner de uma missão. Os dois Checks do plano estavam vermelhos pela ausência da entrada e do sensor de campanha. | Na QA em `51ce07a2`, a campanha progrediu com zero TTY após a saída do lançador, manteve um único dono sob dois pedidos por caminhos equivalentes e reconciliou um efeito uma única vez após queda. O destinatário local recebeu o aviso de `TERM`. |
+| Dois lotes delegados | A base integrada já tinha planejamento antecipado e recibos por SHA. A ordem e os efeitos pelo lançamento headless ainda não tinham sido medidos. | Em `51ce07a2`, PLAN2 começou com EXEC1 ativo. A fixture confirmou dois merges de missão e um de acompanhamento pelos SHAs conferidos. Dois dos três itens TODO e duas das três issues foram resolvidos. As paradas por delegação expirada e recibo ausente tiveram um aviso cada e zero mutações remotas posteriores. |
+| Troca de dono durante a parada | No replay pré-R5 em `ebad2939`, as duas janelas de pidfd acusaram ausência da posse enquanto a sessão ainda vivia. | Em `8609cf04`, as duas janelas orientaram consultar `show` ao mudar o dono. A saída completa e a recusa de permissão conservaram seus diagnósticos. O Check de R5 e as 21 etapas da suíte passaram. |
+
+O [checkpoint](docs/handoffs/20261127-sdd-worker-headless/checkpoint.md) vincula os sete Checks
+aos commits. A [QA](docs/handoffs/20261127-sdd-worker-headless/30-handoff-qa.md) guarda a ordem
+e os SHAs da fixture. A [REVIEW r4](docs/handoffs/20261127-sdd-worker-headless/40-review-r4.md)
+registra o replay final.
+
+**Padronização.** `tests/check-worker.sh` chama os cenários `lifecycle` e `full` na suíte.
+O procedimento cobre posse, parada e reconciliação, com links no README e no manual.
+[Procedimento headless](commands/sdd-worker.md#headless-launch-and-recovery).
+
+**Limite.** As medidas usam processos e Git reais, modelos e GitHub simulados e um destinatário
+local. O mantenedor confirma a delegação e o canal de aviso do host antes de um eventual piloto.
+
+---
+
 ## 2026-11-30 — L5c: a REVIEW relê os Checks e o publisher prova a mescla
 
 **Missão:** `20261126-l5c-o-runner-as-notas-e-o-turno`, L5c da campanha `20261117-zerar-as-issues`.
