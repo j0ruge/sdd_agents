@@ -312,7 +312,10 @@ signed:
                    env=dict(os.environ, LC_ALL="C"), check=False, stdin=subprocess.DEVNULL)
     admission_log = bad_scope / "headless.log"
     assert (refused.returncode, refused.stdout) == (1, ""), refused
-    assert f"ownership not established; log={admission_log}" in refused.stderr, refused
+    # The C locale escapes non-ASCII filesystem bytes when printing paths to stderr.
+    ascii_path = os.fsencode(admission_log).decode("ascii", "surrogateescape")
+    displayed_path = ascii_path.encode("ascii", "backslashreplace").decode("ascii")
+    assert f"ownership not established; log={displayed_path}" in refused.stderr, refused
     assert "coordination admission failed" in refused.stderr and "[Errno 21]" in refused.stderr, refused
     diagnostic = admission_log.read_text()
     assert "coordination admission failed" in diagnostic and "[Errno 21]" in diagnostic, diagnostic
