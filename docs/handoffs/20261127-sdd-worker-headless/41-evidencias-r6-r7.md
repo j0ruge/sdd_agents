@@ -1,6 +1,6 @@
-# Evidências históricas da R6 e da R7 do worker headless
+# Evidências históricas da R6 à R8 do worker headless
 
-Consulta complementar à [R6](40-review-r6.md#escopo-e-evidência) e à [R7](40-review-r7.md#revisão-independente-r7-do-worker-sdd-headless). Os SHAs e os códigos de saída abaixo vêm dos recibos do run `publish-l5d.mIzafC`. Os relatórios originais mantêm suas referências históricas. Os logs completos, o diário operacional e o registro de sessão ficam no armazenamento local da campanha. Esta página publica os resultados relevantes e os comandos para conferência a partir de um checkout.
+Consulta complementar à [R6](40-review-r6.md#escopo-e-evidência), à [R7](40-review-r7.md#revisão-independente-r7-do-worker-sdd-headless) e à [R8](40-review-r8.md#revisão-de-código-r8-do-worker-sdd-headless). Os SHAs e os códigos de saída abaixo vêm dos recibos de `publish-l5d.mIzafC` (R6 e R7) e `resume-l5d-r8.LX0ic0` (R8). Os relatórios originais mantêm suas referências históricas. Os logs completos, o diário operacional e o registro de sessão ficam no armazenamento local da campanha. Esta página publica os resultados relevantes e os comandos para conferência a partir de um checkout.
 
 ## R6
 
@@ -20,6 +20,12 @@ Consulta complementar à [R6](40-review-r6.md#escopo-e-evidência) e à [R7](40-
 - O diário da campanha registrou o ato `approve` da L5d em 2026-12-03 às 15:20. O plano foi revalidado em `46d053d3bcc9485fca2f786ba776d674dd943789` sobre a base integrada `1b1d1d07ae65815e23ce1015389d2bcd70227ac9`, com rc 0 na verificação de integração da L5b e dois Checks pendentes vermelhos. O aceite delegado foi gravado em `facaf28cb88294464095384e8577ff70b734f0bf` e a seleção do ato `run` foi confirmada. [Revalidação](https://github.com/j0ruge/sdd_agents/commit/46d053d3bcc9485fca2f786ba776d674dd943789) · [Aceite](https://github.com/j0ruge/sdd_agents/commit/facaf28cb88294464095384e8577ff70b734f0bf)
 - O registro nativo da revisão contém o recibo `call_43c104c4026c48a58214651293afe85d` com 10 arquivos e 272 adições, e `call_8cb47165c0424370a5183bb77d3e4dbb` com 27 arquivos e 3.062 adições. Cada execução registrou zero achados e zero erros. O primeiro recorte mede o delta da R6 entre `8dc8fd9a3ff6a19eaaca0e12d4882003f8b91f8a` e `775afa7b1d451f0d7e2c2b6200f221a4d3146b96`. O segundo reproduz a varredura integral do conteúdo revisto na R5, entre a base do PR `9e2f1bf2fef1e636e64744ef3b36edc1e3e28c0c` e `8dc8fd9a3ff6a19eaaca0e12d4882003f8b91f8a`.
 
+## R8
+
+- [A R8](40-review-r8.md#revisão-de-código-r8-do-worker-sdd-headless) mediu o head `69d85a4271f7d28990b441fc849d10a82ce19f9b`, com base do delta `453ddfce59999154ab7b58aa31e3929033bd1afd`. Os recibos de pré-voo, replay e Check focado de `resume-l5d-r8.LX0ic0` registram rc 0. O pré-voo emite `TEST_CMD ran green (tests/run-all.sh)`, e o replay emite `8 done Check(s), every one green`.
+- Os recibos `r8-focused.head` e `r8-replay.head` registram o SHA revisado. `r8-focused.log` registra `area green` e `área green`. Reproduza o controle em um checkout desse SHA com `LC_ALL=C.UTF-8` e `TMPDIR` apontando para um diretório vazio existente chamado `area`. Execute `python3 -B tests/check-worker-headless.py lifecycle` e confira os diagnósticos de ausência de dono e falha de metadados do Check R6. Repita com um diretório chamado `área`. A fixture executa o subprocesso de admissão em locale C.
+- O relatório R8 foi publicado no head `b2848f462874cf0189f8ead4e51b18adfadbd377`. A validação independente publicou `local/ci success` nesse head, com status 60744203604 de `j0ruge`. [Commit publicado](https://github.com/j0ruge/sdd_agents/commit/b2848f462874cf0189f8ead4e51b18adfadbd377)
+
 ## Conferência em checkout
 
 Use o SHA da rodada indicada em um checkout isolado. Execute `bash tests/run-all.sh` e `tests/check-checkpoint.sh --green docs/handoffs/20261127-sdd-worker-headless/checkpoint.md`. O pré-voo completo usa `PHASE_ENGINE=codex sdd preflight` no ambiente Codex do kit. Para o controle da R7, execute `python3 -B tests/check-worker-headless.py lifecycle` com `TMPDIR` apontando para um diretório existente cujo nome contenha `á`. A correção desse controle está no [commit 69d85a42](https://github.com/j0ruge/sdd_agents/commit/69d85a4271f7d28990b441fc849d10a82ce19f9b).
@@ -31,3 +37,4 @@ Use o SHA da rodada indicada em um checkout isolado. Execute `bash tests/run-all
 | `r6-preflight.log` e `r7-preflight.log` | `ad5f1ebedc62dbaaf94a10adc5fdaf375db7b22c6e25637a6bf936d59bab19c9` |
 | `r6-replay.log` e `r7-replay.log` | `c8fa6236dfe49ba877dd9c03f7e286d5d13a274b202ac61752c8d9307043b892` |
 | `r7-tmpdir-control.log` | `1fa07aaf3ddf025efd1dc26a4fb36401ba2a79737848de9ef0a8696c2c5aa8d5` |
+| `r8-focused.log` | `b344a7ee0c99a8b5c181b0c563bc485dd2276db46ef1464986f820c7d5c7fb8f` |
