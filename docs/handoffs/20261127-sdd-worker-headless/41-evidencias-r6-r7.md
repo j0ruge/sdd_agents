@@ -1,6 +1,6 @@
 # Evidências históricas da R6 à R8 do worker headless
 
-Consulta complementar à [R6](40-review-r6.md#escopo-e-evidência), à [R7](40-review-r7.md#revisão-independente-r7-do-worker-sdd-headless) e à [R8](40-review-r8.md#revisão-de-código-r8-do-worker-sdd-headless). Os SHAs e os códigos de saída abaixo vêm dos recibos de `publish-l5d.mIzafC` (R6 e R7) e `resume-l5d-r8.LX0ic0` (R8). Os relatórios originais mantêm suas referências históricas. Os logs completos, o diário operacional e o registro de sessão ficam no armazenamento local da campanha. Esta página publica os resultados relevantes e os comandos para conferência a partir de um checkout.
+Consulta complementar à [R6](40-review-r6.md#escopo-e-evidência), à [R7](40-review-r7.md#revisão-independente-r7-do-worker-sdd-headless) e à [R8](40-review-r8.md#revisão-de-código-r8-do-worker-sdd-headless). Os SHAs e os códigos de saída abaixo vêm dos recibos de `publish-l5d.mIzafC` (R6 e R7) e `resume-l5d-r8.LX0ic0` (R8). As versões originais da [R6](https://github.com/j0ruge/sdd_agents/blob/453ddfce59999154ab7b58aa31e3929033bd1afd/docs/handoffs/20261127-sdd-worker-headless/40-review-r6.md) e da [R7](https://github.com/j0ruge/sdd_agents/blob/5f93ff75f3a9a9212bf7564052364a06685eeffa/docs/handoffs/20261127-sdd-worker-headless/40-review-r7.md) conservam os links usados na época. Os logs completos, o diário operacional e o registro de sessão ficam no armazenamento local da campanha. Esta página publica os resultados relevantes e os comandos para conferência a partir de um checkout.
 
 ## R6
 
@@ -8,12 +8,72 @@ Consulta complementar à [R6](40-review-r6.md#escopo-e-evidência), à [R7](40-r
 - A leitura do [PR #549](https://github.com/j0ruge/sdd_agents/pull/549) no recibo `r6-selected-pr.json` registra `OPEN`, `MERGEABLE` e base `9e2f1bf2fef1e636e64744ef3b36edc1e3e28c0c`.
 - Os recibos `r6-preflight.head` e `r6-replay.head` identificam esse head. Ambos os arquivos `.rc` registram `0`. O pré-voo emite `TEST_CMD ran green (tests/run-all.sh)`. O replay emite `8 done Check(s), every one green`.
 
+### Recibos da R6
+
+Seleção do escopo, transcrita do recibo `r6.scope`.
+
+```text
+775afa7b1d451f0d7e2c2b6200f221a4d3146b96
+base=8dc8fd9a3ff6a19eaaca0e12d4882003f8b91f8a — 40-review-r5.md reviewed this head; its findings are the open ones
+```
+
+Resultado do pré-voo e SHA-256 da saída de `tests/run-all.sh`.
+
+```text
+ok   TEST_CMD ran green (tests/run-all.sh)
+f4570b5cce9eddd0e947bcbab3a21e9a977691771ca6403087d186f9b37cb932  r6-suite.log
+```
+
+Saída do replay dos oito Checks.
+
+```text
+ok    checkpoint.md: I1 is green (prints 'green', rc 0)
+  ok    checkpoint.md: I2 is green (prints 'green', rc 0)
+  ok    checkpoint.md: R1 is green (prints 'green', rc 0)
+  ok    checkpoint.md: R2 is green (prints 'green', rc 0)
+  ok    checkpoint.md: R3 is green (prints 'green', rc 0)
+  ok    checkpoint.md: R4 is green (prints 'green', rc 0)
+  ok    checkpoint.md: R5 is green (prints 'green', rc 0)
+  ok    checkpoint.md: R6 is green (prints 'green', rc 0)
+  ok    checkpoint.md: 8 done Check(s), every one green
+```
+
 ## R7
 
 - O recibo `r7.scope` seleciona o head `453ddfce59999154ab7b58aa31e3929033bd1afd` e a base do delta `775afa7b1d451f0d7e2c2b6200f221a4d3146b96`, revisada na R6.
 - A leitura do [PR #549](https://github.com/j0ruge/sdd_agents/pull/549) no recibo `r7-selected-pr.json` registra `OPEN`, `MERGEABLE` e a mesma base do PR.
 - Os recibos `r7-preflight.head` e `r7-replay.head` identificam o head da R7. Ambos os arquivos `.rc` registram `0`. O pré-voo emite `TEST_CMD ran green (tests/run-all.sh)` e o replay emite `8 done Check(s), every one green`.
 - `r7-tmpdir-control.rc` e `r7-locale-red.rc` registram `1`. A execução com caminho não ASCII falhou na asserção de exibição do log. `r7-locale-green.rc` registra `0` no controle com a comparação ajustada. A [R8](40-review-r8.md) revisou o reparo em outro head e preservou a avaliação da R7.
+
+### Recibos da R7
+
+Seleção do escopo, transcrita do recibo `r7.scope`.
+
+```text
+453ddfce59999154ab7b58aa31e3929033bd1afd
+base=775afa7b1d451f0d7e2c2b6200f221a4d3146b96 — 40-review-r6.md reviewed this head; its findings are the open ones
+```
+
+Resultado do pré-voo e SHA-256 da saída de `tests/run-all.sh`.
+
+```text
+ok   TEST_CMD ran green (tests/run-all.sh)
+b4ab31f612a3dbfcb97af71820dc517ec960816f836ce1e53f4c27276caeee60  r7-suite.log
+```
+
+Saída do replay dos oito Checks.
+
+```text
+ok    checkpoint.md: I1 is green (prints 'green', rc 0)
+  ok    checkpoint.md: I2 is green (prints 'green', rc 0)
+  ok    checkpoint.md: R1 is green (prints 'green', rc 0)
+  ok    checkpoint.md: R2 is green (prints 'green', rc 0)
+  ok    checkpoint.md: R3 is green (prints 'green', rc 0)
+  ok    checkpoint.md: R4 is green (prints 'green', rc 0)
+  ok    checkpoint.md: R5 is green (prints 'green', rc 0)
+  ok    checkpoint.md: R6 is green (prints 'green', rc 0)
+  ok    checkpoint.md: 8 done Check(s), every one green
+```
 
 ## Aceite delegado e varredura citados na R7
 
