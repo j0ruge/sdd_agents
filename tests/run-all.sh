@@ -303,6 +303,7 @@ if [ -z "${SDD_MUTANT:-}" ]; then
     # the three globals it reads.
     export -f lint_surface; export ROOT LINT_SEVERITY LINT_FLOOR
     run "lint: the runner and the whole suite" bash -c lint_surface
+    export -nf lint_surface
   else
     # STDERR, and the redirect is the assertion `surface: --list prints steps only` in
     # check-health.sh. `--list` promises "the steps that WOULD run"; this notice is not a step, and

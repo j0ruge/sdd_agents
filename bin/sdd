@@ -14553,6 +14553,10 @@ review_base_line() {
 cmd_review_base() {
   load_config
   resolve_mission "${1:-}"
+  if [ "${2:-}" = --checkpoint ]; then
+    [ "$#" -eq 3 ] && [ "$3" = "$(realpath -e -- "$MISSION_DIR/checkpoint.md")" ] ||
+      die 'checkpoint does not belong to this review mission'
+  fi
   review_base_line
 }
 
