@@ -179,6 +179,9 @@ run() { # run <name> <command...>
 # up to 550. A lone run at 14:36 of the same day took 29 s: the clock of this machine moves.
 # The ambiguous headless recovery fixture adds about 32 s on its own. The suite hit 550 s while
 # finishing this step after adding that fixture, so allow 650 s for it and for timing variation.
+# With the selective review fixture, the checkpoint sensor took 75.72 s in the Codex
+# sandbox on 2026-12-06 after the suite timed out at 60 s. Eight times the measurement
+# rounds up to 610 s.
 step_timeout() { # step_timeout <step name> — prints the deadline in seconds; rc 1 when the step has none
   case "$1" in
   "runner syntax (bash -n)") echo 60 ;;
@@ -188,7 +191,7 @@ step_timeout() { # step_timeout <step name> — prints the deadline in seconds; 
   "language: no Portuguese prose on the kit surface") echo 60 ;;
   "no writer piped into grep -q (pipefail)") echo 60 ;;
   "findings file holds its shape") echo 60 ;;
-  "checkpoint Checks cannot read a red assertion as green") echo 60 ;;
+  "checkpoint Checks cannot read a red assertion as green") echo 610 ;;
   "template contract") echo 60 ;;
   "gate state machine") echo 600 ;;
   "dry-run projection") echo 60 ;;
