@@ -1968,6 +1968,106 @@ else
   fail 'pr-ready: all seven true at one sha answers ready with the full sha' "ready $B, rc 0" "$got"
 fi
 
+exact_review_integration() {
+  # Measure selection in a plain checkout while the round reader has a backlog item for bracketed paths.
+  local review_repo="$BOX_ROOT/ready-review"
+  git clone -q -- "$RR" "$review_repo" || return 1
+  local RR="$review_repo" RR_REAL MD HEADNOW GHFX
+  RR_REAL="$(CDPATH='' cd "$RR" && pwd -P)" || return 1
+  MD="$RR/$H/20990300-ready"
+  local checkpoint="$MD/checkpoint.md" mission="${MD##*/}" origin reviewed r3 r4 mode rc want
+  local evidence="$BOX/exact-review-evidence" cp_short start
+  serve exact-review
+  export GHFX="$BOX/ghfx/exact-review"
+  cp_short="$(gitc rev-parse --short HEAD)" || return 1
+  cat > "$checkpoint" <<CHECKPOINT
+| ID | Incremento | Check (comando → esperado) | Status | Commit |
+|---|---|---|---|---|
+| I1 | Stable | \`cat src/old-check.txt\` → \`pass\` | done | $cp_short |
+| I2 | Affected | \`cat src/app.txt\` → \`two\` | done | $cp_short |
+
+<!-- sdd:review-inputs-v1 -->
+sdd:review-inputs I1 src/old-check.txt @cat
+sdd:review-inputs I2 src/app.txt @cat
+<!-- /sdd:review-inputs-v1 -->
+CHECKPOINT
+  printf '%s\n' 'PROJECT_NAME=review-fixture' 'DEFAULT_BRANCH=main' >> "$RR/.sdd/config.sh"
+  printf 'pass\n' > "$RR/src/old-check.txt"
+  gitc add . && gitc commit -qm 'Declare the integration fixture Checks' || return 1
+  origin="$(gitc rev-parse HEAD)" || return 1
+  (cd "$RR" && "$ROOT/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission") > "$evidence" 2>&1 || return 1
+  r3="$MD/40-review-r3.md"; r4="$MD/40-review-r4.md"
+  round "$r3" "$origin"
+  {
+    printf '\n<!-- sdd:review-evidence-v1 -->\n'
+    sed -n '/^<!-- sdd:check-evidence /p' "$evidence"
+    printf '<!-- /sdd:review-evidence-v1 -->\n'
+  } >> "$r3"
+  gitc add "$r3" && gitc commit -qm 'Record the initial Check execution' || return 1
+  local previous
+  previous="$(gitc rev-parse HEAD)" || return 1
+  for mode in failing passing; do
+    gitc reset -q --hard "$previous" || return 1
+    serve exact-review
+    if [ "$mode" = failing ]; then
+      printf 'different\n' > "$RR/src/app.txt"
+      want=1
+    else
+      printf 'two\n\n' > "$RR/src/app.txt"
+      want=0
+    fi
+    gitc add src/app.txt && gitc commit -qm 'Change the affected Check input' || return 1
+    reviewed="$(gitc rev-parse HEAD)" || return 1
+    rc=0
+    (cd "$RR" && "$ROOT/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission") > "$evidence" 2>&1 || rc=$?
+    [ "$rc" = "$want" ] && grep -Fq 'I1 reused:' "$evidence" &&
+      grep -Fq "\"origin_head\":\"$origin\"" "$evidence" &&
+      grep -Fq 'I2 executed: inputs changed' "$evidence" || { sed -n '/^  /p' "$evidence"; return 1; }
+    (cd "$RR" && bash src/test-ci.sh) || return 1
+    [ "$(cat "$GHFX/events")" = "$reviewed" ] || return 1
+    round "$r4" "$reviewed"
+    if [ "$mode" = failing ]; then
+      grep -Fq "I2: expected 'two', got 'different' (rc 0)" "$evidence" || return 1
+      sed -i '/^| Code Quality /s/| A |/| B |/' "$r4"
+      sed -n '/^  FAIL  /p' "$evidence" >> "$r4"
+    fi
+    {
+      printf '\n<!-- sdd:review-evidence-v1 -->\n'
+      sed -n '/^<!-- sdd:check-evidence /p' "$evidence"
+      printf '<!-- /sdd:review-evidence-v1 -->\n'
+    } >> "$r4"
+    land exact-review
+    [ "$reviewed" != "$HEADNOW" ] || return 1
+    printf '[]\n' > "$GHFX/status.$HEADNOW"
+    printf '[{"context":"local/ci","state":"success","creator":{"id":42}}]\n' > "$GHFX/status.$reviewed"
+    if [ "$mode" = passing ]; then
+      ready_is 'status on reviewed head only' 1 'not-ready local/ci: ' exact-review
+    fi
+    start="$SECONDS"
+    PATH="$BOX/stub-ready:$PATH" worker review-ci "$MD" "$PRN"
+    [ "$W_RC" = 0 ] && [ "$W_OUT" = "local/ci $HEADNOW success (TEST_CMD rc 0)" ] &&
+      [ "$(cat "$GHFX/events")" = "$HEADNOW pending"$'\n'"$HEADNOW"$'\n'"$HEADNOW success" ] ||
+      { printf '%s\n' "$W_OUT" "$W_ERR"; return 1; }
+    printf '  integration fixture: %s reviewed=%s published=%s check_rc=%s review_suite=1 ci_suite=1 producer=42 elapsed=%ss\n' \
+      "$mode" "$reviewed" "$HEADNOW" "$rc" "$((SECONDS - start))"
+    if [ "$mode" = failing ]; then
+      ready_is 'a green local/ci does not clear a Check finding' 1 'not-ready review: ' exact-review
+    else
+      printf '[%s]' "$(comment "$CODEX" "$reviewed" '')" > "$GHFX/comments.2"
+      ready_is 'receipt on reviewed head only' 1 'not-ready codex: ' exact-review
+      printf '[%s]' "$(comment "$CODEX" "$HEADNOW" '')" > "$GHFX/comments.2"
+      ready_is 'all independent evidence matches the published head' 0 "ready $HEADNOW" exact-review
+    fi
+  done
+}
+got=""
+if exact_review_integration && [ -z "$got" ]; then
+  pass 'worker measures review integration on the exact PR head'
+else
+  fail 'worker measures review integration on the exact PR head' \
+    'complete TEST_CMD on the published head, plus the corresponding status and receipt' "${got:-review evidence or suite witness missing}"
+fi
+
 # The supplier writes to the pinned head, and the consumer reads the newest applicable result.
 got=""
 for state in missing pending failure foreign wrong-context wrong-head second-page; do

@@ -2005,9 +2005,13 @@ review_context() {
   local state status
   [ -z "${BASH_ENV:-}${ENV:-}${LD_PRELOAD:-}${LD_LIBRARY_PATH:-}" ] || return 1
   [ -z "$(export -pf)" ] || return 1
-  state="$(GIT_OPTIONAL_LOCKS=0 git status --porcelain --untracked-files=all --ignored)" || return 1
+  state="$(GIT_OPTIONAL_LOCKS=0 git status --porcelain --untracked-files=all)" || return 1
   [ -z "$state" ] || return 1
-  status="$(env -u OLDPWD -u SHLVL -u _ -0 | LC_ALL=C sort -z | sha256sum)" || return 1
+  # Opt-in checks are independent of runner logs and per-session coordination metadata.
+  state="$(GIT_OPTIONAL_LOCKS=0 git status --porcelain --untracked-files=all --ignored -- \
+    . ':(top,exclude).sdd/logs')" || return 1
+  [ -z "$state" ] || return 1
+  status="$(env -u OLDPWD -u SHLVL -u _ -u GIT_REFLOG_ACTION -u SDD_COORDINATION_ID -0 | LC_ALL=C sort -z | sha256sum)" || return 1
   printf 'environment\t%s\n' "${status%% *}"
   git config --null --list | sha256sum || return 1
   uname -srm && date '+%F' && umask || return 1
@@ -2040,7 +2044,7 @@ review_identity() (
 
 # Only the trusted reader chooses the base. A report edited after creation loses its evidence.
 review_begin() {
-  local top="$1" path="$2" mission="$3" line relative report added review_file_path name n
+  local top="$1" path="$2" mission="$3" line relative report review_file_path name n
   REVIEW_ROUND=1; REVIEW_PREVIOUS=''; REVIEW_REASON='full review'
   REVIEW_HEAD="$(git -C "$top" rev-parse --verify HEAD)" || REVIEW_HEAD=''
   for review_file_path in "${path%/*}"/40-review-r*.md; do
@@ -2060,18 +2064,13 @@ review_begin() {
   REVIEW_REASON='no valid previous report'
   report="${path%/*}/$REVIEW_REPORT"
   relative="${report#"$top"/}"
-  added="$(git -C "$top" log --full-history --format=%H "$REVIEW_BASE..$REVIEW_HEAD" -- "$relative")" ||
-    return 0
-  [[ "$added" =~ ^[0-9a-f]{40}$|^[0-9a-f]{64}$ ]] || return 0
-  [ "$(git -C "$top" diff-tree --no-commit-id --name-only --diff-filter=A -r "$added" -- "$relative")" = "$relative" ] ||
-    return 0
+  review_report_added "$top" "$relative" "$REVIEW_BASE" "$REVIEW_HEAD" || return 0
   REVIEW_PREVIOUS="$(git -C "$top" show "$REVIEW_HEAD:$relative")" || REVIEW_PREVIOUS=''
+  [ "$(review_report_head <<< "$REVIEW_PREVIOUS")" = "$REVIEW_BASE" ] || REVIEW_PREVIOUS=''
 }
 
-review_prior() {
-  local mission="$1" id="$2" want="$3" identity="$4" manifest="$5" records n
-  REVIEW_REASON='no previous green evidence'
-  n="${REVIEW_REPORT#40-review-r}"; n="${n%.md}"
+review_record() {
+  local mission="$1" id="$2" head="$3" round="$4" want="$5" identity="$6" manifest="$7" records
   records="$(awk "$MARKDOWN_EXAMPLES_AWK"'
     { markdown_rows[NR] = $0 }
     END {
@@ -2082,23 +2081,90 @@ review_prior() {
           if ($0 == "<!-- /sdd:review-evidence-v1 -->") { active=0; ends++; continue }
           if (active && sub(/^<!-- sdd:check-evidence /, "") && sub(/ -->$/, "")) { print; continue }
         }
+        if (active) exit 1
         markdown_example($0)
       }
       if (active || sections != 1 || ends != 1) exit 1
-    }' <<< "$REVIEW_PREVIOUS")" ||
-    return 1
-  jq -ces --arg mission "$mission" --arg id "$id" --arg head "$REVIEW_BASE" \
-    --arg want "$want" --argjson round "$n" '
+    }')" || return 1
+  jq -ers --arg mission "$mission" --arg id "$id" --arg head "$head" --argjson round "$round" \
+    --arg want "$want" --arg identity "$identity" --arg inputs "$manifest" '
+    select(all(.[]; type == "object")) |
     map(select(.id == $id)) | select(length == 1) | .[0] |
     select(.v == 1 and .mission == $mission and .head == $head and .round == $round and
-           .decision == "executed" and .rc == 0 and .want == $want and .got == $want and
-           (.identity | type == "string" and test("^[0-9a-f]{64}$"))) | .identity' \
-    <<< "$records" >/dev/null 2>&1 || return 1
-  if ! jq -e --arg id "$id" --arg identity "$identity" --arg inputs "$manifest" '
-    select(.id == $id and .identity == $identity and .inputs == $inputs)' <<< "$records" >/dev/null; then
-    REVIEW_REASON='inputs changed'; return 1
-  fi
-  REVIEW_REASON="green evidence from $REVIEW_REPORT at $REVIEW_BASE"
+           .rc == 0 and .want == $want and .got == $want) |
+    if .identity != $identity or .inputs != $inputs then "changed"
+    elif .decision == "executed" and (has("origin_head") or has("origin_round") or has("previous_head") | not)
+    then "executed"
+    elif .decision == "reused" and
+        (.origin_head | type == "string" and test("^([0-9a-f]{40}|[0-9a-f]{64})$")) and
+        (.previous_head | type == "string" and test("^([0-9a-f]{40}|[0-9a-f]{64})$")) and
+        (.origin_round | type == "number" and floor == . and . >= 1 and . < $round)
+    then [.decision, .origin_head, .origin_round, .previous_head] | @tsv
+    else empty end' <<< "$records" 2>/dev/null
+}
+
+review_report_head() {
+  awk '
+    NR == 1 && $0 == "---" { front=1; next }
+    front && $0 == "---" { closed=1; exit }
+    front && /^[ \t]*reviewed_head[ \t]*:/ {
+      count++
+      sub(/^[ \t]*reviewed_head[ \t]*:[ \t]*/, "")
+      sub(/[ \t]*$/, "")
+      head=$0
+    }
+    END { if (!closed || count != 1) exit 1; print head }
+  '
+}
+
+# A chain step must already exist at the next reviewed head and have one unchanged addition.
+review_report_added() {
+  local top="$1" path="$2" head="$3" next="$4" commits added merges
+  [ "$head" != "$next" ] && git -C "$top" merge-base --is-ancestor "$head" "$next" || return 1
+  merges="$(git -C "$top" rev-list --merges -n 1 "$head..$next")" || return 1
+  [ -z "$merges" ] || return 1
+  commits="$(git -C "$top" log --full-history --format=%H "$head..$REVIEW_HEAD" -- "$path")" || return 1
+  [[ "$commits" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || return 1
+  added="$(git -C "$top" diff-tree --no-commit-id --name-only --diff-filter=A -r "$commits" -- "$path")" || return 1
+  [ "$added" = "$path" ] && git -C "$top" merge-base --is-ancestor "$commits" "$next"
+}
+
+review_prior() {
+  local top="$1" path="$2" mission="$3" id="$4" want="$5" identity="$6" manifest="$7"
+  local record decision origin round previous report="$REVIEW_PREVIOUS" head="$REVIEW_BASE" next relative
+  local n="${REVIEW_REPORT#40-review-r}"
+  n="${n%.md}"
+  REVIEW_REASON='no previous green evidence'
+  [ "$n" -eq "$((REVIEW_ROUND - 1))" ] || return 1
+  REVIEW_ORIGIN_HEAD=''; REVIEW_ORIGIN_ROUND=''
+  while :; do
+    record="$(review_record "$mission" "$id" "$head" "$n" "$want" "$identity" "$manifest" <<< "$report")" ||
+      return 1
+    IFS=$'\t' read -r decision origin round previous <<< "$record"
+    case "$decision" in
+      changed) REVIEW_REASON='inputs changed'; return 1 ;;
+      executed)
+        if [ -n "$REVIEW_ORIGIN_HEAD" ]; then
+          [ "$head" = "$REVIEW_ORIGIN_HEAD" ] && [ "$n" = "$REVIEW_ORIGIN_ROUND" ] || return 1
+        fi
+        REVIEW_ORIGIN_HEAD="$head"; REVIEW_ORIGIN_ROUND="$n"
+        REVIEW_REASON="green evidence from $REVIEW_REPORT at $REVIEW_BASE"
+        return 0 ;;
+      reused)
+        if [ -n "$REVIEW_ORIGIN_HEAD" ]; then
+          [ "$origin" = "$REVIEW_ORIGIN_HEAD" ] && [ "$round" = "$REVIEW_ORIGIN_ROUND" ] || return 1
+        fi
+        REVIEW_ORIGIN_HEAD="$origin"; REVIEW_ORIGIN_ROUND="$round" ;;
+      *) return 1 ;;
+    esac
+    REVIEW_REASON='incomplete or divergent reuse chain'
+    next="$head"; n=$((n - 1))
+    relative="${path%/*}/40-review-r$n.md"; relative="${relative#"$top"/}"
+    report="$(git -C "$top" show "$next:$relative" 2>/dev/null)" || return 1
+    head="$(review_report_head <<< "$report")" || return 1
+    [ "$head" = "$previous" ] || return 1
+    review_report_added "$top" "$relative" "$head" "$next" || return 1
+  done
 }
 
 review_emit() {
@@ -2107,7 +2173,9 @@ review_emit() {
   json="$(jq -cn --arg mission "$mission" --arg id "$id" --arg head "$REVIEW_HEAD" \
     --argjson round "$REVIEW_ROUND" --arg decision "$decision" --arg reason "$reason" \
     --arg identity "$identity" --arg inputs "$manifest" --arg want "$want" --arg got "$got" --argjson rc "$rc" \
-    '{v: 1, $mission, $id, $head, $round, $decision, $reason, $identity, $inputs, $want, $got, $rc}')" ||
+    --arg previous_head "${REVIEW_BASE:-}" --arg origin_head "${REVIEW_ORIGIN_HEAD:-}" --argjson origin_round "${REVIEW_ORIGIN_ROUND:-0}" \
+    '{v: 1, $mission, $id, $head, $round, $decision, $reason, $identity, $inputs, $want, $got, $rc} +
+      (if $decision == "reused" then {$previous_head, $origin_head, $origin_round} else {} end)')" ||
     return 0
   printf '<!-- sdd:check-evidence %s -->\n' "$json"
 }
@@ -2122,6 +2190,7 @@ red_one() {
   local path="${1-}" mode="${2-whole}" ids="${3-}" label top rows nf id st chk out rc got want
   local mission="${4-}" declaration manifest identity reason
   local REVIEW_HEAD REVIEW_ROUND REVIEW_REPORT REVIEW_BASE REVIEW_PREVIOUS REVIEW_REASON
+  local REVIEW_ORIGIN_HEAD REVIEW_ORIGIN_ROUND
   local n=0 k=0 bad=0 i p hit target=pending option=--red shown
   local -a named=() pend=()
   if [ -z "$path" ] || [ ! -r "$path" ]; then
@@ -2226,7 +2295,7 @@ red_one() {
       if [ -n "$identity" ]; then
         reason="$REVIEW_REASON"
         if [ -n "$REVIEW_PREVIOUS" ]; then
-          if review_prior "$mission" "$id" "$want" "$identity" "$manifest"; then
+          if review_prior "$top" "$path" "$mission" "$id" "$want" "$identity" "$manifest"; then
             review_emit "$mission" "$id" reused "$REVIEW_REASON" "$identity" "$want" "$want" 0 "$manifest" || return 1
             continue
           fi

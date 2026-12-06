@@ -450,13 +450,21 @@ needs a human. The session commits **only** the round report, the checkpoint and
 `RECURRED` line (`templates/todo.md`), never a new item, and one already decided goes to the human.
 
 Before grading any round, including a delta, the reviewer inspects the mission's checkpoint cells
-and runs the kit's `tests/check-checkpoint.sh --green <checkpoint>` on the head under review.
-It validates the table, then runs only `done` Checks from the checkpoint repository's root. Like
-`--red`, it compares normalized stdout. A mismatch names the increment, expected and observed
+and runs the kit's `tests/check-checkpoint.sh --green <checkpoint> --review <mission>` on the head
+under review. The sensor validates the table and considers only `done` Checks. On a full review
+it executes them all. On a delta it consults `sdd review-base` and reuses a green result only
+when the opt-in declaration covers the inputs and every committed passage still matches the
+original execution. An altered input, an incomplete chain or an uncertain identity makes the
+Check run from the checkpoint repository's root. `--green <checkpoint>` explicitly runs every
+completed Check. Status, phase derivation and static checkpoint scans execute no cells.
+
+The sensor compares normalized stdout. A mismatch names the increment, expected and observed
 output, and command rc. No `done` row means no measurement (rc 93). The reviewer records the
-command, SHA and result and reports drift as a finding. The executor fixes the regression or
-demonstrates in the `R<n>` commit that an updated expectation still proves the original property.
-Status, phase derivation and static checkpoint scans do not execute checkpoint cells.
+command, SHA, decision and reason for each Check, and preserves the sensor's evidence block
+with the original execution identified on reuse. The reviewer runs the full `TEST_CMD` and
+records its result even when a Check diverges. The executor fixes reported drift or demonstrates
+in the `R<n>` commit that an updated expectation still proves the original property. The worker
+runs `TEST_CMD` independently for `local/ci` on the published PR head.
 For missions declaring `risk_links: v1`, the reviewer also compares every linked mitigation
 with the assertions in its Check. Report inadequate coverage as a finding even if the link
 passed the structural validator.

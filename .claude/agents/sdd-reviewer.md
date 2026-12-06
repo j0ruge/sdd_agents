@@ -47,12 +47,34 @@ round's frontmatter, the head it read, and the next round reviews only the delta
 ## 2. Run the review
 
 Before grading every round, including DELTA, inspect the Check cells in the mission's `checkpoint.md`.
-Run the kit's `tests/check-checkpoint.sh --green <checkpoint>` on the head under review. This runs
-the `done` cells as shell commands, so read them before invoking it. Pending cells do not run.
-Record the command, result and `reviewed_head:` in the round report. A run with no `done` rows
-measured nothing. If a Check diverges, record its ID, expected output, observed output and rc as a
-finding when grading. The executor fixes the regression or shows in the `R<n>` commit why an
-updated expectation still proves the original property. Do not change an expectation to hide drift.
+The sensor runs required `done` cells as shell commands. Confirm the complete inputs of any
+opt-in Check, including transitive reads and effective tooling. If you cannot confirm the
+declaration, use the explicit full replay (`--green <checkpoint>` without `--review`). Checks that
+observe runner logs or session metadata such as the coordination ID and reflog label are ineligible. Pending cells do not run.
+
+Use `tests/check-checkpoint.sh --green <checkpoint> --review <mission>` for the first round and
+every later round. Run it from the repository
+root before writing the report or editing the checkpoint. Set `kit` to the trusted kit root named
+in the boot, `checkpoint` to this mission's checkpoint and `mission` to its ID. Create
+`checks_log` and `suite_log` paths outside the checkout and load the configured `TEST_CMD`.
+Keep the Check rc and suite rc independent, and wait for both before grading.
+
+<!-- sdd:review-measurement -->
+```bash
+check_rc=0
+suite_rc=0
+"$kit/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission" > "$checks_log" 2>&1 || check_rc=$?
+(eval "$TEST_CMD") < /dev/null > "$suite_log" 2>&1 || suite_rc=$?
+```
+<!-- /sdd:review-measurement -->
+
+Record the command, result and `reviewed_head:` in the round report. For each Check, record
+whether it ran or was reused and why. For reuse, identify the previous report and the original
+execution's round and SHA. Copy the sensor's `sdd:check-evidence` lines verbatim, in order, between
+the evidence markers in the review template. A run with no `done` rows measured nothing.
+If a Check diverges, record its ID, expected output, observed output and rc as a finding when
+grading. The executor fixes the regression or shows in the `R<n>` commit why an updated expectation
+still proves the original property. Do not change an expectation to hide drift.
 
 For missions declaring `risk_links: v1`, read the risk section of `01-plano.md` in every round.
 For each mitigation linked to an increment, compare the property promised with what the linked
@@ -163,8 +185,8 @@ report why it was refuted, with evidence. Performatively agreeing with a mistake
 ordering a fix for what was not broken is worse than the original finding — and it now costs a
 whole EXEC session as well.
 
-Run `TEST_CMD` once, to state the suite's real state in the round's `gate:` field. You are not
-making it green: it already is, or the mission would not have reached this phase.
+Record the independent `TEST_CMD` command, reviewed SHA and observed result in `gate:`,
+including when the Check measurement failed. Report an empty or unset command as unconfigured.
 
 ### Two ways this session dies, both measured, both avoidable
 

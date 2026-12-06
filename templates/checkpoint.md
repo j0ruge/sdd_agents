@@ -66,7 +66,8 @@ Declare os insumos fora da tabela. Só declare um Check após inspecionar a cél
 um conjunto finito de arquivos diretos e transitivos, configurações e ferramentas efetivas.
 Cada declaração tem um ID, caminhos literais relativos à raiz e ferramentas identificadas por
 `@<nome>`. Uma leitura dinâmica, efeito colateral relevante ou dependência externa cuja identidade
-não pode ser verificada exige execução.
+não pode ser verificada exige execução. Checks que leem logs do runner ou metadados da sessão, como o
+ID de coordenação e o rótulo do reflog, ficam fora do opt-in.
 
 ~~~text
 <!-- sdd:review-inputs-v1 -->

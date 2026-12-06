@@ -321,9 +321,10 @@ de campanhas Codex sem terminal passaram em fixture. A QA observou dois lotes in
 planejamento antecipado e entrega de avisos a um destinatário local. A campanha real fica para
 um eventual piloto. [Procedimento headless](../../../commands/sdd-worker.md#headless-launch-and-recovery).
 
-A [proposta de Checks por delta](../../handoffs/20261130-sdd-delta-checks/01-plano.md) prevê
-um piloto no par real de rodadas da L5c e a integração do replay seletivo à REVIEW.
-O lote proposto é L5e, após L5d. O aceite depende da L5c integrada e da fila assinada.
+Na [L5e](../../handoffs/20261130-sdd-delta-checks/checkpoint.md), o piloto da L5c reaproveitou
+um Check histórico. A REVIEW do runner e a revisão do worker já usam o contrato seletivo e
+mantêm a execução independente de `review-ci` no SHA publicado. O reúso da suíte dentro
+da REVIEW segue no terceiro incremento.
 
 Spec completo neste repo: `docs/superpowers/specs/2026-09-22-o-worker-roadmap-design.md` (trazido
 do branch local `docs/worker-roadmap`, commit `8722dc1`, que nunca tinha sido empurrado). O desenho

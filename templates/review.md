@@ -22,9 +22,18 @@ Esta rodada não conserta: o que ela entrega é a nota, os achados e os incremen
 
 ## Nota da rodada
 
-Antes da nota, registre o comando `tests/check-checkpoint.sh --green <checkpoint>`, o resultado e o
-SHA avaliado. Se um Check divergir, inclua nos achados o ID, o esperado, o obtido e o rc. Nenhuma
-linha `done` significa que não houve medição.
+Antes da nota, registre o comando `tests/check-checkpoint.sh --green <checkpoint> --review <missão>`,
+o rc agregado e o SHA avaliado. Informe por Check a decisão e o motivo. No reúso, cite o relatório
+anterior e a rodada e o SHA da execução original. Copie as linhas `sdd:check-evidence` do sensor
+sem editar, na ordem emitida, entre os marcadores abaixo. Retire a cerca Markdown ao escrever a prova.
+
+~~~text
+<!-- sdd:review-evidence-v1 -->
+<!-- /sdd:review-evidence-v1 -->
+~~~
+
+Se um Check divergir, inclua nos achados o ID, o esperado, o obtido e o rc. Nenhuma linha `done`
+significa que não houve medição. Registre também o `TEST_CMD` em `gate:` mesmo se um Check divergir.
 
 ⚠️ **O heading abaixo é `###` — três sustenidos — e a tabela é a do `codereview`.** O
 `gate_REVIEW` procura o literal `^###[[:space:]]+Overall Grade` e faz parse das colunas
