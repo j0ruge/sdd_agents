@@ -1410,12 +1410,26 @@ plan_approves_itself() {
 # ---------------------------------------------------------------------------
 GATE_WHY=""
 
+plan_risk_links() {
+  local why mode=--risks
+  if [ "${1:-}" = required ]; then
+    mode=--risks-required
+  else
+    frontmatter_has "$MISSION_DIR/00-missao.md" risk_links || return 0
+  fi
+  if ! why="$(bash "$SDD_HOME/tests/check-checkpoint.sh" "$mode" "$MISSION_DIR" 2>&1)"; then
+    GATE_WHY="risk links: ${why:-validator failed without a diagnostic}"
+    return 1
+  fi
+}
+
 gate_PLAN() {
   local m="$MISSION_DIR/00-missao.md" p="$MISSION_DIR/01-plano.md" c="$MISSION_DIR/checkpoint.md"
   local f
   for f in "$m" "$p" "$c"; do
     [ -f "$f" ] || { GATE_WHY="missing $(basename "$f") — the planning phase is interactive: run sdd-planner"; return 1; }
   done
+  plan_risk_links || return 1
   local approval; approval="$(frontmatter "$m" aprovacao)"
   case "$approval" in
     auto)          : ;;
@@ -2173,6 +2187,16 @@ gate_QA() {
 GATE_REVIEW_ROUNDS=""
 GATE_REVIEW_MAX=""
 
+# The required names in templates/review.md. check-worker.sh compares both readers to the template.
+REVIEW_CRITERIA='Code Quality (Zen)
+Type Safety
+Error Handling
+Security
+Performance
+Test Coverage
+Documentation
+Overall'
+
 gate_REVIEW() {
   # NO reset-on-entry, and that is a decision with a measurement behind it. GATE_EXEC_PENDING needs
   # one because gate_EXEC publishes CONDITIONALLY, below its validation loop, so a refusal above the
@@ -2245,7 +2269,8 @@ gate_REVIEW() {
   # the operator — a refusal quoting text that is not what is on disk. ENVIRON is handed over byte
   # for byte. `gate_present` stays on `-v`: it is one digit, and it has to arrive as a NUMBER.
   offending="$(SDD_GATE_FIELD="$gate_field" SDD_PROSE_CRITERIA="$REVIEW_PROSE_CRITERIA" \
-               SDD_PROSE_MIN_GRADE="$REVIEW_PROSE_MIN_GRADE" awk -v gate_present="$gate_present" "$PLACEHOLDER_AWK"'
+               SDD_PROSE_MIN_GRADE="$REVIEW_PROSE_MIN_GRADE" SDD_REVIEW_CRITERIA="$REVIEW_CRITERIA" \
+               awk -v gate_present="$gate_present" "$PLACEHOLDER_AWK"'
       BEGIN {
         gate_field = ENVIRON["SDD_GATE_FIELD"]
         # The tolerated set and its floor come from config through ENVIRON, like the gate field:
@@ -2268,13 +2293,13 @@ gate_REVIEW() {
       # as `Escaping (\| A = Confirmed no leaks.`, a Grade-A row blocked by a criterion nobody
       # wrote. An ODD run of trailing backslashes escapes the pipe; an EVEN one does not.
       function escaped_pipe(s,   t) { t = s; sub(/\\+$/, "", t); return (length(s) - length(t)) % 2 }
-      /^###[[:space:]]+Overall Grade/ { inside = 1; next }
-      # Exit on ANY heading, not only `###`. Exiting only on `###`, a following section of a
-      # HIGHER level (`## Fixes this round`) did not end the read, and the parser kept swallowing
-      # later tables of the report — failing an all-Grade-A report because it found a `Commit`
-      # column in a table of commits. Measured in the SQ-97 pilot.
-      inside && /^#{1,6}[[:space:]]/ { exit }
-      inside && /^[ \t]*\|/ {
+      # Allow a prelude in the section, then read only the contiguous table (as in sdd-worker).
+      inside && !table && /^[ \t]*#+[ \t]/ { exit }
+      /^###[[:space:]]+Overall Grade/ && !inside { inside = 1; next }
+      !inside { next }
+      !/^[ \t]*\|/ { if (table) exit; next }
+      {
+        table = 1
         # GFM writes a literal pipe INSIDE a cell as `\|`, and a raw split on "|" cuts the row
         # there. Harmless while only f[2] and f[3] were read; the moment f[4] became a verdict it
         # turned into a false RED, which is the same defect as a false green — the gate saying
@@ -2292,7 +2317,7 @@ gate_REVIEW() {
         }
         if (n < 4) next
         crit = f[2]; grade = f[3]; rat = f[4]
-        gsub(/\*/, "", crit);  gsub(/^[ \t]+|[ \t]+$/, "", crit)
+        gsub(/[*`]/, "", crit); gsub(/^[ \t]+|[ \t]+$/, "", crit)
         # `*` AND the backtick, like the rationale below: a grade in a code span is the grade it
         # carries, and `` `A` `` failed as "Security = `A`" for a paid round (yokoten of #50).
         gsub(/[*`]/, "", grade); gsub(/^[ \t]+|[ \t]+$/, "", grade)
@@ -2301,7 +2326,7 @@ gate_REVIEW() {
         # Read as a row it graded `:` with `---`, and REVIEW looped to REVIEW_MAX_ITER with a reason
         # naming no criterion anybody wrote. Same regex in checkpoint_rows and gate_DOCS.
         if (crit == "Criterion" || crit ~ /^:?-+:?$/ || crit == "") next
-        rows++
+        seen[crit] = has_criteria = 1
         # Grade first, on purpose: a row that is both off-A and unjustified is reported by its
         # grade, which is the older and more specific message.
         g = (grade == "" ? "<empty>" : grade)
@@ -2314,7 +2339,11 @@ gate_REVIEW() {
       }
       END {
         if (verdict != "") { print verdict; exit }
-        if (rows == 0)     { print "NO-TABLE"; exit }
+        if (!has_criteria) { print "NO-TABLE"; exit }
+        nwant = split(ENVIRON["SDD_REVIEW_CRITERIA"], want, "\n")
+        for (k = 1; k <= nwant; k++)
+          if (!(want[k] in seen)) missing = missing (missing == "" ? "" : ", ") want[k]
+        if (missing != "") { print "MISSING\t" missing; exit }
         # The other half of the seal. ABSENT is left alone on purpose, and the scope is measured,
         # not assumed: 6 of the 30 rounds on disk in this repo predate the field, and a gate that
         # refused them would be rewriting history instead of measuring the round that just ran.
@@ -2331,6 +2360,9 @@ gate_REVIEW() {
     return 1
   fi
   case "$offending" in
+    MISSING"$TAB"*)
+      GATE_WHY="$(basename "$last"): has no row for ${offending#MISSING$TAB} under ### Overall Grade — a partial review is not a review"
+      return 1 ;;
     PLACEHOLDER"$TAB"*)
       local rest crit rat
       rest="${offending#PLACEHOLDER$TAB}"
@@ -3892,7 +3924,21 @@ A process you start in the background (\`nohup … &\`) joins the pipeline's fam
 not finish, and the checkout stays held, until it dies. Never stop or restart a process you did not
 start — the app under test is the human's; a restart, or another environment, goes to the handoff.
 Every timestamp you write (a data: or atualizado: field, a note) comes from \`date '+%Y-%m-%d %H:%M'\` run in the same batch of commands, never from a log you read or from memory.
-What you started for your own check, stop before you end the turn."
+What you started for your own check, stop before you end the turn.
+
+In Claude Code, the Bash call stops waiting at 120000 ms by default, 600000 ms at most,
+then backgrounds the command. For a command that may exceed 2 min, set the call's timeout
+to 600000. If it may exceed 10 min, use a fresh directory from \`mktemp -d\` outside the repository.
+Start \`( <command> > <output> 2>&1; printf '%s\n' \"\$?\" > <rcfile> ) &\` and record its PID (\`\$!\`).
+In a foreground call with \`timeout: 600000\`, wait with
+\`timeout 590 bash -c 'until [ -s <rcfile> ]; do sleep 5; done'\`.
+If the wait expires and \`kill -0 <pid>\` says the process is still alive, repeat the wait in this same turn.
+If the PID is gone and the status file is still empty or missing, report failure with the last output.
+Otherwise, read both the output and exit status before continuing.
+
+For an authorized removal, resolve and verify the path first. Pass the inspected literal path
+to \`rm\` in its own Bash call, separate from Git operations. Do not use command substitution
+as the removal target or try to bypass the harness if it refuses the call."
   slash="$(phase_slash "$step")"
   agent="$(phase_agent "$step")"
   # Why the session was opened — decision 1 of 20260922-o-motivo-da-fase, ONE line for every phase.
@@ -7466,6 +7512,21 @@ ensure_mission_branch() {
   pipeline_log_line "$(date -Iseconds)  BRANCH  ${current:-<detached>} -> $want"
 }
 
+# The planner's optional skills can cover the same work in two forms.
+planner_skills_check() {
+  local available=" $* " missing
+  if [[ "$available" == *" grilling "* && "$available" == *" domain-modeling "* ]]; then
+    ok "planner skills: grilling + domain-modeling"
+  elif [[ "$available" == *" grill-with-docs "* ]]; then
+    ok "planner skills: grill-with-docs"
+  else
+    missing="grilling and domain-modeling"
+    if [[ "$available" == *" grilling "* ]]; then missing=domain-modeling
+    elif [[ "$available" == *" domain-modeling "* ]]; then missing=grilling; fi
+    warn "planner skills: missing $missing. Install the missing skills or grill-with-docs in the active harness and reopen the planner, or follow the planner's written contract."
+  fi
+}
+
 cmd_preflight() {
   load_config
   step "preflight — $PROJECT_NAME ($REPO_ROOT)"
@@ -7541,6 +7602,12 @@ cmd_preflight() {
         echoes the flag back and exits 0). 'ledger_repo_root' refuses the echoed shape and falls
         back to resolving the common dir with cd + pwd -P, which answers the same string, so the
         ledger stays correct.$kit_fallback Upgrading git removes the extra rev-parse."
+  fi
+
+  if grep -Eq '^[[:space:]]+--write-tree[[:space:]]' <<< "$(git merge-tree --write-tree -h 2>&1)"; then
+    ok "git supports merge-tree --write-tree"
+  else
+    _fail "git does not support merge-tree --write-tree. Upgrade to Git 2.38+ before publishing"
   fi
 
   if [ -z "$gnu" ]; then
@@ -7722,6 +7789,9 @@ cmd_preflight() {
         init line: the harness did not load it, and the phase will boot without it. Install it (or the plugin
         that carries it) where the harness loads skills from."
         done
+        local planner_skills
+        planner_skills="$(jq -r '[.skills[] | select(. == "grilling" or . == "domain-modeling" or . == "grill-with-docs")] | join(" ")' <<< "$probe_init")"
+        planner_skills_check "$planner_skills"
       fi
     fi
 
@@ -8077,10 +8147,15 @@ $todo_first
   # every one is a warning, never `_fail`, and no session.
   if [ "$PHASE_ENGINE" = codex ]; then
     local skill skill_path
+    local -a planner_installed=()
     for skill in "${wanted[@]}"; do
       if skill_path="$(codex_skill_file "$skill")"; then ok "Codex skill ${skill#*:}: $skill_path"
       else _fail "Codex skill ${skill#*:} is missing — install it in an .agents/skills directory"; fi
     done
+    for skill in grilling domain-modeling grill-with-docs; do
+      if codex_skill_file "$skill" >/dev/null; then planner_installed+=("$skill"); fi
+    done
+    planner_skills_check ${planner_installed[@]+"${planner_installed[@]}"}
   else
     phase_skills_check preflight
   fi
@@ -10267,6 +10342,46 @@ cmd_adr() {
   esac
 }
 
+approval_adr_path() {
+  local adr_value
+  adr_value="$(frontmatter "$1" adr)"
+  case "$adr_value" in
+    ''|TBD|none|\<*) return 0 ;;
+  esac
+  if [ -f "$REPO_ROOT/$adr_value" ] && ! adr_dir_contained "$REPO_ROOT" "$adr_value"; then
+    if [ "$2" = report ]; then
+      warn "adr: $adr_value resolves outside the checkout — its status was left as it is, and it stays out of the approval commit"
+    fi
+  elif [ -f "$REPO_ROOT/$adr_value" ]; then
+    printf '%s\n' "$adr_value"
+  fi
+}
+
+approval_check_changes() {
+  local mission_rel="$1" adr_value="$2" entry path complete=0
+  local -a external=()
+  if [ -n "$adr_value" ]; then
+    adr_value="$(realpath -ms --relative-to="$REPO_ROOT" -- "$REPO_ROOT/$adr_value")" \
+      || die "could not resolve the ADR path for approval"
+  fi
+  # NUL preserves literal paths. No rename folding: both endpoints must be in scope.
+  # The empty record is written only on success, so an incomplete inventory cannot pass.
+  while IFS= read -r -d '' entry; do
+    if [ -z "$entry" ]; then complete=1; break; fi
+    path="${entry:3}"
+    case "$path" in
+      "$mission_rel/"*|"$adr_value") ;;
+      *) external+=( "$path" ) ;;
+    esac
+  done < <(GIT_OPTIONAL_LOCKS=0 git -C "$REPO_ROOT" status --porcelain=v1 -z \
+             --no-renames --untracked-files=all --ignore-submodules=none && printf '\0')
+  [ "$complete" -eq 1 ] || die "could not inventory index and working tree changes for approval"
+  if [ -n "${external[0]+x}" ]; then
+    printf '  %q\n' "${external[@]}" >&2
+    die "approval refused: external changes are listed above; handle them separately before retrying"
+  fi
+}
+
 # `sdd approve <mission>` — the human gate of the PLAN phase gets a command.
 #
 # Until this existed, unlocking gate_PLAN meant opening 00-missao.md and typing
@@ -10293,7 +10408,7 @@ cmd_approve() {
   # The gate's own diagnosis, taken from the gate: this command exists to satisfy gate_PLAN, and a
   # human told "missing 01-plano.md" by `sdd status` must not hear something different from the
   # command that is supposed to fix it. GATE_WHY is read, never re-worded.
-  if ! gate_PLAN && [[ $GATE_WHY == missing\ * ]]; then die "$GATE_WHY"; fi
+  if ! gate_PLAN && [[ $GATE_WHY == missing\ * || $GATE_WHY == risk\ links:* ]]; then die "$GATE_WHY"; fi
 
   local approval; approval="$(frontmatter "$m" aprovacao)"
   # Idempotence, with ONE exception, and the exception is the whole point of the guard below.
@@ -10316,6 +10431,11 @@ cmd_approve() {
       warn "cannot certify its own homework. Approving replaces it with your own approval."
       ;;
   esac
+
+  plan_risk_links required || die "$GATE_WHY"
+  local mission_rel adr_value; mission_rel="$HANDOFF_DIR/$(mission_id "$MISSION")"
+  adr_value="$(approval_adr_path "$m" quiet)"
+  approval_check_changes "$mission_rel" "$adr_value"
 
   step "approve plan — $MISSION"
   info ""
@@ -10410,6 +10530,9 @@ cmd_approve() {
   # definition the run and the retry call — the rule "the runner enters the declared branch" had
   # reached those two doors only, and the approve kept committing into wherever the human stood.
   ensure_mission_branch
+  plan_risk_links required || die "$GATE_WHY"
+  adr_value="$(approval_adr_path "$m" report)"
+  approval_check_changes "$mission_rel" "$adr_value"
 
   frontmatter_write "$m" aprovacao "$approved_as"
   # Read back through the same parser the gate uses. An absent `aprovacao:` key leaves
@@ -10420,7 +10543,6 @@ cmd_approve() {
     || die "could not write 'aprovacao: $approved_as' into $m (it reads '${written:-<empty>}') — is the 'aprovacao:' key in the frontmatter?"
 
   local rel="${m#"$REPO_ROOT/"}"
-  local mission_rel="${MISSION_DIR#"$REPO_ROOT/"}"
   # The WHOLE mission directory, not 00-missao.md alone (#156): approving with 01-plano.md and the
   # checkpoint left as `??` handed the next gate_REVIEW a dirty tree, and someone committed the plan
   # by hand. Plus the file `adr:` names when the value is a path that exists — read relative to the
@@ -10431,26 +10553,13 @@ cmd_approve() {
   # carrying is none of this command's business. `git add` first so the paths are known to the
   # index even on the first commit of a brand-new mission directory.
   local -a paths=( "$mission_rel" )
-  local adr_value; adr_value="$(frontmatter "$m" adr)"
-  case "$adr_value" in
-    ''|TBD|none|\<*) : ;;
-    *) if [ -f "$REPO_ROOT/$adr_value" ] && ! adr_dir_contained "$REPO_ROOT" "$adr_value"; then
-         # Only a file that PHYSICALLY resolves inside the checkout (CodeRabbit on PR #391): `../x.md`
-         # and a path through a directory symlinked out of the tree pass `[ -f ]`, adr_accept rewrote
-         # that file's Status line in another directory, and the `git add` that refuses the path
-         # came after the approval was written. The same containment adr_new uses for ADR_DIR.
-         warn "adr: $adr_value resolves outside the checkout — its status was left as it is, and it stays out of the approval commit"
-       elif [ -f "$REPO_ROOT/$adr_value" ]; then
-         # The approval accepts the ADR it commits (item G of TODO.md): `sdd adr new` wrote it
-         # `proposed`, and a plan approved over a proposed decision left the ADR saying otherwise
-         # until somebody noticed. After the `y`, before the `git add`, so a `n` writes nothing.
-         adr_accept "$REPO_ROOT/$adr_value"
-         paths+=( "$adr_value" )
-       fi ;;
-  esac
+  if [ -n "$adr_value" ]; then
+    adr_accept "$REPO_ROOT/$adr_value"
+    paths+=( "$adr_value" )
+  fi
   ( cd "$REPO_ROOT" \
-    && git add -- "${paths[@]}" \
-    && git commit -q -m "chore(missao): plan $MISSION approved by the human" \
+    && git --literal-pathspecs add -- "${paths[@]}" \
+    && git --literal-pathspecs commit -q -m "chore(missao): plan $MISSION approved by the human" \
          -m "Written by 'sdd approve': closing the PLAN gate used to mean editing the frontmatter
 by hand, in the exact shape gate_PLAN greps. The mission directory enters this commit, with the
 file adr: names when it is a path (its proposed status turned accepted), and nothing else." \

@@ -1679,9 +1679,7 @@ gate: suite green, tree clean, every criterion A
 ---
 ### Overall Grade
 
-| Criterion | Grade | Rationale |
-|---|---|---|
-| Correctness | A | Read the diff line by line; no finding survived verification. |
+$(sed -n '/^| Criterion |/,/^$/p' "$ROOT/templates/review.md" | sed -e 's/<A>/A/g' -e 's/<[^|]*>/clean/g')
 MD
   git -C "$FIX" add -A
   git -C "$FIX" commit -qm "chore: round one landed clean"
@@ -1801,9 +1799,7 @@ gate: suite green, tree clean, every criterion A
 ---
 ### Overall Grade
 
-| Criterion | Grade | Rationale |
-|---|---|---|
-| Correctness | A | Read the diff line by line; no finding survived verification. |
+$(sed -n '/^| Criterion |/,/^$/p' "$ROOT/templates/review.md" | sed -e 's/<A>/A/g' -e 's/<[^|]*>/clean/g')
 MD
   git -C "$FIX" add -A
   git -C "$FIX" commit -qm "chore: round one landed clean"
@@ -2297,7 +2293,8 @@ l3_round="$MDIR/40-review-r$l3_rn.md"
 l3_round_doc() { # l3_round_doc <status> <with the grade table: 1|0>
   printf -- '---\nfase: REVIEW\nrodada: %s\nstatus: %s\ngate: tests/run-all.sh green\n---\n\n## TL;DR\n\nround\n' "$l3_rn" "$1"
   [ "$2" = 1 ] || return 0
-  printf '\n### Overall Grade\n\n| Criterion | Grade | Rationale |\n|-----------|-------|-----------|\n| **Overall** | **A** | clean |\n'
+  printf '\n### Overall Grade\n\n'
+  sed -n '/^| Criterion |/,/^$/p' "$ROOT/templates/review.md" | sed -e 's/<A>/A/g' -e 's/<[^|]*>/clean/g'
 }
 : > "$LEDGER"
 l3_round_doc blocked 1 > "$l3_round"

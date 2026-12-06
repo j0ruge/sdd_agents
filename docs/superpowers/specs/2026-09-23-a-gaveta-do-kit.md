@@ -311,15 +311,19 @@ A [issue #466, worker no Codex](../plans/2026-11-24-worker-codex.md), tem implem
 worktree da missão. Em 2026-11-24, o [piloto real](../../handoffs/20261124-worker-codex/record-I2.md)
 passou de PLAN a DOCS e parou no handoff de PR, sem publicação. A integração com a base segue pendente.
 
-Na branch da [L5b](../../handoffs/20261126-l5b-o-worker-e-os-verbos-dele/checkpoint.md), o worker
+Com a [L5b integrada](../../handoffs/20261126-l5b-o-worker-e-os-verbos-dele/checkpoint.md), o worker
 dispara o plano antecipado de campanhas Codex com pedido escrito e dono de execução confirmado.
 A reserva de lote foi exercitada com retomada concorrente em fixture. Aprovação e execução do
 sucessor continuam dependentes de merge, revalidação e autoridade própria.
 
+Na [L5d](../../handoffs/20261127-sdd-worker-headless/checkpoint.md), o lançamento e a retomada
+de campanhas Codex sem terminal passaram em fixture. A QA observou dois lotes integrados,
+planejamento antecipado e entrega de avisos a um destinatário local. A campanha real fica para
+um eventual piloto. [Procedimento headless](../../../commands/sdd-worker.md#headless-launch-and-recovery).
+
 A [proposta de Checks por delta](../../handoffs/20261130-sdd-delta-checks/01-plano.md) prevê
 um piloto no par real de rodadas da L5c e a integração do replay seletivo à REVIEW.
 O lote proposto é L5e, após L5d. O aceite depende da L5c integrada e da fila assinada.
-
 
 Spec completo neste repo: `docs/superpowers/specs/2026-09-22-o-worker-roadmap-design.md` (trazido
 do branch local `docs/worker-roadmap`, commit `8722dc1`, que nunca tinha sido empurrado). O desenho

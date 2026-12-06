@@ -258,6 +258,19 @@ rm "$MDIR/10-ticket.md"
 rc=0; PHASE_ENGINE=codex "$SDD" preflight > "$FIX/out" 2>&1 || rc=$?
 assert 'Codex preflight exits green without Claude mirrors' test "$rc" -eq 0
 assert 'Codex preflight uses the selected adapter capability probe' test -f "$FIX/adapter.preflight"
+planner_home="$FIX/planner-user"
+planner_codex="$FIX/planner-codex"
+mkdir -p "$planner_home/.claude/plugins/cache/market/grill/1/skills/grill-with-docs" \
+         "$planner_codex/skills"
+printf '# Cached fixture\n' > "$planner_home/.claude/plugins/cache/market/grill/1/skills/grill-with-docs/SKILL.md"
+HOME="$planner_home" CODEX_HOME="$planner_codex" PHASE_ENGINE=codex "$SDD" preflight > "$FIX/out" 2>&1
+assert 'Codex preflight does not count the Claude plugin cache for the planner' grep -Fq \
+  'warn  planner skills: missing grilling and domain-modeling.' "$FIX/out"
+mkdir -p "$planner_codex/skills/grill-with-docs"
+printf '# Active fixture\n' > "$planner_codex/skills/grill-with-docs/SKILL.md"
+HOME="$planner_home" CODEX_HOME="$planner_codex" PHASE_ENGINE=codex "$SDD" preflight > "$FIX/out" 2>&1
+assert 'Codex preflight recognizes the combined planner skill in its active roots' grep -Eq \
+  '^  ok   planner skills: grill-with-docs$' "$FIX/out"
 touch "$FIX/login.missing"
 rc=0; PHASE_ENGINE=codex "$SDD" preflight > "$FIX/out" 2>&1 || rc=$?
 assert 'Codex preflight cannot report readiness when the adapter refuses' test "$rc" -ne 0

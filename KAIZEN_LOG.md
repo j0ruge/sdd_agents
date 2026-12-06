@@ -4,6 +4,61 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-04 — L5d: a campanha Codex continua após a saída do terminal
+
+**Missão:** `20261127-sdd-worker-headless`, L5d da campanha `20261117-zerar-as-issues`.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Lançamento e retomada | Em `eca027ca`, o procedimento destacava o runner de uma missão. Os dois Checks do plano estavam vermelhos pela ausência da entrada e do sensor de campanha. | Na QA em `51ce07a2`, a campanha progrediu com zero TTY após a saída do lançador, manteve um único dono sob dois pedidos por caminhos equivalentes e reconciliou um efeito uma única vez após queda. O destinatário local recebeu o aviso de `TERM`. |
+| Dois lotes delegados | A base integrada já tinha planejamento antecipado e recibos por SHA. A ordem e os efeitos pelo lançamento headless ainda não tinham sido medidos. | Em `51ce07a2`, PLAN2 começou com EXEC1 ativo. A fixture confirmou dois merges de missão e um de acompanhamento pelos SHAs conferidos. Dois dos três itens TODO e duas das três issues foram resolvidos. As paradas por delegação expirada e recibo ausente tiveram um aviso cada e zero mutações remotas posteriores. |
+| Troca de dono durante a parada | No replay pré-R5 em `ebad2939`, as duas janelas de pidfd acusaram ausência da posse enquanto a sessão ainda vivia. | Em `8609cf04`, as duas janelas orientaram consultar `show` ao mudar o dono. A saída completa e a recusa de permissão conservaram seus diagnósticos. O Check de R5 e as 21 etapas da suíte passaram. |
+
+O [checkpoint](docs/handoffs/20261127-sdd-worker-headless/checkpoint.md) vincula os sete Checks
+aos commits. A [QA](docs/handoffs/20261127-sdd-worker-headless/30-handoff-qa.md) guarda a ordem
+e os SHAs da fixture. A [REVIEW r4](docs/handoffs/20261127-sdd-worker-headless/40-review-r4.md)
+registra o replay final.
+
+**Padronização.** `tests/check-worker.sh` chama os cenários `lifecycle` e `full` na suíte.
+O procedimento cobre posse, parada e reconciliação, com links no README e no manual.
+[Procedimento headless](commands/sdd-worker.md#headless-launch-and-recovery).
+
+**Limite.** As medidas usam processos e Git reais, modelos e GitHub simulados e um destinatário
+local. O mantenedor confirma a delegação e o canal de aviso do host antes de um eventual piloto.
+
+---
+
+## 2026-11-30 — L5c: a REVIEW relê os Checks e o publisher prova a mescla
+
+**Missão:** `20261126-l5c-o-runner-as-notas-e-o-turno`, L5c da campanha `20261117-zerar-as-issues`.
+O [aceite do plano](docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/aceite-do-plano.md)
+registra oito Checks vermelhos em `8419a3ec`. A
+[QA](docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/30-handoff-qa.md#o-que-foi-feito)
+registrou nove disposições em oito incrementos. A
+[REVIEW r2](docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/40-review-r2.md)
+confirmou os dez Checks concluídos e as 21 etapas da suíte. O
+[checkpoint](docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/checkpoint.md)
+conserva o comando, o esperado e o SHA de cada entrega.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Tabela de notas e releitura | O runner contava linhas sem exigir os nomes, e o worker podia continuar depois da tabela. Nenhum Check concluído era reexecutado pelo procedimento de REVIEW. | Os dois exigem sete critérios e `Overall` na mesma tabela (`bceac57a`). O reviewer relê só as linhas `done` e o sensor mostra ID, esperado, obtido e rc (`7862a9cf`). A distinção entre critério ausente e árvore suja já tinha prova em `f7b8071`, do L5b. |
+| TODO no envio | A prova no HEAD não media os arquivos combinados com a base. | Âncora fora do alvo ou número repetido reprova a projeção (`8016c436`). Os três caminhos de push usam o SHA medido e param sem push se a prova falhar (`af9bb52f`). O preflight verifica a capacidade do Git (`53fd54a8`) e o publisher recusa branch divergente antes do fetch (`c2a8db59`). |
+| Provas do plano e da REVIEW | Os riscos podiam ficar sem vínculo, o relay aceitava rascunho novo sem versão e o sensor da REVIEW aceitava 32 asserções. | O vínculo identifica Check ou missão de destino (`6ca59ad5`). O relay Codex exige uma única declaração `risk_links: v1` ao materializar um rascunho novo e o piso do sensor da REVIEW passou a 34 (`c2a8db59`). O próximo aceite exige a chave e os planos já aprovados preservam o formato legado. |
+| TODO e catraca | 66 itens, 66 âncoras medidas e nenhuma fora do alvo em `8419a3ec`. | 71 itens, 71 âncoras medidas e nenhuma fora do alvo após o R2. Os itens com `RESOLVED by` continuam contados até o pós-merge. |
+
+**Padronização.** A releitura antes da nota e a prova por par antes do envio ficaram nos chapéus
+de REVIEW e PR e na [ADR 0028](docs/adr/0028-review-checks-and-projected-merge.md).
+O bloqueio de alterações externas entrou no `approve` (`59d02c78`). As duas orientações de Bash
+passaram ao turno comum (`1b6f504b`), e o planner passou a escolher a forma de grill pela lista da
+sessão (`5b0c3385`). Essas regras já têm sensores nos caminhos que as usam.
+
+**Limite.** A QA mediu um par local. Essa prova não autoriza enviar ou mesclar outro par.
+Se a base avançar após o envio, quem fizer o merge repete a medição. A contagem de 71 não
+antecipa o resultado da limpeza, que será medido na base integrada.
+
+---
+
 ## 2026-11-28 — L5b: o worker antecipa o próximo plano e exige prova para o merge
 
 **Missão:** `20261126-l5b-o-worker-e-os-verbos-dele`, L5b da campanha `20261117-zerar-as-issues`.
