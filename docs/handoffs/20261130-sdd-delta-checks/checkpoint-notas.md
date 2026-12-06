@@ -52,3 +52,4 @@
 - 2026-12-06 17:50 · `I1` · Check `0 1` e suíte da entrega verdes. No segundo HEAD da L5c, o seletivo executou nove Checks, reaproveitou o I2 histórico e preservou os dez vereditos, com as duas suítes integrais verdes. Evidência em `record-I1.md`.
 
 - 2026-12-06 18:10 · I1 · Após timeout da sessão Codex, a entrega e os recibos foram conferidos e o commit e0f69ebc5ef6a4942c6a9e8f39d05bc3ae0509f3 foi gravado no checkout oficial. O SHA provisório da sessão privada foi substituído no checkpoint.
+- 2026-12-06 20:06 · `I2` · Check `0 1 0 1` e suíte integral verdes em 21 etapas. Controle e seletivo no mesmo HEAD, cadeia validada e integração independente no PR simulado em `record-I2.md`. A cópia ignorada `.sdd-tmpguard-i2-qjLBQa` ficou no checkout porque o ambiente recusou sua remoção.
