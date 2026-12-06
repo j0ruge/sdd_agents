@@ -57,14 +57,24 @@ every later round. Run it from the repository
 root before writing the report or editing the checkpoint. Set `kit` to the trusted kit root named
 in the boot, `checkpoint` to this mission's checkpoint and `mission` to its ID. Create
 `checks_log` and `suite_log` paths outside the checkout and load the configured `TEST_CMD`.
-Keep the Check rc and suite rc independent, and wait for both before grading.
+Keep the Check rc and suite rc independent, and wait for both before grading. Initialize
+`review_suite=()`. Use the array only when it comes from the producer's
+`sdd:review-suite` block in the trusted boot for this invocation. Use that block verbatim.
+Omit it to force an independent full suite. If it is missing or cannot be verified,
+run the configured full suite.
 
 <!-- sdd:review-measurement -->
 ```bash
 check_rc=0
 suite_rc=0
 "$kit/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission" > "$checks_log" 2>&1 || check_rc=$?
-(eval "$TEST_CMD") < /dev/null > "$suite_log" 2>&1 || suite_rc=$?
+suite_source=executed
+if [ -n "${review_suite[0]-}" ] &&
+   "$kit/bin/sdd" _review-suite-use "$mission" "${review_suite[@]}" > "$suite_log" 2>/dev/null; then
+  suite_source=reused
+else
+  (eval "$TEST_CMD") < /dev/null > "$suite_log" 2>&1 || suite_rc=$?
+fi
 ```
 <!-- /sdd:review-measurement -->
 
@@ -185,8 +195,9 @@ report why it was refuted, with evidence. Performatively agreeing with a mistake
 ordering a fix for what was not broken is worse than the original finding — and it now costs a
 whole EXEC session as well.
 
-Record the independent `TEST_CMD` command, reviewed SHA and observed result in `gate:`,
-including when the Check measurement failed. Report an empty or unset command as unconfigured.
+Record the full `TEST_CMD` command, reviewed SHA, rc and whether the suite ran or was
+reused in `gate:`. For reuse, include the producer and original log named by the boot
+(`review_suite[0]` and `review_suite[4]`). Record the result even when a Check failed. Report an empty or unset command as unconfigured.
 
 ### Two ways this session dies, both measured, both avoidable
 

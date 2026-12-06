@@ -66,6 +66,7 @@ usage: sdd-worker <verb> <args>
   next     <campaign-dir>                      the next act of the campaign
   pr-grill <mission-dir>                       render the committed grill choices for the PR body
   pr-ready <mission-dir> <pr>                  whether the pull request is ready on its head sha
+  review-suite <mission-dir> <head>            run TEST_CMD before review and offer same-invocation evidence
   review-ci <mission-dir> <pr>                 run TEST_CMD and publish local/ci for the PR head
   review-findings <mission-dir> <pr> [--resolve]  list findings or reply to and resolve verified bot threads
 USAGE
@@ -1626,6 +1627,19 @@ ci_publish() {
   fi
 }
 
+cmd_review_suite() {
+  [ "$#" = 2 ] && [ -d "$1" ] && [[ "$2" =~ ^[0-9a-f]{40}$|^[0-9a-f]{64}$ ]] || { usage; return 2; }
+  local root worker_path
+  repo_root "$1" root
+  [ -n "$root" ] && ci_clean_head "$root" "$2" 'review checkout' || return 1
+  worker_path="$(readlink -f -- "${BASH_SOURCE[0]}")" || return 1
+  (
+    CDPATH='' cd -- "$root" || return 1
+    "${worker_path%/*}/sdd" _review-suite-produce "${1##*/}" "$2"
+  ) || return $?
+  ci_clean_head "$root" "$2" 'review checkout'
+}
+
 cmd_review_ci() {
   [ "$#" -eq 2 ] && [ -d "$1" ] && [[ "$2" =~ ^[1-9][0-9]*$ ]] || { usage; return 2; }
   local root pr="$2" head pr_state repo producer result=success rc=0 worker_path scratch
@@ -2501,6 +2515,7 @@ main() {
     next) shift; cmd_next "$@" ;;
     pr-grill) shift; cmd_pr_grill "$@" ;;
     pr-ready) shift; cmd_pr_ready "$@" ;;
+    review-suite) shift; cmd_review_suite "$@" ;;
     review-ci) shift; cmd_review_ci "$@" ;;
     review-findings) shift; cmd_review_findings "$@" ;;
     *) usage; return 2 ;;

@@ -1991,7 +1991,12 @@ sdd:review-inputs I1 src/old-check.txt @cat
 sdd:review-inputs I2 src/app.txt @cat
 <!-- /sdd:review-inputs-v1 -->
 CHECKPOINT
-  printf '%s\n' 'PROJECT_NAME=review-fixture' 'DEFAULT_BRANCH=main' >> "$RR/.sdd/config.sh"
+  printf '%s\n' 'PROJECT_NAME=sdd_agents' 'DEFAULT_BRANCH=main' 'TEST_CMD=tests/run-all.sh' >> "$RR/.sdd/config.sh"
+  printf '.sdd/logs/\n' >> "$RR/.gitignore"
+  mkdir -p "$RR/tests"
+  printf '%s\n' '#!/usr/bin/env bash' ': "${FIXTURE_REVIEW_SUITE_RC:=0}"' 'if [ "$FIXTURE_REVIEW_SUITE_RC" != 0 ]; then exit "$FIXTURE_REVIEW_SUITE_RC"; fi' \
+    'exec bash src/test-ci.sh' > "$RR/tests/run-all.sh"
+  chmod +x "$RR/tests/run-all.sh"
   printf 'pass\n' > "$RR/src/old-check.txt"
   gitc add . && gitc commit -qm 'Declare the integration fixture Checks' || return 1
   origin="$(gitc rev-parse HEAD)" || return 1
@@ -2006,7 +2011,7 @@ CHECKPOINT
   gitc add "$r3" && gitc commit -qm 'Record the initial Check execution' || return 1
   local previous
   previous="$(gitc rev-parse HEAD)" || return 1
-  for mode in failing passing; do
+  for mode in failing passing reuse; do
     gitc reset -q --hard "$previous" || return 1
     serve exact-review
     if [ "$mode" = failing ]; then
@@ -2023,7 +2028,24 @@ CHECKPOINT
     [ "$rc" = "$want" ] && grep -Fq 'I1 reused:' "$evidence" &&
       grep -Fq "\"origin_head\":\"$origin\"" "$evidence" &&
       grep -Fq 'I2 executed: inputs changed' "$evidence" || { sed -n '/^  /p' "$evidence"; return 1; }
-    (cd "$RR" && bash src/test-ci.sh) || return 1
+    if [ "$mode" = reuse ]; then
+      FIXTURE_REVIEW_SUITE_RC=7 worker review-suite "$MD" "$reviewed"
+      if [ "$W_RC" != 7 ] || [ -n "$W_OUT" ]; then
+        printf 'Expected a failed producer with no proof, got rc %s and %s\n' "$W_RC" "$W_OUT"
+        return 1
+      fi
+      worker review-suite "$MD" "$reviewed"
+      [ "$W_RC" = 0 ] && [ -n "$W_OUT" ] || { printf '%s\n' "$W_ERR"; return 1; }
+      (
+        cd "$RR" || exit 1
+        local review_suite=() offer
+        offer="$(sed '/^<!-- /d' <<< "$W_OUT")"
+        eval "$offer"
+        "$ROOT/bin/sdd" _review-suite-use "$mission" "${review_suite[@]}"
+      ) || return 1
+    else
+      (cd "$RR" && bash src/test-ci.sh) || return 1
+    fi
     [ "$(cat "$GHFX/events")" = "$reviewed" ] || return 1
     round "$r4" "$reviewed"
     if [ "$mode" = failing ]; then
@@ -2063,6 +2085,7 @@ CHECKPOINT
 got=""
 if exact_review_integration && [ -z "$got" ]; then
   pass 'worker measures review integration on the exact PR head'
+  pass 'worker keeps published head testing independent of review reuse'
 else
   fail 'worker measures review integration on the exact PR head' \
     'complete TEST_CMD on the published head, plus the corresponding status and receipt' "${got:-review evidence or suite witness missing}"

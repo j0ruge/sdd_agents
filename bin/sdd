@@ -962,6 +962,7 @@ e2e_red_history() {
 declare -A _CHECK_RC=()
 declare -A _CHECK_LOG=()
 LAST_CHECK_LOG=""
+_REVIEW_SUITE_LOG="" _REVIEW_SUITE_ENGINE="" _REVIEW_SUITE_HEAD="" _REVIEW_SUITE_CONTEXT="" _REVIEW_SUITE_SUM=""
 # The rc of the last run_check_cmd, on BOTH paths (the execution and the memo), beside
 # LAST_CHECK_LOG: test_cmd_red_why reads it to tell a suite that did not start from a red one.
 LAST_CHECK_RC=0
@@ -1022,13 +1023,27 @@ run_check_cmd() {
   # gate for good, with no rc, from any `sdd run` typed at a terminal. The gates, the E2E_CMD and
   # the preflight all run through here, so this one redirection covers the three.
   local tag; tag="sdd-$(basename "$logfile" .log)"
+  local check_cmd="$cmd" suite_head=""
+  if [ "${review_suite_capture:-0}" = 1 ] && [ "$PROJECT_NAME" = sdd_agents ] &&
+     [ "$cmd" = tests/run-all.sh ] && [ "$cmd" = "$TEST_CMD" ]; then
+    suite_head="$(git -C "$REPO_ROOT" rev-parse HEAD)" || suite_head=""
+    printf -v check_cmd '%q ' "$SDD_HOME/bin/sdd" _review-suite-observe "${PHASE_ENGINE:-claude}" "$logfile.context"
+  fi
   if [ "${PHASE_ENGINE:-claude}" = codex ]; then
-    local -a check=(--sandbox-check "$cmd")
+    local -a check=(--sandbox-check "$check_cmd")
     if [ -n "$check_host" ]; then check+=(--qa-host "$check_host"); fi
     ( cd "$REPO_ROOT" && SDD_CHECK_TAG="$tag" "$SDD_HOME/bin/sdd-codex" "${check[@]}" ) \
       </dev/null >"$logfile" 2>&1 || rc=$?
   else
-    ( cd "$REPO_ROOT" && export SDD_CHECK_TAG="$tag" && eval "$cmd" ) </dev/null >"$logfile" 2>&1 || rc=$?
+    ( cd "$REPO_ROOT" && export SDD_CHECK_TAG="$tag" && eval "$check_cmd" ) </dev/null >"$logfile" 2>&1 || rc=$?
+  fi
+  if [ -n "$suite_head" ]; then
+    _REVIEW_SUITE_LOG=""
+    if [ "$rc" = 0 ] && [ -s "$logfile.context" ] &&
+       read -r _REVIEW_SUITE_CONTEXT < "$logfile.context" &&
+       _REVIEW_SUITE_SUM="$(sha256sum < "$logfile")"; then
+      _REVIEW_SUITE_LOG="$logfile" _REVIEW_SUITE_ENGINE="${PHASE_ENGINE:-claude}" _REVIEW_SUITE_HEAD="$suite_head"
+    fi
   fi
   _CHECK_TAG[$key]="$tag"
   LAST_CHECK_TAG="$tag"
@@ -1114,7 +1129,7 @@ test_cmd_red_why() { # test_cmd_red_why [dirty]
 }
 
 # Invalidates the sensor cache — called after any phase that touched the repo.
-invalidate_checks() { _CHECK_RC=(); _CHECK_LOG=(); }
+invalidate_checks() { _CHECK_RC=(); _CHECK_LOG=(); _REVIEW_SUITE_LOG=""; }
 
 log_dir() {
   if [ -n "$MISSION" ]; then printf '%s\n' "$REPO_ROOT/.sdd/logs/$MISSION"
@@ -6117,6 +6132,9 @@ run_phase() {
   sid="$(uuidgen)"
   LAST_PHASE_GIT_LABEL="$(session_git_label "$pstep" "$sid")"
   prompt="$(boot_prompt "$pstep")"
+  if [ "$pstep" = REVIEW ] && [ "$DRY_RUN" != 1 ] && [ -z "$resume_sid" ]; then
+    prompt+="$(review_suite_offer runner)"
+  fi
   # Three preconditions that fail LOUD, outside any capture (a die inside `$( )` ends the subshell
   # and the parent goes on): the hat's source file exists (absent, hat_writes reads "anywhere"),
   # its mirror is installed in the target (the harness loads the copy and refuses an unknown
@@ -10924,6 +10942,7 @@ delegated_claude_reload_cap() {
 }
 
 cmd_run() {
+  local review_suite_capture=1
   local delegated_cap="${SDD_DELEGATED_MISSION_CAP_USD:-}"
   local delegated_grant="${SDD_DELEGATED_RUN_GRANT:-}" delegated_campaign="${SDD_DELEGATED_CAMPAIGN_DIR:-}"
   unset SDD_DELEGATED_MISSION_CAP_USD SDD_DELEGATED_RUN_GRANT SDD_DELEGATED_CAMPAIGN_DIR
@@ -11686,6 +11705,7 @@ no_work_escalation() {
 }
 
 cmd_retry() {
+  local review_suite_capture=1
   local delegated_cap="${SDD_DELEGATED_MISSION_CAP_USD:-}"
   local delegated_grant="${SDD_DELEGATED_RUN_GRANT:-}" delegated_campaign="${SDD_DELEGATED_CAMPAIGN_DIR:-}"
   unset SDD_DELEGATED_MISSION_CAP_USD SDD_DELEGATED_RUN_GRANT SDD_DELEGATED_CAMPAIGN_DIR
@@ -13970,6 +13990,12 @@ coordination_owner() {
 
 main() {
   local admission=0 arg
+  case "${1:-}" in
+    _review-suite-context) shift; review_suite_snapshot "$@" ; return $? ;;
+    _review-suite-observe) shift; review_suite_observe "$@" ; return $? ;;
+    _review-suite-produce) shift; review_suite_produce "$@" ; return $? ;;
+    _review-suite-use) shift; review_suite_use "$@" ; return $? ;;
+  esac
   if [ "${1:-}" = _test-cmd-check ]; then
     [ "$#" -eq 2 ] && ! test_cmd_looks_noop "$2"
     return $?
@@ -14698,4 +14724,142 @@ review_later_code_ok() {
 # keeps reading the old inode; an append (`>> "$0"`, `tee -a`) does not, and the shell would then
 # execute whatever landed past the old end of file, with rc 0. `exit` means the read loop is never
 # reached again, however much the file grew meanwhile.
+# The first eligible suite is the kit's plain entry point. Its inputs are local to the
+# checkout and the system tools below. Other configured commands keep their original path.
+review_suite_context() (
+  local mode="$1" root gitdir head dirty index tool path
+  case "$mode" in claude|codex) ;; *) return 1 ;; esac
+  [ -z "${BASH_ENV:-}${ENV:-}${LD_PRELOAD:-}${LD_LIBRARY_PATH:-}${SDD_MUTANT:-}${SDD_MUTANT_FIRST:-}${SDD_TPL_SELFTEST_CHILD:-}" ] || return 1
+  [ -z "$(export -pf)" ] || return 1
+  root="$(pwd -P)" && gitdir="$(git rev-parse --absolute-git-dir)" &&
+    head="$(git rev-parse --verify HEAD)" || return 1
+  [ "$(git rev-parse --show-toplevel)" = "$root" ] || return 1
+  dirty="$(GIT_OPTIONAL_LOCKS=0 git status --porcelain --untracked-files=all)" || return 1
+  [ -z "$dirty" ] || return 1
+  dirty="$(GIT_OPTIONAL_LOCKS=0 git status --porcelain --ignored --untracked-files=all -- \
+    . ':(top,exclude).sdd/logs')" || return 1
+  [ -z "$dirty" ] || return 1
+  index="$(git ls-files -v)" || return 1
+  if grep -Eq '^[a-zS] ' <<< "$index"; then return 1; fi
+  index="$(git ls-files -s -z | sha256sum)" || return 1
+  printf '%s\0' "$mode" "$root" "$gitdir" "$head" "$index"
+  git config --null --list || return 1
+  uname -srm && date '+%F' && umask || return 1
+  local -a volatile=(-u _ -u OLDPWD -u SHLVL -u GIT_REFLOG_ACTION -u SDD_CHECK_TAG -u SDD_COORDINATION_ID)
+  if [ "$mode" = codex ] && [[ "${HOME:-}" == */sdd-codex-check-* ]]; then
+    # sandbox_check creates a new empty home for each call.
+    [ -d "$HOME" ] && [ -z "$(ls -A -- "$HOME")" ] || return 1
+    volatile+=(-u HOME)
+  fi
+  env "${volatile[@]}" -0 | LC_ALL=C sort -z || return 1
+  local -a search_path
+  [[ "$PATH" != :* && "$PATH" != *: && "$PATH" != *::* ]] || return 1
+  IFS=: read -ra search_path <<< "$PATH"
+  for path in "${search_path[@]}"; do
+    [[ "$path" == /* ]] || return 1
+    if [ -d "$path" ]; then
+      find -H "$path" -maxdepth 1 -printf '%p %y %m %s %T@ %C@\0' | LC_ALL=C sort -z || return 1
+    fi
+  done
+  for tool in bash git jq python3 shellcheck env awk grep sed sort find cat coreutils \
+      cut head tail wc tr cmp diff readlink realpath stat ls date mktemp timeout setsid uuidgen ssh-keygen; do
+    if ! path="$(type -P "$tool")"; then
+      printf 'missing:%s\0' "$tool"
+      continue
+    fi
+    printf '%s\0' "$path"
+    stat -Lc '%f' -- "$path" && sha256sum < "$path" || return 1
+  done
+  if [ "$mode" = codex ]; then sha256sum < "$SDD_HOME/bin/sdd-codex" || return 1; fi
+  # ShellCheck can read configuration above the checkout or in the effective home.
+  for path in "${HOME:-}/.shellcheckrc" "${XDG_CONFIG_HOME:-${HOME:-}/.config}/shellcheckrc"; do
+    if [ -e "$path" ]; then sha256sum < "$path" || return 1; fi
+  done
+  path="$root"
+  while [ "$path" != / ]; do
+    if [ -e "$path/.shellcheckrc" ]; then sha256sum < "$path/.shellcheckrc" || return 1; fi
+    path="${path%/*}"; path="${path:-/}"
+  done
+  if [ -e /.shellcheckrc ]; then sha256sum < /.shellcheckrc || return 1; fi
+)
+
+review_suite_snapshot() {
+  local sum
+  sum="$(review_suite_context "$1" | sha256sum)" || return 1
+  printf '%s\n' "${sum%% *}"
+}
+
+review_suite_observe() {
+  local mode="$1" receipt="$2" before="" after rc=0
+  before="$(review_suite_snapshot "$mode")" || before=""
+  tests/run-all.sh || rc=$?
+  if [ "$rc" = 0 ] && [ -n "$before" ] &&
+     after="$(review_suite_snapshot "$mode")" && [ "$before" = "$after" ]; then
+    printf '%s\n' "$before" > "$receipt" || true
+  fi
+  return "$rc"
+}
+
+review_suite_offer() {
+  local producer="$1" mode="${PHASE_ENGINE:-claude}" log="$_REVIEW_SUITE_LOG"
+  local head dirty
+  [ -n "$log" ] && [ "$mode" = "$_REVIEW_SUITE_ENGINE" ] &&
+    [ "$TEST_CMD" = tests/run-all.sh ] && [ -f "$log" ] || return 0
+  head="$(git -C "$REPO_ROOT" rev-parse HEAD)" || return 0
+  [ "$head" = "$_REVIEW_SUITE_HEAD" ] || return 0
+  dirty="$(GIT_OPTIONAL_LOCKS=0 git -C "$REPO_ROOT" status --porcelain --untracked-files=all)" || return 0
+  [ -z "$dirty" ] || return 0
+  [[ "$_REVIEW_SUITE_CONTEXT" =~ ^[a-f0-9]{64}$ ]] || return 0
+  printf '\n<!-- sdd:review-suite -->\nreview_suite=('
+  printf ' %q' "$producer" "$mode" "$head" "$TEST_CMD" "$log" "$_REVIEW_SUITE_CONTEXT" "${_REVIEW_SUITE_SUM%% *}"
+  printf ' )\n<!-- /sdd:review-suite -->\n'
+}
+
+review_suite_use() (
+  [ "$#" = 8 ] || return 1
+  local mission="$1" producer="$2" mode="$3" head="$4" suite_command="$5" log="$6" context="$7" sum="$8"
+  local actual call content
+  case "$producer:$mode" in runner:claude|runner:codex|worker:claude) ;; *) return 1 ;; esac
+  case "$log" in */*'..'*|*$'\n'*) return 1 ;; esac
+  load_config
+  resolve_mission "$mission"
+  [ "$suite_command" = tests/run-all.sh ] && [ "$suite_command" = "$TEST_CMD" ] &&
+    [ "${log%/*}" = "$(log_dir)" ] && [ ! -L "$log" ] && [ -f "$log" ] || return 1
+  CDPATH='' cd -- "$REPO_ROOT" || return 1
+  [ "$(git rev-parse HEAD)" = "$head" ] || return 1
+  if [ "$mode" = codex ]; then
+    printf -v call '%q ' "$SDD_HOME/bin/sdd" _review-suite-context "$mode"
+    actual="$("$SDD_HOME/bin/sdd-codex" --sandbox-check "$call" </dev/null)" || return 1
+  else
+    actual="$(review_suite_snapshot "$mode")" || return 1
+  fi
+  [ "$actual" = "$context" ] || return 1
+  # Hash and emit the same read, so even replacing the log during consumption cannot substitute it.
+  content="$(cat -- "$log" && printf '.')" || return 1
+  actual="$(printf '%s' "${content%.}" | sha256sum)" || return 1
+  [ "${actual%% *}" = "$sum" ] || return 1
+  printf '%s' "${content%.}"
+)
+
+review_suite_produce() {
+  [ "$#" = 2 ] || return 2
+  local mission="$1" head="$2" review_suite_capture=1 PHASE_ENGINE=claude
+  load_config
+  PHASE_ENGINE=claude
+  resolve_mission "$mission"
+  [ "$(git -C "$REPO_ROOT" rev-parse HEAD)" = "$head" ] || return 1
+  if [ "$PROJECT_NAME" != sdd_agents ] || [ "$TEST_CMD" != tests/run-all.sh ] ||
+     ! git -C "$REPO_ROOT" check-ignore -q -- "$(log_dir)/review-test.log"; then
+    ( CDPATH='' cd -- "$REPO_ROOT" && eval "$TEST_CMD" ) </dev/null >&2
+    return $?
+  fi
+  if ! run_check_cmd "$TEST_CMD" worker-review-test; then
+    printf 'TEST_CMD failed (rc %s), see %s\n' "$LAST_CHECK_RC" "$LAST_CHECK_LOG" >&2
+    return "$LAST_CHECK_RC"
+  fi
+  [ "$(git -C "$REPO_ROOT" rev-parse HEAD)" = "$head" ] || return 1
+  printf 'TEST_CMD %s completed on %s (rc 0), see %s\n' "$TEST_CMD" "$head" "$LAST_CHECK_LOG" >&2
+  review_suite_offer worker
+}
+
 { main "$@"; exit $?; }

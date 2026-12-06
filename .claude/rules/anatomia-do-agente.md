@@ -205,6 +205,10 @@ missão e válido além dela: `Edit` sem `Read` prévio **passa** em sessão int
 em `claude -p` headless, que é o regime de toda fase — intuição colhida interativamente não
 transfere para a fase (US$ 0,045 para descobrir).
 
+O boot da REVIEW pode carregar o resultado integral observado pelo dono da invocação.
+O revisor confirma o mesmo checkout limpo, SHA, comando, modo e insumos antes de usar a prova.
+Quando a conferência falha, executa o `TEST_CMD` integral.
+
 ## 4. Mecanismos de verificação — como checa o próprio trabalho
 
 **Regra.** É o princípio 1: gate lê **artefato**, nunca rótulo — e **nota de revisão é rótulo**

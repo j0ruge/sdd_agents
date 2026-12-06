@@ -633,15 +633,18 @@ authorized reviewer. A change request must be withdrawn, superseded by approval 
 same reviewer, or dismissed by an authorized maintainer in GitHub. An ordinary comment or
 a local disposition does not clear it.
 
-Run the suite (`TEST_CMD`) and confirm the checkout is still clean and HEAD still matches the
-selected PR head before opening the round. Otherwise discard the scope and start again through
+Run `sdd-worker review-suite <mission-dir> <head>` before opening the round. It runs the
+configured full suite and confirms the checkout is clean at the selected PR head on both sides
+of the call. Pass its output block, when present, directly to the reviewer in this invocation's
+trusted context. Otherwise discard the scope and start again through
 the loop. Hand the second line of
 `review_scope` to the subagent: on `base=<sha> — <round> …` it invokes `/codereview:codereview base=<sha>`
 and reads that round for the findings it left open; on `full — <reason>` the round is whole (a merge
 of the base after the last round makes it whole, by the same rule). Use `gpt-6.2-sol` at `xhigh` for the Codex review subagent, and load the installed Codex
 `codereview` skill for that round. Give the subagent the installed `sdd-reviewer` role's
-Check and suite measurement procedure. It runs the mission-aware Check replay and the full
-`TEST_CMD`, preserves both results even when a Check fails, and copies the Check evidence into
+Check and suite measurement procedure. It runs the mission-aware Check replay and verifies the
+producer's suite evidence or executes the full `TEST_CMD`. It preserves both results even when a
+Check fails and copies the Check evidence into
 the report. The subagent returns only the grade table, each grade with its one-sentence rationale. Write the round as
 `<HANDOFF_DIR>/<mission>/40-review-r<N>.md`, one above the newest, with `reviewed_head: <sha>` in
 its frontmatter, the `git rev-parse HEAD` the round read, and the suite's result in `gate:`.

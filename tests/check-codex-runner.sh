@@ -114,6 +114,24 @@ if [ -f "$FIX/review-fixture" ]; then
     cp "$FIX/review-witness" "$FIX/review-control-witness"
     : > "$FIX/review-witness"
   fi
+  review_suite=()
+  suite_source=executed
+  suite_offer="$(sed -n '/^<!-- sdd:review-suite -->$/,/^<!-- \/sdd:review-suite -->$/p' "$FIX/prompt" |
+    sed '/^<!-- /d')"
+  if [ -n "$suite_offer" ]; then eval "$suite_offer"; fi
+  suite_world="$(cat "$FIX/suite-world" 2>/dev/null || true)"
+  if [ -n "$suite_world" ]; then
+    test -n "${review_suite[0]-}"
+    case "$suite_world" in
+      missing) review_suite=() ;;
+      log) printf 'truncated\n' > "${review_suite[4]}" ;;
+      mode) review_suite[1]=claude ;;
+      command) review_suite[3]='tests/run-all.sh --list' ;;
+      head) git commit -qm 'Move the fixture head' --allow-empty; head="$(git rev-parse HEAD)" ;;
+      dirty) touch unrelated ;;
+      tool) printf '# Change the active tool\n' >> "$FIX/path/awk" ;;
+    esac
+  fi
   if [ -n "$contract" ]; then
     eval "$contract"
   else
@@ -123,7 +141,9 @@ if [ -f "$FIX/review-fixture" ]; then
     "$kit/tests/check-checkpoint.sh" --green "$checkpoint" > "$checks_log" 2>&1 || check_rc=$?
     (eval "$TEST_CMD") > "$suite_log" 2>&1 || suite_rc=$?
   fi
+  if [ "$suite_world" = dirty ]; then rm -f unrelated; fi
   printf '%s %s %s\n' "$head" "$check_rc" "$suite_rc" > "$FIX/review-result"
+  printf '%s\n' "$suite_source" > "$FIX/review-suite-source"
   dir="${checkpoint%/*}"
   round=1
   while [ -f "$dir/40-review-r$round.md" ]; do round=$((round + 1)); done
@@ -440,17 +460,21 @@ review_rounds() (
   printf '.sdd/logs/\n' > .gitignore
   printf '# Review skill fixture\n' > .agents/skills/codereview/SKILL.md
   cat > .sdd/config.sh <<'CONFIG'
-PROJECT_NAME=codex-review-fixture
+PROJECT_NAME=sdd_agents
 DEFAULT_BRANCH=develop
-TEST_CMD='bash suite.sh'
+TEST_CMD=tests/run-all.sh
 JIRA_ENABLED=false
 CONFIG
-  cat > suite.sh <<'SUITE'
+  mkdir -p tests
+  cat > tests/run-all.sh <<'SUITE'
+#!/usr/bin/env bash
 set -eu
 git rev-parse HEAD >> "$FIX/review-suites"
+printf '%s %s\n' "${SDD_CHECK_TAG:-reviewer}" "$(git rev-parse HEAD)" >> "$FIX/review-suite-producers"
 test -f affected
 echo 'suite complete'
 SUITE
+  chmod +x tests/run-all.sh
   printf -- '---\nmissao: %s\nbranch: review-fixture\naprovacao: auto\n---\n# Mission\n' "$MISSION" > "$MDIR/00-missao.md"
   : > "$MDIR/01-plano.md"
   : > "$MDIR/checkpoint-notas.md"
@@ -549,6 +573,47 @@ CHECKPOINT
     esac
   done
   printf '  ok    review rounds preserve original evidence and exact-head integration\n'
+  printf '%s\n' '#!/usr/bin/env bash' 'exec /usr/bin/awk "$@"' > "$FIX/path/awk"
+  chmod +x "$FIX/path/awk"
+  local world_head reviewed want_source want_check
+  for world in valid missing log mode command head dirty tool failing; do
+    git reset -q --hard "$head2"
+    if [ "$world" = failing ]; then
+      printf 'different\n' > affected
+      git add affected && git commit -qm 'Expose an affected Check failure'
+    fi
+    world_head="$(git rev-parse HEAD)"
+    : > "$FIX/review-suites"; : > "$FIX/review-witness"; : > "$FIX/prompt"
+    : > "$FIX/review-suite-producers"
+    case "$world" in
+      valid|failing) rm -f "$FIX/suite-world"; want_source=reused ;;
+      *) printf '%s\n' "$world" > "$FIX/suite-world"; want_source=executed ;;
+    esac
+    run --max-phases 1 || :
+    reviewed="$(git rev-parse HEAD^)"
+    want_check=0
+    if [ "$world" = failing ]; then want_check=1; fi
+    assert "$world: Check and suite verdicts are independent" \
+      grep -Fxq "$reviewed $want_check 0" "$FIX/review-result"
+    assert "$world: selected suite source" grep -Fxq "$want_source" "$FIX/review-suite-source"
+    assert "$world: earlier gate ran the full suite" \
+      grep -Eq "^sdd-gate-exec-test-.* $world_head$" "$FIX/review-suite-producers"
+    if [ "$want_source" = executed ]; then
+      assert "$world: reviewer ran its own full suite" \
+        grep -Fxq "reviewer $reviewed" "$FIX/review-suite-producers"
+    else
+      assert "$world: only the producer ran the suite on the reviewed head" \
+        test "$(grep -Fxc "$reviewed" "$FIX/review-suites")" = 1
+    fi
+    if [ "$want_check" = 0 ]; then
+      assert "$world: runner revalidates the suite on the report commit" \
+        grep -Eq "^sdd-gate-review-test-.* $(git rev-parse HEAD)$" "$FIX/review-suite-producers"
+    fi
+    printf '  suite fixture: world=%s head=%s producer_head=%s source=%s check_rc=%s same_head_calls=%s\n' \
+      "$world" "$reviewed" "$world_head" "$want_source" "$want_check" "$(grep -Fxc "$reviewed" "$FIX/review-suites")"
+  done
+  printf '  ok    review reuses only a verified full suite on the same head\n'
+
 )
 review_rounds
 

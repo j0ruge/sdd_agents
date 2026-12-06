@@ -2322,6 +2322,7 @@ stderr and leaves rc 2 for ordinary calls. A Codex guard can refuse an unavailab
 | `sdd-worker next <campaign-dir>` | `<act> <lot> <mission or -> — <reason>`, and `ahead plan <lot>` when the lot after a run or a review has no mission yet | 0; 1 on a `stop` line (`stop - - — unread: …` when the checkouts or the base do not read); 3 when `gh` did not answer |
 | `sdd-worker pr-grill <mission-dir>` | numbered grill decisions from the committed mission, or no output when there are none | 0 rendered; 1 unreadable mission or choices; 2 invalid arguments |
 | `sdd-worker pr-ready <mission-dir> <pr>` | `ready <full head sha>`, or `not-ready <item>: <reason>` | 0 ready; 1 not ready; 3 when `gh` did not answer |
+| `sdd-worker review-suite <mission-dir> <head>` | runs the full configured suite on the clean review checkout and may emit evidence for the reviewer | 0 suite passed on that checkout; nonzero suite failed or checkout changed |
 | `sdd-worker review-ci <mission-dir> <pr>` | suite output and `local/ci <head sha> <result> (TEST_CMD rc <code>)` after publication | 0 suite passed and status published; 1 refused or suite failed; 3 GitHub evidence unreadable or write unverified |
 | `sdd-worker review-findings <mission-dir> <pr> [--resolve]` | review, thread and follow-up comment records as JSON lines, or a reason why findings remain | 0 complete inventory or no findings left after resolution; 1 refused or pending; 3 incomplete GitHub evidence or unverified write |
 
@@ -2504,6 +2505,13 @@ naming the first that fails:
    including fences in list items, do not count. A list starting at a number other than 1 cannot
    interrupt a paragraph and hide the following section heading. Two real decision sections
    block publication and merge.
+
+A REVIEW can reuse the full kit suite only from the runner's current boot or the worker's
+`review-suite` result for that invocation. The reviewer verifies the producer's original log
+against the same clean checkout, HEAD, configuration, command and execution environment.
+Missing or changed evidence makes the reviewer run the full configured suite. The round's
+`gate:` records the suite's rc and original producer and log when reused, independently of the
+Check verdict. Runner gates revalidate after the phase.
 
 The `review` act supplies this status with `sdd-worker review-ci <mission-dir> <pr>` after pushing
 the finished round. It checks that the open PR head equals the clean local checkout, writes
