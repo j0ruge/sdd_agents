@@ -4,8 +4,8 @@ titulo: A REVIEW reexecuta Checks afetados e reaproveita provas válidas dos Che
 data: 2026-11-30
 versao:
 branch: feat/sdd-delta-checks
-aprovacao:
-adr: TBD
+aprovacao: humano-2026-12-06
+adr: docs/adr/0029-selective-review-check-replay.md
 ddd: aplicado
 risk_links: v1
 qa:
@@ -39,9 +39,9 @@ Mudanças na L5c, na fila ou na delegação da campanha ativa. A L5e mantém sua
 | a | Grill sem questão de escopo em aberto | ✅ | Quatro decisões registradas abaixo. A terceira foi atualizada em 02/12 para incluir o `TEST_CMD`. |
 | b | Kaizen e DDD | ✅ | As duas tabelas identificam a prova, o dono e a fronteira de cada decisão. |
 | c | Autocontenção | ✅ | O plano contém a precedência, os dois HEADs históricos, o primeiro candidato, como produzir prova fresca, os comandos de aceitação e a condição de parada. |
-| d | Checks vermelhos no HEAD integrado | ✗ | Três células propostas. O `--red` ainda não foi executado no SHA integrado da L5c. Guardar o SHA, a saída por ID e o rc antes de iniciar EXEC. |
+| d | Checks vermelhos no HEAD integrado | ✅ | Três Checks pendentes medidos sobre `34de0bba`, com as fixtures saudáveis e as marcas novas ausentes. Forma e vínculos de risco válidos. O extrato de aceite guarda os resultados por ID. |
 | e | Versão confirmada ou Jira desabilitado | ✅ | `.sdd/config.sh` declara `JIRA_ENABLED=false`. |
-| f | ADR alocado | ✗ | A decisão está proposta no plano. O relay aloca o ADR e substitui `TBD` antes da aprovação regular. |
+| f | ADR alocado | ✅ | `docs/adr/0029-selective-review-check-replay.md` alocada e vinculada à missão. O sensor de ADR passou em PLAN. |
 
 ## Checklist kaizen (`kaizen-software`)
 
