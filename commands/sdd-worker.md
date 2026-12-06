@@ -746,8 +746,10 @@ of its own, from a branch cut from the updated base, never a push to it. Resume 
    fails, stop with the intent still pending. This closes only that older intent and confirms
    no merge or follow-up. Discard the old consent and start again at step 1 of the loop on the same
    mission and PR, including review evidence, readiness, delegation and any fresh consent.
-   Neither `retry` nor `stale` advances the queue. On any nonzero status, keep the intent pending
-   and stop. Keep the journal and checkout guards.
+   Neither `retry` nor `stale` advances the queue. On any nonzero status, keep the original intent
+   pending and apply the stop procedure with `act=postmerge`, `reason=merge-unconfirmed` and
+   the exit status and diagnostic from `merge_recovery`. Preserve that diagnostic in the lot
+   handoff. Stop before any further remote mutation. Keep the journal and checkout guards.
 
 ```bash
 merge_recovery() {
@@ -881,6 +883,10 @@ conversation:
 
 - One line per event, in `journal.md` and in what you write here: the act, the lot, the outcome.
 - A report, a plan or a review round goes to a file, and the subagent that wrote it returns only its verdict.
+- When `next` says `done - -`, include the final `sdd-worker budget` lines in the campaign
+  report alongside work outside the signed queue and any acts reserved for the owner. For Codex,
+  record the signed `allow_unknown_cost` exception and the billing breakdown. Preserve the
+  known subtotal, the count of unknown sessions and any estimate as separate figures.
 - At every lot closed, merged or stopped, a handoff to a file in the campaign directory (`handoff-<lot>.md`).
 - A new session resumes from `sdd-worker level` and `sdd-worker next`, and the journal's tail, with no memory of this one.
 
@@ -892,3 +898,52 @@ asks for the mutation stamp, so `sdd run` leaves with rc 2 when the pull request
 the stamp is missing. That rc 2 goes to `pr` as an rc 0 does (**The transitions**), by the owner's
 standing rule that a mission's pull request of the kit merges without the stamp: the pull request
 is open, and its body still owes the owner what `pr` writes.
+
+## Headless launch and recovery
+
+From the Linux host, run `sdd-worker headless <campaign-dir>` with the signed Codex campaign in
+the primary checkout. The host's Codex configuration must allow the campaign's worktrees and
+authenticated GitHub commands. Configure `ON_ESCALATION_CMD` with a recipient reachable without
+a desktop and confirm delivery before a live campaign. The launcher checks the delegation,
+including the signed exception for unknown Codex costs, and the campaign budget. The session uses
+the signed `exec_model` and runs the procedure above. It puts the installed kit's `bin/` directory
+first on `PATH` so the procedure's commands resolve to that installation.
+
+A successful launch prints `CHECKOUT-OWNER` with the campaign path, supervisor PID and
+`log=<path>`. The append-only log is `sdd-worker-headless/<campaign-id>/headless.log` under the
+common Git directory. It contains Codex's event stream and launcher diagnostics. Standard input
+comes from `/dev/null` and display variables are cleared. Closing the launching terminal leaves
+the supervisor running. Delegation and budget are checked before lock acquisition. After admission,
+an equivalent path reaches the same lock and a live owner causes `CHECKOUT-BUSY` with rc 75.
+
+Query the live owner with
+`python3 -I -S <kit>/bin/sdd-coordination.py show <canonical-campaign-dir> <log-directory> campaign`.
+After supervisor loss, `CHECKOUT-OWNER` reports the Codex session as `owner=<pid>` and
+`supervisor=unknown` while the session holds the inherited lock. A duplicate launch also reports
+that owner with `CHECKOUT-BUSY`.
+
+Request a stop with
+`python3 -I -S <kit>/bin/sdd-coordination.py stop <canonical-campaign-dir> <log-directory> campaign`.
+Both commands require possession recorded with campaign scope by the headless launcher.
+A campaign started by a helper that predates this record becomes eligible at its next launch.
+The helper rechecks ownership and sends `TERM` through a pidfd. A live supervisor holds the
+campaign lock until it reaps the family and records the stop. After supervisor loss, the signal
+goes to the verified session. If ownership changes during the request, `stop` returns rc 1 and
+asks you to run `show` before retrying. If no verified owner remains, it reports
+`headless stop refused — no verified campaign owner` with rc 1.
+Let surviving work finish if a relaunch still reports `CHECKOUT-BUSY`, then reconcile the last
+act on resume.
+Session failures observed by the supervisor are journaled and paged, and a failed pager remains
+visible in the log. If admission is refused after the lock is acquired, the log and the single
+stop record report the delegation refusal. The launch receipt confirms acquisition of the lock.
+A runner escalation already delivered by `sdd run` follows the procedure in
+[The five stops](#the-five-stops).
+For a campaign of the kit itself, the supervisor records its stop in `headless-stops.md` in
+the campaign's state directory, so the kit checkout can remain guarded by a surviving runner.
+
+To resume, run the same command. The session starts from the journal, handoffs and logs on
+disk. It follows a verified live runner found through `sdd status <mission> --no-gates` and
+reconciles results against the original PR and SHA or relay identity before repeating an act.
+Keep records made while a kit checkout is guarded in the campaign's state directory. Append
+them to the campaign journal once the runner exits and the result is verified. Reconcile
+supervisor stops by their execution IDs.

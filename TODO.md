@@ -227,9 +227,40 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   manda levar antes os achados do kit ao `TODO.md` do kit, ou o runner os colhe antes do `git rm`.
   — descoberto pela retro do `sdd` no `20261103-perfil-por-tipo` do `magic_tutor` (2026-11-03)
 
+- [ ] **A prova do adaptador Codex requer `tomllib`** —
+  `tests/check-codex-adapter.py:9` (`tomllib`) — sem esse módulo, a suíte falha antes de executar as asserções.
+  O README declara Python 3.9+, e a biblioteca padrão passou a incluir `tomllib` no Python 3.11.
+  Direção: alinhar o requisito da suíte ou executar o sensor na versão mínima documentada.
+  Fonte: `docs/handoffs/20261127-sdd-worker-headless/20-handoff-exec.md`
+  — descoberto por `sdd-executor` na missão `20261127-sdd-worker-headless` (2026-12-03)
+
 ### Saída humana e cosmética
 
+- [ ] **As aspas escapadas quebram comandos copiáveis do plano headless** —
+  `docs/handoffs/20261127-sdd-worker-headless/01-plano.md:70` (`cp_missao`)
+  — o shell mantém as aspas no caminho e `--check` retorna rc 94. Direção: publicar os comandos copiáveis.
+  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r1.md` RESOLVED by 46d053d3bcc9
+  — descoberto por `sdd-reviewer` na missão `20261127-sdd-worker-headless` (2026-12-03)
+
+- [ ] **A missão headless aprovada ainda declara aprovação pendente** —
+  `docs/handoffs/20261127-sdd-worker-headless/00-missao.md:47` (`Aprovação pendente`)
+  — o estado narrado contradiz a aprovação registrada. Direção: identificar a nota como anterior ao aceite.
+  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r1.md` RESOLVED by 61cab4e02300
+  — descoberto por `sdd-reviewer` na missão `20261127-sdd-worker-headless` (2026-12-03)
+
 ### Comentário e registro
+
+- [ ] **A busca por instruções antigas da revisão r3 carece de evidência** —
+  `docs/handoffs/20261127-sdd-worker-headless/40-review-r3.md:63` (`A busca pela`)
+  — falta o comando com padrão, escopo e resultado. Direção: guardar a busca e o código de retorno junto da revisão.
+  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r4.md` RESOLVED by 61cab4e02300
+  — descoberto por `sdd-reviewer` na missão `20261127-sdd-worker-headless` (2026-12-04)
+
+- [ ] **A revisão r2 carece da saída bruta da varredura de credenciais** —
+  `docs/handoffs/20261127-sdd-worker-headless/40-review-r2.md:34` (`gitleaks`)
+  — os arquivos citados comprovam suíte e Checks. Direção: associar o JSON dos scanners à tabela da revisão.
+  Fonte: `docs/handoffs/20261127-sdd-worker-headless/40-review-r3.md` RESOLVED by 61cab4e02300
+  — descoberto por `sdd-reviewer` na missão `20261127-sdd-worker-headless` (2026-12-04)
 
 - [ ] **O handoff de R8 da L5b não vincula a saída das sabotagens aos resultados** —
   `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/20-handoff-exec.md:88`
@@ -243,7 +274,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Direção: extrair a seção para um guia do worker, manter um link no índice e verificar os links para os headings.
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/45-docs.md`
   — descoberto por `sdd-docs` na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-28)
-  RECURRED 1: sdd_agents/20261126-l5c-o-runner-as-notas-e-o-turno (2026-11-30)
+  RECURRED 2: sdd_agents/20261126-l5c-o-runner-as-notas-e-o-turno (2026-11-30); sdd_agents/20261127-sdd-worker-headless (2026-12-04)
 
 - [ ] **Documentar as quatro verificações da retro do worker Codex** —
   `commands/sdd-worker.md:488` (`before pushing`) — o piloto de j0ruge/skills#12 mostrou quatro lacunas.
