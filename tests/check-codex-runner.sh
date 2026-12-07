@@ -10,7 +10,8 @@ trap 'rm -rf "$FIX"' EXIT
 KIT="$FIX/kit" REPO="$FIX/repo" MISSION="20260101-codex-fixture"
 export SDD_STATE_DIR="$FIX/state" SDD_PHASE_PROGRESS=off
 export FIX
-unset PHASE_ENGINE CODEX_PHASE_MODEL
+# The outer TEST_CMD's tag does not identify any producer in this fixture.
+unset PHASE_ENGINE CODEX_PHASE_MODEL SDD_CHECK_TAG
 mkdir -p "$KIT/bin" "$REPO" "$FIX/path"
 cp "$ROOT/bin/sdd" "$ROOT/bin/sdd-coordination.py" "$KIT/bin/"
 ln -s "$ROOT/agents" "$KIT/agents"
