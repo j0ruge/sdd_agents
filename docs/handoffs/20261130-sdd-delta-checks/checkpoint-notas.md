@@ -176,3 +176,29 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-07 17:57 · R5 · Grupos próprios para os ensaios isolados, teto de 120 s por sensor e 512 MiB de memória virtual. Controles verdes antes e depois. Conferi a descrição da cópia. A sintaxe Bash cobre a estrutura da asserção.
 - 2026-12-07 17:57 · `R5` · Check `0 0` na base e `0 1` na entrega `6bc66ad2`. As duas suítes integrais passaram em 21 etapas. Evidência e boot no `20-handoff-exec.md`.
 - 2026-12-07 18:58 · REVIEW r5 · R5 detectou a célula histórica de R3. Achado 1 gerou R6 `pending` porque o replay aceitou o cabeçalho compacto e o teste de saúde retornou 90.
+- 2026-12-07 19:49 · `R6` · A nova asserção mediu `1 0 1` com a leitura antiga e `0 1 1` após aceitar o cabeçalho compacto. Saídas em `/tmp/sdd-r6.zTnDfAOm/health-red.log` e `/tmp/sdd-r6.zTnDfAOm/health-green.log`.
+- 2026-12-07 19:49 · R6 sabotage: abertura da função leitora retirada → caso leitor-1 observou rc/marcas R6/R5 2 0 0.
+- 2026-12-07 19:49 · R6 sabotage: separador de campos alterado → caso leitor-2 observou rc/marcas R6/R5 90 0 0.
+- 2026-12-07 19:49 · R6 sabotage: grafia antiga do cabeçalho restaurada → caso leitor-3 observou rc/marcas R6/R5 1 0 1.
+- 2026-12-07 19:49 · R6 sabotage: coluna lida trocada pelo título → caso leitor-4 observou rc/marcas R6/R5 2 0 0.
+- 2026-12-07 19:49 · R6 sabotage: fechamento do intervalo AWK retirado → caso leitor-5 observou rc/marcas R6/R5 90 0 0.
+- 2026-12-07 19:49 · R6 sabotage: guarda de unicidade suprimida → caso leitor-6 observou rc/marcas R6/R5 1 1 0.
+- 2026-12-07 19:49 · R6 sabotage: entrada do leitor trocada por arquivo vazio → caso leitor-7 observou rc/marcas R6/R5 90 0 0.
+- 2026-12-07 19:49 · R6 sabotage: fechamento da função leitora retirado → caso leitor-8 observou rc/marcas R6/R5 2 0 0.
+- 2026-12-07 19:49 · R6 sabotage: leitura do checkpoint real apontada para arquivo vazio → caso leitor-9 observou rc/marcas R6/R5 90 0 0.
+- 2026-12-07 19:49 · R6 sabotage: cabeçalho da fixture trocado por outro identificador → caso fixture-1 observou rc/marcas R6/R5 1 0 1.
+- 2026-12-07 19:49 · R6 sabotage: linha da fixture trocada para outro ID → caso fixture-2 observou rc/marcas R6/R5 1 0 1.
+- 2026-12-07 19:49 · R6 sabotage: comparação com a célula esperada suprimida → caso fixture-3 observou rc/marcas R6/R5 0 1 1.
+- 2026-12-07 19:49 · R6 sabotage: marca de sucesso suprimida → caso fixture-4 observou rc/marcas R6/R5 0 0 1.
+- 2026-12-07 19:49 · R6 sabotage: ramo alternativo retirado → caso fixture-5 observou rc/marcas R6/R5 1 1 1.
+- 2026-12-07 19:49 · R6 sabotage: falha da asserção suprimida → caso fixture-6 observou rc/marcas R6/R5 0 0 1.
+- 2026-12-07 19:49 · R6 sabotage: descrição do diagnóstico retirada → caso fixture-7 observou rc/marcas R6/R5 1 0 1.
+- 2026-12-07 19:49 · R6 sabotage: fechamento da asserção retirado → caso fixture-8 observou rc/marcas R6/R5 2 0 0.
+- 2026-12-07 19:49 · R6 sabotage: linha 1 da antiga leitura recolocada → caso linha-antiga-1 observou rc/marcas R6/R5 2 0 0.
+- 2026-12-07 19:49 · R6 sabotage: linha 2 da antiga leitura recolocada → caso linha-antiga-2 observou rc/marcas R6/R5 90 0 0.
+- 2026-12-07 19:49 · R6 sabotage: linha 3 da antiga leitura recolocada → caso linha-antiga-3 observou rc/marcas R6/R5 90 0 0.
+- 2026-12-07 19:49 · R6 sabotage: linha 4 da antiga leitura recolocada → caso linha-antiga-4 observou rc/marcas R6/R5 90 0 0.
+- 2026-12-07 19:49 · R6 sabotage: bloco END antigo duplicado → o primeiro exit termina o AWK e o segundo bloco é inalcançável. A remoção da guarda ativa foi detectada por leitor-6.
+- 2026-12-07 19:49 · R6 sabotage: linha 6 da antiga leitura recolocada → caso linha-antiga-6 observou rc/marcas R6/R5 2 0 0.
+- 2026-12-07 19:49 · R6 sabotage: linha em branco após a asserção retirada → a sonda manteve 0 1 1 porque a separação é visual.
+- 2026-12-07 19:49 · `R6` · Entrega `12b1a93e`. A suíte integral passou nas 21 etapas da base e da entrega. O replay isolado confirmou `0 1 1`, e o catálogo detectou o mutante com o cabeçalho compacto. Evidência e boot no `20-handoff-exec.md`.

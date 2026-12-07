@@ -2,9 +2,9 @@
 missao: 20261130-sdd-delta-checks
 fase: EXEC
 status: done
-sessao: 01a25219-4a57-7e11-b8c2-83f37931325c
-data: 2026-12-07 17:57
-gate: `tests/run-all.sh` retornou 0 em 21 etapas na base `490b791036d374fc022f91c115f511050b887e03` e na árvore da entrega `6bc66ad2d0567b60b66506168d4495239e3eccf4`. Saídas em `/tmp/sdd-r5.iNDXaMoe/baseline.log` e `/tmp/sdd-r5.iNDXaMoe/suite.log`. `bash tests/check-health.sh` retornou 0 e emitiu uma marca de R5 em `6bc66ad2d0567b60b66506168d4495239e3eccf4`. Saída em `/tmp/sdd-r5.iNDXaMoe/health.log`.
+sessao: 01a25284-b603-7fb3-9572-3a1b5ee18e51
+data: 2026-12-07 19:49
+gate: `tests/run-all.sh` retornou 0 nas 21 etapas da base `698555f8346c38d085f463281fd0cff2f87654a9` e da árvore de entrega `12b1a93e447c95ac353f2598ea86cc23a0357e68`. Saídas em `/tmp/sdd-r6.zTnDfAOm/baseline.log` e `/tmp/sdd-r6.zTnDfAOm/suite.log`. `bash tests/check-health.sh` mediu `0 1 1` na árvore de entrega. A saída e o replay isolado de R6 estão em `/tmp/sdd-r6.zTnDfAOm/health-green.log` e `/tmp/sdd-r6.zTnDfAOm/replay-r6.log`.
 ---
 
 # Handoff — EXEC — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -15,15 +15,15 @@ I1–I3 concluídos. A suíte integral passou nas 21 etapas.
 Na L5c, o replay seletivo executou 9 de 10 Checks, incluindo R1 e R2, com os mesmos vereditos.
 Com a seleção fixa, a REVIEW reaproveitou uma suíte verde e reduziu as chamadas integrais de duas para uma no mesmo SHA.
 R1 e R2 fecharam os dois defeitos funcionais da primeira REVIEW. R3 conciliou os 70 achados abertos.
-R4 corrige o replay de R3 para baselines comentados ou conflitantes. R5 acusa a perda do vínculo entre a célula e o validador.
+R4 cobre baselines comentados ou conflitantes. R5 detecta a perda do vínculo com o validador. R6 aceita o cabeçalho compacto do checkpoint.
 
 ## Estado do repo
 
 - **Branch** — `feat/sdd-delta-checks` no checkout da execução, sem upstream configurado neste ambiente.
-- **Último commit antes do fecho** — `6bc66ad2`, que vincula o Check de R3 à regressão de saúde.
+- **Último commit antes do fecho** — `12b1a93e`, que aceita o cabeçalho compacto na leitura de R3.
 - **Working tree antes do fecho** — árvore rastreada limpa após o commit da entrega.
-- **Suíte** — `tests/run-all.sh` retornou 0 em 21 etapas antes e depois de R5.
-- **Validação da entrega** — Check R3 `0 1` no baseline nominal, R4 `0 1 1` e R5 `0 1`.
+- **Suíte** — `tests/run-all.sh` retornou 0 em 21 etapas antes e depois de R6. A execução da entrega levou 1442 s.
+- **Validação da entrega** — Check R6 `0 1 1`, com a marca de R5 preservada.
 - **E2E** — `E2E_CMD` está vazio. A suíte do kit percorreu o runner, a REVIEW e a integração com transporte GitHub simulado.
 
 ## O que foi feito
@@ -55,16 +55,27 @@ R4 corrige o replay de R3 para baselines comentados ou conflitantes. R5 acusa a 
 - `6bc66ad2` — R5 lê a célula única de R3 como texto e confere o comando e a saída esperada. Os casos de R4 continuam executando o validador versionado. O catálogo copia apenas o checkpoint que essa sonda lê.
 - Com a célula histórica de `6ef290c9` restaurada na cópia descartável, `bash tests/check-health.sh` retornou 1 e a marca de R5 desapareceu. As duas marcas de R4 continuaram presentes. O controle retornou 0 com as três marcas. As saídas do ensaio limitado estão em `/tmp/sdd-r5.iNDXaMoe/legacy-cell.log` e `/tmp/sdd-r5.iNDXaMoe/control-after.log`.
 
+### Correção da quinta REVIEW
+
+- `12b1a93e` — R6 reconhece espaços e tabulações ao redor de `ID` no cabeçalho. A regressão passa `|ID|` pelo mesmo leitor que confere a célula de R3 do checkpoint.
+- Com a asserção nova e a busca antiga, `bash tests/check-health.sh` mediu `1 0 1`. Com a busca corrigida, mediu `0 1 1`, também confirmado pelo replay isolado de R6. Saídas em `/tmp/sdd-r6.zTnDfAOm/health-red.log`, `/tmp/sdd-r6.zTnDfAOm/health-green.log` e `/tmp/sdd-r6.zTnDfAOm/replay-r6.log`.
+- Em cópia do checkpoint com `|ID|`, o validador aceitou as nove linhas, o replay isolado de R3 observou `0 1` e o teste de saúde passou de rc 90 para rc 0. O catálogo executou `bash tests/check-mutation.sh --only HEALTH_todo_count_blind check-health.sh` com o mesmo cabeçalho, aprovou o controle e detectou o mutante. Saídas em `/tmp/sdd-r6.zTnDfAOm/replay-compact.log`, `/tmp/sdd-r6.zTnDfAOm/health-compact-base.log`, `/tmp/sdd-r6.zTnDfAOm/health-compact-final.log` e `/tmp/sdd-r6.zTnDfAOm/catalogue-compact.log`.
+- Os ensaios isolados confirmaram rc 90 com célula duplicada ou ausente e rc 1 com a célula histórica, que perdeu apenas a marca de R5. As sabotagens do trecho tiveram controles verdes antes e depois, grupo de processos próprio, limite de 20 s e 512 MiB de memória virtual por processo. A restauração do bloco `END` duplicado preservou o veredito porque o primeiro `exit` encerra o AWK. A sonda com duplicata acusou a remoção da guarda ativa. Roteiro e sumário em `/tmp/sdd-r6.zTnDfAOm/probe-r6.py` e `/tmp/sdd-r6.zTnDfAOm/sabotage.log`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | I1–I3, R1–R5, Checks e commits da entrega. |
+| [checkpoint.md](checkpoint.md) | I1–I3, R1–R6, Checks e commits da entrega. |
 | [record-I1.md](record-I1.md) | Comparação no par reconstruído da L5c, com decisão por Check e tempos. |
 | [record-I2.md](record-I2.md) | Continuidade em três rodadas, divergência de Check e integração no PR simulado. |
 | [record-I3.md](record-I3.md) | Piloto com a suíte real, tempos, contagens e correção da fixture de pré-voo. |
 
 ## Boot da próxima fase
+
+### Sexta REVIEW
+
+Leia o relatório da quinta REVIEW e o checkpoint. Consulte a base com `bin/sdd review-base 20261130-sdd-delta-checks`. Rode `bash tests/check-health.sh` e confira as duas marcas de R4 e as marcas de R5 e R6. Para repetir o contraste em cópia descartável, troque `| ID |` por `|ID|` no checkpoint da missão e confira o teste de saúde, a validação de forma e o replay isolado de R3. Os casos de célula duplicada, ausente e histórica devem continuar reprovando. Obtenha a prova da suíte pelo contrato da REVIEW e execute `tests/run-all.sh` quando faltar prova válida do mesmo SHA e contexto. [Quinta REVIEW](40-review-r5.md) · [Checkpoint](checkpoint.md)
 
 ### Quinta REVIEW
 
