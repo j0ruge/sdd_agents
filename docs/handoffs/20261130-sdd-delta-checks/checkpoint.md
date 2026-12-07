@@ -1,6 +1,6 @@
 ---
 missao: 20261130-sdd-delta-checks
-atualizado: 2026-12-07 05:16
+atualizado: 2026-12-07 05:58
 ---
 
 # Checkpoint — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -13,7 +13,7 @@ atualizado: 2026-12-07 05:16
 | I2 | Integrar o replay à REVIEW e provar continuidade, falha e integração no SHA exato | `o=$(bash tests/check-codex-runner.sh 2>&1); r=$?; a=$(grep -c '^  ok    review rounds preserve original evidence and exact-head integration$' <<< "$o"); o=$(bash tests/check-worker.sh 2>&1); q=$?; b=$(grep -c '^  ok    worker measures review integration on the exact PR head$' <<< "$o"); echo "$r $a $q $b"` → `0 1 0 1` | done | 411541b2 |
 | I3 | Reaproveitar a suíte integral da REVIEW com prova do mesmo SHA | `o=$(bash tests/check-codex-runner.sh 2>&1); r=$?; a=$(grep -c '^  ok    review reuses only a verified full suite on the same head$' <<< "$o"); o=$(bash tests/check-worker.sh 2>&1); q=$?; b=$(grep -c '^  ok    worker keeps published head testing independent of review reuse$' <<< "$o"); echo "$r $a $q $b"` → `0 1 0 1` | done | a6160196 |
 | R1 | Recusar prova da suíte quando bytes ou permissões efetivos mudam no mesmo SHA | `o=$(bash tests/check-worker.sh 2>&1); r=$?; a=$(grep -c '^  ok    worker rejects suite proof after checkout mode or byte drift$' <<< "$o"); b=$(grep -c '^  ok    worker keeps published head testing independent of review reuse$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | 0da06123 |
-| R2 | Aceitar caminhos equivalentes para o diretório da missão em review-suite | `o=$(bash tests/check-worker.sh 2>&1); r=$?; a=$(grep -c '^  ok    worker review-suite accepts equivalent mission directory paths$' <<< "$o"); b=$(grep -c '^  ok    worker measures review integration on the exact PR head$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | pending | — |
+| R2 | Aceitar caminhos equivalentes para o diretório da missão em review-suite | `o=$(bash tests/check-worker.sh 2>&1); r=$?; a=$(grep -c '^  ok    worker review-suite accepts equivalent mission directory paths$' <<< "$o"); b=$(grep -c '^  ok    worker measures review integration on the exact PR head$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | 6b659157 |
 
 ## Incrementos de fix (QA e REVIEW)
 

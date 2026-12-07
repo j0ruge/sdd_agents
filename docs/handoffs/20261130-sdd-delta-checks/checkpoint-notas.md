@@ -78,3 +78,9 @@
 - 2026-12-07 05:16 · `R1` · Sabotagens em cópia isolada, com processo próprio, teto de 30 s e memória virtual de 512 MiB. Controles verdes antes e depois. O comentário e o parágrafo do manual foram conferidos com o contrato da REVIEW.
 - 2026-12-07 05:16 · `R1` · Fora do incremento, `SDD_MUTANT=1` suprimiu a oferta da prova em um ensaio do worker no HEAD inicial, embora a suíte retornasse 0. O controle sem o marcador consumiu a prova. Achado registrado no `TODO.md`.
 - 2026-12-07 05:16 · `R1` · Check `0 1 1` e `tests/run-all.sh` verde em 21 etapas. O fallback mediu rc 126 para modo, 127 para bytes do script e 1 para bytes de um insumo rastreado no mesmo SHA. A integração mediu a suíte no SHA publicado pela fixture. Entrega `0da06123`.
+- 2026-12-07 05:58 · R2 sabotage: variável do diretório tornada somente leitura → a fixture nominal ficou sem execução e retornou 1
+- 2026-12-07 05:58 · R2 sabotage: resolução trocada pelo caminho bruto → a barra final chegou ao produtor como nome vazio, rc 1
+- 2026-12-07 05:58 · R2 sabotage: busca da raiz apontada para fora do checkout → a fixture nominal retornou 1 sem testemunha da suíte
+- 2026-12-07 05:58 · R2 sabotage: extração restaurada para o argumento original → a barra final deixou o nome vazio, rc 1
+- 2026-12-07 05:58 · `R2` · Sabotagens em cópia isolada, com grupo próprio, teto de 30 s e 512 MiB. Controles verdes antes e depois. Restaurar apenas a declaração local ou o argumento de repo_root manteve o probe verde: a CLI só usa a variável nessa chamada e o Git resolve as grafias da fixture. Conferi o parágrafo do manual e a orientação do worker.
+- 2026-12-07 05:58 · `R2` · Red com barra final, rc 1 e nenhuma execução. Check `0 1 1`, 141 sondas do worker e suíte integral de base verde em 21 etapas. Entrega `6b659157`.
