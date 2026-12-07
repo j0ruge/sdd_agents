@@ -447,11 +447,13 @@ assert 'The judge extracts Codex receipts from the unknown event bucket' jq -e \
 review_rounds() (
   local REPO="$FIX/review-repo" MISSION=20260102-review-fixture MDIR
   local initial head1 head2 r1 r2 r3 second world control_head control_rc control_suite_rc control_elapsed
+  # The adapter stub needs the same clean home as a real sandbox-check, even late in the suite.
+  local -x HOME="$FIX/sdd-codex-check-review"
   MDIR="docs/handoffs/$MISSION"
   export SDD_STATE_DIR="$FIX/review-state"
   trap 'rm -f "$FIX/review-fixture"' EXIT
   touch "$FIX/signed"
-  mkdir -p "$REPO/$MDIR" "$REPO/.sdd" "$REPO/.agents/skills/codereview" "$KIT/tests"
+  mkdir -p "$HOME" "$REPO/$MDIR" "$REPO/.sdd" "$REPO/.agents/skills/codereview" "$KIT/tests"
   cp "$ROOT/tests/check-checkpoint.sh" "$ROOT/tests/isolate-git.sh" "$KIT/tests/"
   cd "$REPO" || exit 1
   git init -q -b review-fixture

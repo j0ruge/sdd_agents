@@ -112,3 +112,13 @@ As fixtures preservaram a suíte de integração independente no HEAD publicado.
 Logs brutos e recibos em `/home/joruge/.local/state/sdd-worker/20261117-zerar-as-issues/resume-l5e-i3-pilot.5daWsm`.
 
 O Check I3 no checkout da missão mediu `0 1 0 1`. Recibos em `/home/joruge/.local/state/sdd-worker/20261117-zerar-as-issues/resume-l5e-i3-pilot.5daWsm/i3-runner.log` e `/home/joruge/.local/state/sdd-worker/20261117-zerar-as-issues/resume-l5e-i3-pilot.5daWsm/i3-worker.log`.
+
+## Isolamento da fixture no pré-voo
+
+O pré-voo Codex de 07/12 recusou `valid: selected suite source`. O sensor focal passou em um
+sandbox limpo e reproduziu a mesma falha depois de criar um arquivo no `HOME` externo da fixture.
+Com um `HOME` vazio próprio, o sensor passou sob a mesma condição e contou uma única execução no
+SHA revisado. Os casos de evidência inválida continuaram exigindo reexecução. A mudança está
+restrita à fixture. A regra de elegibilidade e os dados do piloto real seguem aplicáveis.
+
+Recibos em `/home/joruge/.local/state/sdd-worker/20261117-zerar-as-issues/l5e-i3-preflight-focal.yd9cN02c`.
