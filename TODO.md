@@ -45,6 +45,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Sensores que faltam
 
+- [ ] **O marcador do catálogo impede a prova de suíte da fixture do worker** —
+  `tests/check-worker.sh:2068` (`FIXTURE_REVIEW_SUITE_RC=7`) — com `SDD_MUTANT=1`, a suíte retorna rc 0 e
+  o worker deixa de emitir a prova exigida nessa fixture. Isolar o marcador no cenário de REVIEW.
+  Fonte: `docs/handoffs/20261130-sdd-delta-checks/checkpoint-notas.md`
+  — descoberto por `sdd-executor` na missão `20261130-sdd-delta-checks` (2026-12-07)
+
 - [ ] **O fixture de READ_EXTRA deixa o npm real alterar o veredito do preflight** —
   `tests/check-preflight.sh:1917` (`out_rx_none`) — em cópia sob os tetos do catálogo, a primeira
   chamada com HOME vazio falhou sem evidência de package.json e a segunda avisou da ausência do manifesto.

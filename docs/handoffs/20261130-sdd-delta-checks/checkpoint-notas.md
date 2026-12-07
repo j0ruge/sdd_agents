@@ -58,3 +58,23 @@
 - 2026-12-07 00:11 · I3 · Piloto real comparou duas chamadas no controle e uma no reúso, com o mesmo SHA e veredito verde. Check `0 1 0 1`. Resultado em `record-I3.md`.
 - 2026-12-07 03:23 · `QA` · Três jornadas de CLI verdes no SHA `331b09c09e9a1c73e487228ab96d9a8fa1b24c11`. `tests/run-all.sh` retornou 0 em 21 etapas. Nenhum achado confirmado. Evidências em `30-handoff-qa.md`.
 - 2026-12-07 04:18 · `REVIEW r1` · Checks I1–I3 e suíte integral verdes. Nota B. Achado 1 gerou R1 (prova aceita com bytes ou modo alterados). Achado 2 gerou R2 (caminho com barra final). Os achados 3 e 4 de documentação foram para `TODO.md`.
+- 2026-12-07 05:16 · R1 sabotage: falha da leitura descartada → recusa de prova diante de link rastreado
+- 2026-12-07 05:16 · R1 sabotage: hashlib omitido → oferta válida no checkout de controle
+- 2026-12-07 05:16 · R1 sabotage: os omitido → oferta válida no checkout de controle
+- 2026-12-07 05:16 · R1 sabotage: stat omitido → oferta válida no checkout de controle
+- 2026-12-07 05:16 · R1 sabotage: subprocess omitido → oferta válida no checkout de controle
+- 2026-12-07 05:16 · R1 sabotage: lista sem caminhos → fallback de modo, bytes do script e bytes do insumo
+- 2026-12-07 05:16 · R1 sabotage: laço limitado ao entrypoint → fallback com rc 1 após mudar o insumo rastreado
+- 2026-12-07 05:16 · R1 sabotage: abertura segue link simbólico → recusa de prova diante de link rastreado
+- 2026-12-07 05:16 · R1 sabotage: modo constante → fallback com rc 126 após retirar a permissão de execução
+- 2026-12-07 05:16 · R1 sabotage: tipo regular presumido → recusa de entrada FIFO na leitura da árvore
+- 2026-12-07 05:16 · R1 sabotage: tipo especial aceito → recusa de entrada FIFO na leitura da árvore
+- 2026-12-07 05:16 · R1 sabotage: digest omitido → oferta válida no checkout de controle
+- 2026-12-07 05:16 · R1 sabotage: leitura truncada → fallback com rc 127 e rc 1 após mudanças de bytes
+- 2026-12-07 05:16 · R1 sabotage: bytes descartados → fallback com rc 127 e rc 1 após mudanças de bytes
+- 2026-12-07 05:16 · R1 sabotage: modo não chega à prova → fallback com rc 126 após retirar a permissão de execução
+- 2026-12-07 05:16 · R1 sabotage: digest não chega à prova → fallback com rc 127 e rc 1 após mudanças de bytes
+- 2026-12-07 05:16 · R1 sabotage: delimitador do heredoc quebrado → `bash -n bin/sdd`
+- 2026-12-07 05:16 · `R1` · Sabotagens em cópia isolada, com processo próprio, teto de 30 s e memória virtual de 512 MiB. Controles verdes antes e depois. O comentário e o parágrafo do manual foram conferidos com o contrato da REVIEW.
+- 2026-12-07 05:16 · `R1` · Fora do incremento, `SDD_MUTANT=1` suprimiu a oferta da prova em um ensaio do worker no HEAD inicial, embora a suíte retornasse 0. O controle sem o marcador consumiu a prova. Achado registrado no `TODO.md`.
+- 2026-12-07 05:16 · `R1` · Check `0 1 1` e `tests/run-all.sh` verde em 21 etapas. O fallback mediu rc 126 para modo, 127 para bytes do script e 1 para bytes de um insumo rastreado no mesmo SHA. A integração mediu a suíte no SHA publicado pela fixture. Entrega `0da06123`.
