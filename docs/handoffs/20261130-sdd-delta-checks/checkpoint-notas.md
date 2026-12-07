@@ -89,3 +89,57 @@
 - 2026-12-07 07:32 · R3 sabotage: linha 69 recolocada ao lado de 70 → a catraca rejeitou a entrada obsoleta com rc 1. O Check isolado retornou `0 1`.
 - 2026-12-07 07:32 · `R3` · Suíte de base verde em 21 etapas. Check `0 0` no HEAD inicial e `0 1` na entrega `50ca7725`. Controles da catraca verdes antes e depois, com grupo próprio, teto de 30 s e memória virtual de 512 MiB.
 2026-12-07 08:40 · REVIEW r3 · Achados 1 e 2 viraram R4. O baseline com 70 e 69 passou no Check de R3 e falhou na catraca. A linha válida com comentário obteve o resultado inverso. O baseline vigente com 70 passou, assim como os seis Checks e a suíte de 21 etapas.
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 158 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 1).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 159 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 90).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 160 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 161 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 90).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 162 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 90).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 163 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 164 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 165 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 90).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 166 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 167 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 168 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 1).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 169 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 90).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 170 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 172 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 1).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 173 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 1).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 174 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 90).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 175 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 1).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 176 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 1).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 177 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 178 de `tests/check-health.sh` → a sonda perdeu o diagnóstico do baseline no caso comentado.
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 179 de `tests/check-health.sh` → a sonda que deveria reprovar o caso comentado retornou 0.
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 180 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 182 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 1).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 183 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 1).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 184 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 1).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 185 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 1).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 186 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 187 de `tests/check-health.sh` → a remoção da comparação com o contador deixou de reprovar o total obsoleto.
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 188 de `tests/check-health.sh` → a remoção do limite de unicidade deixou de reprovar a duplicata idêntica.
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 189 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 190 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 191 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 1).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 192 de `tests/check-health.sh` → a sonda perdeu o diagnóstico de entradas conflitantes.
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 193 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 194 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 195 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 196 de `tests/check-health.sh` → a remoção da normalização de comentários deixou de reprovar o caso comentado.
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 197 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 198 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 199 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 1).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 200 de `tests/check-health.sh` → a sonda perdeu o diagnóstico do caso comentado.
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 201 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: retirada da linha 202 de `tests/check-health.sh` → o controle das duas marcas de R4 reprovou (rc 2).
+- 2026-12-07 10:03 · R4 sabotage: caminho do checkpoint desviado na cópia do catálogo → o cp apontou o caminho ausente e a sonda deixou de encontrar o Check, rc 90.
+- 2026-12-07 10:03 · R4 sabotage: criação do diretório do checkpoint retirada da cópia do catálogo → o cp apontou o caminho ausente e a sonda deixou de encontrar o Check, rc 90.
+- 2026-12-07 10:03 · R4 sabotage: cópia do checkpoint retirada do catálogo → a sonda não encontrou a linha de R3, rc 90.
+- 2026-12-07 10:03 · R4 sabotage: normalização de comentário retirada da célula de R3 → a sonda de linha comentada reprovou, rc 1.
+- 2026-12-07 10:03 · R4 sabotage: remoção de espaços finais retirada da célula de R3 → a sonda de linha válida com espaço final reprovou, rc 1.
+- 2026-12-07 10:03 · R4 sabotage: seleção da chave `todo-findings` desabilitada → a sonda com comentário em linha própria reprovou, rc 1.
+- 2026-12-07 10:03 · R4 sabotage: unicidade afrouxada na célula de R3 → a sonda rejeitou o falso verde da duplicata idêntica, rc 1.
+- 2026-12-07 10:03 · R4 sabotage: igualdade com o contador removida da célula de R3 → a sonda rejeitou o falso verde do total obsoleto, rc 1.
+- 2026-12-07 10:03 · `R4` · Sabotagens em cópias isoladas, com grupo próprio, teto de 30 s e memória virtual de 512 MiB. Controles verdes antes e depois. Conferi a prosa de replay e a descrição da cópia do catálogo.
+- 2026-12-07 10:03 · `R4` · A cópia mínima do catálogo reproduziu o achado aberto dos três guias do `check-hat.sh`. Registrei a recorrência no `TODO.md` e incluí os guias somente na cópia descartável para isolar o vermelho de R4.
+- 2026-12-07 10:03 · `R4` · Check `1 0 0` com a célula antiga na cópia isolada e `0 1 1` na entrega `bffdad64`. As duas suítes integrais passaram em 21 etapas. O baseline nominal segue com 70 achados.

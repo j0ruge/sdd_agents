@@ -83,6 +83,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Direção: copiar os guias e testar o controle do catálogo com o conjunto que o sensor lê.
   Fonte: `docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/checkpoint-notas.md`
   — descoberto por `sdd-executor` na missão `20261121-l5-saida-humana-e-contrato-do-runner` (2026-11-25)
+  RECURRED 1: sdd_agents/20261130-sdd-delta-checks (2026-12-07)
 
 - [ ] **O fixture de fast-forward do close esconde falhas na criação do remoto** —
   `tests/check-gates.sh:7514` (`git clone`) — uma rodada de `--only` parou em `HARNESS-BROKEN` sem o diretório

@@ -2,9 +2,9 @@
 missao: 20261130-sdd-delta-checks
 fase: EXEC
 status: done
-sessao: 01a24ff3-7ee3-74e1-b2c1-74c06d194e14
-data: 2026-12-07 07:32
-gate: `tests/run-all.sh` no SHA inicial `367951dc8f7ec07b8aaef4522c3cd38771bcbd78` retornou 0 em 21 etapas. No commit `50ca772503a03f4c6f5ad4ff85c2321cd8e08bdb`, `bash tests/check-todo.sh --count TODO.md` retornou 70 e o Check R3 retornou `0 1`. A reprodução da catraca em cópia isolada terminou com zero falhas (`/tmp/sdd-delta-r3.d7AoQp/sabotage.log`).
+sessao: 01a25067-2a82-7480-90ce-e7ce9b923685
+data: 2026-12-07 10:03
+gate: `tests/run-all.sh` retornou 0 em 21 etapas em `a5718507ac4174ecfaaf656ce58fb8655e253369` e em `bffdad64c30b586eb1caf93dad5a47eef8ee6f4f`. Em `bffdad64c30b586eb1caf93dad5a47eef8ee6f4f`, `bash tests/check-health.sh` retornou 0 e emitiu uma marca por propriedade (Check R4 `0 1 1`).
 ---
 
 # Handoff — EXEC — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -14,16 +14,16 @@ gate: `tests/run-all.sh` no SHA inicial `367951dc8f7ec07b8aaef4522c3cd38771bcbd7
 I1–I3 concluídos. A suíte integral passou nas 21 etapas.
 Na L5c, o replay seletivo executou 9 de 10 Checks, incluindo R1 e R2, com os mesmos vereditos.
 Com a seleção fixa, a REVIEW reaproveitou uma suíte verde e reduziu as chamadas integrais de duas para uma no mesmo SHA.
-R1 e R2 fecharam os dois defeitos funcionais da primeira REVIEW.
-R3 conciliou os 70 achados abertos com a catraca de saúde. A próxima REVIEW revalida os Checks.
+R1 e R2 fecharam os dois defeitos funcionais da primeira REVIEW. R3 conciliou os 70 achados abertos.
+R4 corrige o replay de R3 para baselines comentados ou com entradas conflitantes. A próxima REVIEW revalida os Checks.
 
 ## Estado do repo
 
 - **Branch** — `feat/sdd-delta-checks` no checkout da execução, sem upstream configurado neste ambiente.
-- **Último commit antes do fecho** — `50ca7725`, que atualiza o baseline de saúde.
+- **Último commit antes do fecho** — `bffdad64`, que corrige o Check de R3.
 - **Working tree antes do fecho** — árvore rastreada limpa após o commit da entrega.
-- **Suíte de base** — `tests/run-all.sh` retornou 0 em 21 etapas antes de R3.
-- **Validação da entrega** — Check R3 `0 1` e zero falhas da catraca no controle isolado.
+- **Suíte** — `tests/run-all.sh` retornou 0 em 21 etapas antes e depois de R4.
+- **Validação da entrega** — Check R3 `0 1` no baseline nominal e Check R4 `0 1 1`.
 - **E2E** — `E2E_CMD` está vazio. A suíte do kit percorreu o runner, a REVIEW e a integração com transporte GitHub simulado.
 
 ## O que foi feito
@@ -46,16 +46,24 @@ R3 conciliou os 70 achados abertos com a catraca de saúde. A próxima REVIEW re
 
 - `50ca7725` — R3 registrou no baseline os 70 achados medidos no `TODO.md`. O Check passou de `0 0` para `0 1`. A função da catraca detectou duas falhas quando o total voltou a 69 e uma falha quando as duas linhas coexistiram.
 
+### Correção da terceira REVIEW
+
+- `bffdad64` — R4 fez o Check de R3 aceitar o total atual com comentário final e exigir uma única entrada `todo-findings` correspondente ao contador. A regressão extrai a célula do checkpoint e a executa com `--green` em um checkout descartável. Com a célula antiga, `bash tests/check-health.sh` retornou `1` e reprovou as duas propriedades. Com a célula corrigida, o Check retornou `0 1 1`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | I1–I3, R1–R3, Checks e commits da entrega. |
+| [checkpoint.md](checkpoint.md) | I1–I3, R1–R4, Checks e commits da entrega. |
 | [record-I1.md](record-I1.md) | Comparação no par reconstruído da L5c, com decisão por Check e tempos. |
 | [record-I2.md](record-I2.md) | Continuidade em três rodadas, divergência de Check e integração no PR simulado. |
 | [record-I3.md](record-I3.md) | Piloto com a suíte real, tempos, contagens e correção da fixture de pré-voo. |
 
 ## Boot da próxima fase
+
+### Quarta REVIEW
+
+Leia a [terceira REVIEW](40-review-r3.md) e o [checkpoint](checkpoint.md). Consulte a base com `bin/sdd review-base 20261130-sdd-delta-checks`. Revalide R3 e execute `bash tests/check-health.sh` para R4. A fixture deve aceitar o total correto com comentário e rejeitar o total obsoleto tanto sozinho quanto ao lado do correto. Obtenha a prova da suíte pelo contrato da REVIEW. Execute `tests/run-all.sh` quando faltar prova válida do mesmo SHA e contexto. A verificação usa Bash e Git em checkout local.
 
 ### Terceira REVIEW
 
@@ -95,3 +103,4 @@ Nenhuma pendência de decisão foi identificada no fecho de EXEC.
 
 - A descoberta de rodadas em checkout com colchetes já consta no [TODO.md](../../../TODO.md), com a recorrência desta missão registrada em Contrato e configuração.
 - A interferência de `SDD_MUTANT` na oferta da prova e os dois ajustes de texto da primeira REVIEW constam no [TODO.md](../../../TODO.md).
+- A cópia do catálogo sem os três guias do `check-hat.sh` voltou a falhar na sonda isolada. A recorrência foi registrada no item existente do [TODO.md](../../../TODO.md).
