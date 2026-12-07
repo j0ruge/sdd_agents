@@ -2080,6 +2080,12 @@ CHECKPOINT
         "$ROOT/bin/sdd" _review-suite-use "$mission" "${review_suite[@]}" &&
           review_suite_checkout_drift "$reviewed"
       ) || return 1
+      if review_suite_equivalent_paths "$MD" "$reviewed"; then
+        pass 'worker review-suite accepts equivalent mission directory paths'
+      else
+        fail 'worker review-suite accepts equivalent mission directory paths' \
+          "one suite run and an offer on $reviewed for each path" 'see the path diagnostic above'
+      fi
     else
       (cd "$RR" && bash src/test-ci.sh) || return 1
     fi
@@ -2119,6 +2125,23 @@ CHECKPOINT
     fi
   done
 }
+
+review_suite_equivalent_paths() (
+  local mission_dir="$1" head="$2" path
+  export GHFX="$BOX/ghfx/review-suite-paths"
+  mkdir -p -- "$GHFX" || return 1
+  for path in "$mission_dir" "$mission_dir/" "$mission_dir/."; do
+    : > "$GHFX/events" || return 1
+    worker review-suite "$path" "$head"
+    if [ "$W_RC" != 0 ] || ! grep -Fxq '<!-- sdd:review-suite -->' <<< "$W_OUT" ||
+       [ "$(cat "$GHFX/events")" != "$head" ]; then
+      printf '  review-suite %s: rc=%s, suite witness=%q\n%s\n' \
+        "$path" "$W_RC" "$(cat "$GHFX/events")" "$W_ERR" >&2
+      return 1
+    fi
+  done
+)
+
 got=""
 if exact_review_integration && [ -z "$got" ]; then
   pass 'worker measures review integration on the exact PR head'

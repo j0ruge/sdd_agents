@@ -2507,7 +2507,8 @@ naming the first that fails:
    block publication and merge.
 
 A REVIEW can reuse the full kit suite only from the runner's current boot or the worker's
-`review-suite` result for that invocation. The reviewer verifies the producer's original log
+`review-suite` result for that invocation. The mission directory argument accepts a trailing
+slash or `/.`. The reviewer verifies the producer's original log
 against the same clean checkout, HEAD, configuration, command and execution environment.
 Verification includes the actual bytes and modes of the tracked checkout files.
 Missing or changed evidence makes the reviewer run the full configured suite. The round's
