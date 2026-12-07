@@ -57,3 +57,4 @@
 
 - 2026-12-07 00:11 · I3 · Piloto real comparou duas chamadas no controle e uma no reúso, com o mesmo SHA e veredito verde. Check `0 1 0 1`. Resultado em `record-I3.md`.
 - 2026-12-07 03:23 · `QA` · Três jornadas de CLI verdes no SHA `331b09c09e9a1c73e487228ab96d9a8fa1b24c11`. `tests/run-all.sh` retornou 0 em 21 etapas. Nenhum achado confirmado. Evidências em `30-handoff-qa.md`.
+- 2026-12-07 04:18 · `REVIEW r1` · Checks I1–I3 e suíte integral verdes. Nota B. Achado 1 gerou R1 (prova aceita com bytes ou modo alterados). Achado 2 gerou R2 (caminho com barra final). Os achados 3 e 4 de documentação foram para `TODO.md`.

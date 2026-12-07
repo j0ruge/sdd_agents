@@ -239,6 +239,18 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
+- [ ] **O exemplo da REVIEW omite a escolha de replay integral** —
+  `agents/sdd-reviewer.md:70` (`--review "$mission"`) — a receita usa seleção até quando há insumo incerto.
+  Direção: deixar explícita a chamada integral exigida quando a inspeção não confirma a declaração.
+  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r1.md`
+  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-07)
+
+- [ ] **A seção REVIEW do manual manda repetir a suíte com prova válida** —
+  `docs/pipeline.md:464` (`runs the full`) — a seção do worker permite aproveitar a execução do produtor.
+  Direção: alinhar a instrução sobre verificação da prova e execução integral na falta dela.
+  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r1.md`
+  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-07)
+
 - [ ] **O handoff de R8 da L5b não vincula a saída das sabotagens aos resultados** —
   `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/20-handoff-exec.md:88`
   (`sabotagens do leitor`) — a contagem resume o resultado, mas não aponta a saída de cada mutante e controle.
