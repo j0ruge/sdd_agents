@@ -1,6 +1,6 @@
 ---
 missao: 20261130-sdd-delta-checks
-atualizado: 2026-12-07 10:03
+atualizado: 2026-12-07 17:01
 ---
 
 # Checkpoint — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -16,6 +16,7 @@ atualizado: 2026-12-07 10:03
 | R2 | Aceitar caminhos equivalentes para o diretório da missão em review-suite | `o=$(bash tests/check-worker.sh 2>&1); r=$?; a=$(grep -c '^  ok    worker review-suite accepts equivalent mission directory paths$' <<< "$o"); b=$(grep -c '^  ok    worker measures review integration on the exact PR head$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | 6b659157 |
 | R3 | Conciliar a contagem dos achados abertos com o baseline de saúde | `o=$(bash tests/check-todo.sh --count TODO.md 2>&1); r=$?; a=$(awk -v expected="todo-findings $o" -f tests/check-findings-baseline.awk tests/health-baseline.txt); echo "$r $a"` → `0 1` | done | 50ca7725 |
 | R4 | Alinhar o Check de R3 ao formato e à unicidade do baseline de saúde | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    review Check rejects conflicting todo-findings entries$' <<< "$o"); b=$(grep -c '^  ok    review Check accepts todo-findings with a trailing comment$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | bffdad64 |
+| R5 | Fazer a regressão de saúde acusar a perda do validador na célula de R3 | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    review health regression detects a disconnected R3 check$' <<< "$o"); echo "$r $a"` → `0 1` | pending | — |
 
 ## Incrementos de fix (QA e REVIEW)
 

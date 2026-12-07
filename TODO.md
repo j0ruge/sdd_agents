@@ -264,6 +264,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Direção: guardar os resultados por caso e vincular o comando, seu SHA, rc e saída ao resumo do handoff.
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/40-review-r6.md`
   — descoberto por `sdd-reviewer` na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-27)
+  RECURRED 1: sdd_agents/20261130-sdd-delta-checks (2026-12-07)
 
 - [ ] **O manual do pipeline acumula o guia completo do worker** — `docs/pipeline.md:2044` (`The worker`) —
   A seção do worker tem 507 linhas. Consultar só os verbos ou a prontidão de merge exige navegar pelo manual inteiro.

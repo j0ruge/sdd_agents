@@ -156,3 +156,4 @@ R3 continua esperando `0 1` para o baseline corrente. A calibração do sensor p
 achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 `HEALTH_todo_count_blind` foi detectado com rc 1. Os recibos estão em
 `/home/joruge/.local/state/sdd-worker/20261117-zerar-as-issues/l5e-r5-defensive.0Pxd1viq`.
+- 2026-12-07 17:01 · `R5` · REVIEW r4, achado 1. A troca isolada pela célula antiga de R3 restaurou os dois defeitos com R4 ainda em `0 1 1`. O Check de R5 exige acusar a perda do vínculo.
