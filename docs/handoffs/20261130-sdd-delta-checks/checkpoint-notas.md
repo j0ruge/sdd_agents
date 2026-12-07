@@ -175,3 +175,4 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-07 17:57 · R5 · Célula com comando extra para criar um arquivo sentinela reprovou com rc 1. O arquivo permaneceu ausente.
 - 2026-12-07 17:57 · R5 · Grupos próprios para os ensaios isolados, teto de 120 s por sensor e 512 MiB de memória virtual. Controles verdes antes e depois. Conferi a descrição da cópia. A sintaxe Bash cobre a estrutura da asserção.
 - 2026-12-07 17:57 · `R5` · Check `0 0` na base e `0 1` na entrega `6bc66ad2`. As duas suítes integrais passaram em 21 etapas. Evidência e boot no `20-handoff-exec.md`.
+- 2026-12-07 18:58 · REVIEW r5 · R5 detectou a célula histórica de R3. Achado 1 gerou R6 `pending` porque o replay aceitou o cabeçalho compacto e o teste de saúde retornou 90.
