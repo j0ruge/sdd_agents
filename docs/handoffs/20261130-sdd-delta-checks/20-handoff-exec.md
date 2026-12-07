@@ -2,9 +2,9 @@
 missao: 20261130-sdd-delta-checks
 fase: EXEC
 status: done
-sessao: 01a25067-2a82-7480-90ce-e7ce9b923685
-data: 2026-12-07 10:03
-gate: `tests/run-all.sh` retornou 0 em 21 etapas em `a5718507ac4174ecfaaf656ce58fb8655e253369` e em `bffdad64c30b586eb1caf93dad5a47eef8ee6f4f`. Em `bffdad64c30b586eb1caf93dad5a47eef8ee6f4f`, `bash tests/check-health.sh` retornou 0 e emitiu uma marca por propriedade (Check R4 `0 1 1`).
+sessao: 01a25219-4a57-7e11-b8c2-83f37931325c
+data: 2026-12-07 17:57
+gate: `tests/run-all.sh` retornou 0 em 21 etapas na base `490b791036d374fc022f91c115f511050b887e03` e na árvore da entrega `6bc66ad2d0567b60b66506168d4495239e3eccf4`. Saídas em `/tmp/sdd-r5.iNDXaMoe/baseline.log` e `/tmp/sdd-r5.iNDXaMoe/suite.log`. `bash tests/check-health.sh` retornou 0 e emitiu uma marca de R5 em `6bc66ad2d0567b60b66506168d4495239e3eccf4`. Saída em `/tmp/sdd-r5.iNDXaMoe/health.log`.
 ---
 
 # Handoff — EXEC — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -15,15 +15,15 @@ I1–I3 concluídos. A suíte integral passou nas 21 etapas.
 Na L5c, o replay seletivo executou 9 de 10 Checks, incluindo R1 e R2, com os mesmos vereditos.
 Com a seleção fixa, a REVIEW reaproveitou uma suíte verde e reduziu as chamadas integrais de duas para uma no mesmo SHA.
 R1 e R2 fecharam os dois defeitos funcionais da primeira REVIEW. R3 conciliou os 70 achados abertos.
-R4 corrige o replay de R3 para baselines comentados ou com entradas conflitantes. A próxima REVIEW revalida os Checks.
+R4 corrige o replay de R3 para baselines comentados ou conflitantes. R5 acusa a perda do vínculo entre a célula e o validador.
 
 ## Estado do repo
 
 - **Branch** — `feat/sdd-delta-checks` no checkout da execução, sem upstream configurado neste ambiente.
-- **Último commit antes do fecho** — `bffdad64`, que corrige o Check de R3.
+- **Último commit antes do fecho** — `6bc66ad2`, que vincula o Check de R3 à regressão de saúde.
 - **Working tree antes do fecho** — árvore rastreada limpa após o commit da entrega.
-- **Suíte** — `tests/run-all.sh` retornou 0 em 21 etapas antes e depois de R4.
-- **Validação da entrega** — Check R3 `0 1` no baseline nominal e Check R4 `0 1 1`.
+- **Suíte** — `tests/run-all.sh` retornou 0 em 21 etapas antes e depois de R5.
+- **Validação da entrega** — Check R3 `0 1` no baseline nominal, R4 `0 1 1` e R5 `0 1`.
 - **E2E** — `E2E_CMD` está vazio. A suíte do kit percorreu o runner, a REVIEW e a integração com transporte GitHub simulado.
 
 ## O que foi feito
@@ -50,16 +50,25 @@ R4 corrige o replay de R3 para baselines comentados ou com entradas conflitantes
 
 - `bffdad64` — R4 fez o Check de R3 aceitar o total atual com comentário final e exigir uma única entrada `todo-findings` correspondente ao contador. A regressão extrai a célula do checkpoint e a executa com `--green` em um checkout descartável. Com a célula antiga, `bash tests/check-health.sh` retornou `1` e reprovou as duas propriedades. Com a célula corrigida, o Check retornou `0 1 1`.
 
+### Correção da quarta REVIEW
+
+- `6bc66ad2` — R5 lê a célula única de R3 como texto e confere o comando e a saída esperada. Os casos de R4 continuam executando o validador versionado. O catálogo copia apenas o checkpoint que essa sonda lê.
+- Com a célula histórica de `6ef290c9` restaurada na cópia descartável, `bash tests/check-health.sh` retornou 1 e a marca de R5 desapareceu. As duas marcas de R4 continuaram presentes. O controle retornou 0 com as três marcas. As saídas do ensaio limitado estão em `/tmp/sdd-r5.iNDXaMoe/legacy-cell.log` e `/tmp/sdd-r5.iNDXaMoe/control-after.log`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | I1–I3, R1–R4, Checks e commits da entrega. |
+| [checkpoint.md](checkpoint.md) | I1–I3, R1–R5, Checks e commits da entrega. |
 | [record-I1.md](record-I1.md) | Comparação no par reconstruído da L5c, com decisão por Check e tempos. |
 | [record-I2.md](record-I2.md) | Continuidade em três rodadas, divergência de Check e integração no PR simulado. |
 | [record-I3.md](record-I3.md) | Piloto com a suíte real, tempos, contagens e correção da fixture de pré-voo. |
 
 ## Boot da próxima fase
+
+### Quinta REVIEW
+
+Leia a [quarta REVIEW](40-review-r4.md) e o [checkpoint](checkpoint.md). Consulte a base com `bin/sdd review-base 20261130-sdd-delta-checks` e revalide os Checks. `bash tests/check-health.sh` deve emitir as duas marcas de R4 e a marca de R5. Para repetir o contraste, restaure a célula de R3 de `6ef290c9` em uma cópia descartável e confira o diagnóstico de R5. Obtenha a prova da suíte pelo contrato da REVIEW. Execute `tests/run-all.sh` quando faltar prova válida do mesmo SHA e contexto.
 
 ### Quarta REVIEW
 
@@ -95,6 +104,7 @@ Nenhuma pendência de decisão foi identificada no fecho de EXEC.
 
 ## Riscos e não-feitos
 
+- Uma alteração legítima no comando ou no esperado de R3 exige atualizar a comparação literal em `tests/check-health.sh`.
 - No piloto I1, as execuções se sobrepuseram. A janela observada do seletivo foi de 1.007,025 s e a do integral foi de 1.005,841 s. O ganho confirmado foi um Check a menos. A medição de I3 usou ensaios sequenciais.
 - A comprovação de `local/ci` e do recibo nesta fase usou PR simulado. A verificação no HEAD publicado será feita na integração.
 - A cópia ignorada `.sdd-tmpguard-i2-qjLBQa/` identificada em I2 continua no checkout.

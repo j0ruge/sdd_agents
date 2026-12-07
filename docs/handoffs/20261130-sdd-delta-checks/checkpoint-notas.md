@@ -157,3 +157,21 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 `HEALTH_todo_count_blind` foi detectado com rc 1. Os recibos estão em
 `/home/joruge/.local/state/sdd-worker/20261117-zerar-as-issues/l5e-r5-defensive.0Pxd1viq`.
 - 2026-12-07 17:01 · `R5` · REVIEW r4, achado 1. A troca isolada pela célula antiga de R3 restaurou os dois defeitos com R4 ainda em `0 1 1`. O Check de R5 exige acusar a perda do vínculo.
+- 2026-12-07 17:57 · R5 sabotage: troca da célula pela de `6ef290c9` → Check `1 0` e ausência da marca de R5, com as duas marcas de R4.
+- 2026-12-07 17:57 · R5 sabotage: seleção de R4 em vez de R3 → a comparação da célula reprovou, rc 1.
+- 2026-12-07 17:57 · R5 sabotage: remoção da normalização nas bordas da célula → a comparação da célula reprovou, rc 1.
+- 2026-12-07 17:57 · R5 sabotage: cabeçalho da tabela e caminho do checkpoint alterados em ensaios distintos → cada leitura reprovou, rc 90.
+- 2026-12-07 17:57 · R5 sabotage: diagnóstico estrutural suprimido → a sonda da duplicata acusou o falso verde em vez da recusa com rc 90.
+- 2026-12-07 17:57 · R5 sabotage: unicidade afrouxada → a sonda da duplicata acusou o falso verde `0 1` em vez da recusa com rc 90.
+- 2026-12-07 17:57 · R5 sabotage: leitura do esperado omitida e saída esperada alterada em ensaios distintos → cada comparação reprovou, rc 1.
+- 2026-12-07 17:57 · R5 sabotage: comparação forçada a aceitar → a sonda histórica acusou `0 1` em vez de `1 0`.
+- 2026-12-07 17:57 · R5 sabotage: marca verde retirada → a sonda do controle acusou `0 0` em vez de `0 1`.
+- 2026-12-07 17:57 · R5 sabotage: falha suprimida → a sonda histórica acusou `0 0` em vez de `1 0`.
+- 2026-12-07 17:57 · R5 sabotage: ramo alternativo retirado → a sonda do trecho acusou rc 0 diante de uma célula divergente, esperado rc 1.
+- 2026-12-07 17:57 · R5 sabotage: fechamento do bloco AWK retirado → o analisador reprovou, rc 2.
+- 2026-12-07 17:57 · R5 sabotage: fechamento do heredoc retirado → a sonda de sintaxe acusou delimitador ausente.
+- 2026-12-07 17:57 · R5 sabotage: fechamento da condicional retirado → a sonda de sintaxe reprovou, rc 2.
+- 2026-12-07 17:57 · R5 sabotage: cópia do checkpoint omitida no catálogo → o controle reprovou com `HARNESS-BROKEN` por falta da célula única.
+- 2026-12-07 17:57 · R5 · Célula com comando extra para criar um arquivo sentinela reprovou com rc 1. O arquivo permaneceu ausente.
+- 2026-12-07 17:57 · R5 · Grupos próprios para os ensaios isolados, teto de 120 s por sensor e 512 MiB de memória virtual. Controles verdes antes e depois. Conferi a descrição da cópia. A sintaxe Bash cobre a estrutura da asserção.
+- 2026-12-07 17:57 · `R5` · Check `0 0` na base e `0 1` na entrega `6bc66ad2`. As duas suítes integrais passaram em 21 etapas. Evidência e boot no `20-handoff-exec.md`.
