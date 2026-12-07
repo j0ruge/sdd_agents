@@ -56,3 +56,4 @@
 - 2026-12-06 21:01 · `I3` · Check `0 1 0 1`. O ensaio integral anterior à correção da fixture retornou 1 por herdar o marcador do processo pai. Reproduzido e corrigido na fixture. Piloto pareado pendente, com SHAs e comandos em `record-I3.md`.
 
 - 2026-12-07 00:11 · I3 · Piloto real comparou duas chamadas no controle e uma no reúso, com o mesmo SHA e veredito verde. Check `0 1 0 1`. Resultado em `record-I3.md`.
+- 2026-12-07 03:23 · `QA` · Três jornadas de CLI verdes no SHA `331b09c09e9a1c73e487228ab96d9a8fa1b24c11`. `tests/run-all.sh` retornou 0 em 21 etapas. Nenhum achado confirmado. Evidências em `30-handoff-qa.md`.
