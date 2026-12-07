@@ -9044,11 +9044,11 @@ sandbox() { # sandbox <target-dir> — the whole kit the suite needs, and nothin
   cp "$ROOT/CLAUDE.md" "$ROOT/TODO.md" "$ROOT/README.md" "$ROOT/CONTEXT.md" "$1/"
   # `docs/adr` and NOT `docs`: check-kaizen.sh asserts the runner still names ADR 0003, and the
   # sabotage that strips the citation has to be able to kill it INSIDE a mutant. Three small files,
-  # against a `docs/` tree whose handoffs are megabytes. The health replay needs one checkpoint.
-  # The doc scans in check-todo.sh and check-checkpoint.sh are guarded out under SDD_MUTANT.
-  local mission_dir=docs/handoffs/20261130-sdd-delta-checks
-  mkdir -p "$1/$mission_dir"
-  cp "$ROOT/$mission_dir/checkpoint.md" "$1/$mission_dir/"
+  # against a `docs/` tree whose handoffs are megabytes and which no sensor here reads — the
+  # sensors that DO read the rest of docs/ (check-todo.sh, check-checkpoint.sh) are the ones
+  # run-all.sh guards out under SDD_MUTANT, so this stays the whole kit the suite needs and nothing
+  # more.
+  mkdir -p "$1/docs"
   cp -r "$ROOT/docs/adr" "$1/docs/"
   # `docs/pipeline.md`, one file and not the tree, for the same reason: check-kaizen.sh compares the
   # sdd:series-fields block of it with the keys the series prints (issue 98), and the mutant that

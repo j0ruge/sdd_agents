@@ -154,51 +154,38 @@ broken() { printf '  SENSOR-BROKEN  %s\n' "$1" >&2; exit 90; }
 # what the run stopped saying, so a digest that dropped those would report the silence as silence.
 digest() { grep -E 'suite (green|red)|blind|gates have a mutation|baseline|provenance|finding count|kit healthy|check\(s\) failed|diverged from the skill|grade table has a criterion|mutation: |survivor|TEST_CMD|stamp' <<< "$1" | tr '\n' ' '; }
 
-# Replay the mission's R3 cell alone in a checkout whose baseline the probes can change.
-REVIEW_FIX="$WORK/review-r3"
-mkdir -p "$REVIEW_FIX/tests" || broken "cannot create the review checkout"
-git -C "$REVIEW_FIX" init -q || broken "cannot initialize the review checkout"
-cp "$ROOT/TODO.md" "$REVIEW_FIX/" || broken "cannot copy the review findings"
-cp "$ROOT/tests/check-todo.sh" "$ROOT/tests/isolate-git.sh" "$REVIEW_FIX/tests/" ||
-  broken "cannot copy the review counter"
-awk '/^\| ID \|/ { print; getline; print }
-     /^\| R3 \|/ { print; rows++ }
-     END { exit (rows != 1) }' \
-  "$ROOT/docs/handoffs/20261130-sdd-delta-checks/checkpoint.md" > "$REVIEW_FIX/checkpoint.md" ||
-  broken "cannot isolate the mission Check for R3"
-REVIEW_COUNT="$(bash "$REVIEW_FIX/tests/check-todo.sh" --count "$REVIEW_FIX/TODO.md")" ||
-  broken "cannot count the findings in the review checkout"
+# The suite and the mission Check share a data validator for the findings baseline.
+REVIEW_COUNT="$(bash "$ROOT/tests/check-todo.sh" --count "$ROOT/TODO.md")" ||
+  broken "cannot count the findings for the review baseline"
+[[ "$REVIEW_COUNT" =~ ^[0-9]+$ ]] || broken "the review findings count is not numeric"
 
 probe_review_r3() {
-  local want_rc="$1" want_output="$2" baseline="$3" rc=0 out
-  printf '%s\n' "$baseline" > "$REVIEW_FIX/tests/health-baseline.txt" ||
-    broken "cannot write the review baseline"
-  out="$(bash "$ROOT/tests/check-checkpoint.sh" --green "$REVIEW_FIX/checkpoint.md" 2>&1)" || rc=$?
-  [ "$rc" -eq "$want_rc" ] && grep -qF "$want_output" <<< "$out" && return 0
-  printf '         baseline: %q\n         rc %s: %s\n' "$baseline" "$rc" "$out" >&2
+  local expected="$1" baseline="$2" out
+  out="$(awk -v expected="$REVIEW_CURRENT" -f "$ROOT/tests/check-findings-baseline.awk" <<< "$baseline")" ||
+    broken "cannot validate the review baseline"
+  [ "$out" = "$expected" ] && return 0
+  printf '         baseline: %q\n         result: %s\n' "$baseline" "$out" >&2
   return 1
 }
 
 REVIEW_CURRENT="todo-findings $REVIEW_COUNT"
 REVIEW_STALE="todo-findings $((REVIEW_COUNT - 1))"
-REVIEW_RED="R3: expected '0 1', got '0 0' (rc 0)"
-REVIEW_GREEN="R3 is green (prints '0 1', rc 0)"
-if probe_review_r3 1 "$REVIEW_RED" "$REVIEW_CURRENT"$'\n'"$REVIEW_STALE" &&
-   probe_review_r3 1 "$REVIEW_RED" "$REVIEW_STALE" &&
-   probe_review_r3 1 "$REVIEW_RED" "$REVIEW_CURRENT"$'\n'"$REVIEW_CURRENT" &&
-   probe_review_r3 1 "$REVIEW_RED" '# no live entry'; then
+if probe_review_r3 0 "$REVIEW_CURRENT"$'\n'"$REVIEW_STALE" &&
+   probe_review_r3 0 "$REVIEW_STALE" &&
+   probe_review_r3 0 "$REVIEW_CURRENT"$'\n'"$REVIEW_CURRENT" &&
+   probe_review_r3 0 '# no live entry'; then
   pass "review Check rejects conflicting todo-findings entries"
 else
   fail "review Check rejects conflicting todo-findings entries" \
-       "R3 rejects mixed, obsolete, duplicate and missing entries" "see replay above"
+       "R3 rejects mixed, obsolete, duplicate and missing entries" "see baseline above"
 fi
-if probe_review_r3 0 "$REVIEW_GREEN" "$REVIEW_CURRENT" &&
-   probe_review_r3 0 "$REVIEW_GREEN" "$REVIEW_CURRENT   # backlog count" &&
-   probe_review_r3 0 "$REVIEW_GREEN" "$REVIEW_CURRENT"$'\t\n'"  # $REVIEW_STALE"; then
+if probe_review_r3 1 "$REVIEW_CURRENT" &&
+   probe_review_r3 1 "$REVIEW_CURRENT   # backlog count" &&
+   probe_review_r3 1 "$REVIEW_CURRENT"$'\t\n'"  # $REVIEW_STALE"; then
   pass "review Check accepts todo-findings with a trailing comment"
 else
   fail "review Check accepts todo-findings with a trailing comment" \
-       "R3 accepts the current count with comments or trailing whitespace" "see replay above"
+       "R3 accepts the current count with comments or trailing whitespace" "see baseline above"
 fi
 
 # ---------------------------------------------------------------------------
@@ -269,15 +256,15 @@ build_fixture() {
   #   tests/check-mutation.sh check 3 (every gate has a mutation)
   #   tests/check-gates.sh    check 7 (fixture provenance)
   cp "$ROOT/config/schema.md" "$FIX/config/schema.md"
-  # A finding the FIXTURE OWNS. calibrate() needs at least two findings against an empty baseline —
+  # Findings the FIXTURE OWNS. calibrate() needs at least two findings against an empty baseline —
   # assertion 1 drops one and the rest of the baseline still has to hold — and until this line those
   # two were whatever debt the KIT happened to be carrying at the time. That is a sensor whose floor
   # is satisfied by the bug it is measuring: paying the debt off (the runner started reading
   # `E2E_DIR`) took the count to 1 and this file reported SENSOR-BROKEN for a kit that had just got
-  # healthier. A key documented here and defaulted nowhere is check 5's `doc-without-key`, planted
-  # on purpose and spelled — like $STALE — so it can never collide with a key the runner grows.
+  # healthier. Two documented-only keys keep calibration independent of the findings-count mutant.
+  # These keys are reserved for the fixture so they cannot collide with normal configuration.
   printf '| `%s` | no | — | Planted by tests/check-health.sh: documented on purpose, implemented nowhere. |\n' \
-    'SDD_FIXTURE_ONLY_KEY' >> "$FIX/config/schema.md"
+    'SDD_FIXTURE_ONLY_KEY' 'SDD_FIXTURE_SECOND_KEY' >> "$FIX/config/schema.md"
   cp "$ROOT/tests/check-mutation.sh" "$ROOT/tests/check-gates.sh" "$FIX/tests/"
 
   #   .sdd/config.sh          the TEST_CMD check — the suite the GATES will run, which is not the

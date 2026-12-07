@@ -143,3 +143,16 @@
 - 2026-12-07 10:03 · `R4` · Sabotagens em cópias isoladas, com grupo próprio, teto de 30 s e memória virtual de 512 MiB. Controles verdes antes e depois. Conferi a prosa de replay e a descrição da cópia do catálogo.
 - 2026-12-07 10:03 · `R4` · A cópia mínima do catálogo reproduziu o achado aberto dos três guias do `check-hat.sh`. Registrei a recorrência no `TODO.md` e incluí os guias somente na cópia descartável para isolar o vermelho de R4.
 - 2026-12-07 10:03 · `R4` · Check `1 0 0` com a célula antiga na cópia isolada e `0 1 1` na entrega `bffdad64`. As duas suítes integrais passaram em 21 etapas. O baseline nominal segue com 70 achados.
+
+## Retomada após a interrupção da quarta REVIEW
+
+O Check de R3 e as sondas do `check-health.sh` usam o mesmo validador AWK versionado. A suíte
+automática fornece apenas os dados do baseline ao validador. O catálogo voltou a montar a
+cópia sem o checkpoint da missão.
+
+Com o checkpoint ausente em uma cópia, `check-health.sh` saía com rc 90 antes da correção.
+Na cópia corrigida, a suíte do sensor passou e confirmou as duas marcas de R4. O Check de
+R3 continua esperando `0 1` para o baseline corrente. A calibração do sensor passou a usar dois
+achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
+`HEALTH_todo_count_blind` foi detectado com rc 1. Os recibos estão em
+`/home/joruge/.local/state/sdd-worker/20261117-zerar-as-issues/l5e-r5-defensive.0Pxd1viq`.
