@@ -1823,8 +1823,8 @@ check_one() { # check_one <path> — one checkpoint, no floors, no doc assertion
 # kit, I7 of 20260918-a-excecao-do-chapeu-e-o-genero-diferido, whose `105 finding(s)` was already
 # printed at the plan commit because a RESOLVED item stays in TODO.md until the merge.
 #
-# Replay EXECUTES the cell, which a model wrote. That is why it is a tool and never a gate: neither
-# the runner nor the suite runs mission Checks this way. Each cell runs in a FRESH `bash -c`, from
+# Replay EXECUTES the cell, which a model wrote. Gates only scan. The health regression uses
+# explicit replay on a copy of the R3 cell in a fixture. Each cell runs in a FRESH `bash -c`, from
 # the root of the repository the checkpoint lives in, with stdin closed — never `eval`: even inside
 # $(…) an eval'd cell inherits this file's `set -uo pipefail` and functions, and `printf … | grep -q`
 # answers differently under pipefail than in the shell the executor runs the Check in.

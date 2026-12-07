@@ -154,6 +154,53 @@ broken() { printf '  SENSOR-BROKEN  %s\n' "$1" >&2; exit 90; }
 # what the run stopped saying, so a digest that dropped those would report the silence as silence.
 digest() { grep -E 'suite (green|red)|blind|gates have a mutation|baseline|provenance|finding count|kit healthy|check\(s\) failed|diverged from the skill|grade table has a criterion|mutation: |survivor|TEST_CMD|stamp' <<< "$1" | tr '\n' ' '; }
 
+# Replay the mission's R3 cell alone in a checkout whose baseline the probes can change.
+REVIEW_FIX="$WORK/review-r3"
+mkdir -p "$REVIEW_FIX/tests" || broken "cannot create the review checkout"
+git -C "$REVIEW_FIX" init -q || broken "cannot initialize the review checkout"
+cp "$ROOT/TODO.md" "$REVIEW_FIX/" || broken "cannot copy the review findings"
+cp "$ROOT/tests/check-todo.sh" "$ROOT/tests/isolate-git.sh" "$REVIEW_FIX/tests/" ||
+  broken "cannot copy the review counter"
+awk '/^\| ID \|/ { print; getline; print }
+     /^\| R3 \|/ { print; rows++ }
+     END { exit (rows != 1) }' \
+  "$ROOT/docs/handoffs/20261130-sdd-delta-checks/checkpoint.md" > "$REVIEW_FIX/checkpoint.md" ||
+  broken "cannot isolate the mission Check for R3"
+REVIEW_COUNT="$(bash "$REVIEW_FIX/tests/check-todo.sh" --count "$REVIEW_FIX/TODO.md")" ||
+  broken "cannot count the findings in the review checkout"
+
+probe_review_r3() {
+  local want_rc="$1" want_output="$2" baseline="$3" rc=0 out
+  printf '%s\n' "$baseline" > "$REVIEW_FIX/tests/health-baseline.txt" ||
+    broken "cannot write the review baseline"
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --green "$REVIEW_FIX/checkpoint.md" 2>&1)" || rc=$?
+  [ "$rc" -eq "$want_rc" ] && grep -qF "$want_output" <<< "$out" && return 0
+  printf '         baseline: %q\n         rc %s: %s\n' "$baseline" "$rc" "$out" >&2
+  return 1
+}
+
+REVIEW_CURRENT="todo-findings $REVIEW_COUNT"
+REVIEW_STALE="todo-findings $((REVIEW_COUNT - 1))"
+REVIEW_RED="R3: expected '0 1', got '0 0' (rc 0)"
+REVIEW_GREEN="R3 is green (prints '0 1', rc 0)"
+if probe_review_r3 1 "$REVIEW_RED" "$REVIEW_CURRENT"$'\n'"$REVIEW_STALE" &&
+   probe_review_r3 1 "$REVIEW_RED" "$REVIEW_STALE" &&
+   probe_review_r3 1 "$REVIEW_RED" "$REVIEW_CURRENT"$'\n'"$REVIEW_CURRENT" &&
+   probe_review_r3 1 "$REVIEW_RED" '# no live entry'; then
+  pass "review Check rejects conflicting todo-findings entries"
+else
+  fail "review Check rejects conflicting todo-findings entries" \
+       "R3 rejects mixed, obsolete, duplicate and missing entries" "see replay above"
+fi
+if probe_review_r3 0 "$REVIEW_GREEN" "$REVIEW_CURRENT" &&
+   probe_review_r3 0 "$REVIEW_GREEN" "$REVIEW_CURRENT   # backlog count" &&
+   probe_review_r3 0 "$REVIEW_GREEN" "$REVIEW_CURRENT"$'\t\n'"  # $REVIEW_STALE"; then
+  pass "review Check accepts todo-findings with a trailing comment"
+else
+  fail "review Check accepts todo-findings with a trailing comment" \
+       "R3 accepts the current count with comments or trailing whitespace" "see replay above"
+fi
+
 # ---------------------------------------------------------------------------
 # The fixture
 # ---------------------------------------------------------------------------
