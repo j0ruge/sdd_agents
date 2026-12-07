@@ -1968,6 +1968,40 @@ else
   fail 'pr-ready: all seven true at one sha answers ready with the full sha' "ready $B, rc 0" "$got"
 fi
 
+review_suite_checkout_drift() {
+  local reviewed="$1" kit="$ROOT" TEST_CMD=tests/run-all.sh
+  local checks_log="$BOX/drift-checks" suite_log="$BOX/drift-suite" saved="$BOX/drift-original"
+  local contract drift path expected status check_rc suite_rc suite_source failed=0
+  contract="$(sed -n '/^<!-- sdd:review-measurement -->$/,/^<!-- \/sdd:review-measurement -->$/p' "$kit/agents/sdd-reviewer.md" |
+    sed '/^<!-- /d; /^```/d')" || return 1
+  [ -n "$contract" ] || return 1
+  for drift in mode bytes input; do
+    path="$TEST_CMD"
+    if [ "$drift" = input ]; then path='src/suite input.txt'; fi
+    cp -p -- "$path" "$saved" || return 1
+    case "$drift" in
+      mode) chmod a-x -- "$path" || return 1; expected=126 ;;
+      bytes|input)
+        sed 's/$/\r/' "$saved" > "$path" && gitc add -- "$path" || return 1
+        expected=127
+        if [ "$drift" = input ]; then expected=1; fi
+        ;;
+    esac
+    status="$(gitc status --porcelain)" || return 1
+    [ "$(gitc rev-parse HEAD)" = "$reviewed" ] && [ -z "$status" ] ||
+      { printf 'Fixture drift %s must keep HEAD and Git status unchanged\n' "$drift"; return 1; }
+    eval "$contract" || return 1
+    [ "$check_rc" = 0 ] || { cat "$checks_log"; return 1; }
+    if [ "$suite_source" != executed ] || [ "$suite_rc" != "$expected" ]; then
+      printf 'Suite drift %s: expected executed rc %s, got %s rc %s\n' "$drift" "$expected" "$suite_source" "$suite_rc"
+      cat "$suite_log"
+      failed=1
+    fi
+    cp -p -- "$saved" "$path" && gitc add -- "$path" || return 1
+  done
+  return "$failed"
+}
+
 exact_review_integration() {
   # Measure selection in a plain checkout while the round reader has a backlog item for bracketed paths.
   local review_repo="$BOX_ROOT/ready-review"
@@ -1995,8 +2029,9 @@ CHECKPOINT
   printf '.sdd/logs/\n' >> "$RR/.gitignore"
   mkdir -p "$RR/tests"
   printf '%s\n' '#!/usr/bin/env bash' ': "${FIXTURE_REVIEW_SUITE_RC:=0}"' 'if [ "$FIXTURE_REVIEW_SUITE_RC" != 0 ]; then exit "$FIXTURE_REVIEW_SUITE_RC"; fi' \
-    'exec bash src/test-ci.sh' > "$RR/tests/run-all.sh"
+    "grep -qx ok 'src/suite input.txt' || exit 1" 'exec bash src/test-ci.sh' > "$RR/tests/run-all.sh"
   chmod +x "$RR/tests/run-all.sh"
+  printf 'ok\n' > "$RR/src/suite input.txt"
   printf 'pass\n' > "$RR/src/old-check.txt"
   gitc add . && gitc commit -qm 'Declare the integration fixture Checks' || return 1
   origin="$(gitc rev-parse HEAD)" || return 1
@@ -2029,6 +2064,7 @@ CHECKPOINT
       grep -Fq "\"origin_head\":\"$origin\"" "$evidence" &&
       grep -Fq 'I2 executed: inputs changed' "$evidence" || { sed -n '/^  /p' "$evidence"; return 1; }
     if [ "$mode" = reuse ]; then
+      gitc config core.filemode false && gitc config core.autocrlf true || return 1
       FIXTURE_REVIEW_SUITE_RC=7 worker review-suite "$MD" "$reviewed"
       if [ "$W_RC" != 7 ] || [ -n "$W_OUT" ]; then
         printf 'Expected a failed producer with no proof, got rc %s and %s\n' "$W_RC" "$W_OUT"
@@ -2041,7 +2077,8 @@ CHECKPOINT
         local review_suite=() offer
         offer="$(sed '/^<!-- /d' <<< "$W_OUT")"
         eval "$offer"
-        "$ROOT/bin/sdd" _review-suite-use "$mission" "${review_suite[@]}"
+        "$ROOT/bin/sdd" _review-suite-use "$mission" "${review_suite[@]}" &&
+          review_suite_checkout_drift "$reviewed"
       ) || return 1
     else
       (cd "$RR" && bash src/test-ci.sh) || return 1
@@ -2086,6 +2123,7 @@ got=""
 if exact_review_integration && [ -z "$got" ]; then
   pass 'worker measures review integration on the exact PR head'
   pass 'worker keeps published head testing independent of review reuse'
+  pass 'worker rejects suite proof after checkout mode or byte drift'
 else
   fail 'worker measures review integration on the exact PR head' \
     'complete TEST_CMD on the published head, plus the corresponding status and receipt' "${got:-review evidence or suite witness missing}"

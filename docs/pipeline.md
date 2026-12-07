@@ -2509,6 +2509,7 @@ naming the first that fails:
 A REVIEW can reuse the full kit suite only from the runner's current boot or the worker's
 `review-suite` result for that invocation. The reviewer verifies the producer's original log
 against the same clean checkout, HEAD, configuration, command and execution environment.
+Verification includes the actual bytes and modes of the tracked checkout files.
 Missing or changed evidence makes the reviewer run the full configured suite. The round's
 `gate:` records the suite's rc and original producer and log when reused, independently of the
 Check verdict. Runner gates revalidate after the phase.

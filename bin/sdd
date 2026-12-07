@@ -14743,6 +14743,24 @@ review_suite_context() (
   if grep -Eq '^[a-zS] ' <<< "$index"; then return 1; fi
   index="$(git ls-files -s -z | sha256sum)" || return 1
   printf '%s\0' "$mode" "$root" "$gitdir" "$head" "$index"
+  # Git status can hide checkout conversions and mode changes.
+  python3 -I -S - <<'PY' || return 1
+import hashlib
+import os
+import stat
+import subprocess
+
+paths = subprocess.check_output(["git", "ls-files", "-z"])
+for path in paths.split(b"\0")[:-1]:
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        mode = os.fstat(stream.fileno()).st_mode
+        if not stat.S_ISREG(mode):
+            raise SystemExit(1)
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+        print(mode, digest.hexdigest())
+PY
   git config --null --list || return 1
   uname -srm && date '+%F' && umask || return 1
   local -a volatile=(-u _ -u OLDPWD -u SHLVL -u GIT_REFLOG_ACTION -u SDD_CHECK_TAG -u SDD_COORDINATION_ID)
