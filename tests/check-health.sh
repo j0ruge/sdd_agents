@@ -188,6 +188,24 @@ else
        "R3 accepts the current count with comments or trailing whitespace" "see baseline above"
 fi
 
+# The probes above exercise the validator. Compare the entire Check cell as data to tie them to R3.
+REVIEW_R3_CELL="$(awk -F '|' '
+  /^\| ID \|/,/^$/ {
+    if ($2 ~ /^[ \t]*R3[ \t]*$/) { gsub(/^[ \t]+|[ \t]+$/, "", $4); print $4; rows++ }
+  }
+  END { exit (rows != 1) }
+' "$ROOT/docs/handoffs/20261130-sdd-delta-checks/checkpoint.md")" ||
+  broken "cannot read a unique R3 Check from the mission checkpoint"
+IFS= read -r REVIEW_R3_EXPECTED <<'CHECK'
+`o=$(bash tests/check-todo.sh --count TODO.md 2>&1); r=$?; a=$(awk -v expected="todo-findings $o" -f tests/check-findings-baseline.awk tests/health-baseline.txt); echo "$r $a"` → `0 1`
+CHECK
+if [[ "$REVIEW_R3_CELL" == "$REVIEW_R3_EXPECTED" ]]; then
+  pass "review health regression detects a disconnected R3 check"
+else
+  fail "review health regression detects a disconnected R3 check" \
+       "R3 invokes the shared validator and expects 0 1" "a different Check cell"
+fi
+
 # ---------------------------------------------------------------------------
 # The fixture
 # ---------------------------------------------------------------------------
