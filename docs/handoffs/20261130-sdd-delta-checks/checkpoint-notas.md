@@ -88,3 +88,4 @@
 - 2026-12-07 07:32 · R3 sabotage: total de 70 trocado por 69 em cópia isolada → Check `0 0` e duas falhas da catraca.
 - 2026-12-07 07:32 · R3 sabotage: linha 69 recolocada ao lado de 70 → a catraca rejeitou a entrada obsoleta com rc 1. O Check isolado retornou `0 1`.
 - 2026-12-07 07:32 · `R3` · Suíte de base verde em 21 etapas. Check `0 0` no HEAD inicial e `0 1` na entrega `50ca7725`. Controles da catraca verdes antes e depois, com grupo próprio, teto de 30 s e memória virtual de 512 MiB.
+2026-12-07 08:40 · REVIEW r3 · Achados 1 e 2 viraram R4. O baseline com 70 e 69 passou no Check de R3 e falhou na catraca. A linha válida com comentário obteve o resultado inverso. O baseline vigente com 70 passou, assim como os seis Checks e a suíte de 21 etapas.
