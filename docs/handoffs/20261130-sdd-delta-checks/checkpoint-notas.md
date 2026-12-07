@@ -84,3 +84,4 @@
 - 2026-12-07 05:58 · R2 sabotage: extração restaurada para o argumento original → a barra final deixou o nome vazio, rc 1
 - 2026-12-07 05:58 · `R2` · Sabotagens em cópia isolada, com grupo próprio, teto de 30 s e 512 MiB. Controles verdes antes e depois. Restaurar apenas a declaração local ou o argumento de repo_root manteve o probe verde: a CLI só usa a variável nessa chamada e o Git resolve as grafias da fixture. Conferi o parágrafo do manual e a orientação do worker.
 - 2026-12-07 05:58 · `R2` · Red com barra final, rc 1 e nenhuma execução. Check `0 1 1`, 141 sondas do worker e suíte integral de base verde em 21 etapas. Entrega `6b659157`.
+- 2026-12-07 07:00 · REVIEW r2 · Achado 1 virou R3. O contador mediu 70 achados e a catraca leu 69 no baseline. Check R3 retornou 0 0. R1 e R2 foram confirmados e os cinco Checks concluídos e a suíte ficaram verdes.
