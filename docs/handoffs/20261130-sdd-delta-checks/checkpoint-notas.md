@@ -202,3 +202,4 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-07 19:49 · R6 sabotage: linha 6 da antiga leitura recolocada → caso linha-antiga-6 observou rc/marcas R6/R5 2 0 0.
 - 2026-12-07 19:49 · R6 sabotage: linha em branco após a asserção retirada → a sonda manteve 0 1 1 porque a separação é visual.
 - 2026-12-07 19:49 · `R6` · Entrega `12b1a93e`. A suíte integral passou nas 21 etapas da base e da entrega. O replay isolado confirmou `0 1 1`, e o catálogo detectou o mutante com o cabeçalho compacto. Evidência e boot no `20-handoff-exec.md`.
+- 2026-12-07 20:52 · R7 · A REVIEW r6 reproduziu rc 90 no teste de saúde com uma tabela citada que o replay ignora. O Check de R7 mediu `0 0 1 1` para o esperado `0 1 1 1`.
