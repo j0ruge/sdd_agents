@@ -88,3 +88,27 @@ Os modos `control-producer` e `control-reviewer` medem as duas invocações inte
 do controle. É possível executá-los em janelas distintas com a mesma identidade verificada.
 Comparar rc, contagem, tempo por produtor, tempo total, HEAD inicial e final e efeito da ordem. O plano exige a comparação real antes de
 fechar I3. A linha segue `pending`.
+
+## Comparação real após isolar a fixture
+
+Os três trechos passaram no mesmo HEAD **`eb472acf676865bfccffb0989c61cfb9fa5ef972`** e com a mesma
+identidade efetiva **`3e46107eab607f7ed4c9c3dc9a2f7fe8a42ca38f67e7b9625fa3b7ba3e348245`**. Os arquivos do runner, do worker,
+dos testes e da configuração conferem com a entrega. A escolha fixa de Checks foi
+I1 e o veredito foi verde tanto no modo integral quanto no que consumiu a prova.
+
+| Trecho | Suíte do produtor (ms) | Ação do revisor (ms) | Tempo do trecho (ms) | SHA-256 do log |
+|---|---:|---:|---:|---|
+| reused | 1799370 | 472 | 1800504 | `0080f10a5093aed180d9e2336f5328f9424c7c756018a350aad09c417e196ce6` |
+| control-producer | 1796955 | — | 1797397 | `68a6d1df101bc0a8b7a37684462f79cca5e047a34f875f199dad7323603e2db9` |
+| control-reviewer | — | 1698925 | 1699352 | `41f30be8ac26cc90712840c11ddeddedcdaba52a23de41e0c5713a288653d3c2` |
+
+O controle atual executou duas suítes integrais. No modo reutilizado, o produtor
+executou uma e o revisor validou e leu os mesmos bytes desse log, com resultado verde.
+O veredito e a seleção de Checks permaneceram iguais. O tempo observado foi
+3496749 ms somando os controles e 1800504 ms com reúso. As três execuções foram
+sequenciais, em ordem reúso, produtor de controle e revisor de controle.
+As fixtures preservaram a suíte de integração independente no HEAD publicado.
+
+Logs brutos e recibos em `/home/joruge/.local/state/sdd-worker/20261117-zerar-as-issues/resume-l5e-i3-pilot.5daWsm`.
+
+O Check I3 no checkout da missão mediu `0 1 0 1`. Recibos em `/home/joruge/.local/state/sdd-worker/20261117-zerar-as-issues/resume-l5e-i3-pilot.5daWsm/i3-runner.log` e `/home/joruge/.local/state/sdd-worker/20261117-zerar-as-issues/resume-l5e-i3-pilot.5daWsm/i3-worker.log`.

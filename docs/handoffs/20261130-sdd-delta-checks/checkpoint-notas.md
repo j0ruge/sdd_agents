@@ -54,3 +54,5 @@
 - 2026-12-06 18:10 · I1 · Após timeout da sessão Codex, a entrega e os recibos foram conferidos e o commit e0f69ebc5ef6a4942c6a9e8f39d05bc3ae0509f3 foi gravado no checkout oficial. O SHA provisório da sessão privada foi substituído no checkpoint.
 - 2026-12-06 20:06 · `I2` · Check `0 1 0 1` e suíte integral verdes em 21 etapas. Controle e seletivo no mesmo HEAD, cadeia validada e integração independente no PR simulado em `record-I2.md`. A cópia ignorada `.sdd-tmpguard-i2-qjLBQa` ficou no checkout porque o ambiente recusou sua remoção.
 - 2026-12-06 21:01 · `I3` · Check `0 1 0 1`. O ensaio integral anterior à correção da fixture retornou 1 por herdar o marcador do processo pai. Reproduzido e corrigido na fixture. Piloto pareado pendente, com SHAs e comandos em `record-I3.md`.
+
+- 2026-12-07 00:11 · I3 · Piloto real comparou duas chamadas no controle e uma no reúso, com o mesmo SHA e veredito verde. Check `0 1 0 1`. Resultado em `record-I3.md`.
