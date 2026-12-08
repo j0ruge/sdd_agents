@@ -4473,6 +4473,8 @@ case "${1:-}" in
               if [ "$#" -ne 2 ] || [ -z "$2" ]; then fail "$1 takes one mission directory"; exit 96; fi
               risk_links "$2" "$1"; exit $? ;;
   --check)    check_one "${2-}"; exit $? ;;
+  # Parsed rows as data for check-health.sh. A dash reads stdin.
+  --rows)     rows_of "${2:--}"; exit $? ;;
   --scan)     scan "${2-}"; exit $? ;;
   --calibrate) calibrate "${2-}"; exit $? ;;
   --red)      red_args "$@"; exit $? ;;
