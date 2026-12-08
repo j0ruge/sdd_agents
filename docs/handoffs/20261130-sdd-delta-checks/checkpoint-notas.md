@@ -317,3 +317,4 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-08 16:39 · R9 sabotage: chamada de falha e diagnóstico, sonda íntegra ante o defeito → sonda mediu `1 0 1 1`.
 - 2026-12-08 16:39 · R9 sabotage: chamada de falha e diagnóstico, asserção neutralizada ante o mesmo defeito → sonda mediu `0 0 0 0`.
 - 2026-12-08 16:39 · `R9` · Entrega `f2c3d225`. Check vermelho `1 0` e replay verde `0 1`. A suíte passou nas 21 etapas na base e na entrega. Evidências no `20-handoff-exec.md`.
+2026-12-08 17:49 · REVIEW r9 · R10 `pending` pelos achados 1 e 2, com caso de parágrafo de lista e linha de dados parecida com separador. Platô em Error Handling (B).

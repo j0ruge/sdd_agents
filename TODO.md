@@ -165,6 +165,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Contrato e configuração
 
+- [ ] **A leitura de R3 aceita linhas de blocos HTML** —
+  `tests/check-checkpoint.sh:1293` (`markdown_atx(text)`) — R3 em `<pre>` ocupa o lugar da linha real na saúde.
+  Direção: medir o encerramento da tabela antes do bloco HTML.
+  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r9.md`
+  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-08)
+
 - [ ] **A busca da rodada falha com colchetes no caminho do checkout** —
   `bin/sdd:1162` (`latest_matching`) — o runner não localizou uma rodada presente no checkout do fixture.
   Direção: separar o diretório literal do padrão de arquivo e medir a descoberta com caminhos especiais.
@@ -245,6 +251,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Saída humana e cosmética
 
 ### Comentário e registro
+
+- [ ] **O TL;DR do EXEC generaliza a fronteira de lista medida em R9** —
+  `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md:18` (`R9 mantém a leitura de R3`) —
+  A garantia anunciada inclui o parágrafo de lista que ainda produz R3.
+  Direção: descrever os contrastes realmente medidos em R9.
+  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r9.md`
+  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-08)
 
 - [ ] **O exemplo da REVIEW omite a escolha de replay integral** —
   `agents/sdd-reviewer.md:70` (`--review "$mission"`) — a receita usa seleção até quando há insumo incerto.
