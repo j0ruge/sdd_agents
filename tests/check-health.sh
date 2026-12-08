@@ -238,6 +238,18 @@ else
        "one real R3 alongside examples, no result for quoted-only or duplicate real rows" "${REVIEW_R3_UNQUOTED:-no unique R3 Check}"
 fi
 
+REVIEW_R3_LOOSE="${REVIEW_R3_TABLE##*$'\n'}"
+REVIEW_R3_NO_DELIMITER="${REVIEW_R3_TABLE%%$'\n'*}"$'\n'"$REVIEW_R3_LOOSE"
+if REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_TABLE"$'\n## Examples\n'"$REVIEW_R3_LOOSE"$'\n\n'"$REVIEW_R3_LOOSE")" &&
+   [[ "$REVIEW_R3_ACTIVE" == "$REVIEW_R3_EXPECTED" ]] &&
+   ! review_r3_cell <<< "$REVIEW_R3_LOOSE" >/dev/null &&
+   ! review_r3_cell <<< "$REVIEW_R3_NO_DELIMITER" >/dev/null; then
+  pass "R3 health check requires an active increment table row"
+else
+  fail "R3 health check requires an active increment table row" \
+       "one real R3 alongside loose rows, no result without an increment table" "${REVIEW_R3_ACTIVE:-no unique R3 Check}"
+fi
+
 # ---------------------------------------------------------------------------
 # The fixture
 # ---------------------------------------------------------------------------

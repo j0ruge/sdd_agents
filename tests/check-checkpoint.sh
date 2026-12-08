@@ -1454,7 +1454,7 @@ MARKDOWN_EXAMPLES_AWK='
 # that quotes a pipe is refused with it, as GFM renders it a row; a blank line cures it, and
 # build_tree's template carries that blank line, as the real one does.
 rows_of() {
-  awk -F'|' "$MARKDOWN_EXAMPLES_AWK"'
+  awk -F'|' -v increment_table_only="${2:-0}" "$MARKDOWN_EXAMPLES_AWK"'
     function checkpoint_record(   id, status, chk) {
       if ($0 ~ /^[ \t]*$/) tbl = 0
       bare = (tbl && /\|/ && !/^[ \t]*\|/)
@@ -1477,8 +1477,14 @@ rows_of() {
     END {
       for (markdown_row = 1; markdown_row <= NR; markdown_row++) {
         $0 = markdown_rows[markdown_row]
-        if (markdown_example($0)) tbl = 0
-        else checkpoint_record()
+        if (markdown_example($0)) tbl = increment_header = 0
+        else if (!increment_table_only) checkpoint_record()
+        else if (tbl && markdown_continuation(markdown_row, 0) != "") checkpoint_record()
+        else {
+          tbl = increment_header && markdown_table_columns($0, 1) == 5
+          wide = tbl
+          increment_header = $0 ~ /^[ \t]*\|?[ \t]*ID[ \t]*\|[^|]*\|[^|]*\|[ \t]*Status[ \t]*\|[ \t]*Commit[ \t]*\|?[ \t\r]*$/
+        }
       }
     }' "$1"
 }
@@ -4473,8 +4479,8 @@ case "${1:-}" in
               if [ "$#" -ne 2 ] || [ -z "$2" ]; then fail "$1 takes one mission directory"; exit 96; fi
               risk_links "$2" "$1"; exit $? ;;
   --check)    check_one "${2-}"; exit $? ;;
-  # Parsed rows as data for check-health.sh. A dash reads stdin.
-  --rows)     rows_of "${2:--}"; exit $? ;;
+  # Parsed rows from increment tables for check-health.sh. A dash reads stdin.
+  --rows)     rows_of "${2:--}" 1; exit $? ;;
   --scan)     scan "${2-}"; exit $? ;;
   --calibrate) calibrate "${2-}"; exit $? ;;
   --red)      red_args "$@"; exit $? ;;
