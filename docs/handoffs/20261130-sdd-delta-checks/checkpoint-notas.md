@@ -244,3 +244,31 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-07 21:44 · R7 · A primeira execução da entrega apontou duas âncoras deslocadas. A explicação foi movida para junto da opção interna e as 70 âncoras passaram.
 - 2026-12-07 21:44 · `R7` · Entrega `e20d2bb2`. Check vermelho `1 0 1 1`, replay da entrega `0 1 1 1` e suíte integral verde nas 21 etapas da base e da entrega. A sonda com exemplos e o catálogo estão no `20-handoff-exec.md`.
 - 2026-12-07 22:52 · REVIEW r7 · Achado #1 gerou `R8` `pending`. A saúde retornou 90 com um R3 real e uma linha avulsa, e retornou 0 quando só restou a linha avulsa. O vermelho de R8 mediu `0 0 1 1 1`.
+- 2026-12-07 23:46 · R8 sabotage: parâmetro que ativa a leitura da tabela omitido → sonda linha-avulsa observou rc 0 e 1 linha(s).
+- 2026-12-07 23:46 · R8 sabotage: cabeçalho preservado depois de um bloco de código → sonda separador-fora-do-bloco observou rc 0 e 1 linha(s).
+- 2026-12-07 23:46 · R8 sabotage: ramo da validação legada retirado → sonda legado observou ok    avulsa.md: 0 row(s), 0 under the anchor rule, none blind.
+- 2026-12-07 23:46 · R8 sabotage: chamada incondicional antiga restaurada → sonda linha-avulsa observou rc 0 e 1 linha(s).
+- 2026-12-07 23:46 · R8 sabotage: abertura da leitura do cabeçalho retirada → sonda alinhamento observou rc 2 e 2 linha(s).
+- 2026-12-07 23:46 · R8 sabotage: fecho da leitura do cabeçalho retirado → sonda alinhamento observou rc 2 e 1 linha(s).
+- 2026-12-07 23:46 · R8 sabotage: fronteira do título Markdown ignorada → sonda titulo-junto observou rc 0 e 2 linha(s).
+- 2026-12-07 23:46 · R8 sabotage: emissão das linhas da tabela retirada → sonda alinhamento observou rc 0 e 0 linha(s).
+- 2026-12-07 23:46 · R8 sabotage: separador dispensado → sonda sem-separador observou rc 0 e 1 linha(s).
+- 2026-12-07 23:46 · R8 sabotage: estado que preserva o diagnóstico de linha curta removido → sonda linha-curta observou rc 0 e 0 linha(s).
+- 2026-12-07 23:46 · R8 sabotage: última coluna do cabeçalho tornou-se livre → sonda coluna-final-diferente observou rc 0 e 1 linha(s).
+- 2026-12-07 23:46 · R8 sabotage: opção interna voltou a solicitar todas as linhas → sonda linha-avulsa observou rc 0 e 1 linha(s).
+- 2026-12-07 23:46 · R8 sabotage: comentário da opção retirado → controle manteve as marcas, pois a linha documenta a interface.
+- 2026-12-07 23:46 · R8 sabotage: linha avulsa retirada da fixture → controle de saúde observou 1 0 1 1 1.
+- 2026-12-07 23:46 · R8 sabotage: fixture sem delimitador retirada → controle de saúde observou 1 0 1 1 1.
+- 2026-12-07 23:46 · R8 sabotage: consulta do cenário positivo retirada → controle de saúde observou 2 0 1 1 1.
+- 2026-12-07 23:46 · R8 sabotage: marca verde removida → controle de saúde observou 0 0 1 1 1.
+- 2026-12-07 23:46 · R8 sabotage: ramificação vermelha retirada → controle de saúde observou 1 1 1 1 1.
+- 2026-12-07 23:46 · R8 sabotage: fecho da asserção retirado → controle de saúde observou 2 0 1 1 1.
+- 2026-12-07 23:46 · R8 sabotage: comparação da célula exata retirada → sonda pareada celula mudou de 1 0 1 1 1 para 0 1 1 1 1.
+- 2026-12-07 23:46 · R8 sabotage: recusa do caso só com linha avulsa retirada → sonda pareada avulsa mudou de 1 0 1 1 1 para 0 1 1 1 1.
+- 2026-12-07 23:46 · R8 sabotage: recusa do caso sem delimitador retirada → sonda pareada delimitador mudou de 1 0 1 1 1 para 0 1 1 1 1.
+- 2026-12-07 23:46 · R8 sabotage: chamada de falha neutralizada → sonda pareada avulsa mudou de 1 0 1 1 1 para 0 0 1 1 1.
+- 2026-12-07 23:46 · R8 sabotage: diagnóstico esvaziado → sonda pareada avulsa mudou de 1 0 1 1 1 para 1 0 1 1 1 e perdeu o diagnóstico.
+- 2026-12-07 23:46 · R8 sabotage: linha incondicional antiga reposta literalmente → a sonda de saúde rejeitou a leitura.
+- 2026-12-07 23:46 · R8 sabotage: comentário anterior reposto → as marcas se mantiveram, pois a linha só descreve a entrada.
+- 2026-12-07 23:46 · R8 sabotage: linha em branco após a asserção retirada → o controle se manteve verde, pois a linha separa os blocos.
+- 2026-12-07 23:46 · `R8` · Entrega `ed43fda6`. Check vermelho `1 0 1 1 1` e replay verde `0 1 1 1 1`. A suíte integral passou nas 21 etapas da base e da entrega. A reprodução e as sondas estão no `20-handoff-exec.md`.

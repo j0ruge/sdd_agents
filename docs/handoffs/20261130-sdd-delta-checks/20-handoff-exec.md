@@ -2,9 +2,9 @@
 missao: 20261130-sdd-delta-checks
 fase: EXEC
 status: done
-sessao: 01a252ec-ac25-7d40-8d4b-5b44cdb96d21
-data: 2026-12-07 21:44
-gate: `tests/run-all.sh` retornou 0 nas 21 etapas da base `6dcd8ffe5839d63c41c9e31087a742fd9c032ed6` (1331 s) e da árvore de entrega `e20d2bb24633150365f33bee0b568c1c4b07134a` (1306 s). Saídas em `/tmp/sdd-r7.EvWSENVZ/base.log` e `/tmp/sdd-r7.EvWSENVZ/suite-final.log`. O Check de R7 no replay isolado da entrega mediu `0 1 1 1` em `/tmp/sdd-r7.EvWSENVZ/replay-final.log`. O vermelho `1 0 1 1` está em `/tmp/sdd-r7.EvWSENVZ/red-r7.log`.
+sessao: 01a2535a-bef0-76f2-b6b3-0cacb1a402b6
+data: 2026-12-07 23:46
+gate: `tests/run-all.sh` retornou 0 em 21 etapas na base `00e7dde9eeb85d89eba839652372565be4eb1521` (1608,74 s) e na árvore `c85b10a8277a9c6bc5d75661737beeda9dad4329` gravada em `ed43fda63927e93529afeb33bb8ec10af21f9602` (1522,62 s). Saídas em `/tmp/sdd-r8-base.7vas0H/suite.log` e `/tmp/sdd-r8-base.7vas0H/suite-final.log`. O Check de R8 mediu `1 0 1 1 1` antes do conserto e `0 1 1 1 1` no replay isolado da entrega. Saídas em `/tmp/sdd-r8-base.7vas0H/red-r8.log` e `/tmp/sdd-r8-base.7vas0H/replay-r8.log`.
 ---
 
 # Handoff — EXEC — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -15,15 +15,15 @@ I1–I3 concluídos. A suíte integral passou nas 21 etapas.
 Na L5c, o replay seletivo executou 9 de 10 Checks, incluindo R1 e R2, com os mesmos vereditos.
 Com a seleção fixa, a REVIEW reaproveitou uma suíte verde e reduziu as chamadas integrais de duas para uma no mesmo SHA.
 R1 e R2 fecharam os dois defeitos funcionais da primeira REVIEW. R3 conciliou os 70 achados abertos.
-R7 põe o teste de saúde e o replay no mesmo leitor. As tabelas citadas em blocos de código ficam fora da seleção de R3.
+R8 exige que a sonda de saúde leia R3 na tabela de incrementos. Linhas avulsas e tabelas citadas ficam fora da seleção.
 
 ## Estado do repo
 
 - **Branch** — `feat/sdd-delta-checks` no checkout da execução, sem upstream configurado neste ambiente.
-- **Último commit antes do fecho** — `e20d2bb2`, que compartilha a leitura do replay com o teste de saúde.
+- **Último commit antes do fecho** — `ed43fda6`, que torna a sonda de R3 dependente da tabela de incrementos.
 - **Working tree antes do fecho** — árvore rastreada limpa após o commit da entrega.
-- **Suíte** — `tests/run-all.sh` retornou 0 em 21 etapas antes e depois de R7. A execução da entrega levou 1306 s.
-- **Validação da entrega** — Check R7 `0 1 1 1`, com as marcas de R5 e R6 presentes. As 70 âncoras do `TODO.md` passaram.
+- **Suíte** — `tests/run-all.sh` retornou 0 em 21 etapas antes e depois de R8. A execução da entrega levou 1522,62 s.
+- **Validação da entrega** — Check R8 `0 1 1 1 1`, com as marcas de R5 a R7 presentes. As 70 âncoras do `TODO.md` passaram.
 - **E2E** — `E2E_CMD` está vazio. A suíte do kit percorreu o runner, a REVIEW e a integração com transporte GitHub simulado.
 
 ## O que foi feito
@@ -68,16 +68,27 @@ R7 põe o teste de saúde e o replay no mesmo leitor. As tabelas citadas em bloc
 - O Check R7 mediu `1 0 1 1` com o leitor anterior e `0 1 1 1` no replay isolado da entrega. Em duas cópias com exemplos, o teste de saúde passou de rc 90 para rc 0. O replay observou R3 uma vez em cada cópia, com saída `0 1` e rc 0 em `/tmp/sdd-r7.EvWSENVZ/replay-r3-final.log`.
 - A sabotagem de cada trecho usou grupo de processos próprio, prazo de 20 s e 512 MiB de memória virtual por processo. Os controles e os ensaios pareados estão em `/tmp/sdd-r7.EvWSENVZ/sabotage-final.log`. O catálogo detectou `HEALTH_todo_count_blind` com o exemplo cercado, conforme `/tmp/sdd-r7.EvWSENVZ/catalogue.log`.
 
+### Correção da sétima REVIEW
+
+- `ed43fda6` — R8 faz a opção interna `--rows` emitir as linhas sob cabeçalho e separador da tabela de incrementos. A sonda exige uma única célula ativa de R3 e ignora linhas avulsas e tabelas citadas.
+- Com `SDD_MUTANT=1 bash tests/check-checkpoint.sh --red docs/handoffs/20261130-sdd-delta-checks/checkpoint.md --only R8`, a regressão mediu `1 0 1 1 1` com o leitor anterior. O replay de uma linha com `bash tests/check-checkpoint.sh --green <cópia-do-checkpoint>` mediu `0 1 1 1 1` na entrega. [Vermelho de R8](/tmp/sdd-r8-base.7vas0H/red-r8.log) · [Replay de R8](/tmp/sdd-r8-base.7vas0H/replay-r8.log)
+- Com a célula real e uma cópia avulsa marcada `pending`, a parte da sonda que lê R3 retornou 0. Ao retirar a linha real, retornou 90. [Caso com R3 real](/tmp/sdd-r8-base.7vas0H/r3-real-e-avulsa.log) · [Caso só com a linha avulsa](/tmp/sdd-r8-base.7vas0H/r3-somente-avulsa.log)
+- As sabotagens usaram uma cópia isolada, grupo de processos próprio, prazo de 15 s e 512 MiB de memória virtual por processo. Os controles antes e depois mediram `0 1 1 1 1`. As sondas complementares verificaram o separador, o fim da tabela, o cabeçalho, o caminho legado da validação e as asserções da regressão. [Resumo das sabotagens](/tmp/sdd-r8-base.7vas0H/sabotagem-final.log)
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | I1–I3, R1–R7, Checks e commits da entrega. |
+| [checkpoint.md](checkpoint.md) | I1–I3, R1–R8, Checks e commits da entrega. |
 | [record-I1.md](record-I1.md) | Comparação no par reconstruído da L5c, com decisão por Check e tempos. |
 | [record-I2.md](record-I2.md) | Continuidade em três rodadas, divergência de Check e integração no PR simulado. |
 | [record-I3.md](record-I3.md) | Piloto com a suíte real, tempos, contagens e correção da fixture de pré-voo. |
 
 ## Boot da próxima fase
+
+### Oitava REVIEW
+
+Leia o achado #1 da sétima REVIEW e a linha R8 no checkpoint. Consulte a base com `bin/sdd review-base 20261130-sdd-delta-checks` e rode `bash tests/check-checkpoint.sh --green docs/handoffs/20261130-sdd-delta-checks/checkpoint.md --review 20261130-sdd-delta-checks`. R8 deve medir `0 1 1 1 1`. Em cópia descartável, acrescente fora da tabela uma linha avulsa com a célula de R3 e confirme que `bash tests/check-health.sh` continua verde. Remova a linha real e confirme rc 90 na leitura da sonda. Obtenha a prova da suíte pelo contrato da REVIEW e rode `tests/run-all.sh` quando faltar prova válida do mesmo SHA e contexto. [Sétima REVIEW](40-review-r7.md) · [Checkpoint](checkpoint.md)
 
 ### Sétima REVIEW
 
