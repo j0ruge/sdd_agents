@@ -273,3 +273,47 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-07 23:46 · R8 sabotage: linha em branco após a asserção retirada → o controle se manteve verde, pois a linha separa os blocos.
 - 2026-12-07 23:46 · `R8` · Entrega `ed43fda6`. Check vermelho `1 0 1 1 1` e replay verde `0 1 1 1 1`. A suíte integral passou nas 21 etapas da base e da entrega. A reprodução e as sondas estão no `20-handoff-exec.md`.
 2026-12-08 15:46 · R9 · A REVIEW r8 reproduziu a leitura de R3 fora da tabela ao cruzar o limite de uma lista. Platô em Error Handling.
+- 2026-12-08 16:39 · R9 sabotage: linha reposta em `check-checkpoint.sh:1482` → sonda de saúde mediu rc 1, 0 marcas de aprovação e 1 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-checkpoint.sh:1483` → sonda de saúde mediu rc 1, 0 marcas de aprovação e 1 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-checkpoint.sh:1484` → sonda de saúde mediu rc 1, 0 marcas de aprovação e 1 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-checkpoint.sh:1485` → sonda de saúde mediu rc 1, 0 marcas de aprovação e 1 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-checkpoint.sh:1486` → sonda de saúde mediu rc 90, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-checkpoint.sh:1487` → sonda de saúde mediu rc 90, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-checkpoint.sh:1488` → sonda de saúde mediu rc 90, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-checkpoint.sh:1489` → sonda de saúde mediu rc 90, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:253` → sonda de saúde mediu rc 2, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:254` → sonda de saúde mediu rc 2, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:255` → sonda de saúde mediu rc 1, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:256` → sonda de saúde mediu rc 1, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:257` → sonda de saúde mediu rc 2, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:258` → controle verde, com efeito medido no par de sabotagem correspondente.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:259` → controle verde, com efeito medido no par de sabotagem correspondente.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:260` → sonda de saúde mediu rc 2, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:261` → sonda de saúde mediu rc 2, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:262` → controle verde, com efeito medido no par de sabotagem correspondente.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:263` → sonda de saúde mediu rc 2, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:264` → sonda de saúde mediu rc 2, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:265` → sonda de saúde mediu rc 2, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:266` → sonda de saúde mediu rc 2, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:267` → sonda de saúde mediu rc 2, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:268` → controle verde, com efeito medido no par de sabotagem correspondente.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:269` → sonda de saúde mediu rc 2, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:270` → sonda de saúde mediu rc 2, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:271` → sonda de saúde mediu rc 1, 1 marcas de aprovação e 1 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:272` → controle verde, com efeito medido no par de sabotagem correspondente.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:273` → sonda de saúde mediu rc 2, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:274` → sonda de saúde mediu rc 2, 0 marcas de aprovação e 0 de falha.
+- 2026-12-08 16:39 · R9 sabotage: linha retirada em `check-health.sh:275` → controle manteve a marca, pois a linha separa os blocos.
+- 2026-12-08 16:39 · R9 sabotage: caso de separador fora do item, sonda íntegra ante o defeito → sonda mediu `1 0 1 1`.
+- 2026-12-08 16:39 · R9 sabotage: caso de separador fora do item, asserção neutralizada ante o mesmo defeito → sonda mediu `0 1 0 0`.
+- 2026-12-08 16:39 · R9 sabotage: caso de linha fora do item, sonda íntegra ante o defeito → sonda mediu `1 0 1 1`.
+- 2026-12-08 16:39 · R9 sabotage: caso de linha fora do item, asserção neutralizada ante o mesmo defeito → sonda mediu `0 1 0 0`.
+- 2026-12-08 16:39 · R9 sabotage: caso de título dentro do item, sonda íntegra ante o defeito → sonda mediu `1 0 1 1`.
+- 2026-12-08 16:39 · R9 sabotage: caso de título dentro do item, asserção neutralizada ante o mesmo defeito → sonda mediu `0 1 0 0`.
+- 2026-12-08 16:39 · R9 sabotage: controle de tabela completa no item, sonda íntegra ante o defeito → sonda mediu `1 0 1 1`.
+- 2026-12-08 16:39 · R9 sabotage: controle de tabela completa no item, asserção neutralizada ante o mesmo defeito → sonda mediu `0 1 0 0`.
+- 2026-12-08 16:39 · R9 sabotage: comparação que conserva R3 real ao lado do exemplo, sonda íntegra ante o defeito → sonda mediu `1 0 1 1`.
+- 2026-12-08 16:39 · R9 sabotage: comparação que conserva R3 real ao lado do exemplo, asserção neutralizada ante o mesmo defeito → sonda mediu `0 1 0 0`.
+- 2026-12-08 16:39 · R9 sabotage: chamada de falha e diagnóstico, sonda íntegra ante o defeito → sonda mediu `1 0 1 1`.
+- 2026-12-08 16:39 · R9 sabotage: chamada de falha e diagnóstico, asserção neutralizada ante o mesmo defeito → sonda mediu `0 0 0 0`.
+- 2026-12-08 16:39 · `R9` · Entrega `f2c3d225`. Check vermelho `1 0` e replay verde `0 1`. A suíte passou nas 21 etapas na base e na entrega. Evidências no `20-handoff-exec.md`.
