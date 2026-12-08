@@ -250,6 +250,29 @@ else
        "one real R3 alongside loose rows, no result without an increment table" "${REVIEW_R3_ACTIVE:-no unique R3 Check}"
 fi
 
+REVIEW_R3_LIST="10. Example
+$(sed 's/^/    /' <<< "$REVIEW_R3_TABLE")"
+REVIEW_R3_LIST_HEAD="${REVIEW_R3_LIST%$'\n'*}"
+REVIEW_R3_BOUNDARY_OK=1
+for REVIEW_R3_EXAMPLE in \
+  "${REVIEW_R3_LIST_HEAD%$'\n'*}"$'\n'"${REVIEW_R3_TABLE#*$'\n'}" \
+  "$REVIEW_R3_LIST_HEAD"$'\n'"$REVIEW_R3_LOOSE" \
+  "$REVIEW_R3_LIST_HEAD"$'\n    ## Examples\n    '"$REVIEW_R3_LOOSE"; do
+  if review_r3_cell <<< "$REVIEW_R3_EXAMPLE" >/dev/null ||
+     ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_TABLE"$'\n\n'"$REVIEW_R3_EXAMPLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_BOUNDARY_OK=0
+  fi
+done
+if [[ "$REVIEW_R3_BOUNDARY_OK" == 1 ]] &&
+   REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$(sed '$i\    |I1|Earlier row|`echo ok` → `ok`|done|50ca7725|' <<< "$REVIEW_R3_LIST")")" &&
+   [[ "$REVIEW_R3_ACTIVE" == "$REVIEW_R3_EXPECTED" ]]; then
+  pass "R3 health check keeps Markdown list and table boundaries"
+else
+  fail "R3 health check keeps Markdown list and table boundaries" \
+       "one exact R3 in a complete table, no result for split examples alone" "unexpected R3 selection"
+fi
+
 # ---------------------------------------------------------------------------
 # The fixture
 # ---------------------------------------------------------------------------

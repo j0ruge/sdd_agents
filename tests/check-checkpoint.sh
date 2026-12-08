@@ -1479,8 +1479,14 @@ rows_of() {
         $0 = markdown_rows[markdown_row]
         if (markdown_example($0)) tbl = increment_header = 0
         else if (!increment_table_only) checkpoint_record()
-        else if (tbl && markdown_continuation(markdown_row, 0) != "") checkpoint_record()
         else {
+          margin = example_depth ? example_list[example_depth] : 0
+          if (margin != increment_margin) tbl = increment_header = 0
+          increment_margin = margin
+          if (tbl && markdown_continuation(markdown_row, margin) != "") {
+            checkpoint_record()
+            continue
+          }
           tbl = increment_header && markdown_table_columns($0, 1) == 5
           wide = tbl
           increment_header = $0 ~ /^[ \t]*\|?[ \t]*ID[ \t]*\|[^|]*\|[^|]*\|[ \t]*Status[ \t]*\|[ \t]*Commit[ \t]*\|?[ \t\r]*$/
