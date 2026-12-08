@@ -243,3 +243,4 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-07 21:44 · R7 sabotage: rota interna para o leitor retirada → a sonda leitor-degradada-4477 observou rc e marcas 90 0 0 0.
 - 2026-12-07 21:44 · R7 · A primeira execução da entrega apontou duas âncoras deslocadas. A explicação foi movida para junto da opção interna e as 70 âncoras passaram.
 - 2026-12-07 21:44 · `R7` · Entrega `e20d2bb2`. Check vermelho `1 0 1 1`, replay da entrega `0 1 1 1` e suíte integral verde nas 21 etapas da base e da entrega. A sonda com exemplos e o catálogo estão no `20-handoff-exec.md`.
+- 2026-12-07 22:52 · REVIEW r7 · Achado #1 gerou `R8` `pending`. A saúde retornou 90 com um R3 real e uma linha avulsa, e retornou 0 quando só restou a linha avulsa. O vermelho de R8 mediu `0 0 1 1 1`.
