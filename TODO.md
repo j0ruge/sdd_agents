@@ -255,7 +255,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **O TL;DR do EXEC generaliza a fronteira de lista medida em R9** —
   `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md:18` (`R9 mantém a leitura de R3`) —
   A garantia anunciada inclui o parágrafo de lista que ainda produz R3.
-  Direção: descrever os contrastes realmente medidos em R9.
+  Direção: descrever os contrastes realmente medidos em R9. RESOLVED by 07c3f32d
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r9.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-08)
 

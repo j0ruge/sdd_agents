@@ -343,3 +343,4 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-08 18:46 · R10 sabotage: supressão do diagnóstico com defeito de hífens → marca exigida pelo Check ausente, com `0 1 0 1`.
 - 2026-12-08 18:46 · `R10` · Comentários e delimitadores sintáticos foram conferidos na revisão do diff. As mutações mediram as condições, marcas e diagnósticos do trecho.
 - 2026-12-08 18:46 · `R10` · Entrega `f1c35db7`. Check vermelho `1 0 0` e replay verde `0 1 1`. A suíte passou nas 21 etapas na base e na entrega. Evidências no `20-handoff-exec.md`.
+- 2026-12-08 20:03 · `R11` · Achado 1 da r10: a sonda perdeu uma R3 válida após item encerrado em bloco sem parágrafo aberto. Reproduzido com rc 90 na saúde. Check vermelho: 0 0 1 1, esperado 0 1 1 1.
