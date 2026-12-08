@@ -272,3 +272,4 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-07 23:46 · R8 sabotage: comentário anterior reposto → as marcas se mantiveram, pois a linha só descreve a entrada.
 - 2026-12-07 23:46 · R8 sabotage: linha em branco após a asserção retirada → o controle se manteve verde, pois a linha separa os blocos.
 - 2026-12-07 23:46 · `R8` · Entrega `ed43fda6`. Check vermelho `1 0 1 1 1` e replay verde `0 1 1 1 1`. A suíte integral passou nas 21 etapas da base e da entrega. A reprodução e as sondas estão no `20-handoff-exec.md`.
+2026-12-08 15:46 · R9 · A REVIEW r8 reproduziu a leitura de R3 fora da tabela ao cruzar o limite de uma lista. Platô em Error Handling.
