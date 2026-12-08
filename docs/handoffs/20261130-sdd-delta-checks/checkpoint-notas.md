@@ -318,3 +318,28 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-08 16:39 · R9 sabotage: chamada de falha e diagnóstico, asserção neutralizada ante o mesmo defeito → sonda mediu `0 0 0 0`.
 - 2026-12-08 16:39 · `R9` · Entrega `f2c3d225`. Check vermelho `1 0` e replay verde `0 1`. A suíte passou nas 21 etapas na base e na entrega. Evidências no `20-handoff-exec.md`.
 2026-12-08 17:49 · REVIEW r9 · R10 `pending` pelos achados 1 e 2, com caso de parágrafo de lista e linha de dados parecida com separador. Platô em Error Handling (B).
+- 2026-12-08 18:46 · R10 sabotage: retirada do estado da tabela da assinatura → regressão de hífens reprovou, com `1 1 0 1`.
+- 2026-12-08 18:46 · R10 sabotage: dados voltam a poder encerrar a tabela como separador → regressão de hífens reprovou, com `1 1 0 1`.
+- 2026-12-08 18:46 · R10 sabotage: retirada do estado da tabela na chamada → regressão de hífens reprovou, com `1 1 0 1`.
+- 2026-12-08 18:46 · R10 sabotage: retirada do estado de lista da assinatura → regressão de parágrafo reprovou, com `1 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: aceitação de continuação sem parágrafo aberto → regressão de parágrafo reprovou, com `1 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: inversão do reconhecimento da continuação → regressão de parágrafo reprovou, com `1 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: retirada da leitura de continuações da sonda → regressão de parágrafo reprovou, com `1 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: tratamento da tabela ativa como parágrafo → regressão de parágrafo reprovou, com `1 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: linha em branco acrescentada ao exemplo de continuação → regressão de parágrafo reprovou, com `1 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: linha em branco inserida antes do dado sem barra inicial → regressão de parágrafo reprovou, com `1 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: inversão da recusa do exemplo isolado → regressão de parágrafo reprovou, com `1 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: uso de uma segunda tabela real como exemplo → regressão de parágrafo reprovou, com `1 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: inversão da comparação da célula real → regressão de parágrafo reprovou, com `1 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: inversão do controle da tabela após linha em branco → regressão de parágrafo reprovou, com `1 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: inversão do controle da tabela após título externo → regressão de parágrafo reprovou, com `1 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: inversão do controle da tabela após título no item → regressão de parágrafo reprovou, com `1 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: inversão do controle da tabela após dado sem barra inicial → regressão de parágrafo reprovou, com `1 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: substituição da linha de hífens por R3 duplicada → regressão de hífens reprovou, com `1 1 0 1`.
+- 2026-12-08 18:46 · R10 sabotage: inversão da comparação da célula antes dos hífens → regressão de hífens reprovou, com `1 1 0 1`.
+- 2026-12-08 18:46 · R10 sabotage: supressão da marca verde de parágrafo → marca exigida pelo Check ausente, com `0 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: supressão da marca verde dos hífens → marca exigida pelo Check ausente, com `0 1 0 1`.
+- 2026-12-08 18:46 · R10 sabotage: supressão do diagnóstico com defeito de parágrafo → marca exigida pelo Check ausente, com `0 0 1 1`.
+- 2026-12-08 18:46 · R10 sabotage: supressão do diagnóstico com defeito de hífens → marca exigida pelo Check ausente, com `0 1 0 1`.
+- 2026-12-08 18:46 · `R10` · Comentários e delimitadores sintáticos foram conferidos na revisão do diff. As mutações mediram as condições, marcas e diagnósticos do trecho.
+- 2026-12-08 18:46 · `R10` · Entrega `f1c35db7`. Check vermelho `1 0 0` e replay verde `0 1 1`. A suíte passou nas 21 etapas na base e na entrega. Evidências no `20-handoff-exec.md`.

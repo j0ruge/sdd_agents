@@ -2,9 +2,9 @@
 missao: 20261130-sdd-delta-checks
 fase: EXEC
 status: done
-sessao: 01a256fa-e00c-7573-90b0-272d1558ea03
-data: 2026-12-08 16:39
-gate: `tests/run-all.sh` retornou 0 em 21 etapas no HEAD `bebb76df4654e94c66bc22dec598dc2a2bcff4dc` (1386 s) e na árvore `5270e736c6166fcf089fed24da00dd664ac72f90` do commit `f2c3d22512863570bbad36fdb3b80c40ba82c590` (1721 s). A etapa Codex campaign and planner registrou três casos `skipped` nos dois ensaios. Logs e medidas em `/tmp/sdd-r9.Yy5nGr/base.log`, `/tmp/sdd-r9.Yy5nGr/base.rc`, `/tmp/sdd-r9.Yy5nGr/final.log` e `/tmp/sdd-r9.Yy5nGr/final.rc`. Check R9 de `1 0` para `0 1` no replay isolado da entrega em `/tmp/sdd-r9.Yy5nGr/replay-r9.log`.
+sessao: 01a2576b-a7bf-7d91-bd1c-1c511d520c28
+data: 2026-12-08 18:46
+gate: `tests/run-all.sh` retornou 0 nas 21 etapas no HEAD `2bb2d07b8fbefb22e47a2273a2b9d13d19a3d56d` e na árvore `aa93d13630e67dd52508370cb52b00a8562d87bf` do commit `f1c35db7ee9837cec7d8af942154f4581738d2c9` (1794 s). A etapa Codex campaign and planner registrou 3 casos `skipped` na base e 3 na entrega. Check R10 de `1 0 0` para `0 1 1` no replay isolado. Logs em `/tmp/sdd-r10.guLejw/base.log`, `/tmp/sdd-r10.guLejw/final.log`, `/tmp/sdd-r10.guLejw/red-r10.log` e `/tmp/sdd-r10.guLejw/replay-r10.log`.
 ---
 
 # Handoff — EXEC — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -15,15 +15,15 @@ I1–I3 concluídos. A suíte integral passou nas 21 etapas.
 Na L5c, o replay seletivo executou 9 de 10 Checks, incluindo R1 e R2, com os mesmos vereditos.
 Com a seleção fixa, a REVIEW reaproveitou uma suíte verde e reduziu as chamadas integrais de duas para uma no mesmo SHA.
 R1 e R2 fecharam os dois defeitos funcionais da primeira REVIEW. R3 conciliou os 70 achados abertos.
-R9 mantém a leitura de R3 dentro da mesma tabela e do mesmo item de lista. As 21 etapas passaram na base e na entrega.
+R9 mantém a leitura de R3 na tabela completa do item. R10 ignora a cópia em um parágrafo de lista e preserva R3 antes de uma linha de hífens.
 
 ## Estado do repo
 
 - **Branch** — `feat/sdd-delta-checks` no checkout da execução, sem upstream configurado neste ambiente.
-- **Último commit antes do fecho** — `f2c3d225`, que delimita a tabela de incrementos usada pela sonda de R3.
+- **Último commit antes do fecho** — `f1c35db7`, que corrige a leitura de R3 no teste de saúde.
 - **Working tree antes do fecho** — árvore rastreada limpa após o commit da entrega.
-- **Suíte** — `tests/run-all.sh` retornou 0 em 21 etapas antes e depois de R9. A execução da entrega levou 1721 s.
-- **Validação da entrega** — Check R9 `0 1`. As 70 âncoras do `TODO.md` passaram.
+- **Suíte** — `tests/run-all.sh` retornou 0 nas 21 etapas antes e depois de R10. A execução da entrega levou 1794 s.
+- **Validação da entrega** — Check R10 `0 1 1`. As 72 âncoras do `TODO.md` passaram.
 - **E2E** — `E2E_CMD` está vazio. A suíte do kit percorreu o runner, a REVIEW e a integração com transporte GitHub simulado.
 
 ## O que foi feito
@@ -83,16 +83,27 @@ R9 mantém a leitura de R3 dentro da mesma tabela e do mesmo item de lista. As 2
 - As sabotagens rodaram em cópia descartável, com grupo de processos próprio, prazo de 20 s e limite de 512 MiB de memória virtual por processo. Os controles da sonda mediram `0 1` antes e depois. Os pares confirmaram que a perda de cada exemplo, do controle de tabela completa, da conservação da linha real ou do diagnóstico fica visível. [Roteiro](/tmp/sdd-r9.Yy5nGr/sabotage.py) · [Resultados por caso](/tmp/sdd-r9.Yy5nGr/sabotage-final.log)
 - A suíte integral retornou 0 nas 21 etapas na base `bebb76df4654e94c66bc22dec598dc2a2bcff4dc` e na árvore `5270e736c6166fcf089fed24da00dd664ac72f90` do commit `f2c3d22512863570bbad36fdb3b80c40ba82c590`. Os dois ensaios registraram três casos `skipped` na etapa Codex campaign and planner. [Base](/tmp/sdd-r9.Yy5nGr/base.log) · [rc e tempo da base](/tmp/sdd-r9.Yy5nGr/base.rc) · [Entrega](/tmp/sdd-r9.Yy5nGr/final.log) · [rc e tempo da entrega](/tmp/sdd-r9.Yy5nGr/final.rc) · [Identidade da árvore medida](/tmp/sdd-r9.Yy5nGr/final-tree)
 
+### Correção da nona REVIEW
+
+- `f1c35db7` — A leitura de R3 em `--rows` conserva o parágrafo do item quando o texto perde o recuo. Na tabela ativa, uma linha de dados pode vir antes de outra composta de hífens. A regressão preserva a célula real junto da cópia em prosa e reconhece as tabelas externas após uma linha em branco, um título ou o fim da tabela interna. [Nona REVIEW](40-review-r9.md#achados-da-rodada)
+- O Check observou `1 0 0` com as regressões e o leitor antigo. O replay isolado observou `0 1 1` na entrega. A leitura da sonda retornou 0 com R3 real e a cópia no parágrafo, e 90 com a cópia isolada. A tabela externa após linha em branco e a tabela com hífens após R3 retornaram 0. [Vermelho](/tmp/sdd-r10.guLejw/red-r10.log) · [Replay](/tmp/sdd-r10.guLejw/replay-r10.log) · [Contrastes](/tmp/sdd-r10.guLejw/smoke.log)
+- As 23 sabotagens em cópia descartável usaram grupo de processos próprio, prazo de 20 s e 512 MiB de memória virtual por processo. Cada degradação reprovou a sonda ou tirou a marca que o Check exige. Os controles antes e depois mediram `0 1 1 1`, na ordem rc, parágrafo, hífens e R9. [Roteiro](/tmp/sdd-r10.guLejw/mutants.py) · [Resultados](/tmp/sdd-r10.guLejw/sabotage.log)
+- `tests/run-all.sh` passou nas 21 etapas na base e na entrega. A etapa Codex campaign and planner registrou 3 casos `skipped` na base e 3 na entrega. [Base](/tmp/sdd-r10.guLejw/base.log) · [Entrega](/tmp/sdd-r10.guLejw/final.log) · [rc e duração](/tmp/sdd-r10.guLejw/final.rc) · [Árvore medida](/tmp/sdd-r10.guLejw/final-tree)
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | I1–I3, R1–R9, Checks e commits da entrega. |
+| [checkpoint.md](checkpoint.md) | I1–I3, R1–R10, Checks e commits da entrega. |
 | [record-I1.md](record-I1.md) | Comparação no par reconstruído da L5c, com decisão por Check e tempos. |
 | [record-I2.md](record-I2.md) | Continuidade em três rodadas, divergência de Check e integração no PR simulado. |
 | [record-I3.md](record-I3.md) | Piloto com a suíte real, tempos, contagens e correção da fixture de pré-voo. |
 
 ## Boot da próxima fase
+
+### Décima REVIEW
+
+Leia os achados 1 e 2 da nona REVIEW e a linha R10 no checkpoint. Consulte `bin/sdd review-base 20261130-sdd-delta-checks` e rode `bash tests/check-checkpoint.sh --green docs/handoffs/20261130-sdd-delta-checks/checkpoint.md --review 20261130-sdd-delta-checks`. R10 deve medir `0 1 1`. Para reproduzir o contraste, acrescente uma cópia de R3 no parágrafo de um item numerado e confira a leitura com e sem a linha real. Separe a tabela externa por uma linha em branco para o controle positivo. Na tabela válida dentro do item, insira a linha de hífens após R3 e confira que a célula permanece legível. Execute `tests/run-all.sh` quando faltar prova válida do mesmo SHA e contexto. [Nona REVIEW](40-review-r9.md) · [Checkpoint](checkpoint.md)
 
 ### Nona REVIEW
 
