@@ -2,9 +2,9 @@
 missao: 20261130-sdd-delta-checks
 fase: EXEC
 status: done
-sessao: 01a25284-b603-7fb3-9572-3a1b5ee18e51
-data: 2026-12-07 19:49
-gate: `tests/run-all.sh` retornou 0 nas 21 etapas da base `698555f8346c38d085f463281fd0cff2f87654a9` e da árvore de entrega `12b1a93e447c95ac353f2598ea86cc23a0357e68`. Saídas em `/tmp/sdd-r6.zTnDfAOm/baseline.log` e `/tmp/sdd-r6.zTnDfAOm/suite.log`. `bash tests/check-health.sh` mediu `0 1 1` na árvore de entrega. A saída e o replay isolado de R6 estão em `/tmp/sdd-r6.zTnDfAOm/health-green.log` e `/tmp/sdd-r6.zTnDfAOm/replay-r6.log`.
+sessao: 01a252ec-ac25-7d40-8d4b-5b44cdb96d21
+data: 2026-12-07 21:44
+gate: `tests/run-all.sh` retornou 0 nas 21 etapas da base `6dcd8ffe5839d63c41c9e31087a742fd9c032ed6` (1331 s) e da árvore de entrega `e20d2bb24633150365f33bee0b568c1c4b07134a` (1306 s). Saídas em `/tmp/sdd-r7.EvWSENVZ/base.log` e `/tmp/sdd-r7.EvWSENVZ/suite-final.log`. O Check de R7 no replay isolado da entrega mediu `0 1 1 1` em `/tmp/sdd-r7.EvWSENVZ/replay-final.log`. O vermelho `1 0 1 1` está em `/tmp/sdd-r7.EvWSENVZ/red-r7.log`.
 ---
 
 # Handoff — EXEC — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -15,15 +15,15 @@ I1–I3 concluídos. A suíte integral passou nas 21 etapas.
 Na L5c, o replay seletivo executou 9 de 10 Checks, incluindo R1 e R2, com os mesmos vereditos.
 Com a seleção fixa, a REVIEW reaproveitou uma suíte verde e reduziu as chamadas integrais de duas para uma no mesmo SHA.
 R1 e R2 fecharam os dois defeitos funcionais da primeira REVIEW. R3 conciliou os 70 achados abertos.
-R4 cobre baselines comentados ou conflitantes. R5 detecta a perda do vínculo com o validador. R6 aceita o cabeçalho compacto do checkpoint.
+R7 põe o teste de saúde e o replay no mesmo leitor. As tabelas citadas em blocos de código ficam fora da seleção de R3.
 
 ## Estado do repo
 
 - **Branch** — `feat/sdd-delta-checks` no checkout da execução, sem upstream configurado neste ambiente.
-- **Último commit antes do fecho** — `12b1a93e`, que aceita o cabeçalho compacto na leitura de R3.
+- **Último commit antes do fecho** — `e20d2bb2`, que compartilha a leitura do replay com o teste de saúde.
 - **Working tree antes do fecho** — árvore rastreada limpa após o commit da entrega.
-- **Suíte** — `tests/run-all.sh` retornou 0 em 21 etapas antes e depois de R6. A execução da entrega levou 1442 s.
-- **Validação da entrega** — Check R6 `0 1 1`, com a marca de R5 preservada.
+- **Suíte** — `tests/run-all.sh` retornou 0 em 21 etapas antes e depois de R7. A execução da entrega levou 1306 s.
+- **Validação da entrega** — Check R7 `0 1 1 1`, com as marcas de R5 e R6 presentes. As 70 âncoras do `TODO.md` passaram.
 - **E2E** — `E2E_CMD` está vazio. A suíte do kit percorreu o runner, a REVIEW e a integração com transporte GitHub simulado.
 
 ## O que foi feito
@@ -62,16 +62,26 @@ R4 cobre baselines comentados ou conflitantes. R5 detecta a perda do vínculo co
 - Em cópia do checkpoint com `|ID|`, o validador aceitou as nove linhas, o replay isolado de R3 observou `0 1` e o teste de saúde passou de rc 90 para rc 0. O catálogo executou `bash tests/check-mutation.sh --only HEALTH_todo_count_blind check-health.sh` com o mesmo cabeçalho, aprovou o controle e detectou o mutante. Saídas em `/tmp/sdd-r6.zTnDfAOm/replay-compact.log`, `/tmp/sdd-r6.zTnDfAOm/health-compact-base.log`, `/tmp/sdd-r6.zTnDfAOm/health-compact-final.log` e `/tmp/sdd-r6.zTnDfAOm/catalogue-compact.log`.
 - Os ensaios isolados confirmaram rc 90 com célula duplicada ou ausente e rc 1 com a célula histórica, que perdeu apenas a marca de R5. As sabotagens do trecho tiveram controles verdes antes e depois, grupo de processos próprio, limite de 20 s e 512 MiB de memória virtual por processo. A restauração do bloco `END` duplicado preservou o veredito porque o primeiro `exit` encerra o AWK. A sonda com duplicata acusou a remoção da guarda ativa. Roteiro e sumário em `/tmp/sdd-r6.zTnDfAOm/probe-r6.py` e `/tmp/sdd-r6.zTnDfAOm/sabotage.log`.
 
+### Correção da sexta REVIEW
+
+- `e20d2bb2` — R7 usa `rows_of` para a leitura do Check de R3 no teste de saúde. A sonda exige a célula exata com exemplos cercados e indentados, e exige recusa quando só há exemplos ou quando há duas linhas reais.
+- O Check R7 mediu `1 0 1 1` com o leitor anterior e `0 1 1 1` no replay isolado da entrega. Em duas cópias com exemplos, o teste de saúde passou de rc 90 para rc 0. O replay observou R3 uma vez em cada cópia, com saída `0 1` e rc 0 em `/tmp/sdd-r7.EvWSENVZ/replay-r3-final.log`.
+- A sabotagem de cada trecho usou grupo de processos próprio, prazo de 20 s e 512 MiB de memória virtual por processo. Os controles e os ensaios pareados estão em `/tmp/sdd-r7.EvWSENVZ/sabotage-final.log`. O catálogo detectou `HEALTH_todo_count_blind` com o exemplo cercado, conforme `/tmp/sdd-r7.EvWSENVZ/catalogue.log`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | I1–I3, R1–R6, Checks e commits da entrega. |
+| [checkpoint.md](checkpoint.md) | I1–I3, R1–R7, Checks e commits da entrega. |
 | [record-I1.md](record-I1.md) | Comparação no par reconstruído da L5c, com decisão por Check e tempos. |
 | [record-I2.md](record-I2.md) | Continuidade em três rodadas, divergência de Check e integração no PR simulado. |
 | [record-I3.md](record-I3.md) | Piloto com a suíte real, tempos, contagens e correção da fixture de pré-voo. |
 
 ## Boot da próxima fase
+
+### Sétima REVIEW
+
+Leia o achado R7 da sexta REVIEW e a linha no checkpoint. Consulte a base com `bin/sdd review-base 20261130-sdd-delta-checks` e rode `bash tests/check-checkpoint.sh --green docs/handoffs/20261130-sdd-delta-checks/checkpoint.md --review 20261130-sdd-delta-checks`. O Check R7 deve medir `0 1 1 1`. Para reproduzir o achado, acrescente uma cópia da tabela de R3 em bloco cercado ou indentado num checkout descartável e confira o `--check`, o replay isolado e `bash tests/check-health.sh`. Obtenha a prova da suíte conforme o contrato da REVIEW e execute `tests/run-all.sh` quando faltar prova válida do mesmo SHA e contexto. [Sexta REVIEW](40-review-r6.md) · [Checkpoint](checkpoint.md)
 
 ### Sexta REVIEW
 

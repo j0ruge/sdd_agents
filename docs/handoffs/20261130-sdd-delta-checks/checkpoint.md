@@ -1,6 +1,6 @@
 ---
 missao: 20261130-sdd-delta-checks
-atualizado: 2026-12-07 20:52
+atualizado: 2026-12-07 21:44
 ---
 
 # Checkpoint — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -18,7 +18,7 @@ atualizado: 2026-12-07 20:52
 | R4 | Alinhar o Check de R3 ao formato e à unicidade do baseline de saúde | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    review Check rejects conflicting todo-findings entries$' <<< "$o"); b=$(grep -c '^  ok    review Check accepts todo-findings with a trailing comment$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | bffdad64 |
 | R5 | Fazer a regressão de saúde acusar a perda do validador na célula de R3 | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    review health regression detects a disconnected R3 check$' <<< "$o"); echo "$r $a"` → `0 1` | done | 6bc66ad2 |
 | R6 | Aceitar no teste de saúde o cabeçalho de checkpoint que o replay aceita | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check accepts supported checkpoint header spacing$' <<< "$o"); b=$(grep -c '^  ok    review health regression detects a disconnected R3 check$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | 12b1a93e |
-| R7 | Fazer o teste de saúde ignorar tabelas de exemplo em blocos de código do checkpoint | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check ignores quoted checkpoint tables$' <<< "$o"); b=$(grep -c '^  ok    R3 health check accepts supported checkpoint header spacing$' <<< "$o"); c=$(grep -c '^  ok    review health regression detects a disconnected R3 check$' <<< "$o"); echo "$r $a $b $c"` → `0 1 1 1` | pending | — |
+| R7 | Fazer o teste de saúde ignorar tabelas de exemplo em blocos de código do checkpoint | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check ignores quoted checkpoint tables$' <<< "$o"); b=$(grep -c '^  ok    R3 health check accepts supported checkpoint header spacing$' <<< "$o"); c=$(grep -c '^  ok    review health regression detects a disconnected R3 check$' <<< "$o"); echo "$r $a $b $c"` → `0 1 1 1` | done | e20d2bb2 |
 
 ## Incrementos de fix (QA e REVIEW)
 

@@ -203,3 +203,43 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-07 19:49 · R6 sabotage: linha em branco após a asserção retirada → a sonda manteve 0 1 1 porque a separação é visual.
 - 2026-12-07 19:49 · `R6` · Entrega `12b1a93e`. A suíte integral passou nas 21 etapas da base e da entrega. O replay isolado confirmou `0 1 1`, e o catálogo detectou o mutante com o cabeçalho compacto. Evidência e boot no `20-handoff-exec.md`.
 - 2026-12-07 20:52 · R7 · A REVIEW r6 reproduziu rc 90 no teste de saúde com uma tabela citada que o replay ignora. O Check de R7 mediu `0 0 1 1` para o esperado `0 1 1 1`.
+- 2026-12-07 21:44 · R7 sabotage: chamada ao leitor compartilhado retirada → a sonda saude-degradada-193 observou rc e marcas 90 0 0 0.
+- 2026-12-07 21:44 · R7 sabotage: abertura do filtro AWK retirada → a sonda saude-degradada-194 observou rc e marcas 2 0 0 0.
+- 2026-12-07 21:44 · R7 sabotage: seleção do ID de R3 retirada → a sonda saude-degradada-195 observou rc e marcas 90 0 0 0.
+- 2026-12-07 21:44 · R7 sabotage: remoção do prefixo tabulado retirada → a sonda saude-degradada-196 observou rc e marcas 1 0 0 0.
+- 2026-12-07 21:44 · R7 sabotage: emissão da célula retirada → a sonda saude-degradada-197 observou rc e marcas 1 0 0 0.
+- 2026-12-07 21:44 · R7 sabotage: contagem de linhas retirada → a sonda saude-degradada-198 observou rc e marcas 90 0 0 0.
+- 2026-12-07 21:44 · R7 sabotage: fechamento do filtro retirado → a sonda saude-degradada-199 observou rc e marcas 90 0 0 0.
+- 2026-12-07 21:44 · R7 sabotage: unicidade da célula retirada → a sonda saude-degradada-200 observou rc e marcas 1 0 1 1.
+- 2026-12-07 21:44 · R7 sabotage: fechamento do programa AWK retirado → a sonda saude-degradada-201 observou rc e marcas 2 0 0 0.
+- 2026-12-07 21:44 · R7 sabotage: abertura antiga do AWK reposta → a sonda saude-reposta-193 observou rc e marcas 2 0 0 0.
+- 2026-12-07 21:44 · R7 sabotage: faixa antiga de cabeçalho reposta → a sonda saude-reposta-194 observou rc e marcas 90 0 0 0.
+- 2026-12-07 21:44 · R7 sabotage: extração antiga da célula reposta → a sonda saude-reposta-195 observou rc e marcas 90 0 0 0.
+- 2026-12-07 21:44 · R7 sabotage: fechamento da faixa antiga reposto → a sonda saude-reposta-196 observou rc e marcas 90 0 0 0.
+- 2026-12-07 21:44 · R7 sabotage: bloco END antigo reposto → a sonda saude-reposta-197 observou rc e marcas 0 1 1 1. O primeiro exit termina o AWK. A retirada da guarda ativa foi detectada em saude-degradada-200.
+- 2026-12-07 21:44 · R7 sabotage: encerramento antigo com argumentos reposto → a sonda saude-reposta-198 observou rc e marcas 2 0 0 0.
+- 2026-12-07 21:44 · R7 sabotage: abertura da tabela da fixture retirada → a sonda saude-degradada-215 observou rc e marcas 2 0 0 1.
+- 2026-12-07 21:44 · R7 sabotage: separador da tabela da fixture retirado → a sonda saude-degradada-216 observou rc e marcas 0 1 1 1. O separador mantém o exemplo como tabela no Markdown. O leitor admite linhas em tabelas sem separador.
+- 2026-12-07 21:44 · R7 sabotage: linha R3 da fixture retirada → a sonda saude-degradada-217 observou rc e marcas 1 0 0 1.
+- 2026-12-07 21:44 · R7 sabotage: leitura da fixture compacta retirada → a sonda saude-degradada-218 observou rc e marcas 2 0 0 1.
+- 2026-12-07 21:44 · R7 sabotage: abertura antiga da fixture compacta reposta → a sonda saude-reposta-212 observou rc e marcas 2 0 0 1.
+- 2026-12-07 21:44 · R7 sabotage: fechamento antigo da fixture compacta reposto → a sonda saude-reposta-213 observou rc e marcas 2 0 0 1.
+- 2026-12-07 21:44 · R7 sabotage: fechamento da asserção de R6 retirado → a sonda saude-degradada-224 observou rc e marcas 2 0 0 1.
+- 2026-12-07 21:44 · R7 sabotage: linha em branco antes da fixture retirada → a sonda saude-degradada-225 observou rc e marcas 0 1 1 1. A linha separa as asserções visualmente.
+- 2026-12-07 21:44 · R7 sabotage: abertura do bloco cercado retirada → a sonda saude-degradada-226 observou rc e marcas 127 0 1 1.
+- 2026-12-07 21:44 · R7 sabotage: tabela interna ao bloco cercado retirada → a sonda saude-degradada-227 observou rc e marcas 0 1 1 1. Com a tabela restaurada, cercado-contado deu 1 0 1 1. Sem ela, a sonda deixou o defeito passar.
+- 2026-12-07 21:44 · R7 sabotage: fechamento do bloco cercado retirado → a sonda saude-degradada-228 observou rc e marcas 1 0 1 1.
+- 2026-12-07 21:44 · R7 sabotage: linha em branco entre os exemplos retirada → a sonda saude-degradada-229 observou rc e marcas 0 1 1 1. A cerca fechada já delimita o bloco.
+- 2026-12-07 21:44 · R7 sabotage: construção do bloco indentado retirada → a sonda saude-degradada-230 observou rc e marcas 2 0 1 1.
+- 2026-12-07 21:44 · R7 sabotage: leitura da fixture com exemplos retirada → a sonda saude-degradada-231 observou rc e marcas 2 0 1 1.
+- 2026-12-07 21:44 · R7 sabotage: comparação com a célula esperada retirada → a sonda saude-degradada-232 observou rc e marcas 0 1 1 1. A sonda celula-errada deu 1 0 1 1. A retirada da comparação deixou o defeito passar.
+- 2026-12-07 21:44 · R7 sabotage: controle de ausência de linha real retirado → a sonda saude-degradada-233 observou rc e marcas 0 1 1 1. A sonda zero-aceito deu 1 0 1 1. A retirada do controle deixou o defeito passar.
+- 2026-12-07 21:44 · R7 sabotage: controle de duas linhas reais retirado → a sonda saude-degradada-234 observou rc e marcas 2 0 1 1. O par com duplicata também detectou a neutralização da guarda.
+- 2026-12-07 21:44 · R7 sabotage: emissão da marca verde de R7 retirada → a sonda saude-degradada-235 observou rc e marcas 2 0 1 1.
+- 2026-12-07 21:44 · R7 sabotage: separação da ramificação vermelha retirada → a sonda saude-degradada-236 observou rc e marcas 1 1 1 1.
+- 2026-12-07 21:44 · R7 sabotage: chamada de falha de R7 retirada → a sonda saude-degradada-237 observou rc e marcas 0 1 1 1. Com o leitor anterior, a retirada da chamada mudou 1 0 1 1 para 0 0 1 1.
+- 2026-12-07 21:44 · R7 sabotage: diagnóstico de falha retirado → a sonda saude-degradada-238 observou rc e marcas 2 0 1 1.
+- 2026-12-07 21:44 · R7 sabotage: comentário de uso da opção interna retirado → a sonda leitor-degradada-4476 observou rc e marcas 0 1 1 1. O comentário descreve o argumento e serve de referência para quem lê o código.
+- 2026-12-07 21:44 · R7 sabotage: rota interna para o leitor retirada → a sonda leitor-degradada-4477 observou rc e marcas 90 0 0 0.
+- 2026-12-07 21:44 · R7 · A primeira execução da entrega apontou duas âncoras deslocadas. A explicação foi movida para junto da opção interna e as 70 âncoras passaram.
+- 2026-12-07 21:44 · `R7` · Entrega `e20d2bb2`. Check vermelho `1 0 1 1`, replay da entrega `0 1 1 1` e suíte integral verde nas 21 etapas da base e da entrega. A sonda com exemplos e o catálogo estão no `20-handoff-exec.md`.
