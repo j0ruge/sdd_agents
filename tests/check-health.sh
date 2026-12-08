@@ -273,6 +273,29 @@ else
        "one exact R3 in a complete table, no result for split examples alone" "unexpected R3 selection"
 fi
 
+REVIEW_R3_LAZY="10. Example"$'\n'"${REVIEW_R3_TABLE/"$REVIEW_R3_EXPECTED"/'`echo example` → `example`'}"
+REVIEW_R3_BARE_ROW="$REVIEW_R3_LIST_HEAD"$'\n    I1|Earlier row|`echo ok` → `ok`|done|50ca7725|'
+if ! review_r3_cell <<< "$REVIEW_R3_LAZY" >/dev/null &&
+   REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_TABLE"$'\n\n'"$REVIEW_R3_LAZY")" &&
+   [[ "$REVIEW_R3_ACTIVE" == "$REVIEW_R3_EXPECTED" ]] &&
+   [[ "$(review_r3_cell <<< '10. Example'$'\n\n'"$REVIEW_R3_TABLE")" == "$REVIEW_R3_EXPECTED" ]] &&
+   [[ "$(review_r3_cell <<< '10. Example'$'\n## Increments\n'"$REVIEW_R3_TABLE")" == "$REVIEW_R3_EXPECTED" ]] &&
+   [[ "$(review_r3_cell <<< '10. ### Example'$'\n'"$REVIEW_R3_TABLE")" == "$REVIEW_R3_EXPECTED" ]] &&
+   [[ "$(review_r3_cell <<< "$REVIEW_R3_BARE_ROW"$'\n'"$REVIEW_R3_TABLE")" == "$REVIEW_R3_EXPECTED" ]]; then
+  pass "R3 health check ignores lazy list paragraphs"
+else
+  fail "R3 health check ignores lazy list paragraphs" \
+       "the exact R3 outside the paragraph and no row inside it" "unexpected R3 selection"
+fi
+
+if REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_LIST"$'\n    |---|---|---|---|---|')" &&
+   [[ "$REVIEW_R3_ACTIVE" == "$REVIEW_R3_EXPECTED" ]]; then
+  pass "R3 health check keeps rows before delimiter-like table data"
+else
+  fail "R3 health check keeps rows before delimiter-like table data" \
+       "the exact R3 before the delimiter-like row" "${REVIEW_R3_ACTIVE:-no unique R3 Check}"
+fi
+
 # ---------------------------------------------------------------------------
 # The fixture
 # ---------------------------------------------------------------------------

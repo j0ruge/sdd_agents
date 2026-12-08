@@ -1281,7 +1281,7 @@ MARKDOWN_EXAMPLES_AWK='
         if (cells[i] !~ /^[ \t]*:?-+:?[ \t]*$/) return 0
     return columns
   }
-  function markdown_continuation(row, margin,   line, text, indent, delimiter, columns, delimiter_indent) {
+  function markdown_continuation(row, margin, table_body,   line, text, indent, delimiter, columns, delimiter_indent) {
     line = markdown_rows[row]
     sub(/\r$/, "", line)
     match(line, /^[ \t]*/)
@@ -1295,6 +1295,7 @@ MARKDOWN_EXAMPLES_AWK='
         (indent < margin && text ~ /^[0-9]+[.)][ \t]/)) return ""
     if (match(text, /^(```+|~~~+)/) &&
         (substr(text, 1, 1) == "~" || substr(text, RLENGTH + 1) !~ /`/)) return ""
+    if (table_body) return text
     delimiter = markdown_rows[row + 1]
     if (indent >= margin && index(text, "|") && index(delimiter, "|") &&
         delimiter ~ /^[ \t\r|:-]+$/) {
@@ -1362,7 +1363,7 @@ MARKDOWN_EXAMPLES_AWK='
     }
     return excluded
   }
-  function markdown_example(line,   text, indent, margin, prefix, item, width, n, run, mark, rest) {
+  function markdown_example(line, track_lazy_list,   text, indent, margin, prefix, item, width, n, run, mark, rest) {
     sub(/\r$/, "", line)
     match(line, /^[ \t]*/)
     indent = markdown_column(substr(line, 1, RLENGTH), 0)
@@ -1383,6 +1384,9 @@ MARKDOWN_EXAMPLES_AWK='
     if (inline_close_row >= markdown_row)
       return markdown_inline_example(text, example_depth ? example_list[example_depth] : 0)
     if (text == "") { example_paragraph = 0; return 0 }
+    # Outdented continuation text still belongs to the list paragraph.
+    if (track_lazy_list && example_depth && example_paragraph && indent < example_list[example_depth] &&
+        markdown_continuation(markdown_row, example_list[example_depth]) != "") return 1
     while (example_depth && indent < example_list[example_depth]) {
       example_depth--; example_paragraph = 0
     }
@@ -1477,13 +1481,13 @@ rows_of() {
     END {
       for (markdown_row = 1; markdown_row <= NR; markdown_row++) {
         $0 = markdown_rows[markdown_row]
-        if (markdown_example($0)) tbl = increment_header = 0
+        if (markdown_example($0, increment_table_only && !tbl)) tbl = increment_header = 0
         else if (!increment_table_only) checkpoint_record()
         else {
           margin = example_depth ? example_list[example_depth] : 0
           if (margin != increment_margin) tbl = increment_header = 0
           increment_margin = margin
-          if (tbl && markdown_continuation(markdown_row, margin) != "") {
+          if (tbl && markdown_continuation(markdown_row, margin, 1) != "") {
             checkpoint_record()
             continue
           }
