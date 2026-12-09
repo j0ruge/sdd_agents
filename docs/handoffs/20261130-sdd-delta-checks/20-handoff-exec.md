@@ -2,9 +2,9 @@
 missao: 20261130-sdd-delta-checks
 fase: EXEC
 status: done
-sessao: 01a25ab6-4b22-7c21-9fef-b95750919b14
-data: 2026-12-09 10:07
-gate: `tests/run-all.sh` retornou 0 com `suite green` nas 21 etapas da base `5cdc40396182d403428b9d632077f7001f8f3a4d` (1560,97 s) e na árvore da entrega `1a15a25f0b5619c284ac26915a1cf5013f878d0a`, antes do commit, (1750,43 s). O Check R17 passou de `1 0 0 1 1` para `0 1 1 1 1`. Logs em `/tmp/sdd-r17-exec.Vny2FM/base.log`, `/tmp/sdd-r17-exec.Vny2FM/entrega.log`, `/tmp/sdd-r17-exec.Vny2FM/vermelho.log` e `/tmp/sdd-r17-exec.Vny2FM/verde.log`.
+sessao: 01a25b33-ba86-7f70-9cb7-98dac124b5d3
+data: 2026-12-09 12:17
+gate: `tests/run-all.sh` na base `4c90cf43ec07d1e884c78b53b1cbfa3110999c8f` retornou 0 em 1429 s e percorreu 21 etapas. Na árvore da entrega `0248d54ccf9ec07a93f739e6ac1988b25cadb75c`, antes do commit, retornou 0 em 1386 s e percorreu 21 etapas. A etapa do adaptador Codex registrou 3 casos `skipped` na base e 3 na entrega. O Check R18 passou de `1 0 0 1 1` para `0 1 1 1 1`. Logs em `/tmp/sdd-r18-exec.e8nDkx8M/base.log`, `/tmp/sdd-r18-exec.e8nDkx8M/entrega.log`, `/tmp/sdd-r18-exec.e8nDkx8M/vermelho.log` e `/tmp/sdd-r18-exec.e8nDkx8M/verde.log`.
 ---
 
 # Handoff — EXEC — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -15,15 +15,15 @@ I1–I3 concluídos. Na L5c, o replay seletivo executou 9 de 10 Checks, incluind
 Com a seleção fixa, a REVIEW reaproveitou uma suíte verde e reduziu as chamadas integrais de duas para uma no mesmo SHA.
 R9 mantém a leitura de R3 na tabela completa do item. R10 ignora a cópia em um parágrafo de lista e preserva R3 antes de uma linha de hífens.
 R12 preserva o parágrafo citado nos controles com recuo adicional. R14 distingue os exemplos em que `2.` permanece como texto e em que o sublinhado fica aquém da margem do item.
-R17 mantém no parágrafo a cópia de R3 após um separador citado e exige que a leitura do exemplo retorne zero linhas com sucesso. O Check mediu `0 1 1 1 1` e a suíte passou nas 21 etapas.
+R18 preserva a tabela externa de R3 após blocos em itens citados e ignora a cópia dentro de parágrafos iniciados por autolink ou HTML inline. O Check mediu `0 1 1 1 1` e a suíte da entrega ficou verde.
 
 ## Estado do repo
 
 - **Branch** — `feat/sdd-delta-checks` no checkout da execução, sem upstream configurado neste ambiente.
-- **Último commit antes do fecho** — `1a15a25f0b5619c284ac26915a1cf5013f878d0a` (`fix(health): distinguir o parágrafo citado e validar a leitura vazia`).
+- **Último commit antes do fecho** — `0248d54ccf9ec07a93f739e6ac1988b25cadb75c` (`fix(health): classificar o conteúdo após separadores citados`).
 - **Working tree antes do fecho** — árvore rastreada limpa após o commit da entrega.
-- **Suíte** — `tests/run-all.sh` retornou 0 nas 21 etapas da base e da entrega de R17. A entrega levou 1750,43 s.
-- **Validação da entrega** — Check R17 `0 1 1 1 1`. As 77 âncoras do `TODO.md` passaram.
+- **Suíte** — `tests/run-all.sh` na base `4c90cf43ec07d1e884c78b53b1cbfa3110999c8f` retornou 0 em 1429 s e percorreu 21 etapas. Na árvore da entrega `0248d54ccf9ec07a93f739e6ac1988b25cadb75c`, antes do commit, retornou 0 em 1386 s e percorreu 21 etapas. A etapa do adaptador Codex registrou 3 casos `skipped` na base e 3 na entrega.
+- **Validação da entrega** — Check R18 `0 1 1 1 1`. As 78 âncoras do `TODO.md` passaram.
 - **E2E** — `E2E_CMD` está vazio. A suíte do kit percorreu o runner, a REVIEW e a integração com transporte GitHub simulado.
 
 ## O que foi feito
@@ -139,16 +139,28 @@ R17 mantém no parágrafo a cópia de R3 após um separador citado e exige que a
 - Em 46 degradações ou reposições por linha, 36 alteraram o Check e 6 alteraram o diagnóstico com o leitor anterior. As 4 restantes estão justificadas nas notas de execução. Cada sonda rodou em grupo de processos próprio, com prazo de 20 s e 512 MiB de memória virtual por processo. Os controles íntegros mediram `0 1 1 1` antes e depois. [Roteiro](/tmp/sdd-r16-exec.vzrPIG/sabotagem.py) · [Resultados](/tmp/sdd-r16-exec.vzrPIG/sabotagem.tsv)
 - `tests/run-all.sh` passou nas 21 etapas nas duas árvores. A suíte registrou 3 casos `skipped` na base e 3 na entrega. [Base](/tmp/sdd-r16-exec.vzrPIG/base.log) · [Entrega](/tmp/sdd-r16-exec.vzrPIG/entrega.log) · [Duração](/tmp/sdd-r16-exec.vzrPIG/entrega.time)
 
+### Décima oitava REVIEW
+
+- `0248d54ccf9ec07a93f739e6ac1988b25cadb75c` — R18 identifica definições de referência, marcadores numerados vazios, títulos dentro de citações aninhadas e tabelas internas após o separador. Autolinks e HTML inline mantêm o parágrafo aberto para que a cópia de R3 seja ignorada. [Achados da r18](40-review-r18.md#achados-da-rodada)
+- `bash tests/check-checkpoint.sh --red docs/handoffs/20261130-sdd-delta-checks/checkpoint.md --only R18` confirmou `1 0 0 1 1` com as sondas novas e o leitor da base. A célula de R18 mediu `0 1 1 1 1` com `bash tests/check-health.sh` na entrega. [Vermelho](/tmp/sdd-r18-exec.e8nDkx8M/vermelho.log) · [Verde](/tmp/sdd-r18-exec.e8nDkx8M/verde.log)
+- O leitor e o Markdown-it-py 3.0.0 concordaram em 39 cenários. O Check também exige leitura bem-sucedida dos exemplos e seleção exata de uma célula quando a tabela legítima está presente. [Matriz](/tmp/sdd-r18-exec.e8nDkx8M/renderizador.tsv)
+- Nas 108 verificações por linha, 75 alteraram o Check ou atingiram seu prazo, 31 mudaram um diagnóstico com a sonda vermelha ou foram detectadas com erro injetado no leitor e 2 estão justificadas nas notas de execução. Cada ensaio da sonda de R3 usou grupo próprio, prazo de 25 s e teto de 512 MiB de memória virtual por processo. A reposição isolada de cada âncora antiga do TODO também foi recusada. [Roteiro](/tmp/sdd-r18-exec.e8nDkx8M/mutacoes.py) · [Resultados](/tmp/sdd-r18-exec.e8nDkx8M/mutantes.4oh_lkzj/resultados.tsv) · [Âncora da citação](/tmp/sdd-r18-exec.e8nDkx8M/ancoras-1469.log) · [Âncora da continuação](/tmp/sdd-r18-exec.e8nDkx8M/ancoras-1389.log)
+- `tests/run-all.sh` na base `4c90cf43ec07d1e884c78b53b1cbfa3110999c8f` retornou 0 em 1429 s e percorreu 21 etapas. Na árvore da entrega `0248d54ccf9ec07a93f739e6ac1988b25cadb75c`, antes do commit, retornou 0 em 1386 s e percorreu 21 etapas. A etapa do adaptador Codex registrou 3 casos `skipped` na base e 3 na entrega. [Base](/tmp/sdd-r18-exec.e8nDkx8M/base.log) · [Entrega](/tmp/sdd-r18-exec.e8nDkx8M/entrega.log)
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | I1–I3, R1–R17, Checks e commits da entrega. |
+| [checkpoint.md](checkpoint.md) | I1–I3, R1–R18, Checks e commits da entrega. |
 | [record-I1.md](record-I1.md) | Comparação no par reconstruído da L5c, com decisão por Check e tempos. |
 | [record-I2.md](record-I2.md) | Continuidade em três rodadas, divergência de Check e integração no PR simulado. |
 | [record-I3.md](record-I3.md) | Piloto com a suíte real, tempos, contagens e correção da fixture de pré-voo. |
 
 ## Boot da próxima fase
+
+### Verificação após R18
+
+Leia os achados 1 e 2 da décima oitava REVIEW e a linha R18 do checkpoint. Na raiz do kit, rode `bash tests/check-health.sh` e confira as quatro marcas do Check. As fixtures locais percorrem a leitura de tabelas externas após blocos citados e a omissão de cópias após autolinks ou HTML inline, tanto isoladas quanto seguidas de tabela legítima. Para a próxima REVIEW, consulte `bin/sdd review-base 20261130-sdd-delta-checks` e rode `bash tests/check-checkpoint.sh --green docs/handoffs/20261130-sdd-delta-checks/checkpoint.md --review 20261130-sdd-delta-checks`. R18 deve medir `0 1 1 1 1`. Rode `tests/run-all.sh` quando faltar uma prova integral válida do mesmo SHA e contexto. [Décima oitava REVIEW](40-review-r18.md) · [Checkpoint](checkpoint.md)
 
 ### Verificação após R17
 
@@ -232,16 +244,18 @@ Leia o [plano](01-plano.md), o [checkpoint](checkpoint.md) e os três registros 
 
 ## Pendências / Decisions for a Human
 
-Nenhuma pendência de decisão foi identificada no fecho de EXEC.
+A r18 registrou platô em Error Handling e Test Coverage. Cabe ao dono decidir sobre a retomada da REVIEW após R18. [Pendências da r18](40-review-r18.md#pendências--decisions-for-a-human)
 
 ## Riscos e não-feitos
 
-- Uma alteração legítima no comando ou no esperado de R3 exige atualizar a comparação literal em `tests/check-health.sh`. A correção do leitor cobre a linha imediatamente após o separador dentro do item citado.
+- Uma alteração legítima no comando ou no esperado de R3 exige atualizar a comparação literal em `tests/check-health.sh`. A classificação adicional cobre a linha imediatamente após o separador dentro do item citado.
 - No piloto I1, as execuções se sobrepuseram. A janela observada do seletivo foi de 1.007,025 s e a do integral foi de 1.005,841 s. O ganho confirmado foi um Check a menos. A medição de I3 usou ensaios sequenciais.
 - A comprovação de `local/ci` e do recibo nesta fase usou PR simulado. A verificação no HEAD publicado será feita na integração.
 - A cópia ignorada `.sdd-tmpguard-i2-qjLBQa/` identificada em I2 continua no checkout.
 
 ## Achados fora de escopo
+
+- A falha intermitente na confirmação do worker consta em «Sensores que faltam». [Achado da r18](40-review-r18.md#achados-fora-de-escopo) · [TODO.md](../../../TODO.md#sensores-que-faltam)
 
 - A seleção da cópia de R3 após citação aninhada e a referência da varredura da r15 constam do backlog da r16. [Achados da r16](40-review-r16.md#achados-fora-de-escopo) · [TODO.md](../../../TODO.md)
 

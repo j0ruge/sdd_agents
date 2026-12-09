@@ -685,3 +685,114 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-09 10:07 · R17 sabotage: leitor devolveu rc 7 para o exemplo de R16 → Check de 0 1 1 1 1 para 1 1 0 0 1.
 - 2026-12-09 10:07 · `R17` · Entrega 1a15a25f. Check de `1 0 0 1 1` para `0 1 1 1 1`. Suíte verde nas 21 etapas da base e nas 21 da entrega. Evidências no `20-handoff-exec.md`.
 2026-12-09 11:26 · `R18` da r18 · Os achados 1 e 2 exigem seleção única após blocos e leitura vazia bem-sucedida após autolink ou HTML inline. O Check mediu `2 0 0 1 1` no recorte da sonda diante de `0 1 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1366` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1367` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1368` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1369` → Check de `0 1 1 1 1` para `2 0 1 0 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1370` → Check de `0 1 1 1 1` para `2 0 1 0 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1371` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1372` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1373` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1374` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1375` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1376` → Check de `0 1 1 1 1` para `1 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1377` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1378` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1379` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1380` → Check de `0 1 1 1 1` para `1 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1381` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1382` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1383` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1384` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1385` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1386` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1387` → Check de `0 1 1 1 1` para `1 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1388` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1389` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1390` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1391` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1392` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1393` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1394` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1395` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1396` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1397` → timeout 25 s.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1398` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1399` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1400` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1401` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1402` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1403` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1404` → Check de `0 1 1 1 1` para `2 1 0 0 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1405` → comentário explicativo sem efeito no leitor.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1406` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1407` → Check de `0 1 1 1 1` para `1 0 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1408` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1483` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1484` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: reposição em `tests/check-checkpoint.sh:1440` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-checkpoint.sh:1495` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: reposição em `tests/check-checkpoint.sh:1451` → Check de `0 1 1 1 1` para `90 0 0 0 0`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:530` → Check de `0 1 1 1 1` para `1 0 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:531` → Check de `0 1 1 1 1` para `1 0 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:532` → Check de `0 1 1 1 1` para `2 0 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:533` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:534` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:535` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:536` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:537` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:538` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:539` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:540` → fixture isolada fica vermelha com rc 7 (1 0 1 1 1).
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:541` → fixture isolada fica vermelha com rc 7 (1 0 1 1 1).
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:542` → fixture isolada fica vermelha com rc 7 (1 0 1 1 1).
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:543` → fixture isolada fica vermelha com rc 7 (1 0 1 1 1).
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:544` → fixture isolada fica vermelha com rc 7 (1 0 1 1 1).
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:545` → fixture isolada fica vermelha com rc 7 (1 0 1 1 1).
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:546` → fixture isolada fica vermelha com rc 7 (1 0 1 1 1).
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:547` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:548` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:549` → Check de `0 1 1 1 1` para `2 0 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:550` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:551` → Check de `0 1 1 1 1` para `2 0 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:552` → Check de `0 1 1 1 1` para `2 0 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:553` → Check de `0 1 1 1 1` para `2 0 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:554` → Check de `0 1 1 1 1` para `2 0 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:555` → Check de `0 1 1 1 1` para `2 0 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:556` → Check de `0 1 1 1 1` para `2 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:557` → Check de `0 1 1 1 1` para `2 0 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:558` → Check de `0 1 1 1 1` para `1 1 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:559` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:560` → Check de `0 1 1 1 1` para `2 0 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:561` → Check de `0 1 1 1 1` para `2 0 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:562` → linha em branco sem efeito na sonda.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:563` → Check de `0 1 1 1 1` para `1 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:564` → Check de `0 1 1 1 1` para `2 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:565` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:566` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:567` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:568` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:569` → fixture isolada fica vermelha com rc 7 (1 1 0 1 1).
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:570` → fixture isolada fica vermelha com rc 7 (1 1 0 1 1).
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:571` → fixture isolada fica vermelha com rc 7 (1 1 0 1 1).
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:572` → fixture isolada fica vermelha com rc 7 (1 1 0 1 1).
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:573` → fixture isolada fica vermelha com rc 7 (1 1 0 1 1).
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:574` → fixture isolada fica vermelha com rc 7 (1 1 0 1 1).
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:575` → Check de `0 1 1 1 1` para `2 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:576` → Check de `0 1 1 1 1` para `1 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:577` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:578` → Check de `0 1 1 1 1` para `2 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:579` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:580` → Check de `0 1 1 1 1` para `2 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:581` → Check de `0 1 1 1 1` para `2 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:582` → Check de `0 1 1 1 1` para `2 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:583` → Check de `0 1 1 1 1` para `2 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:584` → Check de `0 1 1 1 1` para `2 1 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:585` → Check de `0 1 1 1 1` para `2 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:586` → Check de `0 1 1 1 1` para `1 1 1 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:587` → o diagnóstico mudou com a fixture vermelha da base.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:588` → Check de `0 1 1 1 1` para `2 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: degradação em `tests/check-health.sh:589` → Check de `0 1 1 1 1` para `2 1 0 1 1`.
+- 2026-12-09 12:17 · R18 sabotage: reposição da âncora anterior em `TODO.md:175` → `bash tests/check-todo.sh --anchors` retornou 1 e apontou o alvo antigo `:1469`.
+- 2026-12-09 12:17 · R18 sabotage: reposição da âncora anterior em `TODO.md:182` → `bash tests/check-todo.sh --anchors` retornou 1 e apontou o alvo antigo `:1389`.
+- 2026-12-09 12:17 · `R18` · Entrega 0248d54c. Check de `1 0 0 1 1` para `0 1 1 1 1`. Suíte verde na base e verde na entrega. Evidências no `20-handoff-exec.md`.
