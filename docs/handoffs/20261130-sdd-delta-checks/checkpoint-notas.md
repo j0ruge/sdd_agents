@@ -584,3 +584,50 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:457` → linha vazia sem efeito na sonda.
 - 2026-12-09 05:33 · `R15` · Entrega 70b6010c. Check de `1 0 1` para `0 1 1`. Suíte verde nas 21 etapas da base e nas 21 da entrega. Evidências no `20-handoff-exec.md`.
 - 2026-12-09 06:55 · REVIEW r16 · R16 reúne os achados 1 e 2. O leitor omite a tabela externa após a continuação de código recuado e após separadores adicionais. Check vermelho 1 0 0 1 para 0 1 1 1. Error Handling ficou em B.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-checkpoint.sh:1440` → Check de 0 1 1 1 para 1 0 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-checkpoint.sh:1441` → Check de 0 1 1 1 para 1 0 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-checkpoint.sh:1442` → Check de 0 1 1 1 para 1 0 0 0.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-checkpoint.sh:1443` → comentário sem efeito na sonda.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-checkpoint.sh:1444` → Check de 0 1 1 1 para 1 0 1 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-checkpoint.sh:1445` → Check de 0 1 1 1 para 1 0 1 1.
+- 2026-12-09 07:53 · R16 sabotage: reposição da base em `tests/check-checkpoint.sh:1440` → comentário sem efeito na sonda.
+- 2026-12-09 07:53 · R16 sabotage: reposição da base em `tests/check-checkpoint.sh:1441` → Check de 0 1 1 1 para 90 0 0 0.
+- 2026-12-09 07:53 · R16 sabotage: reposição da base em `tests/check-checkpoint.sh:1442` → Check de 0 1 1 1 para 90 0 0 0.
+- 2026-12-09 07:53 · R16 sabotage: reposição da base em `tests/check-checkpoint.sh:1443` → Check de 0 1 1 1 para 1 0 1 1.
+- 2026-12-09 07:53 · R16 sabotage: reposição da base em `tests/check-checkpoint.sh:1444` → Check de 0 1 1 1 para 90 0 0 0.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:458` → Check de 0 1 1 1 para 1 0 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:459` → Check de 0 1 1 1 para 2 0 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:460` → diagnóstico da regressão mudou com o leitor anterior.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:461` → diagnóstico da regressão mudou com o leitor anterior.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:462` → Check de 0 1 1 1 para 2 0 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:463` → Check de 0 1 1 1 para 2 0 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:464` → Check de 0 1 1 1 para 2 0 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:465` → Check de 0 1 1 1 para 2 0 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:466` → Check de 0 1 1 1 para 2 0 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:467` → Check de 0 1 1 1 para 2 0 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:468` → Check de 0 1 1 1 para 1 0 1 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:469` → Check de 0 1 1 1 para 2 1 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:470` → Check de 0 1 1 1 para 2 0 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:471` → Check de 0 1 1 1 para 1 1 1 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:472` → diagnóstico da regressão mudou com o leitor anterior.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:473` → diagnóstico da regressão mudou com o leitor anterior.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:474` → Check de 0 1 1 1 para 2 0 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:475` → Check de 0 1 1 1 para 2 0 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:476` → linha vazia sem efeito na sonda.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:477` → Check de 0 1 1 1 para 1 1 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:478` → Check de 0 1 1 1 para 1 1 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:479` → diagnóstico da regressão mudou com o leitor anterior.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:480` → Check de 0 1 1 1 para 2 1 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:481` → Check de 0 1 1 1 para 2 1 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:482` → Check de 0 1 1 1 para 2 1 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:483` → Check de 0 1 1 1 para 2 1 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:484` → Check de 0 1 1 1 para 2 1 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:485` → Check de 0 1 1 1 para 2 1 1 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:486` → Check de 0 1 1 1 para 2 1 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:487` → Check de 0 1 1 1 para 1 1 1 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:488` → diagnóstico da regressão mudou com o leitor anterior.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:489` → Check de 0 1 1 1 para 2 1 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:490` → Check de 0 1 1 1 para 2 1 0 1.
+- 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:491` → linha vazia sem efeito na sonda.
+- 2026-12-09 07:53 · R16 sabotage: degradação sem encerrar a margem em `tests/check-checkpoint.sh:1444` → Check de 0 1 1 1 para 1 0 1 1.
+- 2026-12-09 07:53 · `R16` · Entrega edf53e88. Check de `1 0 0 1` para `0 1 1 1`. Suíte verde nas 21 etapas da base e nas 21 da entrega. Evidências no `20-handoff-exec.md`.
