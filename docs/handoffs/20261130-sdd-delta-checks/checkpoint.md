@@ -1,6 +1,6 @@
 ---
 missao: 20261130-sdd-delta-checks
-atualizado: 2026-12-09 12:17
+atualizado: 2026-12-09 13:39
 ---
 
 # Checkpoint — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -30,6 +30,7 @@ atualizado: 2026-12-09 12:17
 | R16 | Preservar a tabela externa depois de linhas sucessivas de código recuado e de separadores Markdown em citações | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check keeps quoted code open across lines$' <<< "$o"); b=$(grep -c '^  ok    R3 health check reads tables after additional quoted breaks$' <<< "$o"); c=$(grep -c '^  ok    R3 health check distinguishes quoted dash blocks from paragraph text$' <<< "$o"); echo "$r $a $b $c"` → `0 1 1 1` | done | edf53e88 |
 | R17 | Distinguir o parágrafo após o separador citado e exigir leitura vazia bem-sucedida para o exemplo | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check preserves paragraphs after quoted thematic breaks$' <<< "$o"); b=$(grep -c '^  ok    R3 health check requires a successful empty read for quoted examples$' <<< "$o"); c=$(grep -c '^  ok    R3 health check keeps quoted code open across lines$' <<< "$o"); d=$(grep -c '^  ok    R3 health check reads tables after additional quoted breaks$' <<< "$o"); echo "$r $a $b $c $d"` → `0 1 1 1 1` | done | 1a15a25f |
 | R18 | Distinguir blocos e parágrafos após separadores em itens citados, preservando a tabela externa de R3 | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check reads external tables after non-paragraph quoted content$' <<< "$o"); b=$(grep -c '^  ok    R3 health check ignores paragraph tables after quoted autolinks and inline HTML$' <<< "$o"); c=$(grep -c '^  ok    R3 health check preserves paragraphs after quoted thematic breaks$' <<< "$o"); d=$(grep -c '^  ok    R3 health check requires a successful empty read for quoted examples$' <<< "$o"); echo "$r $a $b $c $d"` → `0 1 1 1 1` | done | 0248d54c |
+| R19 | Distinguir referências válidas de texto e reconhecer delimitadores de tabelas em citações aninhadas após separadores | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check distinguishes reference definitions after quoted breaks$' <<< "$o"); b=$(grep -c '^  ok    R3 health check reads external tables after unpadded nested quote delimiters$' <<< "$o"); c=$(grep -c '^  ok    R3 health check reads external tables after non-paragraph quoted content$' <<< "$o"); d=$(grep -c '^  ok    R3 health check ignores paragraph tables after quoted autolinks and inline HTML$' <<< "$o"); echo "$r $a $b $c $d"` → `0 1 1 1 1` | pending | — |
 
 ## Incrementos de fix (QA e REVIEW)
 

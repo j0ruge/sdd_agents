@@ -796,3 +796,4 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-09 12:17 · R18 sabotage: reposição da âncora anterior em `TODO.md:175` → `bash tests/check-todo.sh --anchors` retornou 1 e apontou o alvo antigo `:1469`.
 - 2026-12-09 12:17 · R18 sabotage: reposição da âncora anterior em `TODO.md:182` → `bash tests/check-todo.sh --anchors` retornou 1 e apontou o alvo antigo `:1389`.
 - 2026-12-09 12:17 · `R18` · Entrega 0248d54c. Check de `1 0 0 1 1` para `0 1 1 1 1`. Suíte verde na base e verde na entrega. Evidências no `20-handoff-exec.md`.
+- 2026-12-09 13:39 · `R19` · Achados 1 e 2 da r19. Corrigir a fronteira de referência e o recuo de delimitador em citação. O Check mediu `1 0 0 1 1` diante de `0 1 1 1 1` na sonda descartável.
