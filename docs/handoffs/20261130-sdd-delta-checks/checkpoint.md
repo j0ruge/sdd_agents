@@ -1,6 +1,6 @@
 ---
 missao: 20261130-sdd-delta-checks
-atualizado: 2026-12-09 14:26
+atualizado: 2026-12-09 16:07
 ---
 
 # Checkpoint — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -14,9 +14,9 @@ atualizado: 2026-12-09 14:26
 | I3 | Reaproveitar a suíte integral da REVIEW com prova do mesmo SHA | `o=$(bash tests/check-codex-runner.sh 2>&1); r=$?; a=$(grep -c '^  ok    review reuses only a verified full suite on the same head$' <<< "$o"); o=$(bash tests/check-worker.sh 2>&1); q=$?; b=$(grep -c '^  ok    worker keeps published head testing independent of review reuse$' <<< "$o"); echo "$r $a $q $b"` → `0 1 0 1` | done | a6160196 |
 | R1 | Recusar prova da suíte quando bytes ou permissões efetivos mudam no mesmo SHA | `o=$(bash tests/check-worker.sh 2>&1); r=$?; a=$(grep -c '^  ok    worker rejects suite proof after checkout mode or byte drift$' <<< "$o"); b=$(grep -c '^  ok    worker keeps published head testing independent of review reuse$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | 0da06123 |
 | R2 | Aceitar caminhos equivalentes para o diretório da missão em review-suite | `o=$(bash tests/check-worker.sh 2>&1); r=$?; a=$(grep -c '^  ok    worker review-suite accepts equivalent mission directory paths$' <<< "$o"); b=$(grep -c '^  ok    worker measures review integration on the exact PR head$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | 6b659157 |
-| R3 | Conciliar a contagem dos achados abertos com o baseline de saúde | `bash tests/check-todo.sh --findings-baseline TODO.md tests/health-baseline.txt` → `ok findings baseline matches the open count` | done | 50ca7725 |
+| R3 | Conciliar a contagem dos achados abertos com o baseline de saúde | `bash tests/check-todo.sh --findings-baseline TODO.md tests/health-baseline.txt` → `ok findings baseline matches the open count` | done | fd03d2d50689b344316945f84e35bc41899ac510 |
 | R4 | Alinhar o Check de R3 ao formato e à unicidade do baseline de saúde | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    review Check rejects conflicting todo-findings entries$' <<< "$o"); b=$(grep -c '^  ok    review Check accepts todo-findings with a trailing comment$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | bffdad64 |
-| R20 | Conferir o baseline por contrato de dados compartilhado entre saúde e replay | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    review Check validates findings baseline from fixture files$' <<< "$o"); echo "$r $a"` → `0 1` | pending | — |
+| R20 | Conferir o baseline por contrato de dados compartilhado entre saúde e replay | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    review Check validates findings baseline from fixture files$' <<< "$o"); echo "$r $a"` → `0 1` | done | fd03d2d50689b344316945f84e35bc41899ac510 |
 
 
 Os Checks históricos de R5 a R19 estão em [checkpoint-notas.md](checkpoint-notas.md#replay-atual-e-provas-históricas). R20 cobre o contrato de dados em vigor.
