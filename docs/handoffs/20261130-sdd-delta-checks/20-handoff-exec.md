@@ -2,9 +2,9 @@
 missao: 20261130-sdd-delta-checks
 fase: EXEC
 status: done
-sessao: 01a25a3a-f575-7963-bebc-e9a25ec0d750
-data: 2026-12-09 07:53
-gate: `tests/run-all.sh` retornou 0 nas 21 etapas da base `83a56a97ab9dcc0b6822ee4407f6715a4192d23d` e nas 21 etapas da árvore da entrega `edf53e8852a6b302b1ea0fbe7411ff72912dffef` (1618,91 s na entrega). O Check R16 passou de `1 0 0 1` para `0 1 1 1`. Logs em `/tmp/sdd-r16-exec.vzrPIG/base.log`, `/tmp/sdd-r16-exec.vzrPIG/entrega.log`, `/tmp/sdd-r16-exec.vzrPIG/vermelho.log` e `/tmp/sdd-r16-exec.vzrPIG/verde.log`.
+sessao: 01a25ab6-4b22-7c21-9fef-b95750919b14
+data: 2026-12-09 10:07
+gate: `tests/run-all.sh` retornou 0 com `suite green` nas 21 etapas da base `5cdc40396182d403428b9d632077f7001f8f3a4d` (1560,97 s) e na árvore da entrega `1a15a25f0b5619c284ac26915a1cf5013f878d0a`, antes do commit, (1750,43 s). O Check R17 passou de `1 0 0 1 1` para `0 1 1 1 1`. Logs em `/tmp/sdd-r17-exec.Vny2FM/base.log`, `/tmp/sdd-r17-exec.Vny2FM/entrega.log`, `/tmp/sdd-r17-exec.Vny2FM/vermelho.log` e `/tmp/sdd-r17-exec.Vny2FM/verde.log`.
 ---
 
 # Handoff — EXEC — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -15,16 +15,15 @@ I1–I3 concluídos. Na L5c, o replay seletivo executou 9 de 10 Checks, incluind
 Com a seleção fixa, a REVIEW reaproveitou uma suíte verde e reduziu as chamadas integrais de duas para uma no mesmo SHA.
 R9 mantém a leitura de R3 na tabela completa do item. R10 ignora a cópia em um parágrafo de lista e preserva R3 antes de uma linha de hífens.
 R12 preserva o parágrafo citado nos controles com recuo adicional. R14 distingue os exemplos em que `2.` permanece como texto e em que o sublinhado fica aquém da margem do item.
-
-R16 preserva a tabela externa após linhas sucessivas de código recuado e após separadores adicionais em citações. O Check mediu `0 1 1 1` e a suíte passou nas 21 etapas.
+R17 mantém no parágrafo a cópia de R3 após um separador citado e exige que a leitura do exemplo retorne zero linhas com sucesso. O Check mediu `0 1 1 1 1` e a suíte passou nas 21 etapas.
 
 ## Estado do repo
 
 - **Branch** — `feat/sdd-delta-checks` no checkout da execução, sem upstream configurado neste ambiente.
-- **Último commit antes do fecho** — `edf53e8852a6b302b1ea0fbe7411ff72912dffef` (`fix(health): preservar a tabela externa após código recuado em citações`).
+- **Último commit antes do fecho** — `1a15a25f0b5619c284ac26915a1cf5013f878d0a` (`fix(health): distinguir o parágrafo citado e validar a leitura vazia`).
 - **Working tree antes do fecho** — árvore rastreada limpa após o commit da entrega.
-- **Suíte** — `tests/run-all.sh` retornou 0 nas 21 etapas da base e nas 21 etapas da entrega de R16. A entrega levou 1618,91 s.
-- **Validação da entrega** — Check R16 `0 1 1 1`. As 77 âncoras do `TODO.md` passaram.
+- **Suíte** — `tests/run-all.sh` retornou 0 nas 21 etapas da base e da entrega de R17. A entrega levou 1750,43 s.
+- **Validação da entrega** — Check R17 `0 1 1 1 1`. As 77 âncoras do `TODO.md` passaram.
 - **E2E** — `E2E_CMD` está vazio. A suíte do kit percorreu o runner, a REVIEW e a integração com transporte GitHub simulado.
 
 ## O que foi feito
@@ -127,6 +126,12 @@ R16 preserva a tabela externa após linhas sucessivas de código recuado e após
 - Das 45 verificações por linha, 36 alteraram o Check, 4 alteraram o diagnóstico com o leitor anterior e 5 corresponderam a comentários, delimitadores ou formatação sem decisão própria. A sonda de R3 rodou em grupo de processos próprio, com prazo de 20 s e 512 MiB de memória virtual por processo. O controle íntegro mediu `0 1 1` antes e depois. [Roteiro](/tmp/sdd-r15.n9KtWb/mutacoes.py) · [Resultados](/tmp/sdd-r15.n9KtWb/sabotagem.tsv)
 - A suíte passou nas 21 etapas da base e nas 21 etapas na árvore da entrega. O adaptador Codex registrou 3 casos `skipped` na base e 3 na entrega. [Base](/tmp/sdd-r15.n9KtWb/base.log) · [Entrega](/tmp/sdd-r15.n9KtWb/entrega.log) · [Duração](/tmp/sdd-r15.n9KtWb/entrega.time)
 
+### Décima sétima REVIEW
+
+- `1a15a25f0b5619c284ac26915a1cf5013f878d0a` — R17 reabre o parágrafo quando há texto na margem do item imediatamente após o separador. O leitor conserva a tabela externa e a sonda de saúde exige uma leitura bem-sucedida com zero linhas no exemplo negativo. [Décima sétima REVIEW](40-review-r17.md#achados-da-rodada)
+- `bash tests/check-checkpoint.sh --red docs/handoffs/20261130-sdd-delta-checks/checkpoint.md --only R17` confirmou `1 0 0 1 1` com os testes novos e o leitor da base. A célula do checkpoint mediu `0 1 1 1 1` com a entrega. [Vermelho](/tmp/sdd-r17-exec.Vny2FM/vermelho.log) · [Verde](/tmp/sdd-r17-exec.Vny2FM/verde.log)
+- O Markdown-it-py 3.0.0 e o leitor concordaram nas 11 fixtures da entrega. O recorte da saúde rejeitou uma leitura com duas linhas R3 e uma leitura com rc 7 para o exemplo da R16. Das 49 verificações por linha, 41 alteraram o Check, seis alteraram o diagnóstico ou o veredito sob uma entrada já vermelha e duas removeram linhas em branco. As sabotagens rodaram em grupo próprio sob `timeout -k 3 20` e `ulimit -v 524288`. [Renderizador na base](/tmp/sdd-r17-exec.Vny2FM/render-base.tsv) · [Renderizador na entrega](/tmp/sdd-r17-exec.Vny2FM/render-entrega.tsv) · [Sabotagens por linha](/tmp/sdd-r17-exec.Vny2FM/mutacoes.tsv) · [Controles por linha](/tmp/sdd-r17-exec.Vny2FM/mutacoes-complementares.tsv) · [Controles do leitor](/tmp/sdd-r17-exec.Vny2FM/mut-leitor.log)
+
 ### Correção da décima sexta REVIEW
 
 - `edf53e8852a6b302b1ea0fbe7411ff72912dffef` — R16 encerra a margem do item quando o separador abre código recuado antes dela. A linha seguinte com `--` ou `===` permanece no bloco, e a sonda seleciona a célula exata da tabela externa. O mesmo leitor aceita a tabela após `- - -`, `___` e `***`. O controle dentro da margem mantém a tabela de exemplo no parágrafo iniciado após o separador. [Décima sexta REVIEW](40-review-r16.md#achados-da-rodada)
@@ -138,12 +143,16 @@ R16 preserva a tabela externa após linhas sucessivas de código recuado e após
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | I1–I3, R1–R16, Checks e commits da entrega. |
+| [checkpoint.md](checkpoint.md) | I1–I3, R1–R17, Checks e commits da entrega. |
 | [record-I1.md](record-I1.md) | Comparação no par reconstruído da L5c, com decisão por Check e tempos. |
 | [record-I2.md](record-I2.md) | Continuidade em três rodadas, divergência de Check e integração no PR simulado. |
 | [record-I3.md](record-I3.md) | Piloto com a suíte real, tempos, contagens e correção da fixture de pré-voo. |
 
 ## Boot da próxima fase
+
+### Verificação após R17
+
+Leia os achados 1 e 2 da décima sétima REVIEW e a linha R17 do checkpoint. Na raiz do kit, rode `bash tests/check-health.sh` e confira as quatro marcas. As fixtures locais exercitam os três separadores, a tabela externa, a leitura com zero linhas, a duplicidade e o erro do leitor. Para a REVIEW, consulte `bin/sdd review-base 20261130-sdd-delta-checks` e use `bash tests/check-checkpoint.sh --green docs/handoffs/20261130-sdd-delta-checks/checkpoint.md --review 20261130-sdd-delta-checks`. R17 deve medir `0 1 1 1 1`. Use `tests/run-all.sh` quando faltar prova integral válida do mesmo SHA e contexto. [Décima sétima REVIEW](40-review-r17.md) · [Checkpoint](checkpoint.md)
 
 ### Décima sétima REVIEW
 
@@ -227,7 +236,7 @@ Nenhuma pendência de decisão foi identificada no fecho de EXEC.
 
 ## Riscos e não-feitos
 
-- Uma alteração legítima no comando ou no esperado de R3 exige atualizar a comparação literal em `tests/check-health.sh`.
+- Uma alteração legítima no comando ou no esperado de R3 exige atualizar a comparação literal em `tests/check-health.sh`. A correção do leitor cobre a linha imediatamente após o separador dentro do item citado.
 - No piloto I1, as execuções se sobrepuseram. A janela observada do seletivo foi de 1.007,025 s e a do integral foi de 1.005,841 s. O ganho confirmado foi um Check a menos. A medição de I3 usou ensaios sequenciais.
 - A comprovação de `local/ci` e do recibo nesta fase usou PR simulado. A verificação no HEAD publicado será feita na integração.
 - A cópia ignorada `.sdd-tmpguard-i2-qjLBQa/` identificada em I2 continua no checkout.

@@ -632,3 +632,55 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-09 07:53 · R16 sabotage: degradação sem encerrar a margem em `tests/check-checkpoint.sh:1444` → Check de 0 1 1 1 para 1 0 1 1.
 - 2026-12-09 07:53 · `R16` · Entrega edf53e88. Check de `1 0 0 1` para `0 1 1 1`. Suíte verde nas 21 etapas da base e nas 21 da entrega. Evidências no `20-handoff-exec.md`.
 - 2026-12-09 09:10 · `R17` · Achados 1 e 2 da r17 reunidos em uma entrega. O parágrafo depois do separador conserva a cópia fora da tabela de incrementos e a leitura precisa distinguir resultado vazio, erro do leitor e linhas duplicadas. Check de `1 0 0 1 1` para `0 1 1 1 1`. Evidências em `40-review-r17.md`.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-checkpoint.sh:1445` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-checkpoint.sh:1449` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-checkpoint.sh:1450` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-checkpoint.sh:1451` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-checkpoint.sh:1452` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: reposição em `tests/check-health.sh:194` → a sintaxe da sonda falhou e o Check mudou de 0 1 1 1 1 para 2 0 0 0 0.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:194` → Check de 0 1 1 1 1 para 1 0 0 0 1.
+- 2026-12-09 10:07 · R17 sabotage: reposição em `tests/check-health.sh:200` → Check de 0 1 1 1 1 para 1 0 0 0 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:200` → Check de 0 1 1 1 1 para 1 1 0 1 1.
+- 2026-12-09 10:07 · R17 sabotage: reposição em `tests/check-health.sh:469` → a sintaxe da sonda falhou e o Check mudou de 0 1 1 1 1 para 2 0 0 0 0.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:469` → Check de 0 1 1 1 1 para 1 1 1 0 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:492` → Check de 0 1 1 1 1 para 1 1 0 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:493` → Check de 0 1 1 1 1 para 1 1 0 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:494` → Check de 0 1 1 1 1 para 1 1 0 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:495` → Check de 0 1 1 1 1 para 0 1 0 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:496` → Check de 0 1 1 1 1 para 1 1 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:497` → o diagnóstico ou a asserção mudou com a fixture vermelha (1 1 0 1 1).
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:498` → o diagnóstico ou a asserção mudou com a fixture vermelha (1 1 0 1 1).
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:499` → a sintaxe da sonda falhou e o Check mudou de 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:500` → linha em branco sem efeito no leitor ou nas asserções.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:501` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:502` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:503` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:504` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:505` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:506` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:507` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:508` → o diagnóstico ou a asserção mudou com a fixture vermelha (0 1 1 1 1).
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:509` → a sintaxe da sonda falhou e o Check mudou de 0 1 1 1 1 para 2 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:510` → a sintaxe da sonda falhou e o Check mudou de 0 1 1 1 1 para 2 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:511` → a sintaxe da sonda falhou e o Check mudou de 0 1 1 1 1 para 2 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:512` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:513` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:514` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:515` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:516` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:517` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:518` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:519` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:520` → o diagnóstico ou a asserção mudou com a fixture vermelha (0 1 1 1 1).
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:521` → a sintaxe da sonda falhou e o Check mudou de 0 1 1 1 1 para 2 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:522` → a sintaxe da sonda falhou e o Check mudou de 0 1 1 1 1 para 2 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:523` → Check de 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:524` → Check de 0 1 1 1 1 para 0 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:525` → Check de 0 1 1 1 1 para 1 1 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:526` → o diagnóstico ou a asserção mudou com a fixture vermelha (1 0 1 1 1).
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:527` → o diagnóstico ou a asserção mudou com a fixture vermelha (1 0 1 1 1).
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:528` → a sintaxe da sonda falhou e o Check mudou de 0 1 1 1 1 para 2 0 1 1 1.
+- 2026-12-09 10:07 · R17 sabotage: degradação em `tests/check-health.sh:529` → linha em branco sem efeito no leitor ou nas asserções.
+- 2026-12-09 10:07 · R17 sabotage: leitor devolveu duas linhas R3 para o exemplo de R16 → Check de 0 1 1 1 1 para 1 1 0 0 1.
+- 2026-12-09 10:07 · R17 sabotage: leitor devolveu rc 7 para o exemplo de R16 → Check de 0 1 1 1 1 para 1 1 0 0 1.
+- 2026-12-09 10:07 · `R17` · Entrega 1a15a25f. Check de `1 0 0 1 1` para `0 1 1 1 1`. Suíte verde nas 21 etapas da base e nas 21 da entrega. Evidências no `20-handoff-exec.md`.

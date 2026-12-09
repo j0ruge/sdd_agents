@@ -1,6 +1,6 @@
 ---
 missao: 20261130-sdd-delta-checks
-atualizado: 2026-12-09 09:10
+atualizado: 2026-12-09 10:07
 ---
 
 # Checkpoint — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -28,7 +28,7 @@ atualizado: 2026-12-09 09:10
 | R14 | Preservar o parágrafo citado quando o marcador de lista é texto ou o sublinhado está fora da margem do item | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check preserves list margins in quoted paragraphs$' <<< "$o"); b=$(grep -c '^  ok    R3 health check reads external tables after indented quoted blocks$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | 6aab6371 |
 | R15 | Distinguir código recuado de parágrafo em linhas de hífens de listas citadas | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check distinguishes quoted dash blocks from paragraph text$' <<< "$o"); b=$(grep -c '^  ok    R3 health check preserves list margins in quoted paragraphs$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | 70b6010c |
 | R16 | Preservar a tabela externa depois de linhas sucessivas de código recuado e de separadores Markdown em citações | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check keeps quoted code open across lines$' <<< "$o"); b=$(grep -c '^  ok    R3 health check reads tables after additional quoted breaks$' <<< "$o"); c=$(grep -c '^  ok    R3 health check distinguishes quoted dash blocks from paragraph text$' <<< "$o"); echo "$r $a $b $c"` → `0 1 1 1` | done | edf53e88 |
-| R17 | Distinguir o parágrafo após o separador citado e exigir leitura vazia bem-sucedida para o exemplo | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check preserves paragraphs after quoted thematic breaks$' <<< "$o"); b=$(grep -c '^  ok    R3 health check requires a successful empty read for quoted examples$' <<< "$o"); c=$(grep -c '^  ok    R3 health check keeps quoted code open across lines$' <<< "$o"); d=$(grep -c '^  ok    R3 health check reads tables after additional quoted breaks$' <<< "$o"); echo "$r $a $b $c $d"` → `0 1 1 1 1` | pending | — |
+| R17 | Distinguir o parágrafo após o separador citado e exigir leitura vazia bem-sucedida para o exemplo | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check preserves paragraphs after quoted thematic breaks$' <<< "$o"); b=$(grep -c '^  ok    R3 health check requires a successful empty read for quoted examples$' <<< "$o"); c=$(grep -c '^  ok    R3 health check keeps quoted code open across lines$' <<< "$o"); d=$(grep -c '^  ok    R3 health check reads tables after additional quoted breaks$' <<< "$o"); echo "$r $a $b $c $d"` → `0 1 1 1 1` | done | 1a15a25f |
 
 ## Incrementos de fix (QA e REVIEW)
 
