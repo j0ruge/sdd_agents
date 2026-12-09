@@ -1437,11 +1437,14 @@ MARKDOWN_EXAMPLES_AWK='
         # The marker and one column of padding precede the quote content.
         if (width >= indent + 6) {
           indented_quote = 1
+          # A quoted list item gives the Setext underline its content margin.
+          if (quote_depth == example_quote_depth && width <= example_quote_item_margin + 3 &&
+              rest ~ /^(=+|-+)[ \t]*$/) rest = ""
           break
         }
         indent = width
       }
-      if (!indented_quote && rest ~ /^<[hH][rR]([ \t]|\/?>|$)/) rest = ""
+      if (!indented_quote && rest ~ /^(<[hH][rR]([ \t]|\/?>|$)|~~~+|```+[^`]*$)/) rest = ""
     }
     if (indented_quote)
       example_paragraph = rest != "" && example_paragraph && quote_depth <= example_quote_depth
@@ -1449,6 +1452,11 @@ MARKDOWN_EXAMPLES_AWK='
       # A lazy line can omit markers without closing the deeper paragraph.
       if (!example_paragraph || quote_depth > example_quote_depth) example_quote_depth = quote_depth
       example_paragraph = rest != "" && !markdown_atx(rest) && text !~ /^[|]/ && !markdown_break(rest)
+      example_quote_item_margin = 0
+      if (quote_depth && match(rest, /^([-+*]|[0-9]{1,9}[.)])[ \t]+[^ \t]/)) {
+        example_quote_item_margin = markdown_column(substr(rest, 1, RLENGTH - 1), indent)
+        example_quote_depth = quote_depth
+      }
     }
     return markdown_inline_example(text, margin)
   }

@@ -361,6 +361,36 @@ else
        "one exact R3 in the external table and no R3 in quoted prose" "$REVIEW_R3_QUOTE_FAILURE"
 fi
 
+REVIEW_R3_QUOTED_BLOCK_FAILURE=""
+for REVIEW_R3_PREFIX in \
+  $'10. > ```\n    >     ---' \
+  $'10. > ~~~\n    >     Code' \
+  $'10. > - Item\n    >     ---' \
+  $'10. > 1. Item\n    >     ===' \
+  $'10. > -\tItem\n    >\t  ---' \
+  $'10. > > - Item\n    > >     ---' \
+  $'10. > > Example\n    > - Item\n    >     ---'; do
+  if ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_PREFIX"$'\n'"$REVIEW_R3_TABLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_QUOTED_BLOCK_FAILURE+=$'\n'"missing or unexpected external R3: $(printf '%q' "$REVIEW_R3_PREFIX")"
+  fi
+done
+for REVIEW_R3_PREFIX in \
+  $'10. > ```inline``` text\n    >     ---' \
+  $'10. > - Item\n    >       ---' \
+  $'10. > > - Item\n    >     ---' \
+  $'10. > - Item\n\n11. > New paragraph\n    >     ---'; do
+  if review_r3_cell <<< "$REVIEW_R3_PREFIX"$'\n'"$REVIEW_R3_TABLE" >/dev/null; then
+    REVIEW_R3_QUOTED_BLOCK_FAILURE+=$'\n'"unexpected R3 inside a paragraph: $(printf '%q' "$REVIEW_R3_PREFIX")"
+  fi
+done
+if [[ -z "$REVIEW_R3_QUOTED_BLOCK_FAILURE" ]]; then
+  pass "R3 health check reads external tables after indented quoted blocks"
+else
+  fail "R3 health check reads external tables after indented quoted blocks" \
+       "one exact external R3 and no R3 inside paragraphs" "$REVIEW_R3_QUOTED_BLOCK_FAILURE"
+fi
+
 # ---------------------------------------------------------------------------
 # The fixture
 # ---------------------------------------------------------------------------

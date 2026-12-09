@@ -171,6 +171,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Direção: verificar o fim do bloco dentro do item e medir a seleção da tabela externa.
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r11.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-08)
+  RECURRED 1: sdd_agents/20261130-sdd-delta-checks (2026-12-09)
 
 - [ ] **A leitura de R3 aceita linhas de blocos HTML** —
   `tests/check-checkpoint.sh:1293` (`markdown_atx(text)`) — R3 em `<pre>` ocupa o lugar da linha real na saúde.
