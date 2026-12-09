@@ -173,16 +173,16 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Contrato e configuração
 
 - [ ] **Uma citação aninhada no item faz a saúde selecionar uma cópia de R3** —
-  `tests/check-checkpoint.sh:1528` (`if (quote_depth && match(rest`) — A cópia fica no texto da citação, mas a
-  sonda aceita a célula isolada e acusa duplicidade quando a tabela real vem depois.
-  Direção: conferir a profundidade da citação dentro do item e medir os dois cenários.
+  `tests/check-health.sh:179` (`--findings-baseline`) — A sonda antiga aceitava uma célula de citação
+  aninhada e acusava duplicidade quando a tabela real vinha depois.
+  R20 passou o arquivo de achados e o baseline direto ao validador. RESOLVED by fd03d2d5
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r16.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
 
 - [ ] **A leitura de R3 perde tabelas externas após outros blocos de lista** —
-  `tests/check-checkpoint.sh:1447` (`markdown_continuation(markdown_row`) — A tabela externa após cerca citada
-  ou `<div></div>` é descartada mesmo quando o Markdown a renderiza. O caso antecede R11.
-  Direção: verificar o fim do bloco dentro do item e medir a seleção da tabela externa.
+  `tests/check-health.sh:179` (`--findings-baseline`) — A sonda antiga perdia tabelas externas depois
+  de cercas citadas ou blocos HTML de uma lista. O caso antecede R11.
+  R20 faz a sonda validar a contagem com arquivos de dados. RESOLVED by fd03d2d5
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r11.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-08)
   RECURRED 1: sdd_agents/20261130-sdd-delta-checks (2026-12-09)
