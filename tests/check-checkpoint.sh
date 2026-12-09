@@ -1427,7 +1427,13 @@ MARKDOWN_EXAMPLES_AWK='
       return 1
     }
     # Resolve spans within their paragraph before treating an inline marker as HTML.
-    example_paragraph = !markdown_atx(text) && text !~ /^[|]/ && !markdown_break(text)
+    # In a list, the content of a quote determines whether its paragraph can continue.
+    rest = text
+    if (track_lazy_list && example_depth) {
+      sub(/^(>[ \t]*)+/, "", rest)
+      if (rest ~ /^<[hH][rR]([ \t]|\/?>|$)/) rest = ""
+    }
+    example_paragraph = rest != "" && !markdown_atx(rest) && text !~ /^[|]/ && !markdown_break(rest)
     return markdown_inline_example(text, margin)
   }
 '

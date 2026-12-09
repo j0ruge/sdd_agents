@@ -296,6 +296,25 @@ else
        "the exact R3 before the delimiter-like row" "${REVIEW_R3_ACTIVE:-no unique R3 Check}"
 fi
 
+REVIEW_R3_BLOCK_FAILURE=""
+for REVIEW_R3_BLOCK in '10. > ## Example' '10. >' '10. > ---' '10. <hr>'; do
+  if ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_BLOCK"$'\n'"$REVIEW_R3_TABLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_BLOCK_FAILURE="$REVIEW_R3_BLOCK"
+  fi
+done
+REVIEW_R3_QUOTE_PARAGRAPH='10. > Example'$'\n'"$REVIEW_R3_TABLE"
+if [[ -z "$REVIEW_R3_BLOCK_FAILURE" ]] &&
+   ! review_r3_cell <<< "$REVIEW_R3_QUOTE_PARAGRAPH" >/dev/null &&
+   REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_TABLE"$'\n\n'"$REVIEW_R3_QUOTE_PARAGRAPH")" &&
+   [[ "$REVIEW_R3_ACTIVE" == "$REVIEW_R3_EXPECTED" ]]; then
+  pass "R3 health check reads tables after non-paragraph list blocks"
+else
+  fail "R3 health check reads tables after non-paragraph list blocks" \
+       "the exact R3 outside each block and no row inside an open quote paragraph" \
+       "${REVIEW_R3_BLOCK_FAILURE:-unexpected R3 in the quote paragraph controls}"
+fi
+
 # ---------------------------------------------------------------------------
 # The fixture
 # ---------------------------------------------------------------------------
