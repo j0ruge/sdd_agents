@@ -536,3 +536,4 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:423` → controle com leitor anterior de `1 0 1` para `0 0 1`, a sonda perdeu o diagnóstico.
 - 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:424` → sonda de saúde vermelha, Check `2 0 1`.
 - 2026-12-09 03:11 · `R14` · Entrega 6aab6371. Check de `1 0 1` para `0 1 1`. Suíte verde nas 21 etapas na base e nas 21 na entrega. Evidências no `20-handoff-exec.md`.
+- 2026-12-09 04:33 · R15 · REVIEW r15: os achados 1 e 2 registram a omissão da tabela externa e a seleção da cópia de R3 em listas citadas. Check vermelho com 0 0 1, esperado 0 1 1.
