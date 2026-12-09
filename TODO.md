@@ -165,6 +165,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Contrato e configuração
 
+- [ ] **A leitura de R3 perde tabelas externas após outros blocos de lista** —
+  `tests/check-checkpoint.sh:1389` (`markdown_continuation(markdown_row`) — A tabela externa após cerca citada
+  ou `<div></div>` é descartada mesmo quando o Markdown a renderiza. O caso antecede R11.
+  Direção: verificar o fim do bloco dentro do item e medir a seleção da tabela externa.
+  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r11.md`
+  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-08)
+
 - [ ] **A leitura de R3 aceita linhas de blocos HTML** —
   `tests/check-checkpoint.sh:1293` (`markdown_atx(text)`) — R3 em `<pre>` ocupa o lugar da linha real na saúde.
   Direção: medir o encerramento da tabela antes do bloco HTML.
@@ -251,6 +258,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Saída humana e cosmética
 
 ### Comentário e registro
+
+- [ ] **O handoff de R11 generaliza o controle de parágrafo citado** —
+  `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md:95` (`A citação com parágrafo aberto conserva`) —
+  A garantia inclui a continuação recuada que o leitor interpreta como fim do parágrafo.
+  Direção: citar o controle de uma linha medido pelo EXEC.
+  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r11.md`
+  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-08)
 
 - [ ] **O TL;DR do EXEC generaliza a fronteira de lista medida em R9** —
   `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md:18` (`R9 mantém a leitura de R3`) —

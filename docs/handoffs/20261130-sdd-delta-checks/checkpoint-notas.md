@@ -371,3 +371,4 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-08 21:03 · R11 sabotage: supressão da fixture no diagnóstico → controle com leitor antigo perdeu o diagnóstico esperado (1 0 1 1).
 - 2026-12-08 21:03 · `R11` · Na revisão do diff, conferi os comentários e os delimitadores sintáticos. As mutações mediram as condições, os resultados e os diagnósticos.
 - 2026-12-08 21:03 · `R11` · Entrega 7f2a79eb. Check vermelho `1 0 1 1` e verde `0 1 1 1`. A suíte passou nas 21 etapas na base e na entrega. Evidências no `20-handoff-exec.md`.
+- 2026-12-08 22:15 · `R12` · Achado 1 da r11. A sonda aceitou R3 em texto de citação e retornou rc 90 com a célula real presente. Check vermelho `0 0 1 1 1`. Platô em Error Handling. Evidências em `40-review-r11.md`.
