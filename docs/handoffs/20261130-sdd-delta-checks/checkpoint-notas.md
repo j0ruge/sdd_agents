@@ -432,3 +432,4 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-08 23:03 · R12 sabotage: supressão da fixture no diagnóstico → controle com leitor antigo perdeu o diagnóstico esperado (1 0 1 1 1).
 - 2026-12-08 23:03 · R12 sabotage: supressão do veredito de falha → controle detectou aprovação indevida com o leitor antigo (0 1 1 1 1).
 - 2026-12-08 23:03 · `R12` · Entrega 18bf7a72. Check vermelho `1 0 1 1 1` e verde `0 1 1 1 1`. A suíte passou nas 21 etapas na base e na entrega. Evidências no `20-handoff-exec.md`.
+- 2026-12-09 00:12 · `R13` · REVIEW r12, achado 1. O leitor descarta R3 externa após cerca ou item citado e a sonda retorna rc 90.

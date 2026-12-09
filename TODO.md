@@ -259,6 +259,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
+- [ ] **O TL;DR de R12 generaliza a seleção da tabela externa** —
+  `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md:18` (`R12 preserva o parágrafo citado`)
+  A garantia abrange exemplos de tabela externa para os quais o leitor omite R3.
+  Direção: explicitar os controles medidos no EXEC.
+  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r12.md`
+  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
+
 - [ ] **O handoff de R11 generaliza o controle de parágrafo citado** —
   `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md:95` (`A citação com parágrafo aberto conserva`) —
   A garantia inclui a continuação recuada que o leitor interpreta como fim do parágrafo.
