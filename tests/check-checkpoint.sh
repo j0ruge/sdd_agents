@@ -1372,36 +1372,51 @@ MARKDOWN_EXAMPLES_AWK='
     return text ~ ("^<[A-Za-z][A-Za-z0-9-]*([ \t]+" attribute ")*[ \t]*/?>[ \t]*$") ||
            text ~ /^<\/[A-Za-z][A-Za-z0-9-]*[ \t]*>[ \t]*$/
   }
-  function markdown_quoted_table(text, depth, margin,   delimiter, column, columns, i) {
+  function markdown_reference_definition(text,   destination, i, mark, balance) {
+    gsub(/\\[[:punct:]]/, "x", text)
+    if (!sub(/^\[[^][]+\]:[ \t]*/, "", text)) return 0
+    if (!match(text, /^<[^<>]*>|^[^< \t][^ \t]*/)) return 0
+    destination = substr(text, 1, RLENGTH)
+    if (substr(text, RLENGTH + 1) !~ /^([ \t]+("[^"]*"|\047[^\047]*\047|\([^()]*\)))?[ \t]*$/)
+      return 0
+    if (destination ~ /^</) return 1
+    for (i = 1; i <= length(destination); i++) {
+      mark = substr(destination, i, 1)
+      if (mark == "(") balance++
+      else if (mark == ")" && --balance < 0) return 0
+    }
+    return balance == 0
+  }
+  function markdown_quoted_table(text, depth, margin, nested,   delimiter, column, columns, i) {
     if (!index(text, "|")) return 0
     delimiter = markdown_rows[markdown_row + 1]
     match(delimiter, /^[ \t]*/)
     column = markdown_column(substr(delimiter, 1, RLENGTH), 0)
     if (column < example_list[example_depth] || column > example_list[example_depth] + 3) return 0
     delimiter = substr(delimiter, RLENGTH + 1)
-    for (i = 0; i < depth; i++) {
+    for (i = 1; i <= depth + nested; i++) {
       if (!match(delimiter, /^>[ \t]*/)) return 0
+      if (i > depth) margin = column + (substr(delimiter, 2, 1) ~ /[ \t]/ ? 2 : 1)
       column = markdown_column(substr(delimiter, 1, RLENGTH), column)
+      if (i >= depth && (column < margin || column > margin + 3)) return 0
       delimiter = substr(delimiter, RLENGTH + 1)
     }
-    if (column < margin || column > margin + 3) return 0
     columns = markdown_table_columns(delimiter, 1)
     return columns && columns == markdown_table_columns(text, 0)
   }
-  function markdown_quoted_paragraph(text, depth, margin, width,   nested_width) {
+  function markdown_quoted_paragraph(text, depth, margin, width,   nested_width, nested) {
     while (match(text, /^>[ \t]*/)) {
       nested_width = markdown_column(substr(text, 1, RLENGTH), width)
       if (nested_width >= width + 6) return 0
-      margin = width + (substr(text, 2, 1) ~ /[ \t]/ ? 2 : 1)
       width = nested_width
       text = substr(text, RLENGTH + 1)
-      depth++
+      nested++
     }
     if (text == "" || markdown_atx(text) || markdown_break(text) ||
         text ~ /^([-+*]|[0-9]{1,9}[.)])[ \t]*$/ ||
-        text ~ /^\[[^][]+\]:[ \t]*(<[^<>]*>|[^< \t][^ \t]*)([ \t]+("[^"]*"|\047[^\047]*\047|\([^()]*\)))?[ \t]*$/ ||
+        (text ~ /^\[/ && markdown_reference_definition(text)) ||
         text ~ /^(~~~+|```+[^`]*$)/ || (text ~ /^</ && markdown_html_block(text))) return 0
-    if (!markdown_quoted_table(text, depth, margin)) return 1
+    if (!markdown_quoted_table(text, depth, margin, nested)) return 1
     # A bare dash delimiter belongs to the table, even when it could start a paragraph by itself.
     example_quote_table_delimiter = markdown_row + 1
     return 0

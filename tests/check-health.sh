@@ -587,6 +587,66 @@ else
   fail "R3 health check ignores paragraph tables after quoted autolinks and inline HTML" \
        "zero R3 in each quoted example and one exact external R3" "$REVIEW_R3_INLINE_FAILURE"
 fi
+
+REVIEW_R3_REFERENCE_FAILURE=""
+for REVIEW_R3_SUFFIX in \
+  '      [re\]f]: /example' \
+  '      [ref]: /example "a \"quote\""' \
+  "      [ref]: /example 'a \\'quote\\''" \
+  '      [ref]: /example (a \(quote\))' \
+  '      [ref]: /example(a(b)c)' \
+  '      [ref]: /example\(' \
+  '      [ref]: </example(>'; do
+  REVIEW_R3_PREFIX="$REVIEW_R3_AFTER_BREAK$REVIEW_R3_SUFFIX"
+  if ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_PREFIX"$'\n'"$REVIEW_R3_TABLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_REFERENCE_FAILURE+=$'\n'"missing or unexpected external R3: $(printf '%q' "$REVIEW_R3_PREFIX")"
+  fi
+done
+REVIEW_R3_COPY="${REVIEW_R3_TABLE/"$REVIEW_R3_EXPECTED"/'`echo example` → `example`'}"
+for REVIEW_R3_SUFFIX in \
+  '      [ref]: /example(' \
+  '      [ref]: /example)' \
+  '      [ref]: /example)(' \
+  '      [re[f]: /example' \
+  '      [ref]: /example "unterminated' \
+  '      [ref]: </example'; do
+  REVIEW_R3_EXAMPLE="$REVIEW_R3_AFTER_BREAK$REVIEW_R3_SUFFIX"$'\n'"$REVIEW_R3_COPY"
+  if ! review_r3_cell - 0 <<< "$REVIEW_R3_EXAMPLE" >/dev/null ||
+     ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_EXAMPLE"$'\n\n'"$REVIEW_R3_TABLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_REFERENCE_FAILURE+=$'\n'"unexpected R3 selection: $(printf '%q' "$REVIEW_R3_SUFFIX")"
+  fi
+done
+if [[ -z "$REVIEW_R3_REFERENCE_FAILURE" ]]; then
+  pass "R3 health check distinguishes reference definitions after quoted breaks"
+else
+  fail "R3 health check distinguishes reference definitions after quoted breaks" \
+       "one exact external R3 and no R3 inside quoted prose" "$REVIEW_R3_REFERENCE_FAILURE"
+fi
+
+REVIEW_R3_NESTED_TABLE_FAILURE=""
+for REVIEW_R3_SUFFIX in \
+  $'      > | A |\n    >      >|---|' \
+  $'      >| A |\n    >      >    |---|' \
+  $'      > > | A |\n    >      >>|---|'; do
+  REVIEW_R3_PREFIX="$REVIEW_R3_AFTER_BREAK$REVIEW_R3_SUFFIX"
+  if ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_PREFIX"$'\n'"$REVIEW_R3_TABLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_NESTED_TABLE_FAILURE+=$'\n'"missing or unexpected external R3: $(printf '%q' "$REVIEW_R3_PREFIX")"
+  fi
+done
+REVIEW_R3_EXAMPLE="$REVIEW_R3_AFTER_BREAK"$'      > | A |\n    >      >     |---|\n'"$REVIEW_R3_COPY"
+if [[ -z "$REVIEW_R3_NESTED_TABLE_FAILURE" ]] &&
+   review_r3_cell - 0 <<< "$REVIEW_R3_EXAMPLE" >/dev/null &&
+   REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_EXAMPLE"$'\n\n'"$REVIEW_R3_TABLE")" &&
+   [[ "$REVIEW_R3_ACTIVE" == "$REVIEW_R3_EXPECTED" ]]; then
+  pass "R3 health check reads external tables after unpadded nested quote delimiters"
+else
+  fail "R3 health check reads external tables after unpadded nested quote delimiters" \
+       "one exact external R3 after each nested table and no R3 in overindented examples" \
+       "${REVIEW_R3_NESTED_TABLE_FAILURE:-unexpected R3 selection in the overindented control}"
+fi
 # ---------------------------------------------------------------------------
 # The fixture
 # ---------------------------------------------------------------------------
