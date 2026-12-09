@@ -263,7 +263,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **O TL;DR de R12 generaliza a seleção da tabela externa** —
   `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md:18` (`R12 preserva o parágrafo citado`)
   A garantia abrange exemplos de tabela externa para os quais o leitor omite R3.
-  Direção: explicitar os controles medidos no EXEC.
+  Direção: explicitar os controles medidos no EXEC. RESOLVED by fe09c95a
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r12.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
 

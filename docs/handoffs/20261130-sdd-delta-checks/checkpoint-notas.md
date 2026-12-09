@@ -475,3 +475,4 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 28 → controle-integro, Check 2 0 1.
 - 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 29 → controle-integro, Check 2 0 1.
 - 2026-12-09 01:02 · `R13` · Entrega 7b6b61a5. Check de `1 0 1` para `0 1 1`. Suíte verde nas 21 etapas na base e nas 21 na entrega. Evidências no `20-handoff-exec.md`.
+2026-12-09 02:15 · `R14` · Achado 1 da r13. A sonda admite a R3 de parágrafo citado quando o leitor atribui margem indevida ao marcador ou ao sublinhado. Reprodução e Check vermelho em `40-review-r13.md`.
