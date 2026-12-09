@@ -173,14 +173,14 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Contrato e configuração
 
 - [ ] **Uma citação aninhada no item faz a saúde selecionar uma cópia de R3** —
-  `tests/check-checkpoint.sh:1469` (`if (quote_depth && match(rest`) — A cópia fica no texto da citação, mas a
+  `tests/check-checkpoint.sh:1513` (`if (quote_depth && match(rest`) — A cópia fica no texto da citação, mas a
   sonda aceita a célula isolada e acusa duplicidade quando a tabela real vem depois.
   Direção: conferir a profundidade da citação dentro do item e medir os dois cenários.
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r16.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
 
 - [ ] **A leitura de R3 perde tabelas externas após outros blocos de lista** —
-  `tests/check-checkpoint.sh:1389` (`markdown_continuation(markdown_row`) — A tabela externa após cerca citada
+  `tests/check-checkpoint.sh:1432` (`markdown_continuation(markdown_row`) — A tabela externa após cerca citada
   ou `<div></div>` é descartada mesmo quando o Markdown a renderiza. O caso antecede R11.
   Direção: verificar o fim do bloco dentro do item e medir a seleção da tabela externa.
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r11.md`

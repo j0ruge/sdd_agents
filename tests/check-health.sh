@@ -527,6 +527,66 @@ else
        "no R3 in quoted prose and one exact R3 in each external table" "$REVIEW_R3_PARAGRAPH_FAILURE"
 fi
 
+REVIEW_R3_AFTER_BREAK=$'10. > 1.   A\n    >      ***\n    >'
+REVIEW_R3_AFTER_BREAK_BLOCK_FAILURE=""
+for REVIEW_R3_SUFFIX in \
+  '      [ref]: /example' \
+  '      [ref]: /example "Title"' \
+  '      [ref]: <>' \
+  '      2.' \
+  '      2)' \
+  '      > ## Nested heading' \
+  '      >     Code' \
+  '      <div>Block</div>' \
+  '      <!-- Comment -->' \
+  '      <script>Text</script>' \
+  '      <em>' \
+  '      <em class="note">' \
+  '      </em>' \
+  $'      | Inner table |\n    >      --' \
+  $'      | Inner table |\n    >      |---|' \
+  $'      Two | columns\n    >       --- | ---' \
+  $'      > > | Inner table |\n    >      > >    |---|'; do
+  REVIEW_R3_PREFIX="$REVIEW_R3_AFTER_BREAK$REVIEW_R3_SUFFIX"
+  if ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_PREFIX"$'\n'"$REVIEW_R3_TABLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_AFTER_BREAK_BLOCK_FAILURE+=$'\n'"missing or unexpected external R3: $(printf '%q' "$REVIEW_R3_PREFIX")"
+  fi
+done
+if [[ -z "$REVIEW_R3_AFTER_BREAK_BLOCK_FAILURE" ]]; then
+  pass "R3 health check reads external tables after non-paragraph quoted content"
+else
+  fail "R3 health check reads external tables after non-paragraph quoted content" \
+       "one exact external R3 after each block" "$REVIEW_R3_AFTER_BREAK_BLOCK_FAILURE"
+fi
+
+REVIEW_R3_INLINE_FAILURE=""
+for REVIEW_R3_SUFFIX in \
+  '      <https://example.com>' \
+  '      <user@example.com>' \
+  '      <em>Text</em>' \
+  '      <em class="note">Text</em>' \
+  '      > Nested paragraph' \
+  '      [ref]: ordinary text' \
+  $'      Two | columns\n    >      |---|' \
+  $'      | Text |\n    >      |suffix|' \
+  $'      | Text |\n    >     |---|' \
+  $'      | Text |\n        >  |---|' \
+  $'      Text\n    >      :---:'; do
+  REVIEW_R3_PREFIX="$REVIEW_R3_AFTER_BREAK$REVIEW_R3_SUFFIX"
+  REVIEW_R3_EXAMPLE="$REVIEW_R3_PREFIX"$'\n'"$REVIEW_R3_TABLE"
+  if ! review_r3_cell - 0 <<< "$REVIEW_R3_EXAMPLE" >/dev/null ||
+     ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_EXAMPLE"$'\n\n'"$REVIEW_R3_TABLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_INLINE_FAILURE+=$'\n'"unexpected R3 selection: $(printf '%q' "$REVIEW_R3_PREFIX")"
+  fi
+done
+if [[ -z "$REVIEW_R3_INLINE_FAILURE" ]]; then
+  pass "R3 health check ignores paragraph tables after quoted autolinks and inline HTML"
+else
+  fail "R3 health check ignores paragraph tables after quoted autolinks and inline HTML" \
+       "zero R3 in each quoted example and one exact external R3" "$REVIEW_R3_INLINE_FAILURE"
+fi
 # ---------------------------------------------------------------------------
 # The fixture
 # ---------------------------------------------------------------------------

@@ -1363,6 +1363,49 @@ MARKDOWN_EXAMPLES_AWK='
     }
     return excluded
   }
+  function markdown_html_block(text,   block_tags, attribute) {
+    if (text ~ /^<(!--|\?|![A-Z]|!\[CDATA\[)/ ||
+        tolower(text) ~ /^<(script|pre|style|textarea)([ \t>]|$)/) return 1
+    block_tags = "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|source|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul"
+    if (tolower(text) ~ ("^</?(" block_tags ")([ \t]|/?>|$)")) return 1
+    attribute = "[A-Za-z_:][A-Za-z0-9_.:-]*([ \t]*=[ \t]*(\"[^\"]*\"|\047[^\047]*\047|[^ \t\"\047=<>`]+))?"
+    return text ~ ("^<[A-Za-z][A-Za-z0-9-]*([ \t]+" attribute ")*[ \t]*/?>[ \t]*$") ||
+           text ~ /^<\/[A-Za-z][A-Za-z0-9-]*[ \t]*>[ \t]*$/
+  }
+  function markdown_quoted_table(text, depth, margin,   delimiter, column, columns, i) {
+    if (!index(text, "|")) return 0
+    delimiter = markdown_rows[markdown_row + 1]
+    match(delimiter, /^[ \t]*/)
+    column = markdown_column(substr(delimiter, 1, RLENGTH), 0)
+    if (column < example_list[example_depth] || column > example_list[example_depth] + 3) return 0
+    delimiter = substr(delimiter, RLENGTH + 1)
+    for (i = 0; i < depth; i++) {
+      if (!match(delimiter, /^>[ \t]*/)) return 0
+      column = markdown_column(substr(delimiter, 1, RLENGTH), column)
+      delimiter = substr(delimiter, RLENGTH + 1)
+    }
+    if (column < margin || column > margin + 3) return 0
+    columns = markdown_table_columns(delimiter, 1)
+    return columns && columns == markdown_table_columns(text, 0)
+  }
+  function markdown_quoted_paragraph(text, depth, margin, width,   nested_width) {
+    while (match(text, /^>[ \t]*/)) {
+      nested_width = markdown_column(substr(text, 1, RLENGTH), width)
+      if (nested_width >= width + 6) return 0
+      margin = width + (substr(text, 2, 1) ~ /[ \t]/ ? 2 : 1)
+      width = nested_width
+      text = substr(text, RLENGTH + 1)
+      depth++
+    }
+    if (text == "" || markdown_atx(text) || markdown_break(text) ||
+        text ~ /^([-+*]|[0-9]{1,9}[.)])[ \t]*$/ ||
+        text ~ /^\[[^][]+\]:[ \t]*(<[^<>]*>|[^< \t][^ \t]*)([ \t]+("[^"]*"|\047[^\047]*\047|\([^()]*\)))?[ \t]*$/ ||
+        text ~ /^(~~~+|```+[^`]*$)/ || (text ~ /^</ && markdown_html_block(text))) return 0
+    if (!markdown_quoted_table(text, depth, margin)) return 1
+    # A bare dash delimiter belongs to the table, even when it could start a paragraph by itself.
+    example_quote_table_delimiter = markdown_row + 1
+    return 0
+  }
   function markdown_example(line, track_lazy_list,   text, indent, margin, prefix, item, width, n, run, mark, rest, quote_depth, indented_quote, quote_paragraph) {
     sub(/\r$/, "", line)
     match(line, /^[ \t]*/)
@@ -1437,7 +1480,8 @@ MARKDOWN_EXAMPLES_AWK='
         # The marker and one column of padding precede the quote content.
         if (width >= indent + 6) {
           indented_quote = 1
-          if (quote_depth == example_quote_depth && width <= example_quote_item_margin + 3) {
+          if (quote_depth == example_quote_depth && width <= example_quote_item_margin + 3 &&
+              example_quote_table_delimiter != markdown_row) {
             if (markdown_break(rest)) {
               rest = ""
               # A break before the item margin ends the item and starts quote-level code.
@@ -1448,7 +1492,7 @@ MARKDOWN_EXAMPLES_AWK='
               else example_paragraph = 1
             } else if (example_quote_break && example_quote_break == markdown_row - 1 &&
                        width >= example_quote_item_margin &&
-                       !markdown_atx(rest) && rest !~ /^(<|~~~+|```+[^`]*$)/) {
+                       markdown_quoted_paragraph(rest, quote_depth, example_quote_item_margin, width)) {
               example_paragraph = 1
             }
           }
