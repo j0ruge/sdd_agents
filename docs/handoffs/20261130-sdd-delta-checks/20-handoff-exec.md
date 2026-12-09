@@ -2,9 +2,9 @@
 missao: 20261130-sdd-delta-checks
 fase: EXEC
 status: done
-sessao: 01a25b33-ba86-7f70-9cb7-98dac124b5d3
-data: 2026-12-09 12:17
-gate: `tests/run-all.sh` na base `4c90cf43ec07d1e884c78b53b1cbfa3110999c8f` retornou 0 em 1429 s e percorreu 21 etapas. Na árvore da entrega `0248d54ccf9ec07a93f739e6ac1988b25cadb75c`, antes do commit, retornou 0 em 1386 s e percorreu 21 etapas. A etapa do adaptador Codex registrou 3 casos `skipped` na base e 3 na entrega. O Check R18 passou de `1 0 0 1 1` para `0 1 1 1 1`. Logs em `/tmp/sdd-r18-exec.e8nDkx8M/base.log`, `/tmp/sdd-r18-exec.e8nDkx8M/entrega.log`, `/tmp/sdd-r18-exec.e8nDkx8M/vermelho.log` e `/tmp/sdd-r18-exec.e8nDkx8M/verde.log`.
+sessao: 01a25bac-ae17-7a81-9df2-5da1b37cf7d8
+data: 2026-12-09 14:26
+gate: `tests/run-all.sh` retornou 0 nas 21 etapas na base `1681c46a536ab833ba74dbffad5db3922b4903c4` em 1253 s e na árvore da entrega `b4d542c9c04db3dacb8c48d4c34b3ca916bf82a1` em 1283 s, antes do commit. O adaptador Codex registrou três casos `skipped` em cada execução. O Check R19 passou de `1 0 0 1 1` para `0 1 1 1 1`. Logs em `/tmp/sdd-r19-exec.IjDQN0/base.log` e `/tmp/sdd-r19-exec.IjDQN0/entrega.log`.
 ---
 
 # Handoff — EXEC — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -15,15 +15,15 @@ I1–I3 concluídos. Na L5c, o replay seletivo executou 9 de 10 Checks, incluind
 Com a seleção fixa, a REVIEW reaproveitou uma suíte verde e reduziu as chamadas integrais de duas para uma no mesmo SHA.
 R9 mantém a leitura de R3 na tabela completa do item. R10 ignora a cópia em um parágrafo de lista e preserva R3 antes de uma linha de hífens.
 R12 preserva o parágrafo citado nos controles com recuo adicional. R14 distingue os exemplos em que `2.` permanece como texto e em que o sublinhado fica aquém da margem do item.
-R18 preserva a tabela externa de R3 após blocos em itens citados e ignora a cópia dentro de parágrafos iniciados por autolink ou HTML inline. O Check mediu `0 1 1 1 1` e a suíte da entrega ficou verde.
+R19 distingue definições de referência de texto após separadores citados e preserva a tabela externa após delimitadores de citação aninhada com recuo próprio. O Check mediu `0 1 1 1 1`.
 
 ## Estado do repo
 
 - **Branch** — `feat/sdd-delta-checks` no checkout da execução, sem upstream configurado neste ambiente.
-- **Último commit antes do fecho** — `0248d54ccf9ec07a93f739e6ac1988b25cadb75c` (`fix(health): classificar o conteúdo após separadores citados`).
+- **Último commit antes do fecho** — `b4d542c9c04db3dacb8c48d4c34b3ca916bf82a1` (`fix(health): preservar a seleção de R3 após referências e citações aninhadas`).
 - **Working tree antes do fecho** — árvore rastreada limpa após o commit da entrega.
-- **Suíte** — `tests/run-all.sh` na base `4c90cf43ec07d1e884c78b53b1cbfa3110999c8f` retornou 0 em 1429 s e percorreu 21 etapas. Na árvore da entrega `0248d54ccf9ec07a93f739e6ac1988b25cadb75c`, antes do commit, retornou 0 em 1386 s e percorreu 21 etapas. A etapa do adaptador Codex registrou 3 casos `skipped` na base e 3 na entrega.
-- **Validação da entrega** — Check R18 `0 1 1 1 1`. As 78 âncoras do `TODO.md` passaram.
+- **Suíte** — `tests/run-all.sh` retornou 0 nas 21 etapas na base `1681c46a536ab833ba74dbffad5db3922b4903c4` em 1253 s e na árvore da entrega `b4d542c9c04db3dacb8c48d4c34b3ca916bf82a1` em 1283 s, antes do commit. O adaptador Codex registrou três casos `skipped` em cada execução. O Check R19 passou de `1 0 0 1 1` para `0 1 1 1 1`. Logs em `/tmp/sdd-r19-exec.IjDQN0/base.log` e `/tmp/sdd-r19-exec.IjDQN0/entrega.log`.
+- **Validação da entrega** — Check R19 `0 1 1 1 1`. As 78 âncoras do `TODO.md` passaram.
 - **E2E** — `E2E_CMD` está vazio. A suíte do kit percorreu o runner, a REVIEW e a integração com transporte GitHub simulado.
 
 ## O que foi feito
@@ -147,16 +147,27 @@ R18 preserva a tabela externa de R3 após blocos em itens citados e ignora a có
 - Nas 108 verificações por linha, 75 alteraram o Check ou atingiram seu prazo, 31 mudaram um diagnóstico com a sonda vermelha ou foram detectadas com erro injetado no leitor e 2 estão justificadas nas notas de execução. Cada ensaio da sonda de R3 usou grupo próprio, prazo de 25 s e teto de 512 MiB de memória virtual por processo. A reposição isolada de cada âncora antiga do TODO também foi recusada. [Roteiro](/tmp/sdd-r18-exec.e8nDkx8M/mutacoes.py) · [Resultados](/tmp/sdd-r18-exec.e8nDkx8M/mutantes.4oh_lkzj/resultados.tsv) · [Âncora da citação](/tmp/sdd-r18-exec.e8nDkx8M/ancoras-1469.log) · [Âncora da continuação](/tmp/sdd-r18-exec.e8nDkx8M/ancoras-1389.log)
 - `tests/run-all.sh` na base `4c90cf43ec07d1e884c78b53b1cbfa3110999c8f` retornou 0 em 1429 s e percorreu 21 etapas. Na árvore da entrega `0248d54ccf9ec07a93f739e6ac1988b25cadb75c`, antes do commit, retornou 0 em 1386 s e percorreu 21 etapas. A etapa do adaptador Codex registrou 3 casos `skipped` na base e 3 na entrega. [Base](/tmp/sdd-r18-exec.e8nDkx8M/base.log) · [Entrega](/tmp/sdd-r18-exec.e8nDkx8M/entrega.log)
 
+### Décima nona REVIEW
+
+- `b4d542c9c04db3dacb8c48d4c34b3ca916bf82a1` — R19 trata escapes no rótulo, no destino e no título e exige parênteses balanceados em destinos sem ângulos. Cada delimitador de tabela mede o próprio espaço após os marcadores de citação aninhada. [Achados da r19](40-review-r19.md#achados-da-rodada)
+- `bash tests/check-health.sh` mediu `1 0 0 1 1` com o leitor da base e as novas sondas, diante de `0 1 1 1 1` na entrega. O Markdown-it-py 3.0.0 e `bash tests/check-checkpoint.sh --rows -` concordaram em 24 cenários. [Vermelho](/tmp/sdd-r19-exec.IjDQN0/vermelho.log) · [Verde](/tmp/sdd-r19-exec.IjDQN0/verde.log) · [Comparação](/tmp/sdd-r19-exec.IjDQN0/renderizador.tsv)
+- 93 verificações por linha em cópia descartável. 90 alteraram o resultado ou o diagnóstico. Nos 3 casos restantes, duas linhas em branco e uma guarda redundante deixaram a execução idêntica. Cada sonda usou grupo próprio, prazo de 25 s e teto de 512 MiB de memória virtual por processo. Os controles íntegros mediram `0 1 1 1 1` antes e depois. [Sondas](/tmp/sdd-r19-exec.IjDQN0/sabotagem.py) · [Controles das entradas](/tmp/sdd-r19-exec.IjDQN0/sabotagem-controles.py) · [Resultados](/tmp/sdd-r19-exec.IjDQN0/sabotagem.tsv)
+- `tests/run-all.sh` completou as 21 etapas nas duas árvores. [Base](/tmp/sdd-r19-exec.IjDQN0/base.log) · [Entrega](/tmp/sdd-r19-exec.IjDQN0/entrega.log)
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | I1–I3, R1–R18, Checks e commits da entrega. |
+| [checkpoint.md](checkpoint.md) | I1–I3, R1–R19, Checks e commits da entrega. |
 | [record-I1.md](record-I1.md) | Comparação no par reconstruído da L5c, com decisão por Check e tempos. |
 | [record-I2.md](record-I2.md) | Continuidade em três rodadas, divergência de Check e integração no PR simulado. |
 | [record-I3.md](record-I3.md) | Piloto com a suíte real, tempos, contagens e correção da fixture de pré-voo. |
 
 ## Boot da próxima fase
+
+### Verificação após R19
+
+Leia os achados 1 e 2 da r19 e a linha R19 do checkpoint. Na raiz do kit, rode `bash tests/check-health.sh` e confira as quatro marcas do Check. As sondas cobrem referências válidas com escape, texto com destino inválido, tabelas em citações aninhadas e exemplos com recuo excessivo. O percurso usa fixtures locais e dispensa uma aplicação em execução. Na REVIEW, consulte `bin/sdd review-base 20261130-sdd-delta-checks` e rode `bash tests/check-checkpoint.sh --green docs/handoffs/20261130-sdd-delta-checks/checkpoint.md --review 20261130-sdd-delta-checks`. R19 deve medir `0 1 1 1 1`. Rode `tests/run-all.sh` quando faltar uma prova integral válida do mesmo SHA e contexto. [Décima nona REVIEW](40-review-r19.md) · [Checkpoint](checkpoint.md)
 
 ### Verificação após R18
 
@@ -244,7 +255,7 @@ Leia o [plano](01-plano.md), o [checkpoint](checkpoint.md) e os três registros 
 
 ## Pendências / Decisions for a Human
 
-A r18 registrou platô em Error Handling e Test Coverage. Cabe ao dono decidir sobre a retomada da REVIEW após R18. [Pendências da r18](40-review-r18.md#pendências--decisions-for-a-human)
+A r19 registrou platô em Error Handling e Test Coverage. Cabe ao dono decidir sobre a retomada da REVIEW após R19. [Pendências da r19](40-review-r19.md#pendências--decisions-for-a-human)
 
 ## Riscos e não-feitos
 

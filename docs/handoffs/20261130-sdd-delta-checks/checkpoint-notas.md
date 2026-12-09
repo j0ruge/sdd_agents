@@ -797,3 +797,97 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-09 12:17 · R18 sabotage: reposição da âncora anterior em `TODO.md:182` → `bash tests/check-todo.sh --anchors` retornou 1 e apontou o alvo antigo `:1389`.
 - 2026-12-09 12:17 · `R18` · Entrega 0248d54c. Check de `1 0 0 1 1` para `0 1 1 1 1`. Suíte verde na base e verde na entrega. Evidências no `20-handoff-exec.md`.
 - 2026-12-09 13:39 · `R19` · Achados 1 e 2 da r19. Corrigir a fronteira de referência e o recuo de delimitador em citação. O Check mediu `1 0 0 1 1` diante de `0 1 1 1 1` na sonda descartável.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1375` (linha do diff) → Check 0 1 1 1 1 para 90 0 0 0 0.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1376` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1377` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 0 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1378` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 0 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1379` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1380` (linha do diff) → Check 0 1 1 1 1 para 90 0 0 0 0.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1381` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 0.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1382` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1383` (linha do diff) → Check 0 1 1 1 1 para 90 0 0 0 0.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1384` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1385` (linha do diff) → Check 0 1 1 1 1 para 90 0 0 0 0.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1386` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 0 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1387` (linha do diff) → Check 0 1 1 1 1 para 90 0 0 0 0.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1388` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 0 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1389` (linha do diff) → Check 0 1 1 1 1 para 90 0 0 0 0.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1390` (linha do diff) → Check 0 1 1 1 1 para 90 0 0 0 0.
+- 2026-12-09 14:26 · R19 sabotage: reposição em `tests/check-checkpoint.sh:1375` (antiga linha do diff) → Check 0 1 1 1 1 para 90 0 0 0 0.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1397` (linha do diff) → Check 0 1 1 1 1 para 90 0 0 0 0.
+- 2026-12-09 14:26 · R19 sabotage: reposição em `tests/check-checkpoint.sh:1382` (antiga linha do diff) → Check 0 1 1 1 1 para 90 0 0 0 0.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1399` (linha do diff) → Check 0 1 1 1 1 para 90 0 0 0 0.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1401` (linha do diff) → Check 0 1 1 1 1 para 1 1 0 0 0.
+- 2026-12-09 14:26 · R19 sabotage: reposição em `tests/check-checkpoint.sh:1387` (antiga linha do diff) → a guarda reposta repete a condição já aplicada ao último marcador dentro do laço.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1407` (linha do diff) → Check 0 1 1 1 1 para 90 0 0 0 0.
+- 2026-12-09 14:26 · R19 sabotage: reposição em `tests/check-checkpoint.sh:1391` (antiga linha do diff) → Check 0 1 1 1 1 para 90 0 0 0 0.
+- 2026-12-09 14:26 · R19 sabotage: reposição em `tests/check-checkpoint.sh:1395` (antiga linha do diff) → Check 0 1 1 1 1 para 1 1 0 0 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1413` (linha do diff) → Check 0 1 1 1 1 para 1 1 0 0 1.
+- 2026-12-09 14:26 · R19 sabotage: reposição em `tests/check-checkpoint.sh:1398` (antiga linha do diff) → Check 0 1 1 1 1 para 1 1 0 0 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1417` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 0 1.
+- 2026-12-09 14:26 · R19 sabotage: reposição em `tests/check-checkpoint.sh:1402` (antiga linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-checkpoint.sh:1419` (linha do diff) → Check 0 1 1 1 1 para 1 0 0 0 0.
+- 2026-12-09 14:26 · R19 sabotage: reposição em `tests/check-checkpoint.sh:1404` (antiga linha do diff) → Check 0 1 1 1 1 para 1 1 0 0 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:589` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 0.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:590` (linha do diff) → a separação visual é inerte para o leitor e para o sensor.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:591` (linha do diff) → Check 0 1 1 1 1 para 1 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:592` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:593` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:594` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:595` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:596` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:597` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:598` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:599` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:600` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:601` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:602` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:603` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:604` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:605` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:606` (linha do diff) → Check 0 1 1 1 1 para 1 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:607` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:608` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:609` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:610` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:611` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:612` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:613` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:614` (linha do diff) → o resultado ou diagnóstico mudou com o leitor anterior.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:615` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:616` (linha do diff) → Check 0 1 1 1 1 para 1 0 1 1 1 ao trocar a entrada da sonda.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:617` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:618` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:619` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:620` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:621` (linha do diff) → Check 0 1 1 1 1 para 2 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:622` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:623` (linha do diff) → Check 0 1 1 1 1 para 1 1 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:624` (linha do diff) → o resultado ou diagnóstico mudou com o leitor anterior.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:625` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:626` (linha do diff) → Check 0 1 1 1 1 para 2 0 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:627` (linha do diff) → a separação visual é inerte para o leitor e para o sensor.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:628` (linha do diff) → Check 0 1 1 1 1 para 1 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:629` (linha do diff) → Check 0 1 1 1 1 para 2 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:630` (linha do diff) → Check 0 1 1 1 1 para 1 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:631` (linha do diff) → Check 0 1 1 1 1 para 1 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:632` (linha do diff) → Check 0 1 1 1 1 para 1 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:633` (linha do diff) → o resultado ou diagnóstico mudou com o leitor anterior.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:634` (linha do diff) → Check 0 1 1 1 1 para 2 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:635` (linha do diff) → Check 0 1 1 1 1 para 2 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:636` (linha do diff) → Check 0 1 1 1 1 para 2 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:637` (linha do diff) → Check 0 1 1 1 1 para 2 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:638` (linha do diff) → Check 0 1 1 1 1 para 2 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:639` (linha do diff) → Check 0 1 1 1 1 para 1 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:640` (linha do diff) → Check 0 1 1 1 1 para 2 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:641` (linha do diff) → Check 0 1 1 1 1 para 1 1 0 1 1 ao trocar a entrada da sonda.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:642` (linha do diff) → Check 0 1 1 1 1 para 1 1 0 1 1 ao trocar a entrada da sonda.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:643` (linha do diff) → Check 0 1 1 1 1 para 2 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:644` (linha do diff) → Check 0 1 1 1 1 para 2 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:645` (linha do diff) → Check 0 1 1 1 1 para 1 1 1 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:646` (linha do diff) → o resultado ou diagnóstico mudou com o leitor anterior.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:647` (linha do diff) → o resultado ou diagnóstico mudou com o leitor anterior.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `tests/check-health.sh:648` (linha do diff) → Check 0 1 1 1 1 para 2 1 0 1 1.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `TODO.md:176` (linha do diff) → check-todo.sh --anchors retornou 1 com a âncora anterior.
+- 2026-12-09 14:26 · R19 sabotage: degradação em `TODO.md:183` (linha do diff) → check-todo.sh --anchors retornou 1 com a âncora anterior.
+- 2026-12-09 14:26 · `R19` · Entrega b4d542c9. Check de `1 0 0 1 1` para `0 1 1 1 1`. Suíte verde nas 21 etapas na base e na entrega. Evidências no `20-handoff-exec.md`.
