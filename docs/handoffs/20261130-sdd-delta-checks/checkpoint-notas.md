@@ -433,3 +433,45 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-08 23:03 · R12 sabotage: supressão do veredito de falha → controle detectou aprovação indevida com o leitor antigo (0 1 1 1 1).
 - 2026-12-08 23:03 · `R12` · Entrega 18bf7a72. Check vermelho `1 0 1 1 1` e verde `0 1 1 1 1`. A suíte passou nas 21 etapas na base e na entrega. Evidências no `20-handoff-exec.md`.
 - 2026-12-09 00:12 · `R13` · REVIEW r12, achado 1. O leitor descarta R3 externa após cerca ou item citado e a sonda retorna rc 90.
+- 2026-12-09 01:02 · R13 sabotage: desativação do reconhecimento de Setext → Check 1 0 1.
+- 2026-12-09 01:02 · R13 sabotage: remoção do limite da profundidade da citação → Check 1 0 1.
+- 2026-12-09 01:02 · R13 sabotage: remoção do limite do recuo do sublinhado → Check 1 0 1.
+- 2026-12-09 01:02 · R13 sabotage: sublinhado de Setext sem efeito → Check 1 0 1.
+- 2026-12-09 01:02 · R13 sabotage: classificação anterior das cercas citadas → Check 1 0 1.
+- 2026-12-09 01:02 · R13 sabotage: crases internas aceitas como abertura de cerca → Check 1 0 1.
+- 2026-12-09 01:02 · R13 sabotage: reúso indevido da margem do item anterior → Check 1 0 1.
+- 2026-12-09 01:02 · R13 sabotage: desativação da detecção do marcador de lista citado → Check 1 0 1.
+- 2026-12-09 01:02 · R13 sabotage: margem deslocada um caractere dentro do item → Check 1 0 1.
+- 2026-12-09 01:02 · R13 sabotage: profundidade do item citado anterior → Check 1 0 1.
+- 2026-12-09 01:02 · R13 sabotage: remoção do fechamento do bloco do item citado → Check 90 0 0.
+- 2026-12-09 01:02 · R13 sabotage: remoção do comentário sobre a margem → sem efeito executável, controle 0 1 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 1 → controle-integro, Check 1 0 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 2 → controle-integro, Check 2 0 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 3 → controle-leitor-anterior, Check 1 0 1, diagnóstico diferente.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 4 → controle-leitor-anterior, Check 1 0 1, diagnóstico diferente.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 5 → controle-leitor-anterior, Check 1 0 1, diagnóstico diferente.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 6 → controle-leitor-anterior, Check 1 0 1, diagnóstico diferente.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 7 → controle-leitor-anterior, Check 1 0 1, diagnóstico diferente.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 8 → controle-leitor-anterior, Check 1 0 1, diagnóstico diferente.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 9 → controle-leitor-anterior, Check 1 0 1, diagnóstico diferente.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 10 → controle-integro, Check 2 0 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 11 → controle-celula-divergente, Check 0 1 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 12 → controle-leitor-anterior, Check 0 1 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 13 → controle-integro, Check 2 0 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 14 → controle-integro, Check 2 0 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 15 → controle-integro, Check 2 0 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 16 → controle-leitor-permissivo, Check 1 0 0, diagnóstico diferente.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 17 → controle-leitor-permissivo, Check 1 0 0, diagnóstico diferente.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 18 → controle-leitor-permissivo, Check 1 0 0, diagnóstico diferente.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 19 → controle-leitor-permissivo, Check 1 0 0, diagnóstico diferente.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 20 → controle-integro, Check 2 0 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 21 → controle-leitor-permissivo, Check 1 1 0, diagnóstico diferente.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 22 → controle-integro, Check 2 0 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 23 → controle-integro, Check 2 0 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 24 → controle-integro, Check 2 1 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 25 → controle-integro, Check 2 0 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 26 → controle-integro, Check 1 1 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 27 → controle-leitor-anterior, Check 0 0 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 28 → controle-integro, Check 2 0 1.
+- 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 29 → controle-integro, Check 2 0 1.
+- 2026-12-09 01:02 · `R13` · Entrega 7b6b61a5. Check de `1 0 1` para `0 1 1`. Suíte verde nas 21 etapas na base e nas 21 na entrega. Evidências no `20-handoff-exec.md`.
