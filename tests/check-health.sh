@@ -391,6 +391,39 @@ else
        "one exact external R3 and no R3 inside paragraphs" "$REVIEW_R3_QUOTED_BLOCK_FAILURE"
 fi
 
+REVIEW_R3_MARGIN_FAILURE=""
+for REVIEW_R3_PREFIX in \
+  $'10. > Paragraph\n    > 2. Text\n    >     ---' \
+  $'10. > 1.   Text\n    >     ===' \
+  $'10. > -     Text\n    >     ==='; do
+  REVIEW_R3_EXAMPLE="$REVIEW_R3_PREFIX"$'\n'"$REVIEW_R3_TABLE"
+  if REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_EXAMPLE")" ||
+     [[ -n "$REVIEW_R3_ACTIVE" ]] ||
+     ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_EXAMPLE"$'\n\n'"$REVIEW_R3_TABLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_MARGIN_FAILURE+=$'\n'"selected an unexpected R3 in quoted prose: $(printf '%q' "$REVIEW_R3_PREFIX")"
+  fi
+done
+for REVIEW_R3_PREFIX in \
+  $'10. > Paragraph\n    > 1. Text\n    >     ---' \
+  $'10. > ## Heading\n    > 2. Text\n    >     ===' \
+  $'10. > Paragraph\n    > > 2. Text\n    > >     ---' \
+  $'10. > 1. Text\n    > 2. Text\n    >     ---' \
+  $'10. > 1.   Text\n    >       ===' \
+  $'10. > -    Text\n    >      ===' \
+  $'10. > -     Text\n    >       ==='; do
+  if ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_PREFIX"$'\n'"$REVIEW_R3_TABLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_MARGIN_FAILURE+=$'\n'"missing or unexpected external R3: $(printf '%q' "$REVIEW_R3_PREFIX")"
+  fi
+done
+if [[ -z "$REVIEW_R3_MARGIN_FAILURE" ]]; then
+  pass "R3 health check preserves list margins in quoted paragraphs"
+else
+  fail "R3 health check preserves list margins in quoted paragraphs" \
+       "one exact external R3 and no R3 inside paragraphs" "$REVIEW_R3_MARGIN_FAILURE"
+fi
+
 # ---------------------------------------------------------------------------
 # The fixture
 # ---------------------------------------------------------------------------

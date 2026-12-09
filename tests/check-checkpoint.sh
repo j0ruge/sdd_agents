@@ -1363,7 +1363,7 @@ MARKDOWN_EXAMPLES_AWK='
     }
     return excluded
   }
-  function markdown_example(line, track_lazy_list,   text, indent, margin, prefix, item, width, n, run, mark, rest, quote_depth, indented_quote) {
+  function markdown_example(line, track_lazy_list,   text, indent, margin, prefix, item, width, n, run, mark, rest, quote_depth, indented_quote, quote_paragraph) {
     sub(/\r$/, "", line)
     match(line, /^[ \t]*/)
     indent = markdown_column(substr(line, 1, RLENGTH), 0)
@@ -1437,9 +1437,12 @@ MARKDOWN_EXAMPLES_AWK='
         # The marker and one column of padding precede the quote content.
         if (width >= indent + 6) {
           indented_quote = 1
-          # A quoted list item gives the Setext underline its content margin.
-          if (quote_depth == example_quote_depth && width <= example_quote_item_margin + 3 &&
-              rest ~ /^(=+|-+)[ \t]*$/) rest = ""
+          # Setext needs a paragraph at the item margin. After code, equals signs start text.
+          if (quote_depth == example_quote_depth && width >= example_quote_item_margin &&
+              width <= example_quote_item_margin + 3 && rest ~ /^(=+|-+)[ \t]*$/) {
+            if (example_paragraph || rest ~ /^-/) rest = ""
+            else example_paragraph = 1
+          }
           break
         }
         indent = width
@@ -1449,13 +1452,24 @@ MARKDOWN_EXAMPLES_AWK='
     if (indented_quote)
       example_paragraph = rest != "" && example_paragraph && quote_depth <= example_quote_depth
     else {
+      quote_paragraph = example_paragraph && quote_depth == example_quote_depth && !example_quote_item_margin
       # A lazy line can omit markers without closing the deeper paragraph.
       if (!example_paragraph || quote_depth > example_quote_depth) example_quote_depth = quote_depth
       example_paragraph = rest != "" && !markdown_atx(rest) && text !~ /^[|]/ && !markdown_break(rest)
       example_quote_item_margin = 0
       if (quote_depth && match(rest, /^([-+*]|[0-9]{1,9}[.)])[ \t]+[^ \t]/)) {
-        example_quote_item_margin = markdown_column(substr(rest, 1, RLENGTH - 1), indent)
-        example_quote_depth = quote_depth
+        prefix = substr(rest, 1, RLENGTH - 1)
+        item = prefix; sub(/[ \t]+$/, "", item)
+        if (!quote_paragraph || item !~ /^[0-9]/ || item ~ /^0*1[.)]$/) {
+          width = markdown_column(prefix, indent)
+          if (width - indent - length(item) > 4) {
+            # Excess padding opens indented code after one column of list padding.
+            width = indent + length(item) + 1
+            example_paragraph = 0
+          }
+          example_quote_item_margin = width
+          example_quote_depth = quote_depth
+        }
       }
     }
     return markdown_inline_example(text, margin)
