@@ -1363,7 +1363,7 @@ MARKDOWN_EXAMPLES_AWK='
     }
     return excluded
   }
-  function markdown_example(line, track_lazy_list,   text, indent, margin, prefix, item, width, n, run, mark, rest) {
+  function markdown_example(line, track_lazy_list,   text, indent, margin, prefix, item, width, n, run, mark, rest, quote_depth, indented_quote) {
     sub(/\r$/, "", line)
     match(line, /^[ \t]*/)
     indent = markdown_column(substr(line, 1, RLENGTH), 0)
@@ -1430,10 +1430,26 @@ MARKDOWN_EXAMPLES_AWK='
     # In a list, the content of a quote determines whether its paragraph can continue.
     rest = text
     if (track_lazy_list && example_depth) {
-      sub(/^(>[ \t]*)+/, "", rest)
-      if (rest ~ /^<[hH][rR]([ \t]|\/?>|$)/) rest = ""
+      while (match(rest, /^>[ \t]*/)) {
+        quote_depth++
+        width = markdown_column(substr(rest, 1, RLENGTH), indent)
+        rest = substr(rest, RLENGTH + 1)
+        # The marker and one column of padding precede the quote content.
+        if (width >= indent + 6) {
+          indented_quote = 1
+          break
+        }
+        indent = width
+      }
+      if (!indented_quote && rest ~ /^<[hH][rR]([ \t]|\/?>|$)/) rest = ""
     }
-    example_paragraph = rest != "" && !markdown_atx(rest) && text !~ /^[|]/ && !markdown_break(rest)
+    if (indented_quote)
+      example_paragraph = rest != "" && example_paragraph && quote_depth <= example_quote_depth
+    else {
+      # A lazy line can omit markers without closing the deeper paragraph.
+      if (!example_paragraph || quote_depth > example_quote_depth) example_quote_depth = quote_depth
+      example_paragraph = rest != "" && !markdown_atx(rest) && text !~ /^[|]/ && !markdown_break(rest)
+    }
     return markdown_inline_example(text, margin)
   }
 '

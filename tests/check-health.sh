@@ -315,6 +315,52 @@ else
        "${REVIEW_R3_BLOCK_FAILURE:-unexpected R3 in the quote paragraph controls}"
 fi
 
+REVIEW_R3_QUOTE_FAILURE=""
+for REVIEW_R3_PREFIX in \
+  $'10. > Example\n    >     ## Nested heading' \
+  $'10. > Example\n    >     ---' \
+  $'10. > Example\n    >     <hr>' \
+  $'10. > Example\n    >     >' \
+  $'10. > Example\n    >\t  ## Nested heading' \
+  $'10. > > Example\n    > >     ## Nested heading' \
+  $'10. > > Example\n    >     ## Nested heading' \
+  $'10. > > Example\n    >     ## Nested heading\n    > >     <hr>' \
+  $'10. > > Example\n    > More text\n    > >     ---' \
+  $'10. > Example\n    > > Inner paragraph\n    > >     ---' \
+  $'10. > Example\n    >     ## Nested heading\n\n11. > Fresh paragraph'; do
+  REVIEW_R3_EXAMPLE="$REVIEW_R3_PREFIX"$'\n'"$REVIEW_R3_TABLE"
+  if review_r3_cell <<< "$REVIEW_R3_EXAMPLE" >/dev/null ||
+     ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_TABLE"$'\n\n'"$REVIEW_R3_EXAMPLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_QUOTE_FAILURE+=$'\n'"unexpected R3 selection after open quote: $REVIEW_R3_PREFIX"
+  fi
+done
+for REVIEW_R3_PREFIX in \
+  $'10. > Example\n    > ## Nested heading' \
+  $'10. > Example\n    >    ## Nested heading' \
+  $'10. > Example\n    > ---' \
+  $'10. > Example\n    > <hr>' \
+  $'10. > Example\n    > >' \
+  $'10. > Example\n    >\t ## Nested heading' \
+  $'10. > > Example\n    >    >\t  ## Nested heading' \
+  $'10. > Example\n    >     ## Nested heading\n' \
+  '10. >     Indented code' \
+  $'10. > ## Heading\n    >     Indented code' \
+  $'10. Example\n    >     Indented code' \
+  $'10. > Example\n    > >     Indented code' \
+  $'10. > Example\n    >\x20\x20\x20\x20\x20'; do
+  if ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_PREFIX"$'\n'"$REVIEW_R3_TABLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_QUOTE_FAILURE+=$'\n'"missing or unexpected R3 after quote boundary: $REVIEW_R3_PREFIX"
+  fi
+done
+if [[ -z "$REVIEW_R3_QUOTE_FAILURE" ]]; then
+  pass "R3 health check preserves indented quote paragraph continuations"
+else
+  fail "R3 health check preserves indented quote paragraph continuations" \
+       "one exact R3 in the external table and no R3 in quoted prose" "$REVIEW_R3_QUOTE_FAILURE"
+fi
+
 # ---------------------------------------------------------------------------
 # The fixture
 # ---------------------------------------------------------------------------
