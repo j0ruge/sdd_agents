@@ -1,6 +1,6 @@
 ---
 missao: 20261130-sdd-delta-checks
-atualizado: 2026-12-08 22:15
+atualizado: 2026-12-08 23:03
 ---
 
 # Checkpoint — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -23,7 +23,7 @@ atualizado: 2026-12-08 22:15
 | R9 | Respeitar os limites de lista e de tabela na leitura de R3 pela saúde | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    R3 health check keeps Markdown list and table boundaries$' <<< "$o"); echo "$r $n"` → `0 1` | done | f2c3d225 |
 | R10 | Distinguir a continuação de um parágrafo de lista e preservar R3 antes de uma linha de hífens da tabela | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check ignores lazy list paragraphs$' <<< "$o"); b=$(grep -c '^  ok    R3 health check keeps rows before delimiter-like table data$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | f1c35db7 |
 | R11 | Preservar a tabela externa de R3 quando o item anterior termina em bloco sem parágrafo aberto | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check reads tables after non-paragraph list blocks$' <<< "$o"); b=$(grep -c '^  ok    R3 health check ignores lazy list paragraphs$' <<< "$o"); c=$(grep -c '^  ok    R3 health check keeps rows before delimiter-like table data$' <<< "$o"); echo "$r $a $b $c"` → `0 1 1 1` | done | 7f2a79eb |
-| R12 | Preservar a continuação de parágrafos citados com recuo adicional e manter a seleção única de R3 | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check preserves indented quote paragraph continuations$' <<< "$o"); b=$(grep -c '^  ok    R3 health check reads tables after non-paragraph list blocks$' <<< "$o"); c=$(grep -c '^  ok    R3 health check ignores lazy list paragraphs$' <<< "$o"); d=$(grep -c '^  ok    R3 health check keeps rows before delimiter-like table data$' <<< "$o"); echo "$r $a $b $c $d"` → `0 1 1 1 1` | pending | — |
+| R12 | Preservar a continuação de parágrafos citados com recuo adicional e manter a seleção única de R3 | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check preserves indented quote paragraph continuations$' <<< "$o"); b=$(grep -c '^  ok    R3 health check reads tables after non-paragraph list blocks$' <<< "$o"); c=$(grep -c '^  ok    R3 health check ignores lazy list paragraphs$' <<< "$o"); d=$(grep -c '^  ok    R3 health check keeps rows before delimiter-like table data$' <<< "$o"); echo "$r $a $b $c $d"` → `0 1 1 1 1` | done | 18bf7a72 |
 
 ## Incrementos de fix (QA e REVIEW)
 

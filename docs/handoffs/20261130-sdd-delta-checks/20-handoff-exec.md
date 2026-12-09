@@ -2,9 +2,9 @@
 missao: 20261130-sdd-delta-checks
 fase: EXEC
 status: done
-sessao: 01a257e6-0546-7870-b10b-ef2f62fc6e1e
-data: 2026-12-08 21:03
-gate: `tests/run-all.sh` retornou 0 nas 21 etapas na base `6e4feb5442d1112b7aa76f51e36f5ea7d239f38c` e na árvore `b2e53fc2e002b8f967f2e04878d8bcee9511f792` do commit `7f2a79eb0d97c43e9e55a461c8331451a934d196` (1721 s na entrega). A etapa Codex campaign and planner registrou 3 casos `skipped` na base e 3 na entrega. Check R11 de `1 0 1 1` para `0 1 1 1`. Logs em `/tmp/sdd-r11.6ZlgbNE3/base.log`, `/tmp/sdd-r11.6ZlgbNE3/final.log`, `/tmp/sdd-r11.6ZlgbNE3/red.log` e `/tmp/sdd-r11.6ZlgbNE3/green-health.log`.
+sessao: 01a2585e-ed87-7f02-a400-56eb80ad3899
+data: 2026-12-08 23:03
+gate: `tests/run-all.sh` retornou 0 nas 21 etapas na base `d63337de67e76e8b996433ccf583163d78e81c15` e na entrega `18bf7a7292001b2ed288b6dee02cc3cbaf35c122` (1508.79 s na entrega). A etapa Codex campaign and planner registrou 3 casos `skipped` na base e 3 na entrega. Check R12 de `1 0 1 1 1` para `0 1 1 1 1`. Logs em `/tmp/sdd-r12.Rq428xky/base.log`, `/tmp/sdd-r12.Rq428xky/entrega.log`, `/tmp/sdd-r12.Rq428xky/vermelho-final.log` e `/tmp/sdd-r12.Rq428xky/entrega-check.log`.
 ---
 
 # Handoff — EXEC — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -15,15 +15,15 @@ I1–I3 concluídos. A suíte integral passou nas 21 etapas.
 Na L5c, o replay seletivo executou 9 de 10 Checks, incluindo R1 e R2, com os mesmos vereditos.
 Com a seleção fixa, a REVIEW reaproveitou uma suíte verde e reduziu as chamadas integrais de duas para uma no mesmo SHA.
 R9 mantém a leitura de R3 na tabela completa do item. R10 ignora a cópia em um parágrafo de lista e preserva R3 antes de uma linha de hífens.
-R11 recupera a tabela externa de R3 após título citado, citação vazia, linha temática citada ou `<hr>`.
+R12 preserva o parágrafo citado com recuo adicional e seleciona uma única R3 quando há tabela externa válida.
 
 ## Estado do repo
 
 - **Branch** — `feat/sdd-delta-checks` no checkout da execução, sem upstream configurado neste ambiente.
-- **Último commit antes do fecho** — `7f2a79eb`, que recupera a tabela externa de R3 após os quatro blocos da r10.
+- **Último commit antes do fecho** — `18bf7a72`, que preserva os parágrafos citados em R12.
 - **Working tree antes do fecho** — árvore rastreada limpa após o commit da entrega.
-- **Suíte** — `tests/run-all.sh` retornou 0 nas 21 etapas na base e na entrega de R11. A entrega levou 1721 s.
-- **Validação da entrega** — Check R11 `0 1 1 1`. As 72 âncoras do `TODO.md` passaram.
+- **Suíte** — `tests/run-all.sh` retornou 0 nas 21 etapas na base e na entrega de R12. A entrega levou 1508.79 s.
+- **Validação da entrega** — Check R12 `0 1 1 1 1`. As 74 âncoras do `TODO.md` passaram.
 - **E2E** — `E2E_CMD` está vazio. A suíte do kit percorreu o runner, a REVIEW e a integração com transporte GitHub simulado.
 
 ## O que foi feito
@@ -97,16 +97,28 @@ R11 recupera a tabela externa de R3 após título citado, citação vazia, linha
 - As 25 degradações foram medidas no trecho da sonda que chama o leitor. Os controles íntegros, antes e depois, retornaram `0 1 1 1`. Cada execução usou grupo de processos próprio, prazo de 20 s e teto de 512 MiB de memória virtual por processo. O controle com o leitor antigo também conferiu a reprovação e o diagnóstico. [Roteiro](/tmp/sdd-r11.6ZlgbNE3/sabotage.py) · [Resultados](/tmp/sdd-r11.6ZlgbNE3/sabotage.tsv)
 - A suíte integral passou nas 21 etapas na base e na entrega. A etapa Codex campaign and planner registrou 3 casos `skipped` na base e 3 na entrega. [Base](/tmp/sdd-r11.6ZlgbNE3/base.log) · [Entrega](/tmp/sdd-r11.6ZlgbNE3/final.log) · [rc e duração](/tmp/sdd-r11.6ZlgbNE3/final.rc)
 
+### Correção da décima primeira REVIEW
+
+- `18bf7a72` — O leitor de `--rows` mede o recuo após cada marcador de citação em colunas. A continuação recuada preserva o parágrafo aberto, inclusive com tabulações e citações aninhadas. A sonda rejeita a tabela aparente isolada e seleciona a célula exata quando a tabela real está presente. Os controles incluem recuo insuficiente, citação nova sem parágrafo aberto e uma linha em branco antes da tabela. [Décima primeira REVIEW](40-review-r11.md#achados-da-rodada) · [Matriz com renderização e leitor](/tmp/sdd-r12.Rq428xky/matriz.tsv)
+- `bash tests/check-checkpoint.sh --red docs/handoffs/20261130-sdd-delta-checks/checkpoint.md --only R12` retornou 0 e confirmou `1 0 1 1 1` com a regressão e o leitor antigo. O replay isolado observou `0 1 1 1 1` na entrega, e a célula do checkpoint retornou o mesmo resultado. [Vermelho](/tmp/sdd-r12.Rq428xky/vermelho-final.log) · [Replay](/tmp/sdd-r12.Rq428xky/verde-replay.log) · [Check na entrega](/tmp/sdd-r12.Rq428xky/entrega-check.log)
+- Em cópia descartável do checkpoint, `bash tests/check-health.sh` retornou 0 com a tabela real e o exemplo citado. Com o exemplo isolado, retornou 90 e informou que não havia uma célula R3 única. [Contraste na sonda de leitura](/tmp/sdd-r12.Rq428xky/sonda-resumo.log)
+- As 59 degradações atingiram o leitor, os casos da matriz, as asserções e os diagnósticos. Os controles íntegros antes e depois mediram `0 1 1 1 1`. Cada execução usou grupo de processos próprio, prazo de 20 s e 512 MiB de memória virtual por processo. [Roteiro](/tmp/sdd-r12.Rq428xky/sabotagem-final.py) · [Resultados](/tmp/sdd-r12.Rq428xky/sabotagem-final.tsv)
+- A suíte passou nas 21 etapas na base e na entrega. A etapa Codex campaign and planner registrou 3 casos `skipped` na base e 3 na entrega. [Base](/tmp/sdd-r12.Rq428xky/base.log) · [Entrega](/tmp/sdd-r12.Rq428xky/entrega.log) · [rc e duração](/tmp/sdd-r12.Rq428xky/entrega.time)
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | I1–I3, R1–R11, Checks e commits da entrega. |
+| [checkpoint.md](checkpoint.md) | I1–I3, R1–R12, Checks e commits da entrega. |
 | [record-I1.md](record-I1.md) | Comparação no par reconstruído da L5c, com decisão por Check e tempos. |
 | [record-I2.md](record-I2.md) | Continuidade em três rodadas, divergência de Check e integração no PR simulado. |
 | [record-I3.md](record-I3.md) | Piloto com a suíte real, tempos, contagens e correção da fixture de pré-voo. |
 
 ## Boot da próxima fase
+
+### Décima segunda REVIEW
+
+Leia o achado 1 da décima primeira REVIEW e a linha R12 do checkpoint. Consulte `bin/sdd review-base 20261130-sdd-delta-checks` e rode `bash tests/check-checkpoint.sh --green docs/handoffs/20261130-sdd-delta-checks/checkpoint.md --review 20261130-sdd-delta-checks`. R12 deve medir `0 1 1 1 1`. Para repetir a reprodução, use `10. > Exemplo`, seguido por quatro espaços, `>`, cinco espaços e `## Título` na linha abaixo. Posicione o cabeçalho, o separador e R3 na coluna 1 em seguida. Confira zero ocorrências com o exemplo isolado e a célula exata com a tabela real presente. Repita com um espaço após `>` e com uma linha em branco antes da tabela para conferir os casos em que R3 é externa. Execute `tests/run-all.sh` quando faltar prova válida do mesmo SHA e contexto. [Décima primeira REVIEW](40-review-r11.md) · [Checkpoint](checkpoint.md)
 
 ### Décima primeira REVIEW
 
@@ -177,6 +189,7 @@ Nenhuma pendência de decisão foi identificada no fecho de EXEC.
 
 ## Achados fora de escopo
 
+- A descrição do controle de R11 e os casos de cerca citada e `<div></div>` constam no [TODO.md](../../../TODO.md).
 - A descoberta de rodadas em checkout com colchetes já consta no [TODO.md](../../../TODO.md), com a recorrência desta missão registrada em Contrato e configuração.
 - A interferência de `SDD_MUTANT` na oferta da prova e os dois ajustes de texto da primeira REVIEW constam no [TODO.md](../../../TODO.md).
 - A cópia do catálogo sem os três guias do `check-hat.sh` voltou a falhar na sonda isolada. A recorrência foi registrada no item existente do [TODO.md](../../../TODO.md).

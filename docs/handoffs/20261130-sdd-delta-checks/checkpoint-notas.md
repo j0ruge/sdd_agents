@@ -372,3 +372,63 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-08 21:03 · `R11` · Na revisão do diff, conferi os comentários e os delimitadores sintáticos. As mutações mediram as condições, os resultados e os diagnósticos.
 - 2026-12-08 21:03 · `R11` · Entrega 7f2a79eb. Check vermelho `1 0 1 1` e verde `0 1 1 1`. A suíte passou nas 21 etapas na base e na entrega. Evidências no `20-handoff-exec.md`.
 - 2026-12-08 22:15 · `R12` · Achado 1 da r11. A sonda aceitou R3 em texto de citação e retornou rc 90 com a célula real presente. Check vermelho `0 0 1 1 1`. Platô em Error Handling. Evidências em `40-review-r11.md`.
+- 2026-12-08 23:03 · R12 sabotage: escopo local da profundidade → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: escopo local do indicador de recuo → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: descida por apenas uma marca de citação → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: contagem invertida da profundidade → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: expansão de tabulações substituída por contagem de caracteres → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: remoção imprecisa do prefixo citado → Check perdeu uma marca de aprovação exigida (2 0 0 1 1).
+- 2026-12-08 23:03 · R12 sabotage: limiar de recuo deslocado para baixo → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: limiar de recuo deslocado para cima → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: supressão do indicador de recuo → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: continuação após achar código recuado → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: coluna da citação interna não atualizada → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: restauração do reconhecimento incondicional de hr → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: supressão do ramo de continuação recuada → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: recuo vazio mantém o parágrafo → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: código recuado abre novo parágrafo → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: recuo cria parágrafo em citação nova mais profunda → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: profundidade exige igualdade na continuação → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: profundidade perdida na continuação indireta → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: profundidade nunca aumenta enquanto há parágrafo → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: restauração da remoção indistinta de todos os prefixos → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: reavaliação do parágrafo recuado pelo marcador → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: citação a ignorar da fixture 1 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: citação a ignorar da fixture 2 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: citação a ignorar da fixture 3 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: citação a ignorar da fixture 4 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: citação a ignorar da fixture 5 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: citação a ignorar da fixture 6 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: citação a ignorar da fixture 7 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: citação a ignorar da fixture 8 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: citação a ignorar da fixture 9 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: citação a ignorar da fixture 10 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: citação a ignorar da fixture 11 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: limite que libera R3 da fixture 1 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: limite que libera R3 da fixture 2 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: limite que libera R3 da fixture 3 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: limite que libera R3 da fixture 4 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: limite que libera R3 da fixture 5 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: limite que libera R3 da fixture 6 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: limite que libera R3 da fixture 7 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: limite que libera R3 da fixture 8 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: limite que libera R3 da fixture 9 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: limite que libera R3 da fixture 10 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: limite que libera R3 da fixture 11 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: limite que libera R3 da fixture 12 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: limite que libera R3 da fixture 13 → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: indicador da matriz inicializado com erro → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: tabela sem o prefixo do exemplo → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: inversão da rejeição da tabela aparente → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: remoção da tabela real do controle combinado → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: inversão da comparação no controle combinado → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: inversão da presença de R3 externa → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: inversão da comparação de R3 externa → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: inversão do veredito da matriz → Check perdeu uma marca de aprovação exigida (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: supressão da marca do Check → Check perdeu uma marca de aprovação exigida (0 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: supressão da falha da citação aberta → controle com leitor antigo perdeu o diagnóstico esperado (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: supressão da falha da tabela externa → controle com leitor antigo perdeu o diagnóstico esperado (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: supressão do resultado esperado no diagnóstico → controle com leitor antigo perdeu o diagnóstico esperado (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: supressão da fixture no diagnóstico → controle com leitor antigo perdeu o diagnóstico esperado (1 0 1 1 1).
+- 2026-12-08 23:03 · R12 sabotage: supressão do veredito de falha → controle detectou aprovação indevida com o leitor antigo (0 1 1 1 1).
+- 2026-12-08 23:03 · `R12` · Entrega 18bf7a72. Check vermelho `1 0 1 1 1` e verde `0 1 1 1 1`. A suíte passou nas 21 etapas na base e na entrega. Evidências no `20-handoff-exec.md`.
