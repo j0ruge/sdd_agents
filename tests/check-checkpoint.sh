@@ -1442,9 +1442,14 @@ MARKDOWN_EXAMPLES_AWK='
               rest = ""
               # A break before the item margin ends the item and starts quote-level code.
               if (width < example_quote_item_margin) example_quote_item_margin = 0
+              else example_quote_break = markdown_row
             } else if (width >= example_quote_item_margin && rest ~ /^(=+|-+)[ \t]*$/) {
               if (example_paragraph || rest ~ /^-[ \t]*$/) rest = ""
               else example_paragraph = 1
+            } else if (example_quote_break && example_quote_break == markdown_row - 1 &&
+                       width >= example_quote_item_margin &&
+                       !markdown_atx(rest) && rest !~ /^(<|~~~+|```+[^`]*$)/) {
+              example_paragraph = 1
             }
           }
           break

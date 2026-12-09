@@ -191,13 +191,13 @@ fi
 # The probes above exercise the validator. Compare the entire Check cell as data to tie them to R3.
 review_r3_cell() {
   bash "$ROOT/tests/check-checkpoint.sh" --rows "${1:--}" |
-    awk -F '\t' '
+    awk -F '\t' -v expected="${2:-1}" '
       $2 == "R3" {
         sub(/^[^\t]*\t[^\t]*\t[^\t]*\t/, "")
         print
         rows++
       }
-      END { exit (rows != 1) }
+      END { exit ((rows + 0) != expected) }
     '
 }
 REVIEW_R3_CELL="$(review_r3_cell "$ROOT/docs/handoffs/20261130-sdd-delta-checks/checkpoint.md")" ||
@@ -466,7 +466,7 @@ for REVIEW_R3_PREFIX in \
   fi
 done
 REVIEW_R3_EXAMPLE=$'10. > - Item\n    >     ***\n    >     --\n'"$REVIEW_R3_TABLE"
-if [[ -z "$REVIEW_R3_CODE_FAILURE" ]] && ! review_r3_cell <<< "$REVIEW_R3_EXAMPLE" >/dev/null; then
+if [[ -z "$REVIEW_R3_CODE_FAILURE" ]] && review_r3_cell - 0 <<< "$REVIEW_R3_EXAMPLE" >/dev/null; then
   pass "R3 health check keeps quoted code open across lines"
 else
   fail "R3 health check keeps quoted code open across lines" \
@@ -487,6 +487,44 @@ if [[ -z "$REVIEW_R3_BREAK_FAILURE" ]]; then
 else
   fail "R3 health check reads tables after additional quoted breaks" \
        "one exact external R3 after each quoted break" "$REVIEW_R3_BREAK_FAILURE"
+fi
+
+if review_r3_cell - 0 <<< "$REVIEW_R3_EXAMPLE" >/dev/null &&
+   ! review_r3_cell - 0 <<< "$REVIEW_R3_TABLE"$'\n\n'"$REVIEW_R3_TABLE" >/dev/null &&
+   ! review_r3_cell "$WORK/missing-checkpoint.md" 0 >/dev/null 2>&1; then
+  pass "R3 health check requires a successful empty read for quoted examples"
+else
+  fail "R3 health check requires a successful empty read for quoted examples" \
+       "accept zero R3 rows and reject duplicates and reader errors" "unexpected read status"
+fi
+
+REVIEW_R3_PARAGRAPH_FAILURE=""
+for REVIEW_R3_BREAK in '- - -' '___' '***'; do
+  REVIEW_R3_PREFIX=$'10. > 1.   A\n    >      '"$REVIEW_R3_BREAK"$'\n    >      Text'
+  REVIEW_R3_EXAMPLE="$REVIEW_R3_PREFIX"$'\n'"$REVIEW_R3_TABLE"
+  if ! review_r3_cell - 0 <<< "$REVIEW_R3_EXAMPLE" >/dev/null ||
+     ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_EXAMPLE"$'\n\n'"$REVIEW_R3_TABLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_PARAGRAPH_FAILURE+=$'\n'"unexpected R3 selection: $(printf '%q' "$REVIEW_R3_PREFIX")"
+  fi
+done
+for REVIEW_R3_SUFFIX in \
+  '     Text' \
+  '          Code' \
+  '      ## Heading' \
+  '      <div></div>' \
+  $'      ~~~\n    >      Code'; do
+  REVIEW_R3_PREFIX=$'10. > 1.   A\n    >      ***\n    >'"$REVIEW_R3_SUFFIX"
+  if ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_PREFIX"$'\n'"$REVIEW_R3_TABLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_PARAGRAPH_FAILURE+=$'\n'"missing or unexpected external R3: $(printf '%q' "$REVIEW_R3_PREFIX")"
+  fi
+done
+if [[ -z "$REVIEW_R3_PARAGRAPH_FAILURE" ]]; then
+  pass "R3 health check preserves paragraphs after quoted thematic breaks"
+else
+  fail "R3 health check preserves paragraphs after quoted thematic breaks" \
+       "no R3 in quoted prose and one exact R3 in each external table" "$REVIEW_R3_PARAGRAPH_FAILURE"
 fi
 
 # ---------------------------------------------------------------------------

@@ -166,7 +166,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Contrato e configuração
 
 - [ ] **Uma citação aninhada no item faz a saúde selecionar uma cópia de R3** —
-  `tests/check-checkpoint.sh:1464` (`if (quote_depth && match(rest`) — A cópia fica no texto da citação, mas a
+  `tests/check-checkpoint.sh:1469` (`if (quote_depth && match(rest`) — A cópia fica no texto da citação, mas a
   sonda aceita a célula isolada e acusa duplicidade quando a tabela real vem depois.
   Direção: conferir a profundidade da citação dentro do item e medir os dois cenários.
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r16.md`
