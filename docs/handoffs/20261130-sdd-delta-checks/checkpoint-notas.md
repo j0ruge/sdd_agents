@@ -476,3 +476,63 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-09 01:02 · R13 sabotage: degradação da sonda, linha 29 → controle-integro, Check 2 0 1.
 - 2026-12-09 01:02 · `R13` · Entrega 7b6b61a5. Check de `1 0 1` para `0 1 1`. Suíte verde nas 21 etapas na base e nas 21 na entrega. Evidências no `20-handoff-exec.md`.
 2026-12-09 02:15 · `R14` · Achado 1 da r13. A sonda admite a R3 de parágrafo citado quando o leitor atribui margem indevida ao marcador ou ao sublinhado. Reprodução e Check vermelho em `40-review-r13.md`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1366` → sonda de saúde vermelha, Check `90 0 0`.
+- 2026-12-09 03:11 · R14 sabotage: reposição em `tests/check-checkpoint.sh:1366` → sonda de saúde vermelha, Check `90 0 0`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1440` → sonda íntegra, alteração de comentário ou linha vazia sem efeito na execução.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1441` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1442` → sonda de saúde vermelha, Check `90 0 0`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1443` → sonda de saúde vermelha, Check `90 0 0`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1444` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1445` → sonda de saúde vermelha, Check `90 0 0`.
+- 2026-12-09 03:11 · R14 sabotage: reposição em `tests/check-checkpoint.sh:1440` → sonda íntegra, alteração de comentário ou linha vazia sem efeito na execução.
+- 2026-12-09 03:11 · R14 sabotage: reposição em `tests/check-checkpoint.sh:1441` → sonda de saúde vermelha, Check `90 0 0`.
+- 2026-12-09 03:11 · R14 sabotage: reposição em `tests/check-checkpoint.sh:1442` → sonda de saúde vermelha, Check `90 0 0`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1455` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1461` → sonda de saúde vermelha, Check `1 0 0`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1462` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1463` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1464` → sonda de saúde vermelha, Check `1 0 0`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1465` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1466` → sonda íntegra, alteração de comentário ou linha vazia sem efeito na execução.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1467` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1468` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1469` → sonda de saúde vermelha, Check `90 0 0`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1470` → sonda de saúde vermelha, Check `1 0 0`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1471` → sonda de saúde vermelha, Check `1 1 0`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-checkpoint.sh:1472` → sonda de saúde vermelha, Check `90 0 0`.
+- 2026-12-09 03:11 · R14 sabotage: reposição em `tests/check-checkpoint.sh:1457` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: reposição em `tests/check-checkpoint.sh:1458` → sonda íntegra, a atribuição antiga repete a nova ou grava a profundidade que já era igual.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:392` → sonda de saúde vermelha, Check `2 0 0`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:393` → sonda íntegra, alteração de comentário ou linha vazia sem efeito na execução.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:394` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:395` → sonda de saúde vermelha, Check `2 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:396` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:397` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:398` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:399` → controle com leitor anterior de `1 0 1` para `0 1 1`, a sonda perdeu o diagnóstico.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:400` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:401` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:402` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:403` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:404` → sonda de saúde vermelha, Check `2 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:405` → sonda de saúde vermelha, Check `2 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:406` → sonda de saúde vermelha, Check `2 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:407` → sonda de saúde vermelha, Check `2 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:408` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:409` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:410` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:411` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:412` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:413` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:414` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:415` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:416` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:417` → sonda de saúde vermelha, Check `2 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:418` → sonda de saúde vermelha, Check `2 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:419` → sonda de saúde vermelha, Check `2 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:420` → sonda de saúde vermelha, Check `1 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:421` → sonda de saúde vermelha, Check `2 0 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:422` → sonda de saúde vermelha, Check `1 1 1`.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:423` → controle com leitor anterior de `1 0 1` para `0 0 1`, a sonda perdeu o diagnóstico.
+- 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:424` → sonda de saúde vermelha, Check `2 0 1`.
+- 2026-12-09 03:11 · `R14` · Entrega 6aab6371. Check de `1 0 1` para `0 1 1`. Suíte verde nas 21 etapas na base e nas 21 na entrega. Evidências no `20-handoff-exec.md`.

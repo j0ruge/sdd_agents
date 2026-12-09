@@ -1,6 +1,6 @@
 ---
 missao: 20261130-sdd-delta-checks
-atualizado: 2026-12-09 02:15
+atualizado: 2026-12-09 03:11
 ---
 
 # Checkpoint — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -25,7 +25,7 @@ atualizado: 2026-12-09 02:15
 | R11 | Preservar a tabela externa de R3 quando o item anterior termina em bloco sem parágrafo aberto | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check reads tables after non-paragraph list blocks$' <<< "$o"); b=$(grep -c '^  ok    R3 health check ignores lazy list paragraphs$' <<< "$o"); c=$(grep -c '^  ok    R3 health check keeps rows before delimiter-like table data$' <<< "$o"); echo "$r $a $b $c"` → `0 1 1 1` | done | 7f2a79eb |
 | R12 | Preservar a continuação de parágrafos citados com recuo adicional e manter a seleção única de R3 | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check preserves indented quote paragraph continuations$' <<< "$o"); b=$(grep -c '^  ok    R3 health check reads tables after non-paragraph list blocks$' <<< "$o"); c=$(grep -c '^  ok    R3 health check ignores lazy list paragraphs$' <<< "$o"); d=$(grep -c '^  ok    R3 health check keeps rows before delimiter-like table data$' <<< "$o"); echo "$r $a $b $c $d"` → `0 1 1 1 1` | done | 18bf7a72 |
 | R13 | Preservar a tabela externa de R3 após cerca e item de lista citados com conteúdo recuado | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check reads external tables after indented quoted blocks$' <<< "$o"); b=$(grep -c '^  ok    R3 health check preserves indented quote paragraph continuations$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | 7b6b61a5 |
-| R14 | Preservar o parágrafo citado quando o marcador de lista é texto ou o sublinhado está fora da margem do item | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check preserves list margins in quoted paragraphs$' <<< "$o"); b=$(grep -c '^  ok    R3 health check reads external tables after indented quoted blocks$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | pending | — |
+| R14 | Preservar o parágrafo citado quando o marcador de lista é texto ou o sublinhado está fora da margem do item | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check preserves list margins in quoted paragraphs$' <<< "$o"); b=$(grep -c '^  ok    R3 health check reads external tables after indented quoted blocks$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | 6aab6371 |
 
 ## Incrementos de fix (QA e REVIEW)
 
