@@ -583,3 +583,4 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:456` → Check de 0 1 1 para 2 0 1.
 - 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:457` → linha vazia sem efeito na sonda.
 - 2026-12-09 05:33 · `R15` · Entrega 70b6010c. Check de `1 0 1` para `0 1 1`. Suíte verde nas 21 etapas da base e nas 21 da entrega. Evidências no `20-handoff-exec.md`.
+- 2026-12-09 06:55 · REVIEW r16 · R16 reúne os achados 1 e 2. O leitor omite a tabela externa após a continuação de código recuado e após separadores adicionais. Check vermelho 1 0 0 1 para 0 1 1 1. Error Handling ficou em B.

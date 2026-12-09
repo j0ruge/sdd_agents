@@ -165,6 +165,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Contrato e configuração
 
+- [ ] **Uma citação aninhada no item faz a saúde selecionar uma cópia de R3** —
+  `tests/check-checkpoint.sh:1463` (`if (quote_depth && match(rest`) — A cópia fica no texto da citação, mas a
+  sonda aceita a célula isolada e acusa duplicidade quando a tabela real vem depois.
+  Direção: conferir a profundidade da citação dentro do item e medir os dois cenários.
+  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r16.md`
+  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
+
 - [ ] **A leitura de R3 perde tabelas externas após outros blocos de lista** —
   `tests/check-checkpoint.sh:1389` (`markdown_continuation(markdown_row`) — A tabela externa após cerca citada
   ou `<div></div>` é descartada mesmo quando o Markdown a renderiza. O caso antecede R11.
@@ -259,6 +266,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Saída humana e cosmética
 
 ### Comentário e registro
+
+- [ ] **A contagem da varredura de credenciais da r15 carece do resultado bruto** —
+  `docs/handoffs/20261130-sdd-delta-checks/40-review-r15.md:64` (`Regex e Gitleaks`)
+  O relatório informa os zeros, mas a saída da medição não está vinculada.
+  Direção: vincular a saída da varredura original quando estiver disponível.
+  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r16.md`
+  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
 
 - [ ] **O TL;DR de R12 generaliza a seleção da tabela externa** —
   `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md:18` (`R12 preserva o parágrafo citado`)
