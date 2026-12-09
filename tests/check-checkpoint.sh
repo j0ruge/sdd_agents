@@ -1437,11 +1437,14 @@ MARKDOWN_EXAMPLES_AWK='
         # The marker and one column of padding precede the quote content.
         if (width >= indent + 6) {
           indented_quote = 1
-          # Setext needs a paragraph at the item margin. After code, equals signs start text.
-          if (quote_depth == example_quote_depth && width >= example_quote_item_margin &&
-              width <= example_quote_item_margin + 3 && rest ~ /^(=+|-+)[ \t]*$/) {
-            if (example_paragraph || rest ~ /^-/) rest = ""
-            else example_paragraph = 1
+          # Three or more hyphens before the item margin can start indented code in the quote.
+          if (quote_depth == example_quote_depth && width <= example_quote_item_margin + 3 &&
+              rest ~ /^(=+|-+)[ \t]*$/) {
+            if (markdown_break(rest)) rest = ""
+            else if (width >= example_quote_item_margin) {
+              if (example_paragraph || rest ~ /^-[ \t]*$/) rest = ""
+              else example_paragraph = 1
+            }
           }
           break
         }
