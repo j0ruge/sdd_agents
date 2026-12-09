@@ -9043,8 +9043,11 @@ sandbox() { # sandbox <target-dir> — the whole kit the suite needs, and nothin
   # 20261117-o-worker-orquestrador, I10. Read, never mutated: out of the stamp key.
   cp "$ROOT/CLAUDE.md" "$ROOT/TODO.md" "$ROOT/README.md" "$ROOT/CONTEXT.md" "$1/"
   # `docs/adr` and NOT `docs`: check-kaizen.sh asserts the runner still names ADR 0003, and the
-  # sabotage that strips the citation has to be able to kill it INSIDE a mutant. The sensors
-  # that scan the full docs/ tree (check-todo.sh, check-checkpoint.sh) run outside SDD_MUTANT.
+  # sabotage that strips the citation has to be able to kill it INSIDE a mutant. Three small files,
+  # against a `docs/` tree whose handoffs are megabytes and which no sensor here reads — the
+  # sensors that DO read the rest of docs/ (check-todo.sh, check-checkpoint.sh) are the ones
+  # run-all.sh guards out under SDD_MUTANT, so this stays the whole kit the suite needs and nothing
+  # more.
   mkdir -p "$1/docs"
   cp -r "$ROOT/docs/adr" "$1/docs/"
   # `docs/pipeline.md`, one file and not the tree, for the same reason: check-kaizen.sh compares the
@@ -9053,9 +9056,6 @@ sandbox() { # sandbox <target-dir> — the whole kit the suite needs, and nothin
   # went red on "one series-fields block" — measured, the first --only of that mutant. Like docs/adr
   # it is read whatever the mutant is, never mutated, so it stays out of the stamp key.
   cp "$ROOT/docs/pipeline.md" "$1/docs/"
-  # check-health.sh compares the R3 Check cell with the tested baseline validator contract.
-  install -D -m 644 "$ROOT/docs/handoffs/20261130-sdd-delta-checks/checkpoint.md" \
-    "$1/docs/handoffs/20261130-sdd-delta-checks/checkpoint.md"
   # `commands/`, the fifth entry born the same way: check-hat.sh asserts that /sdd-plan shows the
   # plan and asks YES or NO before `sdd approve`, reading commands/sdd-plan.md from its own kit root.
   # Absent here, the control run went red on that probe (`awk: cannot open`) and `sdd health` read

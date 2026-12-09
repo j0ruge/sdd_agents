@@ -1281,7 +1281,7 @@ MARKDOWN_EXAMPLES_AWK='
         if (cells[i] !~ /^[ \t]*:?-+:?[ \t]*$/) return 0
     return columns
   }
-  function markdown_continuation(row, margin, table_body,   line, text, indent, delimiter, columns, delimiter_indent) {
+  function markdown_continuation(row, margin,   line, text, indent, delimiter, columns, delimiter_indent) {
     line = markdown_rows[row]
     sub(/\r$/, "", line)
     match(line, /^[ \t]*/)
@@ -1295,7 +1295,6 @@ MARKDOWN_EXAMPLES_AWK='
         (indent < margin && text ~ /^[0-9]+[.)][ \t]/)) return ""
     if (match(text, /^(```+|~~~+)/) &&
         (substr(text, 1, 1) == "~" || substr(text, RLENGTH + 1) !~ /`/)) return ""
-    if (table_body) return text
     delimiter = markdown_rows[row + 1]
     if (indent >= margin && index(text, "|") && index(delimiter, "|") &&
         delimiter ~ /^[ \t\r|:-]+$/) {
@@ -1363,65 +1362,7 @@ MARKDOWN_EXAMPLES_AWK='
     }
     return excluded
   }
-  function markdown_html_block(text,   block_tags, attribute) {
-    if (text ~ /^<(!--|\?|![A-Z]|!\[CDATA\[)/ ||
-        tolower(text) ~ /^<(script|pre|style|textarea)([ \t>]|$)/) return 1
-    block_tags = "address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|source|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul"
-    if (tolower(text) ~ ("^</?(" block_tags ")([ \t]|/?>|$)")) return 1
-    attribute = "[A-Za-z_:][A-Za-z0-9_.:-]*([ \t]*=[ \t]*(\"[^\"]*\"|\047[^\047]*\047|[^ \t\"\047=<>`]+))?"
-    return text ~ ("^<[A-Za-z][A-Za-z0-9-]*([ \t]+" attribute ")*[ \t]*/?>[ \t]*$") ||
-           text ~ /^<\/[A-Za-z][A-Za-z0-9-]*[ \t]*>[ \t]*$/
-  }
-  function markdown_reference_definition(text,   destination, i, mark, balance) {
-    gsub(/\\[[:punct:]]/, "x", text)
-    if (!sub(/^\[[^][]+\]:[ \t]*/, "", text)) return 0
-    if (!match(text, /^<[^<>]*>|^[^< \t][^ \t]*/)) return 0
-    destination = substr(text, 1, RLENGTH)
-    if (substr(text, RLENGTH + 1) !~ /^([ \t]+("[^"]*"|\047[^\047]*\047|\([^()]*\)))?[ \t]*$/)
-      return 0
-    if (destination ~ /^</) return 1
-    for (i = 1; i <= length(destination); i++) {
-      mark = substr(destination, i, 1)
-      if (mark == "(") balance++
-      else if (mark == ")" && --balance < 0) return 0
-    }
-    return balance == 0
-  }
-  function markdown_quoted_table(text, depth, margin, nested,   delimiter, column, columns, i) {
-    if (!index(text, "|")) return 0
-    delimiter = markdown_rows[markdown_row + 1]
-    match(delimiter, /^[ \t]*/)
-    column = markdown_column(substr(delimiter, 1, RLENGTH), 0)
-    if (column < example_list[example_depth] || column > example_list[example_depth] + 3) return 0
-    delimiter = substr(delimiter, RLENGTH + 1)
-    for (i = 1; i <= depth + nested; i++) {
-      if (!match(delimiter, /^>[ \t]*/)) return 0
-      if (i > depth) margin = column + (substr(delimiter, 2, 1) ~ /[ \t]/ ? 2 : 1)
-      column = markdown_column(substr(delimiter, 1, RLENGTH), column)
-      if (i >= depth && (column < margin || column > margin + 3)) return 0
-      delimiter = substr(delimiter, RLENGTH + 1)
-    }
-    columns = markdown_table_columns(delimiter, 1)
-    return columns && columns == markdown_table_columns(text, 0)
-  }
-  function markdown_quoted_paragraph(text, depth, margin, width,   nested_width, nested) {
-    while (match(text, /^>[ \t]*/)) {
-      nested_width = markdown_column(substr(text, 1, RLENGTH), width)
-      if (nested_width >= width + 6) return 0
-      width = nested_width
-      text = substr(text, RLENGTH + 1)
-      nested++
-    }
-    if (text == "" || markdown_atx(text) || markdown_break(text) ||
-        text ~ /^([-+*]|[0-9]{1,9}[.)])[ \t]*$/ ||
-        (text ~ /^\[/ && markdown_reference_definition(text)) ||
-        text ~ /^(~~~+|```+[^`]*$)/ || (text ~ /^</ && markdown_html_block(text))) return 0
-    if (!markdown_quoted_table(text, depth, margin, nested)) return 1
-    # A bare dash delimiter belongs to the table, even when it could start a paragraph by itself.
-    example_quote_table_delimiter = markdown_row + 1
-    return 0
-  }
-  function markdown_example(line, track_lazy_list,   text, indent, margin, prefix, item, width, n, run, mark, rest, quote_depth, indented_quote, quote_paragraph) {
+  function markdown_example(line,   text, indent, margin, prefix, item, width, n, run, mark, rest) {
     sub(/\r$/, "", line)
     match(line, /^[ \t]*/)
     indent = markdown_column(substr(line, 1, RLENGTH), 0)
@@ -1442,9 +1383,6 @@ MARKDOWN_EXAMPLES_AWK='
     if (inline_close_row >= markdown_row)
       return markdown_inline_example(text, example_depth ? example_list[example_depth] : 0)
     if (text == "") { example_paragraph = 0; return 0 }
-    # Outdented continuation text still belongs to the list paragraph.
-    if (track_lazy_list && example_depth && example_paragraph && indent < example_list[example_depth] &&
-        markdown_continuation(markdown_row, example_list[example_depth]) != "") return 1
     while (example_depth && indent < example_list[example_depth]) {
       example_depth--; example_paragraph = 0
     }
@@ -1485,61 +1423,7 @@ MARKDOWN_EXAMPLES_AWK='
       return 1
     }
     # Resolve spans within their paragraph before treating an inline marker as HTML.
-    # In a list, the content of a quote determines whether its paragraph can continue.
-    rest = text
-    if (track_lazy_list && example_depth) {
-      while (match(rest, /^>[ \t]*/)) {
-        quote_depth++
-        width = markdown_column(substr(rest, 1, RLENGTH), indent)
-        rest = substr(rest, RLENGTH + 1)
-        # The marker and one column of padding precede the quote content.
-        if (width >= indent + 6) {
-          indented_quote = 1
-          if (quote_depth == example_quote_depth && width <= example_quote_item_margin + 3 &&
-              example_quote_table_delimiter != markdown_row) {
-            if (markdown_break(rest)) {
-              rest = ""
-              # A break before the item margin ends the item and starts quote-level code.
-              if (width < example_quote_item_margin) example_quote_item_margin = 0
-              else example_quote_break = markdown_row
-            } else if (width >= example_quote_item_margin && rest ~ /^(=+|-+)[ \t]*$/) {
-              if (example_paragraph || rest ~ /^-[ \t]*$/) rest = ""
-              else example_paragraph = 1
-            } else if (example_quote_break && example_quote_break == markdown_row - 1 &&
-                       width >= example_quote_item_margin &&
-                       markdown_quoted_paragraph(rest, quote_depth, example_quote_item_margin, width)) {
-              example_paragraph = 1
-            }
-          }
-          break
-        }
-        indent = width
-      }
-      if (!indented_quote && rest ~ /^(<[hH][rR]([ \t]|\/?>|$)|~~~+|```+[^`]*$)/) rest = ""
-    }
-    if (indented_quote)
-      example_paragraph = rest != "" && example_paragraph && quote_depth <= example_quote_depth
-    else {
-      quote_paragraph = example_paragraph && quote_depth == example_quote_depth && !example_quote_item_margin
-      # A lazy line can omit markers without closing the deeper paragraph.
-      if (!example_paragraph || quote_depth > example_quote_depth) example_quote_depth = quote_depth
-      example_paragraph = rest != "" && !markdown_atx(rest) && text !~ /^[|]/ && !markdown_break(rest)
-      example_quote_item_margin = 0
-      if (quote_depth && match(rest, /^([-+*]|[0-9]{1,9}[.)])[ \t]+[^ \t]/)) {
-        prefix = substr(rest, 1, RLENGTH - 1)
-        item = prefix; sub(/[ \t]+$/, "", item)
-        if (!quote_paragraph || item !~ /^[0-9]/ || item ~ /^0*1[.)]$/) {
-          width = markdown_column(prefix, indent)
-          if (width - indent - length(item) > 4) {
-            # Excess padding opens indented code after one column of list padding.
-            width = indent + length(item) + 1
-            example_paragraph = 0
-          }
-          example_quote_item_margin = width
-          example_quote_depth = quote_depth
-        }
-      }
-    }
+    example_paragraph = !markdown_atx(text) && text !~ /^[|]/ && !markdown_break(text)
     return markdown_inline_example(text, margin)
   }
 '
@@ -1570,7 +1454,7 @@ MARKDOWN_EXAMPLES_AWK='
 # that quotes a pipe is refused with it, as GFM renders it a row; a blank line cures it, and
 # build_tree's template carries that blank line, as the real one does.
 rows_of() {
-  awk -F'|' -v increment_table_only="${2:-0}" "$MARKDOWN_EXAMPLES_AWK"'
+  awk -F'|' "$MARKDOWN_EXAMPLES_AWK"'
     function checkpoint_record(   id, status, chk) {
       if ($0 ~ /^[ \t]*$/) tbl = 0
       bare = (tbl && /\|/ && !/^[ \t]*\|/)
@@ -1593,20 +1477,8 @@ rows_of() {
     END {
       for (markdown_row = 1; markdown_row <= NR; markdown_row++) {
         $0 = markdown_rows[markdown_row]
-        if (markdown_example($0, increment_table_only && !tbl)) tbl = increment_header = 0
-        else if (!increment_table_only) checkpoint_record()
-        else {
-          margin = example_depth ? example_list[example_depth] : 0
-          if (margin != increment_margin) tbl = increment_header = 0
-          increment_margin = margin
-          if (tbl && markdown_continuation(markdown_row, margin, 1) != "") {
-            checkpoint_record()
-            continue
-          }
-          tbl = increment_header && markdown_table_columns($0, 1) == 5
-          wide = tbl
-          increment_header = $0 ~ /^[ \t]*\|?[ \t]*ID[ \t]*\|[^|]*\|[^|]*\|[ \t]*Status[ \t]*\|[ \t]*Commit[ \t]*\|?[ \t\r]*$/
-        }
+        if (markdown_example($0)) tbl = 0
+        else checkpoint_record()
       }
     }' "$1"
 }
@@ -4601,8 +4473,6 @@ case "${1:-}" in
               if [ "$#" -ne 2 ] || [ -z "$2" ]; then fail "$1 takes one mission directory"; exit 96; fi
               risk_links "$2" "$1"; exit $? ;;
   --check)    check_one "${2-}"; exit $? ;;
-  # Parsed rows from increment tables for check-health.sh. A dash reads stdin.
-  --rows)     rows_of "${2:--}" 1; exit $? ;;
   --scan)     scan "${2-}"; exit $? ;;
   --calibrate) calibrate "${2-}"; exit $? ;;
   --red)      red_args "$@"; exit $? ;;

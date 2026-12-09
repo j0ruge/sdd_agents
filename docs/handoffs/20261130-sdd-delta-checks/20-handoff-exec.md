@@ -9,6 +9,10 @@ gate: `tests/run-all.sh` retornou 0 nas 21 etapas na base `1681c46a536ab833ba74d
 
 # Handoff — EXEC — Replay seletivo dos Checks e reúso da suíte na REVIEW
 
+## Retomada defensiva após R19
+
+A sonda de saúde passou a medir o mesmo comando de R3 em arquivos de teste. O Check de R3 mede o TODO e o baseline em replay normal. Consulte o R20 no [checkpoint](checkpoint.md) e a trilha dos Checks retirados da tabela ativa em [checkpoint-notas.md](checkpoint-notas.md#replay-atual-e-provas-históricas). Os resultados e comandos abaixo registram as rodadas anteriores.
+
 ## TL;DR
 
 I1–I3 concluídos. Na L5c, o replay seletivo executou 9 de 10 Checks, incluindo R1 e R2, com os mesmos vereditos.
