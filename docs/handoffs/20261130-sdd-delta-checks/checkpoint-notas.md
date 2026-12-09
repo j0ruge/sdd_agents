@@ -631,3 +631,4 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-09 07:53 · R16 sabotage: degradação em `tests/check-health.sh:491` → linha vazia sem efeito na sonda.
 - 2026-12-09 07:53 · R16 sabotage: degradação sem encerrar a margem em `tests/check-checkpoint.sh:1444` → Check de 0 1 1 1 para 1 0 1 1.
 - 2026-12-09 07:53 · `R16` · Entrega edf53e88. Check de `1 0 0 1` para `0 1 1 1`. Suíte verde nas 21 etapas da base e nas 21 da entrega. Evidências no `20-handoff-exec.md`.
+- 2026-12-09 09:10 · `R17` · Achados 1 e 2 da r17 reunidos em uma entrega. O parágrafo depois do separador conserva a cópia fora da tabela de incrementos e a leitura precisa distinguir resultado vazio, erro do leitor e linhas duplicadas. Check de `1 0 0 1 1` para `0 1 1 1 1`. Evidências em `40-review-r17.md`.
