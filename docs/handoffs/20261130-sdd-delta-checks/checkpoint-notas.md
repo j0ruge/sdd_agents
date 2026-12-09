@@ -537,3 +537,49 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-09 03:11 · R14 sabotage: degradação em `tests/check-health.sh:424` → sonda de saúde vermelha, Check `2 0 1`.
 - 2026-12-09 03:11 · `R14` · Entrega 6aab6371. Check de `1 0 1` para `0 1 1`. Suíte verde nas 21 etapas na base e nas 21 na entrega. Evidências no `20-handoff-exec.md`.
 - 2026-12-09 04:33 · R15 · REVIEW r15: os achados 1 e 2 registram a omissão da tabela externa e a seleção da cópia de R3 em listas citadas. Check vermelho com 0 0 1, esperado 0 1 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-checkpoint.sh:1440` → comentário ou formatação sem efeito no leitor.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-checkpoint.sh:1441` → Check de 0 1 1 para 1 1 1.
+- 2026-12-09 05:33 · R15 sabotage: ampliação do limite de recuo em `tests/check-checkpoint.sh:1441` → Check de 0 1 1 para 1 1 0.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-checkpoint.sh:1442` → Check de 0 1 1 para 1 0 0.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-checkpoint.sh:1443` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-checkpoint.sh:1444` → Check de 0 1 1 para 1 1 0.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-checkpoint.sh:1445` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-checkpoint.sh:1446` → Check de 0 1 1 para 1 0 0.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-checkpoint.sh:1447` → Check de 0 1 1 para 90 0 0.
+- 2026-12-09 05:33 · R15 sabotage: reposição na linha da base em `tests/check-checkpoint.sh:1440` → comentário revisado no contexto, sem efeito no leitor.
+- 2026-12-09 05:33 · R15 sabotage: reposição da linha 1441 da base em `tests/check-checkpoint.sh:1441` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: reposição na linha da base em `tests/check-checkpoint.sh:1442` → limite superior preservado na nova condição e medido por degradação dessa condição.
+- 2026-12-09 05:33 · R15 sabotage: reposição da linha 1443 da base em `tests/check-checkpoint.sh:1445` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: reposição na linha da base em `tests/check-checkpoint.sh:1444` → atribuição preservada no bloco interno e medida por degradação da nova linha.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:427` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:428` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:429` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:430` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:431` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:432` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:433` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:434` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:435` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:436` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:437` → diagnóstico esperado mudou com o leitor anterior.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:438` → Check de 0 1 1 para 2 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:439` → Check de 0 1 1 para 2 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:440` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:441` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:442` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:443` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:444` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:445` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:446` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:447` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:448` → diagnóstico esperado mudou com o leitor anterior.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:449` → Check de 0 1 1 para 2 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:450` → Check de 0 1 1 para 2 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:451` → Check de 0 1 1 para 1 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:452` → Check de 0 1 1 para 0 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:453` → Check de 0 1 1 para 1 1 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:454` → diagnóstico esperado mudou com o leitor anterior.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:455` → diagnóstico esperado mudou com o leitor anterior.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:456` → Check de 0 1 1 para 2 0 1.
+- 2026-12-09 05:33 · R15 sabotage: degradação em `tests/check-health.sh:457` → linha vazia sem efeito na sonda.
+- 2026-12-09 05:33 · `R15` · Entrega 70b6010c. Check de `1 0 1` para `0 1 1`. Suíte verde nas 21 etapas da base e nas 21 da entrega. Evidências no `20-handoff-exec.md`.

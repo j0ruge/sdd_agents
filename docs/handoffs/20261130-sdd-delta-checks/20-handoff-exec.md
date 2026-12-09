@@ -2,28 +2,29 @@
 missao: 20261130-sdd-delta-checks
 fase: EXEC
 status: done
-sessao: 01a2593a-ece8-75f3-b12f-7f4b136c6ee6
-data: 2026-12-09 03:11
-gate: `tests/run-all.sh` retornou 0 nas 21 etapas da base `2a45d302edc78bdedda9c0d73624fd4127ff141f` e nas 21 etapas da entrega `6aab63719efe267fe013263e6aee2f573566d9d5` (1481.01 s na entrega). O Check R14 passou de `1 0 1` para `0 1 1`. Logs em `/tmp/sdd-r14-exec.BA7rpG/base.log`, `/tmp/sdd-r14-exec.BA7rpG/entrega.log` e `/tmp/sdd-r14-exec.BA7rpG/vermelho.log`.
+sessao: 01a259b9-2057-7883-b797-97bc324af972
+data: 2026-12-09 05:33
+gate: `tests/run-all.sh` retornou 0 nas 21 etapas da base `6fe39fffbcfa16815794d7bcbb08681840fb86f2` e nas 21 etapas na árvore da entrega `70b6010cddf374969b4a8159ec8ba226cb163ee8` (1702.45 s na entrega). O Check R15 passou de `1 0 1` para `0 1 1`. A suíte de entrega começou antes do commit e os dois arquivos alterados correspondem aos blobs do commit. Logs em `/tmp/sdd-r15.n9KtWb/base.log`, `/tmp/sdd-r15.n9KtWb/entrega.log` e `/tmp/sdd-r15.n9KtWb/vermelho.log`.
 ---
 
 # Handoff — EXEC — Replay seletivo dos Checks e reúso da suíte na REVIEW
 
 ## TL;DR
 
-I1–I3 concluídos. A suíte integral passou nas 21 etapas.
-Na L5c, o replay seletivo executou 9 de 10 Checks, incluindo R1 e R2, com os mesmos vereditos.
+I1–I3 concluídos. Na L5c, o replay seletivo executou 9 de 10 Checks, incluindo R1 e R2, com os mesmos vereditos.
 Com a seleção fixa, a REVIEW reaproveitou uma suíte verde e reduziu as chamadas integrais de duas para uma no mesmo SHA.
 R9 mantém a leitura de R3 na tabela completa do item. R10 ignora a cópia em um parágrafo de lista e preserva R3 antes de uma linha de hífens.
 R12 preserva o parágrafo citado nos controles com recuo adicional. R14 distingue os exemplos em que `2.` permanece como texto e em que o sublinhado fica aquém da margem do item.
 
+R15 lê a tabela externa após a linha de três hífens antes da margem e ignora a cópia após dois hífens no item. O Check mediu `0 1 1` e a suíte passou nas 21 etapas.
+
 ## Estado do repo
 
 - **Branch** — `feat/sdd-delta-checks` no checkout da execução, sem upstream configurado neste ambiente.
-- **Último commit antes do fecho** — `6aab63719efe267fe013263e6aee2f573566d9d5`, que corrige as margens dos itens citados.
+- **Último commit antes do fecho** — `70b6010cddf374969b4a8159ec8ba226cb163ee8`, que corrige a classificação dos hífens na lista citada.
 - **Working tree antes do fecho** — árvore rastreada limpa após o commit da entrega.
-- **Suíte** — `tests/run-all.sh` retornou 0 nas 21 etapas da base e nas 21 etapas da entrega de R14. A entrega levou 1481.01 s.
-- **Validação da entrega** — Check R14 `0 1 1`. As 75 âncoras do `TODO.md` passaram.
+- **Suíte** — `tests/run-all.sh` retornou 0 nas 21 etapas da base e nas 21 etapas na árvore da entrega de R15. A entrega levou 1702.45 s.
+- **Validação da entrega** — Check R15 `0 1 1`. As 75 âncoras do `TODO.md` passaram.
 - **E2E** — `E2E_CMD` está vazio. A suíte do kit percorreu o runner, a REVIEW e a integração com transporte GitHub simulado.
 
 ## O que foi feito
@@ -119,16 +120,27 @@ R12 preserva o parágrafo citado nos controles com recuo adicional. R14 distingu
 - 59 degradações ou reposições por linha. 52 mudaram o veredito da sonda e 2 foram detectadas com o leitor anterior. 4 alterações atingiram apenas comentários ou linha vazia. 1 reposição repetiu uma atribuição. Os controles íntegros mediram `0 1 1`. Cada ensaio do trecho de saúde que contém os Checks de R3 usou grupo de processos próprio, prazo de 20 s e 512 MiB de memória virtual por processo. [Roteiro](/tmp/sdd-r14-exec.BA7rpG/sabotagem.py) · [Resultados](/tmp/sdd-r14-exec.BA7rpG/sabotagem.tsv) · [Controle com leitor anterior](/tmp/sdd-r14-exec.BA7rpG/sabotagem-sonda.tsv)
 - A suíte passou nas 21 etapas na base e na entrega. A etapa Codex campaign and planner registrou 3 casos `skipped` na base e 3 na entrega. [Base](/tmp/sdd-r14-exec.BA7rpG/base.log) · [Entrega](/tmp/sdd-r14-exec.BA7rpG/entrega.log) · [Duração](/tmp/sdd-r14-exec.BA7rpG/entrega.time)
 
+### Correção da décima quinta REVIEW
+
+- `70b6010cddf374969b4a8159ec8ba226cb163ee8` — R15 distingue três hífens antes da margem do item, onde o recuo abre código na citação, de dois hífens após código recuado, que iniciam texto no item. A saúde seleciona a célula exata da tabela externa e ignora a cópia quando ela fica no texto. [Décima quinta REVIEW](40-review-r15.md#achados-da-rodada)
+- `bash tests/check-health.sh` com a sonda nova e o leitor anterior, sob `SDD_MUTANT=1`, mediu `1 0 1`. Com a correção, mediu `0 1 1`. A comparação com `markdown-it-py` 3.0.0 confirmou os casos de espaços e tabulação, a cópia isolada, a cópia seguida da tabela real e os controles de hífens e sinais de igual. [Vermelho](/tmp/sdd-r15.n9KtWb/vermelho.log) · [Verde](/tmp/sdd-r15.n9KtWb/verde.log) · [Matriz](/tmp/sdd-r15.n9KtWb/renderizador-entrega.tsv)
+- Das 45 verificações por linha, 36 alteraram o Check, 4 alteraram o diagnóstico com o leitor anterior e 5 corresponderam a comentários, delimitadores ou formatação sem decisão própria. A sonda de R3 rodou em grupo de processos próprio, com prazo de 20 s e 512 MiB de memória virtual por processo. O controle íntegro mediu `0 1 1` antes e depois. [Roteiro](/tmp/sdd-r15.n9KtWb/mutacoes.py) · [Resultados](/tmp/sdd-r15.n9KtWb/sabotagem.tsv)
+- A suíte passou nas 21 etapas da base e nas 21 etapas na árvore da entrega. O adaptador Codex registrou 3 casos `skipped` na base e 3 na entrega. [Base](/tmp/sdd-r15.n9KtWb/base.log) · [Entrega](/tmp/sdd-r15.n9KtWb/entrega.log) · [Duração](/tmp/sdd-r15.n9KtWb/entrega.time)
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | I1–I3, R1–R14, Checks e commits da entrega. |
+| [checkpoint.md](checkpoint.md) | I1–I3, R1–R15, Checks e commits da entrega. |
 | [record-I1.md](record-I1.md) | Comparação no par reconstruído da L5c, com decisão por Check e tempos. |
 | [record-I2.md](record-I2.md) | Continuidade em três rodadas, divergência de Check e integração no PR simulado. |
 | [record-I3.md](record-I3.md) | Piloto com a suíte real, tempos, contagens e correção da fixture de pré-voo. |
 
 ## Boot da próxima fase
+
+### Décima sexta REVIEW
+
+Leia os achados 1 e 2 da décima quinta REVIEW e a linha R15 do checkpoint. Na raiz do kit, rode `bash tests/check-health.sh` e confira as marcas de R15 e R14. Após três hífens antes da margem, com espaços ou tabulação, a sonda deve selecionar a célula exata da tabela externa. Após dois hífens no item que começou com código recuado, a cópia isolada deve produzir zero células de R3. Com a tabela real depois da cópia, a sonda deve selecionar exatamente a célula real. Consulte `bin/sdd review-base 20261130-sdd-delta-checks` e rode `bash tests/check-checkpoint.sh --green docs/handoffs/20261130-sdd-delta-checks/checkpoint.md --review 20261130-sdd-delta-checks`. R15 deve medir `0 1 1`. Use `tests/run-all.sh` quando faltar prova integral válida do mesmo SHA e contexto. A regressão usa fixtures locais e dispensa serviços externos. [Décima quinta REVIEW](40-review-r15.md) · [Checkpoint](checkpoint.md)
 
 ### Décima quarta REVIEW
 
