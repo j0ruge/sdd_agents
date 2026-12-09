@@ -1,6 +1,6 @@
 ---
 missao: 20261130-sdd-delta-checks
-atualizado: 2026-12-08 20:03
+atualizado: 2026-12-08 21:03
 ---
 
 # Checkpoint — Replay seletivo dos Checks e reúso da suíte na REVIEW
@@ -22,7 +22,7 @@ atualizado: 2026-12-08 20:03
 | R8 | Exigir que a sonda de saúde leia R3 na tabela de incrementos | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check requires an active increment table row$' <<< "$o"); b=$(grep -c '^  ok    R3 health check ignores quoted checkpoint tables$' <<< "$o"); c=$(grep -c '^  ok    R3 health check accepts supported checkpoint header spacing$' <<< "$o"); e=$(grep -c '^  ok    review health regression detects a disconnected R3 check$' <<< "$o"); echo "$r $a $b $c $e"` → `0 1 1 1 1` | done | ed43fda6 |
 | R9 | Respeitar os limites de lista e de tabela na leitura de R3 pela saúde | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    R3 health check keeps Markdown list and table boundaries$' <<< "$o"); echo "$r $n"` → `0 1` | done | f2c3d225 |
 | R10 | Distinguir a continuação de um parágrafo de lista e preservar R3 antes de uma linha de hífens da tabela | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check ignores lazy list paragraphs$' <<< "$o"); b=$(grep -c '^  ok    R3 health check keeps rows before delimiter-like table data$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | f1c35db7 |
-| R11 | Preservar a tabela externa de R3 quando o item anterior termina em bloco sem parágrafo aberto | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check reads tables after non-paragraph list blocks$' <<< "$o"); b=$(grep -c '^  ok    R3 health check ignores lazy list paragraphs$' <<< "$o"); c=$(grep -c '^  ok    R3 health check keeps rows before delimiter-like table data$' <<< "$o"); echo "$r $a $b $c"` → `0 1 1 1` | pending | — |
+| R11 | Preservar a tabela externa de R3 quando o item anterior termina em bloco sem parágrafo aberto | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    R3 health check reads tables after non-paragraph list blocks$' <<< "$o"); b=$(grep -c '^  ok    R3 health check ignores lazy list paragraphs$' <<< "$o"); c=$(grep -c '^  ok    R3 health check keeps rows before delimiter-like table data$' <<< "$o"); echo "$r $a $b $c"` → `0 1 1 1` | done | 7f2a79eb |
 
 ## Incrementos de fix (QA e REVIEW)
 

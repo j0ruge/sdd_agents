@@ -344,3 +344,30 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-08 18:46 · `R10` · Comentários e delimitadores sintáticos foram conferidos na revisão do diff. As mutações mediram as condições, marcas e diagnósticos do trecho.
 - 2026-12-08 18:46 · `R10` · Entrega `f1c35db7`. Check vermelho `1 0 0` e replay verde `0 1 1`. A suíte passou nas 21 etapas na base e na entrega. Evidências no `20-handoff-exec.md`.
 - 2026-12-08 20:03 · `R11` · Achado 1 da r10: a sonda perdeu uma R3 válida após item encerrado em bloco sem parágrafo aberto. Reproduzido com rc 90 na saúde. Check vermelho: 0 0 1 1, esperado 0 1 1 1.
+- 2026-12-08 21:03 · R11 sabotage: reinserção da classificação que ignora o conteúdo da citação → regressão de leitura reprovou (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: inicialização do texto da classificação com vazio → regressão de leitura reprovou (1 0 0 1).
+- 2026-12-08 21:03 · R11 sabotage: inversão da guarda da lista → regressão de leitura reprovou (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: supressão da remoção dos marcadores da citação → regressão de leitura reprovou (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: supressão do reconhecimento de hr → regressão de leitura reprovou (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: aceitação de citação vazia como parágrafo → regressão de leitura reprovou (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: classificação de título antes de remover o marcador → regressão de leitura reprovou (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: classificação de linha temática antes de remover o marcador → regressão de leitura reprovou (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: inicialização do resultado com erro → Check perdeu a marca de aprovação exigida (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: troca do bloco 10. > ## Example por citação com parágrafo → Check perdeu a marca de aprovação exigida (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: troca do bloco 10. > por citação com parágrafo → Check perdeu a marca de aprovação exigida (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: troca do bloco 10. > --- por citação com parágrafo → Check perdeu a marca de aprovação exigida (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: troca do bloco 10. <hr> por citação com parágrafo → Check perdeu a marca de aprovação exigida (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: inversão do status da leitura após bloco → Check perdeu a marca de aprovação exigida (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: inversão da comparação da célula após bloco → Check perdeu a marca de aprovação exigida (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: supressão do registro de falha do bloco → controle detectou aprovação indevida com o leitor antigo (0 1 1 1).
+- 2026-12-08 21:03 · R11 sabotage: troca do parágrafo citado por título → Check perdeu a marca de aprovação exigida (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: inversão da guarda do resultado dos blocos → Check perdeu a marca de aprovação exigida (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: inversão da asserção de citação isolada → Check perdeu a marca de aprovação exigida (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: supressão da tabela real no par de controle → Check perdeu a marca de aprovação exigida (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: inversão da comparação do par de controle → Check perdeu a marca de aprovação exigida (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: supressão da marca de aprovação → Check perdeu a marca de aprovação exigida (0 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: troca da reprovação por aprovação com leitor antigo → controle detectou aprovação indevida com o leitor antigo (0 1 1 1).
+- 2026-12-08 21:03 · R11 sabotage: supressão da explicação do diagnóstico → controle com leitor antigo perdeu o diagnóstico esperado (1 0 1 1).
+- 2026-12-08 21:03 · R11 sabotage: supressão da fixture no diagnóstico → controle com leitor antigo perdeu o diagnóstico esperado (1 0 1 1).
+- 2026-12-08 21:03 · `R11` · Na revisão do diff, conferi os comentários e os delimitadores sintáticos. As mutações mediram as condições, os resultados e os diagnósticos.
+- 2026-12-08 21:03 · `R11` · Entrega 7f2a79eb. Check vermelho `1 0 1 1` e verde `0 1 1 1`. A suíte passou nas 21 etapas na base e na entrega. Evidências no `20-handoff-exec.md`.
