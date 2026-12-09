@@ -455,6 +455,40 @@ else
        "one exact external R3 and no R3 inside paragraphs" "$REVIEW_R3_DASH_FAILURE"
 fi
 
+REVIEW_R3_CODE_FAILURE=""
+for REVIEW_R3_PREFIX in \
+  $'10. > 1.   A\n    >     ---\n    >      --' \
+  $'10. > 1.   A\n    >     ---\n    >      ===' \
+  $'10. > -     Text\n    >     ## Heading'; do
+  if ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_PREFIX"$'\n'"$REVIEW_R3_TABLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_CODE_FAILURE+=$'\n'"missing or unexpected external R3: $(printf '%q' "$REVIEW_R3_PREFIX")"
+  fi
+done
+REVIEW_R3_EXAMPLE=$'10. > - Item\n    >     ***\n    >     --\n'"$REVIEW_R3_TABLE"
+if [[ -z "$REVIEW_R3_CODE_FAILURE" ]] && ! review_r3_cell <<< "$REVIEW_R3_EXAMPLE" >/dev/null; then
+  pass "R3 health check keeps quoted code open across lines"
+else
+  fail "R3 health check keeps quoted code open across lines" \
+       "one exact external R3 after code and no R3 inside the quoted item" \
+       "${REVIEW_R3_CODE_FAILURE:-selected R3 inside the quoted item}"
+fi
+
+REVIEW_R3_BREAK_FAILURE=""
+for REVIEW_R3_BREAK in '- - -' '___' '***'; do
+  REVIEW_R3_PREFIX=$'10. > 1.   A\n    >     '"$REVIEW_R3_BREAK"
+  if ! REVIEW_R3_ACTIVE="$(review_r3_cell <<< "$REVIEW_R3_PREFIX"$'\n'"$REVIEW_R3_TABLE")" ||
+     [[ "$REVIEW_R3_ACTIVE" != "$REVIEW_R3_EXPECTED" ]]; then
+    REVIEW_R3_BREAK_FAILURE+=$'\n'"missing or unexpected external R3: $(printf '%q' "$REVIEW_R3_PREFIX")"
+  fi
+done
+if [[ -z "$REVIEW_R3_BREAK_FAILURE" ]]; then
+  pass "R3 health check reads tables after additional quoted breaks"
+else
+  fail "R3 health check reads tables after additional quoted breaks" \
+       "one exact external R3 after each quoted break" "$REVIEW_R3_BREAK_FAILURE"
+fi
+
 # ---------------------------------------------------------------------------
 # The fixture
 # ---------------------------------------------------------------------------
