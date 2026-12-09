@@ -45,6 +45,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Sensores que faltam
 
+- [ ] **A confirmação do worker pode falhar com o pipe fechado** —
+  `tests/check-worker.sh:4110` (`worker decisions bind grants and current git identities`)
+  Em `approval stable`, o `printf` acusou `Broken pipe` e a suíte retornou 1. I2 e I3 passaram no mesmo HEAD.
+  Direção: isolar o fechamento do pipe e medir novamente a sonda de confirmação.
+  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r18.md`
+  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
+
 - [ ] **O marcador do catálogo impede a prova de suíte da fixture do worker** —
   `tests/check-worker.sh:2068` (`FIXTURE_REVIEW_SUITE_RC=7`) — com `SDD_MUTANT=1`, a suíte retorna rc 0 e
   o worker deixa de emitir a prova exigida nessa fixture. Isolar o marcador no cenário de REVIEW.

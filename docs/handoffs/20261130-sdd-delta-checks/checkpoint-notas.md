@@ -684,3 +684,4 @@ achados próprios da fixture. No sandbox Codex, o controle passou e o mutante
 - 2026-12-09 10:07 · R17 sabotage: leitor devolveu duas linhas R3 para o exemplo de R16 → Check de 0 1 1 1 1 para 1 1 0 0 1.
 - 2026-12-09 10:07 · R17 sabotage: leitor devolveu rc 7 para o exemplo de R16 → Check de 0 1 1 1 1 para 1 1 0 0 1.
 - 2026-12-09 10:07 · `R17` · Entrega 1a15a25f. Check de `1 0 0 1 1` para `0 1 1 1 1`. Suíte verde nas 21 etapas da base e nas 21 da entrega. Evidências no `20-handoff-exec.md`.
+2026-12-09 11:26 · `R18` da r18 · Os achados 1 e 2 exigem seleção única após blocos e leitura vazia bem-sucedida após autolink ou HTML inline. O Check mediu `2 0 0 1 1` no recorte da sonda diante de `0 1 1 1 1`.
