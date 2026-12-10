@@ -2071,6 +2071,7 @@ review_begin() {
 
 review_record() {
   local mission="$1" id="$2" head="$3" round="$4" want="$5" identity="$6" manifest="$7" records
+  [ -n "$want" ] || return 1
   records="$(awk "$MARKDOWN_EXAMPLES_AWK"'
     { markdown_rows[NR] = $0 }
     END {
@@ -2306,7 +2307,7 @@ red_one() {
     out="$(CDPATH='' cd -- "$top" && bash -c "$RED_CMD" 2>/dev/null < /dev/null)"; rc=$?
     got="$(red_norm "$out")"
     if [ -n "$mission" ]; then
-      if [ -n "$identity" ] && [ "$(review_identity "$top" "$declaration" "$chk")" != "$manifest" ]; then
+      if [ -z "$got" ] || { [ -n "$identity" ] && [ "$(review_identity "$top" "$declaration" "$chk")" != "$manifest" ]; }; then
         identity=''; manifest=''
       fi
       review_emit "$mission" "$id" executed "$reason" "$identity" "$want" "$got" "$rc" "$manifest" || return 1
@@ -2742,6 +2743,20 @@ selective_review_fixture() (
       sensor) cp "$SELF_PATH" "$kit/tests/" ;;
     esac
   done
+  rm -- untracked
+  git switch -q --detach "$delta"
+  cp_row "$checkpoint" I7 "${bt}echo I7 >> '$witness'; printf ' '${bt} → ${bt} ${bt}"
+  sed -i '/^sdd:review-inputs I1/a sdd:review-inputs I7 stable' "$checkpoint"
+  git add "$checkpoint" && git commit -qm 'Record an ordinary Check with blank output'
+  measure $'I2\nI3\nI6\nR1\nI7' 1 --review "$mission" || exit 1
+  grep -qF "I7: expected '', got <empty stdout> (rc 0)" "$output" || exit 1
+  sed -n 's/^<!-- sdd:check-evidence \(.*\) -->$/\1/p' "$output" > "$box/blank-evidence"
+  jq -es 'any(.[]; .id == "I7" and .decision == "executed") and
+          all(.[]; .id != "I7" or .identity == "")' "$box/blank-evidence" >/dev/null || {
+    fail 'selective review leaves blank output without reusable evidence'
+    exit 1
+  }
+  pass 'selective review leaves blank output without reusable evidence'
 )
 
 selftest() {
