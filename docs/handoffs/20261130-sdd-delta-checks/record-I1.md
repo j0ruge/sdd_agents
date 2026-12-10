@@ -9,6 +9,8 @@ No mesmo HEAD reconstruído, o controle executou dez Checks e o seletivo executo
 O I2 histórico foi reaproveitado. R1 e R2 executaram e os dez vereditos coincidiram.
 Cada modo executou uma suíte integral verde.
 
+Os arquivos do piloto e os passos para repetir o par estão no [guia de reprodução](pilots/README.md#i1).
+
 ## Reconstrução e controle
 
 | Marco | SHA original | SHA medido |

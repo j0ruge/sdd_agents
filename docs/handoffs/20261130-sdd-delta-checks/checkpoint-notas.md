@@ -918,3 +918,5 @@ Os Checks abaixo constavam da tabela ativa em `34ed8db8389dfc78e67074d1725fb8c77
 
 2026-12-09 16:07 · R20 entregue em fd03d2d50689b344316945f84e35bc41899ac510. Check em 34ed8db8 imprime 0 0. Na entrega, check-health.sh saiu 0 com uma marca nominal, totalizando 0 1. No sandbox Codex, o controle sem o checkpoint de missão ficou verde e HEALTH_todo_count_blind foi capturado com rc 1.
 2026-12-09 22:30 · DOCS · Documentação sincronizada em ddfb910a. tests/run-all.sh verde nas 21 etapas em 89fb1463 e 80 âncoras do TODO validadas em dbf82448. Checklist e texto proposto em 45-docs.md.
+- 2026-12-09 16:07 · R20. A entrega em fd03d2d5 passou no Check de baseline e no controle de mutação. Registro completo no parágrafo histórico acima.
+- 2026-12-09 22:30 · DOCS. Checklist documentado em 45-docs.md após a suíte e a validação das âncoras do backlog.

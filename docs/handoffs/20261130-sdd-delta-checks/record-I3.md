@@ -5,6 +5,8 @@ data: 2026-12-06 21:01
 
 # Registro de I3 — Reúso da suíte integral na REVIEW
 
+O bundle, o script e os recibos do ensaio concluído estão no [guia de reprodução](pilots/README.md#i3).
+
 ## Linha de base e TDD
 
 - Em `4cb15156cd8b4d0c2d59887de47244791d851ce3`, `bash tests/run-all.sh` retornou 0

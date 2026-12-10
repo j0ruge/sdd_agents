@@ -261,11 +261,11 @@ Leia o [plano](01-plano.md), o [checkpoint](checkpoint.md) e os três registros 
 
 ## Pendências / Decisions for a Human
 
-A r19 registrou platô em Error Handling e Test Coverage. Cabe ao dono decidir sobre a retomada da REVIEW após R19. [Pendências da r19](40-review-r19.md#pendências--decisions-for-a-human)
+A r19 registrou um platô em Error Handling e Test Coverage. A retomada entregou R20 e a r20 publicou nova disposição. [Pendências históricas da r19](40-review-r19.md#pendências--decisions-for-a-human) · [r20](40-review-r20.md#pendências--decisions-for-a-human)
 
 ## Riscos e não-feitos
 
-- Uma alteração legítima no comando ou no esperado de R3 exige atualizar a comparação literal em `tests/check-health.sh`. A classificação adicional cobre a linha imediatamente após o separador dentro do item citado.
+- O Check de R3 usa o contrato de dados do baseline entregue em R20. A sonda anterior que dependia da grafia literal da célula permanece nos registros históricos. [R20](40-review-r20.md#o-que-virou-incremento)
 - No piloto I1, as execuções se sobrepuseram. A janela observada do seletivo foi de 1.007,025 s e a do integral foi de 1.005,841 s. O ganho confirmado foi um Check a menos. A medição de I3 usou ensaios sequenciais.
 - A comprovação de `local/ci` e do recibo nesta fase usou PR simulado. A verificação no HEAD publicado será feita na integração.
 - A cópia ignorada `.sdd-tmpguard-i2-qjLBQa/` identificada em I2 continua no checkout.
