@@ -1629,16 +1629,22 @@ ci_publish() {
 
 cmd_review_suite() {
   [ "$#" = 2 ] && [ -d "$1" ] && [[ "$2" =~ ^[0-9a-f]{40}$|^[0-9a-f]{64}$ ]] || { usage; return 2; }
-  local root worker_path mission_dir
+  local root worker_path mission_dir proof rc
   mission_dir="$(readlink -f -- "$1")" || return 1
   repo_root "$mission_dir" root
   [ -n "$root" ] && ci_clean_head "$root" "$2" 'review checkout' || return 1
   worker_path="$(readlink -f -- "${BASH_SOURCE[0]}")" || return 1
-  (
+  if proof="$(
     CDPATH='' cd -- "$root" || return 1
-    "${worker_path%/*}/sdd" _review-suite-produce "${mission_dir##*/}" "$2"
-  ) || return $?
-  ci_clean_head "$root" "$2" 'review checkout'
+    "${worker_path%/*}/sdd" _review-suite-produce "$mission_dir" "$2"
+  )"; then
+    ci_clean_head "$root" "$2" 'review checkout' || return $?
+    if [ -n "$proof" ]; then printf '%s\n' "$proof"; fi
+  else
+    rc=$?
+    if [ -n "$proof" ]; then printf '%s\n' "$proof" >&2; fi
+    return "$rc"
+  fi
 }
 
 cmd_review_ci() {

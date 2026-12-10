@@ -13930,7 +13930,7 @@ coordination_enter() {
     run|retry|close) kind=pipeline ;;
     # `boot` derives the phase since 20260922-o-motivo-da-fase, so it runs the gates — TEST_CMD and,
     # past EXEC, E2E_CMD — and a projection that runs the suite needs the lock like any other.
-    boot|note-manual|install|preflight|health|approve|phase|why|link-agents) : ;;
+    boot|note-manual|install|preflight|health|approve|phase|why|link-agents|_review-suite-produce) : ;;
     *) { COORDINATION_ADMITTED=1; return 0; } ;;
   esac
   if [ "$subcmd" = health ]; then
@@ -13993,7 +13993,6 @@ main() {
   case "${1:-}" in
     _review-suite-context) shift; review_suite_snapshot "$@" ; return $? ;;
     _review-suite-observe) shift; review_suite_observe "$@" ; return $? ;;
-    _review-suite-produce) shift; review_suite_produce "$@" ; return $? ;;
     _review-suite-use) shift; review_suite_use "$@" ; return $? ;;
   esac
   if [ "${1:-}" = _test-cmd-check ]; then
@@ -14038,6 +14037,7 @@ main() {
     census)    cmd_census "$@" ;;
     boot)      cmd_boot "$@" ;;
     review-base) cmd_review_base "$@" ;;
+    _review-suite-produce) review_suite_produce "$@" ;;
     kaizen)    cmd_kaizen "$@" ;;
     adr)       cmd_adr "$@" ;;
     version|--version|-v) cmd_version ;;
@@ -14861,11 +14861,21 @@ review_suite_use() (
 
 review_suite_produce() {
   [ "$#" = 2 ] || return 2
-  local mission="$1" head="$2" review_suite_capture=1 PHASE_ENGINE=claude
+  local selected_dir="$1" head="$2" review_suite_capture=1 PHASE_ENGINE=claude
+  local resolved_dir status
   load_config
   PHASE_ENGINE=claude
-  resolve_mission "$mission"
-  [ "$(git -C "$REPO_ROOT" rev-parse HEAD)" = "$head" ] || return 1
+  resolve_mission "${selected_dir##*/}"
+  if ! resolved_dir="$(realpath -e -- "$MISSION_DIR")" || [ "$resolved_dir" != "$selected_dir" ]; then
+    printf '%s\n' 'review suite mission directory does not match the selected mission' >&2
+    return 1
+  fi
+  if [ "$(git -C "$REPO_ROOT" rev-parse HEAD)" != "$head" ] ||
+     ! status="$(GIT_OPTIONAL_LOCKS=0 git -C "$REPO_ROOT" status --porcelain --untracked-files=all)" ||
+     [ -n "$status" ]; then
+    printf '%s\n' 'review suite requires a clean checkout on the selected head' >&2
+    return 1
+  fi
   if [ "$PROJECT_NAME" != sdd_agents ] || [ "$TEST_CMD" != tests/run-all.sh ] ||
      ! git -C "$REPO_ROOT" check-ignore -q -- "$(log_dir)/review-test.log"; then
     ( CDPATH='' cd -- "$REPO_ROOT" && eval "$TEST_CMD" ) </dev/null >&2

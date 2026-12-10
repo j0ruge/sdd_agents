@@ -2033,6 +2033,8 @@ CHECKPOINT
   chmod +x "$RR/tests/run-all.sh"
   printf 'ok\n' > "$RR/src/suite input.txt"
   printf 'pass\n' > "$RR/src/old-check.txt"
+  mkdir -p -- "$RR/other/$mission" || return 1
+  : > "$RR/other/$mission/.keep" || return 1
   gitc add . && gitc commit -qm 'Declare the integration fixture Checks' || return 1
   origin="$(gitc rev-parse HEAD)" || return 1
   (cd "$RR" && "$ROOT/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission") > "$evidence" 2>&1 || return 1
@@ -2085,6 +2087,12 @@ CHECKPOINT
       else
         fail 'worker review-suite accepts equivalent mission directory paths' \
           "one suite run and an offer on $reviewed for each path" 'see the path diagnostic above'
+      fi
+      if review_suite_admission "$reviewed"; then
+        pass 'worker review-suite respects checkout ownership and mission identity'
+      else
+        fail 'worker review-suite respects checkout ownership and mission identity' \
+          'no suite run until the checkout and the selected mission are admitted' 'see the admission diagnostic above'
       fi
     else
       (cd "$RR" && bash src/test-ci.sh) || return 1
@@ -2140,6 +2148,39 @@ review_suite_equivalent_paths() (
       return 1
     fi
   done
+)
+
+review_suite_admission() (
+  local reviewed="$1" ready="$BOX/admission-ready" release="$BOX/admission-release"
+  local git_dir pid i
+  export GHFX="$BOX/ghfx/review-suite-admission"
+  mkdir -p -- "$GHFX" || return 1
+  git_dir="$(gitc rev-parse --absolute-git-dir)" || return 1
+  timeout -k 1 30 python3 -I -S "$ROOT/bin/sdd-coordination.py" enter \
+    "$RR" "$git_dir" auxiliary /bin/bash -c \
+    'touch -- "$1"; while [ ! -e "$2" ]; do sleep 0.05; done' _ "$ready" "$release" &
+  pid=$!
+  for ((i=0; i<100; i++)); do
+    [ ! -e "$ready" ] || break
+    sleep 0.05
+  done
+  if [ ! -e "$ready" ]; then
+    touch -- "$release"; wait "$pid" || :
+    return 1
+  fi
+  : > "$GHFX/events"
+  worker review-suite "$MD" "$reviewed"
+  touch -- "$release"; wait "$pid" || return 1
+  if [ "$W_RC" != 75 ] || [[ "$W_ERR$W_OUT" != *CHECKOUT-BUSY* ]] || [ -s "$GHFX/events" ]; then
+    printf 'review-suite while owned: rc=%s\n%s\n%s\n' "$W_RC" "$W_ERR" "$W_OUT" >&2
+    return 1
+  fi
+  worker review-suite "$RR/other/${MD##*/}" "$reviewed"
+  if [ "$W_RC" != 1 ] || [[ "$W_ERR" != *'review suite mission directory does not match'* ]] ||
+     [ -s "$GHFX/events" ]; then
+    printf 'review-suite for a different mission directory: rc=%s\n%s\n%s\n' "$W_RC" "$W_ERR" "$W_OUT" >&2
+    return 1
+  fi
 )
 
 got=""

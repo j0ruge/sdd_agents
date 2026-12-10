@@ -2325,7 +2325,7 @@ stderr and leaves rc 2 for ordinary calls. A Codex guard can refuse an unavailab
 | `sdd-worker next <campaign-dir>` | `<act> <lot> <mission or -> — <reason>`, and `ahead plan <lot>` when the lot after a run or a review has no mission yet | 0; 1 on a `stop` line (`stop - - — unread: …` when the checkouts or the base do not read); 3 when `gh` did not answer |
 | `sdd-worker pr-grill <mission-dir>` | numbered grill decisions from the committed mission, or no output when there are none | 0 rendered; 1 unreadable mission or choices; 2 invalid arguments |
 | `sdd-worker pr-ready <mission-dir> <pr>` | `ready <full head sha>`, or `not-ready <item>: <reason>` | 0 ready; 1 not ready; 3 when `gh` did not answer |
-| `sdd-worker review-suite <mission-dir> <head>` | runs the full configured suite on the clean review checkout and may emit evidence for the reviewer | 0 suite passed on that checkout; nonzero suite failed or checkout changed |
+| `sdd-worker review-suite <mission-dir> <head>` | admits the checkout, verifies the resolved mission directory, runs the full configured suite and may emit evidence after the final checkout check | 0 suite passed on that checkout; nonzero admission, suite or checkout check failed |
 | `sdd-worker review-ci <mission-dir> <pr>` | suite output and `local/ci <head sha> <result> (TEST_CMD rc <code>)` after publication | 0 suite passed and status published; 1 refused or suite failed; 3 GitHub evidence unreadable or write unverified |
 | `sdd-worker review-findings <mission-dir> <pr> [--resolve]` | review, thread and follow-up comment records as JSON lines, or a reason why findings remain | 0 complete inventory or no findings left after resolution; 1 refused or pending; 3 incomplete GitHub evidence or unverified write |
 
