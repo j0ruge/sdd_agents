@@ -608,6 +608,14 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `~/.claude/skills/ponytail`, e o planner do L2 da M4 do `expiry_guardian` leu a cópia do Codex, conferida
   byte a byte com o `skills/ponytail/SKILL.md` do upstream (`ebd8654c2c`) por `gh api`. Direção: nomear o
   caminho do Claude e o modo de conferir a cópia contra o upstream — found by `Claude` (2026-12-07)
+- [ ] **A campanha do próprio kit para os `sdd run` dos alvos a cada linha do journal** — `bin/sdd:4980`
+  (`kit_guard_check`) — o worker headless da `20261117-zerar-as-issues` grava `journal.md` e `handoff-L5*.md`
+  no checkout principal várias vezes por hora, e o guarda lê o conteúdo de cada caminho sujo. No `expiry_guardian`
+  deu `KIT-TOUCHED` 1× na M6 e 3× na `20261210-calibracao-p6` (EXEC, QA e EXEC), cada um relançado à mão. O
+  passo 5 de `commands/sdd-worker.md:109` só adia a escrita enquanto vive "a run you launched". Direção: mudança
+  só no diretório de uma campanha com dono vivo no `sdd-coordination` vira aviso (`bin agents templates config` e
+  `TODO.md` seguem parando); o worker adia enquanto qualquer `sdd run` executa o checkout, checado no
+  `bin/sdd-worker`; com ADR, alvo roda cópia congelada do kit (fecha a #311) — found by `Claude` (2026-12-10)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
