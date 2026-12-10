@@ -61,7 +61,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 - [ ] **O marcador do catálogo impede a prova de suíte da fixture do worker** —
   `tests/check-worker.sh:2068` (`FIXTURE_REVIEW_SUITE_RC=7`) — com `SDD_MUTANT=1`, a suíte retorna rc 0 e
-  o worker deixa de emitir a prova exigida nessa fixture. Isolar o marcador no cenário de REVIEW.
+  o worker deixa de emitir a prova exigida nessa fixture. Direção: isolar o marcador no cenário de REVIEW.
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/checkpoint-notas.md`
   — descoberto por `sdd-executor` na missão `20261130-sdd-delta-checks` (2026-12-07)
 
@@ -192,11 +192,10 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   R20 faz a sonda validar a contagem com arquivos de dados. RESOLVED by fd03d2d5
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r11.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-08)
-  RECURRED 1: sdd_agents/20261130-sdd-delta-checks (2026-12-09)
 
 - [ ] **A leitura de R3 aceita linhas de blocos HTML** —
-  `tests/check-checkpoint.sh:1293` (`markdown_atx(text)`) — R3 em `<pre>` ocupa o lugar da linha real na saúde.
-  Direção: medir o encerramento da tabela antes do bloco HTML.
+  `tests/check-checkpoint.sh:1293` (`markdown_atx(text)`) — Na r9, o leitor emitiu R3 dentro de `<pre>`.
+  R20 retirou esse leitor da sonda de saúde. Direção: conferir o encerramento da tabela no replay atual.
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r9.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-08)
 
@@ -341,7 +340,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Direção: extrair a seção para um guia do worker, manter um link no índice e verificar os links para os headings.
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/45-docs.md`
   — descoberto por `sdd-docs` na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-28)
-  RECURRED 2: sdd_agents/20261126-l5c-o-runner-as-notas-e-o-turno (2026-11-30); sdd_agents/20261127-sdd-worker-headless (2026-12-04)
+  RECURRED 3: sdd_agents/20261126-l5c-o-runner-as-notas-e-o-turno (2026-11-30); sdd_agents/20261127-sdd-worker-headless (2026-12-04); sdd_agents/20261130-sdd-delta-checks (2026-12-09)
 
 - [ ] **Documentar as quatro verificações da retro do worker Codex** —
   `commands/sdd-worker.md:488` (`before pushing`) — o piloto de j0ruge/skills#12 mostrou quatro lacunas.
