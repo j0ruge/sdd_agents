@@ -592,7 +592,8 @@ CHECKPOINT
       valid|failing) rm -f "$FIX/suite-world"; want_source=reused ;;
       *) printf '%s\n' "$world" > "$FIX/suite-world"; want_source=executed ;;
     esac
-    run --max-phases 1 || :
+    # The fixture measures nominal reuse, even when the surrounding sensor runs in the catalogue.
+    SDD_MUTANT='' SDD_MUTANT_FIRST='' run --max-phases 1 || :
     reviewed="$(git rev-parse HEAD^)"
     want_check=0
     if [ "$world" = failing ]; then want_check=1; fi
