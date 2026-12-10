@@ -45,6 +45,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Sensores que faltam
 
+- [ ] **A sonda de saúde deixa passar a troca do alvo do Check de baseline** —
+  `tests/check-health.sh:179` (`--findings-baseline`) — Em cópia, o replay aceitou o baseline alternativo correto
+  e a sonda passou, enquanto a célula original reprovou o baseline ativo obsoleto.
+  Direção: definir como verificar o vínculo entre a célula e os arquivos medidos.
+  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r20.md`
+  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
+
 - [ ] **A confirmação do worker pode falhar com o pipe fechado** —
   `tests/check-worker.sh:4110` (`worker decisions bind grants and current git identities`)
   Em `approval stable`, o `printf` acusou `Broken pipe` e a suíte retornou 1. I2 e I3 passaram no mesmo HEAD.
@@ -273,6 +280,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Saída humana e cosmética
 
 ### Comentário e registro
+
+- [ ] **O boot do handoff de EXEC pede o Check arquivado de R19** —
+  `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md:174` (`linha R19 do checkpoint`)
+  A instrução exige quatro marcas removidas e o índice ainda descreve a tabela anterior.
+  Direção: apontar o boot para R20 e datar a receita de R19 como histórica.
+  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r20.md`
+  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
 
 - [ ] **A contagem da varredura de credenciais da r15 carece do resultado bruto** —
   `docs/handoffs/20261130-sdd-delta-checks/40-review-r15.md:64` (`Regex e Gitleaks`)

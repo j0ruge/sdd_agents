@@ -1,6 +1,6 @@
 ---
 missao: 20261130-sdd-delta-checks
-atualizado: 2026-12-09 16:07
+atualizado: 2026-12-09 21:40
 ---
 
 # Checkpoint — Replay seletivo dos Checks e reúso da suíte na REVIEW
