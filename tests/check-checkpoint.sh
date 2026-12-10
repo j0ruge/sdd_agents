@@ -1961,7 +1961,7 @@ review_declaration() {
     END {
       for (markdown_row = 1; markdown_row <= NR; markdown_row++) {
         $0 = markdown_rows[markdown_row]
-        if (!example_length && !example_comment) {
+        if (!example_length && !example_comment && inline_close_row < markdown_row) {
           if ($0 == "<!-- sdd:review-inputs-v1 -->") { active=1; sections++; continue }
           if ($0 == "<!-- /sdd:review-inputs-v1 -->") { active=0; ends++; continue }
           if (active && /^sdd:review-inputs / && $2 == id) {
@@ -2066,7 +2066,7 @@ review_begin() {
   relative="${report#"$top"/}"
   review_report_added "$top" "$relative" "$REVIEW_BASE" "$REVIEW_HEAD" || return 0
   REVIEW_PREVIOUS="$(git -C "$top" show "$REVIEW_HEAD:$relative")" || REVIEW_PREVIOUS=''
-  [ "$(review_report_head <<< "$REVIEW_PREVIOUS")" = "$REVIEW_BASE" ] || REVIEW_PREVIOUS=''
+  [ "$(review_report_head "$top" <<< "$REVIEW_PREVIOUS")" = "$REVIEW_BASE" ] || REVIEW_PREVIOUS=''
 }
 
 review_record() {
@@ -2077,7 +2077,7 @@ review_record() {
     END {
       for (markdown_row = 1; markdown_row <= NR; markdown_row++) {
         $0 = markdown_rows[markdown_row]
-        if (!example_length && !example_comment) {
+        if (!example_length && !example_comment && inline_close_row < markdown_row) {
           if ($0 == "<!-- sdd:review-evidence-v1 -->") { active=1; sections++; continue }
           if ($0 == "<!-- /sdd:review-evidence-v1 -->") { active=0; ends++; continue }
           if (active && sub(/^<!-- sdd:check-evidence /, "") && sub(/ -->$/, "")) { print; continue }
@@ -2105,7 +2105,8 @@ review_record() {
 }
 
 review_report_head() {
-  awk '
+  local top="$1" ref
+  ref="$(awk '
     NR == 1 && $0 == "---" { front=1; next }
     front && $0 == "---" { closed=1; exit }
     front && /^[ \t]*reviewed_head[ \t]*:/ {
@@ -2115,7 +2116,11 @@ review_report_head() {
       head=$0
     }
     END { if (!closed || count != 1) exit 1; print head }
-  '
+  ')" || return 1
+  ref="${ref#[\"\']}"
+  ref="${ref%[\"\']}"
+  [[ "$ref" =~ ^[0-9a-f]{7,64}$ ]] || return 1
+  git -C "$top" rev-parse -q --verify "$ref^{commit}"
 }
 
 # A chain step must already exist at the next reviewed head and have one unchanged addition.
@@ -2162,7 +2167,7 @@ review_prior() {
     next="$head"; n=$((n - 1))
     relative="${path%/*}/40-review-r$n.md"; relative="${relative#"$top"/}"
     report="$(git -C "$top" show "$next:$relative" 2>/dev/null)" || return 1
-    head="$(review_report_head <<< "$report")" || return 1
+    head="$(review_report_head "$top" <<< "$report")" || return 1
     [ "$head" = "$previous" ] || return 1
     review_report_added "$top" "$relative" "$head" "$next" || return 1
   done
@@ -2171,13 +2176,17 @@ review_prior() {
 review_emit() {
   local mission="$1" id="$2" decision="$3" reason="$4" identity="$5" want="$6" got="$7" rc="$8" manifest="$9" json
   printf '  %s %s: %s\n' "$id" "$decision" "$reason"
-  json="$(jq -cn --arg mission "$mission" --arg id "$id" --arg head "$REVIEW_HEAD" \
+  if ! json="$(printf '%s\0' "$manifest" "$want" "$got" | jq -Rsc \
+    --arg mission "$mission" --arg id "$id" --arg head "$REVIEW_HEAD" \
     --argjson round "$REVIEW_ROUND" --arg decision "$decision" --arg reason "$reason" \
-    --arg identity "$identity" --arg inputs "$manifest" --arg want "$want" --arg got "$got" --argjson rc "$rc" \
+    --arg identity "$identity" --argjson rc "$rc" \
     --arg previous_head "${REVIEW_BASE:-}" --arg origin_head "${REVIEW_ORIGIN_HEAD:-}" --argjson origin_round "${REVIEW_ORIGIN_ROUND:-0}" \
-    '{v: 1, $mission, $id, $head, $round, $decision, $reason, $identity, $inputs, $want, $got, $rc} +
-      (if $decision == "reused" then {$previous_head, $origin_head, $origin_round} else {} end)')" ||
+    'split("\u0000") as [$inputs, $want, $got] |
+      {v: 1, $mission, $id, $head, $round, $decision, $reason, $identity, $inputs, $want, $got, $rc} +
+      (if $decision == "reused" then {$previous_head, $origin_head, $origin_round} else {} end)')"; then
+    printf 'Check %s: could not record review evidence\n' "$id" >&2
     return 0
+  fi
   printf '<!-- sdd:check-evidence %s -->\n' "$json"
 }
 
@@ -2297,6 +2306,10 @@ red_one() {
         reason="$REVIEW_REASON"
         if [ -n "$REVIEW_PREVIOUS" ]; then
           if review_prior "$top" "$path" "$mission" "$id" "$want" "$identity" "$manifest"; then
+            if [ "$(git -C "$top" rev-parse --verify HEAD)" != "$REVIEW_HEAD" ]; then
+              fail "$label: HEAD changed before reusing evidence for $id"
+              return 1
+            fi
             review_emit "$mission" "$id" reused "$REVIEW_REASON" "$identity" "$want" "$want" 0 "$manifest" || return 1
             continue
           fi
@@ -2309,6 +2322,10 @@ red_one() {
     if [ -n "$mission" ]; then
       if [ -z "$got" ] || { [ -n "$identity" ] && [ "$(review_identity "$top" "$declaration" "$chk")" != "$manifest" ]; }; then
         identity=''; manifest=''
+      fi
+      if [ "$(git -C "$top" rev-parse --verify HEAD)" != "$REVIEW_HEAD" ]; then
+        fail "$label: HEAD changed while measuring $id"
+        return 1
       fi
       review_emit "$mission" "$id" executed "$reason" "$identity" "$want" "$got" "$rc" "$manifest" || return 1
     fi
@@ -2639,7 +2656,7 @@ build_tree() { # build_tree <root>
 selective_review_fixture() (
   set -e
   local bt box="$1" repo="$1/repo" kit="$1/kit" witness="$1/witness" output="$1/output"
-  local mission=20260101-replay dir checkpoint report base delta scenario
+  local mission=20260101-replay dir checkpoint report base delta scenario quoted
   dir="docs/handoffs/$mission"
   checkpoint="$dir/checkpoint.md"
   report="$dir/40-review-r1.md"
@@ -2707,13 +2724,16 @@ selective_review_fixture() (
   grep -qF 'R1 executed: no eligible declaration' "$output" || exit 1
   grep -qF 'I6 executed: inputs or environment unverified' "$output" || exit 1
 
-  for scenario in cell expected declaration transitive rename config reader sensor environment missing ambiguous dirty; do
+  for scenario in cell expected declaration comment transitive rename config reader sensor environment missing ambiguous dirty; do
     git switch -q --detach "$delta"
     case "$scenario" in
       cell)        sed -i 's/bash reader.sh`/bash .\/reader.sh`/' "$checkpoint" ;;
       expected)    sed -i '/^| I1 /s/→ `pass`/→ `fresh`/' "$checkpoint" ;;
       declaration) printf 'extra\n' > extra
                    sed -i 's/I1 reader.sh stable @cat/I1 reader.sh stable extra @cat/' "$checkpoint" ;;
+      comment)     sed -i '/^sdd:review-inputs I1/{i\Example text <!-- continued on the next line
+a\--> End of the example.
+}' "$checkpoint" ;;
       transitive)  printf 'pass\n\n' > stable ;;
       rename)      git mv stable moved
                    sed -i 's/reader.sh stable @cat/reader.sh moved @cat/' "$checkpoint"
@@ -2757,6 +2777,20 @@ selective_review_fixture() (
     exit 1
   }
   pass 'selective review leaves blank output without reusable evidence'
+
+  git switch -q --detach "$delta~2"
+  git show "$delta^:$report" > "$report"
+  quoted="$(git rev-parse --short "$base")"
+  sed -i 's/^reviewed_head: .*/reviewed_head: "'"$quoted"'"/' "$report"
+  git add "$report" && git commit -qm 'Record the abbreviated commit in quotes'
+  git cherry-pick "$delta" >/dev/null
+  measure $'I2\nI3\nI6\nR1' 0 --review "$mission" || exit 1
+  local REVIEW_HEAD="$base" REVIEW_ROUND=2 large
+  printf -v large '%0132000d' 1
+  review_emit "$mission" I7 executed 'large measured output' '' 'short outcome' "$large" 0 '' > "$output"
+  sed -n 's/^<!-- sdd:check-evidence \(.*\) -->$/\1/p' "$output" |
+    jq -es 'length == 1 and .[0].id == "I7" and (.[0].got | length) == 132000' >/dev/null || exit 1
+  pass 'selective review accepts quoted commits and ignores Markdown examples'
 )
 
 selftest() {

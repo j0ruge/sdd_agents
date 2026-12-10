@@ -51,6 +51,7 @@ The sensor runs required `done` cells as shell commands. Confirm the complete in
 opt-in Check, including transitive reads and effective tooling. If you cannot confirm the
 declaration, use the explicit full replay (`--green <checkpoint>` without `--review`). Checks that
 observe runner logs or session metadata such as the coordination ID and reflog label are ineligible. Pending cells do not run.
+The explicit replay records Check verdicts. It omits reuse evidence when the declaration cannot be confirmed.
 
 Use `tests/check-checkpoint.sh --green <checkpoint> --review <mission>` when the inspection
 allows it. Otherwise omit `--review <mission>` as shown below. Run it from the repository
@@ -70,11 +71,16 @@ suite_rc=0
 # If inspection cannot confirm an opt-in declaration, omit --review "$mission" on this line.
 "$kit/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission" > "$checks_log" 2>&1 || check_rc=$?
 suite_source=executed
-if [ -n "${review_suite[0]-}" ] &&
+test_suite="${TEST_CMD:-}"
+if [ -z "${test_suite//[[:space:]]/}" ]; then
+  suite_source=unconfigured
+  suite_rc=1
+  printf '%s\n' 'TEST_CMD is unconfigured' > "$suite_log"
+elif [ -n "${review_suite[0]-}" ] &&
    "$kit/bin/sdd" _review-suite-use "$mission" "${review_suite[@]}" > "$suite_log" 2>/dev/null; then
   suite_source=reused
 else
-  (eval "$TEST_CMD") < /dev/null > "$suite_log" 2>&1 || suite_rc=$?
+  (eval "$test_suite") < /dev/null > "$suite_log" 2>&1 || suite_rc=$?
 fi
 ```
 <!-- /sdd:review-measurement -->

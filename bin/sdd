@@ -14876,6 +14876,10 @@ review_suite_produce() {
     printf '%s\n' 'review suite requires a clean checkout on the selected head' >&2
     return 1
   fi
+  if [ -z "${TEST_CMD//[[:space:]]/}" ]; then
+    printf '%s\n' 'TEST_CMD is unconfigured' >&2
+    return 1
+  fi
   if [ "$PROJECT_NAME" != sdd_agents ] || [ "$TEST_CMD" != tests/run-all.sh ] ||
      ! git -C "$REPO_ROOT" check-ignore -q -- "$(log_dir)/review-test.log"; then
     ( CDPATH='' cd -- "$REPO_ROOT" && eval "$TEST_CMD" ) </dev/null >&2

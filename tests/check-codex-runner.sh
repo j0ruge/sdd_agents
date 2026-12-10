@@ -505,13 +505,16 @@ CHECKPOINT
   review_round() {
     local expected="$1" check_rc="$2" head run_rc=0 start
     : > "$FIX/prompt"; : > "$FIX/review-witness"; : > "$FIX/review-suites"
+    rm -f -- "$FIX/review-result" "$FIX/review-checks" "$FIX/review-suite" "$FIX/review-suite-source"
     start="$SECONDS"
     run --phase REVIEW --max-phases 1 || run_rc=$?
     head="$(git rev-parse HEAD^)"
     printf '  review fixture: %s head=%s checks=%s check_rc=%s suite_calls=%s runner_rc=%s elapsed=%ss\n' \
       "$3" "$head" "$(paste -sd, "$FIX/review-witness")" "$check_rc" "$(wc -l < "$FIX/review-suites")" "$run_rc" "$((SECONDS - start))"
+    assert "$3: runner returned from the selected round" test "$run_rc" = 0
     assert "$3: verdict and head" grep -Fxq "$head $check_rc 0" "$FIX/review-result"
     assert "$3: executed Checks" test "$(cat "$FIX/review-witness")" = "$expected"
+    assert "$3: suite ran on the recorded head" grep -Fxq "$head" "$FIX/review-suites"
     assert "$3: reviewer suite completed" grep -Fxq 'suite complete' "$FIX/review-suite"
   }
   review_round $'I1\nI2' 0 'first review'
@@ -588,6 +591,7 @@ CHECKPOINT
     world_head="$(git rev-parse HEAD)"
     : > "$FIX/review-suites"; : > "$FIX/review-witness"; : > "$FIX/prompt"
     : > "$FIX/review-suite-producers"
+    rm -f -- "$FIX/review-result" "$FIX/review-checks" "$FIX/review-suite" "$FIX/review-suite-source"
     case "$world" in
       valid|failing) rm -f "$FIX/suite-world"; want_source=reused ;;
       *) printf '%s\n' "$world" > "$FIX/suite-world"; want_source=executed ;;
