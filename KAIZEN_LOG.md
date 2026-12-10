@@ -4,6 +4,36 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-09 — L5e: a REVIEW reaproveita provas verificáveis
+
+**Missão:** `20261130-sdd-delta-checks`, L5e da campanha `20261117-zerar-as-issues`.
+
+| Ensaio | Controle | Com reúso |
+|---|---|---|
+| Checks no segundo HEAD reconstruído da L5c (`6de9a41e`) | 10 executados em 818,479 s. Uma suíte de 21 etapas em 1.005,841 s. Soma de 1.824,320 s e janela de 1.005,841 s. | 9 executados em 804,850 s e I2 reaproveitado. R1 e R2 executaram. Uma suíte de 21 etapas em 1.006,977 s. Soma de 1.811,827 s e janela de 1.007,025 s. |
+| Suíte no mesmo SHA (`eb472acf`) e contexto, com a seleção fixa em I1 | Duas invocações integrais. Produtor e revisor somaram 3.496,749 s de tempo observado. | Uma invocação integral. O produtor executou a suíte e o revisor validou a prova em 0,472 s. O trecho levou 1.800,504 s. |
+
+Os dois modos conservaram o veredito verde em cada ensaio. No primeiro, os Checks consumiram
+13,629 s a menos, a soma das etapas caiu 12,493 s e a janela observada aumentou 1,184 s.
+Os processos do primeiro ensaio se sobrepuseram. O ensaio da suíte foi sequencial, na ordem
+reúso, produtor de controle e revisor de controle. As contagens registram as execuções evitadas.
+Aquecimento e contenção podem influenciar os tempos observados.
+[Registro por Check e tempos](docs/handoffs/20261130-sdd-delta-checks/record-I1.md) ·
+[Registro da suíte e ordem dos ensaios](docs/handoffs/20261130-sdd-delta-checks/record-I3.md).
+
+**Padronização.** O replay compara arquivos inteiros e volta à execução quando a prova do Check
+é insuficiente. A prova da suíte pertence à invocação, no mesmo checkout e contexto efetivo.
+As fixtures medem a cadeia de provas, o retorno à execução integral e a suíte independente no
+SHA de integração. R20 passou a validar o contrato do baseline diretamente com arquivos de dados
+na sonda de saúde. [ADR 0029](docs/adr/0029-selective-review-check-replay.md) ·
+[Manual da REVIEW](docs/pipeline.md#review--grade-a-where-a-sensor-exists-b-tolerated-on-prose).
+
+**Limite.** O piloto de Checks recompõe dois HEADs históricos da L5c. O piloto da suíte usa o
+`TEST_CMD` real do kit. A integração foi exercitada com transporte GitHub simulado.
+[QA](docs/handoffs/20261130-sdd-delta-checks/30-handoff-qa.md).
+
+---
+
 ## 2026-12-04 — L5d: a campanha Codex continua após a saída do terminal
 
 **Missão:** `20261127-sdd-worker-headless`, L5d da campanha `20261117-zerar-as-issues`.

@@ -96,7 +96,7 @@ R19 distingue definições de referência de texto após separadores citados e p
 
 ### Correção da décima REVIEW
 
-- `7f2a79eb` — O leitor de `--rows` reconhece que título citado, citação vazia, linha temática citada e bloco `<hr>` encerram a possibilidade de continuação sem recuo. A sonda exige a célula exata e única da tabela externa em cada caso. A citação com parágrafo aberto conserva a tabela como texto, tanto isolada quanto ao lado da tabela real. [Décima REVIEW](40-review-r10.md#achados-da-rodada)
+- `7f2a79eb` — O leitor de `--rows` reconhece que título citado, citação vazia, linha temática citada e bloco `<hr>` encerram a possibilidade de continuação sem recuo. A sonda exige a célula exata e única da tabela externa em cada caso. A citação com parágrafo aberto conserva a tabela como texto no controle com a linha `10. > Exemplo`, tanto isolada quanto ao lado da tabela real. [Décima REVIEW](40-review-r10.md#achados-da-rodada)
 - `bash tests/check-checkpoint.sh --red docs/handoffs/20261130-sdd-delta-checks/checkpoint.md --only R11` retornou 0 e confirmou `1 0 1 1` com a regressão e o leitor antigo. A medição de `bash tests/check-health.sh` na entrega retornou `0 1 1 1`. As duas marcas de R10 permaneceram presentes. [Vermelho](/tmp/sdd-r11.6ZlgbNE3/red.log) · [Sonda na entrega](/tmp/sdd-r11.6ZlgbNE3/green-health.log)
 - As 25 degradações foram medidas no trecho da sonda que chama o leitor. Os controles íntegros, antes e depois, retornaram `0 1 1 1`. Cada execução usou grupo de processos próprio, prazo de 20 s e teto de 512 MiB de memória virtual por processo. O controle com o leitor antigo também conferiu a reprovação e o diagnóstico. [Roteiro](/tmp/sdd-r11.6ZlgbNE3/sabotage.py) · [Resultados](/tmp/sdd-r11.6ZlgbNE3/sabotage.tsv)
 - A suíte integral passou nas 21 etapas na base e na entrega. A etapa Codex campaign and planner registrou 3 casos `skipped` na base e 3 na entrega. [Base](/tmp/sdd-r11.6ZlgbNE3/base.log) · [Entrega](/tmp/sdd-r11.6ZlgbNE3/final.log) · [rc e duração](/tmp/sdd-r11.6ZlgbNE3/final.rc)
@@ -162,14 +162,16 @@ R19 distingue definições de referência de texto após separadores citados e p
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | I1–I3, R1–R19, Checks e commits da entrega. |
+| [checkpoint.md](checkpoint.md) | Checks ativos, incluindo R3 e R20, e referência às provas históricas. |
 | [record-I1.md](record-I1.md) | Comparação no par reconstruído da L5c, com decisão por Check e tempos. |
 | [record-I2.md](record-I2.md) | Continuidade em três rodadas, divergência de Check e integração no PR simulado. |
 | [record-I3.md](record-I3.md) | Piloto com a suíte real, tempos, contagens e correção da fixture de pré-voo. |
 
 ## Boot da próxima fase
 
-### Verificação após R19
+Leia o [checkpoint](checkpoint.md) para identificar as células ativas. Rode `bash tests/check-todo.sh --findings-baseline TODO.md tests/health-baseline.txt` para conferir o dado de R3. Rode `bash tests/check-health.sh` e confirme a marca `review Check validates findings baseline from fixture files` de R20. O replay integral usa `bash tests/check-checkpoint.sh --green docs/handoffs/20261130-sdd-delta-checks/checkpoint.md`. As receitas abaixo registram as rodadas anteriores.
+
+### Verificação histórica de R19
 
 Leia os achados 1 e 2 da r19 e a linha R19 do checkpoint. Na raiz do kit, rode `bash tests/check-health.sh` e confira as quatro marcas do Check. As sondas cobrem referências válidas com escape, texto com destino inválido, tabelas em citações aninhadas e exemplos com recuo excessivo. O percurso usa fixtures locais e dispensa uma aplicação em execução. Na REVIEW, consulte `bin/sdd review-base 20261130-sdd-delta-checks` e rode `bash tests/check-checkpoint.sh --green docs/handoffs/20261130-sdd-delta-checks/checkpoint.md --review 20261130-sdd-delta-checks`. R19 deve medir `0 1 1 1 1`. Rode `tests/run-all.sh` quando faltar uma prova integral válida do mesmo SHA e contexto. [Décima nona REVIEW](40-review-r19.md) · [Checkpoint](checkpoint.md)
 

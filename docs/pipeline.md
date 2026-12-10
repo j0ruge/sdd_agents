@@ -455,15 +455,18 @@ under review. The sensor validates the table and considers only `done` Checks. O
 it executes them all. On a delta it consults `sdd review-base` and reuses a green result only
 when the opt-in declaration covers the inputs and every committed passage still matches the
 original execution. An altered input, an incomplete chain or an uncertain identity makes the
-Check run from the checkpoint repository's root. `--green <checkpoint>` explicitly runs every
-completed Check. Status, phase derivation and static checkpoint scans execute no cells.
+Check run from the checkpoint repository's root. If inspection cannot confirm an opt-in
+declaration, use `--green <checkpoint>` to explicitly run every completed Check. Status, phase
+derivation and static checkpoint scans execute no cells.
 
 The sensor compares normalized stdout. A mismatch names the increment, expected and observed
 output, and command rc. No `done` row means no measurement (rc 93). The reviewer records the
 command, SHA, decision and reason for each Check, and preserves the sensor's evidence block
-with the original execution identified on reuse. The reviewer runs the full `TEST_CMD` and
-records its result even when a Check diverges. The executor fixes reported drift or demonstrates
-in the `R<n>` commit that an updated expectation still proves the original property. The worker
+with the original execution identified on reuse. The reviewer records the suite result even
+when a Check diverges. It can reuse a verified full run offered by the producer of the current
+invocation. When proof is missing or fails verification, the reviewer runs the configured suite
+in full. See [suite evidence verification](#review-suite-evidence). The executor fixes reported
+drift or demonstrates in the `R<n>` commit that an updated expectation still proves the original property. The worker
 runs `TEST_CMD` independently for `local/ci` on the published PR head.
 For missions declaring `risk_links: v1`, the reviewer also compares every linked mitigation
 with the assertions in its Check. Report inadequate coverage as a finding even if the link
@@ -2506,11 +2509,16 @@ naming the first that fails:
    interrupt a paragraph and hide the following section heading. Two real decision sections
    block publication and merge.
 
+#### Review suite evidence
+
 A REVIEW can reuse the full kit suite only from the runner's current boot or the worker's
-`review-suite` result for that invocation. The mission directory argument accepts a trailing
+`review-suite` result for that invocation. Evidence production is enabled for `sdd_agents` with
+`TEST_CMD=tests/run-all.sh`. Other configurations run the configured suite without an offer.
+The mission directory argument accepts a trailing
 slash or `/.`. The reviewer verifies the producer's original log
 against the same clean checkout, HEAD, configuration, command and execution environment.
-Verification includes the actual bytes and modes of the tracked checkout files.
+Verification includes the actual bytes and modes of tracked files. Ignored files outside
+`.sdd/logs` prevent a reusable proof.
 Missing or changed evidence makes the reviewer run the full configured suite. The round's
 `gate:` records the suite's rc and original producer and log when reused, independently of the
 Check verdict. Runner gates revalidate after the phase.

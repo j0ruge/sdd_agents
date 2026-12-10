@@ -52,8 +52,8 @@ opt-in Check, including transitive reads and effective tooling. If you cannot co
 declaration, use the explicit full replay (`--green <checkpoint>` without `--review`). Checks that
 observe runner logs or session metadata such as the coordination ID and reflog label are ineligible. Pending cells do not run.
 
-Use `tests/check-checkpoint.sh --green <checkpoint> --review <mission>` for the first round and
-every later round. Run it from the repository
+Use `tests/check-checkpoint.sh --green <checkpoint> --review <mission>` when the inspection
+allows it. Otherwise omit `--review <mission>` as shown below. Run it from the repository
 root before writing the report or editing the checkpoint. Set `kit` to the trusted kit root named
 in the boot, `checkpoint` to this mission's checkpoint and `mission` to its ID. Create
 `checks_log` and `suite_log` paths outside the checkout and load the configured `TEST_CMD`.
@@ -67,6 +67,7 @@ run the configured full suite.
 ```bash
 check_rc=0
 suite_rc=0
+# If inspection cannot confirm an opt-in declaration, omit --review "$mission" on this line.
 "$kit/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission" > "$checks_log" 2>&1 || check_rc=$?
 suite_source=executed
 if [ -n "${review_suite[0]-}" ] &&
