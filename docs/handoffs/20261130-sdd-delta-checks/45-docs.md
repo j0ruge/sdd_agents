@@ -16,7 +16,7 @@ gate: No SHA `89fb146300036b01074729250cee4f5e5351b7de`, `tests/run-all.sh` reto
 
 O manual, o papel da REVIEW e o boot do EXEC agora descrevem as provas e os Checks em vigor.
 O Kaizen registra um Check e uma invocação integral evitados, com os tempos dos controles.
-A publicação deve transportar o texto proposto para o guia do worker e verificar a integração no SHA publicado.
+O worker aplicou o texto ao seu guia durante a preparação da publicação. A integração será verificada no SHA publicado.
 
 ## Estado do repo
 
@@ -47,13 +47,13 @@ A publicação deve transportar o texto proposto para o guia do worker e verific
 
 Leia o checklist e o texto proposto abaixo, o [checkpoint](checkpoint.md) e a
 [REVIEW r20](40-review-r20.md). Na raiz do kit, confirme o checklist com
-`bin/sdd why 20261130-sdd-delta-checks DOCS`. No ato autorizado de publicação, carregue
-o texto proposto no PR. O worker mede `TEST_CMD` de forma independente no SHA publicado
+`bin/sdd why 20261130-sdd-delta-checks DOCS`. No ato autorizado de publicação, registre
+a aplicação do texto no PR. O worker mede `TEST_CMD` de forma independente no SHA publicado
 com `review-ci`. A integração exige `local/ci` e recibo no mesmo SHA.
 
 ## Pendências / Decisions for a Human
 
-- Aplicar ou ajustar no PR o texto proposto para `commands/sdd-worker.md`. A escrita nesse caminho está fora da fronteira de DOCS.
+- A proposta para `commands/sdd-worker.md` foi aplicada pelo worker sob autorização do dono durante a preparação da publicação.
 
 ## Riscos e não-feitos
 
@@ -71,7 +71,7 @@ com `review-ci`. A integração exige `local/ci` e recibo no mesmo SHA.
 |---|---|---|---|
 | `bin/sdd` e `tests/check-checkpoint.sh` — seleção, prova original, replay integral e leitores estáticos | `README.md`, `docs/pipeline.md`, `CONTEXT.md` | ✅ | Índice, procedimento da REVIEW e verbetes em `ddfb910a`. |
 | `bin/sdd` e `bin/sdd-worker` — produção e verificação da suíte da rodada | `docs/pipeline.md` | ✅ | Produtores, escopo do reúso, arquivos ignorados, bytes, modos e fallback em `ddfb910a`. Revalidação do runner e `local/ci` independente documentados. |
-| `bin/sdd-worker` — sucesso de `review-suite` sem bloco reutilizável | `commands/sdd-worker.md` | ⛔ | Seção do ato `review`, parágrafo iniciado por `Run sdd-worker review-suite`. O arquivo está fora da fronteira de escrita de DOCS. |
+| `bin/sdd-worker` — sucesso de `review-suite` sem bloco reutilizável | `commands/sdd-worker.md` | ✅ | Proposta aplicada pelo worker na seção do ato `review`. O parágrafo registra a continuidade após sucesso e a suíte integral do revisor se a prova faltar ou falhar. |
 | `bin/sdd-worker` — caminhos equivalentes e prova no HEAD do PR | `docs/pipeline.md` | ✅ | Aceitação de caminhos equivalentes registrada em `6b659157`, sob “Review suite evidence”. |
 | `agents/sdd-reviewer.md` e `.claude/agents/sdd-reviewer.md` — invocação e fallback | `agents/sdd-reviewer.md`, `.claude/agents/sdd-reviewer.md` | ✅ | Instruções e exemplo de replay integral em `ddfb910a`, com as duas cópias idênticas. |
 | `.claude/rules/anatomia-do-agente.md` — evidência no boot | `.claude/rules/anatomia-do-agente.md` | ✅ | A regra da invocação está registrada em `da5c58bb`. |
@@ -85,12 +85,11 @@ com `review-ci`. A integração exige `local/ci` e recibo no mesmo SHA.
 | Missão, plano, aceite, checkpoint, diário, EXEC, QA, relatórios REVIEW e registros I1–I3 | `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md` | ✅ | Boot e índice corrigidos em `ddfb910a`. As receitas anteriores ficam como histórico. |
 | Comparação antes/depois dos dois pilotos | `KAIZEN_LOG.md` | ✅ | Contagens, vereditos, tempos e limites dos ensaios em `ddfb910a`. |
 
-## Texto proposto
+## Texto aplicado
 <!-- sdd:proposed -->
 
-Em `commands/sdd-worker.md`, na seção do ato `review`, substitua o trecho desde
-`Run sdd-worker review-suite` até `the loop.` pelo texto abaixo. A redação segue
-o idioma da documentação do comando.
+O worker substituiu o parágrafo de `review-suite` na seção do ato `review` em
+`commands/sdd-worker.md` pelo texto aprovado abaixo.
 
 > Run `sdd-worker review-suite <mission-dir> <head>` before opening the round.
 > It runs the configured full suite and confirms the checkout is clean at the
