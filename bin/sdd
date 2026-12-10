@@ -13930,7 +13930,8 @@ coordination_enter() {
     run|retry|close) kind=pipeline ;;
     # `boot` derives the phase since 20260922-o-motivo-da-fase, so it runs the gates — TEST_CMD and,
     # past EXEC, E2E_CMD — and a projection that runs the suite needs the lock like any other.
-    boot|note-manual|install|preflight|health|approve|phase|why|link-agents|_review-suite-produce) : ;;
+    _review-suite-produce) : ;;
+    boot|note-manual|install|preflight|health|approve|phase|why|link-agents) : ;;
     *) { COORDINATION_ADMITTED=1; return 0; } ;;
   esac
   if [ "$subcmd" = health ]; then
