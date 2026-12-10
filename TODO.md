@@ -229,7 +229,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   tiveram `R<n>`). Falha aberta, com consumidor fora da suíte do kit (D15). Direção: amarrar o veredito
   ao commit que a QA viu e decidir, com custo medido, o que um `R<n>` reabre (um reteste custou US$ 7,19).
   Fonte: `docs/handoffs/20261012-a-rota-da-qa/00-missao.md` — D21 do grill, registrado pelo `sdd-planner` (2026-10-14)
-- [ ] **O platô da REVIEW lê só as letras, e pararia um laço que converge** — `agents/sdd-reviewer.md:108`
+- [ ] **O platô da REVIEW lê só as letras, e pararia um laço que converge** — `agents/sdd-reviewer.md:119`
   (`Overall Grade`) — "as mesmas letras da rodada anterior" é platô, mas não separa o achado que a rodada
   não fechou do material que entrou entre as rodadas sem ser `R<n>`, nem da classe que a varredura pulou. No
   `lighthouse_project` a REVIEW ficou em B de r3 a r6, cada rodada com um achado real e menor, fechado pelo
@@ -284,7 +284,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **O boot do handoff de EXEC pede o Check arquivado de R19** —
   `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md:174` (`linha R19 do checkpoint`)
   A instrução exige quatro marcas removidas e o índice ainda descreve a tabela anterior.
-  Direção: apontar o boot para R20 e datar a receita de R19 como histórica.
+  Direção: apontar o boot para R20 e identificar a receita de R19 como histórica. RESOLVED by ddfb910a
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r20.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
 
@@ -305,7 +305,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **O handoff de R11 generaliza o controle de parágrafo citado** —
   `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md:95` (`A citação com parágrafo aberto conserva`) —
   A garantia inclui a continuação recuada que o leitor interpreta como fim do parágrafo.
-  Direção: citar o controle de uma linha medido pelo EXEC.
+  Direção: citar o controle de uma linha medido pelo EXEC. RESOLVED by ddfb910a
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r11.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-08)
 
@@ -318,13 +318,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 - [ ] **O exemplo da REVIEW omite a escolha de replay integral** —
   `agents/sdd-reviewer.md:70` (`--review "$mission"`) — a receita usa seleção até quando há insumo incerto.
-  Direção: deixar explícita a chamada integral exigida quando a inspeção não confirma a declaração.
+  Direção: explicitar o replay integral quando a declaração não pode ser confirmada. RESOLVED by ddfb910a
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r1.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-07)
 
 - [ ] **A seção REVIEW do manual manda repetir a suíte com prova válida** —
-  `docs/pipeline.md:464` (`runs the full`) — a seção do worker permite aproveitar a execução do produtor.
-  Direção: alinhar a instrução sobre verificação da prova e execução integral na falta dela.
+  `docs/pipeline.md:468` (`When proof is missing`) — a seção do worker permite aproveitar a execução do produtor.
+  Direção: verificar a prova e executar a suíte integral quando ela faltar. RESOLVED by ddfb910a
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r1.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-07)
 
@@ -358,7 +358,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 - [ ] **A rodada delta reexecuta todos os Checks já verdes** — `agents/sdd-reviewer.md:47` (`Run the review`) —
   Na L5c, a REVIEW integral levou 20min43s e a delta 44min23s. Na segunda, a suíte levou 1.244 s e os 10 Checks
-  levaram 1.298 s. Direção: reaproveitar provas verdes de insumos iguais e medir quais Checks voltam a rodar.
+  levaram 1.298 s. Direção: reaproveitar provas verdes e medir os Checks executados. RESOLVED by 411541b2
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/01-plano.md`
   — descoberto por `sdd-worker` na avaliação da L5c (2026-11-30)
 
@@ -389,7 +389,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 > itens abaixo são achados de verdade que foram apendados ao fim do arquivo e nunca classificados;
 > quem mexer num deles o move para a seção a que ele pertence.
 
-- [ ] **O revisor não tem destino para o LOW que não move a nota** — `agents/sdd-reviewer.md:146`
+- [ ] **O revisor não tem destino para o LOW que não move a nota** — `agents/sdd-reviewer.md:157`
   (`MEDIUM/LOW, cheap`) — a tabela manda todo MEDIUM/LOW barato para um `R<n>` de lote, mas a escala do
   `codereview` dá A com "minor MEDIUM/LOW", e as rodadas deixam o LOW no relatório com motivo escrito: na
   `20261028-whf-162-jdb-na-descricao` do `warehouse_explorer_web`, 11 LOW na r1, 2 na r2 e 6 na r3, e o gate
