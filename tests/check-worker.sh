@@ -2072,9 +2072,11 @@ CHECKPOINT
         printf 'Expected a failed producer with no proof, got rc %s and %s\n' "$W_RC" "$W_OUT"
         return 1
       fi
-      worker review-suite "$MD" "$reviewed"
-      [ "$W_RC" = 0 ] && [ -n "$W_OUT" ] || { printf '%s\n' "$W_ERR"; return 1; }
       (
+        # Both sides of the nominal proof must measure the same environment.
+        unset SDD_MUTANT SDD_MUTANT_FIRST
+        worker review-suite "$MD" "$reviewed"
+        [ "$W_RC" = 0 ] && [ -n "$W_OUT" ] || { printf '%s\n' "$W_ERR"; return 1; }
         cd "$RR" || exit 1
         local review_suite=() offer
         offer="$(sed '/^<!-- /d' <<< "$W_OUT")"
@@ -2138,6 +2140,7 @@ review_suite_equivalent_paths() (
   local mission_dir="$1" head="$2" path
   export GHFX="$BOX/ghfx/review-suite-paths"
   mkdir -p -- "$GHFX" || return 1
+  unset SDD_MUTANT SDD_MUTANT_FIRST
   for path in "$mission_dir" "$mission_dir/" "$mission_dir/."; do
     : > "$GHFX/events" || return 1
     worker review-suite "$path" "$head"
