@@ -2198,7 +2198,7 @@ review_emit() {
 # `green` is selected only by --green and verifies completed Checks under the same stdout contract.
 red_one() {
   local path="${1-}" mode="${2-whole}" ids="${3-}" label top rows nf id st chk out rc got want
-  local mission="${4-}" verified="${5-}" declaration manifest identity reason
+  local mission="${4-}" verified="${5-}" declaration manifest measured_manifest identity reason
   local REVIEW_HEAD REVIEW_ROUND REVIEW_REPORT REVIEW_BASE REVIEW_PREVIOUS REVIEW_REASON
   local REVIEW_ORIGIN_HEAD REVIEW_ORIGIN_ROUND
   local n=0 k=0 bad=0 i p hit target=pending option=--red shown
@@ -2309,7 +2309,8 @@ red_one() {
         reason="$REVIEW_REASON"
         if [ -n "$REVIEW_PREVIOUS" ]; then
           if review_prior "$top" "$path" "$mission" "$id" "$want" "$identity" "$manifest"; then
-            if [ "$(review_identity "$top" "$declaration" "$chk")" = "$manifest" ]; then
+            if measured_manifest="$(review_identity "$top" "$declaration" "$chk")" &&
+               [ "$measured_manifest" = "$manifest" ]; then
               if [ "$(git -C "$top" rev-parse --verify HEAD)" != "$REVIEW_HEAD" ]; then
                 fail "$label: HEAD changed before reusing evidence for $id"
                 return 1
@@ -2329,7 +2330,9 @@ red_one() {
     if [ -n "$mission" ]; then
       # Decide eligibility before serialization can normalize distinct bytes to the same text.
       if [ -z "$got" ] || [ "$got" != "$want" ] ||
-         { [ -n "$identity" ] && [ "$(review_identity "$top" "$declaration" "$chk")" != "$manifest" ]; }; then
+         { [ -n "$identity" ] &&
+           { ! measured_manifest="$(review_identity "$top" "$declaration" "$chk")" ||
+             [ "$measured_manifest" != "$manifest" ]; }; }; then
         identity=''; manifest=''
       fi
       if [ "$(git -C "$top" rev-parse --verify HEAD)" != "$REVIEW_HEAD" ]; then
