@@ -22,9 +22,13 @@ execution context and instrument. An uncertain equivalence requires an
 execution. A survivor or an inconclusive result always requires execution.
 
 Persist observations in the Git common directory with atomic publication.
-Treat an unavailable or invalid record like missing evidence. Keep the
-current controls and normal catalogue coverage. `sdd health --full` runs every
-mutant and can produce fresh observations. Advisory modes keep their scopes.
+The receipt links a Git revision and an execution identifier to the digests
+of the original suite and isolated witness logs. Check both logs when reading
+the receipt. The Git common directory is the same trust boundary as the
+whole-catalogue stamp. An unavailable or invalid record requires execution.
+Keep current controls and normal catalogue coverage. `sdd health --full`
+runs every mutant and can produce fresh observations. Advisory modes keep
+their scopes.
 
 ## Alternatives
 

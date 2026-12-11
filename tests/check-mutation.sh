@@ -9183,25 +9183,40 @@ HASHES
 
 mutation_receipt_hit() { # mutation_receipt_hit <file> <slug> <witness-key>
   local receipt="$1" slug="$2" key="$3"
-  local size revision
+  local size revision observation
   local -a lines=()
   [ -f "$receipt" ] && [ ! -L "$receipt" ] && [ -s "$receipt" ] || return 1
-  size="$(stat -c '%s' -- "$receipt")" && [ "$size" -le 512 ] || return 1
+  size="$(stat -c '%s' -- "$receipt")" && [ "$size" -le 1024 ] || return 1
   mapfile -t lines < "$receipt" || return 1
-  [ "${#lines[@]}" = 5 ] && [[ "${lines[3]}" =~ ^[0-9a-f]{40}(-|[0-9a-f]{24}-)[a-zA-Z0-9_.-]+$ ]] || return 1
+  [ "${#lines[@]}" = 6 ] && [[ "${lines[3]}" =~ ^[0-9a-f]{40}(-|[0-9a-f]{24}-)[a-zA-Z0-9_.-]+$ ]] || return 1
   revision="${lines[3]%%-*}"
   git -C "$ROOT" cat-file -e "$revision^{commit}" 2>/dev/null || return 1
-  mutation_witness_caught <(printf '%s\n' "${lines[4]}") || return 1
-  cmp -s -- "$receipt" <(printf '%s\n' 'sdd-mutation-witness-v1 caught' "$slug" "$key" "${lines[3]}" "${lines[4]}")
+  observation="$receipt.observations/${lines[3]}"
+  cmp -s -- "$receipt" <(mutation_receipt_body "$slug" "$key" "${lines[3]}" "$observation")
 }
 
-mutation_receipt_write() { # mutation_receipt_write <file> <slug> <witness-key> <execution-id> <log>
-  local receipt="$1" tmp assertion
-  [[ "$4" =~ ^[0-9a-f]{40}(-|[0-9a-f]{24}-)[a-zA-Z0-9_.-]+$ ]] || return 1
-  assertion="$(grep -Fx "$WITNESS_FAILURE" "$5")" || return 1
-  [[ "$assertion" != *$'\n'* ]] || return 1
+mutation_receipt_body() { # mutation_receipt_body <slug> <witness-key> <execution-id> <observation>
+  local slug="$1" key="$2" origin="$3" dir="$4" file size
+  for file in suite.log witness.log; do
+    [ -f "$dir/$file" ] && [ ! -L "$dir/$file" ] || return 1
+    size="$(stat -c '%s' -- "$dir/$file")" && [ "$size" -le 32768 ] || return 1
+    mutation_witness_caught "$dir/$file" || return 1
+  done
+  [ "$(killer_of "$dir/suite.log")" = "$WITNESS_STEP" ] || return 1
+  printf '%s\n' 'sdd-mutation-witness-v2 caught' "$slug" "$key" "$origin"
+  ( cd -- "$dir" && sha256sum -- suite.log witness.log )
+}
+
+mutation_receipt_write() { # mutation_receipt_write <file> <slug> <witness-key> <execution-id> <suite-log> <witness-log>
+  local receipt="$1" origin="$4" tmp observation
+  [[ "$origin" =~ ^[0-9a-f]{40}(-|[0-9a-f]{24}-)[a-zA-Z0-9_.-]+$ ]] || return 1
+  mkdir -p -- "$receipt.observations" || return 1
+  # Create both original logs before publishing the pointer to their hashes.
+  observation="$receipt.observations/$origin"
+  mkdir -m 700 -- "$observation" || return 1
+  cp -- "$5" "$observation/suite.log" && cp -- "$6" "$observation/witness.log" || return 1
   tmp="$(mktemp -- "$receipt.tmp.XXXXXXXX")" || return 1
-  if printf '%s\n' 'sdd-mutation-witness-v1 caught' "$2" "$3" "$4" "$assertion" > "$tmp" \
+  if mutation_receipt_body "$2" "$3" "$origin" "$observation" > "$tmp" \
      && mv -fT -- "$tmp" "$receipt"; then
     return 0
   fi
@@ -9211,7 +9226,7 @@ mutation_receipt_write() { # mutation_receipt_write <file> <slug> <witness-key> 
 
 reuse_selftest() {
   local slug=RUN_entrypoint_unguarded box="$WORK/reuse" receipt="$WORK/receipt"
-  local before after system origin rc=0
+  local before after system origin rc=0 suite_rc=0
   origin="$(git -C "$ROOT" rev-parse HEAD)" || return 1
   system="$(mutation_witness_system)" || return 1
   sandbox "$box" || return 1
@@ -9222,10 +9237,12 @@ reuse_selftest() {
     return 1
   fi
   mutation_witness "$box" > "$WORK/witness.log" 2>&1 || rc=$?
+  SDD_MUTANT=1 SDD_MUTANT_FIRST="$WITNESS_STEP" "$box/tests/run-all.sh" > "$WORK/witness-suite.log" 2>&1 || suite_rc=$?
   before="$(mutation_witness_key "$box" "$system")" || return 1
-  [ "$rc" = 1 ] && mutation_witness_caught "$WORK/witness.log" || return 1
+  [ "$rc:$suite_rc" = 1:1 ] && mutation_witness_caught "$WORK/witness.log" || return 1
   ! mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
-  mutation_receipt_write "$receipt" "$slug" "$before" "$origin-fixture" "$WORK/witness.log" || return 1
+  mutation_receipt_write "$receipt" "$slug" "$before" "$origin-fixture" \
+    "$WORK/witness-suite.log" "$WORK/witness.log" || return 1
   mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
   ! mutation_receipt_hit "$receipt" "different-mutant" "$before" || return 1
   after="$(mutation_witness_key "$box" "$system different-context")" || return 1
@@ -9240,7 +9257,11 @@ reuse_selftest() {
   after="$(mutation_witness_key "$box" "$system")" || return 1
   ! mutation_receipt_hit "$receipt" "$slug" "$after" || return 1
   mutation_receipt_write "$receipt" "$slug" "$before" "$(printf '%040d' 0)-missing" \
-    "$WORK/witness.log" || return 1
+    "$WORK/witness-suite.log" "$WORK/witness.log" || return 1
+  ! mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
+  mutation_receipt_write "$receipt" "$slug" "$before" "$origin-evidence" \
+    "$WORK/witness-suite.log" "$WORK/witness.log" || return 1
+  mv -- "$receipt.observations/$origin-evidence/witness.log" "$WORK/missing-witness" || return 1
   ! mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
   printf 'malformed receipt\n' > "$receipt"
   ! mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
@@ -9327,7 +9348,7 @@ publish_mutation_receipts() { # publish_mutation_receipts <execution-id> <slug> 
     [[ "$key" =~ ^[0-9a-f]{64}$ ]] || return 1
     mkdir -p -- "$PROOF_DIR/$slug" &&
       mutation_receipt_write "$PROOF_DIR/$slug/$key" "$slug" "$key" "$origin" \
-        "$WORK/$slug.witness.log" || return 1
+        "$WORK/$slug.log" "$WORK/$slug.witness.log" || return 1
   done
 }
 
