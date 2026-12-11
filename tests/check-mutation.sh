@@ -9131,6 +9131,10 @@ mutation_witness() { # mutation_witness <sandbox>
   )
 }
 
+run_mutation_suite() { # run_mutation_suite <sandbox> <first-step>
+  SDD_MUTANT=1 SDD_MUTANT_FIRST="$2" SDD_MUTATION_WITNESS_ROOT="$1" "$1/tests/run-all.sh"
+}
+
 mutation_witness_caught() { # mutation_witness_caught <log> (the caller checks rc 1)
   grep -Fxq "$WITNESS_FAILURE" "$1"
 }
@@ -9237,7 +9241,7 @@ reuse_selftest() {
     return 1
   fi
   mutation_witness "$box" > "$WORK/witness.log" 2>&1 || rc=$?
-  SDD_MUTANT=1 SDD_MUTANT_FIRST="$WITNESS_STEP" "$box/tests/run-all.sh" > "$WORK/witness-suite.log" 2>&1 || suite_rc=$?
+  run_mutation_suite "$box" "$WITNESS_STEP" > "$WORK/witness-suite.log" 2>&1 || suite_rc=$?
   before="$(mutation_witness_key "$box" "$system")" || return 1
   [ "$rc:$suite_rc" = 1:1 ] && mutation_witness_caught "$WORK/witness.log" || return 1
   ! mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
@@ -9322,7 +9326,7 @@ run_mutant() {
     fi
   fi
   local t0=$SECONDS
-  SDD_MUTANT=1 SDD_MUTANT_FIRST="${KILLER[$slug]:-}" "$box/tests/run-all.sh" > "$box.log" 2>&1 || rc=$?
+  run_mutation_suite "$box" "${KILLER[$slug]:-}" > "$box.log" 2>&1 || rc=$?
   echo "$((SECONDS - t0))" > "$box.secs"
   echo "$rc" > "$box.rc"
   # A timed-out mutant names no killer: the step that ran out of time did not kill it.
@@ -9361,7 +9365,7 @@ FIRSTS=()
 run_first_control() { # run_first_control <k> — writes $WORK/control-first-<k>.rc and .log
   local box="$WORK/control-first-$1" rc=0
   [ -d "$box" ] || sandbox "$box"
-  SDD_MUTANT=1 SDD_MUTANT_FIRST="${FIRSTS[$1-1]}" "$box/tests/run-all.sh" > "$WORK/control-first-$1.log" 2>&1 || rc=$?
+  run_mutation_suite "$box" "${FIRSTS[$1-1]}" > "$WORK/control-first-$1.log" 2>&1 || rc=$?
   echo "$rc" > "$WORK/control-first-$1.rc"
 }
 run_job() { # run_job <slug | @first:<k>> — the pool's one job function
@@ -9711,7 +9715,7 @@ export SDD_MUTATION_FIXTURE_ROOT="$ROOT"
 CONTROL_FIRST=''
 run_control() {
   local rc=0
-  SDD_MUTANT=1 SDD_MUTANT_FIRST="${CONTROL_FIRST:-}" "$WORK/control/tests/run-all.sh" > "$WORK/control.log" 2>&1 || rc=$?
+  run_mutation_suite "$WORK/control" "${CONTROL_FIRST:-}" > "$WORK/control.log" 2>&1 || rc=$?
   echo "$rc" > "$WORK/control.rc"
 }
 

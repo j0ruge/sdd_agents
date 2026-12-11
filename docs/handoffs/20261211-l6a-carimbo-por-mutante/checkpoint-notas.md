@@ -45,3 +45,9 @@
 - A suíte rápida registrou uma referência fora de posição no TODO. Atualizada
   para a definição de `adr_next_id`. O sensor confirmou 75 âncoras válidas
   e a mesma contagem na catraca. A fixture de reúso também passou.
+- O controle seguinte alcançou a prova de parada no primeiro teste vermelho.
+  O isolamento do sensor de entrada havia limpado as variáveis da fixture
+  interna. A suíte agora aplica esse isolamento ao diretório do catálogo
+  que abriu a execução. A fixture interna simula herdar o contexto externo
+  e conserva as variáveis do seu próprio teste. As provas de parada e de
+  reúso passaram. Falha original em `/tmp/sdd-l6a-control-repair.vqwfvL08`.

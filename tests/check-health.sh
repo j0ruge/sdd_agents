@@ -1737,7 +1737,8 @@ failfast_run() { # failfast_run <mutant|plain> <red sensor or empty> [first step
   # it is the log the catalogue reads the killing step from.
   FAILFAST_OUT="$log.out"
   if [ "$1" = mutant ]; then
-    env -u SDD_TPL_SELFTEST_CHILD SDD_MUTANT=1 SDD_MUTANT_FIRST="${3:-}" FAILFAST_LOG="$log" FAILFAST_RED="$2" \
+    env -u SDD_TPL_SELFTEST_CHILD SDD_MUTANT=1 SDD_MUTANT_FIRST="${3:-}" \
+      SDD_MUTATION_WITNESS_ROOT="$WORK" FAILFAST_LOG="$log" FAILFAST_RED="$2" \
       "$FAILFAST/tests/run-all.sh" > "$FAILFAST_OUT" 2>&1 || FAILFAST_RC=$?
   else
     env -u SDD_TPL_SELFTEST_CHILD -u SDD_MUTANT SDD_MUTANT_FIRST="${3:-}" FAILFAST_LOG="$log" FAILFAST_RED="$2" \
