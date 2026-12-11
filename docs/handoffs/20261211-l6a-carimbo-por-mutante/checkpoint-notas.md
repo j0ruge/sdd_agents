@@ -18,3 +18,19 @@
   O cenário verde exige execução inicial, aceite do recibo, queda de elegibilidade
   por mudança de contexto, permissão ou sensor, e reexecução integral com
   recibo disponível. A prova cobre um único perfil aprovado neste incremento.
+- I1 fechado em `0b2b7f9f` e I2 em `e5003b1a`. O sensor da chamada confirmou
+  default e `--with-mutation` com seleção, `--full` íntegro e caminho de carimbo
+  sem catálogo. `check-mutation.sh --anchors` mediu 1028 âncoras aplicáveis.
+- A revisão achou divergência entre o contexto da testemunha e o contexto da
+  suíte, corrigida em `3de18c3d`. Em `1d760843`, o recibo passou a exigir
+  os logs originais e os hashes dos dois. A revisão do delta fechou ambos
+  os achados. O Check de reúso confirmou que a perda de um log força execução.
+- I3 em medição. Às 12h45, o serviço local
+  `sdd-l6a-paired-1d760843.service` iniciou a carga inicial do catálogo de
+  `1d760843c7fc87b3895ca6cadfc4ea4caed39226` numa cópia isolada, com 12 jobs.
+  `/tmp/sdd-l6a-paired.Dot3FHjH/stages.tsv` aponta a fase e
+  `/tmp/sdd-l6a-paired.Dot3FHjH/seed.log` guarda a saída inicial. O ensaio
+  faz uma mudança de prosa e compara os dois modos no mesmo candidato.
+  `summary.tsv` é gravado perto do fim e `result.rc` registra o retorno
+  de cada execução completa do script. A comparação e o tempo da
+  REVIEW pós-L5e continuam pendentes. A issue #340 segue aberta.

@@ -39,6 +39,10 @@ fase, `EFFORT_<FASE>` e `--effort` (PR #166, merge `c81dd46`), que nunca esteve 
 > Nasceu no PR #59 (`perf/catalogo-para-no-primeiro-vermelho`, mergeado em `d0ac22d`). Todo número
 > foi medido em 2026-09-23 com o comando ou a amostra citada; estimativa está marcada como tal.
 
+A [L6a](../../handoffs/20261211-l6a-carimbo-por-mutante/checkpoint.md) começou em 2026-12-11
+pela issue #340. A fixture verifica reúso e execução integral. O ensaio pareado do
+catálogo real está em andamento, com a síntese de vereditos e tempos pendente.
+
 **De onde se partiu.** O `sdd health` sobre o catálogo de 389 mutantes levou **3h05** (`589a7bc`,
 23:57 → 03:02) e **3h23** (`54af87e`, 10:23 → 13:47). O "meia hora" que esteve escrito no `e1d0c49`
 e no `CLAUDE.md` nunca foi medido. A conta é `mutantes × suíte comportamental ÷ jobs`, e os três
