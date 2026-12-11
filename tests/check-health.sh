@@ -154,6 +154,55 @@ broken() { printf '  SENSOR-BROKEN  %s\n' "$1" >&2; exit 90; }
 # what the run stopped saying, so a digest that dropped those would report the silence as silence.
 digest() { grep -E 'suite (green|red)|blind|gates have a mutation|baseline|provenance|finding count|kit healthy|check\(s\) failed|diverged from the skill|grade table has a criterion|mutation: |survivor|TEST_CMD|stamp' <<< "$1" | tr '\n' ' '; }
 
+# Exercise the same command as checkpoint replay with a nominal findings file and baseline data.
+cat > "$WORK/review-todo.md" <<'TODO' || broken "cannot write the review findings fixture"
+## Open
+<!-- sdd:open -->
+
+- [ ] **First finding** — example.
+- [ ] **Second finding** — example.
+
+## Decided
+<!-- sdd:decided -->
+
+- [ ] **Historical finding** — example.
+TODO
+REVIEW_BASELINE="$WORK/review-baseline.txt"
+REVIEW_CURRENT='todo-findings 2'
+REVIEW_STALE='todo-findings 1'
+REVIEW_VALID='  ok    findings baseline matches the open count'
+REVIEW_INVALID="  FAIL  expected one $REVIEW_CURRENT in $REVIEW_BASELINE"
+
+probe_review_r3() {
+  local expected_rc="$1" expected_output="$2" baseline="$3" rc=0 out
+  printf '%s\n' "$baseline" > "$REVIEW_BASELINE" || broken "cannot write the review baseline fixture"
+  out="$(bash "$ROOT/tests/check-todo.sh" --findings-baseline "$WORK/review-todo.md" "$REVIEW_BASELINE" 2>&1)" || rc=$?
+  [ "$rc" = "$expected_rc" ] && [ "$out" = "$expected_output" ] && return 0
+  printf '         baseline: %q\n         result (rc %s): %s\n' "$baseline" "$rc" "$out" >&2
+  return 1
+}
+
+if probe_review_r3 1 "$REVIEW_INVALID" "$REVIEW_CURRENT"$'\n'"$REVIEW_STALE" &&
+   probe_review_r3 1 "$REVIEW_INVALID" "$REVIEW_STALE" &&
+   probe_review_r3 1 "$REVIEW_INVALID" "$REVIEW_CURRENT"$'\n'"$REVIEW_CURRENT" &&
+   probe_review_r3 1 "$REVIEW_INVALID" '# no live entry'; then
+  pass "review Check rejects conflicting todo-findings entries"
+else
+  fail "review Check rejects conflicting todo-findings entries" \
+       "R3 rejects mixed, obsolete, duplicate and missing entries" "see baseline above"
+fi
+if probe_review_r3 0 "$REVIEW_VALID" "$REVIEW_CURRENT" &&
+   probe_review_r3 0 "$REVIEW_VALID" "$REVIEW_CURRENT   # backlog count" &&
+   probe_review_r3 0 "$REVIEW_VALID" "$REVIEW_CURRENT"$'\t\n'"  # $REVIEW_STALE"; then
+  pass "review Check accepts todo-findings with a trailing comment"
+else
+  fail "review Check accepts todo-findings with a trailing comment" \
+       "R3 accepts the current count with comments or trailing whitespace" "see baseline above"
+fi
+if [ "$fails" = 0 ]; then
+  pass "review Check validates findings baseline from fixture files"
+fi
+
 # ---------------------------------------------------------------------------
 # The fixture
 # ---------------------------------------------------------------------------
@@ -222,15 +271,15 @@ build_fixture() {
   #   tests/check-mutation.sh check 3 (every gate has a mutation)
   #   tests/check-gates.sh    check 7 (fixture provenance)
   cp "$ROOT/config/schema.md" "$FIX/config/schema.md"
-  # A finding the FIXTURE OWNS. calibrate() needs at least two findings against an empty baseline —
+  # Findings the FIXTURE OWNS. calibrate() needs at least two findings against an empty baseline —
   # assertion 1 drops one and the rest of the baseline still has to hold — and until this line those
   # two were whatever debt the KIT happened to be carrying at the time. That is a sensor whose floor
   # is satisfied by the bug it is measuring: paying the debt off (the runner started reading
   # `E2E_DIR`) took the count to 1 and this file reported SENSOR-BROKEN for a kit that had just got
-  # healthier. A key documented here and defaulted nowhere is check 5's `doc-without-key`, planted
-  # on purpose and spelled — like $STALE — so it can never collide with a key the runner grows.
+  # healthier. Two documented-only keys keep calibration independent of the findings-count mutant.
+  # These keys are reserved for the fixture so they cannot collide with normal configuration.
   printf '| `%s` | no | — | Planted by tests/check-health.sh: documented on purpose, implemented nowhere. |\n' \
-    'SDD_FIXTURE_ONLY_KEY' >> "$FIX/config/schema.md"
+    'SDD_FIXTURE_ONLY_KEY' 'SDD_FIXTURE_SECOND_KEY' >> "$FIX/config/schema.md"
   cp "$ROOT/tests/check-mutation.sh" "$ROOT/tests/check-gates.sh" "$FIX/tests/"
 
   #   .sdd/config.sh          the TEST_CMD check — the suite the GATES will run, which is not the

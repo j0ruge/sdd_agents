@@ -4,6 +4,9 @@
 - **Spec**: docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/00-missao.md
 - **Related**: ADR 0023, ADR 0024, ADR 0025
 
+[ADR 0029](0029-selective-review-check-replay.md) amends the per-round Check replay decision
+below and preserves the projected merge decision.
+
 ## Context
 
 An incremental fix can change the evidence for an earlier completed check. The

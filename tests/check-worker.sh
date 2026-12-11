@@ -1968,6 +1968,236 @@ else
   fail 'pr-ready: all seven true at one sha answers ready with the full sha' "ready $B, rc 0" "$got"
 fi
 
+review_suite_checkout_drift() {
+  local reviewed="$1" kit="$ROOT" TEST_CMD=tests/run-all.sh
+  local checks_log="$BOX/drift-checks" suite_log="$BOX/drift-suite" saved="$BOX/drift-original"
+  local contract drift path expected status check_rc suite_rc suite_source failed=0
+  contract="$(sed -n '/^<!-- sdd:review-measurement -->$/,/^<!-- \/sdd:review-measurement -->$/p' "$kit/agents/sdd-reviewer.md" |
+    sed '/^<!-- /d; /^```/d')" || return 1
+  [ -n "$contract" ] || return 1
+  for drift in mode bytes input; do
+    path="$TEST_CMD"
+    if [ "$drift" = input ]; then path='src/suite input.txt'; fi
+    cp -p -- "$path" "$saved" || return 1
+    case "$drift" in
+      mode) chmod a-x -- "$path" || return 1; expected=126 ;;
+      bytes|input)
+        sed 's/$/\r/' "$saved" > "$path" && gitc add -- "$path" || return 1
+        expected=127
+        if [ "$drift" = input ]; then expected=1; fi
+        ;;
+    esac
+    status="$(gitc status --porcelain)" || return 1
+    [ "$(gitc rev-parse HEAD)" = "$reviewed" ] && [ -z "$status" ] ||
+      { printf 'Fixture drift %s must keep HEAD and Git status unchanged\n' "$drift"; return 1; }
+    eval "$contract" || return 1
+    [ "$check_rc" = 0 ] || { cat "$checks_log"; return 1; }
+    if [ "$suite_source" != executed ] || [ "$suite_rc" != "$expected" ]; then
+      printf 'Suite drift %s: expected executed rc %s, got %s rc %s\n' "$drift" "$expected" "$suite_source" "$suite_rc"
+      cat "$suite_log"
+      failed=1
+    fi
+    cp -p -- "$saved" "$path" && gitc add -- "$path" || return 1
+  done
+  return "$failed"
+}
+
+exact_review_integration() {
+  # Measure selection in a plain checkout while the round reader has a backlog item for bracketed paths.
+  local review_repo="$BOX_ROOT/ready-review"
+  git clone -q -- "$RR" "$review_repo" || return 1
+  local RR="$review_repo" RR_REAL MD HEADNOW GHFX
+  RR_REAL="$(CDPATH='' cd "$RR" && pwd -P)" || return 1
+  MD="$RR/$H/20990300-ready"
+  local checkpoint="$MD/checkpoint.md" mission="${MD##*/}" origin reviewed r3 r4 mode rc want
+  local evidence="$BOX/exact-review-evidence" cp_short start
+  serve exact-review
+  export GHFX="$BOX/ghfx/exact-review"
+  cp_short="$(gitc rev-parse --short HEAD)" || return 1
+  cat > "$checkpoint" <<CHECKPOINT
+| ID | Incremento | Check (comando → esperado) | Status | Commit |
+|---|---|---|---|---|
+| I1 | Stable | \`cat src/old-check.txt\` → \`pass\` | done | $cp_short |
+| I2 | Affected | \`cat src/app.txt\` → \`two\` | done | $cp_short |
+
+<!-- sdd:review-inputs-v1 -->
+sdd:review-inputs I1 src/old-check.txt @cat
+sdd:review-inputs I2 src/app.txt @cat
+<!-- /sdd:review-inputs-v1 -->
+CHECKPOINT
+  printf '%s\n' 'PROJECT_NAME=sdd_agents' 'DEFAULT_BRANCH=main' 'TEST_CMD=tests/run-all.sh' >> "$RR/.sdd/config.sh"
+  printf '.sdd/logs/\n' >> "$RR/.gitignore"
+  mkdir -p "$RR/tests"
+  printf '%s\n' '#!/usr/bin/env bash' ': "${FIXTURE_REVIEW_SUITE_RC:=0}"' 'if [ "$FIXTURE_REVIEW_SUITE_RC" != 0 ]; then exit "$FIXTURE_REVIEW_SUITE_RC"; fi' \
+    "grep -qx ok 'src/suite input.txt' || exit 1" 'exec bash src/test-ci.sh' > "$RR/tests/run-all.sh"
+  chmod +x "$RR/tests/run-all.sh"
+  printf 'ok\n' > "$RR/src/suite input.txt"
+  printf 'pass\n' > "$RR/src/old-check.txt"
+  mkdir -p -- "$RR/other/$mission" || return 1
+  : > "$RR/other/$mission/.keep" || return 1
+  gitc add . && gitc commit -qm 'Declare the integration fixture Checks' || return 1
+  origin="$(gitc rev-parse HEAD)" || return 1
+  (cd "$RR" && "$ROOT/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission" \
+    --verified-inputs "$origin:I1,I2") > "$evidence" 2>&1 || return 1
+  r3="$MD/40-review-r3.md"; r4="$MD/40-review-r4.md"
+  round "$r3" "$origin"
+  {
+    printf '\n<!-- sdd:review-evidence-v1 -->\n'
+    sed -n '/^<!-- sdd:check-evidence /p' "$evidence"
+    printf '<!-- /sdd:review-evidence-v1 -->\n'
+  } >> "$r3"
+  gitc add "$r3" && gitc commit -qm 'Record the initial Check execution' || return 1
+  local previous
+  previous="$(gitc rev-parse HEAD)" || return 1
+  for mode in failing passing reuse; do
+    gitc reset -q --hard "$previous" || return 1
+    serve exact-review
+    if [ "$mode" = failing ]; then
+      printf 'different\n' > "$RR/src/app.txt"
+      want=1
+    else
+      printf 'two\n\n' > "$RR/src/app.txt"
+      want=0
+    fi
+    gitc add src/app.txt && gitc commit -qm 'Change the affected Check input' || return 1
+    reviewed="$(gitc rev-parse HEAD)" || return 1
+    rc=0
+    (cd "$RR" && "$ROOT/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission" \
+      --verified-inputs "$reviewed:I1,I2") > "$evidence" 2>&1 || rc=$?
+    [ "$rc" = "$want" ] && grep -Fq 'I1 reused:' "$evidence" &&
+      grep -Fq "\"origin_head\":\"$origin\"" "$evidence" &&
+      grep -Fq 'I2 executed: inputs changed' "$evidence" || { sed -n '/^  /p' "$evidence"; return 1; }
+    if [ "$mode" = reuse ]; then
+      gitc config core.filemode false && gitc config core.autocrlf true || return 1
+      FIXTURE_REVIEW_SUITE_RC=7 worker review-suite "$MD" "$reviewed"
+      if [ "$W_RC" != 7 ] || [ -n "$W_OUT" ]; then
+        printf 'Expected a failed producer with no proof, got rc %s and %s\n' "$W_RC" "$W_OUT"
+        return 1
+      fi
+      (
+        # Both sides of the nominal proof must measure the same environment.
+        unset SDD_MUTANT SDD_MUTANT_FIRST
+        worker review-suite "$MD" "$reviewed"
+        [ "$W_RC" = 0 ] && [ -n "$W_OUT" ] || { printf '%s\n' "$W_ERR"; return 1; }
+        cd "$RR" || exit 1
+        local review_suite=() offer
+        offer="$(sed '/^<!-- /d' <<< "$W_OUT")"
+        eval "$offer"
+        "$ROOT/bin/sdd" _review-suite-use "$mission" "${review_suite[@]}" &&
+          review_suite_checkout_drift "$reviewed"
+      ) || return 1
+      if review_suite_equivalent_paths "$MD" "$reviewed"; then
+        pass 'worker review-suite accepts equivalent mission directory paths'
+      else
+        fail 'worker review-suite accepts equivalent mission directory paths' \
+          "one suite run and an offer on $reviewed for each path" 'see the path diagnostic above'
+      fi
+      if review_suite_admission "$reviewed"; then
+        pass 'worker review-suite respects checkout ownership and mission identity'
+      else
+        fail 'worker review-suite respects checkout ownership and mission identity' \
+          'no suite run until the checkout and the selected mission are admitted' 'see the admission diagnostic above'
+      fi
+    else
+      (cd "$RR" && bash src/test-ci.sh) || return 1
+    fi
+    [ "$(cat "$GHFX/events")" = "$reviewed" ] || return 1
+    round "$r4" "$reviewed"
+    if [ "$mode" = failing ]; then
+      grep -Fq "I2: expected 'two', got 'different' (rc 0)" "$evidence" || return 1
+      sed -i '/^| Code Quality /s/| A |/| B |/' "$r4"
+      sed -n '/^  FAIL  /p' "$evidence" >> "$r4"
+    fi
+    {
+      printf '\n<!-- sdd:review-evidence-v1 -->\n'
+      sed -n '/^<!-- sdd:check-evidence /p' "$evidence"
+      printf '<!-- /sdd:review-evidence-v1 -->\n'
+    } >> "$r4"
+    land exact-review
+    [ "$reviewed" != "$HEADNOW" ] || return 1
+    printf '[]\n' > "$GHFX/status.$HEADNOW"
+    printf '[{"context":"local/ci","state":"success","creator":{"id":42}}]\n' > "$GHFX/status.$reviewed"
+    if [ "$mode" = passing ]; then
+      ready_is 'status on reviewed head only' 1 'not-ready local/ci: ' exact-review
+    fi
+    start="$SECONDS"
+    PATH="$BOX/stub-ready:$PATH" worker review-ci "$MD" "$PRN"
+    [ "$W_RC" = 0 ] && [ "$W_OUT" = "local/ci $HEADNOW success (TEST_CMD rc 0)" ] &&
+      [ "$(cat "$GHFX/events")" = "$HEADNOW pending"$'\n'"$HEADNOW"$'\n'"$HEADNOW success" ] ||
+      { printf '%s\n' "$W_OUT" "$W_ERR"; return 1; }
+    printf '  integration fixture: %s reviewed=%s published=%s check_rc=%s review_suite=1 ci_suite=1 producer=42 elapsed=%ss\n' \
+      "$mode" "$reviewed" "$HEADNOW" "$rc" "$((SECONDS - start))"
+    if [ "$mode" = failing ]; then
+      ready_is 'a green local/ci does not clear a Check finding' 1 'not-ready review: ' exact-review
+    else
+      printf '[%s]' "$(comment "$CODEX" "$reviewed" '')" > "$GHFX/comments.2"
+      ready_is 'receipt on reviewed head only' 1 'not-ready codex: ' exact-review
+      printf '[%s]' "$(comment "$CODEX" "$HEADNOW" '')" > "$GHFX/comments.2"
+      ready_is 'all independent evidence matches the published head' 0 "ready $HEADNOW" exact-review
+    fi
+  done
+}
+
+review_suite_equivalent_paths() (
+  local mission_dir="$1" head="$2" path
+  export GHFX="$BOX/ghfx/review-suite-paths"
+  mkdir -p -- "$GHFX" || return 1
+  unset SDD_MUTANT SDD_MUTANT_FIRST
+  for path in "$mission_dir" "$mission_dir/" "$mission_dir/."; do
+    : > "$GHFX/events" || return 1
+    worker review-suite "$path" "$head"
+    if [ "$W_RC" != 0 ] || ! grep -Fxq '<!-- sdd:review-suite -->' <<< "$W_OUT" ||
+       [ "$(cat "$GHFX/events")" != "$head" ]; then
+      printf '  review-suite %s: rc=%s, suite witness=%q\n%s\n' \
+        "$path" "$W_RC" "$(cat "$GHFX/events")" "$W_ERR" >&2
+      return 1
+    fi
+  done
+)
+
+review_suite_admission() (
+  local reviewed="$1" ready="$BOX/admission-ready" release="$BOX/admission-release"
+  local git_dir pid i
+  export GHFX="$BOX/ghfx/review-suite-admission"
+  mkdir -p -- "$GHFX" || return 1
+  git_dir="$(gitc rev-parse --absolute-git-dir)" || return 1
+  timeout -k 1 30 python3 -I -S "$ROOT/bin/sdd-coordination.py" enter \
+    "$RR" "$git_dir" auxiliary /bin/bash -c \
+    'touch -- "$1"; while [ ! -e "$2" ]; do sleep 0.05; done' _ "$ready" "$release" &
+  pid=$!
+  for ((i=0; i<100; i++)); do
+    [ ! -e "$ready" ] || break
+    sleep 0.05
+  done
+  if [ ! -e "$ready" ]; then
+    touch -- "$release"; wait "$pid" || :
+    return 1
+  fi
+  : > "$GHFX/events"
+  worker review-suite "$MD" "$reviewed"
+  touch -- "$release"; wait "$pid" || return 1
+  if [ "$W_RC" != 75 ] || [[ "$W_ERR$W_OUT" != *CHECKOUT-BUSY* ]] || [ -s "$GHFX/events" ]; then
+    printf 'review-suite while owned: rc=%s\n%s\n%s\n' "$W_RC" "$W_ERR" "$W_OUT" >&2
+    return 1
+  fi
+  worker review-suite "$RR/other/${MD##*/}" "$reviewed"
+  if [ "$W_RC" != 1 ] || [[ "$W_ERR" != *'review suite mission directory does not match'* ]] ||
+     [ -s "$GHFX/events" ]; then
+    printf 'review-suite for a different mission directory: rc=%s\n%s\n%s\n' "$W_RC" "$W_ERR" "$W_OUT" >&2
+    return 1
+  fi
+)
+
+got=""
+if exact_review_integration && [ -z "$got" ]; then
+  pass 'worker measures review integration on the exact PR head'
+  pass 'worker keeps published head testing independent of review reuse'
+  pass 'worker rejects suite proof after checkout mode or byte drift'
+else
+  fail 'worker measures review integration on the exact PR head' \
+    'complete TEST_CMD on the published head, plus the corresponding status and receipt' "${got:-review evidence or suite witness missing}"
+fi
+
 # The supplier writes to the pinned head, and the consumer reads the newest applicable result.
 got=""
 for state in missing pending failure foreign wrong-context wrong-head second-page; do
@@ -2507,16 +2737,17 @@ ready_is 'unreadable review page' 3 '' f-malformed
 ready_is 'failed later review page' 3 '' f-partial
 
 thread_fixture() {
-  jq -cn --arg type "$1" '{data:{repository:{pullRequest:{reviewThreads:{
+  jq -cn --arg type "$1" --arg login "${2:-reviewer}" '{data:{repository:{pullRequest:{reviewThreads:{
     totalCount:1,pageInfo:{hasNextPage:false,endCursor:null},
     nodes:[{id:"thread_A",isResolved:false,comments:{totalCount:1,
-      nodes:[{id:"comment_A",body:"Finding B: handle the missing value.",author:{login:"reviewer",__typename:$type}}]}}]
+      nodes:[{id:"comment_A",body:"Finding B: handle the missing value.",author:{login:$login,__typename:$type}}]}}]
   }}}}}'
 }
 for world in f-thread f-missing f-human f-reply-bad f-reply-race f-resume; do
-  type=Bot
+  type=Bot login=reviewer
   [ "$world" != f-human ] || type=User
-  thread_fixture "$type" > "$BOX/ghfx/$world/threads"
+  [ "$world" != f-thread ] || login=coderabbitai
+  thread_fixture "$type" "$login" > "$BOX/ghfx/$world/threads"
 done
 jq '.data.repository.pullRequest.reviewThreads |=
     (.totalCount = 2 | .pageInfo = {hasNextPage:true,endCursor:"next"} | .nodes = [{id:"thread_first",isResolved:true}])' \
@@ -2634,7 +2865,20 @@ for world in f-thread f-human f-reply-bad f-reply-race f-resume; do
       finding_worker "f-write-$world" --resolve
       [[ "$W_RC" == 0 && "$(cat "$fx/review-events" 2>/dev/null)" == "$expected" ]] \
         || got="${got:+$got; }resumed thread acted twice"
-      jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[0].body += " New finding."' \
+      jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[0].body +=
+            "\n\n✅ Confirmed as addressed by @worker-account"' \
+        "$fx/threads" > "$fx/next"
+      mv "$fx/next" "$fx/threads"
+      ready_is 'the CodeRabbit confirmation preserves the verified original finding' 0 "ready $HEADNOW" "f-write-$world"
+      finding_worker "f-write-$world" --resolve
+      [[ "$W_RC" == 0 && "$(cat "$fx/review-events" 2>/dev/null)" == "$expected" ]] \
+        || got="${got:+$got; }CodeRabbit confirmation: rc $W_RC or a repeated write"
+      jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[0].body |=
+            sub("\n\n✅ Confirmed as addressed by @worker-account$"; "\n\n✅ Addressed in commits deadbeef to 0123456")' \
+        "$fx/threads" > "$fx/next"
+      mv "$fx/next" "$fx/threads"
+      ready_is 'the CodeRabbit commit range preserves the verified original finding' 0 "ready $HEADNOW" "f-write-$world"
+      jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[0].body |= "New finding. " + .' \
         "$fx/threads" > "$fx/next"
       mv "$fx/next" "$fx/threads"
       ready_is 'edit after the thread was resolved invalidates its disposition' 1 'not-ready threads: ' "f-write-$world"

@@ -38,6 +38,7 @@ Take the PRs in the order they will merge. For each one, on its branch, from the
 4. **Measure, in this order.**
    - `tests/check-todo.sh --check TODO.md` → rc 0;
    - `tests/check-todo.sh --anchors TODO.md` → `0 off target`;
+   - `tests/check-todo.sh --findings-baseline TODO.md tests/health-baseline.txt` → `ok findings baseline matches the open count`;
    - `tests/check-todo.sh --check TODO.md --baseline origin/main` → `0 new shape violation(s)`.
      The options keep this order: `--baseline` before `--check` is rc 96 (`unknown option`).
 5. **Commit the merge** with the two files, and push the branch (`git push`, no force).
@@ -78,6 +79,6 @@ the base and list proven resolutions for review. The command does not remove any
 2. Cut a new chore branch from `origin/main` after the last `sdd close` and delete each proven
    item from `TODO.md` on that branch.
 3. `tests/check-todo.sh --count TODO.md` gives the new count; write it as `todo-findings <N>` in
-   `tests/health-baseline.txt`, and run the three measures of step 4 above.
+   `tests/health-baseline.txt`, and run the checks in step 4 above.
 4. Commit both files, push, open the PR, and merge it through steps 6 and 7 above. When other
    finding PRs are queued, this one takes its place in the queue like any of them.

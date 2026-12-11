@@ -47,12 +47,55 @@ round's frontmatter, the head it read, and the next round reviews only the delta
 ## 2. Run the review
 
 Before grading every round, including DELTA, inspect the Check cells in the mission's `checkpoint.md`.
-Run the kit's `tests/check-checkpoint.sh --green <checkpoint>` on the head under review. This runs
-the `done` cells as shell commands, so read them before invoking it. Pending cells do not run.
-Record the command, result and `reviewed_head:` in the round report. A run with no `done` rows
-measured nothing. If a Check diverges, record its ID, expected output, observed output and rc as a
-finding when grading. The executor fixes the regression or shows in the `R<n>` commit why an
-updated expectation still proves the original property. Do not change an expectation to hide drift.
+The sensor runs required `done` cells as shell commands. Confirm the complete inputs of any
+opt-in Check, including transitive reads and effective tooling. If you cannot confirm the
+declaration, use the explicit full replay (`--green <checkpoint>` without `--review`). Checks that
+observe runner logs or session metadata such as the coordination ID and reflog label are ineligible. Pending cells do not run.
+The explicit replay records Check verdicts. It omits reuse evidence when the declaration cannot be confirmed.
+
+Run `tests/check-checkpoint.sh --green <checkpoint> --review <mission>` for the Check verdicts.
+Set `verified_inputs` to the full reviewed HEAD followed by a colon and the comma-separated IDs
+whose complete inputs you verified, for example `<head>:I1,I3`. Supply that value from your review
+of the Check and its dependencies. Leave it empty if coverage is uncertain. A declaration stored
+in a checkpoint does not attest to its own coverage. Run from the repository root before writing
+the report or editing the checkpoint. Set `kit` to the trusted kit root named
+in the boot, `checkpoint` to this mission's checkpoint and `mission` to its ID. Create
+`checks_log` and `suite_log` paths outside the checkout and load the configured `TEST_CMD`.
+Keep the Check rc and suite rc independent, and wait for both before grading. Initialize
+`review_suite=()`. Use the array only when it comes from the producer's
+`sdd:review-suite` block in the trusted boot for this invocation. Use that block verbatim.
+Omit it to force an independent full suite. If it is missing or cannot be verified,
+run the configured full suite.
+
+<!-- sdd:review-measurement -->
+```bash
+check_rc=0
+suite_rc=0
+check_command=("$kit/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission")
+if [ -n "${verified_inputs:-}" ]; then check_command+=(--verified-inputs "$verified_inputs"); fi
+"${check_command[@]}" > "$checks_log" 2>&1 || check_rc=$?
+suite_source=executed
+test_suite="${TEST_CMD:-}"
+if [ -z "${test_suite//[[:space:]]/}" ]; then
+  suite_source=unconfigured
+  suite_rc=1
+  printf '%s\n' 'TEST_CMD is unconfigured' > "$suite_log"
+elif [ -n "${review_suite[0]-}" ] &&
+   "$kit/bin/sdd" _review-suite-use "$mission" "${review_suite[@]}" > "$suite_log" 2>/dev/null; then
+  suite_source=reused
+else
+  (eval "$test_suite") < /dev/null > "$suite_log" 2>&1 || suite_rc=$?
+fi
+```
+<!-- /sdd:review-measurement -->
+
+Record the command, result and `reviewed_head:` in the round report. For each Check, record
+whether it ran or was reused and why. For reuse, identify the previous report and the original
+execution's round and SHA. Copy the sensor's `sdd:check-evidence` lines verbatim, in order, between
+the evidence markers in the review template. A run with no `done` rows measured nothing.
+If a Check diverges, record its ID, expected output, observed output and rc as a finding when
+grading. The executor fixes the regression or shows in the `R<n>` commit why an updated expectation
+still proves the original property. Do not change an expectation to hide drift.
 
 For missions declaring `risk_links: v1`, read the risk section of `01-plano.md` in every round.
 For each mitigation linked to an increment, compare the property promised with what the linked
@@ -163,8 +206,9 @@ report why it was refuted, with evidence. Performatively agreeing with a mistake
 ordering a fix for what was not broken is worse than the original finding — and it now costs a
 whole EXEC session as well.
 
-Run `TEST_CMD` once, to state the suite's real state in the round's `gate:` field. You are not
-making it green: it already is, or the mission would not have reached this phase.
+Record the full `TEST_CMD` command, reviewed SHA, rc and whether the suite ran or was
+reused in `gate:`. For reuse, include the producer and original log named by the boot
+(`review_suite[0]` and `review_suite[4]`). Record the result even when a Check failed. Report an empty or unset command as unconfigured.
 
 ### Two ways this session dies, both measured, both avoidable
 

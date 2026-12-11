@@ -625,7 +625,9 @@ Carry still-valid dispositions into each new round. The command verifies that ea
 is in the PR head's history. For an already resolved worker thread, the inventory lists each
 comment after the original finding and worker reply as a separate `comment` record. Review each bot
 follow-up and record its own disposition. The original reply must still match the current finding
-and its evidence commit. Earlier committed dispositions identify a handled thread even with one
+and its evidence commit. A terminal CodeRabbit confirmation on an already resolved thread
+preserves proof only when the prior fingerprint and the authenticated worker's exact reply
+both verify. Earlier committed dispositions identify a handled thread even with one
 comment left. A known follow-up cannot supply the finding or reply evidence. The newest round supplies
 current evidence. Verify comment positions before any reply or resolution. Leave human and
 ambiguous findings for GitHub action by the
@@ -633,14 +635,21 @@ authorized reviewer. A change request must be withdrawn, superseded by approval 
 same reviewer, or dismissed by an authorized maintainer in GitHub. An ordinary comment or
 a local disposition does not clear it.
 
-Run the suite (`TEST_CMD`) and confirm the checkout is still clean and HEAD still matches the
-selected PR head before opening the round. Otherwise discard the scope and start again through
-the loop. Hand the second line of
+Run `sdd-worker review-suite <mission-dir> <head>` before opening the round.
+It runs the configured full suite and confirms the checkout is clean at the
+selected PR head on both sides of the call. If the command fails, discard the
+scope and start again through the loop. If it succeeds, proceed with the round.
+Pass any evidence block directly to the reviewer in this invocation's trusted
+context. The reviewer runs the full configured suite if the block is absent
+or fails verification. Hand the second line of
 `review_scope` to the subagent: on `base=<sha> — <round> …` it invokes `/codereview:codereview base=<sha>`
 and reads that round for the findings it left open; on `full — <reason>` the round is whole (a merge
 of the base after the last round makes it whole, by the same rule). Use `gpt-6.2-sol` at `xhigh` for the Codex review subagent, and load the installed Codex
-`codereview` skill for that round. The subagent writes the report
-to a file and returns only the grade table, each grade with its one-sentence rationale. Write the round as
+`codereview` skill for that round. Give the subagent the installed `sdd-reviewer` role's
+Check and suite measurement procedure. It runs the mission-aware Check replay and verifies the
+producer's suite evidence or executes the full `TEST_CMD`. It preserves both results even when a
+Check fails and copies the Check evidence into
+the report. The subagent returns only the grade table, each grade with its one-sentence rationale. Write the round as
 `<HANDOFF_DIR>/<mission>/40-review-r<N>.md`, one above the newest, with `reviewed_head: <sha>` in
 its frontmatter, the `git rev-parse HEAD` the round read, and the suite's result in `gate:`.
 `pr-ready` refuses a round whose rationale or `gate:` is still a fill-in of `templates/review.md`,

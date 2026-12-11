@@ -450,13 +450,25 @@ needs a human. The session commits **only** the round report, the checkpoint and
 `RECURRED` line (`templates/todo.md`), never a new item, and one already decided goes to the human.
 
 Before grading any round, including a delta, the reviewer inspects the mission's checkpoint cells
-and runs the kit's `tests/check-checkpoint.sh --green <checkpoint>` on the head under review.
-It validates the table, then runs only `done` Checks from the checkpoint repository's root. Like
-`--red`, it compares normalized stdout. A mismatch names the increment, expected and observed
+and runs the kit's `tests/check-checkpoint.sh --green <checkpoint> --review <mission>` on the head
+under review. The sensor validates the table and considers only `done` Checks. On a full review
+it executes them all. On a delta it consults `sdd review-base` and reuses a green result only
+when the reviewer has confirmed the complete input set and passed `--verified-inputs <head>:<ids>`
+for that exact head. The declaration supplies the inputs to measure. Every committed passage must still match the
+original execution. An altered input, an incomplete chain or an uncertain identity makes the
+Check run from the checkpoint repository's root. If inspection cannot confirm an opt-in
+declaration, use `--green <checkpoint>` to explicitly run every completed Check. Status, phase
+derivation and static checkpoint scans execute no cells.
+
+The sensor compares normalized stdout. A mismatch names the increment, expected and observed
 output, and command rc. No `done` row means no measurement (rc 93). The reviewer records the
-command, SHA and result and reports drift as a finding. The executor fixes the regression or
-demonstrates in the `R<n>` commit that an updated expectation still proves the original property.
-Status, phase derivation and static checkpoint scans do not execute checkpoint cells.
+command, SHA, decision and reason for each Check, and preserves the sensor's evidence block
+with the original execution identified on reuse. The reviewer records the suite result even
+when a Check diverges. It can reuse a verified full run offered by the producer of the current
+invocation. When proof is missing or fails verification, the reviewer runs the configured suite
+in full. See [suite evidence verification](#review-suite-evidence). The executor fixes reported
+drift or demonstrates in the `R<n>` commit that an updated expectation still proves the original property. The worker
+runs `TEST_CMD` independently for `local/ci` on the published PR head.
 For missions declaring `risk_links: v1`, the reviewer also compares every linked mitigation
 with the assertions in its Check. Report inadequate coverage as a finding even if the link
 passed the structural validator.
@@ -2314,6 +2326,7 @@ stderr and leaves rc 2 for ordinary calls. A Codex guard can refuse an unavailab
 | `sdd-worker next <campaign-dir>` | `<act> <lot> <mission or -> — <reason>`, and `ahead plan <lot>` when the lot after a run or a review has no mission yet | 0; 1 on a `stop` line (`stop - - — unread: …` when the checkouts or the base do not read); 3 when `gh` did not answer |
 | `sdd-worker pr-grill <mission-dir>` | numbered grill decisions from the committed mission, or no output when there are none | 0 rendered; 1 unreadable mission or choices; 2 invalid arguments |
 | `sdd-worker pr-ready <mission-dir> <pr>` | `ready <full head sha>`, or `not-ready <item>: <reason>` | 0 ready; 1 not ready; 3 when `gh` did not answer |
+| `sdd-worker review-suite <mission-dir> <head>` | admits the checkout, verifies the resolved mission directory, runs the full configured suite and may emit evidence after the final checkout check | 0 suite passed on that checkout; nonzero admission, suite or checkout check failed |
 | `sdd-worker review-ci <mission-dir> <pr>` | suite output and `local/ci <head sha> <result> (TEST_CMD rc <code>)` after publication | 0 suite passed and status published; 1 refused or suite failed; 3 GitHub evidence unreadable or write unverified |
 | `sdd-worker review-findings <mission-dir> <pr> [--resolve]` | review, thread and follow-up comment records as JSON lines, or a reason why findings remain | 0 complete inventory or no findings left after resolution; 1 refused or pending; 3 incomplete GitHub evidence or unverified write |
 
@@ -2481,7 +2494,8 @@ naming the first that fails:
 4. `threads`: every page was read and every review thread is resolved. Both inventory and
    readiness reject malformed comment metadata, even on a resolved thread. Only an already resolved
    thread may omit the comments field. A resolved thread with a disposition in the round still has to
-   match the finding recorded there.
+   match the finding recorded there. A terminal CodeRabbit acknowledgment on a resolved thread
+   can recover the exact prior finding only with the authenticated worker's original reply.
 5. `mergeable`: the pull request is `OPEN` and `MERGEABLE`;
 6. `head`: the local `HEAD` is that sha;
 7. `local/ci`: the newest status on that sha in this context from the authenticated GitHub
@@ -2496,6 +2510,20 @@ naming the first that fails:
    including fences in list items, do not count. A list starting at a number other than 1 cannot
    interrupt a paragraph and hide the following section heading. Two real decision sections
    block publication and merge.
+
+#### Review suite evidence
+
+A REVIEW can reuse the full kit suite only from the runner's current boot or the worker's
+`review-suite` result for that invocation. Evidence production is enabled for `sdd_agents` with
+`TEST_CMD=tests/run-all.sh`. Other configurations run the configured suite without an offer.
+The mission directory argument accepts a trailing
+slash or `/.`. The reviewer verifies the producer's original log
+against the same clean checkout, HEAD, configuration, command and execution environment.
+Verification includes the actual bytes and modes of tracked files. Ignored files outside
+`.sdd/logs` prevent a reusable proof.
+Missing or changed evidence makes the reviewer run the full configured suite. The round's
+`gate:` records the suite's rc and original producer and log when reused, independently of the
+Check verdict. Runner gates revalidate after the phase.
 
 The `review` act supplies this status with `sdd-worker review-ci <mission-dir> <pr>` after pushing
 the finished round. It checks that the open PR head equals the clean local checkout, writes

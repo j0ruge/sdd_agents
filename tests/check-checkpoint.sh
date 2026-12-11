@@ -127,7 +127,7 @@
 #                                                `<k> of <n> … — a partial measure`, never `every one
 #                                                red at HEAD`, even when the list names them all.
 #                                                Run by the planner, never by run-all.sh)
-#        tests/check-checkpoint.sh --green <checkpoint>
+#        tests/check-checkpoint.sh --green <checkpoint> [--review <mission> [--verified-inputs <head>:<ids>]]
 #                                               (run only done Checks from the checkpoint's repository
 #                                                root; report drift with expected and actual stdout
 #                                                and the shell rc; rc 93 when there is no done row)
@@ -1953,6 +1953,243 @@ risk_links() {
   done <<< "$links"
 }
 
+# The reviewer checks the input closure before trusting an opt-in declaration.
+review_declaration() {
+  local path="$1" id="$2" declarations
+  declarations="$(awk -v id="$id" "$MARKDOWN_EXAMPLES_AWK"'
+    { markdown_rows[NR] = $0 }
+    END {
+      for (markdown_row = 1; markdown_row <= NR; markdown_row++) {
+        $0 = markdown_rows[markdown_row]
+        if (!example_length && !example_comment && inline_close_row < markdown_row) {
+          if ($0 == "<!-- sdd:review-inputs-v1 -->") { active=1; sections++; continue }
+          if ($0 == "<!-- /sdd:review-inputs-v1 -->") { active=0; ends++; continue }
+          if (active && /^sdd:review-inputs / && $2 == id) {
+            matches++
+            for (i=3; i<=NF; i++) printf "%s%s", (i == 3 ? "" : " "), $i
+          }
+        }
+        markdown_example($0)
+      }
+      if (active || sections != 1 || ends != 1 || matches != 1) exit 1
+    }' "$path")" || return 1
+  [ -n "$declarations" ] && printf '%s\n' "$declarations"
+}
+
+review_file() {
+  local file="$1" mode sum
+  [ -f "$file" ] && [ ! -L "$file" ] || return 1
+  mode="$(stat -c '%a' -- "$file")" || return 1
+  sum="$(sha256sum < "$file")" || return 1
+  printf '%s\t%s\t%s\n' "$file" "$mode" "${sum%% *}"
+}
+
+review_tracked_file() {
+  local path="$1" tree mode blob work
+  [[ "$path" =~ ^[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)*$ ]] || return 1
+  case "/$path/" in */../*|*/./*|*/.git/*) return 1 ;; esac
+  tree="$(git ls-tree HEAD -- "$path")" || return 1
+  [[ "$tree" == *$'\t'"$path" ]] || return 1
+  read -r mode _ blob _ <<< "$tree"
+  case "$mode" in 100644|100755) ;; *) return 1 ;; esac
+  [ -f "$path" ] && [ ! -L "$path" ] || return 1
+  work="$(git hash-object --no-filters -- "$path")" || return 1
+  [ "$work" = "$blob" ] || return 1
+  if [ "$mode" = 100755 ]; then [ -x "$path" ] || return 1
+  else [ ! -x "$path" ] || return 1
+  fi
+  review_file "$path"
+}
+
+review_context() {
+  local state status
+  [ -z "${BASH_ENV:-}${ENV:-}${LD_PRELOAD:-}${LD_LIBRARY_PATH:-}" ] || return 1
+  [ -z "$(export -pf)" ] || return 1
+  state="$(GIT_OPTIONAL_LOCKS=0 git status --porcelain --untracked-files=all)" || return 1
+  [ -z "$state" ] || return 1
+  # Opt-in checks are independent of runner logs and per-session coordination metadata.
+  state="$(GIT_OPTIONAL_LOCKS=0 git status --porcelain --untracked-files=all --ignored -- \
+    . ':(top,exclude).sdd/logs')" || return 1
+  [ -z "$state" ] || return 1
+  status="$(env -u OLDPWD -u SHLVL -u _ -u GIT_REFLOG_ACTION -u SDD_COORDINATION_ID -0 | LC_ALL=C sort -z | sha256sum)" || return 1
+  printf 'environment\t%s\n' "${status%% *}"
+  git config --null --list | sha256sum || return 1
+  uname -srm && date '+%F' && umask || return 1
+  review_tracked_file .sdd/config.sh || return 1
+  review_file "$SELF_PATH" && review_file "$ROOT/tests/isolate-git.sh" &&
+    review_file "$ROOT/bin/sdd" && review_file "$ROOT/bin/sdd-coordination.py" || return 1
+}
+
+review_identity() (
+  local top="$1" declaration="$2" cell="$3" input tool physical common
+  local -a inputs=()
+  CDPATH='' cd -- "$top" || return 1
+  common="$(review_context)" || return 1
+  read -ra inputs <<< "$declaration"
+  printf '%s\n' "$common" "$declaration" "$cell"
+  for input in bash git awk basename dirname env sort sha256sum stat date uname jq sed ls tail readlink; do
+    tool="$(type -P "$input")" && physical="$(readlink -f -- "$tool")" &&
+      printf '%s\t%s\n' "$input" "$tool" && review_file "$physical" || return 1
+  done
+  for input in "${inputs[@]}"; do
+    case "$input" in
+      @*)
+        [[ "${input#@}" =~ ^[a-zA-Z0-9_.-]+$ ]] || return 1
+        tool="$(type -P "${input#@}")" && physical="$(readlink -f -- "$tool")" &&
+          printf '%s\t%s\n' "$input" "$tool" && review_file "$physical" || return 1 ;;
+      *) review_tracked_file "$input" || return 1 ;;
+    esac
+  done
+)
+
+# Only the trusted reader chooses the base. A report edited after creation loses its evidence.
+review_begin() {
+  local top="$1" path="$2" mission="$3" line relative report review_file_path name n
+  REVIEW_ROUND=1; REVIEW_PREVIOUS=''; REVIEW_REASON='full review'
+  REVIEW_HEAD="$(git -C "$top" rev-parse --verify HEAD)" || REVIEW_HEAD=''
+  for review_file_path in "${path%/*}"/40-review-r*.md; do
+    name="${review_file_path##*/}"
+    if [[ "$name" =~ ^40-review-r([1-9][0-9]{0,5})\.md$ ]]; then
+      n="$((BASH_REMATCH[1] + 1))"
+      if [ "$n" -gt "$REVIEW_ROUND" ]; then REVIEW_ROUND="$n"; fi
+    fi
+  done
+  line="$(CDPATH='' cd -- "$top" && "$ROOT/bin/sdd" review-base "$mission" --checkpoint "$path" 2>/dev/null)" ||
+    { REVIEW_REASON='review base unavailable'; return 0; }
+  if [[ "$line" == 'full — '* ]]; then return 0; fi
+  if [[ ! "$line" =~ ^base=([0-9a-f]{40}|[0-9a-f]{64})\ —\ (40-review-r[1-9][0-9]{0,5}\.md)\  ]]; then
+    REVIEW_REASON='review base unavailable'; return 0
+  fi
+  REVIEW_BASE="${BASH_REMATCH[1]}"; REVIEW_REPORT="${BASH_REMATCH[2]}"
+  REVIEW_REASON='no valid previous report'
+  report="${path%/*}/$REVIEW_REPORT"
+  relative="${report#"$top"/}"
+  review_report_added "$top" "$relative" "$REVIEW_BASE" "$REVIEW_HEAD" || return 0
+  REVIEW_PREVIOUS="$(git -C "$top" show "$REVIEW_HEAD:$relative")" || REVIEW_PREVIOUS=''
+  [ "$(review_report_head "$top" <<< "$REVIEW_PREVIOUS")" = "$REVIEW_BASE" ] || REVIEW_PREVIOUS=''
+}
+
+review_record() {
+  local mission="$1" id="$2" head="$3" round="$4" want="$5" identity="$6" manifest="$7" records
+  [ -n "$want" ] || return 1
+  records="$(awk "$MARKDOWN_EXAMPLES_AWK"'
+    { markdown_rows[NR] = $0 }
+    END {
+      for (markdown_row = 1; markdown_row <= NR; markdown_row++) {
+        $0 = markdown_rows[markdown_row]
+        if (!example_length && !example_comment && inline_close_row < markdown_row) {
+          if ($0 == "<!-- sdd:review-evidence-v1 -->") { active=1; sections++; continue }
+          if ($0 == "<!-- /sdd:review-evidence-v1 -->") { active=0; ends++; continue }
+          if (active && sub(/^<!-- sdd:check-evidence /, "") && sub(/ -->$/, "")) { print; continue }
+        }
+        if (active) exit 1
+        markdown_example($0)
+      }
+      if (active || sections != 1 || ends != 1) exit 1
+    }')" || return 1
+  jq -ers --arg mission "$mission" --arg id "$id" --arg head "$head" --argjson round "$round" \
+    --rawfile want <(printf '%s' "$want") --arg identity "$identity" \
+    --rawfile inputs <(printf '%s' "$manifest") '
+    select(all(.[]; type == "object")) |
+    map(select(.id == $id)) | select(length == 1) | .[0] |
+    select(.v == 1 and .mission == $mission and .head == $head and .round == $round and
+           .rc == 0 and .want == $want and .got == $want) |
+    if .identity != $identity or .inputs != $inputs then "changed"
+    elif .decision == "executed" and (has("origin_head") or has("origin_round") or has("previous_head") | not)
+    then "executed"
+    elif .decision == "reused" and
+        (.origin_head | type == "string" and test("^([0-9a-f]{40}|[0-9a-f]{64})$")) and
+        (.previous_head | type == "string" and test("^([0-9a-f]{40}|[0-9a-f]{64})$")) and
+        (.origin_round | type == "number" and floor == . and . >= 1 and . < $round)
+    then [.decision, .origin_head, .origin_round, .previous_head] | @tsv
+    else empty end' <<< "$records" 2>/dev/null
+}
+
+review_report_head() {
+  local top="$1" ref
+  ref="$(awk '
+    NR == 1 && $0 == "---" { front=1; next }
+    front && $0 == "---" { closed=1; exit }
+    front && /^[ \t]*reviewed_head[ \t]*:/ {
+      count++
+      sub(/^[ \t]*reviewed_head[ \t]*:[ \t]*/, "")
+      sub(/[ \t]*$/, "")
+      head=$0
+    }
+    END { if (!closed || count != 1) exit 1; print head }
+  ')" || return 1
+  ref="${ref#[\"\']}"
+  ref="${ref%[\"\']}"
+  [[ "$ref" =~ ^[0-9a-f]{7,64}$ ]] || return 1
+  git -C "$top" rev-parse -q --verify "$ref^{commit}"
+}
+
+# A chain step must already exist at the next reviewed head and have one unchanged addition.
+review_report_added() {
+  local top="$1" path="$2" head="$3" next="$4" commits added merges
+  [ "$head" != "$next" ] && git -C "$top" merge-base --is-ancestor "$head" "$next" || return 1
+  merges="$(git -C "$top" rev-list --merges -n 1 "$head..$next")" || return 1
+  [ -z "$merges" ] || return 1
+  commits="$(git -C "$top" log --full-history --format=%H "$head..$REVIEW_HEAD" -- "$path")" || return 1
+  [[ "$commits" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || return 1
+  added="$(git -C "$top" diff-tree --no-commit-id --name-only --diff-filter=A -r "$commits" -- "$path")" || return 1
+  [ "$added" = "$path" ] && git -C "$top" merge-base --is-ancestor "$commits" "$next"
+}
+
+review_prior() {
+  local top="$1" path="$2" mission="$3" id="$4" want="$5" identity="$6" manifest="$7"
+  local record decision origin round previous report="$REVIEW_PREVIOUS" head="$REVIEW_BASE" next relative
+  local n="${REVIEW_REPORT#40-review-r}"
+  n="${n%.md}"
+  REVIEW_REASON='no previous green evidence'
+  [ "$n" -eq "$((REVIEW_ROUND - 1))" ] || return 1
+  REVIEW_ORIGIN_HEAD=''; REVIEW_ORIGIN_ROUND=''
+  while :; do
+    record="$(review_record "$mission" "$id" "$head" "$n" "$want" "$identity" "$manifest" <<< "$report")" ||
+      return 1
+    IFS=$'\t' read -r decision origin round previous <<< "$record"
+    case "$decision" in
+      changed) REVIEW_REASON='inputs changed'; return 1 ;;
+      executed)
+        if [ -n "$REVIEW_ORIGIN_HEAD" ]; then
+          [ "$head" = "$REVIEW_ORIGIN_HEAD" ] && [ "$n" = "$REVIEW_ORIGIN_ROUND" ] || return 1
+        fi
+        REVIEW_ORIGIN_HEAD="$head"; REVIEW_ORIGIN_ROUND="$n"
+        REVIEW_REASON="green evidence from $REVIEW_REPORT at $REVIEW_BASE"
+        return 0 ;;
+      reused)
+        if [ -n "$REVIEW_ORIGIN_HEAD" ]; then
+          [ "$origin" = "$REVIEW_ORIGIN_HEAD" ] && [ "$round" = "$REVIEW_ORIGIN_ROUND" ] || return 1
+        fi
+        REVIEW_ORIGIN_HEAD="$origin"; REVIEW_ORIGIN_ROUND="$round" ;;
+      *) return 1 ;;
+    esac
+    REVIEW_REASON='incomplete or divergent reuse chain'
+    next="$head"; n=$((n - 1))
+    relative="${path%/*}/40-review-r$n.md"; relative="${relative#"$top"/}"
+    report="$(git -C "$top" show "$next:$relative" 2>/dev/null)" || return 1
+    head="$(review_report_head "$top" <<< "$report")" || return 1
+    [ "$head" = "$previous" ] || return 1
+    review_report_added "$top" "$relative" "$head" "$next" || return 1
+  done
+}
+
+review_emit() {
+  local mission="$1" id="$2" decision="$3" reason="$4" identity="$5" want="$6" got="$7" rc="$8" manifest="$9" json
+  if ! json="$(printf '%s\0' "$manifest" "$want" "$got" | jq -Rsc \
+    --arg mission "$mission" --arg id "$id" --arg head "$REVIEW_HEAD" \
+    --argjson round "$REVIEW_ROUND" --arg decision "$decision" --arg reason "$reason" \
+    --arg identity "$identity" --argjson rc "$rc" \
+    --arg previous_head "${REVIEW_BASE:-}" --arg origin_head "${REVIEW_ORIGIN_HEAD:-}" --argjson origin_round "${REVIEW_ORIGIN_ROUND:-0}" \
+    'split("\u0000") as [$inputs, $want, $got] |
+      {v: 1, $mission, $id, $head, $round, $decision, $reason, $identity, $inputs, $want, $got, $rc} +
+      (if $decision == "reused" then {$previous_head, $origin_head, $origin_round} else {} end)')"; then
+    printf 'Check %s: could not record review evidence\n' "$id" >&2
+    return 1
+  fi
+  printf '  %s %s: %s\n<!-- sdd:check-evidence %s -->\n' "$id" "$decision" "$reason" "$json"
+}
+
 # red_one <checkpoint> [whole | list | only <id>[,<id>…]] — 0 every pending Check is red at HEAD (or
 # listed, or the named ones red); 1 one is not; 93/94/95. The mode comes from red_args, which owns the
 # argument grammar. `list` runs nothing; `only` runs the named Checks and ends with a line of its own,
@@ -1961,6 +2198,9 @@ risk_links() {
 # `green` is selected only by --green and verifies completed Checks under the same stdout contract.
 red_one() {
   local path="${1-}" mode="${2-whole}" ids="${3-}" label top rows nf id st chk out rc got want
+  local mission="${4-}" verified="${5-}" declaration manifest measured_manifest identity reason
+  local REVIEW_HEAD REVIEW_ROUND REVIEW_REPORT REVIEW_BASE REVIEW_PREVIOUS REVIEW_REASON
+  local REVIEW_ORIGIN_HEAD REVIEW_ORIGIN_ROUND
   local n=0 k=0 bad=0 i p hit target=pending option=--red shown
   local -a named=() pend=()
   if [ -z "$path" ] || [ ! -r "$path" ]; then
@@ -1991,6 +2231,10 @@ red_one() {
       esac
     done <<< "$rows"
     [ "$bad" -eq 0 ] || return 1
+    if [ -n "$mission" ]; then
+      path="$(realpath -e -- "$path")" || return 1
+      review_begin "$top" "$path" "$mission"
+    fi
   fi
   # --only checks its ids against the pending rows BEFORE any Check runs: an id that names no pending
   # row is a typo or a closed increment, and running the others first would open the very windows
@@ -2048,8 +2292,55 @@ red_one() {
       printf '  %s  %s\n' "$id" "$RED_CMD"
       continue
     fi
+    want="$(red_norm "$RED_EXP")"
+    if [ -n "$mission" ]; then
+      identity=''; manifest=''; reason='input coverage not verified by reviewer'
+      if [ "${verified%%:*}" = "$REVIEW_HEAD" ] && [[ ",${verified#*:}," == *",$id,"* ]]; then
+        reason='no eligible declaration'
+      fi
+      if [ "$reason" = 'no eligible declaration' ] && declaration="$(review_declaration "$path" "$id")"; then
+        reason='inputs or environment unverified'
+        if manifest="$(review_identity "$top" "$declaration" "$chk")"; then
+          identity="$(printf '%s\n' "$manifest" | sha256sum)"
+          identity="${identity%% *}"
+        fi
+      fi
+      if [ -n "$identity" ]; then
+        reason="$REVIEW_REASON"
+        if [ -n "$REVIEW_PREVIOUS" ]; then
+          if review_prior "$top" "$path" "$mission" "$id" "$want" "$identity" "$manifest"; then
+            if measured_manifest="$(review_identity "$top" "$declaration" "$chk")" &&
+               [ "$measured_manifest" = "$manifest" ]; then
+              if [ "$(git -C "$top" rev-parse --verify HEAD)" != "$REVIEW_HEAD" ]; then
+                fail "$label: HEAD changed before reusing evidence for $id"
+                return 1
+              fi
+              review_emit "$mission" "$id" reused "$REVIEW_REASON" "$identity" "$want" "$want" 0 "$manifest" || return 1
+              continue
+            fi
+            identity=''; manifest=''
+            REVIEW_REASON='inputs changed before reuse'
+          fi
+          reason="$REVIEW_REASON"
+        fi
+      fi
+    fi
     out="$(CDPATH='' cd -- "$top" && bash -c "$RED_CMD" 2>/dev/null < /dev/null)"; rc=$?
-    got="$(red_norm "$out")"; want="$(red_norm "$RED_EXP")"
+    got="$(red_norm "$out")"
+    if [ -n "$mission" ]; then
+      # Decide eligibility before serialization can normalize distinct bytes to the same text.
+      if [ -z "$got" ] || [ "$got" != "$want" ] ||
+         { [ -n "$identity" ] &&
+           { ! measured_manifest="$(review_identity "$top" "$declaration" "$chk")" ||
+             [ "$measured_manifest" != "$manifest" ]; }; }; then
+        identity=''; manifest=''
+      fi
+      if [ "$(git -C "$top" rev-parse --verify HEAD)" != "$REVIEW_HEAD" ]; then
+        fail "$label: HEAD changed while measuring $id"
+        return 1
+      fi
+      review_emit "$mission" "$id" executed "$reason" "$identity" "$want" "$got" "$rc" "$manifest" || return 1
+    fi
     if [ "$mode" = green ]; then
       if [ -n "$got" ] && [ "$got" = "$want" ]; then
         pass "$label: $id is green (prints '$got', rc $rc)"
@@ -2134,7 +2425,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=493
+PROBE_FLOOR=494
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -2372,6 +2663,164 @@ build_tree() { # build_tree <root>
   printf 'Before PLAN-AUTO, run the kit'"'"'s tests/check-checkpoint.sh --red <checkpoint>.\n' \
     >> "$root/agents/sdd-planner.md"
 }
+
+# Each scenario counts executions in a witness outside the checkout.
+selective_review_fixture() (
+  set -e
+  local bt box="$1" repo="$1/repo" kit="$1/kit" witness="$1/witness" output="$1/output"
+  local mission=20260101-replay dir checkpoint report base delta scenario quoted
+  dir="docs/handoffs/$mission"
+  checkpoint="$dir/checkpoint.md"
+  report="$dir/40-review-r1.md"
+  mkdir -p "$repo/$dir" "$repo/.sdd" "$kit/bin" "$kit/tests"
+  cp "$SELF_PATH" "$ROOT/tests/isolate-git.sh" "$kit/tests/"
+  cp "$ROOT/bin/sdd" "$ROOT/bin/sdd-coordination.py" "$kit/bin/"
+  CDPATH='' cd "$repo"
+  git init -q
+  git config user.name Fixture
+  git config user.email fixture@example.invalid
+  git config core.hooksPath /dev/null
+  printf '%s\n' 'PROJECT_NAME=fixture' 'DEFAULT_BRANCH=main' 'TEST_CMD=true' > .sdd/config.sh
+  printf 'pass\n' > stable
+  printf 'first\n' > shared
+  printf 'cat stable\n' > reader.sh
+  printf 'cat shared >/dev/null\n' > shared-reader.sh
+  bt=$(printf '\140')
+  write_checkpoint() {
+    cp_head "$checkpoint"
+    cp_row "$checkpoint" I1 "${bt}echo I1 >> '$witness'; bash reader.sh${bt} → ${bt}pass${bt}"
+    cp_row "$checkpoint" I2 "${bt}echo I2 >> '$witness'; bash shared-reader.sh; echo pass${bt} → ${bt}pass${bt}"
+    cp_row "$checkpoint" I3 "${bt}echo I3 >> '$witness'; bash shared-reader.sh; echo pass${bt} → ${bt}pass${bt}"
+    cp_row "$checkpoint" I5 "${bt}echo I5 >> '$witness'; echo pass${bt} → ${bt}pass${bt}" pending
+    cp_row "$checkpoint" I6 "${bt}echo I6 >> '$witness'; echo pass${bt} → ${bt}pass${bt}"
+    if [ "$1" = delta ]; then
+      cp_row "$checkpoint" R1 "${bt}echo R1 >> '$witness'; echo pass${bt} → ${bt}pass${bt}"
+    fi
+    printf '\n%s\n' '<!-- sdd:review-inputs-v1 -->' 'sdd:review-inputs I1 reader.sh stable @cat' \
+      'sdd:review-inputs I2 shared-reader.sh shared @cat' \
+      'sdd:review-inputs I3 shared-reader.sh shared @cat' \
+      'sdd:review-inputs I6 inputs/*' '<!-- /sdd:review-inputs-v1 -->' >> "$checkpoint"
+  }
+  measure() {
+    local expected="$1" want_rc="$2" rc=0
+    shift 2
+    : > "$witness"
+    "$kit/tests/check-checkpoint.sh" --green "$checkpoint" "$@" > "$output" 2>&1 || rc=$?
+    if [ "$rc" != "$want_rc" ] || [ "$(cat "$witness")" != "$expected" ]; then
+      printf 'selective review expected rc %s and [%s], got rc %s and [%s]\n' \
+        "$want_rc" "$expected" "$rc" "$(cat "$witness")"
+      cat "$output"
+      return 1
+    fi
+  }
+  measure_verified() {
+    measure "$1" "$2" --review "$mission" --verified-inputs "$(git rev-parse HEAD):I1,I2,I3,I6,I7"
+  }
+  save_round() {
+    printf -- '---\nreviewed_head: %s\n---\n\n<!-- sdd:review-evidence-v1 -->\n' "$base" > "$report"
+    sed -n '/^<!-- sdd:check-evidence /p' "$output" >> "$report"
+    printf '%s\n' '<!-- /sdd:review-evidence-v1 -->' >> "$report"
+  }
+  write_checkpoint first
+  git add . && git commit -qm fixture
+  base="$(git rev-parse HEAD)"
+  measure_verified $'I1\nI2\nI3\nI6' 0 || exit 1
+  grep -qF 'I1 executed: full review' "$output" || exit 1
+  save_round
+  git add "$report" && git commit -qm evidence
+  printf 'second\n' > shared
+  write_checkpoint delta
+  git add . && git commit -qm delta
+  delta="$(git rev-parse HEAD)"
+  measure $'I1\nI2\nI3\nI6\nR1' 0 || exit 1
+  measure $'I1\nI2\nI3\nI6\nR1' 0 --review "$mission" || exit 1
+  grep -qF 'I1 executed: input coverage not verified by reviewer' "$output" || exit 1
+  measure $'I1\nI2\nI3\nI6\nR1' 0 --review "$mission" --verified-inputs "$base:I1" || exit 1
+  measure_verified $'I2\nI3\nI6\nR1' 0 || exit 1
+  grep -qF 'I1 reused:' "$output" || exit 1
+  grep -qF 'I2 executed: inputs changed' "$output" || exit 1
+  grep -qF 'R1 executed: input coverage not verified by reviewer' "$output" || exit 1
+  grep -qF 'I6 executed: inputs or environment unverified' "$output" || exit 1
+
+  for scenario in cell expected declaration comment transitive rename config reader sensor environment missing ambiguous dirty; do
+    git switch -q --detach "$delta"
+    case "$scenario" in
+      cell)        sed -i 's/bash reader.sh`/bash .\/reader.sh`/' "$checkpoint" ;;
+      expected)    sed -i '/^| I1 /s/→ `pass`/→ `fresh`/' "$checkpoint" ;;
+      declaration) printf 'extra\n' > extra
+                   sed -i 's/I1 reader.sh stable @cat/I1 reader.sh stable extra @cat/' "$checkpoint" ;;
+      comment)     sed -i '/^sdd:review-inputs I1/{i\Example text <!-- continued on the next line
+a\--> End of the example.
+}' "$checkpoint" ;;
+      transitive)  printf 'pass\n\n' > stable ;;
+      rename)      git mv stable moved
+                   sed -i 's/reader.sh stable @cat/reader.sh moved @cat/' "$checkpoint"
+                   printf 'cat moved\n' > reader.sh ;;
+      config)      printf '# Changed configuration.\n' >> .sdd/config.sh ;;
+      reader)      printf '\n' >> "$kit/bin/sdd" ;;
+      sensor)      printf '\n' >> "$kit/tests/check-checkpoint.sh" ;;
+      environment) : ;;
+      missing)     sed -i '/^<!-- sdd:check-evidence /d' "$report" ;;
+      ambiguous)   sed -n '/^<!-- sdd:check-evidence /p' "$report" > "$box/duplicate"
+                   cat "$box/duplicate" >> "$report" ;;
+      dirty)       printf 'untracked\n' > untracked ;;
+    esac
+    if [ "$scenario" != dirty ]; then
+      git add . && git commit -qm "$scenario" --allow-empty
+    fi
+    if [ "$scenario" = expected ]; then
+      measure_verified $'I1\nI2\nI3\nI6\nR1' 1 || exit 1
+      grep -qF "I1: expected 'fresh', got 'pass' (rc 0)" "$output" || exit 1
+      sed -n 's/^<!-- sdd:check-evidence \(.*\) -->$/\1/p' "$output" |
+        jq -es 'any(.[]; .id == "I1" and .want != .got and .identity == "" and .inputs == "")' \
+        >/dev/null || exit 1
+    elif [ "$scenario" = environment ]; then
+      SELECTIVE_FIXTURE_CONTEXT=changed measure_verified $'I1\nI2\nI3\nI6\nR1' 0 || exit 1
+    else
+      measure_verified $'I1\nI2\nI3\nI6\nR1' 0 || exit 1
+    fi
+    case "$scenario" in
+      reader) cp "$ROOT/bin/sdd" "$kit/bin/" ;;
+      sensor) cp "$SELF_PATH" "$kit/tests/" ;;
+    esac
+  done
+  rm -- untracked
+  git switch -q --detach "$delta"
+  cp_row "$checkpoint" I7 "${bt}echo I7 >> '$witness'; printf ' '${bt} → ${bt} ${bt}"
+  sed -i '/^sdd:review-inputs I1/a sdd:review-inputs I7 stable' "$checkpoint"
+  git add "$checkpoint" && git commit -qm 'Record an ordinary Check with blank output'
+  measure_verified $'I2\nI3\nI6\nR1\nI7' 1 || exit 1
+  grep -qF "I7: expected '', got <empty stdout> (rc 0)" "$output" || exit 1
+  sed -n 's/^<!-- sdd:check-evidence \(.*\) -->$/\1/p' "$output" > "$box/blank-evidence"
+  jq -es 'any(.[]; .id == "I7" and .decision == "executed") and
+          all(.[]; .id != "I7" or .identity == "")' "$box/blank-evidence" >/dev/null || {
+    fail 'selective review leaves blank output without reusable evidence'
+    exit 1
+  }
+  pass 'selective review leaves blank output without reusable evidence'
+
+  git switch -q --detach "$delta~2"
+  git show "$delta^:$report" > "$report"
+  quoted="$(git rev-parse --short "$base")"
+  sed -i 's/^reviewed_head: .*/reviewed_head: "'"$quoted"'"/' "$report"
+  git add "$report" && git commit -qm 'Record the abbreviated commit in quotes'
+  git cherry-pick "$delta" >/dev/null
+  measure_verified $'I2\nI3\nI6\nR1' 0 || exit 1
+  local REVIEW_HEAD="$base" REVIEW_ROUND=2 large
+  printf -v large '%0132000d' 1
+  review_emit "$mission" I7 executed 'large measured output' '' 'short outcome' "$large" 0 '' > "$output"
+  sed -n 's/^<!-- sdd:check-evidence \(.*\) -->$/\1/p' "$output" |
+    jq -es 'length == 1 and .[0].id == "I7" and (.[0].got | length) == 132000' >/dev/null || exit 1
+  {
+    printf '%s\n' '<!-- sdd:review-evidence-v1 -->'
+    review_emit "$mission" I7 executed 'large manifest' 'proof' 'pass' 'pass' 0 "$large"
+    printf '%s\n' '<!-- /sdd:review-evidence-v1 -->'
+  } | sed '/^  I7 /d' > "$output"
+  [[ "$(review_record "$mission" I7 "$base" 2 pass proof "$large" < "$output")" == executed ]] || exit 1
+  if (jq() { return 1; }; review_emit "$mission" I7 executed 'write failure' 'proof' 'pass' 'pass' 0 '') \
+      > "$output" 2>/dev/null || [ -s "$output" ]; then exit 1; fi
+  pass 'selective review accepts quoted commits and ignores Markdown examples'
+)
 
 selftest() {
   local box
@@ -4061,6 +4510,14 @@ ARGV
        FAILS=$((FAILS + 1)); fail_rc 90 ;;
   esac
 
+  PROBES=$((PROBES + 1))
+  if selective_review_fixture "$box/selective"; then
+    pass 'selective review replays every check without valid input evidence'
+  else
+    fail 'selective review replays every check without valid input evidence'
+    FAILS=$((FAILS + 1)); fail_rc 90
+  fi
+
   rm -rf "$box"
 
   if [ "$PROBES" -lt "$PROBE_FLOOR" ]; then
@@ -4097,8 +4554,15 @@ case "${1:-}" in
   --scan)     scan "${2-}"; exit $? ;;
   --calibrate) calibrate "${2-}"; exit $? ;;
   --red)      red_args "$@"; exit $? ;;
-  --green)    if [ "$#" -gt 2 ]; then fail '--green takes one checkpoint path'; exit 96; fi
-              red_one "${2-}" green; exit $? ;;
+  --green)    if [ "$#" -le 2 ]; then red_one "${2-}" green; exit $?; fi
+              if [ "$#" -ge 4 ] && [ "$3" = --review ] && [[ "$4" =~ ^[0-9]{8}-[a-z0-9-]+$ ]]; then
+                if [ "$#" -eq 4 ]; then red_one "$2" green '' "$4"; exit $?; fi
+                if [ "$#" -eq 6 ] && [ "$5" = --verified-inputs ] &&
+                   [[ "$6" =~ ^([0-9a-f]{40}|[0-9a-f]{64}):[IFR][0-9]+(,[IFR][0-9]+)*$ ]]; then
+                  red_one "$2" green '' "$4" "$6"; exit $?
+                fi
+              fi
+              fail '--green takes a checkpoint, optional --review <mission> and optional --verified-inputs <head>:<ids>'; exit 96 ;;
   '')         selftest || exit $?
               rc=0
               calibrate "$ROOT" || rc=1

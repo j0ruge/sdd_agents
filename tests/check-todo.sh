@@ -132,6 +132,8 @@
 #        tests/check-todo.sh --count <file> (print the parser's item count, even when the lint
 #                                            fails — for tools that mirror the findings elsewhere
 #                                            and must prove their own parser agrees)
+#        tests/check-todo.sh --findings-baseline <file> <baseline>
+#                                           (require one matching todo-findings entry)
 #        tests/check-todo.sh --resolved <file>
 #                                           (valid RESOLVED by values outside code in open items:
 #                                            line<TAB>hash[,hash…]<TAB>title)
@@ -3111,6 +3113,23 @@ count_file() {
   printf '%s\n' "$n"
 }
 
+# Check the selected findings file and baseline as data for checkpoint replay.
+check_findings_baseline() {
+  local file="$1" baseline="$2" count verdict
+  count="$(count_file "$file")" || return $?
+  if [ ! -f "$baseline" ]; then
+    printf '  FAIL  cannot read findings baseline: %s\n' "$baseline" >&2
+    return 2
+  fi
+  verdict="$(awk -v expected="todo-findings $count" -f "$ROOT/tests/check-findings-baseline.awk" < "$baseline")" ||
+    return $?
+  if [ "$verdict" != 1 ]; then
+    printf '  FAIL  expected one todo-findings %s in %s\n' "$count" "$baseline" >&2
+    return 1
+  fi
+  printf '  ok    findings baseline matches the open count\n'
+}
+
 # ── The anchor rule (ADR 0011) ────────────────────────────────────────────────────────────────
 # ANCHOR_REACH is the distance, in lines, the designated symbol may sit from the anchored line;
 # ANCHOR_SYMBOL_MIN the shortest span that may be designated — a two-letter span occurs near almost
@@ -3497,6 +3516,10 @@ case "${1:-}" in
     if [ -n "$BASELINE" ]; then baseline_file "$CHECK_FILE" "$CAP" "$BASELINE"; exit $?; fi
     check_file "$CHECK_FILE" "$CAP"; exit $? ;;
   --count)    count_file "${2-}"; exit $? ;;
+  --findings-baseline)
+    [ "$#" -eq 3 ] && [ -n "$2" ] && [ -n "$3" ] ||
+      { printf '  FAIL  --findings-baseline needs a findings file and a baseline\n' >&2; exit 96; }
+    check_findings_baseline "$2" "$3"; exit $? ;;
   --resolved)
     [ "$#" -le 2 ] || { printf '  FAIL  too many arguments to --resolved\n' >&2; exit 96; }
     require_marked_file "${2-}" || exit $?

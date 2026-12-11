@@ -10,7 +10,8 @@ trap 'rm -rf "$FIX"' EXIT
 KIT="$FIX/kit" REPO="$FIX/repo" MISSION="20260101-codex-fixture"
 export SDD_STATE_DIR="$FIX/state" SDD_PHASE_PROGRESS=off
 export FIX
-unset PHASE_ENGINE CODEX_PHASE_MODEL
+# The outer TEST_CMD's tag does not identify any producer in this fixture.
+unset PHASE_ENGINE CODEX_PHASE_MODEL SDD_CHECK_TAG
 mkdir -p "$KIT/bin" "$REPO" "$FIX/path"
 cp "$ROOT/bin/sdd" "$ROOT/bin/sdd-coordination.py" "$KIT/bin/"
 ln -s "$ROOT/agents" "$KIT/agents"
@@ -93,6 +94,80 @@ fi
 jq -se 'last | .event == "codex_launch" and (.launch_id | type == "string")' \
   "$SDD_STATE_DIR/autonomy-log.jsonl" > /dev/null || touch "$FIX/missing-launch"
 native=3a80f12a-8f18-4077-8358-558cd54c75ff
+if [ -f "$FIX/review-fixture" ]; then
+  # The provider fixture runs the command from the role the runner supplied.
+  kit="$FIX/kit"
+  mission=20260102-review-fixture
+  checkpoint="docs/handoffs/$mission/checkpoint.md"
+  head="$(git rev-parse HEAD)"
+  checks_log="$FIX/review-checks"
+  suite_log="$FIX/review-suite"
+  # shellcheck disable=SC1091
+  . .sdd/config.sh
+  contract="$(sed -n '/^<!-- sdd:review-measurement -->$/,/^<!-- \/sdd:review-measurement -->$/p' "$FIX/prompt" |
+    sed '/^<!-- /d; /^```/d')"
+  if [ -f "$FIX/review-paired" ]; then
+    control_start="$SECONDS"
+    control_rc=0; control_suite_rc=0
+    "$kit/tests/check-checkpoint.sh" --green "$checkpoint" > "$FIX/review-control-checks" 2>&1 || control_rc=$?
+    (eval "$TEST_CMD") > "$FIX/review-control-suite" 2>&1 || control_suite_rc=$?
+    printf '%s %s %s %s\n' "$head" "$control_rc" "$control_suite_rc" "$((SECONDS - control_start))" > "$FIX/review-control"
+    cp "$FIX/review-witness" "$FIX/review-control-witness"
+    : > "$FIX/review-witness"
+  fi
+  review_suite=()
+  suite_source=executed
+  suite_offer="$(sed -n '/^<!-- sdd:review-suite -->$/,/^<!-- \/sdd:review-suite -->$/p' "$FIX/prompt" |
+    sed '/^<!-- /d')"
+  if [ -n "$suite_offer" ]; then eval "$suite_offer"; fi
+  suite_world="$(cat "$FIX/suite-world" 2>/dev/null || true)"
+  if [ -n "$suite_world" ]; then
+    test -n "${review_suite[0]-}"
+    case "$suite_world" in
+      missing) review_suite=() ;;
+      log) printf 'truncated\n' > "${review_suite[4]}" ;;
+      mode) review_suite[1]=claude ;;
+      command) review_suite[3]='tests/run-all.sh --list' ;;
+      head) git commit -qm 'Move the fixture head' --allow-empty; head="$(git rev-parse HEAD)" ;;
+      dirty) touch unrelated ;;
+      tool) printf '# Change the active tool\n' >> "$FIX/path/awk" ;;
+    esac
+  fi
+  if [ -n "$contract" ]; then
+    verified_inputs="$head:I1,I2"
+    eval "$contract"
+  else
+    # Measure the legacy path on the unchanged runner before switching the contract.
+    grep -Fq 'tests/check-checkpoint.sh --green <checkpoint>' "$FIX/prompt"
+    check_rc=0; suite_rc=0
+    "$kit/tests/check-checkpoint.sh" --green "$checkpoint" > "$checks_log" 2>&1 || check_rc=$?
+    (eval "$TEST_CMD") > "$suite_log" 2>&1 || suite_rc=$?
+  fi
+  if [ "$suite_world" = dirty ]; then rm -f unrelated; fi
+  printf '%s %s %s\n' "$head" "$check_rc" "$suite_rc" > "$FIX/review-result"
+  printf '%s\n' "$suite_source" > "$FIX/review-suite-source"
+  dir="${checkpoint%/*}"
+  round=1
+  while [ -f "$dir/40-review-r$round.md" ]; do round=$((round + 1)); done
+  report="$dir/40-review-r$round.md"
+  sed -e "s/^reviewed_head:.*/reviewed_head: $head/" \
+    -e "s/^gate:.*/gate: TEST_CMD completed with rc $suite_rc/" \
+    -e 's/^status:.*/status: done/' \
+    -e 's/| <A> | <[^|]*> |/| A | measured in fixture |/' \
+    -e 's/| \*\*<A>\*\* | <[^|]*> |/| **A** | measured in fixture |/' \
+    "$kit/templates/review.md" > "$report"
+  if [ "$check_rc" -ne 0 ]; then
+    sed -i '/^| Code Quality /s/| A |/| B |/' "$report"
+    sed -n '/^  FAIL  /p' "$checks_log" >> "$report"
+  fi
+  {
+    printf '\n<!-- sdd:review-evidence-v1 -->\n'
+    sed -n '/^<!-- sdd:check-evidence /p' "$checks_log"
+    printf '<!-- /sdd:review-evidence-v1 -->\n'
+  } >> "$report"
+  git add -- "$report"
+  git commit -qm "Record fixture round $round"
+fi
 if [ -f "$FIX/hat-cross" ]; then printf 'forbidden\n' > foreign.txt; fi
 if [ -f "$FIX/closed-exec-then-error" ]; then
   mission=docs/handoffs/20260101-codex-fixture
@@ -369,6 +444,187 @@ assert 'The judge extracts Codex receipts from the unknown event bucket' jq -e \
     and any(.latest.detail[]; .mission == "cost-all-unknown" and .cost_usd == 0 and .unknown_cost_sessions == 1)
   ' "$FIX/out"
 )
+
+review_rounds() (
+  local REPO="$FIX/review-repo" MISSION=20260102-review-fixture MDIR
+  local initial head1 head2 r1 r2 r3 second world control_head control_rc control_suite_rc control_elapsed
+  # The adapter stub needs the same clean home as a real sandbox-check, even late in the suite.
+  local -x HOME="$FIX/sdd-codex-check-review"
+  MDIR="docs/handoffs/$MISSION"
+  export SDD_STATE_DIR="$FIX/review-state"
+  trap 'rm -f "$FIX/review-fixture"' EXIT
+  touch "$FIX/signed"
+  mkdir -p "$HOME" "$REPO/$MDIR" "$REPO/.sdd" "$REPO/.agents/skills/codereview" "$KIT/tests"
+  cp "$ROOT/tests/check-checkpoint.sh" "$ROOT/tests/isolate-git.sh" "$KIT/tests/"
+  cd "$REPO" || exit 1
+  git init -q -b review-fixture
+  git config user.email fixture@example.com
+  git config user.name Fixture
+  git config core.hooksPath /dev/null
+  printf '.sdd/logs/\n' > .gitignore
+  printf '# Review skill fixture\n' > .agents/skills/codereview/SKILL.md
+  cat > .sdd/config.sh <<'CONFIG'
+PROJECT_NAME=sdd_agents
+DEFAULT_BRANCH=develop
+TEST_CMD=tests/run-all.sh
+JIRA_ENABLED=false
+CONFIG
+  mkdir -p tests
+  cat > tests/run-all.sh <<'SUITE'
+#!/usr/bin/env bash
+set -eu
+git rev-parse HEAD >> "$FIX/review-suites"
+printf '%s %s\n' "${SDD_CHECK_TAG:-reviewer}" "$(git rev-parse HEAD)" >> "$FIX/review-suite-producers"
+test -f affected
+echo 'suite complete'
+SUITE
+  chmod +x tests/run-all.sh
+  printf -- '---\nmissao: %s\nbranch: review-fixture\naprovacao: auto\n---\n# Mission\n' "$MISSION" > "$MDIR/00-missao.md"
+  : > "$MDIR/01-plano.md"
+  : > "$MDIR/checkpoint-notas.md"
+  for handoff in 20-handoff-exec 30-handoff-qa; do
+    printf -- '---\nstatus: done\ngate: The CLI and configured suite passed.\n---\n# Evidence\n\n## TL;DR\n\nThe fixture is ready for review.\n' > "$MDIR/$handoff.md"
+  done
+  printf 'pass\n' > stable
+  printf 'pass\n' > affected
+  git add . && git commit -qm 'Prepare fixture inputs'
+  initial="$(git rev-parse --short HEAD)"
+  cat > "$MDIR/checkpoint.md" <<CHECKPOINT
+| ID | Incremento | Check (comando → esperado) | Status | Commit |
+|---|---|---|---|---|
+| I1 | Stable | \`echo I1 >> '$FIX/review-witness'; cat stable\` → \`pass\` | done | $initial |
+| I2 | Affected | \`echo I2 >> '$FIX/review-witness'; cat affected\` → \`pass\` | done | $initial |
+
+<!-- sdd:review-inputs-v1 -->
+sdd:review-inputs I1 stable @cat
+sdd:review-inputs I2 affected @cat
+<!-- /sdd:review-inputs-v1 -->
+CHECKPOINT
+  git add "$MDIR" && git commit -qm 'Declare measured Checks'
+  r1="$MDIR/40-review-r1.md"; r2="$MDIR/40-review-r2.md"; r3="$MDIR/40-review-r3.md"
+  printf 'review\n' > "$FIX/review-fixture"
+  review_round() {
+    local expected="$1" check_rc="$2" head run_rc=0 start
+    : > "$FIX/prompt"; : > "$FIX/review-witness"; : > "$FIX/review-suites"
+    rm -f -- "$FIX/review-result" "$FIX/review-checks" "$FIX/review-suite" "$FIX/review-suite-source"
+    start="$SECONDS"
+    run --phase REVIEW --max-phases 1 || run_rc=$?
+    head="$(git rev-parse HEAD^)"
+    printf '  review fixture: %s head=%s checks=%s check_rc=%s suite_calls=%s runner_rc=%s elapsed=%ss\n' \
+      "$3" "$head" "$(paste -sd, "$FIX/review-witness")" "$check_rc" "$(wc -l < "$FIX/review-suites")" "$run_rc" "$((SECONDS - start))"
+    assert "$3: runner returned from the selected round" test "$run_rc" = 0
+    assert "$3: verdict and head" grep -Fxq "$head $check_rc 0" "$FIX/review-result"
+    assert "$3: executed Checks" test "$(cat "$FIX/review-witness")" = "$expected"
+    assert "$3: suite ran on the recorded head" grep -Fxq "$head" "$FIX/review-suites"
+    assert "$3: reviewer suite completed" grep -Fxq 'suite complete' "$FIX/review-suite"
+  }
+  review_round $'I1\nI2' 0 'first review'
+  head1="$(git rev-parse HEAD^)"
+  assert 'first report names reviewed head' grep -Fxq "reviewed_head: $head1" "$r1"
+  advance() {
+    printf 'pass\n\n' > affected
+    printf '| R1 | New | `echo R1 >> %q; echo pass` → `pass` | done | %s |\n' "$FIX/review-witness" "$initial" >> "$MDIR/checkpoint.md"
+    git add . && git commit -qm 'Change one input and add a Check'
+  }
+  advance
+  : > "$FIX/review-paired"
+  review_round $'I2\nR1' 0 'second review'
+  mv "$FIX/review-paired" "$FIX/review-paired-done"
+  second="$(git rev-parse HEAD)"
+  head2="$(git rev-parse HEAD^)"
+  read -r control_head control_rc control_suite_rc control_elapsed < "$FIX/review-control"
+  assert 'explicit full and selective control use the same head and verdict' test "$control_head $control_rc $control_suite_rc" = "$head2 0 0"
+  assert 'explicit full control executes all Checks' test "$(cat "$FIX/review-control-witness")" = $'I1\nI2\nR1'
+  assert 'explicit full control also completed the suite' grep -Fxq 'suite complete' "$FIX/review-control-suite"
+  printf '  review fixture: explicit full head=%s checks=I1,I2,R1 review_suite=1 rc=0 elapsed=%ss\n' "$control_head" "$control_elapsed"
+  assert 'second report names the original execution' grep -Fq "\"origin_head\":\"$head1\"" "$r2"
+  review_round $'R1' 0 'third review'
+  assert 'third report still points to the original execution' grep -Fq "\"origin_head\":\"$head1\"" "$r3"
+  assert 'third report pins the original round' grep -Fq '"origin_round":1' "$r3"
+
+  for world in incomplete divergent wrong-previous ambiguous edited-origin legacy no-proof restored failing; do
+    git reset -q --hard "$head2"
+    if [ "$world" != restored ]; then git show "$second:$r2" > "$r2"; fi
+    case "$world" in
+      incomplete) sed -i '/^<!-- sdd:check-evidence .*"id":"I1"/d' "$r2" ;;
+      divergent) sed -i "s/\"origin_head\":\"$head1\"/\"origin_head\":\"$head2\"/" "$r2" ;;
+      wrong-previous) sed -i "s/\"previous_head\":\"$head1\"/\"previous_head\":\"$head2\"/" "$r2" ;;
+      ambiguous) sed -i '/^<!-- sdd:check-evidence .*"id":"I1"/p' "$r2" ;;
+      edited-origin)
+        git add "$r2" && git commit -qm 'Record the intermediate round'
+        printf '\nEdited after the original round.\n' >> "$r1"
+        ;;
+      legacy) sed -i '/^reviewed_head:/d' "$r2" ;;
+      no-proof) sed -i '/^<!-- sdd:review-evidence-v1 -->/,/^<!-- \/sdd:review-evidence-v1 -->/d' "$r2" ;;
+      restored)
+        git reset -q --hard "$head2^"
+        printf 'pass\n\n' > stable
+        git add stable && git commit -qm 'Change the stable input in the intermediate round'
+        review_round $'I1\nI2\nR1' 0 'second review with changed stable input'
+        printf 'pass\n' > stable
+        git add stable && git commit -qm 'Restore the stable input'
+        ;;
+      failing) printf 'different\n' > affected ;;
+    esac
+    git add -A
+    if [ "$world" != restored ]; then git commit -qm "Build the $world fixture"; fi
+    case "$world" in
+      legacy|no-proof) review_round $'I1\nI2\nR1' 0 "$world" ;;
+      restored) review_round $'I1\nR1' 0 "$world" ;;
+      failing)
+        review_round $'I2\nR1' 1 "$world"
+        assert 'report records the affected Check diagnostic' grep -Fq "I2: expected 'pass', got 'different' (rc 0)" "$r3"
+        assert 'report records the independent suite' grep -Fxq 'gate: TEST_CMD completed with rc 0' "$r3"
+        ;;
+      *) review_round $'I1\nR1' 0 "$world" ;;
+    esac
+  done
+  printf '  ok    review rounds preserve original evidence and exact-head integration\n'
+  printf '%s\n' '#!/usr/bin/env bash' 'exec /usr/bin/awk "$@"' > "$FIX/path/awk"
+  chmod +x "$FIX/path/awk"
+  local world_head reviewed want_source want_check
+  for world in valid missing log mode command head dirty tool failing; do
+    git reset -q --hard "$head2"
+    if [ "$world" = failing ]; then
+      printf 'different\n' > affected
+      git add affected && git commit -qm 'Expose an affected Check failure'
+    fi
+    world_head="$(git rev-parse HEAD)"
+    : > "$FIX/review-suites"; : > "$FIX/review-witness"; : > "$FIX/prompt"
+    : > "$FIX/review-suite-producers"
+    rm -f -- "$FIX/review-result" "$FIX/review-checks" "$FIX/review-suite" "$FIX/review-suite-source"
+    case "$world" in
+      valid|failing) rm -f "$FIX/suite-world"; want_source=reused ;;
+      *) printf '%s\n' "$world" > "$FIX/suite-world"; want_source=executed ;;
+    esac
+    # The fixture measures nominal reuse, even when the surrounding sensor runs in the catalogue.
+    SDD_MUTANT='' SDD_MUTANT_FIRST='' run --max-phases 1 || :
+    reviewed="$(git rev-parse HEAD^)"
+    want_check=0
+    if [ "$world" = failing ]; then want_check=1; fi
+    assert "$world: Check and suite verdicts are independent" \
+      grep -Fxq "$reviewed $want_check 0" "$FIX/review-result"
+    assert "$world: selected suite source" grep -Fxq "$want_source" "$FIX/review-suite-source"
+    assert "$world: earlier gate ran the full suite" \
+      grep -Eq "^sdd-gate-exec-test-.* $world_head$" "$FIX/review-suite-producers"
+    if [ "$want_source" = executed ]; then
+      assert "$world: reviewer ran its own full suite" \
+        grep -Fxq "reviewer $reviewed" "$FIX/review-suite-producers"
+    else
+      assert "$world: only the producer ran the suite on the reviewed head" \
+        test "$(grep -Fxc "$reviewed" "$FIX/review-suites")" = 1
+    fi
+    if [ "$want_check" = 0 ]; then
+      assert "$world: runner revalidates the suite on the report commit" \
+        grep -Eq "^sdd-gate-review-test-.* $(git rev-parse HEAD)$" "$FIX/review-suite-producers"
+    fi
+    printf '  suite fixture: world=%s head=%s producer_head=%s source=%s check_rc=%s same_head_calls=%s\n' \
+      "$world" "$reviewed" "$world_head" "$want_source" "$want_check" "$(grep -Fxc "$reviewed" "$FIX/review-suites")"
+  done
+  printf '  ok    review reuses only a verified full suite on the same head\n'
+
+)
+review_rounds
 
 # The live worker validates the signed cap. Only the model and host checks are fixtures.
 (

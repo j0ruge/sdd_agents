@@ -60,6 +60,29 @@ atualizado: <YYYY-MM-DD HH:MM>
 > ⚠️ Missão começada **antes** de `20260904-a-dieta-de-contexto` mantém as notas dentro do próprio
 > `checkpoint.md`: o runner detecta pela presença do arquivo irmão e não migra nada em voo.
 
+## Insumos dos Checks da REVIEW (opcional)
+
+Declare os insumos fora da tabela. Só declare um Check após inspecionar a célula e confirmar
+um conjunto finito de arquivos diretos e transitivos, configurações e ferramentas efetivas.
+Cada declaração tem um ID, caminhos literais relativos à raiz e ferramentas identificadas por
+`@<nome>`. Uma leitura dinâmica, efeito colateral relevante ou dependência externa cuja identidade
+não pode ser verificada exige execução. Checks que leem logs do runner ou metadados da sessão, como o
+ID de coordenação e o rótulo do reflog, ficam fora do opt-in.
+
+~~~text
+<!-- sdd:review-inputs-v1 -->
+sdd:review-inputs I1 tests/check-example.sh tests/fixtures/example.txt @cat
+<!-- /sdd:review-inputs-v1 -->
+~~~
+
+Na REVIEW, `--green <checkpoint> --review <missão>` consulta a base pelo leitor do kit.
+O revisor passa `--verified-inputs <sha>:<ids>` com os IDs cuja declaração ele conferiu
+contra os insumos completos. O SHA deve ser o HEAD revisado. Sem essa confirmação e uma
+prova compatível, o sensor executa a célula. A chamada `--green <checkpoint>` mede todas
+as linhas concluídas. Guarde os registros `sdd:check-evidence` produzidos pelo sensor no relatório
+da rodada, entre `<!-- sdd:review-evidence-v1 -->` e `<!-- /sdd:review-evidence-v1 -->`.
+A evidência vincula a rodada ao SHA revisado e usa os arquivos inteiros, incluindo o instrumento.
+
 ## Incrementos de fix (QA e REVIEW)
 
 > Duas fases escrevem na tabela acima depois do EXEC, pelo mesmo motivo e pela mesma rota: quem
