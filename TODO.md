@@ -179,20 +179,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Contrato e configuração
 
-- [ ] **Uma citação aninhada no item faz a saúde selecionar uma cópia de R3** —
-  `tests/check-health.sh:179` (`--findings-baseline`) — A sonda antiga aceitava uma célula de citação
-  aninhada e acusava duplicidade quando a tabela real vinha depois.
-  R20 passou o arquivo de achados e o baseline direto ao validador. RESOLVED by fd03d2d5
-  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r16.md`
-  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
-
-- [ ] **A leitura de R3 perde tabelas externas após outros blocos de lista** —
-  `tests/check-health.sh:179` (`--findings-baseline`) — A sonda antiga perdia tabelas externas depois
-  de cercas citadas ou blocos HTML de uma lista. O caso antecede R11.
-  R20 faz a sonda validar a contagem com arquivos de dados. RESOLVED by fd03d2d5
-  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r11.md`
-  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-08)
-
 - [ ] **A leitura de R3 aceita linhas de blocos HTML** —
   `tests/check-checkpoint.sh:1293` (`markdown_atx(text)`) — Na r9, o leitor emitiu R3 dentro de `<pre>`.
   R20 retirou esse leitor da sonda de saúde. Direção: conferir o encerramento da tabela no replay atual.
@@ -280,52 +266,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
-- [ ] **O boot do handoff de EXEC pede o Check arquivado de R19** —
-  `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md:174` (`linha R19 do checkpoint`)
-  A instrução exige quatro marcas removidas e o índice ainda descreve a tabela anterior.
-  Direção: apontar o boot para R20 e identificar a receita de R19 como histórica. RESOLVED by ddfb910a
-  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r20.md`
-  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
-
 - [ ] **A contagem da varredura de credenciais da r15 carece do resultado bruto** —
   `docs/handoffs/20261130-sdd-delta-checks/40-review-r15.md:64` (`Regex e Gitleaks`)
   O relatório informa os zeros, mas a saída da medição não está vinculada.
   Direção: vincular a saída da varredura original quando estiver disponível.
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r16.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
-
-- [ ] **O TL;DR de R12 generaliza a seleção da tabela externa** —
-  `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md:18` (`R12 preserva o parágrafo citado`)
-  A garantia abrange exemplos de tabela externa para os quais o leitor omite R3.
-  Direção: explicitar os controles medidos no EXEC. RESOLVED by fe09c95a
-  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r12.md`
-  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
-
-- [ ] **O handoff de R11 generaliza o controle de parágrafo citado** —
-  `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md:95` (`A citação com parágrafo aberto conserva`) —
-  A garantia inclui a continuação recuada que o leitor interpreta como fim do parágrafo.
-  Direção: citar o controle de uma linha medido pelo EXEC. RESOLVED by ddfb910a
-  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r11.md`
-  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-08)
-
-- [ ] **O TL;DR do EXEC generaliza a fronteira de lista medida em R9** —
-  `docs/handoffs/20261130-sdd-delta-checks/20-handoff-exec.md:18` (`R9 mantém a leitura de R3`) —
-  A garantia anunciada inclui o parágrafo de lista que ainda produz R3.
-  Direção: descrever os contrastes realmente medidos em R9. RESOLVED by 07c3f32d
-  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r9.md`
-  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-08)
-
-- [ ] **O exemplo da REVIEW omite a escolha de replay integral** —
-  `agents/sdd-reviewer.md:70` (`--review "$mission"`) — a receita usa seleção até quando há insumo incerto.
-  Direção: explicitar o replay integral quando a declaração não pode ser confirmada. RESOLVED by ddfb910a
-  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r1.md`
-  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-07)
-
-- [ ] **A seção REVIEW do manual manda repetir a suíte com prova válida** —
-  `docs/pipeline.md:468` (`When proof is missing`) — a seção do worker permite aproveitar a execução do produtor.
-  Direção: verificar a prova e executar a suíte integral quando ela faltar. RESOLVED by ddfb910a
-  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r1.md`
-  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-07)
 
 - [ ] **O handoff de R8 da L5b não vincula a saída das sabotagens aos resultados** —
   `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/20-handoff-exec.md:88`
@@ -354,12 +300,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Idioma
 
 ### Custo e escala
-
-- [ ] **A rodada delta reexecuta todos os Checks já verdes** — `agents/sdd-reviewer.md:47` (`Run the review`) —
-  Na L5c, a REVIEW integral levou 20min43s e a delta 44min23s. Na segunda, a suíte levou 1.244 s e os 10 Checks
-  levaram 1.298 s. Direção: reaproveitar provas verdes e medir os Checks executados. RESOLVED by 411541b2
-  Fonte: `docs/handoffs/20261130-sdd-delta-checks/01-plano.md`
-  — descoberto por `sdd-worker` na avaliação da L5c (2026-11-30)
 
 - [ ] **Um incremento que roda por quase 1 h não cabe no `sdd-executor`, que não tem `Monitor`** —
   `agents/sdd-executor.md:7` (`disallowedTools`) — a fronteira do chapéu
