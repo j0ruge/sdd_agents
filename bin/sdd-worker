@@ -1952,7 +1952,9 @@ review_acknowledged_finding() {
     select(.isResolved and .comments.totalCount >= 2 and
            .comments.nodes[0].author == {login:"coderabbitai",__typename:"Bot"} and
            .comments.nodes[1].author.__typename == "User" and ($login | type == "string")) |
-    ("\n\n✅ Confirmed as addressed by @" + $login) as $suffix |
+    (.comments.nodes[0].body |
+      match("\n\n✅ Addressed in commits [0-9a-f]{7,40} to [0-9a-f]{7,40}$").string //
+      ("\n\n✅ Confirmed as addressed by @" + $login)) as $suffix |
     select(.comments.nodes[0].body | endswith($suffix)) |
     .comments.nodes[0].body |= rtrimstr($suffix)
   ' <<< "$1"

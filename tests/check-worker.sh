@@ -2873,6 +2873,11 @@ for world in f-thread f-human f-reply-bad f-reply-race f-resume; do
       finding_worker "f-write-$world" --resolve
       [[ "$W_RC" == 0 && "$(cat "$fx/review-events" 2>/dev/null)" == "$expected" ]] \
         || got="${got:+$got; }CodeRabbit confirmation: rc $W_RC or a repeated write"
+      jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[0].body |=
+            sub("\n\n✅ Confirmed as addressed by @worker-account$"; "\n\n✅ Addressed in commits deadbeef to 0123456")' \
+        "$fx/threads" > "$fx/next"
+      mv "$fx/next" "$fx/threads"
+      ready_is 'the CodeRabbit commit range preserves the verified original finding' 0 "ready $HEADNOW" "f-write-$world"
       jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[0].body |= "New finding. " + .' \
         "$fx/threads" > "$fx/next"
       mv "$fx/next" "$fx/threads"
