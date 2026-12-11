@@ -630,8 +630,9 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **Campanha em Codex acumula cópias de agente defasadas sem aviso** — `bin/sdd:8176` (`PHASE_ENGINE`)
   — o check `agent … stale` do preflight só roda com `PHASE_ENGINE=claude`, e no Codex o runner lê
   `$SDD_HOME/agents/<hat>.md`. No `expiry_guardian`, seis cópias de `.claude/agents/` ficaram atrás do kit
-  `0ad6113e` e só apareceram ao passar a campanha a `harness: claude` (PR #26 de lá). O worker também não tem
-  roteiro da troca: harness, `exec_model`, `allow_unknown_cost`, `PHASE_ENGINE`, reassinatura e cópias.
+  `0ad6113e` e só apareceram ao passar a campanha a `harness: claude` (JRC-Brasil/expiry_guardian#26).
+  O worker também não tem roteiro da troca: harness, `exec_model`, `allow_unknown_cost`, `PHASE_ENGINE`,
+  reassinatura e cópias.
   Direção: avisar cópia defasada nos dois engines e um passo de troca de harness no `commands/sdd-worker.md`
   — found by `Claude` (2026-12-07)
 - [ ] **O `budget` esconde as sessões Codex sem custo depois da troca de harness** — `bin/sdd-worker:1049`
