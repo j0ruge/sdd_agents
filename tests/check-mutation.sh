@@ -9127,17 +9127,18 @@ mutation_witness() { # mutation_witness <sandbox>
     cd -- "$1" || return 2
     /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C GIT_CONFIG_NOSYSTEM=1 \
       GIT_CONFIG_GLOBAL=/dev/null SDD_MUTANT=1 \
-      /usr/bin/timeout --foreground --kill-after=10 60 ./tests/check-entrypoint.sh
+      /usr/bin/timeout --foreground --kill-after=10 60 /usr/bin/bash ./tests/check-entrypoint.sh
   )
 }
 
 mutation_witness_caught() { # mutation_witness_caught <log> (the caller checks rc 1)
-  grep -q '^  FAIL  bin/sdd: the entry point is ' "$1"
+  grep -Fxq "$WITNESS_FAILURE" "$1"
 }
 
 mutation_witness_system() {
   local tool out path
   local -a binaries=() libraries=()
+  [ -z "${BASH_ENV:-}${ENV:-}${LD_PRELOAD:-}${LD_LIBRARY_PATH:-}" ] || return 1
   # This first profile is limited to fixed Linux userland tools and their libraries.
   # Locale and Git configuration are fixed by mutation_witness above.
   for tool in bash basename cat dirname env git grep id mkdir mktemp rm timeout wc; do
@@ -9146,9 +9147,11 @@ mutation_witness_system() {
     binaries+=("$path")
     out="$(/usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C /usr/bin/ldd "$path")" || return 1
     [[ "$out" != *"not found"* ]] || return 1
+    out="$(/usr/bin/awk '$1 ~ /^\// {print $1} $2 == "=>" && $3 ~ /^\// {print $3}' <<< "$out")" || return 1
+    [ -n "$out" ] || return 1
     while read -r path; do
-      [ -n "$path" ] && libraries+=("$path")
-    done < <(awk '$1 ~ /^\// {print $1} $2 == "=>" && $3 ~ /^\// {print $3}' <<< "$out")
+      libraries+=("$path")
+    done <<< "$out"
   done
   [ "${#libraries[@]}" -gt 0 ] || return 1
   {
@@ -9180,20 +9183,25 @@ HASHES
 
 mutation_receipt_hit() { # mutation_receipt_hit <file> <slug> <witness-key>
   local receipt="$1" slug="$2" key="$3"
-  local size
+  local size revision
   local -a lines=()
   [ -f "$receipt" ] && [ ! -L "$receipt" ] && [ -s "$receipt" ] || return 1
   size="$(stat -c '%s' -- "$receipt")" && [ "$size" -le 512 ] || return 1
   mapfile -t lines < "$receipt" || return 1
-  [ "${#lines[@]}" = 4 ] && [[ "${lines[3]}" =~ ^[a-zA-Z0-9_.-]+$ ]] || return 1
-  cmp -s -- "$receipt" <(printf '%s\n' 'sdd-mutation-witness-v1 caught' "$slug" "$key" "${lines[3]}")
+  [ "${#lines[@]}" = 5 ] && [[ "${lines[3]}" =~ ^[0-9a-f]{40}(-|[0-9a-f]{24}-)[a-zA-Z0-9_.-]+$ ]] || return 1
+  revision="${lines[3]%%-*}"
+  git -C "$ROOT" cat-file -e "$revision^{commit}" 2>/dev/null || return 1
+  mutation_witness_caught <(printf '%s\n' "${lines[4]}") || return 1
+  cmp -s -- "$receipt" <(printf '%s\n' 'sdd-mutation-witness-v1 caught' "$slug" "$key" "${lines[3]}" "${lines[4]}")
 }
 
-mutation_receipt_write() { # mutation_receipt_write <file> <slug> <witness-key> <execution-id>
-  local receipt="$1" tmp
-  [[ "$4" =~ ^[a-zA-Z0-9_.-]+$ ]] || return 1
+mutation_receipt_write() { # mutation_receipt_write <file> <slug> <witness-key> <execution-id> <log>
+  local receipt="$1" tmp assertion
+  [[ "$4" =~ ^[0-9a-f]{40}(-|[0-9a-f]{24}-)[a-zA-Z0-9_.-]+$ ]] || return 1
+  assertion="$(grep -Fx "$WITNESS_FAILURE" "$5")" || return 1
+  [[ "$assertion" != *$'\n'* ]] || return 1
   tmp="$(mktemp -- "$receipt.tmp.XXXXXXXX")" || return 1
-  if printf '%s\n' 'sdd-mutation-witness-v1 caught' "$2" "$3" "$4" > "$tmp" \
+  if printf '%s\n' 'sdd-mutation-witness-v1 caught' "$2" "$3" "$4" "$assertion" > "$tmp" \
      && mv -fT -- "$tmp" "$receipt"; then
     return 0
   fi
@@ -9203,7 +9211,8 @@ mutation_receipt_write() { # mutation_receipt_write <file> <slug> <witness-key> 
 
 reuse_selftest() {
   local slug=RUN_entrypoint_unguarded box="$WORK/reuse" receipt="$WORK/receipt"
-  local before after system rc=0
+  local before after system origin rc=0
+  origin="$(git -C "$ROOT" rev-parse HEAD)" || return 1
   system="$(mutation_witness_system)" || return 1
   sandbox "$box" || return 1
   if mutation_witness "$box" > "$WORK/witness.log" 2>&1; then
@@ -9216,7 +9225,7 @@ reuse_selftest() {
   before="$(mutation_witness_key "$box" "$system")" || return 1
   [ "$rc" = 1 ] && mutation_witness_caught "$WORK/witness.log" || return 1
   ! mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
-  mutation_receipt_write "$receipt" "$slug" "$before" fixture-original || return 1
+  mutation_receipt_write "$receipt" "$slug" "$before" "$origin-fixture" "$WORK/witness.log" || return 1
   mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
   ! mutation_receipt_hit "$receipt" "different-mutant" "$before" || return 1
   after="$(mutation_witness_key "$box" "$system different-context")" || return 1
@@ -9227,6 +9236,12 @@ reuse_selftest() {
   chmod a-x "$box/bin/sdd" || return 1
   after="$(mutation_witness_key "$box" "$system")" || return 1
   ! mutation_receipt_hit "$receipt" "$slug" "$after" || return 1
+  printf '\n# A changed runner input for the paired control.\n' >> "$box/bin/sdd"
+  after="$(mutation_witness_key "$box" "$system")" || return 1
+  ! mutation_receipt_hit "$receipt" "$slug" "$after" || return 1
+  mutation_receipt_write "$receipt" "$slug" "$before" "$(printf '%040d' 0)-missing" \
+    "$WORK/witness.log" || return 1
+  ! mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
   printf 'malformed receipt\n' > "$receipt"
   ! mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
   printf '\n' >> "$box/tests/check-entrypoint.sh"
@@ -9236,13 +9251,13 @@ reuse_selftest() {
   PROOF_DIR="$WORK/proofs"
   PROOF_SYSTEM="$system"
   KILLER["$slug"]="$WITNESS_STEP"
-  run_mutant "$slug"
+  SDD_EP_FORCE_FAIL=invalid-stage run_mutant "$slug"
   [ "$(cat "$WORK/$slug.rc")" = 1 ] && [ -s "$WORK/$slug.proof" ] \
     && [ ! -e "$WORK/$slug.reused" ] || return 1
   local original
   original="$(cat "$WORK/$slug.proof")" || return 1
   [ ! -e "$PROOF_DIR/$slug/$original" ] || return 1
-  publish_mutation_receipts fixture-original "$slug" || return 1
+  publish_mutation_receipts "$origin-fixture" "$slug" || return 1
   mv -- "$WORK/$slug" "$WORK/cold-mutant" || return 1
   rm -f -- "$WORK/$slug.proof" || return 1
   REUSE_PROVEN=1
@@ -9259,6 +9274,7 @@ reuse_selftest() {
 
 WITNESS_SLUG=RUN_entrypoint_unguarded
 WITNESS_STEP='entry point cannot fall through into itself'
+WITNESS_FAILURE='  FAIL  bin/sdd: the entry point is `main "$@"`'
 PROOF_DIR='' PROOF_SYSTEM='' REUSE_PROVEN=0
 run_mutant() {
   # Two `local`s on purpose (SC2318): collapsed into one, the `$slug` on the right expands BEFORE
@@ -9310,7 +9326,8 @@ publish_mutation_receipts() { # publish_mutation_receipts <execution-id> <slug> 
     key="$(cat "$WORK/$slug.proof")" || return 1
     [[ "$key" =~ ^[0-9a-f]{64}$ ]] || return 1
     mkdir -p -- "$PROOF_DIR/$slug" &&
-      mutation_receipt_write "$PROOF_DIR/$slug/$key" "$slug" "$key" "$origin" || return 1
+      mutation_receipt_write "$PROOF_DIR/$slug/$key" "$slug" "$key" "$origin" \
+        "$WORK/$slug.witness.log" || return 1
   done
 }
 
