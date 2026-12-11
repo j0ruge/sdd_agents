@@ -1936,8 +1936,30 @@ review_followup_positions() {
   fi
 }
 
+review_resolved_proof() {
+  local root="$1" head="$2" dispositions="$3" record="$4" sha body
+  sha="$(review_disposition_commit "$root" "$head" "$dispositions" "$record")" &&
+    body="$(review_reply_body "$sha" "$record")" &&
+    jq -e --arg body "$body" '
+      .comments.totalCount == 1 or (.comments.totalCount >= 2 and .comments.nodes[1].body == $body)
+    ' >/dev/null <<< "$record"
+}
+
+# A terminal acknowledgment can recover the exact earlier finding for an already resolved thread.
+review_acknowledged_finding() {
+  jq -ce '
+    .comments.nodes[1].author.login as $login |
+    select(.isResolved and .comments.totalCount >= 2 and
+           .comments.nodes[0].author == {login:"coderabbitai",__typename:"Bot"} and
+           .comments.nodes[1].author.__typename == "User" and ($login | type == "string")) |
+    ("\n\n✅ Confirmed as addressed by @" + $login) as $suffix |
+    select(.comments.nodes[0].body | endswith($suffix)) |
+    .comments.nodes[0].body |= rtrimstr($suffix)
+  ' <<< "$1"
+}
+
 review_findings_ready() {
-  local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" dir="$6" request items item record id open total sha body
+  local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" dir="$6" request items item record id open total original
   local claims missing_comment history="${7:-}"
   local followups followup login=""
   request="$(jq -r '[.[] | select(.activeRequest)][0] | if . == null then "" else "\(.author) (review \(.id))" end' <<< "$GH_REVIEWS")"
@@ -1978,12 +2000,16 @@ review_findings_ready() {
   while IFS= read -r item && [ -n "$item" ]; do
     record="$(review_finding_record "$root" "$repo" "$pr" thread "$item")" || return 3
     id="$(jq -r .id <<< "$record")"
-    if ! sha="$(review_disposition_commit "$root" "$head" "$dispositions" "$record")" ||
-       ! body="$(review_reply_body "$sha" "$record")" ||
-       ! jq -e --arg body "$body" '
-          .comments.totalCount == 1 or (.comments.totalCount >= 2 and .comments.nodes[1].body == $body)
-        ' >/dev/null <<< "$record"; then
-      printf 'not-ready threads: resolved thread %s changed after its disposition\n' "$id"; return 1
+    if ! review_resolved_proof "$root" "$head" "$dispositions" "$record"; then
+      if ! original="$(review_acknowledged_finding "$item")" ||
+         ! original="$(review_finding_record "$root" "$repo" "$pr" thread "$original")" ||
+         ! review_resolved_proof "$root" "$head" "$dispositions" "$original"; then
+        printf 'not-ready threads: resolved thread %s changed after its disposition\n' "$id"; return 1
+      fi
+      if [ -z "$login" ]; then login="$(review_reply_login "$root")" || return $?; fi
+      if ! jq -e --arg login "$login" '.comments.nodes[1].author.login == $login' >/dev/null <<< "$item"; then
+        printf 'not-ready threads: resolved thread %s has no verified worker reply\n' "$id"; return 1
+      fi
     fi
     followups="$(review_followup_records "$root" "$repo" "$pr" "$item")" || return 3
     if [ -z "$followups" ]; then continue; fi

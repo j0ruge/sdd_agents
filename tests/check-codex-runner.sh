@@ -134,6 +134,7 @@ if [ -f "$FIX/review-fixture" ]; then
     esac
   fi
   if [ -n "$contract" ]; then
+    verified_inputs="$head:I1,I2"
     eval "$contract"
   else
     # Measure the legacy path on the unchanged runner before switching the contract.

@@ -2037,7 +2037,8 @@ CHECKPOINT
   : > "$RR/other/$mission/.keep" || return 1
   gitc add . && gitc commit -qm 'Declare the integration fixture Checks' || return 1
   origin="$(gitc rev-parse HEAD)" || return 1
-  (cd "$RR" && "$ROOT/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission") > "$evidence" 2>&1 || return 1
+  (cd "$RR" && "$ROOT/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission" \
+    --verified-inputs "$origin:I1,I2") > "$evidence" 2>&1 || return 1
   r3="$MD/40-review-r3.md"; r4="$MD/40-review-r4.md"
   round "$r3" "$origin"
   {
@@ -2061,7 +2062,8 @@ CHECKPOINT
     gitc add src/app.txt && gitc commit -qm 'Change the affected Check input' || return 1
     reviewed="$(gitc rev-parse HEAD)" || return 1
     rc=0
-    (cd "$RR" && "$ROOT/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission") > "$evidence" 2>&1 || rc=$?
+    (cd "$RR" && "$ROOT/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission" \
+      --verified-inputs "$reviewed:I1,I2") > "$evidence" 2>&1 || rc=$?
     [ "$rc" = "$want" ] && grep -Fq 'I1 reused:' "$evidence" &&
       grep -Fq "\"origin_head\":\"$origin\"" "$evidence" &&
       grep -Fq 'I2 executed: inputs changed' "$evidence" || { sed -n '/^  /p' "$evidence"; return 1; }
@@ -2735,16 +2737,17 @@ ready_is 'unreadable review page' 3 '' f-malformed
 ready_is 'failed later review page' 3 '' f-partial
 
 thread_fixture() {
-  jq -cn --arg type "$1" '{data:{repository:{pullRequest:{reviewThreads:{
+  jq -cn --arg type "$1" --arg login "${2:-reviewer}" '{data:{repository:{pullRequest:{reviewThreads:{
     totalCount:1,pageInfo:{hasNextPage:false,endCursor:null},
     nodes:[{id:"thread_A",isResolved:false,comments:{totalCount:1,
-      nodes:[{id:"comment_A",body:"Finding B: handle the missing value.",author:{login:"reviewer",__typename:$type}}]}}]
+      nodes:[{id:"comment_A",body:"Finding B: handle the missing value.",author:{login:$login,__typename:$type}}]}}]
   }}}}}'
 }
 for world in f-thread f-missing f-human f-reply-bad f-reply-race f-resume; do
-  type=Bot
+  type=Bot login=reviewer
   [ "$world" != f-human ] || type=User
-  thread_fixture "$type" > "$BOX/ghfx/$world/threads"
+  [ "$world" != f-thread ] || login=coderabbitai
+  thread_fixture "$type" "$login" > "$BOX/ghfx/$world/threads"
 done
 jq '.data.repository.pullRequest.reviewThreads |=
     (.totalCount = 2 | .pageInfo = {hasNextPage:true,endCursor:"next"} | .nodes = [{id:"thread_first",isResolved:true}])' \
@@ -2862,7 +2865,15 @@ for world in f-thread f-human f-reply-bad f-reply-race f-resume; do
       finding_worker "f-write-$world" --resolve
       [[ "$W_RC" == 0 && "$(cat "$fx/review-events" 2>/dev/null)" == "$expected" ]] \
         || got="${got:+$got; }resumed thread acted twice"
-      jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[0].body += " New finding."' \
+      jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[0].body +=
+            "\n\n✅ Confirmed as addressed by @worker-account"' \
+        "$fx/threads" > "$fx/next"
+      mv "$fx/next" "$fx/threads"
+      ready_is 'the CodeRabbit confirmation preserves the verified original finding' 0 "ready $HEADNOW" "f-write-$world"
+      finding_worker "f-write-$world" --resolve
+      [[ "$W_RC" == 0 && "$(cat "$fx/review-events" 2>/dev/null)" == "$expected" ]] \
+        || got="${got:+$got; }CodeRabbit confirmation: rc $W_RC or a repeated write"
+      jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[0].body |= "New finding. " + .' \
         "$fx/threads" > "$fx/next"
       mv "$fx/next" "$fx/threads"
       ready_is 'edit after the thread was resolved invalidates its disposition' 1 'not-ready threads: ' "f-write-$world"

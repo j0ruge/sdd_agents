@@ -76,7 +76,9 @@ sdd:review-inputs I1 tests/check-example.sh tests/fixtures/example.txt @cat
 ~~~
 
 Na REVIEW, `--green <checkpoint> --review <missão>` consulta a base pelo leitor do kit.
-Sem prova compatível, o sensor executa a célula. A chamada `--green <checkpoint>` mede todas
+O revisor passa `--verified-inputs <sha>:<ids>` com os IDs cuja declaração ele conferiu
+contra os insumos completos. O SHA deve ser o HEAD revisado. Sem essa confirmação e uma
+prova compatível, o sensor executa a célula. A chamada `--green <checkpoint>` mede todas
 as linhas concluídas. Guarde os registros `sdd:check-evidence` produzidos pelo sensor no relatório
 da rodada, entre `<!-- sdd:review-evidence-v1 -->` e `<!-- /sdd:review-evidence-v1 -->`.
 A evidência vincula a rodada ao SHA revisado e usa os arquivos inteiros, incluindo o instrumento.

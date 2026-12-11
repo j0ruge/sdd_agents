@@ -53,9 +53,11 @@ declaration, use the explicit full replay (`--green <checkpoint>` without `--rev
 observe runner logs or session metadata such as the coordination ID and reflog label are ineligible. Pending cells do not run.
 The explicit replay records Check verdicts. It omits reuse evidence when the declaration cannot be confirmed.
 
-Use `tests/check-checkpoint.sh --green <checkpoint> --review <mission>` when the inspection
-allows it. Otherwise omit `--review <mission>` as shown below. Run it from the repository
-root before writing the report or editing the checkpoint. Set `kit` to the trusted kit root named
+Set `verified_inputs` to the full reviewed HEAD followed by a colon and the comma-separated IDs
+whose complete inputs you verified, for example `<head>:I1,I3`. Supply that value from your review
+of the Check and its dependencies. Leave it empty if coverage is uncertain. A declaration stored
+in a checkpoint does not attest to its own coverage. Run from the repository root before writing
+the report or editing the checkpoint. Set `kit` to the trusted kit root named
 in the boot, `checkpoint` to this mission's checkpoint and `mission` to its ID. Create
 `checks_log` and `suite_log` paths outside the checkout and load the configured `TEST_CMD`.
 Keep the Check rc and suite rc independent, and wait for both before grading. Initialize
@@ -68,8 +70,9 @@ run the configured full suite.
 ```bash
 check_rc=0
 suite_rc=0
-# If inspection cannot confirm an opt-in declaration, omit --review "$mission" on this line.
-"$kit/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission" > "$checks_log" 2>&1 || check_rc=$?
+check_command=("$kit/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission")
+if [ -n "${verified_inputs:-}" ]; then check_command+=(--verified-inputs "$verified_inputs"); fi
+"${check_command[@]}" > "$checks_log" 2>&1 || check_rc=$?
 suite_source=executed
 test_suite="${TEST_CMD:-}"
 if [ -z "${test_suite//[[:space:]]/}" ]; then

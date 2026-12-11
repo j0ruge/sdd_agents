@@ -453,7 +453,8 @@ Before grading any round, including a delta, the reviewer inspects the mission's
 and runs the kit's `tests/check-checkpoint.sh --green <checkpoint> --review <mission>` on the head
 under review. The sensor validates the table and considers only `done` Checks. On a full review
 it executes them all. On a delta it consults `sdd review-base` and reuses a green result only
-when the opt-in declaration covers the inputs and every committed passage still matches the
+when the reviewer has confirmed the complete input set and passed `--verified-inputs <head>:<ids>`
+for that exact head. The declaration supplies the inputs to measure. Every committed passage must still match the
 original execution. An altered input, an incomplete chain or an uncertain identity makes the
 Check run from the checkpoint repository's root. If inspection cannot confirm an opt-in
 declaration, use `--green <checkpoint>` to explicitly run every completed Check. Status, phase
@@ -2493,7 +2494,8 @@ naming the first that fails:
 4. `threads`: every page was read and every review thread is resolved. Both inventory and
    readiness reject malformed comment metadata, even on a resolved thread. Only an already resolved
    thread may omit the comments field. A resolved thread with a disposition in the round still has to
-   match the finding recorded there.
+   match the finding recorded there. A terminal CodeRabbit acknowledgment on a resolved thread
+   can recover the exact prior finding only with the authenticated worker's original reply.
 5. `mergeable`: the pull request is `OPEN` and `MERGEABLE`;
 6. `head`: the local `HEAD` is that sha;
 7. `local/ci`: the newest status on that sha in this context from the authenticated GitHub

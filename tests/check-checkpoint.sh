@@ -127,7 +127,7 @@
 #                                                `<k> of <n> … — a partial measure`, never `every one
 #                                                red at HEAD`, even when the list names them all.
 #                                                Run by the planner, never by run-all.sh)
-#        tests/check-checkpoint.sh --green <checkpoint> [--review <mission>]
+#        tests/check-checkpoint.sh --green <checkpoint> [--review <mission> [--verified-inputs <head>:<ids>]]
 #                                               (run only done Checks from the checkpoint's repository
 #                                                root; report drift with expected and actual stdout
 #                                                and the shell rc; rc 93 when there is no done row)
@@ -2088,7 +2088,8 @@ review_record() {
       if (active || sections != 1 || ends != 1) exit 1
     }')" || return 1
   jq -ers --arg mission "$mission" --arg id "$id" --arg head "$head" --argjson round "$round" \
-    --arg want "$want" --arg identity "$identity" --arg inputs "$manifest" '
+    --rawfile want <(printf '%s' "$want") --arg identity "$identity" \
+    --rawfile inputs <(printf '%s' "$manifest") '
     select(all(.[]; type == "object")) |
     map(select(.id == $id)) | select(length == 1) | .[0] |
     select(.v == 1 and .mission == $mission and .head == $head and .round == $round and
@@ -2175,7 +2176,6 @@ review_prior() {
 
 review_emit() {
   local mission="$1" id="$2" decision="$3" reason="$4" identity="$5" want="$6" got="$7" rc="$8" manifest="$9" json
-  printf '  %s %s: %s\n' "$id" "$decision" "$reason"
   if ! json="$(printf '%s\0' "$manifest" "$want" "$got" | jq -Rsc \
     --arg mission "$mission" --arg id "$id" --arg head "$REVIEW_HEAD" \
     --argjson round "$REVIEW_ROUND" --arg decision "$decision" --arg reason "$reason" \
@@ -2185,9 +2185,9 @@ review_emit() {
       {v: 1, $mission, $id, $head, $round, $decision, $reason, $identity, $inputs, $want, $got, $rc} +
       (if $decision == "reused" then {$previous_head, $origin_head, $origin_round} else {} end)')"; then
     printf 'Check %s: could not record review evidence\n' "$id" >&2
-    return 0
+    return 1
   fi
-  printf '<!-- sdd:check-evidence %s -->\n' "$json"
+  printf '  %s %s: %s\n<!-- sdd:check-evidence %s -->\n' "$id" "$decision" "$reason" "$json"
 }
 
 # red_one <checkpoint> [whole | list | only <id>[,<id>…]] — 0 every pending Check is red at HEAD (or
@@ -2198,7 +2198,7 @@ review_emit() {
 # `green` is selected only by --green and verifies completed Checks under the same stdout contract.
 red_one() {
   local path="${1-}" mode="${2-whole}" ids="${3-}" label top rows nf id st chk out rc got want
-  local mission="${4-}" declaration manifest identity reason
+  local mission="${4-}" verified="${5-}" declaration manifest identity reason
   local REVIEW_HEAD REVIEW_ROUND REVIEW_REPORT REVIEW_BASE REVIEW_PREVIOUS REVIEW_REASON
   local REVIEW_ORIGIN_HEAD REVIEW_ORIGIN_ROUND
   local n=0 k=0 bad=0 i p hit target=pending option=--red shown
@@ -2294,8 +2294,11 @@ red_one() {
     fi
     want="$(red_norm "$RED_EXP")"
     if [ -n "$mission" ]; then
-      identity=''; manifest=''; reason='no eligible declaration'
-      if declaration="$(review_declaration "$path" "$id")"; then
+      identity=''; manifest=''; reason='input coverage not verified by reviewer'
+      if [ "${verified%%:*}" = "$REVIEW_HEAD" ] && [[ ",${verified#*:}," == *",$id,"* ]]; then
+        reason='no eligible declaration'
+      fi
+      if [ "$reason" = 'no eligible declaration' ] && declaration="$(review_declaration "$path" "$id")"; then
         reason='inputs or environment unverified'
         if manifest="$(review_identity "$top" "$declaration" "$chk")"; then
           identity="$(printf '%s\n' "$manifest" | sha256sum)"
@@ -2306,12 +2309,16 @@ red_one() {
         reason="$REVIEW_REASON"
         if [ -n "$REVIEW_PREVIOUS" ]; then
           if review_prior "$top" "$path" "$mission" "$id" "$want" "$identity" "$manifest"; then
-            if [ "$(git -C "$top" rev-parse --verify HEAD)" != "$REVIEW_HEAD" ]; then
-              fail "$label: HEAD changed before reusing evidence for $id"
-              return 1
+            if [ "$(review_identity "$top" "$declaration" "$chk")" = "$manifest" ]; then
+              if [ "$(git -C "$top" rev-parse --verify HEAD)" != "$REVIEW_HEAD" ]; then
+                fail "$label: HEAD changed before reusing evidence for $id"
+                return 1
+              fi
+              review_emit "$mission" "$id" reused "$REVIEW_REASON" "$identity" "$want" "$want" 0 "$manifest" || return 1
+              continue
             fi
-            review_emit "$mission" "$id" reused "$REVIEW_REASON" "$identity" "$want" "$want" 0 "$manifest" || return 1
-            continue
+            identity=''; manifest=''
+            REVIEW_REASON='inputs changed before reuse'
           fi
           reason="$REVIEW_REASON"
         fi
@@ -2320,7 +2327,9 @@ red_one() {
     out="$(CDPATH='' cd -- "$top" && bash -c "$RED_CMD" 2>/dev/null < /dev/null)"; rc=$?
     got="$(red_norm "$out")"
     if [ -n "$mission" ]; then
-      if [ -z "$got" ] || { [ -n "$identity" ] && [ "$(review_identity "$top" "$declaration" "$chk")" != "$manifest" ]; }; then
+      # Decide eligibility before serialization can normalize distinct bytes to the same text.
+      if [ -z "$got" ] || [ "$got" != "$want" ] ||
+         { [ -n "$identity" ] && [ "$(review_identity "$top" "$declaration" "$chk")" != "$manifest" ]; }; then
         identity=''; manifest=''
       fi
       if [ "$(git -C "$top" rev-parse --verify HEAD)" != "$REVIEW_HEAD" ]; then
@@ -2701,6 +2710,9 @@ selective_review_fixture() (
       return 1
     fi
   }
+  measure_verified() {
+    measure "$1" "$2" --review "$mission" --verified-inputs "$(git rev-parse HEAD):I1,I2,I3,I6,I7"
+  }
   save_round() {
     printf -- '---\nreviewed_head: %s\n---\n\n<!-- sdd:review-evidence-v1 -->\n' "$base" > "$report"
     sed -n '/^<!-- sdd:check-evidence /p' "$output" >> "$report"
@@ -2709,7 +2721,7 @@ selective_review_fixture() (
   write_checkpoint first
   git add . && git commit -qm fixture
   base="$(git rev-parse HEAD)"
-  measure $'I1\nI2\nI3\nI6' 0 --review "$mission" || exit 1
+  measure_verified $'I1\nI2\nI3\nI6' 0 || exit 1
   grep -qF 'I1 executed: full review' "$output" || exit 1
   save_round
   git add "$report" && git commit -qm evidence
@@ -2718,10 +2730,13 @@ selective_review_fixture() (
   git add . && git commit -qm delta
   delta="$(git rev-parse HEAD)"
   measure $'I1\nI2\nI3\nI6\nR1' 0 || exit 1
-  measure $'I2\nI3\nI6\nR1' 0 --review "$mission" || exit 1
+  measure $'I1\nI2\nI3\nI6\nR1' 0 --review "$mission" || exit 1
+  grep -qF 'I1 executed: input coverage not verified by reviewer' "$output" || exit 1
+  measure $'I1\nI2\nI3\nI6\nR1' 0 --review "$mission" --verified-inputs "$base:I1" || exit 1
+  measure_verified $'I2\nI3\nI6\nR1' 0 || exit 1
   grep -qF 'I1 reused:' "$output" || exit 1
   grep -qF 'I2 executed: inputs changed' "$output" || exit 1
-  grep -qF 'R1 executed: no eligible declaration' "$output" || exit 1
+  grep -qF 'R1 executed: input coverage not verified by reviewer' "$output" || exit 1
   grep -qF 'I6 executed: inputs or environment unverified' "$output" || exit 1
 
   for scenario in cell expected declaration comment transitive rename config reader sensor environment missing ambiguous dirty; do
@@ -2751,12 +2766,15 @@ a\--> End of the example.
       git add . && git commit -qm "$scenario" --allow-empty
     fi
     if [ "$scenario" = expected ]; then
-      measure $'I1\nI2\nI3\nI6\nR1' 1 --review "$mission" || exit 1
+      measure_verified $'I1\nI2\nI3\nI6\nR1' 1 || exit 1
       grep -qF "I1: expected 'fresh', got 'pass' (rc 0)" "$output" || exit 1
+      sed -n 's/^<!-- sdd:check-evidence \(.*\) -->$/\1/p' "$output" |
+        jq -es 'any(.[]; .id == "I1" and .want != .got and .identity == "" and .inputs == "")' \
+        >/dev/null || exit 1
     elif [ "$scenario" = environment ]; then
-      SELECTIVE_FIXTURE_CONTEXT=changed measure $'I1\nI2\nI3\nI6\nR1' 0 --review "$mission" || exit 1
+      SELECTIVE_FIXTURE_CONTEXT=changed measure_verified $'I1\nI2\nI3\nI6\nR1' 0 || exit 1
     else
-      measure $'I1\nI2\nI3\nI6\nR1' 0 --review "$mission" || exit 1
+      measure_verified $'I1\nI2\nI3\nI6\nR1' 0 || exit 1
     fi
     case "$scenario" in
       reader) cp "$ROOT/bin/sdd" "$kit/bin/" ;;
@@ -2768,7 +2786,7 @@ a\--> End of the example.
   cp_row "$checkpoint" I7 "${bt}echo I7 >> '$witness'; printf ' '${bt} → ${bt} ${bt}"
   sed -i '/^sdd:review-inputs I1/a sdd:review-inputs I7 stable' "$checkpoint"
   git add "$checkpoint" && git commit -qm 'Record an ordinary Check with blank output'
-  measure $'I2\nI3\nI6\nR1\nI7' 1 --review "$mission" || exit 1
+  measure_verified $'I2\nI3\nI6\nR1\nI7' 1 || exit 1
   grep -qF "I7: expected '', got <empty stdout> (rc 0)" "$output" || exit 1
   sed -n 's/^<!-- sdd:check-evidence \(.*\) -->$/\1/p' "$output" > "$box/blank-evidence"
   jq -es 'any(.[]; .id == "I7" and .decision == "executed") and
@@ -2784,12 +2802,20 @@ a\--> End of the example.
   sed -i 's/^reviewed_head: .*/reviewed_head: "'"$quoted"'"/' "$report"
   git add "$report" && git commit -qm 'Record the abbreviated commit in quotes'
   git cherry-pick "$delta" >/dev/null
-  measure $'I2\nI3\nI6\nR1' 0 --review "$mission" || exit 1
+  measure_verified $'I2\nI3\nI6\nR1' 0 || exit 1
   local REVIEW_HEAD="$base" REVIEW_ROUND=2 large
   printf -v large '%0132000d' 1
   review_emit "$mission" I7 executed 'large measured output' '' 'short outcome' "$large" 0 '' > "$output"
   sed -n 's/^<!-- sdd:check-evidence \(.*\) -->$/\1/p' "$output" |
     jq -es 'length == 1 and .[0].id == "I7" and (.[0].got | length) == 132000' >/dev/null || exit 1
+  {
+    printf '%s\n' '<!-- sdd:review-evidence-v1 -->'
+    review_emit "$mission" I7 executed 'large manifest' 'proof' 'pass' 'pass' 0 "$large"
+    printf '%s\n' '<!-- /sdd:review-evidence-v1 -->'
+  } | sed '/^  I7 /d' > "$output"
+  [[ "$(review_record "$mission" I7 "$base" 2 pass proof "$large" < "$output")" == executed ]] || exit 1
+  if (jq() { return 1; }; review_emit "$mission" I7 executed 'write failure' 'proof' 'pass' 'pass' 0 '') \
+      > "$output" 2>/dev/null || [ -s "$output" ]; then exit 1; fi
   pass 'selective review accepts quoted commits and ignores Markdown examples'
 )
 
@@ -4526,10 +4552,14 @@ case "${1:-}" in
   --calibrate) calibrate "${2-}"; exit $? ;;
   --red)      red_args "$@"; exit $? ;;
   --green)    if [ "$#" -le 2 ]; then red_one "${2-}" green; exit $?; fi
-              if [ "$#" -eq 4 ] && [ "$3" = --review ] && [[ "$4" =~ ^[0-9]{8}-[a-z0-9-]+$ ]]; then
-                red_one "$2" green '' "$4"; exit $?
+              if [ "$#" -ge 4 ] && [ "$3" = --review ] && [[ "$4" =~ ^[0-9]{8}-[a-z0-9-]+$ ]]; then
+                if [ "$#" -eq 4 ]; then red_one "$2" green '' "$4"; exit $?; fi
+                if [ "$#" -eq 6 ] && [ "$5" = --verified-inputs ] &&
+                   [[ "$6" =~ ^([0-9a-f]{40}|[0-9a-f]{64}):[IFR][0-9]+(,[IFR][0-9]+)*$ ]]; then
+                  red_one "$2" green '' "$4" "$6"; exit $?
+                fi
               fi
-              fail '--green takes one checkpoint path and optional --review <mission>'; exit 96 ;;
+              fail '--green takes a checkpoint, optional --review <mission> and optional --verified-inputs <head>:<ids>'; exit 96 ;;
   '')         selftest || exit $?
               rc=0
               calibrate "$ROOT" || rc=1

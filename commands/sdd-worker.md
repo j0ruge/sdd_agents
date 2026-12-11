@@ -625,7 +625,9 @@ Carry still-valid dispositions into each new round. The command verifies that ea
 is in the PR head's history. For an already resolved worker thread, the inventory lists each
 comment after the original finding and worker reply as a separate `comment` record. Review each bot
 follow-up and record its own disposition. The original reply must still match the current finding
-and its evidence commit. Earlier committed dispositions identify a handled thread even with one
+and its evidence commit. A terminal CodeRabbit confirmation on an already resolved thread
+preserves proof only when the prior fingerprint and the authenticated worker's exact reply
+both verify. Earlier committed dispositions identify a handled thread even with one
 comment left. A known follow-up cannot supply the finding or reply evidence. The newest round supplies
 current evidence. Verify comment positions before any reply or resolution. Leave human and
 ambiguous findings for GitHub action by the
