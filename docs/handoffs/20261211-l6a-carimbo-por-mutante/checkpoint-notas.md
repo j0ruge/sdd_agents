@@ -51,3 +51,9 @@
   que abriu a execução. A fixture interna simula herdar o contexto externo
   e conserva as variáveis do seu próprio teste. As provas de parada e de
   reúso passaram. Falha original em `/tmp/sdd-l6a-control-repair.vqwfvL08`.
+- O controle completo `SDD_MUTANT=1 tests/check-health.sh` passou com rc 0
+  em `/tmp/sdd-l6a-control-repair.eDZRQabU`. Às 14h27, a carga inicial
+  recomeçou com 12 jobs e o commit `5ea1bf3b551d8de5f45d87f1473b8cb0d610b7bd`.
+  Unidade de teste `sdd-l6a-paired-5ea1bf3b.service`, registros em
+  `/home/joruge/.local/state/sdd-l6a/paired.YjZ3vaGh/`. A pré-checagem do
+  clone confirmou as 75 âncoras. A campanha segue em condução direta.
