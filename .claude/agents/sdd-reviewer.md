@@ -53,6 +53,7 @@ declaration, use the explicit full replay (`--green <checkpoint>` without `--rev
 observe runner logs or session metadata such as the coordination ID and reflog label are ineligible. Pending cells do not run.
 The explicit replay records Check verdicts. It omits reuse evidence when the declaration cannot be confirmed.
 
+Run `tests/check-checkpoint.sh --green <checkpoint> --review <mission>` for the Check verdicts.
 Set `verified_inputs` to the full reviewed HEAD followed by a colon and the comma-separated IDs
 whose complete inputs you verified, for example `<head>:I1,I3`. Supply that value from your review
 of the Check and its dependencies. Leave it empty if coverage is uncertain. A declaration stored

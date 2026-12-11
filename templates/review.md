@@ -26,8 +26,9 @@ Em `gate:`, informe o comando integral de suíte, SHA, rc e se a suíte executou
 reaproveitada. No reúso, cite o produtor da rodada e o log original. Registre o resultado
 da suíte mesmo quando um Check divergir.
 
-Antes da nota, registre o comando de replay, incluindo `--verified-inputs <sha>:<ids>` quando
-usado, o rc agregado e o SHA avaliado. Informe por Check a decisão e o motivo. No reúso, cite o relatório
+Antes da nota, registre o comando `tests/check-checkpoint.sh --green <checkpoint> --review <missão>`,
+acrescente `--verified-inputs <sha>:<ids>` quando usado e informe o rc agregado e o SHA avaliado.
+Informe por Check a decisão e o motivo. No reúso, cite o relatório
 anterior e a rodada e o SHA da execução original. Copie as linhas `sdd:check-evidence` do sensor
 sem editar, na ordem emitida, entre os marcadores abaixo. Retire a cerca Markdown ao escrever a prova.
 
