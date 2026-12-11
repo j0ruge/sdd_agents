@@ -16,6 +16,8 @@
 #                                            (minutes: ONE mutant against the suite, or against one
 #                                             sensor in seconds — a HINT before a commit, never the
 #                                             verdict; exit 0 = caught, 1 = not caught or no answer)
+#        tests/check-mutation.sh --reuse-selftest
+#                                            (probe the witness and its receipt in a temporary copy)
 #        tests/check-mutation.sh --touched <rev> [--list]
 #                                            (seconds to minutes: the mutants whose last killer, in
 #                                             the map `sdd health` writes, is a sensor the diff of
@@ -47,13 +49,16 @@ ROOT="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # hour, `sdd health` names no culprit, and both were anchors today's merges had broken. Applying
 # the 389 without running the suite found them in 20 seconds. So the fast suite asks this question
 # on every gate, and the expensive one stays where 4c86712 put it.
-ANCHORS_ONLY=0 ONLY_SLUG="" ONLY_SENSOR="" TOUCHED_REV="" TOUCHED_LIST=0
-USAGE="want nothing, --anchors, --only <slug> [sensor.sh], or --touched <rev> [--list]"
+ANCHORS_ONLY=0 ONLY_SLUG="" ONLY_SENSOR="" TOUCHED_REV="" TOUCHED_LIST=0 REUSE_SELFTEST=0
+USAGE="want nothing, --anchors, --only <slug> [sensor.sh], --touched <rev> [--list], or --reuse-selftest"
 case "${1:-}" in
   "") [ "$#" -le 1 ] || { echo "check-mutation.sh: unexpected argument '$2' ($USAGE)" >&2; exit 2; } ;;
   --anchors)
     [ "$#" -eq 1 ] || { echo "check-mutation.sh: --anchors takes no argument, got '$2' ($USAGE)" >&2; exit 2; }
     ANCHORS_ONLY=1 ;;
+  --reuse-selftest)
+    [ "$#" -eq 1 ] || { echo "check-mutation.sh: --reuse-selftest takes no argument" >&2; exit 2; }
+    REUSE_SELFTEST=1 ;;
   --only)
     if [ "$#" -lt 2 ] || [ "$#" -gt 3 ] || [ -z "$2" ]; then
       echo "check-mutation.sh: --only takes a catalogue slug and at most one sensor ($USAGE)" >&2; exit 2
@@ -9024,13 +9029,13 @@ in_gap_list() { # in_gap_list <slug>
 }
 
 sandbox() { # sandbox <target-dir> — the whole kit the suite needs, and nothing more
-  mkdir -p "$1"
+  mkdir -p "$1" || return 1
   # `agents/` earned its place here the day check-preflight.sh started asserting that a drifted
   # .claude/agents/ copy fails: its fixture runs `sdd install`, and with no agents/ to install from
   # there is no copy to drift — the assertions would pass vacuously in every sandbox while the
   # control run stayed green. It is NOT copied for check-lang.sh, which reads it too but is guarded
   # out of the mutants; adding it here does not make that guard removable.
-  cp -r "$ROOT/bin" "$ROOT/tests" "$ROOT/templates" "$ROOT/config" "$ROOT/agents" "$1/"
+  cp -r "$ROOT/bin" "$ROOT/tests" "$ROOT/templates" "$ROOT/config" "$ROOT/agents" "$1/" || return 1
   # `CLAUDE.md` and `TODO.md` earned their place the day check-health.sh started demanding that the
   # backlog-ratchet policy be written in both: that rule resolves them from its OWN kit root, which
   # inside a sandbox is the sandbox. Absent, the rule has nowhere to live and REFUSES — correctly,
@@ -9041,27 +9046,27 @@ sandbox() { # sandbox <target-dir> — the whole kit the suite needs, and nothin
   # probe of check-worker.sh reads both from its own kit root, and without them the control run of
   # `--only WORKER_unknown_verb_accepted check-worker.sh` went red on that probe — measured in
   # 20261117-o-worker-orquestrador, I10. Read, never mutated: out of the stamp key.
-  cp "$ROOT/CLAUDE.md" "$ROOT/TODO.md" "$ROOT/README.md" "$ROOT/CONTEXT.md" "$1/"
+  cp "$ROOT/CLAUDE.md" "$ROOT/TODO.md" "$ROOT/README.md" "$ROOT/CONTEXT.md" "$1/" || return 1
   # `docs/adr` and NOT `docs`: check-kaizen.sh asserts the runner still names ADR 0003, and the
   # sabotage that strips the citation has to be able to kill it INSIDE a mutant. Three small files,
   # against a `docs/` tree whose handoffs are megabytes and which no sensor here reads — the
   # sensors that DO read the rest of docs/ (check-todo.sh, check-checkpoint.sh) are the ones
   # run-all.sh guards out under SDD_MUTANT, so this stays the whole kit the suite needs and nothing
   # more.
-  mkdir -p "$1/docs"
-  cp -r "$ROOT/docs/adr" "$1/docs/"
+  mkdir -p "$1/docs" || return 1
+  cp -r "$ROOT/docs/adr" "$1/docs/" || return 1
   # `docs/pipeline.md`, one file and not the tree, for the same reason: check-kaizen.sh compares the
   # sdd:series-fields block of it with the keys the series prints (issue 98), and the mutant that
   # renames a key in kaizen_series has to die INSIDE a sandbox. Without the file the control run
   # went red on "one series-fields block" — measured, the first --only of that mutant. Like docs/adr
   # it is read whatever the mutant is, never mutated, so it stays out of the stamp key.
-  cp "$ROOT/docs/pipeline.md" "$1/docs/"
+  cp "$ROOT/docs/pipeline.md" "$1/docs/" || return 1
   # `commands/`, the fifth entry born the same way: check-hat.sh asserts that /sdd-plan shows the
   # plan and asks YES or NO before `sdd approve`, reading commands/sdd-plan.md from its own kit root.
   # Absent here, the control run went red on that probe (`awk: cannot open`) and `sdd health` read
   # HARNESS-BROKEN before a single mutant ran — measured on the first health of PR #222, which no
   # fast step could have seen: `--anchors` copies only bin/. Read, never mutated: out of the stamp key.
-  cp -r "$ROOT/commands" "$1/"
+  cp -r "$ROOT/commands" "$1/" || return 1
   # `.gitignore`, the sixth, the same way: check-autonomy.sh builds its fake kit with the kit's real
   # ignore rules (regime 2c — an editor's swap file is not the kit), copied from its own kit root.
   # Absent here, that `cp` failed in silence, the swap file reached `git status`, the control went
@@ -9114,22 +9119,199 @@ apply_mutant() {
   return 0
 }
 
+# The entry point witness runs with the same fixed shell environment every time.
+# Its source and the sourced helper are pinned to the versions whose inputs were
+# audited. A changed script needs a new audit before its verdict can be reused.
+mutation_witness() { # mutation_witness <sandbox>
+  (
+    cd -- "$1" || return 2
+    /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C GIT_CONFIG_NOSYSTEM=1 \
+      GIT_CONFIG_GLOBAL=/dev/null SDD_MUTANT=1 \
+      /usr/bin/timeout --foreground --kill-after=10 60 ./tests/check-entrypoint.sh
+  )
+}
+
+mutation_witness_caught() { # mutation_witness_caught <log> (the caller checks rc 1)
+  grep -q '^  FAIL  bin/sdd: the entry point is ' "$1"
+}
+
+mutation_witness_system() {
+  local tool out path
+  local -a binaries=() libraries=()
+  # This first profile is limited to fixed Linux userland tools and their libraries.
+  # Locale and Git configuration are fixed by mutation_witness above.
+  for tool in bash basename cat dirname env git grep id mkdir mktemp rm timeout wc; do
+    path="/usr/bin/$tool"
+    [ -f "$path" ] && [ -x "$path" ] || return 1
+    binaries+=("$path")
+    out="$(/usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C /usr/bin/ldd "$path")" || return 1
+    [[ "$out" != *"not found"* ]] || return 1
+    while read -r path; do
+      [ -n "$path" ] && libraries+=("$path")
+    done < <(awk '$1 ~ /^\// {print $1} $2 == "=>" && $3 ~ /^\// {print $3}' <<< "$out")
+  done
+  [ "${#libraries[@]}" -gt 0 ] || return 1
+  {
+    printf '%s\n' "${binaries[@]}" "${libraries[@]}" | LC_ALL=C sort -u |
+      xargs -r -d '\n' sha256sum &&
+      uname -sr && id -u
+  } || return 1
+}
+
+mutation_witness_key() { # mutation_witness_key <sandbox> <observed-system>
+  local box="$1" system="$2" path files
+  [ -n "$system" ] || return 1
+  (
+    cd -- "$box" || return 1
+    for path in tests/check-entrypoint.sh tests/isolate-git.sh tests/run-all.sh bin/sdd; do
+      [ -f "$path" ] && [ ! -L "$path" ] && [ -r "$path" ] || return 1
+    done
+    sha256sum --check --status <<'HASHES' || return 1
+0dc87a6d0e8a79a53d1d391b5ec3b929a28b898f7dbb4c25eb34165a7c9f0e0b  tests/check-entrypoint.sh
+265bb35122f9774cfc8376c7e3371310d2bbdd79f6929056fd28a02fee002a0e  tests/isolate-git.sh
+HASHES
+    files="$(sha256sum bin/sdd tests/run-all.sh tests/check-mutation.sh &&
+             stat -c '%a %n' bin/sdd tests/run-all.sh tests/check-mutation.sh \
+               tests/check-entrypoint.sh tests/isolate-git.sh)" || return 1
+    digest="$(sha256sum <<< "$system $files")" || return 1
+    printf '%s\n' "${digest%% *}"
+  )
+}
+
+mutation_receipt_hit() { # mutation_receipt_hit <file> <slug> <witness-key>
+  local receipt="$1" slug="$2" key="$3"
+  local size
+  local -a lines=()
+  [ -f "$receipt" ] && [ ! -L "$receipt" ] && [ -s "$receipt" ] || return 1
+  size="$(stat -c '%s' -- "$receipt")" && [ "$size" -le 512 ] || return 1
+  mapfile -t lines < "$receipt" || return 1
+  [ "${#lines[@]}" = 4 ] && [[ "${lines[3]}" =~ ^[a-zA-Z0-9_.-]+$ ]] || return 1
+  cmp -s -- "$receipt" <(printf '%s\n' 'sdd-mutation-witness-v1 caught' "$slug" "$key" "${lines[3]}")
+}
+
+mutation_receipt_write() { # mutation_receipt_write <file> <slug> <witness-key> <execution-id>
+  local receipt="$1" tmp
+  [[ "$4" =~ ^[a-zA-Z0-9_.-]+$ ]] || return 1
+  tmp="$(mktemp -- "$receipt.tmp.XXXXXXXX")" || return 1
+  if printf '%s\n' 'sdd-mutation-witness-v1 caught' "$2" "$3" "$4" > "$tmp" \
+     && mv -fT -- "$tmp" "$receipt"; then
+    return 0
+  fi
+  rm -f -- "$tmp"
+  return 1
+}
+
+reuse_selftest() {
+  local slug=RUN_entrypoint_unguarded box="$WORK/reuse" receipt="$WORK/receipt"
+  local before after system rc=0
+  system="$(mutation_witness_system)" || return 1
+  sandbox "$box" || return 1
+  if mutation_witness "$box" > "$WORK/witness.log" 2>&1; then
+    apply_mutant "mut_$slug" "$box" || return 1
+  else
+    echo "  FAIL  reuse: the original witness control did not pass" >&2
+    return 1
+  fi
+  mutation_witness "$box" > "$WORK/witness.log" 2>&1 || rc=$?
+  before="$(mutation_witness_key "$box" "$system")" || return 1
+  [ "$rc" = 1 ] && mutation_witness_caught "$WORK/witness.log" || return 1
+  ! mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
+  mutation_receipt_write "$receipt" "$slug" "$before" fixture-original || return 1
+  mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
+  ! mutation_receipt_hit "$receipt" "different-mutant" "$before" || return 1
+  after="$(mutation_witness_key "$box" "$system different-context")" || return 1
+  ! mutation_receipt_hit "$receipt" "$slug" "$after" || return 1
+  printf '\nAn agent prose edit for the paired control.\n' >> "$box/agents/sdd-executor.md"
+  after="$(mutation_witness_key "$box" "$system")" || return 1
+  [ "$after" = "$before" ] && mutation_receipt_hit "$receipt" "$slug" "$after" || return 1
+  chmod a-x "$box/bin/sdd" || return 1
+  after="$(mutation_witness_key "$box" "$system")" || return 1
+  ! mutation_receipt_hit "$receipt" "$slug" "$after" || return 1
+  printf 'malformed receipt\n' > "$receipt"
+  ! mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
+  printf '\n' >> "$box/tests/check-entrypoint.sh"
+  ! mutation_witness_key "$box" "$system" >/dev/null || return 1
+  pass 'reuse: an observed witness survives an agent edit; changed sensor, chmod and bad records require execution'
+
+  PROOF_DIR="$WORK/proofs"
+  PROOF_SYSTEM="$system"
+  KILLER["$slug"]="$WITNESS_STEP"
+  run_mutant "$slug"
+  [ "$(cat "$WORK/$slug.rc")" = 1 ] && [ -s "$WORK/$slug.proof" ] \
+    && [ ! -e "$WORK/$slug.reused" ] || return 1
+  local original
+  original="$(cat "$WORK/$slug.proof")" || return 1
+  [ ! -e "$PROOF_DIR/$slug/$original" ] || return 1
+  publish_mutation_receipts fixture-original "$slug" || return 1
+  mv -- "$WORK/$slug" "$WORK/cold-mutant" || return 1
+  rm -f -- "$WORK/$slug.proof" || return 1
+  REUSE_PROVEN=1
+  run_mutant "$slug"
+  [ "$(cat "$WORK/$slug.rc")" = 1 ] && [ -s "$WORK/$slug.reused" ] \
+    && [ ! -e "$WORK/$slug.proof" ] || return 1
+  REUSE_PROVEN=0
+  mv -- "$WORK/$slug" "$WORK/reused-mutant" || return 1
+  rm -f -- "$WORK/$slug.reused" || return 1
+  run_mutant "$slug"
+  [ ! -e "$WORK/$slug.reused" ] && [ -s "$WORK/$slug.proof" ] || return 1
+  pass 'reuse: the catalogue reuses a prior kill and the integral path executes it again'
+}
+
+WITNESS_SLUG=RUN_entrypoint_unguarded
+WITNESS_STEP='entry point cannot fall through into itself'
+PROOF_DIR='' PROOF_SYSTEM='' REUSE_PROVEN=0
 run_mutant() {
   # Two `local`s on purpose (SC2318): collapsed into one, the `$slug` on the right expands BEFORE
   # this line's own assignment lands, so it reads the caller's global — correct today only by the
   # coincidence that the loop variable happens to share the name. Rename the loop variable and
   # every mutant silently shares `$WORK/`, one box for all of them.
   local slug="$1"
-  local box="$WORK/$slug" arc=0
-  sandbox "$box"
+  local box="$WORK/$slug" arc=0 key='' rc=0 proof_rc=0
+  if ! sandbox "$box"; then
+    echo 99 > "$box.rc"
+    return
+  fi
   apply_mutant "mut_$slug" "$box" || arc=$?
   if [ "$arc" -ne 0 ]; then echo "$arc" > "$box.rc"; return; fi
-  local rc=0 t0=$SECONDS
+  if [ "$slug" = "$WITNESS_SLUG" ] && [ -n "$PROOF_DIR" ]; then
+    key="$(mutation_witness_key "$box" "$PROOF_SYSTEM")" || key=''
+    if [ -n "$key" ] && [ "$REUSE_PROVEN" = 1 ] && [ "${KILLER[$slug]:-}" = "$WITNESS_STEP" ] \
+       && mutation_receipt_hit "$PROOF_DIR/$slug/$key" "$slug" "$key"; then
+      printf '%s\n' "$key" > "$box.reused" || return 1
+      printf '%s\n' "$WITNESS_STEP" > "$box.killer" || return 1
+      printf '%s\n' "${SECS[$slug]:-}" > "$box.secs" || return 1
+      echo 1 > "$box.rc"
+      return
+    fi
+  fi
+  local t0=$SECONDS
   SDD_MUTANT=1 SDD_MUTANT_FIRST="${KILLER[$slug]:-}" "$box/tests/run-all.sh" > "$box.log" 2>&1 || rc=$?
   echo "$((SECONDS - t0))" > "$box.secs"
   echo "$rc" > "$box.rc"
   # A timed-out mutant names no killer: the step that ran out of time did not kill it.
   [ "$rc" -eq 0 ] || [ "$rc" -eq 124 ] || killer_of "$box.log" > "$box.killer"
+  # Train only on the named failure from a real suite run and a matching isolated
+  # witness. Publication is deferred until the parent accepts the suite controls.
+  if [ -n "$key" ] && [ "$rc" -eq 1 ] && [ "$(cat "$box.killer")" = "$WITNESS_STEP" ] \
+     && mutation_witness_caught "$box.log"; then
+    mutation_witness "$box" > "$box.witness.log" 2>&1 || proof_rc=$?
+    if [ "$proof_rc" -eq 1 ] && mutation_witness_caught "$box.witness.log" \
+       && [ "$(mutation_witness_key "$box" "$PROOF_SYSTEM")" = "$key" ]; then
+      printf '%s\n' "$key" > "$box.proof"
+    fi
+  fi
+}
+
+publish_mutation_receipts() { # publish_mutation_receipts <execution-id> <slug> ...
+  local origin="$1" slug key
+  shift
+  for slug in "$@"; do
+    [ -s "$WORK/$slug.proof" ] || continue
+    key="$(cat "$WORK/$slug.proof")" || return 1
+    [[ "$key" =~ ^[0-9a-f]{64}$ ]] || return 1
+    mkdir -p -- "$PROOF_DIR/$slug" &&
+      mutation_receipt_write "$PROOF_DIR/$slug/$key" "$slug" "$key" "$origin" || return 1
+  done
 }
 
 # The controls by killer (issue 169). FIRSTS holds the distinct killers of the map, one control
@@ -9536,6 +9718,11 @@ only_deadline() { # sets ONLY_DEADLINE, or exits 2 naming the bad value
   esac
 }
 
+if [ "$REUSE_SELFTEST" = 1 ]; then
+  reuse_selftest || { echo "  FAIL  mutation witness reuse selftest" >&2; exit 1; }
+  exit 0
+fi
+
 if [ -n "$ONLY_SLUG" ]; then
   known=0
   for slug in "${CATALOG[@]}"; do [ "$slug" = "$ONLY_SLUG" ] && { known=1; break; }; done
@@ -9698,6 +9885,12 @@ fi
 echo "== control (the first job of the pool) =="
 sandbox "$WORK/control"
 
+if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  PROOF_SYSTEM="$(mutation_witness_system 2>/dev/null)" || PROOF_SYSTEM=''
+  [ -z "$PROOF_SYSTEM" ] || PROOF_DIR="${KILLERS_FILE%/*}/witnesses"
+fi
+[ "${SDD_MUTATION_REUSE:-0}" != 1 ] || REUSE_PROVEN=1
+
 load_killer_maps
 echo "== killer map: ${#KILLER[@]} mutant(s) run their last killer first, ${#SECS[@]} with a recorded time =="
 mapfile -t ORDER < <(for slug in "${CATALOG[@]}"; do printf '%s\t%s\n' "$slug" "${SECS[$slug]:-}"; done | launch_order)
@@ -9743,7 +9936,7 @@ else
   exit 1
 fi
 
-caught=0; gaps=0; errors=0
+caught=0; gaps=0; errors=0; reused=0
 for slug in "${CATALOG[@]}"; do
   rc="$(cat "$WORK/$slug.rc" 2>/dev/null || echo 99)"
   case "$(rc_verdict "$rc")" in
@@ -9771,11 +9964,24 @@ for slug in "${CATALOG[@]}"; do
              "gap closed — drop it from the list, or it becomes a permanent excuse"
         errors=$((errors + 1))
       else
-        pass "$slug — the suite dies (rc $rc)"
+        if [ -s "$WORK/$slug.reused" ]; then
+          pass "$slug — reused kill (rc $rc)"
+          reused=$((reused + 1))
+        else
+          pass "$slug — the suite dies (rc $rc)"
+        fi
         caught=$((caught + 1))
       fi ;;
   esac
 done
+
+if [ -n "$PROOF_DIR" ] && [ "$errors" -eq 0 ] && [ "$gaps" -eq 0 ]; then
+  proof_origin="$(git -C "$ROOT" rev-parse HEAD)-${WORK##*/}"
+  if ! publish_mutation_receipts "$proof_origin" "$WITNESS_SLUG"; then
+    echo "  warn  a mutation witness could not be retained"
+  fi
+fi
+printf '== mutant suites reused: %d of %d ==\n' "$reused" "${#CATALOG[@]}"
 
 # Rewritten as a union (write_killer_map): this run's line for every slug of CATALOG, the line the
 # map already had for every other. A map that cannot be written is said and costs the next run its
