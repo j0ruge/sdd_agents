@@ -551,7 +551,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 
 - [ ] **Duas alocações concorrentes de ADR reservam o mesmo número em worktrees distintos** —
-  `bin/sdd:10037` (`adr_next_id`) — duas chamadas reais sincronizadas após a leitura do máximo
+  `bin/sdd:9880` (`adr_next_id`) — duas chamadas reais sincronizadas após a leitura do máximo
   reservaram 0001 com rc 0 em ambos os worktrees. A exclusividade por caminho não serializa a
   escolha do número entre checkouts. Direção: desenhar uma reserva compartilhada por ID.
   Fonte: `docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/40-review-r1.md`

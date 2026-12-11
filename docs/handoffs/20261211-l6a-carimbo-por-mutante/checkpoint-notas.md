@@ -34,3 +34,14 @@
   `summary.tsv` é gravado perto do fim e `result.rc` registra o retorno
   de cada execução completa do script. A comparação e o tempo da
   REVIEW pós-L5e continuam pendentes. A issue #340 segue aberta.
+
+## Reparo do controle do ensaio · 2026-12-11
+
+- A primeira carga parou com `HARNESS-BROKEN`. O censo da suíte contava
+  a nova comparação do caminho de `check-entrypoint.sh` como outra chamada.
+  A comparação pelo nome do arquivo preserva o ambiente isolado desse sensor
+  e o censo agora confirma uma chamada. A regra de superfície passou de rc 1
+  para rc 0. Evidência original em `/tmp/sdd-l6a-paired.Dot3FHjH/seed.log`.
+- A suíte rápida registrou uma referência fora de posição no TODO. Atualizada
+  para a definição de `adr_next_id`. O sensor confirmou 75 âncoras válidas
+  e a mesma contagem na catraca. A fixture de reúso também passou.
