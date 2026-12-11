@@ -8614,7 +8614,12 @@ cmd_health() {
   # Nothing was loosened: all the assertions are still demanded, here, once, by the command whose
   # whole job is asking whether the kit still measures what it claims to — and the skip asks for
   # the suite through this SAME line, the flag in a variable, so the two paths can never drift.
-  out="$( cd "$kit" && tests/run-all.sh ${suite_flag:+"$suite_flag"} 2>&1 )" || rc=$?
+  local reuse=0
+  # A run forced by the operator executes every mutant even if the caller
+  # exported the internal selection flag.
+  if [ "$full" = 0 ] && [ "$skip" = 0 ]; then reuse=1; fi
+  out="$( cd "$kit" && export SDD_MUTATION_REUSE="$reuse" \
+          && tests/run-all.sh ${suite_flag:+"$suite_flag"} 2>&1 )" || rc=$?
   if [ "$rc" -eq 0 ]; then ok "suite green"; else
     # The flag is IN the reproduction line. Without it the operator runs the fast suite, sees green
     # over a red the catalogue found, and concludes health is lying — the one thing this command

@@ -1252,6 +1252,11 @@ gate opens. Two things worth knowing before you start it:
 Design, and why this is a stamp rather than CI, is
 [ADR 0004](adr/0004-mutation-catalogue-owner-stamp-not-ci.md).
 
+When the content key is new, `sdd health` evaluates the catalogue and checks any eligible kill
+witnesses. Missing receipts, changes to the audited inputs, and unsupported toolchains cause
+execution. Use `./bin/sdd health --full` to force every mutant to run and refresh measurements.
+Both paths require current unsabotaged controls and the complete score.
+
 ---
 
 ## `sdd health` ran three times for one branch
