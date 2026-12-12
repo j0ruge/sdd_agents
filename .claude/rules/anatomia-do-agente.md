@@ -548,7 +548,8 @@ O runner escolhe o harness uma vez por execução. O Codex recebe o prompt de bo
 chapéu e os caminhos das skills resolvidas para a fase. O adaptador isola a configuração de usuário
 e desativa MCP, conectores e hooks. A sessão usa o sandbox nativo e a guarda do runner mede as
 escritas e os commits do mesmo checkout ao fim da fase. O preflight testa um comando dentro desse
-sandbox. Uma falha ali impede o aceite da campanha naquele ambiente.
+sandbox. Uma falha ali impede o aceite da campanha naquele ambiente. A configuração
+`CODEX_TEST_LOOPBACK=on` usa o perfil de `127.0.0.1` para `TEST_CMD` nos gates e no preflight.
 
 O retry usa o ID nativo que veio no stream. O grill usa outro registro, por missão e worktree,
 na área de metadados do Git. Cada resposta referencia a pergunta pendente. O ledger guarda o uso,

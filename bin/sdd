@@ -145,6 +145,8 @@ load_config() {
   [ -f "$CONFIG_FILE" ] \
     || die "$CONFIG_FILE does not exist. Run 'sdd install' at the root of the target repo."
   bash -n "$CONFIG_FILE" || die "$CONFIG_FILE has a bash syntax error"
+  # Only the selected checkout's config may opt its test suite in.
+  CODEX_TEST_LOOPBACK=off
   # shellcheck disable=SC1090
   source "$CONFIG_FILE"
 
@@ -163,6 +165,10 @@ load_config() {
   if [ "$PHASE_ENGINE" = codex ] && [[ ! "$CODEX_PHASE_MODEL" =~ ^[abcdefghijklmnopqrstuvwxyz0123456789][abcdefghijklmnopqrstuvwxyz0123456789._-]*$ ]]; then
     die "CODEX_PHASE_MODEL must be a literal Codex model id"
   fi
+  case "$CODEX_TEST_LOOPBACK" in
+    off|on) ;;
+    *) die "CODEX_TEST_LOOPBACK must be off or on" ;;
+  esac
   : "${MODEL_EXEC:=opus}"; : "${MODEL_QA:=opus}"; : "${MODEL_REVIEW:=opus}"
   : "${MODEL_DOCS:=opus}"; : "${MODEL_PUBLISH:=sonnet}"; : "${MODEL_TICKET:=sonnet}"
   : "${MODEL_KAIZEN:=opus}"
@@ -980,8 +986,12 @@ run_check_cmd() {
   [ -n "$cmd" ] || return 0
   local key="$cmd" check_hostport="" check_host=""
   if [ "${PHASE_ENGINE:-claude}" = codex ]; then
-    if [[ "$label" == *-e2e ]] && [ -n "$APP_URL" ] && check_hostport="$(app_url_hostport "$APP_URL")"; then
-      check_host="${check_hostport%% *}"
+    if [[ "$label" == *-e2e ]]; then
+      if [ -n "$APP_URL" ] && check_hostport="$(app_url_hostport "$APP_URL")"; then
+        check_host="${check_hostport%% *}"
+      fi
+    elif [ "$cmd" = "$TEST_CMD" ] && [ "$CODEX_TEST_LOOPBACK" = on ]; then
+      check_host=127.0.0.1
     fi
     key="codex:$check_host"$'\n'"$cmd"
   fi
@@ -14848,7 +14858,9 @@ review_suite_use() (
   [ "$(git rev-parse HEAD)" = "$head" ] || return 1
   if [ "$mode" = codex ]; then
     printf -v call '%q ' "$SDD_HOME/bin/sdd" _review-suite-context "$mode"
-    actual="$("$SDD_HOME/bin/sdd-codex" --sandbox-check "$call" </dev/null)" || return 1
+    local -a check=(--sandbox-check "$call")
+    if [ "$CODEX_TEST_LOOPBACK" = on ]; then check+=(--qa-host 127.0.0.1); fi
+    actual="$("$SDD_HOME/bin/sdd-codex" "${check[@]}" </dev/null)" || return 1
   else
     actual="$(review_suite_snapshot "$mode")" || return 1
   fi

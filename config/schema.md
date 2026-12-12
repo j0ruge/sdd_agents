@@ -49,6 +49,7 @@ a tag of that one run: `sdd preflight` reads it in `/proc` to name, by pid and e
 | Key | Required | Default | What it is |
 |---|---|---|---|
 | `TEST_CMD` | yes | — | Unit/integration suite. It is the EXEC gate and part of the REVIEW gate. It must be fast enough to run on every increment. |
+| `CODEX_TEST_LOOPBACK` | no | `off` | Set to `on` in `.sdd/config.sh` for suites that start or probe local services. The Codex sandbox for `TEST_CMD` uses the `127.0.0.1` host profile in preflight and in the gates. Accepted values are `off` and `on`. |
 | `E2E_CMD` | no | empty | End-to-end suite. Empty ⇒ the QA gate ignores e2e (a project with no UI). |
 | `E2E_DIR` | no | `e2e` | Where `sdd-qa` commits new specs. Reaches the boot prompt of every phase, beside `E2E_CMD` and only when that key is set: a repo with no interface writes no specs. A path key: the grammar is under `HANDOFF_DIR` below. |
 
@@ -272,7 +273,9 @@ uses the adapter's sandbox without MCP, plus the existing artifact gates and hat
 QA with `APP_URL` configured gives the adapter only the HTTP(S) hostname for scoped proxy access.
 Preflight does not verify that a browser in the Codex sandbox reaches that host. Codex `TEST_CMD` and
 `E2E_CMD` run in the sandbox, with read-only Git metadata, a temporary home and a minimal environment. An E2E check can use the
-same eligible app host. The adapter limits TICKET network access to Atlassian Cloud.
+same eligible app host. Suites that need IPv4 loopback can opt in with `CODEX_TEST_LOOPBACK=on`.
+The option applies to runner checks of `TEST_CMD`. Agent sessions use their phase permissions.
+The adapter limits TICKET network access to Atlassian Cloud.
 
 ## Models per phase
 
