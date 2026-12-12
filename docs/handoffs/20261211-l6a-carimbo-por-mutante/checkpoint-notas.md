@@ -69,3 +69,7 @@
   reproduziu a falha em `/tmp/sdd-l6a-hat-sandbox-before.h62sWIxM`. Após a
   correção, o controle passou e o mutante foi detectado em
   `/tmp/sdd-l6a-hat-sandbox-after.TjccXM85`. O teste de reúso também passou.
+- Às 12h43, iniciou o controle da cópia inteira no commit `a951f1e2`, pela
+  unidade de teste `sdd-l6a-paired-a951f1e2.service`. O catálogo só inicia
+  se esse controle e a execução de um mutante passarem. Registros em
+  `/home/joruge/.local/state/sdd-l6a/paired.JKRRudv5/`.
