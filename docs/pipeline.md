@@ -311,11 +311,13 @@ The phase is **three sessions**, and the current sub-step is **derived from the 
 |---|---|---|---|
 | `QA:plan` | `/qa-report` skill (no kit agent) | there is no charter in `<QA_DOCS_PATH>/charters/` | charters, personas, journeys |
 | `QA:exec` | `/qa-execution` skill (no kit agent) | there is a charter, but no `closed` report **of this mission** — or the mission's report was not rewritten after a done `F<n>` (the retest) | dated report + bug registry |
-| `QA:close` | `sdd-qa` agent | report **of this mission** `closed` — or a project with no interface, or the plan declares `qa: skipped` | e2e specs, fix increments, `30-handoff-qa.md` |
+| `QA:close` | `sdd-qa` agent | report **of this mission** `closed` — or a project with no interface, or the plan declares `qa: skipped` | e2e specs, fix increments, verified offline retests, `30-handoff-qa.md` |
 
-The two skills **own** `docs/qa/`; `sdd-qa` does not rewrite what they produced. A project **with
-no interface** (no `E2E_CMD` and no `APP_URL`) goes straight to `QA:close`: bootstrapping browser
-journeys in a project with no browser is the paperwork `skipped` exists to avoid.
+The two skills own `docs/qa/` on the interface route. A project with no interface (neither
+`E2E_CMD` nor `APP_URL`) goes straight to `QA:close`. On this route `sdd-qa` owns verification of
+existing agent-closable bugs linked to done fix increments. It runs the regression Check and
+re-walks the affected journey. On success it records the evidence, marks the bug `verified`
+and rewrites the handoff. The gate still runs the configured test suite.
 
 **Passes when:** `30-handoff-qa.md` exists and (`status: skipped` **or** `status: done` and all of the
 conditions). `status: blocked` stops the line (`handoff-blocked`); any other value — the template's
@@ -363,7 +365,7 @@ issue #205 it passed as `done`. The conditions:
     ⚠️ **That is about what the gate DEMANDS, never about what may exist on disk.** A human can run
     `/qa-report` by hand and commit a `docs/qa/` tree in a project with no interface too. One did,
     on 2026-08-19, and an `sdd-qa` session read the older wording as licence and deleted it
-    (`9f84cbc`). A tree that is there is read and complemented, never removed: this path still asks
+    (`9f84cbc`). This path preserves any existing tree and records verified retests. It asks
     for no report from it, and Anchor 3 below (`bugs/` with no agent-closable `Status: open`)
     already applies to both paths;
 - no file in `<QA_DOCS_PATH>/bugs/` has a `**Status:** open` **that an agent could close** (true in
@@ -394,13 +396,11 @@ issue #205 it passed as `done`. The conditions:
 
 `wont-fix` and `invalid` do **not** block: they are a recorded human decision, not a pending
 defect. Neither does an `open` bug marked `Closable by: human`, or `Closable by: deferred` with the
-decision written in its body, and those are the only two ways an `open` bug passes. The reason is one level up: no agent in this pipeline may write the `Status:` line —
-the `docs/qa/` tree belongs to the `qa-report`/`qa-execution` skills — so a bug waiting on a
-product decision had no path out of `open` at all while this anchor blocked the phase for it
-anyway, and every honest finding bought another lap. Measured in `20260825-frete-cif-fob`: 7 of the
-12 QA sessions in that loop, US$ 73,32 of the mission's US$ 144,88. Marking the genre is the
-`sdd-qa` agent's duty and the one line of a bug file that is its (`agents/sdd-qa.md` § 5.1);
-`Status:` stays the skills'.
+decision written in its body, and those are the only two ways an `open` bug passes. Before genre
+triage, a pending product decision held the phase: 7 of the 12 QA sessions in
+`20260825-frete-cif-fob`, US$ 73,32 of the mission's US$ 144,88. The `sdd-qa` agent owns genre
+triage on both paths. For verified retests, `qa-execution` owns `Status:` on the interface route
+and `sdd-qa` owns it on the offline route (`agents/sdd-qa.md` § 4).
 
 `deferred` is the third value, added by [ADR 0009](adr/0009-the-genre-gains-deferred-and-hats-gain-project-exceptions.md)
 as an **amendment** to 0006 rather than a widening of this anchor's scope. `human` and `deferred`

@@ -2355,6 +2355,11 @@ assert_phase "QA: the world before the freshness check passes again" "REVIEW"
 # sentence be the one that carried it. Asserting only `named:1` would be satisfied by a runner that
 # fell through to the interface branch, which is the other way this could go wrong.
 NOIF_BUG="$FIX/docs/qa/bugs/BUG-20260104-noif.md"
+printf -- '# Offline bug\n- **Status:** open\n- **Closable by:** agent\n' > "$NOIF_BUG"
+assert_why "no interface: an open technical bug still holds QA after the journey" \
+  "QA" "1 bug\(s\) with Status: open"
+sed -i 's/Status:\*\* open/Status:** verified/' "$NOIF_BUG"
+assert_phase "no interface: a recorded verified retest lets QA pass" "REVIEW"
 { printf '# BUG-20260104-noif: decided by a human, another mission pays\n'
   printf -- '- **Status:** open <!-- open | fixed | verified | wont-fix | invalid -->\n'
   printf -- '- **Closable by:** deferred <!-- agent | human | deferred -->\n'

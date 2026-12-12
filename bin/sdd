@@ -1921,9 +1921,7 @@ gate_QA() {
   if [ "$st" = "skipped" ]; then GATE_WHY="30-handoff-qa.md declares status: skipped"; return 0; fi
   # The marker, not the prose, is what cmd_run reads to escalate on the spot — see
   # GATE_HANDOFF_BLOCKED above. `blocked` means the line stopped and a human has to act (:1602);
-  # QA is where that costs the most, because no agent in this pipeline may close the bugs that
-  # put it there (the docs/qa/ tree belongs to the skills — agents/sdd-qa.md, "Rules that are not
-  # negotiable"; anchored on the heading and not on a line number, which its own § 5.1 shifted).
+  # Technical bug retests have an owner on both routes (agents/sdd-qa.md § 4).
   if [ "$st" = "blocked" ]; then
     GATE_HANDOFF_BLOCKED=1
     GATE_WHY="30-handoff-qa.md has status: blocked"; return 1
@@ -1953,7 +1951,7 @@ gate_QA() {
   fi
 
   # Project with no interface: the qa-report/qa-execution skills never ran (qa_substep sends it
-  # straight to sdd-qa), so the docs/qa/ tree does not exist. Demanding their dated report would
+  # straight to sdd-qa), so there is no report from those skills. Demanding a dated report would
   # charge for an artifact nobody produces — the gate would be unsatisfiable precisely in the
   # case where QA did the work and FOUND something. The evidence of the journey walked lives in
   # the `gate:` field of the handoff itself, which is the artifact that does exist here.
@@ -2005,12 +2003,9 @@ gate_QA() {
   # Anchor 3: registry with no open bug an AGENT could close. 'wont-fix'/'invalid' are human calls
   # and do not block — and neither does `Closable by: human`, for the same reason one level up.
   #
-  # The genre is what makes the promise in GATE_WHY below true. No agent in this pipeline may
-  # write the `Status:` line: the docs/qa/ tree belongs to the qa-report/qa-execution skills
-  # (agents/sdd-qa.md, "Rules that are not negotiable"), and sdd-executor does not know it exists. So
-  # a bug whose fix is a PRODUCT decision had no path out of `open` at all, while this anchor
-  # blocked the phase for it anyway and every honest finding bought another lap. Measured in
-  # 20260825-frete-cif-fob: 7 of the 12 QA sessions were in that loop, US$ 73,32 of US$ 144,88.
+  # qa-execution records verified retests on the interface route and sdd-qa records them offline
+  # (agents/sdd-qa.md § 4). Before genre triage, a product decision held the phase while its bug
+  # stayed open: 7 of 12 QA sessions in 20260825-frete-cif-fob, US$ 73,32 of US$ 144,88.
   # `Closable by: agent` still blocks, because for that bug the F<n> cycle does close.
   #
   # ABSENT ⇒ BLOCKS, and the anchor is strict about it. Every bug file written before this field
@@ -3747,6 +3742,16 @@ Documentation, Overall): a finding that is prose alone goes to the TODO_FILE, ne
 a prose fix writes new prose for the next round to grade, and that loop does not converge.
 EOF
     review_delta_prompt ;;
+    QA:close)
+      if [ -z "$E2E_CMD" ] && [ -z "$APP_URL" ] &&
+         [ "$(frontmatter "$MISSION_DIR/00-missao.md" qa)" != skipped ]; then
+        cat <<'EOF'
+
+Record a passing offline retest as verified in the linked bug when a done F<n> fixes an open,
+agent-closable registry bug. Follow the offline retest instructions in the sdd-qa agent.
+EOF
+      fi
+      ;;
     QA:plan|QA:exec) cat <<'EOF'
 
 The skill above owns the docs/qa/ tree — follow its instructions. When you finish, commit what
