@@ -262,6 +262,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Fonte: `docs/handoffs/20261127-sdd-worker-headless/20-handoff-exec.md`
   — descoberto por `sdd-executor` na missão `20261127-sdd-worker-headless` (2026-12-03)
 
+- [ ] **O EXEC Codex não consegue repetir o TEST_CMD que usa loopback** — `bin/sdd:6212` (`[ "$hat" = sdd-qa ]`)
+  Na S11 do `ui24_agent`, o preflight com `CODEX_TEST_LOOPBACK=on` (kit local `cf1f794b`) passou 18.810 testes.
+  No EXEC, o mesmo `uv run pytest -q` passou 18.806 e falhou nos quatro testes de sockets locais.
+  Direção: oferecer ao EXEC um caminho documentado para rodar `TEST_CMD` com o perfil de loopback dos gates.
+  Aceite: reproduzir a suíte no EXEC e no preflight com a opção ligada e medir o comportamento com ela desligada.
+  — registrado a pedido do dono durante a S11 do `ui24_agent` (2026-12-12)
+
 ### Saída humana e cosmética
 
 ### Comentário e registro
