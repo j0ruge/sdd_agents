@@ -73,3 +73,23 @@
   unidade de teste `sdd-l6a-paired-a951f1e2.service`. O catálogo só inicia
   se esse controle e a execução de um mutante passarem. Registros em
   `/home/joruge/.local/state/sdd-l6a/paired.JKRRudv5/`.
+
+## Três sobreviventes no catálogo · 2026-12-12
+
+- O controle da cópia inteira passou. O catálogo detectou 1025 dos 1028
+  mutantes e terminou com rc 1 após 17778,53 s. O ensaio pareado não chegou
+  à comparação. Log em `/home/joruge/.local/state/sdd-l6a/paired.JKRRudv5/seed.log`.
+- `RUN_read_rules_list_unscanned` também sobreviveu em `check-dry-run.sh`
+  isolado. O sensor agora enumera `mapfile` e `readarray` e capturou o
+  caso no mesmo caminho. Logs `/tmp/sdd-l6a-dryrun-before.6K7mNlZY` e
+  `/tmp/sdd-l6a-dryrun-after.0A6lUknB`.
+- `PRE_greenfield_warn_always` foi detectado em execução isolada mesmo antes
+  da correção e sobreviveu no catálogo. A fixture usa agora o mesmo
+  diagnóstico controlado de npm quando o manifesto existe e quando falta.
+  O sensor detectou o mutante e o controle passou em
+  `/tmp/sdd-l6a-preflight-after.Kei8SYMC`.
+- `WORKER_pr_ready_rewrites_index` passou pela asserção anterior, que
+  só comparava o inode. A fixture registra também as travas opcionais
+  da chamada Git que lê a pasta da missão. O controle local passou
+  por essa asserção e o mutante falhou nela. Recorte salvo em
+  `/home/joruge/.local/state/sdd-l6a/paired.vqEE06b9/focused-evidence.txt`.

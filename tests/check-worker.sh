@@ -2511,15 +2511,34 @@ if ! PR_WITNESS="$(env -u GIT_OPTIONAL_LOCKS git -C "$MD" status --porcelain --u
   exit 1
 fi
 touch -d '1 minute ago' "$RR/src/app.txt"
+# Observe the actual scoped Git read as well as the index. The inode can
+# stay unchanged even when Git was allowed to refresh the index.
+mkdir -p "$BOX/stub-index"
+{
+  printf '#!/usr/bin/env bash\nreal=%q\n' "$(command -v git)"
+  cat <<'STUB'
+if [ "${1:-}" = -C ] && [ "${2:-}" = "$PR_INDEX_SCOPE" ] && [ "${5:-}" = status ]; then
+  printf '%s\n' "${GIT_OPTIONAL_LOCKS:-unset}" >> "$PR_INDEX_OBSERVATION"
+fi
+exec "$real" "$@"
+STUB
+} > "$BOX/stub-index/git"
+chmod +x "$BOX/stub-index/git"
+PR_INDEX_OBSERVATION="$BOX/pr-index-observation"
+: > "$PR_INDEX_OBSERVATION"
 PR_INDEX_RC=0
-PR_INDEX_OUT="$(env -u GIT_OPTIONAL_LOCKS GHFX="$BOX/ghfx/good" PATH="$BOX/stub-ready:$PATH" \
+PR_INDEX_OUT="$(env -u GIT_OPTIONAL_LOCKS GHFX="$BOX/ghfx/good" PATH="$BOX/stub-index:$BOX/stub-ready:$PATH" \
+  PR_INDEX_SCOPE="$MD" PR_INDEX_OBSERVATION="$PR_INDEX_OBSERVATION" \
   "$WORKER" pr-ready "$MD" "$PRN" 2>&1)" || PR_INDEX_RC=$?
 PR_IX2="$(stat -c '%i' "$RR/.git/index")"
-if [ "$PR_INDEX_RC" = 0 ] && [ "$PR_INDEX_OUT" = "ready $B" ] && [ "$PR_IX1" = "$PR_IX2" ]; then
+PR_INDEX_LOCKS="$(cat "$PR_INDEX_OBSERVATION")"
+if [ "$PR_INDEX_RC" = 0 ] && [ "$PR_INDEX_OUT" = "ready $B" ] && [ "$PR_IX1" = "$PR_IX2" ] \
+   && [ "$PR_INDEX_LOCKS" = 0 ]; then
   pass 'index: pr-ready reads the tree without rewriting the index of the checkout'
 else
   fail 'index: pr-ready reads the tree without rewriting the index of the checkout' \
-    "rc 0, ready $B, inode $PR_IX1" "rc $PR_INDEX_RC, $PR_INDEX_OUT, inode $PR_IX2"
+    "rc 0, ready $B, inode $PR_IX1, one scoped read with GIT_OPTIONAL_LOCKS=0" \
+    "rc $PR_INDEX_RC, $PR_INDEX_OUT, inode $PR_IX2, locking '${PR_INDEX_LOCKS:-unobserved}'"
 fi
 
 # --- the reviewed head as the runner reads it --------------------------------------------------
