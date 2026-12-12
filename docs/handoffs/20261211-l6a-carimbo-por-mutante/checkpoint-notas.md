@@ -57,3 +57,15 @@
   Unidade de teste `sdd-l6a-paired-5ea1bf3b.service`, registros em
   `/home/joruge/.local/state/sdd-l6a/paired.YjZ3vaGh/`. A pré-checagem do
   clone confirmou as 75 âncoras. A campanha segue em condução direta.
+
+## Documentos da cópia de mutação · 2026-12-12
+
+- A segunda carga parou no controle de `check-hat.sh` antes de pontuar o catálogo.
+  A cópia de mutação não levava `docs/finding-prs.md`, `docs/plan-only.md` e
+  `docs/failure-modes.md`, três arquivos que o sensor lê. A mesma lacuna existia
+  na base `57d9d055`. Evidência em
+  `/home/joruge/.local/state/sdd-l6a/paired.YjZ3vaGh/seed.log`.
+- `tests/check-mutation.sh --only CENSUS_templates_count_plan check-hat.sh`
+  reproduziu a falha em `/tmp/sdd-l6a-hat-sandbox-before.h62sWIxM`. Após a
+  correção, o controle passou e o mutante foi detectado em
+  `/tmp/sdd-l6a-hat-sandbox-after.TjccXM85`. O teste de reúso também passou.

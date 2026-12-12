@@ -9049,10 +9049,8 @@ sandbox() { # sandbox <target-dir> — the whole kit the suite needs, and nothin
   cp "$ROOT/CLAUDE.md" "$ROOT/TODO.md" "$ROOT/README.md" "$ROOT/CONTEXT.md" "$1/" || return 1
   # `docs/adr` and NOT `docs`: check-kaizen.sh asserts the runner still names ADR 0003, and the
   # sabotage that strips the citation has to be able to kill it INSIDE a mutant. Three small files,
-  # against a `docs/` tree whose handoffs are megabytes and which no sensor here reads — the
-  # sensors that DO read the rest of docs/ (check-todo.sh, check-checkpoint.sh) are the ones
-  # run-all.sh guards out under SDD_MUTANT, so this stays the whole kit the suite needs and nothing
-  # more.
+  # against a `docs/` tree whose handoffs are megabytes. The sensors that traverse the tree
+  # (check-todo.sh, check-checkpoint.sh) are guarded out under SDD_MUTANT.
   mkdir -p "$1/docs" || return 1
   cp -r "$ROOT/docs/adr" "$1/docs/" || return 1
   # `docs/pipeline.md`, one file and not the tree, for the same reason: check-kaizen.sh compares the
@@ -9060,7 +9058,9 @@ sandbox() { # sandbox <target-dir> — the whole kit the suite needs, and nothin
   # renames a key in kaizen_series has to die INSIDE a sandbox. Without the file the control run
   # went red on "one series-fields block" — measured, the first --only of that mutant. Like docs/adr
   # it is read whatever the mutant is, never mutated, so it stays out of the stamp key.
-  cp "$ROOT/docs/pipeline.md" "$1/docs/" || return 1
+  # check-hat.sh also checks three operator guides in the sandbox itself.
+  cp "$ROOT/docs/pipeline.md" "$ROOT/docs/finding-prs.md" "$ROOT/docs/plan-only.md" \
+    "$ROOT/docs/failure-modes.md" "$1/docs/" || return 1
   # `commands/`, the fifth entry born the same way: check-hat.sh asserts that /sdd-plan shows the
   # plan and asks YES or NO before `sdd approve`, reading commands/sdd-plan.md from its own kit root.
   # Absent here, the control run went red on that probe (`awk: cannot open`) and `sdd health` read
