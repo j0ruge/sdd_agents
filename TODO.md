@@ -645,6 +645,32 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `~/.claude/skills/ponytail`, e o planner do L2 da M4 do `expiry_guardian` leu a cópia do Codex, conferida
   byte a byte com o `skills/ponytail/SKILL.md` do upstream (`ebd8654c2c`) por `gh api`. Direção: nomear o
   caminho do Claude e o modo de conferir a cópia contra o upstream — found by `Claude` (2026-12-07)
+- [ ] **A nota de sabotagem de um `R<n>` de segredo repete o literal que ele tirou** — `agents/sdd-executor.md:113`
+  (`R<n> sabotage:`) — no L2 da M4 do `expiry_guardian`, o R1 tirou dois literais de token de um teste, e as
+  notas "posta de volta a linha apagada `…`" os citaram. O Check do R1 passa o pré-scan de segredos sobre o
+  diff da missão, notas inclusive: voltou a `0 3`, o R2 marcou o R1 `blocked` e o run saiu com rc 3.
+  Direção: descrever a linha posta de volta, sem citá-la, quando ela é o que um scanner do Check lê — found by
+  `Claude` (2026-12-08)
+- [ ] **O `publish_grill` do worker é barrado pelo Claude Code por causa do `rm`** — `commands/sdd-worker.md:519`
+  (`rm -f -- "$body"`) — rodado num `bash -c`, o bloco foi recusado pela checagem de remoção do Claude Code
+  ("passes a shell -c script that runs rm"), e o corpo do PR #29 do `expiry_guardian` não saiu. Funcionou
+  montar o corpo num arquivo sem remoção e mandar com `gh api -F body=@<arquivo>`. Direção: mandar o grill e o
+  resto pela entrada padrão (`-F body=@-`), sem arquivo temporário — found by `Claude` (2026-12-08)
+- [ ] **O ato `review` não diz como arquivar as saídas do subagente** — `commands/sdd-worker.md:642`
+  (`writes the report`) — no L2 da M4 do `expiry_guardian`, as rodadas r5 a r10 ficaram em B em
+  Documentation por saídas citadas como `out/` e não arquivadas, e pelos `*.log` que o `.gitignore` ignora.
+  Fechou ao copiar a `out/` inteira para `evidencias/r<N>-out/` e conferir pelo índice do git, com `cmp`.
+  Direção: o ato manda arquivar a pasta inteira e conferir pelo índice — found by `Claude` (2026-12-08)
+- [ ] **Os blocos do `/sdd-worker` supõem bash, e o shell do Claude Code pode ser zsh** — `commands/sdd-worker.md:80`
+  (`rc=0`) — no `expiry_guardian`, sob zsh, `set -- $p` não separou palavras, `PIPESTATUS` veio vazio, `${!v}`
+  deu "bad substitution" e um glob sem resultado abortou a linha ("no matches found"); rodar os blocos com
+  `bash -c` ou num script resolveu. Direção: dizer no topo do comando que os blocos rodam em bash — found by
+  `Claude` (2026-12-08)
+- [ ] **O `postmerge` do worker não cita o `sdd close`** — `commands/sdd-worker.md:728` (`postmerge`) — o runner
+  termina com "after the merge: sdd close", e o ato não o nomeia. No `expiry_guardian`, o EG-11 do L1 e o EG-12
+  do L2 ficaram "Em andamento" no Jira até o dono pedir o `sdd close`, que os fechou. Direção: o `postmerge` diz
+  quando rodar o `sdd close` e sob que autoridade, já que ele abre uma sessão paga — found by `Claude`
+  (2026-12-08)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
