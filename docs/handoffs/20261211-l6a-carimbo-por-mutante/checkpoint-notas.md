@@ -95,8 +95,9 @@
   `/home/joruge/.local/state/sdd-l6a/paired.vqEE06b9/focused-evidence.txt`.
 - As 1028 âncoras do catálogo aplicaram e as 75 referências do TODO passaram.
   Às 19h42, o ensaio do commit `01db70cb` entrou em pré-validação pela
-  unidade `sdd-l6a-paired-01db70cb.service`. O teste focado de
-  `check-worker.sh` passou e a carga começou às 19h45 com o mapa de 1025
+  unidade `sdd-l6a-paired-01db70cb.service`. O log do teste focado
+  `/tmp/sdd-l6a-worker-fixture-after.qvcjcWWw` registra o controle verde
+  e a detecção do mutante. A carga começou às 19h45 com o mapa de 1025
   matadores. Parou às 20h19 com rc 1 em `control-first-12`, que põe
   `the worker answers from artifacts` primeiro. O catálogo imprimiu a
   saída do controle padrão, o que impediu identificar a asserção
@@ -108,5 +109,14 @@
 - O teste de regressão exigiu a saída do controle reordenado, a do
   controle padrão quando ele falha e o aviso quando falta o log. Em
   `dff70321`, o catálogo na recusa do score imprime a saída do controle
-  que falhou antes de remover a cópia. Passaram `--anchors`,
-  `--reuse-selftest`, as 75 âncoras do TODO e o ShellCheck.
+  que falhou antes de remover a cópia. O arquivo
+  `/home/joruge/.local/state/sdd-l6a/paired.rd7u0b28/diagnostic-checks.log`
+  registra o HEAD testado e rc 0 para `--anchors`, `--reuse-selftest`,
+  âncoras do TODO e ShellCheck.
+- A reprodução de `WORKER_handoff_dir_unnormalized` usa o candidato
+  `01db70cb` da falha, com o mapa que põe a suíte do worker primeiro.
+  Saída em `/home/joruge/.local/state/sdd-l6a/worker-first.NzVLPQDN/probe.log`.
+  O serviço de teste `sdd-l6a-paired-dff70321.service` aguarda esse
+  resultado e exige controle verde e detecção no passo esperado antes
+  da carga de 12 jobs. Usa `a1fabe34` e salva etapas, tempos, logs e
+  rc em `/home/joruge/.local/state/sdd-l6a/paired.rd7u0b28/`.
