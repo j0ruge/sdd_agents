@@ -1257,6 +1257,12 @@ witnesses. Missing receipts, changes to the audited inputs, and unsupported tool
 execution. Use `./bin/sdd health --full` to force every mutant to run and refresh measurements.
 Both paths require current unsabotaged controls and the complete score.
 
+If a control fails, the catalogue reports `HARNESS-BROKEN` and shows the last lines from that
+control before cleaning up the sandbox. For a reordered control, the message names the step that
+ran first. To reproduce its order in isolation, run `tests/check-mutation.sh --only <slug>` with
+a slug whose recorded killer is that step. The catalogue runs the unsabotaged control in
+that order and checks its result before reporting the mutant's verdict.
+
 ---
 
 ## `sdd health` ran three times for one branch

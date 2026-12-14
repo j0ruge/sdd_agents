@@ -210,18 +210,27 @@ control_verdict() {
 # (FIRSTS, issue 169): each has to be green with ITS killer run first. The map reorders every
 # mutant's suite so its last killer runs first; a step that went red only for running first would
 # read a survivor as caught, and the usual-order control cannot see that. A control that wrote no rc
-# is not green. control_verdict stays as it is, because --only and pool_selftest read it alone.
+# is not green. Report the failed control's output before the scratch directory is cleaned up.
 controls_verdict() {
-  local k rc
-  control_verdict "$1" || return 1
-  for ((k = 1; k <= ${#FIRSTS[@]}; k++)); do
-    rc="$(cat "$1/control-first-$k.rc" 2>/dev/null || true)"
-    [ "$rc" = 0 ] && continue
-    printf "HARNESS-BROKEN: the copy is not green with '%s' run first (control-first-%s rc %s)\n" \
-      "${FIRSTS[k-1]}" "$k" "${rc:-none}"
-    return 1
-  done
-  return 0
+  local k rc why control=control
+  if why="$(control_verdict "$1")"; then
+    for ((k = 1; k <= ${#FIRSTS[@]}; k++)); do
+      rc="$(cat "$1/control-first-$k.rc" 2>/dev/null || true)"
+      [ "$rc" = 0 ] && continue
+      control="control-first-$k"
+      printf -v why "HARNESS-BROKEN: the copy is not green with '%s' run first (%s rc %s)" \
+        "${FIRSTS[k-1]}" "$control" "${rc:-none}"
+      break
+    done
+  fi
+  [ -n "$why" ] || return 0
+  if [ -s "$1/$control.log" ]; then
+    fail "$why" "last lines from $control.log:"
+    tail -n 20 -- "$1/$control.log" >&2
+  else
+    fail "$why" "no control output in $control.log"
+  fi
+  return 1
 }
 
 # control_run <dir> <control-fn> — runs the control in a subshell of its own and, if it came back
@@ -336,6 +345,7 @@ controls_selftest() {
 '
       printf 'printf %%s "${SDD_MUTANT_FIRST-unset}" > %q
 ' "$WORK/env-$k"
+      printf 'echo "fixture %s"\n' "$k"
       printf 'exit "$(cat %q 2>/dev/null || echo 0)"
 ' "$WORK/exit-$k"
     } > "$WORK/control-first-$k/tests/run-all.sh"
@@ -350,14 +360,23 @@ controls_selftest() {
     || { echo "  SELFTEST FAIL  controls: each box did not run with its own killer first (got '$(cat "$WORK/env-1" 2>/dev/null)|$(cat "$WORK/env-2" 2>/dev/null)')" >&2; return 1; }
   # (b)
   echo 1 > "$WORK/exit-2"; run_first_control 2
-  why="$(controls_verdict "$WORK")" && { echo "  SELFTEST FAIL  controls: a red control with stepB first was read as green" >&2; return 1; }
+  printf 'fixture usual order\n' > "$WORK/control.log"
+  why="$(controls_verdict "$WORK" 2>&1)" && { echo "  SELFTEST FAIL  controls: a red control with stepB first was read as green" >&2; return 1; }
   case "$why" in *"'stepB' run first"*) : ;; *) echo "  SELFTEST FAIL  controls: the refusal did not name the killer: $why" >&2; return 1 ;; esac
+  if [[ "$why" != *'fixture 2'* || "$why" = *'fixture usual order'* ]]; then
+    echo "  SELFTEST FAIL  controls: a red control must show its own output: $why" >&2
+    return 1
+  fi
   run_pool "$WORK" cs_control_green cs_mutant m1 m2 m3 m4 m5 m6 m7 m8
   [ "$POOL_LAUNCHED" -le "$JOBS" ] \
     || { echo "  SELFTEST FAIL  controls: a red control by killer still let $POOL_LAUNCHED of 8 mutants launch, expected at most $JOBS" >&2; return 1; }
   # (c)
-  echo 0 > "$WORK/exit-2"; run_first_control 2; rm -f "$WORK/control-first-1.rc"
-  controls_verdict "$WORK" >/dev/null && { echo "  SELFTEST FAIL  controls: a control with no rc was read as green" >&2; return 1; }
+  echo 0 > "$WORK/exit-2"; run_first_control 2; rm -f "$WORK/control-first-1.rc" "$WORK/control-first-1.log"
+  why="$(controls_verdict "$WORK" 2>&1)" && { echo "  SELFTEST FAIL  controls: a control with no rc was read as green" >&2; return 1; }
+  case "$why" in *'control-first-1 rc none'*'no control output'*) : ;; *) echo "  SELFTEST FAIL  controls: missing output went unreported: $why" >&2; return 1 ;; esac
+  echo 1 > "$WORK/control.rc"
+  why="$(controls_verdict "$WORK" 2>&1)" && { echo "  SELFTEST FAIL  controls: a red usual-order control was read as green" >&2; return 1; }
+  case "$why" in *'control rc 1'*'fixture usual order'*) : ;; *) echo "  SELFTEST FAIL  controls: the usual-order output went unreported: $why" >&2; return 1 ;; esac
   # (d)
   KILLER=([x]=stepB [y]=stepA [z]=stepB)
   [ "$(distinct_killers | tr '\n' ' ')" = 'stepA stepB ' ] \
@@ -9970,13 +9989,8 @@ else
   fi
 fi
 
-if why="$(controls_verdict "$WORK")"; then
-  pass "the kit copy is green with no sabotage, in the usual order and with each of the ${#FIRSTS[@]} killer(s) of the map first"
-else
-  fail "$why" "the score would read 100% by vacuity — see $WORK/control.log"
-  tail -20 "$WORK/control.log" >&2
-  exit 1
-fi
+controls_verdict "$WORK" || exit 1
+pass "the kit copy is green with no sabotage, in the usual order and with each of the ${#FIRSTS[@]} killer(s) of the map first"
 
 caught=0; gaps=0; errors=0; reused=0
 for slug in "${CATALOG[@]}"; do
