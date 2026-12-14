@@ -95,7 +95,18 @@
   `/home/joruge/.local/state/sdd-l6a/paired.vqEE06b9/focused-evidence.txt`.
 - As 1028 âncoras do catálogo aplicaram e as 75 referências do TODO passaram.
   Às 19h42, o ensaio do commit `01db70cb` entrou em pré-validação pela
-  unidade `sdd-l6a-paired-01db70cb.service`. A carga do catálogo aguarda
-  o fim verde da execução focada de `check-worker.sh` e reaproveita o mapa
-  de ordem da rodada anterior, que registrou 1025 matadores. Registros em
+  unidade `sdd-l6a-paired-01db70cb.service`. O teste focado de
+  `check-worker.sh` passou e a carga começou às 19h45 com o mapa de 1025
+  matadores. Parou às 20h19 com rc 1 em `control-first-12`, que põe
+  `the worker answers from artifacts` primeiro. O catálogo imprimiu a
+  saída do controle padrão, o que impediu identificar a asserção
+  vermelha após a limpeza da cópia. Registros em
   `/home/joruge/.local/state/sdd-l6a/paired.vqEE06b9/`.
+
+## Diagnóstico do controle reordenado · 2026-12-14
+
+- O teste de regressão exigiu a saída do controle reordenado, a do
+  controle padrão quando ele falha e o aviso quando falta o log. Em
+  `dff70321`, o catálogo na recusa do score imprime a saída do controle
+  que falhou antes de remover a cópia. Passaram `--anchors`,
+  `--reuse-selftest`, as 75 âncoras do TODO e o ShellCheck.
