@@ -1,0 +1,9 @@
+---
+missao: 20261215-l6d-qa-pos-review
+---
+
+# Checkpoint — A QA revalida o veredito quando a revisão muda o que foi testado
+
+| ID | Incremento | Check (comando → esperado) | Status | Commit |
+|---|---|---|---|---|
+| I1 | Revalidar o veredito quando a revisão altera a árvore avaliada pela QA | `if grep -qF -- 'QA revalidation follows the reviewed tree' tests/check-gates.sh && tests/check-gates.sh >/dev/null; then echo 1; else echo 0; fi` → `1` | pending | — |
