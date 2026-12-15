@@ -368,10 +368,21 @@ selftest() {
   printf '  ok    self-test: the suite refuses to run with the selftest skip variable set\n'
 
   printf '\n## O que foi corrigido\n\n| Achado | Hash |\n|---|---|\n' >> "$box/tpl/review.md"
-  sed -i -e '/^\*\*Onde:\*\*/d' -e '/^Para um destino protegido em /,/^$/d' "$box/tpl/plano.md" &&
-    sed -i '/^- \*\*paths and owners:\*\*/,/^- \*\*an executable Check\*\*:/ { /^- \*\*an executable Check\*\*:/!d; }' "$box/agents/sdd-planner.md" &&
+  # Keep the field and proposal prefixes so a prefix-only assertion misses the incomplete guidance.
+  sed -i \
+    -e 's/^\*\*Onde:\*\*.*/**Onde:** `<arquivos>`/' \
+    -e 's/^Para um destino protegido em `\.claude\/`,.*/Para um destino protegido em `.claude\/`, registre o caminho./' \
+    -e 's/^No EXEC, registre o texto proposto .*/No EXEC, registre o texto proposto em um arquivo da missão./' \
+    -e '/^A DOCS leva o texto proposto /d' -e '/^Se a instalação for autorizada,/d' \
+    -e '/^Para outro destino protegido,/d' "$box/tpl/plano.md" &&
+    sed -i \
+      -e '/^  Check the active harness /d' \
+      -e 's/^  For a protected `\.claude\/` destination,.*/  For a protected `.claude\/` destination, name the path./' \
+      -e 's/^  Name a proposal file .*/  Name a proposal file in the mission folder for EXEC to write the exact text./' \
+      -e '/^  DOCS takes the proposal /d' -e '/^  An authorized install /d' \
+      -e '/^  For another protected destination,/d' "$box/agents/sdd-planner.md" &&
     sed -i '/^When the plan names a protected `\.claude\/` destination,/d' "$box/agents/sdd-docs.md" \
-    || broken "could not remove the protected-path instructions from the plan and agent copies"
+    || broken "could not alter the protected-path instructions in the plan and agent copies"
   poison_out="$(SDD_TPL_SELFTEST_CHILD=1 SDD_TEMPLATES_DIR="$box/tpl" bash "$box/tests/check-templates.sh" 2>&1)" \
     || poison_rc=$?
   case "$poison_rc:$poison_out" in
@@ -397,9 +408,9 @@ selftest() {
       'agents/sdd-planner.md: missing planner raises other permission questions in the grill' \
       'agents/sdd-docs.md: missing DOCS takes up the proposal named in the plan'; do
     grep -qF "FAIL $plan_rule (" <<< "$poison_out" \
-      || broken "the copies missing their protected-path instructions did not report: $plan_rule"
+      || broken "the copies with incomplete protected-path instructions did not report: $plan_rule"
   done
-  pass 'self-test: the plan needs a route for protected paths'
+  pass 'self-test: protected-path assertions reject incomplete instructions'
 
   # The worker templates (R9 of 20261117-o-worker-orquestrador, achados #26 and #27 of the r5).
   # Each rule of worker_tpl runs over worlds whose answer is known: the real template copied, which
