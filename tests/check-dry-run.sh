@@ -808,6 +808,40 @@ git checkout -q -- "$MDIR/checkpoint.md"
 # report files the world left behind go with docs/qa below.
 git reset -q "$retest_base"
 
+review_route_fails="$fails"
+review_route_base="$(git rev-parse HEAD)"
+review_route_report=docs/qa/reports/2030-01-01-review.md
+review_route_note="$MDIR/review-qa-fixture.md"
+cp docs/qa/reports/2026-01-01-fixture.md "$review_route_report"
+git add -- "$review_route_report" && git commit -qm 'chore: close the report before review corrections'
+printf 'Review evidence\n' > "$review_route_note"
+git add -- "$review_route_note" && git commit -qm 'docs: update a mission note'
+printf '| R1 | A mission note | `true` → 0 | done | %s |\n' "$(git rev-parse --short HEAD)" >> "$MDIR/checkpoint.md"
+assert_eq 'a handoff-only correction keeps QA at close' 'QA:close=sdd-qa' "$(qa_step)"
+
+git mv -- "$review_route_note" review-route.txt
+git commit -qm 'fix: move a file out of the mission directory'
+printf '| R2 | A path moves beyond the handoff | `true` → 0 | done | %s |\n' \
+  "$(git rev-parse --short HEAD)" >> "$MDIR/checkpoint.md"
+review_route_out="$( "$SDD" run "$MISSION" --dry-run --phase QA 2>&1 )"
+assert_eq 'a path moved out of the mission directory reopens the walk' 'QA:exec=<none>' \
+  "$(projected <<< "$review_route_out")"
+review_route_boot="$(out="$review_route_out" prompt_of QA:exec)"
+assert_eq 'the walk after a review fix retests the affected journeys' '1' \
+  "$(grep -cF 'retest the affected journeys' <<< "$review_route_boot")"
+
+sed -i '/^aprovacao:/a qa: skipped' "$MDIR/00-missao.md"
+assert_eq 'a plan that skips QA rechecks its decision at close' 'QA:close=sdd-qa' "$(qa_step)"
+sed -i '/^qa: skipped$/d' "$MDIR/00-missao.md"
+printf -- '- Review correction retested\n' >> "$review_route_report"
+git add -- "$review_route_report" && git commit -qm 'chore: retest the corrected journey'
+assert_eq 'a retest after the review correction restores QA close' 'QA:close=sdd-qa' "$(qa_step)"
+assert_eq 'review corrections reopen the affected QA route' "$review_route_fails" "$fails"
+
+git reset -q "$review_route_base"
+git checkout -q -- "$MDIR/checkpoint.md"
+rm -f -- "$review_route_report" review-route.txt
+
 # Mixed reset: the index and HEAD go back, the working tree keeps the modified config.
 git reset -q HEAD~1
 rm -rf docs/qa/charters docs/qa/reports

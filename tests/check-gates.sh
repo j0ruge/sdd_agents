@@ -2277,6 +2277,59 @@ git reset -q "$fresh_base"
 git checkout -q -- "$MDIR/checkpoint.md"
 assert_phase "the fixture is back where the next block starts, after the freshness worlds" "REVIEW"
 
+# The closing handoff and the journey report can be at different points in the review history.
+review_qa_fails="$fails"
+review_qa_base="$(git rev-parse HEAD)"
+review_report=docs/qa/reports/2030-01-01-review.md
+review_note="$MDIR/review-qa-fixture.md"
+review_handoff="$MDIR/30-handoff-qa.md"
+cp "$review_handoff" "$SDD_STATE_FIX/review-qa-handoff.md"
+cp docs/qa/reports/2026-01-01-fixture.md "$review_report"
+git add -- "$review_report" && git commit -qm 'chore: the report before review corrections'
+review_tested="$(git rev-parse HEAD)"
+printf -- '---\nfase: QA\nstatus: skipped\n---\n' > "$review_handoff"
+git add -- "$review_handoff" && git commit -qm 'chore: the legacy skipped verdict before the review'
+review_legacy="$(git rev-parse HEAD)"
+printf -- '---\nfase: QA\nstatus: done\nqa_tested_head: %s\ngate: the journey passed\n---\n' \
+  "$review_tested" > "$review_handoff"
+git add -- "$review_handoff" && git commit -qm 'chore: QA records the tree it walked'
+
+printf 'Review evidence\n' > "$review_note"
+git add -- "$review_note" && git commit -qm 'docs: update a mission note'
+printf '| R1 | A mission note | `true` → 0 | done | %s |\n' "$(git rev-parse --short HEAD)" >> "$MDIR/checkpoint.md"
+assert_phase 'a review correction limited to the handoff keeps the QA verdict' REVIEW
+
+printf 'New product behavior\n' > review-behavior.txt
+git add -- review-behavior.txt && git commit -qm 'fix: change the tested behavior'
+printf 'Implementation evidence\n' >> "$review_note"
+git add -- "$review_note" && git commit -qm 'docs: record the review correction'
+printf '| R2 | Change behavior and record it | `true` → 0 | done | %s |\n' \
+  "$(git rev-parse --short HEAD)" >> "$MDIR/checkpoint.md"
+assert_phase 'a multi-commit review correction reopens QA' QA
+assert_why 'QA identifies the review correction after the tested tree' QA '30-handoff-qa.md was not revalidated after R2'
+
+printf -- '- The close still cites the old tested commit.\n' >> "$review_handoff"
+git add -- "$review_handoff" && git commit -qm 'chore: rewrite the close with the old tested commit'
+assert_why 'rewriting a handoff with the old tested head does not refresh QA' QA '30-handoff-qa.md was not revalidated after R2'
+
+git checkout "$review_legacy" -- "$review_handoff"
+git commit -qm 'chore: restore the legacy skipped verdict'
+assert_why 'a restored legacy skip is rechecked at the first review correction with no proven baseline' QA '30-handoff-qa.md was not revalidated after R1'
+
+printf -- '---\nfase: QA\nstatus: done\nqa_tested_head: %s\ngate: the close reviewed the new tree\n---\n' \
+  "$(git rev-parse HEAD)" > "$review_handoff"
+git add -- "$review_handoff" && git commit -qm 'chore: write a fresh close with the old report still present'
+assert_why 'a fresh close cannot certify an old journey report' QA '2030-01-01-review.md was not retested after R2'
+printf -- '- Review correction retested\n' >> "$review_report"
+git add -- "$review_report" && git commit -qm 'chore: retest the corrected journey'
+assert_phase 'the updated handoff and report restore the QA verdict' REVIEW
+assert_eq 'QA revalidation follows the reviewed tree' "$review_qa_fails" "$fails"
+
+git reset -q "$review_qa_base"
+git checkout -q -- "$MDIR/checkpoint.md"
+cp "$SDD_STATE_FIX/review-qa-handoff.md" "$review_handoff"
+rm -f -- "$review_report" "$review_note" review-behavior.txt
+
 echo "== QA phase — project WITHOUT an interface =="
 # With no E2E_CMD and no APP_URL the docs/qa/ tree is never created by anyone. Here the gate
 # measures the handoff: `status: done` only passes together with the evidence of the journey.
