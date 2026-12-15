@@ -3351,7 +3351,7 @@ qa_fix_ahead_of() {
 # handoff. QA owns the handoff it assessed; qa-execution owns the dated report it retests.
 qa_review_ahead_of() {
   local tested="${2:-}" id st commit c origin base path handoff_path scope="" pending="" same_candidate=0
-  local -a diff_command=(git -C "$REPO_ROOT" diff --quiet --no-ext-diff --no-renames)
+  local -a diff_command=(git -C "$REPO_ROOT" diff --quiet --no-ext-diff --no-renames --ignore-submodules=none)
   while IFS="$CK_SEP" read -r id _ _ st commit; do
     [[ "$id" =~ ^R[0-9]+$ ]] || continue
     [ "$st" = "done" ] && [ -n "$commit" ] || continue

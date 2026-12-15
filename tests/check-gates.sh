@@ -2346,6 +2346,22 @@ printf -- '- The follow-up change was retested\n' >> "$review_report"
 git add -- "$review_report" && git commit -qm 'chore: retest the latest candidate'
 record_review_close
 assert_phase 'retesting and closing on the latest candidate restores REVIEW' REVIEW
+
+# Commit only gitlinks here. The gate compares the recorded product tree without needing a
+# submodule checkout, even when the target hides submodules in its ordinary diffs.
+git update-index --add --cacheinfo "160000,$review_tested,review-dependency"
+git commit -qm 'fix: include a product submodule in the candidate'
+printf -- '- The product submodule was assessed\n' >> "$review_report"
+git add -- "$review_report" && git commit -qm 'chore: test the candidate with a product submodule'
+record_review_close
+assert_phase 'QA accepts the tested submodule revision' REVIEW
+git update-index --cacheinfo "160000,$review_legacy,review-dependency"
+git commit -qm 'fix: update the product submodule'
+git config diff.ignoreSubmodules all
+assert_why 'QA sees a submodule commit regardless of diff display settings' \
+  QA '30-handoff-qa.md was not revalidated after R2'
+git config --unset diff.ignoreSubmodules
+
 assert_eq 'QA revalidation follows the reviewed tree' "$review_qa_fails" "$fails"
 assert_eq 'QA revalidation compares the full candidate' "$review_qa_fails" "$fails"
 
