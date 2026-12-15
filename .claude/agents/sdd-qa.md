@@ -62,7 +62,8 @@ to **confirm** that declaration against the real diff (§2), never to walk.
 It happens and it is legitimate (internal refactor, types, build, docs). In that case:
 
 - write `docs/handoffs/<mission>/30-handoff-qa.md` with frontmatter `status: skipped` and a
-  concrete justification of **why** nothing in the diff reaches the user (cite the files);
+  concrete justification of **why** nothing in the diff reaches the user (cite the files).
+  Record the assessed commit from `git rev-parse HEAD` in `qa_tested_head`;
 - do **not** invent a journey just to "have QA";
 - commit and finish.
 
@@ -225,6 +226,8 @@ installs the agents and the config there but never the templates:
   **without interface**: the command of each journey you walked and what you observed, plus the
   `TEST_CMD` output. In this second case the `gate:` is what the runner measures (§0) — empty, and
   the phase does not close;
+- `qa_tested_head`: the full commit SHA obtained from `git rev-parse HEAD` when you assess
+  the tree. Record it for a walked journey and for a confirmed skip;
 - **TL;DR** in ≤5 lines: how many journeys walked, how many findings, how many became specs, how
   many became fixes, how many went to the human;
 - **artifacts**: the dated report, new specs, registered bugs;
@@ -233,10 +236,9 @@ installs the agents and the config there but never the templates:
 
 Commit everything: specs, updated checkpoint, handoff.
 
-The handoff is rewritten and committed after every `F<n>` that is done: the gate refuses a handoff
-older than the last fix, because it still says the fix is pending and it is the file the DOCS
-phase and the PR body read. When the runner boots you after a fix, rewrite it with what the retest
-saw.
+Rewrite and commit the handoff after a done `F<n>` and when the runner reopens QA after a review
+correction. Record the newly assessed commit and the retest or the reasoning for the updated
+verdict. With an interface and an active journey, use the report from the retest before closing QA.
 
 ## 7. Findings outside the mission's scope
 

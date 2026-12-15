@@ -5,6 +5,7 @@ status: <done | blocked | skipped>
 sessao: <uuid da sessão que produziu este handoff — serve para --resume>
 data: <YYYY-MM-DD HH:MM>
 gate: <a evidência de que o gate desta fase passou — cada medida com o comando inteiro e o sha em que rodou, para ser refeita; "saídas em <caminho>" só quando o arquivo está lá; medida sem um dos dois fica fora>
+qa_tested_head: <Apenas no handoff de QA. SHA completo da árvore avaliada.>
 ---
 
 # Handoff — <fase> — <título da missão>
