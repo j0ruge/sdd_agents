@@ -203,9 +203,10 @@ columns, the diagnostic identifies the row and calls out the ban on pipes in Che
 escaped pipes. Plans already approved without the marker retain their legacy format.
 
 Each increment's `Where` field names the writable paths and the responsible phase. For a destination
-protected by the active harness, the plan routes the proposed text through [DOCS](#docs--drift-checklist)
-and names the person authorized to apply it from the PR. When an authorized install command updates
-a copy from a writable kit source, plan the source edit and name the documented command.
+protected by the active harness, name the path and the person authorized to apply the proposal from
+the PR. Name a file in the mission folder where EXEC can write and check the proposed text. The
+[DOCS phase](#docs--drift-checklist) carries it into `45-docs.md` for publication in the PR. If an
+authorized install updates a copy from a writable kit source, name the source and documented command.
 
 **And that explicit approval is a command, not a hand edit.** `sdd approve <mission>` prints what is
 being approved — the title, the PLAN-AUTO evidence, the increments, the open questions — asks

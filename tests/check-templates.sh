@@ -364,7 +364,7 @@ selftest() {
   printf '  ok    self-test: the suite refuses to run with the selftest skip variable set\n'
 
   printf '\n## O que foi corrigido\n\n| Achado | Hash |\n|---|---|\n' >> "$box/tpl/review.md"
-  sed -i '/^Para caminhos protegidos pelo harness,/d' "$box/tpl/plano.md" \
+  sed -i '/^Para caminhos protegidos pelo harness,/,/^$/d' "$box/tpl/plano.md" \
     || broken "could not remove the protected-path instructions from the plan copy"
   poison_out="$(SDD_TPL_SELFTEST_CHILD=1 SDD_TEMPLATES_DIR="$box/tpl" bash "$SELF_PATH" 2>&1)" \
     || poison_rc=$?
@@ -374,8 +374,13 @@ selftest() {
     *) broken "the doctored templates/ turned this sensor red (rc=$poison_rc) but not through the forbidden-prose rule — a red for the wrong reason is not a measurement" ;;
   esac
   printf '  ok    self-test: templates/ shipping the old section beside the new one turns this sensor red\n'
-  [ "$poison_rc" -eq 1 ] && grep -qF 'FAIL plano.md: missing plan preserves protected harness paths' <<< "$poison_out" \
-    || broken "the plan copy missing its protected-path instructions did not report that missing route (rc=$poison_rc)"
+  [ "$poison_rc" -eq 1 ] || broken "the doctored templates returned $poison_rc instead of 1"
+  local plan_rule
+  for plan_rule in 'plan preserves protected harness paths' 'EXEC can check the proposal before DOCS' \
+      'DOCS carries the proposal to the PR' 'authorized installs name the editable source and command'; do
+    grep -qF "FAIL plano.md: missing $plan_rule (" <<< "$poison_out" \
+      || broken "the plan copy missing its protected-path instructions did not report: $plan_rule"
+  done
   pass 'self-test: the plan needs a route for protected paths'
 
   # The worker templates (R9 of 20261117-o-worker-orquestrador, achados #26 and #27 of the r5).
@@ -622,10 +627,28 @@ check plano.md '^## Contexto verificado'      "section 'Contexto verificado'"
 check plano.md 'comando que mediu'            "the verified context records the command beside each measured fact"
 check plano.md '^## Arquitetura da mudança'   "section 'Arquitetura da mudança'"
 check plano.md '^## Incrementos'              "section 'Incrementos'"
-check plano.md '^Para caminhos protegidos pelo harness, encaminhe o texto proposto à DOCS em `45-docs[.]md`[.]$' \
-  "plan preserves protected harness paths through the DOCS proposal"
-check agents/sdd-planner.md '^  For a destination protected by the harness, route the proposed text through DOCS \(`45-docs[.]md`\)' \
-  "planner routes protected destinations to the DOCS proposal" "$ROOT"
+check plano.md '^\*\*Onde:\*\* `<caminhos editáveis e fase responsável>`$' \
+  "the Where field names writable paths and owners"
+check plano.md '^Para caminhos protegidos pelo harness, registre o destino e quem está autorizado a aplicar a proposta no PR[.]$' \
+  "plan preserves protected harness paths"
+check plano.md '^No EXEC, registre o texto proposto em um arquivo da missão e use esse arquivo no Check[.]$' \
+  "EXEC can check the proposal before DOCS"
+check plano.md '^A DOCS leva o texto proposto a `45-docs[.]md` para publicação no PR[.]$' \
+  "DOCS carries the proposal to the PR"
+check plano.md '^Se a instalação for autorizada, indique a fonte editável e o comando documentado[.]$' \
+  "authorized installs name the editable source and command"
+check agents/sdd-planner.md '^  Check the active harness and the write scope \(`writes:`\) of the phase before assigning a destination[.]$' \
+  "planner checks the harness and phase boundaries" "$ROOT"
+check agents/sdd-planner.md '^  For a protected destination, name the path and the person authorized to apply the proposal from the PR[.]$' \
+  "planner names the authorized owner" "$ROOT"
+check agents/sdd-planner.md '^  Name a proposal file in the mission folder for EXEC to write the exact text and point the Check there[.]$' \
+  "planner points the Check to an EXEC deliverable" "$ROOT"
+check agents/sdd-planner.md '^  DOCS takes the proposal into `45-docs[.]md` for publication in the PR[.]$' \
+  "planner sends the proposal through DOCS to publication" "$ROOT"
+check agents/sdd-planner.md '^  An authorized install from a writable kit source uses that source and the documented install command[.]$' \
+  "planner names the authorized source and installation command" "$ROOT"
+check agents/sdd-docs.md '^When the plan names a protected destination, review the proposal file that EXEC wrote in the mission folder[.]$' \
+  "DOCS takes up the proposal named in the plan" "$ROOT"
 check plano.md '\*\*Check:\*\*'               "per-increment 'Check' field"
 check plano.md '\*\*Sensor durável:\*\*'      "per-increment 'Sensor durável' field"
 check plano.md '^## Riscos e não-feitos'      "section 'Riscos e não-feitos'"

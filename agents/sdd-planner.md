@@ -170,10 +170,11 @@ why the original split already fits. A note saying only that Ponytail was applie
 Every increment needs:
 
 - **paths and owners:** in `Where`, list the writable files and the phase responsible for each.
-  Check the active harness permissions and the phase's `writes:` before assigning a destination.
-  For a destination protected by the harness, route the proposed text through DOCS (`45-docs.md`)
-  and name the person authorized to apply it from the PR. If an authorized install command updates
-  a generated copy from a writable kit source, list the source and the documented install command.
+  Check the active harness and the write scope (`writes:`) of the phase before assigning a destination.
+  For a protected destination, name the path and the person authorized to apply the proposal from the PR.
+  Name a proposal file in the mission folder for EXEC to write the exact text and point the Check there.
+  DOCS takes the proposal into `45-docs.md` for publication in the PR.
+  An authorized install from a writable kit source uses that source and the documented install command.
 - **an executable Check**: command → expected result. "Verify that it works" is not a Check.
   ⚠️ When a Check merges stderr into stdout (`2>&1` or any other spelling), each `grep` that
   reads the merged output anchors on `^  ok    ` — four spaces, caret included. If the sensor
