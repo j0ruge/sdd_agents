@@ -37,7 +37,7 @@ de templates. Os testes de mutação ficam para a validação final da campanha.
 
 | # | Critério | Status | Evidência |
 | --- | --- | --- | --- |
-| a | Grill sem perguntas abertas | ✅ | Duas decisões recomendadas no escopo da issue. |
+| a | Grill sem perguntas abertas | ✅ | Três decisões recomendadas no escopo da issue. |
 | b | Kaizen e DDD avaliados | ✅ | Uma etapa pequena no sensor existente, sem novo ciclo de review. DDD é n/a por ser um contrato de apresentação. |
 | c | Autocontenção | ✅ | O plano nomeia os arquivos, as três situações, a prova negativa e o checkpoint. |
 | d | Forma e risco | ✅ | Um Check vermelho no HEAD de planejamento, com resultado 0 diante de 1, e riscos vinculados ao I1. |

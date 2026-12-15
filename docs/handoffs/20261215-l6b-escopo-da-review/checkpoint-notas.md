@@ -13,3 +13,7 @@
 - A alteração é um contrato de publicação. O PR informa o SHA revisado e
   a evidência disponível para a prosa posterior. A ordem das fases permanece
   REVIEW, DOCS e PR.
+- A revisão mostrou que retirar somente a orientação interna do template preservava
+  o verde. O sensor passou a exigir a verificação do SHA, a comparação das árvores
+  e o tratamento de comparação indisponível. Evidências em `guidance-before.log`
+  e `guidance-after.log` no diretório do ensaio acima.
