@@ -20,3 +20,4 @@ identifica a árvore testada e o relatório da jornada ativa é verificado separ
 - `tests/check-mutation.sh --anchors` conferiu a aplicação estática das 1.028 âncoras após a atualização da regra de status da QA.
 - `./bin/sdd install --force` sincronizou o agente de QA. `cmp`, `bash -n` e ShellCheck verificaram os arquivos da entrega.
 - R1 confirmou a comparação com a árvore atual e a leitura com o caminho da missão iniciado por barra em `3aad3011`. Provas em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/gates-r1-green.log`, `dry-run-r1-red.log` e `dry-run-r1-exact.log`.
+- R2 exige a comparação com HEAD mesmo depois de um reteste concluído em `e6055139`. O retorno à árvore avaliada reaproveitou a evidência. Provas em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/dry-run-r2-red.log` e `dry-run-r2-green.log`.
