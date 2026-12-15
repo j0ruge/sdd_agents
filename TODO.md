@@ -53,7 +53,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
 
 - [ ] **A confirmação do worker pode falhar com o pipe fechado** —
-  `tests/check-worker.sh:4165` (`worker decisions bind grants and current git identities`)
+  `tests/check-worker.sh:4189` (`worker decisions bind grants and current git identities`)
   Em `approval stable`, o `printf` acusou `Broken pipe` e a suíte retornou 1. I2 e I3 passaram no mesmo HEAD.
   Direção: isolar o fechamento do pipe e medir novamente a sonda de confirmação.
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r18.md`
@@ -92,9 +92,9 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-executor` na missão `20261121-l5-saida-humana-e-contrato-do-runner` (2026-11-25)
 
 - [ ] **A cópia do catálogo deixa o controle do check-hat sem os guias que ele lê** —
-  `tests/check-mutation.sh:9026` (`sandbox`) — `--only … check-hat.sh` retorna `HARNESS-BROKEN` sem sabotagem.
-  Faltam `docs/finding-prs.md`, `docs/plan-only.md` e `docs/failure-modes.md`. Com os três, controle verde.
-  Direção: copiar os guias e testar o controle do catálogo com o conjunto que o sensor lê.
+  `tests/check-mutation.sh:9050` (`sandbox`) — `--only … check-hat.sh` retornava `HARNESS-BROKEN` sem sabotagem.
+  Faltavam `docs/finding-prs.md`, `docs/plan-only.md` e `docs/failure-modes.md`.
+  Com os três guias na cópia, o mesmo controle passou. RESOLVED by a951f1e2
   Fonte: `docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/checkpoint-notas.md`
   — descoberto por `sdd-executor` na missão `20261121-l5-saida-humana-e-contrato-do-runner` (2026-11-25)
   RECURRED 1: sdd_agents/20261130-sdd-delta-checks (2026-12-07)
@@ -551,7 +551,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 
 - [ ] **Duas alocações concorrentes de ADR reservam o mesmo número em worktrees distintos** —
-  `bin/sdd:10037` (`adr_next_id`) — duas chamadas reais sincronizadas após a leitura do máximo
+  `bin/sdd:9880` (`adr_next_id`) — duas chamadas reais sincronizadas após a leitura do máximo
   reservaram 0001 com rc 0 em ambos os worktrees. A exclusividade por caminho não serializa a
   escolha do número entre checkouts. Direção: desenhar uma reserva compartilhada por ID.
   Fonte: `docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/40-review-r1.md`

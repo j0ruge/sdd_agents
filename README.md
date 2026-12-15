@@ -229,7 +229,13 @@ repo sees none of it. Run it **after the last code commit**: editing docs or reg
 Over content whose key is already in the set, `sdd health` **skips the catalogue**: it runs the fast
 suite, the ratchet and every static check, and its `catalogue skipped` line names
 `./bin/sdd health --full`, which measures the catalogue again (`--with-mutation` stays a synonym of
-the default, and `--full` beside `--release` is refused). Only the catalogue's own verdict — a census
+the default, and `--full` beside `--release` is refused). A new key runs every mutant by default.
+The pilot opts in with `SDD_MUTATION_REUSE=1 ./bin/sdd health`. It can reuse a kill when its original
+witness and all verified inputs match. Fresh controls and the full catalogue census still apply.
+The initial witness covers the runner's entry point on Linux. The Git common directory holds the
+records under `sdd-mutation/witnesses/`. See
+[ADR 0030](docs/adr/0030-reuse-proven-mutation-verdicts.md).
+Only the catalogue's own verdict — a census
 that disagrees, a gap, a survivor, a TIMED-OUT mutant — takes a key away; a red fast suite fails the
 health and leaves the key alone. Design and discarded alternatives in
 [ADR 0004](docs/adr/0004-mutation-catalogue-owner-stamp-not-ci.md) and, for the place and the skip,

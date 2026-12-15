@@ -221,7 +221,11 @@ no checkpoint, `git log`, `gh pr view`); Check por incremento; **dezessete** sen
 `tests/run-all.sh` (o décimo sétimo é `check-worker.sh`, desde `20261117-o-worker-orquestrador`);
 catálogo de mutação com carimbo no
 `sdd health` (a chave lê `bin/ tests/ templates/ config/ agents/` — `agents/` desde a ADR 0015 §1,
-porque o runner lê cada chapéu dali); guarda de kit em quatro portas. Desde `20260917-o-numero-do-adr-nao-e-prosa` o
+porque o runner lê cada chapéu dali); guarda de kit em quatro portas. No piloto da
+[ADR 0030](../../docs/adr/0030-reuse-proven-mutation-verdicts.md), `SDD_MUTATION_REUSE=1` habilita
+o reúso comprovado quando o catálogo mede uma chave nova. Os controles continuam da rodada atual.
+O health executa o catálogo integral por padrão, e `--full` força a execução de todos os mutantes.
+Desde `20260917-o-numero-do-adr-nao-e-prosa` o
 `gate_PLAN` também cobra o `adr:` sob `ADR_CHECK=block`, e o comentário do gate **nomeia o dono do
 artefato** — `sdd-planner`, com o humano na sala —, que é a segunda metade da régua do princípio 1.
 É por isso que a recusa mora no PLAN e não no EXEC: nenhum agente do kit decide trade-off

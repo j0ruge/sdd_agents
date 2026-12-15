@@ -330,6 +330,7 @@ write_stub_suite() { # write_stub_suite <with-count|no-count> [with-score|no-sco
 # code path bypasses. Written by the stub because the stub is the only witness standing where the
 # argument arrives.
 printf '%s\n' "\$*" > "$FIX/tests/stub-argv.txt"
+printf '%s\n' "\${SDD_MUTATION_REUSE:-unset}" > "$FIX/tests/stub-reuse.txt"
 $score_line
 $count_line
 exit $rc
@@ -429,7 +430,7 @@ health_run() {
   health_run_keep
 }
 health_run_keep() { # health_run_keep [health option...]
-  rm -f "${FIX:?}/tests/stub-argv.txt"
+  rm -f "${FIX:?}/tests/stub-argv.txt" "$FIX/tests/stub-reuse.txt"
   HEALTH_OUT="$( cd "$FIX" && HOME="$FIX/home" NO_COLOR=1 "$FIX/bin/sdd" health "$@" 2>&1 )"
   HEALTH_RC=$?
 }
@@ -463,6 +464,29 @@ calibrate() {
 
 build_fixture
 calibrate
+
+check_mutation_reuse_mode() {
+  local default full alias skip default_rc full_rc alias_rc skip_rc
+  SDD_MUTATION_REUSE='' health_run
+  default="$(cat "$FIX/tests/stub-reuse.txt")"; default_rc="$HEALTH_RC"
+  SDD_MUTATION_REUSE=1 health_run_keep --full
+  full="$(cat "$FIX/tests/stub-reuse.txt")"; full_rc="$HEALTH_RC"
+  rm -rf "${FIX:?}/.git/sdd-mutation/stamps"
+  SDD_MUTATION_REUSE=1 health_run_keep --with-mutation
+  alias="$(cat "$FIX/tests/stub-reuse.txt")"; alias_rc="$HEALTH_RC"
+  SDD_MUTATION_REUSE=1 health_run_keep
+  skip="$(cat "$FIX/tests/stub-reuse.txt")"; skip_rc="$HEALTH_RC"
+  if [ "$default:$full:$alias:$skip:$default_rc:$full_rc:$alias_rc:$skip_rc" = '0:0:1:0:0:0:0:0' ]; then
+    pass 'reuse: health requires an explicit opt-in on a new key and disables reuse for full and stamped runs'
+  else
+    fail 'reuse: unexpected options reaching the suite' '0:0:1:0:0:0:0:0' \
+      "$default:$full:$alias:$skip:$default_rc:$full_rc:$alias_rc:$skip_rc"
+  fi
+}
+check_mutation_reuse_mode
+case "${1:-}" in
+  --mutation-reuse-selftest) [ "$fails" -eq 0 ]; exit $? ;;
+esac
 
 # ---------------------------------------------------------------------------
 # 1 + 2 — the ratchet, in both directions
@@ -1713,7 +1737,8 @@ failfast_run() { # failfast_run <mutant|plain> <red sensor or empty> [first step
   # it is the log the catalogue reads the killing step from.
   FAILFAST_OUT="$log.out"
   if [ "$1" = mutant ]; then
-    env -u SDD_TPL_SELFTEST_CHILD SDD_MUTANT=1 SDD_MUTANT_FIRST="${3:-}" FAILFAST_LOG="$log" FAILFAST_RED="$2" \
+    env -u SDD_TPL_SELFTEST_CHILD SDD_MUTANT=1 SDD_MUTANT_FIRST="${3:-}" \
+      SDD_MUTATION_WITNESS_ROOT="$WORK" FAILFAST_LOG="$log" FAILFAST_RED="$2" \
       "$FAILFAST/tests/run-all.sh" > "$FAILFAST_OUT" 2>&1 || FAILFAST_RC=$?
   else
     env -u SDD_TPL_SELFTEST_CHILD -u SDD_MUTANT SDD_MUTANT_FIRST="${3:-}" FAILFAST_LOG="$log" FAILFAST_RED="$2" \
