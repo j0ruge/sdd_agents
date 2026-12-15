@@ -95,6 +95,8 @@ target repo. Fill it **from what is in the handoffs**, inventing nothing and sof
   in the reader's terminal. When the `TEST_CMD` cites one, the line of the gate is `sdd preflight`,
   which says it runs TEST_CMD in the runner's environment; the project's own commands stay literal;
 - **evidence** — the table with each phase's result and the link to the artifact;
+- **review scope** — fill `Escopo da REVIEW` using the latest review artifact and the DOCS checklist.
+  Follow the cases beside the section in `templates/pr-body.md`.
 - **new sensors** — the tests and specs this PR adds, and where they run: say they run in CI
   from this PR onwards only when the target holds a workflow in `.github/workflows/`; without
   one, say they run in the local suite, by `TEST_CMD` (name the command), and say nothing else
