@@ -660,10 +660,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — found by `Claude` (2026-12-15)
 - [ ] **O kit não diz onde guardar o id de um subagente para outra sessão** — `commands/sdd-plan.md:196`
   (`tell the human in one line the id`) — no `expiry_guardian` os ids do planner, do revisor e do executor ficaram
-  no scratchpad em `/tmp`, e um reinício da máquina os apagou com o executor do R1 no meio do gate. Voltaram por
-  `~/.claude/projects/<projeto>/<sessão>/subagents/agent-*.meta.json` (`agentType` e `description`), e o
-  `SendMessage` retomou o executor, que fechou o R1. Direção: nomear esse caminho no `/sdd-plan` e no "Context"
-  do `/sdd-worker`, e o journal da campanha como lugar do ponteiro — found by `Claude` (2026-12-15)
+  no scratchpad em `/tmp`, e um reinício os apagou. Voltaram por `~/.claude/projects/<projeto>/<sessão>/subagents/
+  agent-*.meta.json`, e o `SendMessage` retomou o executor na conversa retomada. Depois de um `/clear`, o id só
+  serve a quem ainda roda: o revisor vivo recebeu a mensagem e notificou a conversa nova, e o planner terminado deu
+  `No transcript found for agent ID`, porque a conversa nova grava noutra pasta de sessão. Ele voltou por um planner
+  novo com o briefing em arquivo. Direção: nomear esse caminho no `/sdd-plan` e no "Context" do `/sdd-worker`, o
+  journal como lugar do ponteiro e o briefing em arquivo como volta do terminado — found by `Claude` (2026-12-15)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
