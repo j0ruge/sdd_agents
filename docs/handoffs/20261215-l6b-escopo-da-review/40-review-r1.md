@@ -22,6 +22,10 @@ I1 passou com `tests/check-checkpoint.sh --green docs/handoffs/20261215-l6b-esco
 <!-- sdd:check-evidence {"v":1,"mission":"20261215-l6b-escopo-da-review","id":"I1","head":"42c4bae917fb3e5f4ab9cafb627f2c3f71a93a76","round":1,"decision":"executed","reason":"input coverage not verified by reviewer","identity":"","inputs":"","want":"1","got":"1","rc":0} -->
 <!-- /sdd:review-evidence-v1 -->
 
+A varredura de credenciais executou `scan_secrets.sh` sobre `git diff 0fa11062..42c4bae9 --unified=0`.
+Regex e gitleaks leram 11 arquivos e registraram zero achados e zero erros. Saída em
+`/home/joruge/.local/state/sdd-l6a/l6b-contract.86yXkoYE/functional-42c4bae9/secrets.json`.
+
 ### Overall Grade
 
 | Criterion | Grade | Rationale |

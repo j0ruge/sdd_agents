@@ -12,7 +12,16 @@ reviewed_head: dfb2ce36f1baf6cff273658b00187bd605a50aa1
 
 ## TL;DR
 
-A única revisão adicional registrada neste SHA foi um aviso de indisponibilidade de cota do Copilot. A rodada mantém o resultado da r1 e registra a disposição do aviso no próprio PR.
+O SHA revisado inclui quatro registros de missão acrescentados depois da r1. A rodada verifica o conteúdo desses registros e documenta o aviso de indisponibilidade de cota do Copilot.
+
+## Cobertura dos registros acrescentados
+
+O intervalo `42c4bae9..dfb2ce36` contém os quatro arquivos a seguir.
+
+- `20-handoff-exec.md` — o Check de I1 e o log da suíte confirmam o SHA de execução, o rc 0 e as 21 etapas. Os logs das cópias confirmam a recusa de evidência ausente.
+- `30-handoff-qa.md` — o resultado da suíte, o teste da opção indisponível e o teste da orientação removida sustentam a QA relatada para o contrato de publicação.
+- `40-review-r1.md` — a prova de replay registra I1 executado em `42c4bae9`, com resultado esperado e observado 1. O registro ganhou o comando e a saída da varredura de 11 arquivos, que retornou zero achados.
+- `45-docs.md` — as linhas da checklist apontam para os arquivos atualizados no SHA revisado. O TODO preserva a entrada da #304 com a resolução em `b40f15de`, e o plano dispensa a entrada de ganho no Kaizen Log.
 
 ### Overall Grade
 
@@ -24,8 +33,8 @@ A única revisão adicional registrada neste SHA foi um aviso de indisponibilida
 | Security | A | A varredura local e o GitGuardian passaram no candidato. |
 | Performance | A | O delta de evidência preserva a sequência das fases. |
 | Test Coverage | A | Conserva a suíte funcional e os controles negativos da r1. |
-| Documentation | A | As evidências de escopo e a indisponibilidade do Copilot têm registros distintos. |
-| Overall | A | A disposição responde ao único evento de revisão registrado neste SHA. |
+| Documentation | A | A cobertura acima verifica a checklist de `45-docs.md` e a procedência dos outros três registros. |
+| Overall | A | Os quatro registros acrescentados ao SHA da r1 têm prova delimitada nesta rodada. |
 
 ## Disposições
 
