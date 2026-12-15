@@ -148,3 +148,12 @@
   compara os vereditos por slug e registra os tempos e as execuções. Registros
   em `/home/joruge/.local/state/sdd-l6a/paired-after-fixture.xXTgx5ie/`.
   I3 e a medição separada da REVIEW pós-L5e seguem pendentes.
+
+## Catálogo adiado para a rodada final · 2026-12-15
+
+- O dono adiou os testes de mutação do `sdd_agents` até zerar as tarefas da
+  campanha. O serviço `sdd-l6a-paired-d6c9f6fd.service` foi parado às 11h38
+  durante a carga inicial. `result.rc` registra 143 e `stages.tsv` termina em
+  `seed`. A carga não publicou resultado completo, e o par seletiva/integral
+  fica pendente junto com o I3. Os logs do ensaio e as provas funcionais
+  anteriores continuam disponíveis nos caminhos acima.
