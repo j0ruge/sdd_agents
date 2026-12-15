@@ -1019,7 +1019,7 @@ review_floor_probe() (
   ulimit -v 524288 || return 1
   export SDD_TPL_SELFTEST_CHILD=1
   timeout -k 2 30 bash "$child" > "$box/control" 2>&1 &&
-    grep -qF '(36 assertion(s))' "$box/control" || { cat "$box/control" >&2; return 1; }
+    grep -qE '^  ok    rule: the review template .* \(36 assertion\(s\)\)$' "$box/control" || { cat "$box/control" >&2; return 1; }
   sed -e '/^check agents\/sdd-reviewer\.md .*For each mitigation linked/,+1d' \
       -e '/^check agents\/sdd-reviewer\.md .*finding and reflect it in the grade/,+1d' \
       "$SELF_PATH" > "$child" || return 1

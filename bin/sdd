@@ -14650,7 +14650,7 @@ review_commits_without_increment() {
   commits="$(git -C "$REPO_ROOT" rev-list --reverse "$base..HEAD" 2>/dev/null)" || return 1
   rows="$(checkpoint_rows 2>/dev/null)" || return 1
   while IFS="$CK_SEP" read -r id _title _check status commit; do
-    [[ "$id" =~ ^R[0-9]+$ && "$status" == done && "$commit" =~ ^[0-9a-fA-F]{7,64}$ ]] || continue
+    [[ "$id" =~ ^R[0-9]+$ && "$status" == "done" && "$commit" =~ ^[0-9a-fA-F]{7,64}$ ]] || continue
     if sha="$(git -C "$REPO_ROOT" rev-parse -q --verify "$commit^{commit}" 2>/dev/null)"; then
       recorded["$sha"]=1
     fi
