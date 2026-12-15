@@ -132,7 +132,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   (`line = A`), que nunca casa e dá sempre `indeterminate`. Direção: nenhum `$<dígito>` em `commands/` (variável
   ou `${1}`; no `awk`, `$(0)`, a medir) e um sensor que o recuse.
   — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-22)
-  RECURRED 1: dotp-remake/20261203-som-do-dotp-2014 (2026-12-03)
+  RECURRED 2: dotp-remake/20261203-som-do-dotp-2014 (2026-12-03); dotp-remake/20261206-a-vitrine-e-o-revelar (2026-12-15)
 
 - [ ] **Dois leitores de "o que mudou" listam com detecção de rename, e um `git mv` esconde o caminho que saiu** —
   `bin/sdd:14683` (`review_head_ok`) — e `hat_diff_names`, a guarda do chapéu: `git diff --name-only` sem
