@@ -3350,7 +3350,7 @@ qa_fix_ahead_of() {
 # Review corrections need fresh evidence only when they changed the tree outside the current
 # handoff. QA owns the handoff it assessed; qa-execution owns the dated report it retests.
 qa_review_ahead_of() {
-  local tested="${2:-}" id st commit c origin base="" path handoff_path scope="" pending=""
+  local tested="${2:-}" id st commit c origin base path handoff_path scope="" pending="" same_candidate=0
   local -a diff_command=(git -C "$REPO_ROOT" diff --quiet --no-ext-diff --no-renames)
   while IFS="$CK_SEP" read -r id _ _ st commit; do
     [[ "$id" =~ ^R[0-9]+$ ]] || continue
@@ -3358,7 +3358,7 @@ qa_review_ahead_of() {
     c="$(git -C "$REPO_ROOT" rev-parse -q --verify "$commit^{commit}" 2>/dev/null || true)"
     [ -n "$c" ] || continue
     if [ -z "$scope" ]; then
-      # The CLI preserves aliases such as /<mission>; Git history uses canonical relative paths.
+      # The CLI preserves aliases such as /<mission>. Git history uses canonical relative paths.
       path="$(realpath -ms --relative-to="$REPO_ROOT" -- "$REPO_ROOT/$1" 2>/dev/null || true)"
       handoff_path="$(realpath -ms --relative-to="$REPO_ROOT" -- "$MISSION_DIR" 2>/dev/null || true)"
       if [ -z "$path" ] || [ -z "$handoff_path" ]; then
@@ -3367,19 +3367,18 @@ qa_review_ahead_of() {
       scope=":(top,exclude,literal)$handoff_path"
       origin="$(git -C "$REPO_ROOT" log -1 --no-show-signature --format=%H HEAD -- "$path" 2>/dev/null || true)"
       base="${tested:-$origin}"
-      if ! [[ "$base" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] ||
-         ! git -C "$REPO_ROOT" merge-base --is-ancestor "$base" "$origin" 2>/dev/null ||
-         ! "${diff_command[@]}" HEAD -- "$path"; then
-        base=""
+      if [[ "$base" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] &&
+         git -C "$REPO_ROOT" merge-base --is-ancestor "$base" "$origin" 2>/dev/null &&
+         "${diff_command[@]}" HEAD -- "$path" &&
+         "${diff_command[@]}" "$base" HEAD -- . "$scope"; then
+        same_candidate=1
       fi
     fi
-    if [ -n "$base" ]; then
-      if { [ -z "$tested" ] || git -C "$REPO_ROOT" merge-base --is-ancestor "$c" "$base"; } &&
-         qa_rewritten_after "$c" "$path"; then
+    if [ "$same_candidate" -eq 1 ]; then
+      if [ "$base" != "$c" ] && git -C "$REPO_ROOT" merge-base --is-ancestor "$base" "$c"; then
         continue
       fi
-      if [ "$base" != "$c" ] && git -C "$REPO_ROOT" merge-base --is-ancestor "$base" "$c" &&
-         "${diff_command[@]}" "$base" HEAD -- . "$scope"; then
+      if git -C "$REPO_ROOT" merge-base --is-ancestor "$c" "$base" && qa_rewritten_after "$c" "$path"; then
         continue
       fi
     fi

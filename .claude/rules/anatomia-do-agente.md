@@ -259,7 +259,8 @@ O `gate_QA` cobra o frescor pela mesma `qa_fix_ahead_of`, nos dois caminhos: um
 Desde `20261215-l6d-qa-pos-review`, o handoff registra em `qa_tested_head` a árvore avaliada.
 Um `R<n>` concluído reabre a QA quando a árvore muda fora da pasta de handoff desta missão e a
 evidência anterior fica defasada. O relatório da jornada ativa e o handoff de fechamento têm
-provas de frescor independentes. Com `qa: skipped` no plano ou sem interface, o `close`
+provas de frescor independentes. A comparação com a árvore atual inclui commits posteriores ao
+último reteste. Com `qa: skipped` no plano ou sem interface, o `close`
 reavalia o veredito. O `qa-execution` retesta a jornada ativa quando o relatório exige atualização.
 E o `gate_DOCS` passou a ler o plano: sem o literal `kaizen_log: skipped` no frontmatter do
 `00-missao.md` (a linha K8 do checklist é prosa), a branch tem de acrescentar ao `KAIZEN_LOG.md` uma

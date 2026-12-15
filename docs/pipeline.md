@@ -451,6 +451,7 @@ spelling keeps the route of today.
 The QA closer records the assessed commit in `qa_tested_head`. After a done `R<n>`, the runner
 compares the assessed tree with the current candidate. Changes restricted to this mission's handoff
 folder can keep the existing verdict. A change beyond that folder reopens QA when the evidence is stale.
+The comparison also covers later commits made after a successful retest and close.
 A plan that declares `qa: skipped`, or a project without an interface, returns to `QA:close` to
 reassess the verdict. With an active journey, `QA:exec` retests the affected journeys and updates
 the mission's report before `QA:close` records the new verdict. The report supplies its own proof

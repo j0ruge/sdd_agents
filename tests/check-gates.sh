@@ -2321,16 +2321,31 @@ git checkout "$review_legacy" -- "$review_handoff"
 git commit -qm 'chore: restore the legacy skipped verdict'
 assert_why 'a restored legacy skip is rechecked with the latest outstanding review correction' QA '30-handoff-qa.md was not revalidated after R2'
 
-printf -- '---\nfase: QA\nstatus: done\nqa_tested_head: %s\ngate: the close reviewed the new tree\n---\n' \
-  "$(git rev-parse HEAD)" > "$review_handoff"
-git add -- "$review_handoff" && git commit -qm 'chore: write a fresh close with the old report still present'
+record_review_close() {
+  printf -- '---\nfase: QA\nstatus: done\nqa_tested_head: %s\ngate: the close reviewed the new tree\n---\n' \
+    "$(git rev-parse HEAD)" > "$review_handoff"
+  git add -- "$review_handoff" && git commit -qm 'chore: record the tree covered at QA close'
+}
+record_review_close
 assert_why 'a fresh close cannot certify an old journey report' QA '2030-01-01-review.md was not retested after R2'
 printf -- '- Review correction retested\n' >> "$review_report"
 git add -- "$review_report" && git commit -qm 'chore: retest the corrected journey'
+record_review_close
 assert_phase 'the updated handoff and report restore the QA verdict' REVIEW
 review_alias="$(cd "$FIX" && "$SDD" why "/$MISSION" QA 2>&1)"
 assert_eq 'a leading slash recognizes the updated QA evidence' \
   'QA: report 2030-01-01-review.md closed, registry clean, suites green' "$review_alias"
+
+printf 'A later change after the correction was retested\n' >> review-behavior.txt
+git add -- review-behavior.txt && git commit -qm 'fix: update the candidate after the retest'
+assert_why 'a product commit after a completed retest makes the prior close stale' \
+  QA '30-handoff-qa.md was not revalidated after R2'
+record_review_close
+assert_why 'another close still needs a report covering the newer candidate' QA '2030-01-01-review.md was not retested after R2'
+printf -- '- The follow-up change was retested\n' >> "$review_report"
+git add -- "$review_report" && git commit -qm 'chore: retest the latest candidate'
+record_review_close
+assert_phase 'retesting and closing on the latest candidate restores REVIEW' REVIEW
 assert_eq 'QA revalidation follows the reviewed tree' "$review_qa_fails" "$fails"
 assert_eq 'QA revalidation compares the full candidate' "$review_qa_fails" "$fails"
 

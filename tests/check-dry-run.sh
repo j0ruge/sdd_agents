@@ -840,8 +840,14 @@ sed -i '/^qa: skipped$/d' "$MDIR/00-missao.md"
 printf -- '- Review correction retested\n' >> "$review_route_report"
 git add -- "$review_route_report" && git commit -qm 'chore: retest the corrected journey'
 assert_eq 'a retest after the review correction restores QA close' 'QA:close=sdd-qa' "$(qa_step)"
+printf 'A follow-up change after the retest\n' >> review-route.txt
+git add -- review-route.txt && git commit -qm 'fix: change the candidate after the review retest'
+assert_eq 'a new candidate after a completed retest reopens QA' 'QA:exec=<none>' "$(qa_step)"
+git revert --no-edit HEAD >/dev/null
+assert_eq 'restoring the assessed tree keeps the completed retest' 'QA:close=sdd-qa' "$(qa_step)"
 assert_eq 'review corrections reopen the affected QA route' "$review_route_fails" "$fails"
 assert_eq 'review freshness uses the normalized candidate' "$review_route_fails" "$fails"
+assert_eq 'review freshness rechecks the candidate after a retest' "$review_route_fails" "$fails"
 
 git reset -q "$review_route_base"
 git checkout -q -- "$MDIR/checkpoint.md"
