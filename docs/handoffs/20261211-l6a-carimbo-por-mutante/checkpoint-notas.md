@@ -157,3 +157,14 @@
   `seed`. A carga não publicou resultado completo, e o par seletiva/integral
   fica pendente junto com o I3. Os logs do ensaio e as provas funcionais
   anteriores continuam disponíveis nos caminhos acima.
+
+## Entrega opt-in antes do piloto final · 2026-12-15
+
+- Na retomada solicitada pelo dono, I3 passa a medir a proteção do padrão.
+  A fixture de `check-health.sh` registrou `1:0:1:0` antes do reparo e
+  exigiu `0:0:1:0` para catálogo padrão, `--full`, piloto e chave já
+  medida, com rc 0 nas quatro chamadas. O Check passou após `fac880bc`.
+  Evidência em `/home/joruge/.local/state/sdd-l6a/opt-in.9Xfbzsv9/`.
+- O ensaio pareado e a decisão de mudar o padrão ficam na issue #340.
+  A publicação usa a regra de missões do kit em `commands/sdd-worker.md`.
+  O carimbo de mutação e a comprovação de ganho ficam para a rodada final.

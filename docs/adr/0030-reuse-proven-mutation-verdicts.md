@@ -12,8 +12,8 @@ change that also touched one sensor.
 
 ## Decision
 
-Keep the existing content stamp, catalogue census and score. When health has
-to compute a new stamp, admit a previously observed kill for a mutant only
+Keep the existing content stamp, catalogue census and score. When the operator
+sets `SDD_MUTATION_REUSE=1` and health computes a new stamp, admit a previously observed kill only
 with a matching witness and complete equivalent inputs. Apply and validate
 the mutation to verify the subject of the evidence. A witness names the
 original execution and is written only after passing the unsabotaged
@@ -42,7 +42,7 @@ their scopes.
 ## Consequences
 
 The paired pilot compares verdicts per slug, wall time and executions on the
-same candidate. The first rollout covers only verified sensor profiles. If
-the pilot cannot demonstrate a reduction with identical decisions, the
-catalogue stays on its existing path. Independent integration checks still
-run at the published head.
+same candidate. The first profile covers the runner's entry point on Linux.
+Health executes the integral catalogue by default until the pilot demonstrates
+a reduction with identical decisions. Independent integration checks run at the
+published head. Issue #340 tracks the deferred measurement and rollout decision.

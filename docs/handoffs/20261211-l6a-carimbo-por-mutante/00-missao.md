@@ -38,6 +38,10 @@ do mesmo testemunho continuam equivalentes. Um mutante novo, sobrevivente, incon
 ou com prova incerta roda pelo caminho integral. Os controles da rodada continuam verdes
 antes de qualquer score. O health integral continua sendo a referência da comparação.
 
+Por decisão de 2026-12-15, a entrega integra essa capacidade como piloto opt-in.
+O catálogo integral continua como padrão e a issue #340 permanece aberta até a
+validação final da campanha demonstrar paridade e ganho.
+
 ## Fora de escopo
 
 Redistribuição da fila, worker headless, cache remoto, troca do pool, mudança de heurística
@@ -63,7 +67,7 @@ do mapa, reuso de CI e mudanças na política de integração.
 | K3 | Desperdício | ✅ | Cortar repetição de prova válida |
 | K4 | Fatiamento | ✅ | Equivalência, integração, ensaio |
 | K5 | Check por artefato | ✅ | Três comandos no checkpoint |
-| K6 | Jidoka | ✅ | Divergência de prova ou score bloqueia a entrega |
+| K6 | Jidoka | ✅ | Divergência de prova ou score bloqueia habilitar o reúso por padrão |
 | K7 | SDCA | ✅ | Contrato do health, fixtures e ADR |
 | K8 | Kaizen Log | ✅ | Registrar o piloto com números depois de medido |
 
@@ -85,6 +89,9 @@ Decisões pela opção recomendada em condução direta, com a delegação escri
 3. Comparar com o catálogo integral no mesmo candidato, sem fechar a issue se o piloto
    não provar a redução com vereditos iguais. Registrar a medida da L5e em separado.
    - answer: (recommended)
+4. Integrar com `SDD_MUTATION_REUSE=1` explícito e usar a rodada final da campanha para
+   medir o catálogo. O fluxo padrão continua integral e a issue permanece aberta.
+   - answer: (recommended) · ordem do dono em 2026-12-15
 
 ## Pendências para o humano
 

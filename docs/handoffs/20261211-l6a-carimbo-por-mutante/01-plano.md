@@ -41,11 +41,12 @@ por ordem de matador continuam sendo da rodada atual. Se um controle falhar, rec
 a publicação de novas provas. Para um mesmo candidato e contexto, a queda da otimização custa
 execução adicional. Não use stdout livre, uma linha do mapa ou um recorte de prosa como prova.
 
-O health default habilita o reúso por mutante quando precisa calcular um carimbo novo. O
-`--full` executa todos os mutantes mesmo se houver provas acessíveis e pode alimentar o
-repositório com observações novas. `--only`, `--anchors` e `--touched` conservam a finalidade
-atual. O score conserva formato e rigor. Uma árvore modificada durante a medição exige nova
-medição. Protocolos de transplante, coleta automática de dependências e coleta remota ficam fora.
+O health mede uma chave nova integralmente por padrão. `SDD_MUTATION_REUSE=1` habilita o piloto
+quando a chave exige medição. `--full` executa todos os mutantes mesmo com o piloto habilitado
+e pode alimentar o repositório com observações novas. `--only`, `--anchors` e `--touched`
+conservam a finalidade atual. O score conserva formato e rigor. Uma árvore modificada durante
+a medição exige nova medição. Protocolos de transplante, coleta automática de dependências e
+coleta remota ficam fora.
 
 ## Incrementos
 
@@ -74,17 +75,23 @@ No par controle vermelho, sobrevivente e árvore móvel, provar que o carimbo n�
 uma medição verde. O Check durável soma uma prova de caminho a `tests/check-health.sh`.
 Reverter o incremento restaura a chamada integral.
 
-### I3 — Medir no catálogo real e documentar
+### I3 — Integrar com o piloto opt-in
+
+Escrever primeiro um Check de `sdd health` com suíte simulada. A execução padrão deve passar
+modo integral para a suíte em uma chave nova. A opção explícita deve habilitar seleção, e
+`--full` e a chave já carimbada devem desabilitá-la mesmo com a opção. Documentar o piloto
+e preservar a issue #340 e seu item no TODO.
+
+### Validação final da campanha — medir o catálogo real
 
 Usar duas cópias isoladas da mesma base com o mesmo número de jobs e ambiente. Medir uma
 carga de prova e o par seletivo/integral no mesmo candidato, depois de uma alteração de prosa
 representativa da issue #340. Guardar o mapa completo de slug e veredito, o score e os relógios.
 Um segundo ensaio modifica insumos reais e confirma execução dos afetados. Registre qualquer
 queda de elegibilidade. Aplique prova de sobrevivente em fixture, sem fabricar carimbo.
-Atualizar README, falhas do health, ADR, índice da gaveta, KAIZEN_LOG e TODO com o commit
-que demonstrou o fechamento. O Check lê a prova pareada e exige paridade, redução de execuções
-e tempo menor no caso de prosa. Medir o ciclo de REVIEW pós-L5e separadamente. Reverter a
-documentação e o selo da issue preserva o catálogo integral.
+Atualizar README, falhas do health, ADR, índice da gaveta, KAIZEN_LOG e TODO após medir o
+resultado. Para mudar o padrão ou fechar a issue, exigir prova pareada com paridade, menos
+execuções e menor tempo no caso de prosa. Medir o ciclo de REVIEW pós-L5e separadamente.
 
 ## Riscos e não-feitos
 
@@ -93,10 +100,11 @@ documentação e o selo da issue preserva o catálogo integral.
 | Prova antiga, incompleta ou de outro ambiente pontua | média | Exigir testemunha original e fronteira comprovada, com diferencial para cada perda de identidade | I1 |
 | Resultado de prova substitui controles ou o modo integral | média | Testar catálogo com controle vermelho e health integral com provas à disposição | I2 |
 | Resultado verde carimba árvore que se moveu | baixa | Interromper publicação incoerente e provar no caminho real do health | I2 |
-| Economia aparente perde para o custo de calcular provas | média | Registrar relógios e mapa completo e exigir redução pareada antes de fechar a issue | I3 |
+| Economia aparente perde para o custo de calcular provas | média | Manter o piloto opt-in até provar redução e paridade antes de fechar a issue | I3 |
 
 ## Verificação end-to-end
 
-Executar os três Checks do checkpoint e `tests/run-all.sh` no HEAD candidato. Guardar
-os recibos pareados da L6a e a medição da L5e. A REVIEW verifica o SHA e os insumos
-quando elegíveis ao delta, e o HEAD publicado recebe o CI e o recibo independentes.
+Executar o Check funcional do I3 e `tests/run-all.sh` no HEAD candidato. I1 e I2 preservam
+as evidências já medidas antes da decisão de adiar os testes de mutação. A REVIEW verifica
+o SHA e os insumos quando elegíveis ao delta, e o HEAD publicado recebe validação independente.
+Os recibos pareados da L6a e a medição da L5e ficam para a validação final da campanha.
