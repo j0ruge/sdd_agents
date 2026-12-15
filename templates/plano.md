@@ -32,12 +32,17 @@ cada fatia — o detalhe que não cabe numa célula.
 ### <ID> — <título do incremento>
 
 **O quê:** <a mudança, concreta>
-**Onde:** `<arquivos>`
+**Onde:** `<caminhos editáveis e fase responsável>`
 **Como (TDD):** <o teste que vem primeiro, e o que ele deve falhar antes de passar>
 **Check:** `<comando>` → `<resultado esperado>`
 **Sensor durável:** <teste/spec/lint que fica no CI provando isto para sempre — ou justificativa
 de por que só cabe checagem manual efêmera aqui>
 **Reversível por:** <como desfazer, se for a única fatia revertida>
+
+Para caminhos protegidos pelo harness, encaminhe o texto proposto à DOCS em `45-docs.md`.
+Indique o destino e quem está autorizado a aplicar a proposta que seguirá para o PR.
+Quando a instalação estiver autorizada, liste a fonte editável no EXEC e indique o comando
+documentado de instalação.
 
 <!-- Preencha a tabela com um ID exato do checkpoint, como I1, ou com um destino concreto, como
 `adiado → 20270101-proxima-missao`. O comando e o esperado ficam no Check do incremento.

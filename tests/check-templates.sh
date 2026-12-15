@@ -364,6 +364,8 @@ selftest() {
   printf '  ok    self-test: the suite refuses to run with the selftest skip variable set\n'
 
   printf '\n## O que foi corrigido\n\n| Achado | Hash |\n|---|---|\n' >> "$box/tpl/review.md"
+  sed -i '/^Para caminhos protegidos pelo harness,/d' "$box/tpl/plano.md" \
+    || broken "could not remove the protected-path instructions from the plan copy"
   poison_out="$(SDD_TPL_SELFTEST_CHILD=1 SDD_TEMPLATES_DIR="$box/tpl" bash "$SELF_PATH" 2>&1)" \
     || poison_rc=$?
   case "$poison_rc:$poison_out" in
@@ -372,6 +374,9 @@ selftest() {
     *) broken "the doctored templates/ turned this sensor red (rc=$poison_rc) but not through the forbidden-prose rule — a red for the wrong reason is not a measurement" ;;
   esac
   printf '  ok    self-test: templates/ shipping the old section beside the new one turns this sensor red\n'
+  [ "$poison_rc" -eq 1 ] && grep -qF 'FAIL plano.md: missing plan preserves protected harness paths' <<< "$poison_out" \
+    || broken "the plan copy missing its protected-path instructions did not report that missing route (rc=$poison_rc)"
+  pass 'self-test: the plan needs a route for protected paths'
 
   # The worker templates (R9 of 20261117-o-worker-orquestrador, achados #26 and #27 of the r5).
   # Each rule of worker_tpl runs over worlds whose answer is known: the real template copied, which
@@ -617,6 +622,10 @@ check plano.md '^## Contexto verificado'      "section 'Contexto verificado'"
 check plano.md 'comando que mediu'            "the verified context records the command beside each measured fact"
 check plano.md '^## Arquitetura da mudança'   "section 'Arquitetura da mudança'"
 check plano.md '^## Incrementos'              "section 'Incrementos'"
+check plano.md '^Para caminhos protegidos pelo harness, encaminhe o texto proposto à DOCS em `45-docs[.]md`[.]$' \
+  "plan preserves protected harness paths through the DOCS proposal"
+check agents/sdd-planner.md '^  For a destination protected by the harness, route the proposed text through DOCS \(`45-docs[.]md`\)' \
+  "planner routes protected destinations to the DOCS proposal" "$ROOT"
 check plano.md '\*\*Check:\*\*'               "per-increment 'Check' field"
 check plano.md '\*\*Sensor durável:\*\*'      "per-increment 'Sensor durável' field"
 check plano.md '^## Riscos e não-feitos'      "section 'Riscos e não-feitos'"

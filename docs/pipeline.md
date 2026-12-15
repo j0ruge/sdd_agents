@@ -202,6 +202,11 @@ branches. That mode checks the marker and links together. If a linked checkpoint
 columns, the diagnostic identifies the row and calls out the ban on pipes in Check cells, including
 escaped pipes. Plans already approved without the marker retain their legacy format.
 
+Each increment's `Where` field names the writable paths and the responsible phase. For a destination
+protected by the active harness, the plan routes the proposed text through [DOCS](#docs--drift-checklist)
+and names the person authorized to apply it from the PR. When an authorized install command updates
+a copy from a writable kit source, plan the source edit and name the documented command.
+
 **And that explicit approval is a command, not a hand edit.** `sdd approve <mission>` prints what is
 being approved — the title, the PLAN-AUTO evidence, the increments, the open questions — asks
 `[y/N]`, and only on an explicit yes switches to the branch `00-missao.md` declares, writes
