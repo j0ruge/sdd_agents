@@ -3,7 +3,7 @@ missao: 20261215-l6c-caminhos-do-plano
 titulo: O plano encaminha caminhos protegidos à fase autorizada
 data: 2026-12-15
 branch: feat/sdd-protected-plan-paths
-aprovacao: pending
+aprovacao: humano-2026-12-15
 risk_links: v1
 adr: none
 ddd: n/a
