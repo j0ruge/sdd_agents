@@ -92,7 +92,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-executor` na missão `20261121-l5-saida-humana-e-contrato-do-runner` (2026-11-25)
 
 - [ ] **A cópia do catálogo deixa o controle do check-hat sem os guias que ele lê** —
-  `tests/check-mutation.sh:9050` (`sandbox`) — `--only … check-hat.sh` retorna `HARNESS-BROKEN` sem sabotagem.
+  `tests/check-mutation.sh:9050` (`sandbox`) — `--only … check-hat.sh` retornava `HARNESS-BROKEN` sem sabotagem.
   Faltavam `docs/finding-prs.md`, `docs/plan-only.md` e `docs/failure-modes.md`.
   Com os três guias na cópia, o mesmo controle passou. RESOLVED by a951f1e2
   Fonte: `docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/checkpoint-notas.md`
