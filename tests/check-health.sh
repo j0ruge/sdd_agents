@@ -467,19 +467,19 @@ calibrate
 
 check_mutation_reuse_mode() {
   local default full alias skip default_rc full_rc alias_rc skip_rc
-  SDD_MUTATION_REUSE=0 health_run
+  SDD_MUTATION_REUSE='' health_run
   default="$(cat "$FIX/tests/stub-reuse.txt")"; default_rc="$HEALTH_RC"
   SDD_MUTATION_REUSE=1 health_run_keep --full
   full="$(cat "$FIX/tests/stub-reuse.txt")"; full_rc="$HEALTH_RC"
   rm -rf "${FIX:?}/.git/sdd-mutation/stamps"
-  SDD_MUTATION_REUSE=0 health_run_keep --with-mutation
+  SDD_MUTATION_REUSE=1 health_run_keep --with-mutation
   alias="$(cat "$FIX/tests/stub-reuse.txt")"; alias_rc="$HEALTH_RC"
   SDD_MUTATION_REUSE=1 health_run_keep
   skip="$(cat "$FIX/tests/stub-reuse.txt")"; skip_rc="$HEALTH_RC"
-  if [ "$default:$full:$alias:$skip:$default_rc:$full_rc:$alias_rc:$skip_rc" = '1:0:1:0:0:0:0:0' ]; then
-    pass 'reuse: health enables selection on an unstamped key and disables it for full and stamp-only runs'
+  if [ "$default:$full:$alias:$skip:$default_rc:$full_rc:$alias_rc:$skip_rc" = '0:0:1:0:0:0:0:0' ]; then
+    pass 'reuse: health requires an explicit opt-in on a new key and disables reuse for full and stamped runs'
   else
-    fail 'reuse: unexpected options reaching the suite' '1:0:1:0:0:0:0:0' \
+    fail 'reuse: unexpected options reaching the suite' '0:0:1:0:0:0:0:0' \
       "$default:$full:$alias:$skip:$default_rc:$full_rc:$alias_rc:$skip_rc"
   fi
 }
