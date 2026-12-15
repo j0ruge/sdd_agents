@@ -625,6 +625,9 @@ The owner is `sdd-docs` (`KAIZEN_LOG.md` is in its `writes:`), or an EXEC increm
 
 ### PR — confirmed by `gh`, not by the file
 
+The PR body identifies the latest reviewed SHA and any later DOCS prose outside that review.
+Its review-scope section reports unavailable evidence when the publisher cannot verify the SHA or the diff.
+
 **Passes when:** `50-pr.md` exists with `pr_url:` **and** `gh pr view <url>` confirms the PR
 exists. A file claiming a PR that does not exist fails — and it is good that it does.
 

@@ -507,6 +507,8 @@ evidence and bot participation, leaving out any older grill section. The same re
 all grill answers and their decisions, including ◆ choices and their code blocks, from the committed
 mission. It skips fenced examples outside the choices and refuses duplicate decision sections.
 A list starting at a number other than 1 cannot interrupt a paragraph and hide a decision heading.
+Fill `Escopo da REVIEW` in the PR body using the latest review artifact and the DOCS checklist,
+following the cases in `templates/pr-body.md`.
 Publish with `publish_grill "$mission_dir" "$pr" "$body_file"` so the choices come first, outside earlier quotes or code.
 
 ```bash
