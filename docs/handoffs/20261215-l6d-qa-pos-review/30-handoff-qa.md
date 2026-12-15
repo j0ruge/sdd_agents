@@ -2,9 +2,9 @@
 missao: 20261215-l6d-qa-pos-review
 fase: QA
 status: done
-data: 2026-12-15 16:00
-gate: "tests/check-gates.sh e tests/check-dry-run.sh verificaram as rotas da QA em e6055139."
-qa_tested_head: e605513915d7f84fb67d2b6b7d183826a2faf980
+data: 2026-12-15 18:21
+gate: "O sensor da QA confirmou o retorno ao reteste após mudar um submódulo. O sensor do runner Codex confirmou a seleção de REVIEW e a evidência da suíte em 670a96b3."
+qa_tested_head: 670a96b322e56b2214fb82dbb70def1ebe482e5a
 ---
 
 # Handoff QA · L6d
@@ -55,3 +55,16 @@ Provas em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/dry-run-r1-red.log` e `dry
 
 Provas em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/dry-run-r2-red.log`,
 `dry-run-r2-green.log` e `gates-r2-green.log`.
+
+## Reteste de R3 e R4
+
+O sensor do runner Codex deriva REVIEW depois que o fixture registra a QA da
+candidata. O cenário `valid` reutiliza a suíte executada no mesmo HEAD, e os
+cenários com evidência inválida voltam a executá-la.
+
+| Cenário no mesmo fixture | Retornos à QA na base | Retornos à QA com a correção |
+|---|---|---|
+| Novo commit no submódulo com `diff.ignoreSubmodules=all` | 0 | 1 |
+
+Provas em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/r4-codex-green.log`,
+`r4-gates-red.log` e `r4-gates-green.log`.
