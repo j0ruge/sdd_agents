@@ -6,4 +6,4 @@ missao: 20261215-l6d-qa-pos-review
 
 | ID | Incremento | Check (comando → esperado) | Status | Commit |
 |---|---|---|---|---|
-| I1 | Revalidar o veredito quando a revisão altera a árvore avaliada pela QA | `if grep -qF -- 'QA revalidation follows the reviewed tree' tests/check-gates.sh && gates=$(tests/check-gates.sh) && grep -qxF -- '  ok    QA revalidation follows the reviewed tree' <<< "$gates" && routes=$(tests/check-dry-run.sh) && grep -qxF -- '  ok    review corrections reopen the affected QA route' <<< "$routes"; then echo 1; else echo 0; fi` → `1` | pending | — |
+| I1 | Revalidar o veredito quando a revisão altera a árvore avaliada pela QA | `if grep -qF -- 'QA revalidation follows the reviewed tree' tests/check-gates.sh && gates=$(tests/check-gates.sh) && grep -qxF -- '  ok    QA revalidation follows the reviewed tree' <<< "$gates" && routes=$(tests/check-dry-run.sh) && grep -qxF -- '  ok    review corrections reopen the affected QA route' <<< "$routes"; then echo 1; else echo 0; fi` → `1` | done | 9b234cb2 |
