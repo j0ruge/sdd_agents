@@ -7,6 +7,7 @@ aprovacao: humano-2026-12-15
 risk_links: v1
 adr: none
 ddd: n/a
+kaizen_log: skipped
 campaign: 20261117-zerar-as-issues
 lot: L6b
 ---
@@ -51,6 +52,10 @@ de templates. Os testes de mutação ficam para a validação final da campanha.
 
 2. Declarar a ausência de evidência quando a rodada legada não registrar `reviewed_head`.
    Isso evita atribuir cobertura a um SHA que o publisher não conseguiu verificar.
+   - answer: (recommended)
+
+3. Registrar o contrato e as provas no checkpoint. A divulgação delimita a revisão
+   sem mudar o tempo de execução da suíte, e a rodada não mede ganho operacional para o Kaizen Log.
    - answer: (recommended)
 
 ## Princípios do plano
