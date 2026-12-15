@@ -7,6 +7,7 @@ aprovacao: humano-2026-12-15
 risk_links: v1
 adr: none
 ddd: n/a
+kaizen_log: skipped
 campaign: 20261117-zerar-as-issues
 lot: L6c
 ---
