@@ -3,7 +3,7 @@ missao: 20261215-l6e-plato-da-review
 fase: EXEC
 status: done
 data: 2026-12-15 20:01
-gate: "A projeção delta passou para a dependência independente e o commit vinculado a R1. Os sensores de template e idioma, ShellCheck e a inspeção de âncoras também passaram."
+gate: "tests/check-checkpoint.sh --green docs/handoffs/20261215-l6e-plato-da-review/checkpoint.md obteve I1 com rc 0 em eab3cbfaef83259f4362aa07652b6f1a486a03b8. A execução está em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6e-checkpoint-qa.log."
 ---
 
 # Handoff EXEC · L6e
