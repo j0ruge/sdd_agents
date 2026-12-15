@@ -3,7 +3,7 @@ missao: 20261215-l6d-qa-pos-review
 titulo: A QA revalida o veredito quando a revisão muda o que foi testado
 data: 2026-12-15
 branch: fix/qa-revalidates-review-fixes
-aprovacao:
+aprovacao: humano-2026-12-15
 risk_links: v1
 adr: none
 ddd: n/a
@@ -32,9 +32,12 @@ limita aos handoffs da missão, o veredito atual continua válido e o fluxo segu
 1. Recomendação. Registrar o commit avaliado pela QA e usar o delta completo até o candidato atual.
    O único recorte dispensado é a pasta de handoff da própria missão. Uma evidência anterior sem
    commit utilizável continua no fluxo existente até aparecer um `R<n>` concluído ainda não coberto.
+   - answer: (recommended)
 2. Recomendação. Usar a rota existente da QA. Com interface e jornada ativa, a evidência de reteste
-   é o relatório da missão. Com `skipped` ou sem interface, `QA:close` reavalia o veredito. A QA
-   preserva o fluxo atual de `F<n>`.
+   é o relatório da missão. Com `qa: skipped` no plano ou sem interface, `QA:close` reavalia o
+   veredito. Um `status: skipped` sem declaração no plano volta à rota aplicável ao projeto e ao
+   relatório. A QA preserva o fluxo atual de `F<n>`.
+   - answer: (recommended)
 
 ## Fora de escopo
 
