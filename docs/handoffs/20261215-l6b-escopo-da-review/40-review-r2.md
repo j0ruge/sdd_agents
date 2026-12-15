@@ -39,3 +39,5 @@ O intervalo `42c4bae9..dfb2ce36` contém os quatro arquivos a seguir.
 ## Disposições
 
 review-disposition review 6355301348 b4ff87aaea250d9c2642c8d8c286c33672da78ea dfb2ce36f1baf6cff273658b00187bd605a50aa1 A mensagem do Copilot registra apenas a indisponibilidade de cota para revisar este SHA.
+review-disposition review 6355475033 717d6319f4f653327ccc6ffdef7ad88255ac62df 1b3fe6cee164c560097b034c38aaa27841a30e39 Conferidos os quatro registros acrescentados e a evidência da varredura.
+review-disposition thread PRRT_kwDOT4v71c7EgwPX 25ad3d34f529e59470cbdc0fa5c1219654058d3d 1b3fe6cee164c560097b034c38aaa27841a30e39 Conferidos os quatro registros acrescentados e a evidência da varredura.
