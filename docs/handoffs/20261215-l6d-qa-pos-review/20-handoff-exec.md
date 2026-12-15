@@ -19,3 +19,4 @@ identifica a árvore testada e o relatório da jornada ativa é verificado separ
 - `tests/check-gates.sh` e `tests/check-dry-run.sh` verificaram a revalidação em `9b234cb2`. As saídas funcionais estão em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/gates-exact.log` e `dry-run-exact.log`.
 - `tests/check-mutation.sh --anchors` conferiu a aplicação estática das 1.028 âncoras após a atualização da regra de status da QA.
 - `./bin/sdd install --force` sincronizou o agente de QA. `cmp`, `bash -n` e ShellCheck verificaram os arquivos da entrega.
+- R1 confirmou a comparação com a árvore atual e a leitura com o caminho da missão iniciado por barra em `3aad3011`. Provas em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/gates-r1-green.log`, `dry-run-r1-red.log` e `dry-run-r1-exact.log`.
