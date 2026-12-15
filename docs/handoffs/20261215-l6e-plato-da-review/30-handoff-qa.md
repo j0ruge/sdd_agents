@@ -22,5 +22,6 @@ O commit de conserto com hash abreviado na linha de R1 ficou fora da lista.
 4. A projeção usa o SHA da rodada anterior como base. A lista exibe
    o SHA completo da dependência e omite o do conserto vinculado a R1.
 
-A mesma execução de I1 confirmou que o template e o agente pedem a
-comparação da causa dos achados e do escopo antes da decisão da rodada.
+I1 passou com a projeção e o sensor de template. A execução direta de
+`tests/check-templates.sh` registrou as asserções sobre a comparação de causa
+e escopo no template e no agente. Saída em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6e-templates-anchored.log`.
