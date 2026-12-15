@@ -3,7 +3,7 @@ missao: 20261215-l6e-plato-da-review
 titulo: A REVIEW distingue achados persistentes de progresso com a mesma nota
 data: 2026-12-15
 branch: fix/review-tracks-later-findings
-aprovacao:
+aprovacao: humano-2026-12-15
 risk_links: v1
 adr: none
 ddd: n/a
@@ -31,6 +31,8 @@ que não correspondem ao campo Commit de um `R<n>` concluído.
 
 1. Recomendação. Comparar achados abertos pela classe e pela falha que descrevem, usando a nota
    como sinal adicional. Um achado novo pode exigir a próxima rodada mesmo com a mesma nota.
+   - answer: (recommended)
 2. Recomendação. A lista do boot registra o que o checkpoint comprova. O revisor identifica os
    artefatos do fluxo, os commits intermediários de uma correção e as mudanças independentes
    antes de decidir se os escopos são comparáveis.
+   - answer: (recommended)
