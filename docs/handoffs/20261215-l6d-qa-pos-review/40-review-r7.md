@@ -48,3 +48,7 @@ Os Checks foram reaplicados no mesmo commit e estão em
 ## Disposições
 
 review-disposition review 6360940802 34afb1de8920efc6909642ce8c83f3b14d0f7ad4 0705027b5f2118857a149ba925cedc4f25699960 O Copilot informou cota insuficiente para revisar a candidata da limpeza. O aviso é operacional.
+
+review-disposition review 6361132069 80b59ac01105bba1b3efda7684b01876aaf9b09c 16da745bcf26259f93123d03c629573f648e9269 O resumo do CodeRabbit refere-se ao resultado separado do TEST_CMD. A R7 registra comando, SHA, execução e rc no gate.
+
+review-disposition thread PRRT_kwDOT4v71c7EriH4 447b918cfdc4510d3e6325edf5c20233a4d20f56 16da745bcf26259f93123d03c629573f648e9269 O gate da R7 vincula tests/run-all.sh ao SHA d38f0b6f e ao rc 0 do CI independente.
