@@ -7,6 +7,7 @@ aprovacao: humano-2026-12-11
 risk_links: v1
 adr: docs/adr/0030-reuse-proven-mutation-verdicts.md
 ddd: n/a
+kaizen_log: skipped
 campaign: 20261117-zerar-as-issues
 lot: L6a
 ---
@@ -69,7 +70,7 @@ do mapa, reuso de CI e mudanças na política de integração.
 | K5 | Check por artefato | ✅ | Três comandos no checkpoint |
 | K6 | Jidoka | ✅ | Divergência de prova ou score bloqueia habilitar o reúso por padrão |
 | K7 | SDCA | ✅ | Contrato do health, fixtures e ADR |
-| K8 | Kaizen Log | ✅ | Registrar o piloto com números depois de medido |
+| K8 | Kaizen Log | ✗ | Registrar o ganho após a medição pareada da rodada final |
 
 ## Checklist DDD (`ddd`) — condicional
 
@@ -90,7 +91,8 @@ Decisões pela opção recomendada em condução direta, com a delegação escri
    não provar a redução com vereditos iguais. Registrar a medida da L5e em separado.
    - answer: (recommended)
 4. Integrar com `SDD_MUTATION_REUSE=1` explícito e usar a rodada final da campanha para
-   medir o catálogo. O fluxo padrão continua integral e a issue permanece aberta.
+   medir o catálogo. O fluxo padrão continua integral, a issue permanece aberta e a
+   entrada de desempenho no Kaizen Log aguarda a medição.
    - answer: (recommended) · ordem do dono em 2026-12-15
 
 ## Pendências para o humano
