@@ -1252,6 +1252,18 @@ gate opens. Two things worth knowing before you start it:
 Design, and why this is a stamp rather than CI, is
 [ADR 0004](adr/0004-mutation-catalogue-owner-stamp-not-ci.md).
 
+When the content key is new, `sdd health` evaluates the entire catalogue. The pilot command
+`SDD_MUTATION_REUSE=1 ./bin/sdd health` checks eligible kill witnesses first. Missing receipts,
+changes to the audited inputs, and unsupported toolchains cause execution. `./bin/sdd health --full`
+forces every mutant to run even when the environment enables the pilot. Both paths require current
+unsabotaged controls and the complete score.
+
+If a control fails, the catalogue reports `HARNESS-BROKEN` and shows the last lines from that
+control before cleaning up the sandbox. For a reordered control, the message names the step that
+ran first. To reproduce its order in isolation, run `tests/check-mutation.sh --only <slug>` with
+a slug whose recorded killer is that step. The catalogue runs the unsabotaged control in
+that order and checks its result before reporting the mutant's verdict.
+
 ---
 
 ## `sdd health` ran three times for one branch

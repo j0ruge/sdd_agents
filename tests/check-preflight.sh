@@ -2951,15 +2951,15 @@ mkdir -p "$FIX/prefix-red/sub" && printf '{"name":"s","scripts":{"test":"exit 3"
 ( cd "$FIX/prefix-red" && "$SDD" install >/dev/null 2>&1 )
 sed -i 's|^TEST_CMD=.*|TEST_CMD="npm --prefix sub test"|' "$FIX/prefix-red/.sdd/config.sh"
 out2="$( cd "$FIX/prefix-red" && "$SDD" preflight 2>&1 )"
-# And the root check earns its place with a manifest the runner names while it IS there: a malformed
-# package.json makes npm cite it (EJSONPARSE), and without the root check that read as "missing".
+# Keep the same npm output as the greenfield fixture and change only the presence of the manifest
+# as far as the warning is concerned. npm itself can change its diagnostic between versions.
 node_target "$FIX/bad-json" '{}'
 printf '{"name": \n' > "$FIX/bad-json/package.json"
 inst3="$( cd "$FIX/bad-json" && "$SDD" install 2>&1 )"
 sed -i 's|^TEST_CMD=.*|TEST_CMD="npm test"|' "$FIX/bad-json/.sdd/config.sh"
-out3="$( cd "$FIX/bad-json" && "$SDD" preflight 2>&1 )"
-assert_eq "a manifest the runner cites while it exists (malformed) is still a fail" "FAILED" \
-  "$(grep -qF 'TEST_CMD FAILED' <<< "$out3" && printf 'FAILED' || printf 'excused')"
+out3="$( cd "$FIX/bad-json" && PATH="$FIX/.npmstub:$PATH" "$SDD" preflight 2>&1 )"
+assert_eq "a manifest the runner cites while it exists (malformed) is still a fail" "FAILED, no warn" \
+  "$(grep -qF 'TEST_CMD FAILED' <<< "$out3" && printf 'FAILED' || printf 'excused'), $(grep -qF 'expected if I1 creates the scaffold' <<< "$out3" && printf 'warn' || printf 'no warn')"
 # The same malformed manifest, read by the kit: node_gate_scripts answers "no gate script" both for
 # a repo that declares none and for one it could not read, and the second used to be silence —
 # install wrote a bare `npm test`, preflight never warned. Both now SAY they could not read it, and

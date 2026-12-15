@@ -129,6 +129,15 @@ run() { # run <name> <command...>
     # this suite's output from a file (run_check_cmd in bin/sdd), so a survivor holds no pipe open.
     if [ "$limit" = 0 ]; then
       "$@" || rc=$?
+    elif [ "${SDD_MUTANT:-}" = 1 ] && [ "${1##*/}" = check-entrypoint.sh ] \
+         && [ "${SDD_MUTATION_WITNESS_ROOT:-}" -ef "$ROOT" ] \
+         && [ -x /usr/bin/env ] && [ -x /usr/bin/timeout ] && [ -x /usr/bin/bash ]; then
+      # Match the isolated witness in check-mutation.sh. The sensor's internal
+      # probe overrides must not reach an actual mutation verdict. Nested test
+      # suites with their own fixture environment keep that environment.
+      /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C GIT_CONFIG_NOSYSTEM=1 \
+        GIT_CONFIG_GLOBAL=/dev/null SDD_MUTANT=1 /usr/bin/timeout \
+        --foreground --kill-after=10 "$limit" /usr/bin/bash "$@" || rc=$?
     else
       timeout --foreground --kill-after=10 "$limit" "$@" || rc=$?
     fi

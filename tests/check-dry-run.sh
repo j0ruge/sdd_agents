@@ -431,16 +431,17 @@ $(rx_rules_of "$argv")"
 # STATIC, and that is a limit, not a choice: the world in which the bare form fails — a bash 4.0
 # to 4.3 running the runner over an empty list — was not built, because this machine has bash 5.2
 # only, which expands an empty list to nothing under either spelling; no dry-run here can go red on
-# it. The lists are FOUND, never named: every array a `mapfile -t <list> < <(…_rules)` fills, so a
-# fourth door's list is held with no edit here. Comments are read too, so a comment that spells a
+# it. Discover lists filled by either `mapfile -t` or `readarray -t` so new call sites are picked up
+# automatically. Comments are read too, so a comment that spells a
 # list bare is red, which is the safe side. Loud when the scan reads nothing: fewer than the three
 # lists (run_phase, the template probe, sdd close), or a list of which neither spelling is found,
 # is red by name, never a vacuous green.
 echo "== every read-rule array reaches claude through an expansion that set -u accepts on bash 4.0 too =="
 rule_expansions="$(awk '
   { line[NR] = $0 }
-  match($0, /mapfile -t [A-Za-z_][A-Za-z0-9_]* < <\([a-z_]+_rules\)/) {
-    s = substr($0, RSTART + 11); lists[substr(s, 1, index(s, " ") - 1)] = 1
+  match($0, /(mapfile|readarray) -t [A-Za-z_][A-Za-z0-9_]* < <\([a-z_]+_rules\)/) {
+    split(substr($0, RSTART, RLENGTH), fields, " ")
+    lists[fields[3]] = 1
   }
   END {
     for (n in lists) {
