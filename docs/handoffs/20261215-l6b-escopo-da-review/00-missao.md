@@ -3,7 +3,7 @@ missao: 20261215-l6b-escopo-da-review
 titulo: O PR explicita o limite da REVIEW sobre a prosa da DOCS
 data: 2026-12-15
 branch: feat/sdd-docs-review-scope
-aprovacao: pending
+aprovacao: humano-2026-12-15
 risk_links: v1
 adr: none
 ddd: n/a
