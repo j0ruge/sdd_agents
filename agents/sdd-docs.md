@@ -105,7 +105,7 @@ Checklist rules:
 - **no `✗` may be left; `⛔` only with its proposed text** — the runner fails the gate when it
   finds a pending item, and a `⛔` whose document the proposed-text section does not name.
 
-When the plan names a protected destination, review the proposal file that EXEC wrote in the mission folder.
+When the plan names a protected `.claude/` destination, review the proposal file written by EXEC.
 Use that text in the `⛔` row's proposed-text section below for the authorized person to apply.
 
 **A path the harness refuses is a boundary, never an obstacle.** When a file edit is denied —

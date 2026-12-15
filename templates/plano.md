@@ -39,10 +39,11 @@ cada fatia — o detalhe que não cabe numa célula.
 de por que só cabe checagem manual efêmera aqui>
 **Reversível por:** <como desfazer, se for a única fatia revertida>
 
-Para caminhos protegidos pelo harness, registre o destino e quem está autorizado a aplicar a proposta no PR.
+Para um destino protegido em `.claude/`, registre o caminho e quem pode aplicar a proposta no PR.
 No EXEC, registre o texto proposto em um arquivo da missão e use esse arquivo no Check.
 A DOCS leva o texto proposto a `45-docs.md` para publicação no PR.
 Se a instalação for autorizada, indique a fonte editável e o comando documentado.
+Para outro destino protegido, confirme uma rota autorizada no grill antes de atribuir o incremento.
 
 <!-- Preencha a tabela com um ID exato do checkpoint, como I1, ou com um destino concreto, como
 `adiado → 20270101-proxima-missao`. O comando e o esperado ficam no Check do incremento.

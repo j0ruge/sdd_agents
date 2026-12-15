@@ -171,10 +171,11 @@ Every increment needs:
 
 - **paths and owners:** in `Where`, list the writable files and the phase responsible for each.
   Check the active harness and the write scope (`writes:`) of the phase before assigning a destination.
-  For a protected destination, name the path and the person authorized to apply the proposal from the PR.
+  For a protected `.claude/` destination, name the path and who can apply the proposal from the PR.
   Name a proposal file in the mission folder for EXEC to write the exact text and point the Check there.
   DOCS takes the proposal into `45-docs.md` for publication in the PR.
   An authorized install from a writable kit source uses that source and the documented install command.
+  For another protected destination, confirm an authorized route in the grill before assigning the increment.
 - **an executable Check**: command → expected result. "Verify that it works" is not a Check.
   ⚠️ When a Check merges stderr into stdout (`2>&1` or any other spelling), each `grep` that
   reads the merged output anchors on `^  ok    ` — four spaces, caret included. If the sensor
