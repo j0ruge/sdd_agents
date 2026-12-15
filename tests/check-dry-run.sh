@@ -1180,6 +1180,29 @@ assert_eq "sdd run in a main checkout with no agent mirror still names sdd insta
   "1/0" "$(grep -F -- 'agent sdd-executor is not installed' <<< "$am_main_run" | grep -cF -- "$AM_INST")/$(grep -cF -- "$AM_LINK" <<< "$am_main_run")"
 git -C "$AM" worktree remove --force "$AW" >/dev/null 2>&1; rm -rf "$AM" "$AW"
 
+echo "== the delta REVIEW identifies commits without a completed review increment =="
+# A dependency change and an R1 fix enter the same delta. The checkpoint uses the
+# short SHA of the fix, so the projection must resolve it before comparing full SHAs.
+delta_base="$(git rev-parse HEAD)" || exit 1
+printf -- '---\nreviewed_head: %s\n---\n\n# Review r1\n' "$delta_base" \
+  > "$MDIR/40-review-r1.md" || exit 1
+git add -- "$MDIR/40-review-r1.md" && git commit -qm "fixture: review r1" || exit 1
+printf 'dependency=2\n' > dependency.txt &&
+  git add -- dependency.txt && git commit -qm "fixture: update a dependency" || exit 1
+delta_unlinked="$(git rev-parse HEAD)" || exit 1
+printf 'correction\n' >> file.txt &&
+  git add -- file.txt && git commit -qm "fixture: fix the R1 finding" || exit 1
+delta_fixed="$(git rev-parse HEAD)" || exit 1
+delta_fixed_short="$(git rev-parse --short=7 "$delta_fixed")" || exit 1
+printf '| R1 | review finding | `true` → 0 | done | `%s` |\n' "$delta_fixed_short" \
+  >> "$MDIR/checkpoint.md" || exit 1
+git add -- "$MDIR/checkpoint.md" && git commit -qm "fixture: link the R1 correction" || exit 1
+delta_rc=0
+delta_out="$("$SDD" run "$MISSION" --dry-run --phase REVIEW 2>&1)" || delta_rc=$?
+assert_eq "delta boot lists commits without a recorded review increment" \
+  "rc:0 delta:1 independent:1 linked:0" \
+  "rc:$delta_rc delta:$(grep -cF -- "  │ This is a DELTA round. Invoke /codereview:codereview base=$delta_base" <<< "$delta_out") independent:$(grep -cFx -- "  │ - $delta_unlinked" <<< "$delta_out") linked:$(grep -cFx -- "  │ - $delta_fixed" <<< "$delta_out")"
+
 # --- scope hygiene: no function reads the caller's local --------------------
 # `pstep` is `local` to `run_phase`. Bash dynamic scoping means EVERY function it calls can see
 # that local — so another function referencing `$pstep` "works", but only by coincidence of who
