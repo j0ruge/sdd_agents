@@ -717,6 +717,11 @@ check pr-body.md '^> Depois do merge: `sdd close <missão>`\.$' "names sdd close
 check pr-body.md '^## O que mudou'            "section 'O que mudou'"
 check pr-body.md '^## Como verificar'         "section 'Como verificar'"
 check pr-body.md '^## Evidências'             "section 'Evidências'"
+check pr-body.md '^### Escopo da REVIEW$' "PR body discloses the review scope"
+check pr-body.md '^SHA revisado — .*reviewed_head:.*SHA revisado indisponível' "the reviewed SHA has an unavailable case"
+check pr-body.md '^Prosa da DOCS posterior à REVIEW — .*Nenhuma prosa posterior.*Escopo da prosa indisponível' "the prose scope distinguishes later changes, absence and unavailable evidence"
+check sdd-publisher.md '^ *- \*\*review scope\*\* — fill `Escopo da REVIEW`' "the publisher carries the review scope" "$ROOT/agents"
+check sdd-worker.md '^Fill `Escopo da REVIEW` in the PR body' "the campaign publisher carries the review scope" "$ROOT/commands"
 check pr-body.md '^## Plano'                  "section 'Plano'"
 check pr-body.md '^## Pendências \(Decisions for a Human\)' "open-questions section"
 check pr-body.md '^## Achados fora de escopo' "section 'Achados fora de escopo'"
@@ -935,7 +940,7 @@ review_floor_probe() (
   box="$(mktemp -d "${TMPDIR:-/tmp}/sdd-review-floor-XXXXXX")" || return 1
   trap 'rm -rf -- "$box"' EXIT
   mkdir "$box/tests" &&
-    ln -s "$ROOT/agents" "$ROOT/templates" "$box/" &&
+    ln -s "$ROOT/agents" "$ROOT/commands" "$ROOT/templates" "$box/" &&
     ln -s "$ROOT/tests/isolate-git.sh" "$ROOT/tests/check-todo.sh" "$box/tests/" || return 1
   child="$box/tests/check-templates.sh"
   cp "$SELF_PATH" "$child" || return 1
