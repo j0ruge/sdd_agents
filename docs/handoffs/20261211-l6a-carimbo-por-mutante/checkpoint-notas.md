@@ -120,3 +120,31 @@
   resultado e exige controle verde e detecção no passo esperado antes
   da carga de 12 jobs. Usa `a1fabe34` e salva etapas, tempos, logs e
   rc em `/home/joruge/.local/state/sdd-l6a/paired.rd7u0b28/`.
+
+## Prazo da fixture do worker sob carga · 2026-12-15
+
+- A integral de `326ff820` encerrou com rc 1 em `control-first-12`, antes do
+  score. O caso positivo passou isolado. Com 12 cópias simultâneas, as 12
+  pararam em `TimeoutExpired` após 15 s ao esperar o EXEC da L2 e terminaram
+  com `KeyError: '3'`. O terceiro PR simulado ainda não havia sido criado.
+  Evidências em `/home/joruge/.local/state/sdd-l6a/headless-positive.EzEsLMRn/`
+  e `/home/joruge/.local/state/sdd-l6a/headless-load.f2ztPxJU/`.
+- O commit `d6c9f6fd` dá 60 s à espera do runner dentro da fixture. O mesmo
+  ensaio de carga passou nas 12 cópias e cada uma integrou os três PRs no
+  remoto simulado. Evidência em
+  `/home/joruge/.local/state/sdd-l6a/headless-load.t0MUjltC/`.
+- O sensor inteiro do worker passou com 142 probes, incluindo os quatro
+  cenários headless. O sensor de saúde confirmou a recusa de carimbo com
+  sobrevivente. Logs em `/home/joruge/.local/state/sdd-l6a/fixture-checks.THdJshiw/`.
+- Depois do reboot, o kernel passou de `7.0.0-42-generic` para
+  `7.0.0-44-generic`. Com os mesmos arquivos e modos, o recibo histórico
+  deixou de ser elegível e o mutante voltou à execução. Substituir só a
+  versão do kernel no cálculo diagnóstico reproduziu a chave histórica.
+  O ensaio de execução está em
+  `/home/joruge/.local/state/sdd-l6a/changed-input.BLJJ93ZV/unchanged-output/`.
+- O serviço `sdd-l6a-paired-d6c9f6fd.service` iniciou a carga de recibo novo
+  com 12 jobs, usando o mapa histórico para ordenar. Ao terminar a carga,
+  o roteiro cria duas cópias do mesmo commit com uma alteração de prosa,
+  compara os vereditos por slug e registra os tempos e as execuções. Registros
+  em `/home/joruge/.local/state/sdd-l6a/paired-after-fixture.xXTgx5ie/`.
+  I3 e a medição separada da REVIEW pós-L5e seguem pendentes.
