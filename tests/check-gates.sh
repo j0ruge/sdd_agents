@@ -2298,9 +2298,14 @@ printf 'Review evidence\n' > "$review_note"
 git add -- "$review_note" && git commit -qm 'docs: update a mission note'
 printf '| R1 | A mission note | `true` → 0 | done | %s |\n' "$(git rev-parse --short HEAD)" >> "$MDIR/checkpoint.md"
 assert_phase 'a review correction limited to the handoff keeps the QA verdict' REVIEW
+review_alias="$(cd "$FIX" && "$SDD" why "/$MISSION" QA 2>&1)"
+assert_eq 'a leading slash preserves the verdict for a handoff-only correction' \
+  'QA: report 2030-01-01-review.md closed, registry clean, suites green' "$review_alias"
 
 printf 'New product behavior\n' > review-behavior.txt
 git add -- review-behavior.txt && git commit -qm 'fix: change the tested behavior'
+assert_why 'a later source change makes the verdict stale even when the recorded R only touched the handoff' \
+  QA '30-handoff-qa.md was not revalidated after R1'
 printf 'Implementation evidence\n' >> "$review_note"
 git add -- "$review_note" && git commit -qm 'docs: record the review correction'
 printf '| R2 | Change behavior and record it | `true` → 0 | done | %s |\n' \
@@ -2314,7 +2319,7 @@ assert_why 'rewriting a handoff with the old tested head does not refresh QA' QA
 
 git checkout "$review_legacy" -- "$review_handoff"
 git commit -qm 'chore: restore the legacy skipped verdict'
-assert_why 'a restored legacy skip is rechecked at the first review correction with no proven baseline' QA '30-handoff-qa.md was not revalidated after R1'
+assert_why 'a restored legacy skip is rechecked with the latest outstanding review correction' QA '30-handoff-qa.md was not revalidated after R2'
 
 printf -- '---\nfase: QA\nstatus: done\nqa_tested_head: %s\ngate: the close reviewed the new tree\n---\n' \
   "$(git rev-parse HEAD)" > "$review_handoff"
@@ -2323,7 +2328,11 @@ assert_why 'a fresh close cannot certify an old journey report' QA '2030-01-01-r
 printf -- '- Review correction retested\n' >> "$review_report"
 git add -- "$review_report" && git commit -qm 'chore: retest the corrected journey'
 assert_phase 'the updated handoff and report restore the QA verdict' REVIEW
+review_alias="$(cd "$FIX" && "$SDD" why "/$MISSION" QA 2>&1)"
+assert_eq 'a leading slash recognizes the updated QA evidence' \
+  'QA: report 2030-01-01-review.md closed, registry clean, suites green' "$review_alias"
 assert_eq 'QA revalidation follows the reviewed tree' "$review_qa_fails" "$fails"
+assert_eq 'QA revalidation compares the full candidate' "$review_qa_fails" "$fails"
 
 git reset -q "$review_qa_base"
 git checkout -q -- "$MDIR/checkpoint.md"

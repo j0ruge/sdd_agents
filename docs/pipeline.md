@@ -333,8 +333,8 @@ issue #205 it passed as `done`. The conditions:
   `30-handoff-qa.md` was not rewritten — rewritten meaning bytes no version had up to the fix,
   brought by a commit that is not a merge (`qa_fix_ahead_of`, the same reader the retest route
   uses). A handoff from before the fix says the fix is pending, and the DOCS phase and the PR
-  body read it. Only `F<n>` counts: an `R<n>` of the REVIEW, after the QA, does not reopen it
-  (D21 of `20261012-a-rota-da-qa`, in `TODO.md`);
+  body read it. A completed review correction follows the
+  [review revalidation rule](#review-corrections-and-qa-evidence) below;
 
 - **the evidence of the journey walked**, which takes two forms depending on the project:
   - **with an interface** (`E2E_CMD` or `APP_URL` set) — the most recent report **the mission
@@ -446,9 +446,11 @@ diff — `status: skipped` when nothing reaches the user, `status: blocked` with
 remedy (remove the key **and** `git rm` the blocked handoff) when something does. Any other
 spelling keeps the route of today.
 
+#### Review corrections and QA evidence
+
 The QA closer records the assessed commit in `qa_tested_head`. After a done `R<n>`, the runner
-checks that verdict against the revised tree. Changes restricted to this mission's handoff folder
-can keep the existing verdict. A change beyond that folder reopens QA when the evidence is stale.
+compares the assessed tree with the current candidate. Changes restricted to this mission's handoff
+folder can keep the existing verdict. A change beyond that folder reopens QA when the evidence is stale.
 A plan that declares `qa: skipped`, or a project without an interface, returns to `QA:close` to
 reassess the verdict. With an active journey, `QA:exec` retests the affected journeys and updates
 the mission's report before `QA:close` records the new verdict. The report supplies its own proof
