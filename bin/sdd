@@ -1917,8 +1917,6 @@ gate_QA() {
   handoff_tldr_ok "$h" || return 1
 
   local st; st="$(frontmatter "$h" status)"
-  # The reason says what was read, never a property of the diff the runner did not measure.
-  if [ "$st" = "skipped" ]; then GATE_WHY="30-handoff-qa.md declares status: skipped"; return 0; fi
   # The marker, not the prose, is what cmd_run reads to escalate on the spot — see
   # GATE_HANDOFF_BLOCKED above. `blocked` means the line stopped and a human has to act (:1602);
   # QA is where that costs the most, because no agent in this pipeline may close the bugs that
@@ -1928,13 +1926,13 @@ gate_QA() {
     GATE_HANDOFF_BLOCKED=1
     GATE_WHY="30-handoff-qa.md has status: blocked"; return 1
   fi
-  # The enum, written POSITIVELY (issue #205): past the two arms above, `done` is the only value
-  # that may read as success. Before this line every other spelling fell through as `done` — the
+  # The enum, written POSITIVELY (issue #205): `done` and `skipped` may pass after freshness checks.
+  # Before this guard every other spelling fell through as `done` — the
   # template's literal `<done | blocked | skipped>`, `BLOCKED`, `blocked # waiting`, an empty value
   # and a missing line among them, so a handoff that MEANT to stop the line passed the gate. The
   # artifact has an owner (sdd-qa writes it), so the refusal is satisfiable; a value repeated lap
   # after lap is the same reason on the same step, which no_work_check stops.
-  if [ "$st" != "done" ]; then
+  if [ "$st" != "done" ] && [ "$st" != "skipped" ]; then
     GATE_WHY="30-handoff-qa.md has invalid status '$st' (use done|blocked|skipped)"; return 1
   fi
   # Freshness (ADR 0018 §2): a handoff not rewritten after the last done F<n> still says the fix is
@@ -1942,15 +1940,23 @@ gate_QA() {
   # asks of the report, through the same qa_fix_ahead_of. Read before the interface split, so it
   # holds both paths. Its owner is sdd-qa (§ 6, "Commit everything"), reached by the close that
   # qa_substep answers once the retest committed the report (with an interface), at once without
-  # one. `skipped` and `blocked` returned above and are not asked. Declared limit (D21 of
-  # 20261012-a-rota-da-qa): only F<n> is read, so an R<n> of the REVIEW after the QA neither asks
-  # for the handoff again nor re-checks a `skipped` against the diff it changed (in TODO.md).
+  # one. The F<n> check applies to completed walks. Review corrections also revalidate a skip.
   # MISSION_DIR is "$REPO_ROOT/$HANDOFF_DIR/<mission>" (resolve_mission), so the prefix holds.
-  local ahead; ahead="$(qa_fix_ahead_of "${h#"$REPO_ROOT"/}")"
+  local ahead handoff_path="${h#"$REPO_ROOT"/}"
+  if [ "$st" = "done" ]; then
+    ahead="$(qa_fix_ahead_of "$handoff_path")"
+    if [ -n "$ahead" ]; then
+      GATE_WHY="30-handoff-qa.md was not rewritten after ${ahead%% *} (${ahead#* }) — the sdd-qa close rewrites it once the fix is retested"
+      return 1
+    fi
+  fi
+  ahead="$(qa_review_ahead_of "$handoff_path" "$(frontmatter "$h" qa_tested_head)")"
   if [ -n "$ahead" ]; then
-    GATE_WHY="30-handoff-qa.md was not rewritten after ${ahead%% *} (${ahead#* }) — the sdd-qa close rewrites it once the fix is retested"
+    GATE_WHY="30-handoff-qa.md was not revalidated after ${ahead%% *} (${ahead#* }) — the sdd-qa close records the verdict on the revised tree"
     return 1
   fi
+  # The reason records what the handoff declares.
+  if [ "$st" = "skipped" ]; then GATE_WHY="30-handoff-qa.md declares status: skipped"; return 0; fi
 
   # Project with no interface: the qa-report/qa-execution skills never ran (qa_substep sends it
   # straight to sdd-qa), so the docs/qa/ tree does not exist. Demanding their dated report would
@@ -1991,6 +1997,11 @@ gate_QA() {
     # `closed` in the enum legend, and a `.*closed` would match the `in-progress` line too.
     if ! report_closed "$report"; then
       GATE_WHY="report $(basename "$report") is not 'closed' (the enum belongs to the skill: in-progress|closed, do not translate)"
+      return 1
+    fi
+    ahead="$(qa_review_ahead_of "${report#"$REPO_ROOT"/}")"
+    if [ -n "$ahead" ]; then
+      GATE_WHY="report $(basename "$report") was not retested after ${ahead%% *} (${ahead#* }) — qa-execution retests the affected journeys"
       return 1
     fi
     # Anchor 2: no row of the matrix may still read Pending.
@@ -3308,9 +3319,6 @@ report_closed() {
 # the cost is one rev-parse per commit that touched the path up to the fix, plus one per mission
 # commit after it. What a rewrite proves is that the owner wrote after the fix; the RESULT of the
 # retest has its own artifact, the bug's `Status:`, which Anchor 3 of gate_QA already demands.
-# Declared limit (D21 of 20261012-a-rota-da-qa): only F<n> is read. An R<n> of the REVIEW, after the
-# QA, changes the code without reopening it — the kit's behaviour before that mission, in TODO.md.
-#
 # Read by $( ) and as a condition: it sets NO global. A commit that does not resolve is skipped
 # (unreachable in a derived run: gate_EXEC, earlier in the derivation, demands it resolve).
 qa_rewritten_after() {
@@ -3339,6 +3347,47 @@ qa_fix_ahead_of() {
   return 0
 }
 
+# Review corrections need fresh evidence only when they changed the tree outside the current
+# handoff. QA owns the handoff it assessed; qa-execution owns the dated report it retests.
+qa_review_ahead_of() {
+  local tested="${2:-}" id st commit c origin base path handoff_path scope="" pending="" same_candidate=0
+  local -a diff_command=(git -C "$REPO_ROOT" diff --quiet --no-ext-diff --no-renames --ignore-submodules=none)
+  while IFS="$CK_SEP" read -r id _ _ st commit; do
+    [[ "$id" =~ ^R[0-9]+$ ]] || continue
+    [ "$st" = "done" ] && [ -n "$commit" ] || continue
+    c="$(git -C "$REPO_ROOT" rev-parse -q --verify "$commit^{commit}" 2>/dev/null || true)"
+    [ -n "$c" ] || continue
+    if [ -z "$scope" ]; then
+      # The CLI preserves aliases such as /<mission>. Git history uses canonical relative paths.
+      path="$(realpath -ms --relative-to="$REPO_ROOT" -- "$REPO_ROOT/$1" 2>/dev/null || true)"
+      handoff_path="$(realpath -ms --relative-to="$REPO_ROOT" -- "$MISSION_DIR" 2>/dev/null || true)"
+      if [ -z "$path" ] || [ -z "$handoff_path" ]; then
+        printf '%s %s\n' "$id" "$commit"; return 0
+      fi
+      scope=":(top,exclude,literal)$handoff_path"
+      origin="$(git -C "$REPO_ROOT" log -1 --no-show-signature --format=%H HEAD -- "$path" 2>/dev/null || true)"
+      base="${tested:-$origin}"
+      if [[ "$base" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] &&
+         git -C "$REPO_ROOT" merge-base --is-ancestor "$base" "$origin" 2>/dev/null &&
+         "${diff_command[@]}" HEAD -- "$path" &&
+         "${diff_command[@]}" "$base" HEAD -- . "$scope"; then
+        same_candidate=1
+      fi
+    fi
+    if [ "$same_candidate" -eq 1 ]; then
+      if [ "$base" != "$c" ] && git -C "$REPO_ROOT" merge-base --is-ancestor "$base" "$c"; then
+        continue
+      fi
+      if git -C "$REPO_ROOT" merge-base --is-ancestor "$c" "$base" && qa_rewritten_after "$c" "$path"; then
+        continue
+      fi
+    fi
+    pending="$id $commit"
+  done < <(checkpoint_rows)
+  [ -z "$pending" ] || printf '%s\n' "$pending"
+  return 0
+}
+
 qa_substep() {
   local qa="$REPO_ROOT/$QA_DOCS_PATH" report
   # Project with no interface to walk (no E2E_CMD and no APP_URL): the in-persona dogfooding
@@ -3358,6 +3407,7 @@ qa_substep() {
   # the phase back to qa-execution, which retests and moves the bug's Status. The path is the report
   # mission_qa_report chose, never reports/: an edit to another mission's report gives no ownership.
   [ -z "$(qa_fix_ahead_of "${report#"$REPO_ROOT"/}")" ] || { printf 'exec\n'; return 0; }
+  [ -z "$(qa_review_ahead_of "${report#"$REPO_ROOT"/}")" ] || { printf 'exec\n'; return 0; }
   printf 'close\n'
 }
 
@@ -3718,7 +3768,7 @@ phase_task() {
   case "$1" in
     EXEC)     printf '%s\n' "execute the NEXT pending increment of the checkpoint, in TDD, and commit" ;;
     QA:plan)  printf '%s\n' "plan the QA cycle for this mission: personas, journeys, scenarios and charters" ;;
-    QA:exec)  printf '%s\n' "walk the journeys in persona and write the dated report + the bug registry; after a fix increment, retest the fixed bugs and move their Status" ;;
+    QA:exec)  printf '%s\n' "walk the journeys in persona and write the dated report + the bug registry. After a fix increment, retest the fixed bugs and move their Status. After a review correction, retest the affected journeys and update the mission report." ;;
     QA:close|QA) printf '%s\n' "close the QA cycle: a confirmed finding becomes an e2e spec, a fixable bug becomes a fix increment, and write 30-handoff-qa.md" ;;
     REVIEW)   printf '%s\n' "review, reproduce and grade honestly; every finding that must be fixed becomes an R<n> increment in the checkpoint — you do NOT fix the code" ;;
     DOCS)     printf '%s\n' "sync the repo's living documentation with what this mission changed" ;;

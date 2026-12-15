@@ -582,13 +582,18 @@ CHECKPOINT
   printf '  ok    review rounds preserve original evidence and exact-head integration\n'
   printf '%s\n' '#!/usr/bin/env bash' 'exec /usr/bin/awk "$@"' > "$FIX/path/awk"
   chmod +x "$FIX/path/awk"
-  local world_head reviewed want_source want_check
+  local qa_tested_head world_head reviewed want_source want_check
   for world in valid missing log mode command head dirty tool failing; do
     git reset -q --hard "$head2"
     if [ "$world" = failing ]; then
       printf 'different\n' > affected
       git add affected && git commit -qm 'Expose an affected Check failure'
     fi
+    # These cases derive the phase. Record QA after preparing the candidate inputs
+    # so the runner reaches the REVIEW suite-reuse check on that tree.
+    qa_tested_head="$(git rev-parse HEAD)"
+    sed -i "/^status: done$/a qa_tested_head: $qa_tested_head" "$MDIR/30-handoff-qa.md"
+    git add "$MDIR/30-handoff-qa.md" && git commit -qm 'Record QA of the review candidate'
     world_head="$(git rev-parse HEAD)"
     : > "$FIX/review-suites"; : > "$FIX/review-witness"; : > "$FIX/prompt"
     : > "$FIX/review-suite-producers"

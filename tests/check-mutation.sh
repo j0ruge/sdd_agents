@@ -901,11 +901,11 @@ mut_QA_status_enum_loose() {
   sed -i "s|.*grep -qE '\^\[\[:space:\]\]\*-\.\*\\\\\*\\\\\*Status.*|  grep -qE '\\\\*\\\\*Status:\\\\*\\\\*.*closed' \"\$report\"|" "$1"  # sdd-pipefail-waiver: sed s|…|…| delimiter, not a pipe
 }
 
-# Issue #205: the handoff's `status:` enum, which is not the report's `**Status:**` above. Past the
-# `skipped` and `blocked` arms only `done` may read as success; neutered, the template's literal
-# `<done | blocked | skipped>`, `BLOCKED` and a missing line all pass gate_QA as `done`.
+# Issue #205: the handoff's `status:` enum. Past the `blocked` arm, only `done` and `skipped`
+# can pass the freshness checks. With this guard disabled, the template's literal
+# `<done | blocked | skipped>`, `BLOCKED` and a missing line all pass the guard as `done`.
 mut_QA_handoff_status_enum_open() {
-  sed -i '/^gate_QA() {/,/^}/ s|^  if \[ "$st" != "done" \]; then$|  if false; then|' "$1"
+  sed -i '/^gate_QA() {/,/^}/ s|^  if \[ "$st" != "done" \] \&\& \[ "$st" != "skipped" \]; then$|  if false; then|' "$1"
 }
 
 # Same family, in the bug registry: with `.*open` the legend
