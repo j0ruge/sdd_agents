@@ -4,7 +4,7 @@ fase: QA
 status: done
 data: 2026-12-16 02:46
 gate: "O reteste R1 confirmou os cinco controles e a matriz de 32 cenários em 1f3f2742d66728fcbe5c8a43b9e587854b11e074. Saída em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-rabbit-final-matrix.log."
-qa_tested_head: 1f3f2742d66728fcbe5c8a43b9e587854b11e074
+qa_tested_head: b0e419b80e688b6bedbdddedb4033f644f8fe448
 ---
 
 # Handoff QA · L6g
@@ -74,3 +74,7 @@ Os logs `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-rabb
 `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-rabbit-final-matrix.log` guardam o Red dos cinco
 controles e a matriz final. Os dois históricos reais passaram de novo,
 em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-rabbit-historical.log`.
+
+A leitura de `b0e419b80e688b6bedbdddedb4033f644f8fe448` conferiu a árvore do reteste. Fora
+do handoff da missão, o delta desde o código do teste contém apenas os
+dois registros de resolução e kaizen.
