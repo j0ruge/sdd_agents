@@ -2,9 +2,9 @@
 missao: 20261216-l6h-mcp-do-chapeu
 fase: QA
 status: done
-data: 2026-12-16 07:11
-gate: "O reteste em d668f161c301364965feb6a89a195afb2e642c13 confirmou a variável nomeada, a resposta autorizada, a recusa alheia e a ausência do argumento privado no argv da CLI Codex. Provas em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-proof.log."
-qa_tested_head: 22b31100c4261fe045f58482585805c8a71c0ee8
+data: 2026-12-16 07:51
+gate: "O reteste em 6ca8b410a840f9395139413aa1b2ef4d22c78882 mede a variável de Git no servidor selecionado e sua ausência no ambiente do provedor. Prova em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-review-native-proof.log."
+qa_tested_head: b6b18fc603d246ac7fa257736c348d6a0d58a408
 ---
 
 # Handoff QA · L6h
@@ -96,3 +96,16 @@ e o lançamento da ferramenta com argumentos que incluem DEL.
 - [Reteste de Claude e Codex](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-green.jsonl).
 - [Matriz de autorização](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r2-focused-guard.log).
 - [Testes do adaptador Codex](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r2-codex-unit.log).
+
+
+## Reteste de variáveis Git
+
+O adaptador antes recusava uma variável exportada que o catálogo
+autorizava. O controle usou somente um marcador inerte e não executou
+conexões Git. O teste passou em `6ca8b410a840f9395139413aa1b2ef4d22c78882` com o marcador no
+servidor escolhido e sem a variável de Git no provedor nem na shell
+do modelo. A jornada nas CLIs usa o provedor local sintético.
+
+- [Recusa antes da correção](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-adapter-red.log).
+- [Testes do adaptador](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-codex-unit-green.log).
+- [Reteste das CLIs](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-review-native-proof.log).
