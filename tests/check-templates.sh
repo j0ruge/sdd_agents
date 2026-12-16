@@ -36,8 +36,8 @@
 # SDD_MUTANT — and the refusal carries its own probe in the selftest below. What is left is a
 # reader OUTSIDE this kit doing the same thing, which no sensor here can reach.
 #
-# ⚠️ DECLARED LIMIT (D15), moved here from TODO.md in 20261004-lote-4-a-catraca-zera: nothing in
-# the suite reads CONTRACT prose outside templates/. refute() reads templates/ only, and
+# The REVIEW routing probe below covers its specific contract in agents, docs and the prompt.
+# The wider product-prose drift is owned by DOCS. refute() reads templates/ only, and
 # check-lang.sh reads README.md and the docs/ surface for LANGUAGE and nothing else. The owner of
 # that prose is the DOCS phase: its drift checklist (45-docs.md) walks the whole mission diff, and
 # gate_DOCS refuses a row still pending. Measured not to fail open on 2026-10-04: the agent table
@@ -1036,6 +1036,156 @@ if [ "$SELFTEST_SKIPPED" -eq 0 ]; then
     pass 'review template floor notices missing assertions'
   else
     printf '  FAIL review template floor notices missing assertions\n' >&2
+    fails=$((fails + 1))
+  fi
+fi
+
+# REVIEW routing is carried by separate entry points. Exercise each old instruction
+# while the other copies continue to describe the current contract.
+review_routing_probe() {
+  python3 -I - "$ROOT" <<'PY'
+from pathlib import Path
+import sys
+import tempfile
+
+root = Path(sys.argv[1])
+source = "agents/sdd-reviewer.md"
+mirror = ".claude/agents/sdd-reviewer.md"
+cases = (
+    (
+        "destinations", source,
+        "### Where each finding goes\n", "### The shape of the row\n",
+        (
+            "| Dispensable LOW that preserves the criterion grade |",
+            "record the location, criterion and why the grade and disposition hold",
+            "| Required cheap MEDIUM/LOW fixes |",
+            "functional acceptance criterion requires a fix even when its grade is A",
+            "`Deferred (form)`",
+        ),
+        "| MEDIUM/LOW, cheap |",
+    ),
+    (
+        "final rules", source,
+        "## Rules that are not negotiable\n", None,
+        (
+            "A dispensable LOW that preserves the criterion grade stays in the round report",
+            "Group required cheap MEDIUM/LOW fixes",
+        ),
+        "the cheap MEDIUM/LOW become one batch",
+    ),
+    (
+        "REVIEW chapter", "docs/pipeline.md",
+        "### REVIEW — Grade A where a sensor exists, B tolerated on prose\n", "### DOCS — drift checklist\n",
+        (
+            "A dispensable LOW that preserves the criterion grade stays in the round report",
+            "required cheap MEDIUM/LOW fixes",
+            "criterion and the reason",
+        ),
+        "one batch row for the cheap MEDIUM/LOW",
+    ),
+    (
+        "review template", "templates/review.md",
+        "## Incrementos de conserto (R<n>)\n", "## O que virou incremento\n",
+        (
+            "consertos MEDIUM/LOW baratos requeridos",
+            "LOW dispensável que preserva a nota",
+            "`Deferred (form)`",
+        ),
+        "MEDIUM/LOW baratos → **um**",
+    ),
+    (
+        "checkpoint template", "templates/checkpoint.md",
+        "## Incrementos de fix (QA e REVIEW)\n", None,
+        (
+            "consertos MEDIUM/LOW baratos requeridos",
+            "LOW dispensável que preserva a nota",
+        ),
+        "os MEDIUM/LOW baratos entram",
+    ),
+    (
+        "review glossary", "CONTEXT.md",
+        "| **Laço REVIEW⇄EXEC** |", "\n",
+        (
+            "MEDIUM/LOW baratos requeridos num lote",
+            "LOW dispensável que preserva a nota fica no relatório",
+        ),
+        "MEDIUM/LOW baratos num lote por rodada",
+    ),
+    (
+        "review prompt", "bin/sdd",
+        "Drive the FINDING loop inside this session", "\nEOF\n",
+        (
+            "Documentation LOW of form stays in the round report",
+            "A prose-only finding that lowers Documentation goes to TODO_FILE",
+        ),
+        "a finding that is prose alone goes to the TODO_FILE",
+    ),
+)
+
+def section(text, heading, following):
+    begin = text.index(heading) + len(heading)
+    end = len(text) if following is None else text.index(following, begin)
+    return begin, end
+
+def failures(tree):
+    problems = []
+    for label, name, heading, following, required, obsolete in cases:
+        text = (tree / name).read_text()
+        try:
+            begin, end = section(text, heading, following)
+        except ValueError:
+            problems.append(f"{name} [{label}]: missing section")
+            continue
+        body = " ".join(text[begin:end].split())
+        if obsolete in body:
+            problems.append(f"{name} [{label}]: unconditional routing survives")
+        missing = [phrase for phrase in required if phrase not in body]
+        if missing:
+            problems.append(f"{name} [{label}]: missing {'; '.join(missing)}")
+    if (tree / source).read_bytes() != (tree / mirror).read_bytes():
+        problems.append(f"{mirror}: installed reviewer differs from its source")
+    return problems
+
+control = failures(root)
+if control:
+    sys.exit("\n".join(control))
+
+paths = {case[1] for case in cases} | {mirror}
+contents = {name: (root / name).read_bytes() for name in paths}
+with tempfile.TemporaryDirectory(prefix="sdd-review-routing-") as directory:
+    parent = Path(directory)
+    for index, case in enumerate((*cases, None)):
+        tree = parent / str(index)
+        for name, data in contents.items():
+            path = tree / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        if case is None:
+            with (tree / mirror).open("a") as copy:
+                copy.write("\n")
+            expected = f"{mirror}: installed reviewer differs from its source"
+        else:
+            label, name, heading, following, _, obsolete = case
+            path = tree / name
+            text = path.read_text()
+            _, end = section(text, heading, following)
+            separator = " " if following == "\n" else "\n"
+            changed = text[:end] + separator + obsolete + separator + text[end:]
+            path.write_text(changed)
+            if name == source:
+                (tree / mirror).write_text(changed)
+            expected = f"{name} [{label}]: unconditional routing survives"
+        actual = failures(tree)
+        if actual != [expected]:
+            sys.exit(f"negative control for {expected}: got {actual}")
+PY
+}
+
+if [ "$SELFTEST_SKIPPED" -eq 0 ]; then
+  if review_routing_probe; then
+    pass 'review routing rejects unconditional LOW batching'
+  else
+    printf '  FAIL review routing contract or negative control\n' >&2
     fails=$((fails + 1))
   fi
 fi

@@ -99,8 +99,9 @@ A evidência vincula a rodada ao SHA revisado e usa os arquivos inteiros, inclui
 > **regression test passa** + **re-walk da jornada impactada verde**. Bug que exige julgamento
 > humano NÃO vira fix — vai para "Decisions for a Human" no handoff de QA.
 >
-> **`R<n>` — `sdd-reviewer`**, um por achado CRITICAL/HIGH da rodada; os MEDIUM/LOW baratos entram
-> num único `R<n>` de lote por rodada (`"achados #4–#7 da r1"`), com um Check por achado dentro da
-> célula. Caro demais vai para o `TODO_FILE`; o que exige julgamento humano vai para as pendências
-> do `40-review-r<N>.md`, sem `R<n>`. O detalhe de cada achado mora na rodada mais recente, e a nota
-> dela é honesta: um `B` com incrementos escritos é a rodada saudável.
+> **`R<n>` — `sdd-reviewer`**, um por conserto CRITICAL/HIGH requerido. Reúna os consertos MEDIUM/LOW baratos requeridos
+> num único lote por rodada, com um Check por achado dentro da célula. Inclua o conserto exigido
+> pelo aceite funcional com nota A.
+> Um LOW dispensável que preserva a nota fica no relatório com critério e motivo. Achado caro,
+> defeito fora de escopo ou problema só de prosa que baixa a nota vai para `TODO_FILE`.
+> Julgamento humano vai para as pendências do `40-review-r<N>.md`.
