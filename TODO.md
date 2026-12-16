@@ -241,6 +241,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Na missão `20261028-whf-162-jdb-na-descricao` do `warehouse_explorer_web`, as rodadas conservaram
   11, 2 e 6 LOW dispensáveis no relatório, com motivo. A fase avançou na r3 com `Documentation` em B.
   Registrar o LOW dispensável no relatório evita uma sessão dedicada ao item e preserva a régua da REVIEW.
+  RESOLVED by b8861986
   — descoberto pela retro do `codereview` na r3 da `20261028-whf-162-jdb-na-descricao` (2026-10-30)
   RECURRED 1: sdd_agents/20261117-o-worker-orquestrador (2026-11-18)
 

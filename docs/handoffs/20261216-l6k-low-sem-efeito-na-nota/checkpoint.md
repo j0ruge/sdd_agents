@@ -7,7 +7,7 @@ atualizado: 2026-12-16 18:18
 
 | ID | Incremento | Check (comando → esperado) | Status | Commit |
 |---|---|---|---|---|
-| I1 | Alinhar os destinos da REVIEW e provar a rejeição da regra antiga em cada ocorrência | `o=$(bash tests/check-templates.sh) && grep -cx '^  ok    review routing rejects unconditional LOW batching$' <<< "$o"` → `1` | pending | — |
+| I1 | Alinhar os destinos da REVIEW e provar a rejeição da regra antiga em cada ocorrência | `o=$(bash tests/check-templates.sh) && grep -cx '^  ok    review routing rejects unconditional LOW batching$' <<< "$o"` → `1` | done | b8861986bc0b8f9d3e18bf7c032d55bca14088a1 |
 
 ## Insumos dos Checks da REVIEW (opcional)
 

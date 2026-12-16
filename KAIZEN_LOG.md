@@ -4196,3 +4196,15 @@ vermelha. Três rodadas seguidas (QA volta 2 e REVIEW r1) usaram a técnica e ac
 problema continua. Enquanto a mutação for manual, a próxima asserção decorativa só aparece por
 sorte. `tests/check-mutation.sh` — o sensor do sensor — é o item de maior alavancagem no
 `TODO.md`. Registrar como "resolvido" seria exatamente o rótulo-sem-artefato que o kit proíbe.
+
+
+## 2026-12-16 · 20261216-l6k-low-sem-efeito-na-nota · Achado LOW com motivo no relatório
+
+A ordem antiga mandava todo MEDIUM/LOW barato ao lote de consertos.
+O chapéu agora registra observações dispensáveis no relatório e agrupa
+os consertos MEDIUM/LOW baratos que a rodada exige.
+
+A prova encontrou a regra antiga em sete instruções. Com os textos
+alinhados, passou no controle e detectou cada restauração independente
+da ordem anterior. Também recusou um espelho defasado. A prova está
+no commit `b8861986bc0b8f9d3e18bf7c032d55bca14088a1`. A missão mede o contrato e a execução do sensor.
