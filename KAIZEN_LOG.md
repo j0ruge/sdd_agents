@@ -4,6 +4,24 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-15 — L6f encaminha a regressão de lógica ao EXEC
+
+**Missão:** `20261215-l6f-qa-sem-interface`, L6f da campanha
+`20261117-zerar-as-issues`. Achado [#354](https://github.com/j0ruge/sdd_agents/issues/354).
+
+| Medição local | Antes | Depois |
+|---|---|---|
+| Asserções da fronteira, da reprodução, do reteste e do boot | 4 falhas com o contrato anterior | 4 verificações verdes |
+| Boot com a mensagem esperada e rc 42 | O sensor deu rc 0 | O sensor deu rc 1 com o rc 42 do boot |
+
+Na ocorrência registrada pelo `magic_tutor`, a QA escreveu o sensor
+em `tests/test_replays.py` e a fronteira parou a sessão com rc 3.
+O contrato agora entrega a reprodução ao EXEC, que pode escrever
+o teste da suíte. O Check preserva o reteste da jornada e a QA
+registra a evidência do terminal no handoff.
+
+[Provas da implementação](docs/handoffs/20261215-l6f-qa-sem-interface/20-handoff-exec.md)
+
 ## 2026-12-09 — L5e: a REVIEW reaproveita provas verificáveis
 
 **Missão:** `20261130-sdd-delta-checks`, L5e da campanha `20261117-zerar-as-issues`.
