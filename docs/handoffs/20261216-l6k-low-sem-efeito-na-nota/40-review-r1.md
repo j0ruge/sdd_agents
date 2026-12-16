@@ -46,3 +46,7 @@ entra como trabalho da rodada mesmo quando a nota é A.
 | Test Coverage | A | O controle e as variantes cobrem as sete instruções e o espelho. |
 | Documentation | A | A rota de conserto, a de relatório e a tolerância de prosa coincidem nos documentos. |
 | Overall | A | O Check verificou as regras na árvore e as duas suítes passaram. |
+
+## Participação do Copilot
+
+O Copilot informou cota insuficiente para revisar o SHA `58c78bc9f291f9db4c2754031420a49dc6890088`. O aviso registra a indisponibilidade da revisão. [Aviso no GitHub](https://github.com/j0ruge/sdd_agents/pull/597#pullrequestreview-6381110953)
