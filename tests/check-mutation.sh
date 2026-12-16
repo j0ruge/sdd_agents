@@ -3867,7 +3867,7 @@ mut_RUN_degraded_label_blind() {
 # keeps the version sort in health_skills intact.
 # An overdue operator increment reaches the model when admission ignores its owner.
 mut_RUN_operator_turn_bypass() {
-  sed -i '/^exec_operator_wait() {/,/^}/ s@^  \[ "\$1" = EXEC \].*|| return 1$@  return 1@' "$1"
+  sed -i '/^exec_operator_wait() {/,/^}/ s@^  \[ -n "\$GATE_EXEC_OPERATOR" \] || return 1$@  return 1@' "$1"
 }
 
 mut_RUN_sort_lexi() {

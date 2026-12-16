@@ -11,6 +11,7 @@ export SDD_STATE_DIR="$WORK/state" SDD_FIXTURE_LAUNCHES="$WORK/launches" PHASE_E
 export SDD_FIXTURE_PAGER="$WORK/pager"
 export SDD_PHASE_PROGRESS=off
 unset SDD_MCP_CONFIG SDD_DELEGATED_MISSION_CAP_USD SDD_DELEGATED_RUN_GRANT SDD_DELEGATED_CAMPAIGN_DIR
+unset BUDGET_MISSION_USD ADR_CHECK
 
 fails=0
 pass() { printf '  ok    %s\n' "$1"; }
@@ -209,6 +210,7 @@ assert_eq "a blocked operator increment keeps its existing Jidoka reason" "3 $be
 invoke retry "$MISSION"
 assert_eq "retry preserves the blocked operator increment's existing reason" "3 $before_blocked Jidoka" \
   "$RUN_RC $(wc -l < "$SDD_FIXTURE_LAUNCHES") $(grep -m1 -Fo 'Jidoka' "$WORK/runner.log")"
+rm -f -- "$SDD_FIXTURE_PAGER" || exit 1
 PHASE_ENGINE=codex SDD_STATE_DIR="$WORK/unwritable" invoke retry "$MISSION"
 assert_eq "Codex retry preserves a blocked operator stop when the ledger is unavailable" "3 $before_blocked Jidoka increment-blocked" \
   "$RUN_RC $(wc -l < "$SDD_FIXTURE_LAUNCHES") $(grep -m1 -Fo 'Jidoka' "$WORK/runner.log") $(cat "$SDD_FIXTURE_PAGER" 2>/dev/null)"

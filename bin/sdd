@@ -3563,7 +3563,14 @@ checkpoint_has_operator() {
 }
 
 exec_operator_wait() {
-  [ "$1" = EXEC ] && [ "$DRY_RUN" != 1 ] && [ -n "$GATE_EXEC_OPERATOR" ] || return 1
+  [ "$1" = EXEC ] && [ "$DRY_RUN" != 1 ] || return 1
+  if [ "$GATE_EXEC_ADR_DENIED" = 1 ] && checkpoint_has_operator; then
+    bad "BLOCKED in EXEC — $GATE_WHY"
+    pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  $GATE_WHY"
+    autonomy_blocked_row "adr-check" EXEC "$GATE_WHY" best-effort
+    return 0
+  fi
+  [ -n "$GATE_EXEC_OPERATOR" ] || return 1
   local why
   why="$(operator_exec_reason "$GATE_EXEC_OPERATOR")"
   bad "WAITING in EXEC — $why"
@@ -11474,12 +11481,6 @@ cmd_run() {
     # the gate failing is the whole point here.
     if [ "$phase" = "EXEC" ]; then
       gate_EXEC || true
-      if [ "$GATE_EXEC_ADR_DENIED" = 1 ] && [ "$DRY_RUN" != 1 ] && checkpoint_has_operator; then
-        bad "BLOCKED in EXEC — $GATE_WHY"
-        pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  $GATE_WHY"
-        autonomy_blocked_row "adr-check" EXEC "$GATE_WHY" best-effort
-        return 3
-      fi
       # ADR_CHECK=warn leaves a trail, once per run. The gate has already answered by here, so
       # GATE_ADR_WARN_WHY is armed or it is not; writing it from inside the gate would put a
       # ledger row behind every `sdd status` and every `sdd phase`, which re-evaluate gates.
