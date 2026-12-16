@@ -77,3 +77,5 @@ para o fechamento da campanha.
 ## Participação do Copilot
 
 O Copilot informou cota insuficiente para revisar o SHA `397ae66024792539d0ddda46ac58fa5e9a30fb04`. O aviso registra a indisponibilidade da revisão. [Aviso no GitHub](https://github.com/j0ruge/sdd_agents/pull/587#pullrequestreview-6365323459)
+
+review-disposition review 6365323459 28399ca4d1a802ce069e520062942312c5b9dc69 2e93face51d2c2649a1320bd9b4acfd6d8669741 O corpo confirma que a cota impediu a revisão. O adendo à R1 registra o SHA e o aviso original do GitHub.
