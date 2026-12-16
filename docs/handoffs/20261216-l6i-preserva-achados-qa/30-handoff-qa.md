@@ -2,9 +2,9 @@
 missao: 20261216-l6i-preserva-achados-qa
 fase: QA
 status: done
-data: 2026-12-16 11:12
+data: 2026-12-16 12:02
 gate: "A jornada de terminal preservou o blob, reabriu a QA e mediu a passagem do item completo ao PR."
-qa_tested_head: 9e29ec6944cc7091c1387eb1416fde030e73ec0e
+qa_tested_head: 5042e16503778689b953ecba8f4c2f2db0e7d63f
 ---
 
 # Handoff QA · L6i
@@ -30,3 +30,11 @@ em [Execução](20-handoff-exec.md).
 A prova também alterou a origem do movimento somente na cópia do
 prompt. O sensor recusou a receita divergente antes de executar um
 comando de recuperação. [Controle](20-handoff-exec.md#prova-da-receita-publicada)
+
+
+## Contexto da retomada e espelhos
+
+Na fixture retomada depois do arquivamento, a CLI escolheu
+`20-handoff-exec.md` no boot e conservou o `29` para o publisher.
+O controle anterior mostrava o resumo histórico no contexto da QA.
+O Check R1 conferiu os dois espelhos instalados.
