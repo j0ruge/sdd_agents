@@ -50,3 +50,7 @@ catraca para 65 itens. A projeção confirma o par entre a base
 O Codex concluiu a revisão da candidata no SHA `86971a2c4b7c3482b8fd147f30d3a597b262a023`.
 
 O Copilot informou cota insuficiente no [review 6379904125](https://github.com/j0ruge/sdd_agents/pull/596#pullrequestreview-6379904125).
+
+## Disposições
+
+review-disposition review 6379904125 b51c79cf56b1fdbd415b336e01e5a27a28ddc4cc 2429954287b772e7469d6e08e1013c8728f7e8fa O aviso informa que a cota impediu a revisão. A rodada registra o link do aviso e o SHA da candidata.
