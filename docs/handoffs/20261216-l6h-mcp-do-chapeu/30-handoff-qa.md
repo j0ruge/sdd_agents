@@ -3,8 +3,8 @@ missao: 20261216-l6h-mcp-do-chapeu
 fase: QA
 status: done
 data: 2026-12-16 07:11
-gate: "O reteste em d668f161c301364965feb6a89a195afb2e642c13 confirmou a variável nomeada, a resposta autorizada, a recusa alheia e a ausência do argumento privado no argv da CLI Codex. Provas em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-green.jsonl."
-qa_tested_head: 320dc8f6c7629351a8e9dbebe514c17ab8c3e511
+gate: "O reteste em d668f161c301364965feb6a89a195afb2e642c13 confirmou a variável nomeada, a resposta autorizada, a recusa alheia e a ausência do argumento privado no argv da CLI Codex. Provas em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-proof.log."
+qa_tested_head: 22b31100c4261fe045f58482585805c8a71c0ee8
 ---
 
 # Handoff QA · L6h
@@ -92,6 +92,7 @@ O teste de adaptador também mede a política de ambiente da shell
 e o lançamento da ferramenta com argumentos que incluem DEL.
 
 - [Antes da correção](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-red.jsonl).
+- [Medição de ambiente e argv](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-proof.log).
 - [Reteste de Claude e Codex](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-green.jsonl).
 - [Matriz de autorização](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r2-focused-guard.log).
 - [Testes do adaptador Codex](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r2-codex-unit.log).

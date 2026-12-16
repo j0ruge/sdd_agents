@@ -24,3 +24,11 @@ violação da seleção.
 | Regra do kit | `.claude/rules/anatomia-do-agente.md` | ✅ | A atualização de 5e5bc530 foi aplicada em condução direta no checkout do kit, com o contrato da ADR 0032. |
 | QA e kaizen | `30-handoff-qa.md` e `KAIZEN_LOG.md` | ✅ | O reteste confirma seis cenários com as CLIs, provedor sintético e servidores inertes. |
 | Backlog | `TODO.md` | ✅ | O item da #359 aponta para 5e5bc530. O sensor conferiu as 68 âncoras. |
+
+
+## Reteste da documentação após o PR
+
+A revisão em `22b31100c4261fe045f58482585805c8a71c0ee8` confirmou os nomes de variáveis por servidor
+no esquema, o limite de MCP do prompt Codex no pipeline e a orientação
+sobre credenciais na ADR 0032. A jornada medida está em
+[prova de ambiente e argumentos](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-proof.log).
