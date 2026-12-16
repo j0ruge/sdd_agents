@@ -1779,14 +1779,14 @@ gate_EXEC() {
     GATE_WHY="$blocked increment(s) 'blocked' — Jidoka: the line stops"
     return 1
   fi
+
+  GATE_EXEC_PENDING="$pending"
+  GATE_EXEC_TOTAL="$total"
   if [ -n "$operator_id" ]; then
     GATE_EXEC_OPERATOR="$operator_id"
     GATE_WHY="$(operator_exec_reason "$operator_id")"
     return 1
   fi
-
-  GATE_EXEC_PENDING="$pending"
-  GATE_EXEC_TOTAL="$total"
 
   if [ "$pending" -gt 0 ]; then GATE_WHY="$pending of $total increment(s) still to execute"; return 1; fi
 

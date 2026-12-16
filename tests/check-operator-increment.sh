@@ -116,6 +116,20 @@ waits_for_operator() {
 
 invoke run "$MISSION" --max-phases 2
 assert_eq "one run executes I1 and then waits at the operator" '3 I1' "$RUN_RC $(cat "$SDD_FIXTURE_LAUNCHES")"
+assert_eq "the previous session publishes progress before the operator wait" '3 2 3' \
+  "$(jq -rs '[.[] | select(.event == "session" and .phase == "EXEC")] | .[-1]
+    | "\(.pending_before) \(.pending_after) \(.increments_total)"' "$SDD_STATE_DIR/autonomy-log.jsonl")"
+# The reader excludes dirty and unversioned kits. Supply a comparable copy of the measured rows.
+progress_state="$WORK/progress"
+mkdir "$progress_state" &&
+  jq -c '.kit_sha = (.kit_sha // "0000000") | .kit_dirty = false | .kit_rev_dirty = false' \
+    "$SDD_STATE_DIR/autonomy-log.jsonl" > "$progress_state/autonomy-log.jsonl" || exit 1
+if autonomy="$(SDD_STATE_DIR="$progress_state" "$SDD" autonomy --by-mission 2>&1)" &&
+   grep -qF '1 session(s) · 1 advanced · 0 churned · 0 idle' <<< "$autonomy"; then
+  pass "autonomy classifies the completed increment as advanced"
+else
+  fail "autonomy classifies the completed increment as advanced" "one advanced EXEC session" "$autonomy"
+fi
 if jq -se '.[-1] | .event == "blocked" and .kind == "operator-increment" and .phase == "EXEC"
     and (.gate_why | startswith("increment I2 is waiting for the operator."))' \
     "$SDD_STATE_DIR/autonomy-log.jsonl" >/dev/null; then
