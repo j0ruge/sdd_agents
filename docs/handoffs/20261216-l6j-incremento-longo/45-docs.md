@@ -30,3 +30,5 @@ A R2 conferiu a contagem da sessão anterior à espera do operador.
 
 A R3 conferiu a base integrada e a projeção do TODO.
 [Revisão](40-review-r3.md)
+
+A R4 registra as regras do pager com aviso de ADR e após retry. [Revisão](40-review-r4.md)
