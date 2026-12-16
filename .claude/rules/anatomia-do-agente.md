@@ -151,9 +151,10 @@ isso pede sessão real, e o item D reabre se a próxima `/sdd-plan` medir que n�
 Desde a ADR 0032, cada chapéu pode declarar nomes de servidores STDIO. O catálogo externo
 fornecido pelo operador em `SDD_MCP_CONFIG` autoriza esses nomes. Claude recebe o recorte sob
 `--strict-mcp-config`. O Codex aplica a mesma seleção na configuração da sessão e usa o evento
-de chamada como testemunha de violações. O catálogo pode indicar variáveis exportadas pelo
-nome para cada servidor. Uma lista vazia admite zero servidores. O runner verifica a autorização
-antes de abrir a fase ou a retomada.
+de chamada como testemunha de violações. O catálogo pode indicar, pelo nome, as variáveis
+adicionais do ambiente que cada servidor recebe. A porta recusa nomes reservados que ela própria
+suprime, como `CLAUDE_EFFORT`, antes de lançar a fase ou a retomada. Uma lista vazia
+admite zero servidores.
 
 ## 3. Gestão de contexto — o que o agente sabe agora
 
@@ -438,8 +439,10 @@ para um temporário apagado), 0 de 16 depois. O censo mora no `check-health.sh`
 (`surface: every sensor sources …`). O env do harness é apagado por `run_phase()` antes do
 `claude -p` (L5 da auditoria). Desde o PR #166 isso inclui o effort herdado: `CLAUDE_CODE_EFFORT_LEVEL`
 e `CLAUDE_EFFORT` estão no `HARNESS_ENV_UNSET` e no `env -u` do `sdd close`, porque a primeira passa
-por cima das settings; o nível da fase é do kit (`EFFORT_<FASE>` → `--effort`, vazio = settings) e
-fica no `effort=` do `pipeline.log`, na linha da fase e na do `CLOSE`, já que o stream não o traz. Desde `20260918-a-excecao-do-chapeu-e-o-genero-diferido` a fronteira
+por cima das settings. Os nomes suprimidos pela porta são reservados no `env_vars` do catálogo
+MCP. O runner os recusa antes do lançamento. O nível da fase é do kit (`EFFORT_<FASE>` →
+`--effort`, vazio = settings) e fica no `effort=` do `pipeline.log`, na linha da fase
+e na do `CLOSE`, já que o stream não o traz. Desde `20260918-a-excecao-do-chapeu-e-o-genero-diferido` a fronteira
 é constante do chapéu **mais** variável do projeto: `HAT_WRITES_EXTRA` (`hat_writes_extra_each`, a
 única definição da gramática; `hat_extra_path_ok`, a guarda no molde do `adr_dir_ok`;
 `hat_writes_extra_for`, somado por chapéu em `hat_writes`), validada no `load_config` e **nunca**

@@ -103,3 +103,32 @@ claude: controle do servidor alheio respondeu quando explicitamente declarado
 claude: lista vazia iniciou zero servidores; chamada alheia recusada
 claude: chamada autorizada respondeu; chamada alheia recusada
 ```
+
+
+## Jornada por porta
+
+A coleta abaixo foi executada no SHA `781c8954379d8f4a393699efeb1c63ab62ff1274` com
+`codex-cli 0.178.0` e `2.1.346 (Claude Code)`, usando processos reais das duas CLIs,
+dois processos STDIO inertes e um provedor simulado em loopback.
+Somente fixtures locais responderam pelo Jira e pelo PR do close.
+Cada contagem segue a ordem início, descoberta e chamada.
+
+No retry com autorização vigente, o rc 3 corresponde ao checkpoint
+de execução que a fixture deixou pendente. A interação MCP ocorreu
+antes dessa verificação. Na linha `revoked`, a autorização foi
+retirada após um run de controle. A tabela conta apenas a tentativa
+seguinte.
+
+| Harness | Porta | Declaração | rc | Servidor no init de Claude ou chamada Codex | fixture_allowed | fixture_foreign | Resultado |
+|---|---|---|---|---|---|---|---|
+| codex | `run` | `fixture_foreign` | 0 | `fixture_foreign/ping` | 0/0/0 | 1/1/1 | `fixture_foreign:pong` foi recebido. |
+| codex | `run` | vazia | 0 | — | 0/0/0 | 0/0/0 | As duas chamadas de fixture foram recusadas. |
+| codex | `run` | `fixture_allowed` | 0 | `fixture_allowed/ping` | 1/1/1 | 0/0/0 | `fixture_allowed:pong` foi recebido. A chamada alheia foi recusada. |
+| claude | `run` | `fixture_foreign` | 0 | `fixture_foreign` | 0/0/0 | 1/1/1 | `fixture_foreign:pong` foi recebido. |
+| claude | `run` | vazia | 0 | — | 0/0/0 | 0/0/0 | As duas chamadas de fixture foram recusadas. |
+| claude | `run` | `fixture_allowed` | 0 | `fixture_allowed` | 1/1/1 | 0/0/0 | `fixture_allowed:pong` foi recebido. A chamada alheia foi recusada. |
+| codex | `retry` | `fixture_allowed` | 3 | `fixture_allowed/ping` | 1/1/1 | 0/0/0 | `fixture_allowed:pong` foi recebido. A chamada alheia foi recusada. |
+| codex | `revoked` | `fixture_allowed` | 1 | — | 0/0/0 | 0/0/0 | Catálogo retirado. Nenhuma sessão nova. |
+| claude | `retry` | `fixture_allowed` | 3 | `fixture_allowed` | 1/1/1 | 0/0/0 | `fixture_allowed:pong` foi recebido. A chamada alheia foi recusada. |
+| claude | `revoked` | `fixture_allowed` | 1 | — | 0/0/0 | 0/0/0 | Catálogo retirado. Nenhuma sessão nova. |
+| claude | `close` | `fixture_allowed` | 0 | `fixture_allowed` | 1/1/1 | 0/0/0 | `fixture_allowed:pong` foi recebido. A chamada alheia foi recusada. O Jira simulado confirmou o fechamento. |

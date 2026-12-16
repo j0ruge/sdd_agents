@@ -123,3 +123,12 @@ servidor, mantendo os valores fora do argv do provedor.
 
 As duas execuções de `tests/run-all.sh` no SHA `bd8f53388dad99321b1d5f597debfef381e87ec1` terminaram com rc 0.
 [Log de QA](evidence/qa-suite.txt) · [Log de REVIEW](evidence/review-suite.txt)
+
+
+## Jornadas de retry e close
+
+A prova em `781c8954379d8f4a393699efeb1c63ab62ff1274` cobre o retry com as duas CLIs reais,
+a retirada da autorização entre tentativas e o close com o Claude real.
+No close, Jira e PR responderam por fixtures locais. A tabela registra
+o rc, o init do Claude, a identidade da chamada do Codex e as contagens
+por instância. [Resultados por porta](evidence-L6h.md#jornada-por-porta)
