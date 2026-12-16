@@ -4,7 +4,7 @@ fase: QA
 status: done
 data: 2026-12-16 14:22
 gate: "I1 mediu o retorno 3 sem abrir sessão nas três entradas de EXEC e a retomada após evidência Git válida."
-qa_tested_head: 5841dbbe96d93ba273167242f26a8c80d60ec026
+qa_tested_head: 17f26f5b097a25ddd2751f3343d59809f4d2bd8d
 ---
 
 # Handoff QA · L6j
@@ -69,5 +69,11 @@ aviso, devolveu 3, nomeou o incremento do operador e chamou o pager.
 Um retry que concluiu I1 abriu uma única sessão e encontrou I2 do
 operador. A fixture anterior escreveu `retry-gate-red` no ledger
 e no pager. A correção escreveu `operator-increment` nos dois.
+
+## Reteste após o PR #595
+
+O teste de terminal passou em `17f26f5b097a25ddd2751f3343d59809f4d2bd8d`, que inclui a nova base e
+os ajustes do pager no retry e com ADR. Os 66 achados mantiveram
+âncoras válidas. O gate da QA verifica a suíte na árvore integrada.
 
 [Handoff EXEC](20-handoff-exec.md)
