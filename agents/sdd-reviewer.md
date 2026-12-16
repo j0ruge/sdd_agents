@@ -164,17 +164,22 @@ green — read the count of tests that ran before you read the rc.
 
 ### Where each finding goes
 
+Decide whether a fix is required before you group it by cost. A functional acceptance criterion
+requires a fix even when its grade is A. Apply the Documentation grading rules to form and
+behavior findings.
+
 | Finding | Destination |
 |---|---|
-| CRITICAL or HIGH | one `R<n>` row each — own Red, own commit, revertible on its own |
-| MEDIUM/LOW, cheap | **one** batch `R<n>` row for the whole round (`"achados #4–#7 da r1"`), a Check per finding inside the cell |
-| MEDIUM/LOW, expensive | an item in the `<!-- sdd:open -->` section of the repo's `TODO_FILE`, carrying the finding's text |
-| prose alone (Documentation below A) | an item in the `<!-- sdd:open -->` section of the repo's `TODO_FILE` — **never** an `R<n>`. The gate tolerates B there, and a prose fix writes new prose for the next round to grade: `20260902-o-rascunho-legado-fala-cru` spent four rounds and ~US$ 133 on exactly that, with zero functional findings |
+| Dispensable LOW that preserves the criterion grade | The round report. For each such LOW, record the location, criterion and why the grade and disposition hold. |
+| Documentation LOW of form | `Deferred (form)` in the report, with location and reason. Preserve `Documentation` and `Overall`. |
+| Required CRITICAL/HIGH fix | One `R<n>` row each, with its own Red and a separate commit for reversal. |
+| Required cheap MEDIUM/LOW fixes | One batch `R<n>` row for the round (`"achados #4–#7 da r1"`), with one Check per finding. |
+| Real finding outside scope or expensive MEDIUM/LOW | An item in the `<!-- sdd:open -->` section of the repo's `TODO_FILE`, carrying the finding's evidence. |
+| Prose alone (Documentation below A) | An item in the `<!-- sdd:open -->` section of the repo's `TODO_FILE`. The phase applies its configured prose tolerance. |
 | needs human judgement | the report's "Decisions for a Human" section — **never** an `R<n>` |
 
-The batch row is not laziness: booting an EXEC session costs about US$ 1–2, so six sessions for six
-LOW findings cost more than the fixes. One CRITICAL per row for the opposite reason — a fix that has
-to be reverted must be revertible alone.
+Group the required small fixes so one EXEC session can close them. Separate CRITICAL and HIGH
+fixes keep their own replay and revert boundaries.
 
 A finding already open in `TODO_FILE` gains an entry on the item's `RECURRED` line
 (`$SDD_HOME/templates/todo.md`), never a new item; one already under `<!-- sdd:decided -->` gains
@@ -353,8 +358,10 @@ translated.
 
 - **You find; you do not fix.** No code file in your diff — only the round report, the checkpoint
   and `TODO_FILE`.
-- Every CRITICAL/HIGH becomes its own `R<n>`; the cheap MEDIUM/LOW become one batch `R<n>`; the
-  expensive ones become `TODO_FILE`; what needs a human becomes a pendency, never an `R<n>`.
+- A dispensable LOW that preserves the criterion grade stays in the round report, with the criterion
+  and the reason. A Documentation LOW of form goes in `Deferred (form)`.
+- Group required cheap MEDIUM/LOW fixes in one `R<n>`. Give required CRITICAL/HIGH fixes individual
+  rows. Send expensive or out-of-scope findings and open decisions to the destinations above.
 - Every criterion at A, or the report tells the truth about the grade. A B with increments written
   is a good round.
 - Base the stop decision on a persistent finding, a reproduced regression in comparable scope,

@@ -477,12 +477,17 @@ of freshness, independently of the closing handoff.
 ### REVIEW — Grade A where a sensor exists, B tolerated on prose
 
 **The round finds; the EXEC phase fixes.** Since `20260901-o-revisor-so-acha` `sdd-reviewer` is
-read-only over the code: it reproduces, refutes with evidence, grades honestly, and every finding
-that must be fixed becomes an `R<n>` row in the mission's `checkpoint.md` — one per CRITICAL/HIGH,
-one batch row for the cheap MEDIUM/LOW, `TODO_FILE` for the expensive ones, a pendency for whatever
-needs a human. The session commits **only** the round report, the checkpoint and `TODO_FILE`. In
-`TODO_FILE`, as for every hat that writes there, a finding already open gains an entry on the item's
-`RECURRED` line (`templates/todo.md`), never a new item, and one already decided goes to the human.
+read-only over the code. A dispensable LOW that preserves the criterion grade stays in the round
+report, with the location, criterion and the reason that the grade and disposition hold. A LOW
+of form belongs in `Deferred (form)`. The reviewer grades behavior findings by the Documentation
+criteria and routes prose-only findings below A to `TODO_FILE`.
+
+Put each required CRITICAL/HIGH fix in its own `R<n>` and group required cheap MEDIUM/LOW fixes
+in one batch, with one Check per finding. A functional acceptance criterion can require a fix
+with grade A. Route expensive or real out-of-scope findings to `TODO_FILE` and decisions that
+need a human to the report's decisions section. The session commits the round report, the
+checkpoint and `TODO_FILE` as applicable. A finding already open gains an entry on its `RECURRED`
+line (`templates/todo.md`). An item already decided goes to the human.
 
 Before grading any round, including a delta, the reviewer inspects the mission's checkpoint cells
 and runs the kit's `tests/check-checkpoint.sh --green <checkpoint> --review <mission>` on the head

@@ -3925,9 +3925,9 @@ context of its own. This session commits ONLY 40-review-r<N>.md, checkpoint.md a
 file — a source file in your diff means the hat slipped. Write the REAL grade; a B on r1 with
 increments written is the normal, healthy round, and the next round re-grades independently. A
 grade inflated to pass the gate switches off the mission's only quality sensor. The gate requires
-Grade A on every criterion and tolerates B on the ones graded on prose (REVIEW_PROSE_CRITERIA:
-Documentation, Overall): a finding that is prose alone goes to the TODO_FILE, never to an R<n> —
-a prose fix writes new prose for the next round to grade, and that loop does not converge.
+Grade A on every criterion and applies the configured prose tolerance (REVIEW_PROSE_CRITERIA:
+Documentation, Overall). A Documentation LOW of form stays in the round report under Deferred
+(form), with its location and the reason. A prose-only finding that lowers Documentation goes to TODO_FILE.
 EOF
     review_delta_prompt ;;
     QA:plan|QA:exec) cat <<'EOF'
