@@ -3,8 +3,8 @@ missao: 20261216-l6h-mcp-do-chapeu
 fase: QA
 status: done
 data: 2026-12-16 07:51
-gate: "O reteste em 6ca8b410a840f9395139413aa1b2ef4d22c78882 mede a variável de Git no servidor selecionado e sua ausência no ambiente do provedor. Prova em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-review-native-proof.log."
-qa_tested_head: b6b18fc603d246ac7fa257736c348d6a0d58a408
+gate: "O reteste mede a variável Git no servidor selecionado e sua ausência no provedor Codex. O log identifica o SHA da jornada. Prova em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-review-native-proof.log."
+qa_tested_head: fbc83ab652f5182c2d48b384baf4b50e175e7df3
 ---
 
 # Handoff QA · L6h
@@ -102,9 +102,8 @@ e o lançamento da ferramenta com argumentos que incluem DEL.
 
 O adaptador antes recusava uma variável exportada que o catálogo
 autorizava. O controle usou somente um marcador inerte e não executou
-conexões Git. O teste passou em `6ca8b410a840f9395139413aa1b2ef4d22c78882` com o marcador no
-servidor escolhido e sem a variável de Git no provedor nem na shell
-do modelo. A jornada nas CLIs usa o provedor local sintético.
+conexões Git. A correção foi aplicada em `6ca8b410a840f9395139413aa1b2ef4d22c78882`. No reteste, o marcador chegou ao servidor escolhido e sem a variável de Git no provedor nem na shell
+do modelo. O teste com dois servidores simultâneos provou que cada um recebeu a variável do próprio catálogo. A jornada nas CLIs usa um provedor local sintético.
 
 - [Recusa antes da correção](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-adapter-red.log).
 - [Testes do adaptador](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-codex-unit-green.log).
