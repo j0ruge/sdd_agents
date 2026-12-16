@@ -2861,7 +2861,7 @@ mut_RUN_hat_extra_path_unnamed() {
   sed -i "s|HAT_WRITES_EXTRA path '\$_hwx_path' (hat \$_hwx_hat)|HAT_WRITES_EXTRA path (hat \$_hwx_hat)|" "$1"
 }
 mut_RUN_kit_touched_silent() {
-  sed -i '/^kit_guard_check() {/,/^}/ s|^  KIT_TOUCHED_WHY="the kit at |  : "the kit at |' "$1"
+  sed -i '/^kit_guard_check() {/,/^}/ s|^    KIT_TOUCHED_WHY="the kit at |    : "the kit at |' "$1"
 }
 # Issue #139: the runner measures that the kit moved, never who moved it. One mutant puts the old
 # accusation back in the row; the other sends every reading to the hat remedy, which tells a human
@@ -5107,7 +5107,7 @@ mut_KAIZEN_guard_floor_unpublished() {
 # incident, the inline retry and `sdd retry`. It survives the two control regimes on purpose —
 # a guard that has gone quiet is invisible to any world where nothing should have been said.
 mut_RUN_kit_touched_blind() {
-  sed -i 's@\[ "$kit_after" = "$KIT_GUARD_BEFORE" \] && return 0@[ true ] \&\& return 0@' "$1"
+  sed -i '/^kit_guard_check() {/,/^}/ s@\[ "$kit_after" = "$KIT_GUARD_BEFORE" \] && \[ "$unreadable" = 0 \] && return 0@[ true ] \&\& [ "$unreadable" = 0 ] \&\& return 0@' "$1"
 }
 
 # The guard stops excluding the kit's OWN missions and starts warning on every phase of every kit
@@ -5217,7 +5217,7 @@ mut_RUN_kit_guard_tree_unarmed() {
 # kit (#233, sales_quote). Caught by `kit-guard: the BLOCKED line names the commit the kit gained …`
 # and the `named` term of the already-dirty assertion.
 mut_RUN_kit_touched_says_nothing_changed() {
-  sed -i '/^kit_guard_check() {/,/^}/ { /^  KIT_TOUCHED_WHY="${KIT_TOUCHED_WHY:+/d; }' "$1"
+  sed -i '/^kit_guard_check() {/,/^}/ { /^    KIT_TOUCHED_WHY="${KIT_TOUCHED_WHY:+/d; }' "$1"
 }
 # The three rules of kit_guard_changes that only the reason shows (final review of
 # 20261006-lote-5-o-que-o-lote-4-deixou, findings 6 and 8): a path dirty before the phase and clean
@@ -5298,10 +5298,10 @@ mut_RUN_hat_status_z_newline() {
 # retargeted to an identical file compares equal. Both silent; both caught by `kit-guard: an
 # already-dirty symlink retargeted to an identical file stops the line …` in check-autonomy.sh.
 mut_RUN_kit_guard_link_unhashed() {
-  sed -i '/^kit_guard_tree() {/,/^}/ s|do \[ -L "${e:3}" \] \&\& printf|do false \&\& printf|' "$1"
+  sed -i '/^kit_guard_tree() {/,/^}/ s|if \[ -L "\$SDD_HOME/\$path" \]; then|if false; then|' "$1"
 }
 mut_RUN_kit_guard_link_followed() {
-  sed -i '/^kit_guard_tree() {/,/^}/ s|$(readlink -- "${e:3}" \| md5sum|$(cat -- "${e:3}" \| md5sum|' "$1"
+  sed -i '/^kit_guard_tree() {/,/^}/ s|$(readlink -- "\$SDD_HOME/\$path" \| md5sum|$(cat -- "\$SDD_HOME/\$path" \| md5sum|' "$1"
 }
 
 # ---------------------------------------------------------------------------
