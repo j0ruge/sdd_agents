@@ -6073,7 +6073,7 @@ kitguard_ff_case() {
   if [ "$setup_rc" -ne 0 ]; then fail "kit-guard FF $scenario could not prepare its history"; return; fi
   before="$(git -C "$kit" rev-parse HEAD)"
   want="$(git -C "$kit" rev-parse origin/main)"
-  if [[ "$scenario" == dirty-edit || "$scenario" == stationary-error ]]; then want="$before"; fi
+  if [[ "$scenario" == dirty-edit || "$scenario" == stationary-error || "$scenario" == root-error ]]; then want="$before"; fi
   kitguard_world "$target" "$kit" || { fail "kit-guard FF $scenario could not prepare the target"; return; }
   kitguard_reset
   real_git="$(command -v git)"
@@ -6081,8 +6081,12 @@ kitguard_ff_case() {
   cat > "$shim/git" <<STUB
 #!/usr/bin/env bash
 if [ -e "$flag" ] && [ "\${1:-}" = -C ] && [ "\${2:-}" = "$kit" ]; then
+  if [ "$scenario" = root-error ] && [ "\${3:-}" = rev-parse ] && [ "\${4:-}" = --show-toplevel ]; then
+    : > "$shim/root-read-failed"
+    exit 97
+  fi
   case "$scenario:\${3:-}" in
-    status-error:status|stationary-error:status|index-error:ls-files)
+    status-error:status|stationary-error:status|root-error:status|index-error:ls-files)
       : > "$shim/read-failed"
       exit 97
       ;;
@@ -6091,7 +6095,7 @@ fi
 exec "$real_git" "\$@"
 STUB
   chmod +x "$shim/git"
-  if [[ "$scenario" == index-error || "$scenario" == stationary-error ]]; then : > "$flag"; fi
+  if [[ "$scenario" == index-error || "$scenario" == stationary-error || "$scenario" == root-error ]]; then : > "$flag"; fi
 
   cat > "$OUTSIDE/stub/claude" <<STUB
 #!/usr/bin/env bash
@@ -6111,7 +6115,7 @@ if [ "\$n" -eq 1 ]; then
         env -u GIT_REFLOG_ACTION git -C "$kit" merge -q --ff-only origin/main
       fi
       ;;
-    stationary-error) : ;;
+    stationary-error|root-error) : ;;
     dirty-edit)
       printf 'edited during the session\n' >> "$kit/docs/ff-journal.md"
       ;;
@@ -6149,11 +6153,15 @@ STUB
   if [ "$expected" != warn ]; then
     assert_eq "kit-guard FF $scenario keeps the stop exit code" 3 "$rc"
   fi
-  if [ "$scenario" = stationary-error ]; then
+  if [[ "$scenario" == stationary-error || "$scenario" == root-error ]]; then
     assert_eq "kit-guard FF refuses equal values when status reads fail" \
       1 "$(kitguard_has "$transcript" 'could not be verified')"
   fi
   case "$scenario" in
+    root-error)
+      assert_eq "kit-guard FF root-error witnesses the missing root and status reads" \
+        "1 1" "$(test -e "$shim/root-read-failed" && printf 1 || printf 0) $(test -e "$shim/read-failed" && printf 1 || printf 0)"
+      ;;
     status-error|index-error|stationary-error)
       assert_eq "kit-guard FF $scenario witnesses the failed read" 1 "$(test -e "$shim/read-failed" && printf 1 || printf 0)"
       ;;
@@ -6169,7 +6177,7 @@ STUB
 
 kit_ff_fails_before="$fails"
 for kit_ff_case in clean dirty-kept sync; do kitguard_ff_case "$kit_ff_case" warn; done
-for kit_ff_case in labelled reset two session-then-ff no-reflog missing-anchor status-error index-error stationary-error \
+for kit_ff_case in labelled reset two session-then-ff no-reflog missing-anchor status-error index-error stationary-error root-error \
     bin agents templates config tests rename revert side-revert sync-resolution sync-foreign \
     dirty-edit dirty-and-ff; do
   kitguard_ff_case "$kit_ff_case" stop

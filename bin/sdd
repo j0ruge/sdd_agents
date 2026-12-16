@@ -5161,19 +5161,23 @@ kit_guard_check() {
   # and the incident regime goes red; without it, the same scar accuses every clean session and the
   # control regime goes red instead. Silence is the one that does not train a reader to ignore warns.
   [ -n "$KIT_GUARD_BEFORE" ] || return 0
-  # No `[ -n "$kit_root" ] || return 0` here either, and again the absence was measured. A kit
-  # installed as a plain copy rather than a checkout has no shas to compare — but autonomy_kit_stamp
-  # answers the constant "|" for it, so both samples are equal and the guard is already silent by
-  # the comparison below. Deleting the guarded branch was the honest move: no sabotage of it could
-  # turn a probe red, which is this repo's definition of a rule that is decoration.
+  # A plain copy has no Git stamp. An empty root for a known Git checkout
+  # is a failed observation and follows the same rule as an unreadable tree.
   kit_root="$( git -C "$SDD_HOME" rev-parse --show-toplevel 2>/dev/null || true )"
   # A mission whose target IS the kit edits the kit for a living. Warning there would fire on every
   # phase of every kit mission and train the only reader it has to scroll past it — so that when it
   # finally fires on the run that matters, nobody is reading.
   [ "$kit_root" = "$REPO_ROOT" ] && return 0
+  if [ -z "$kit_root" ] && [ "$SDD_HOME" = "$REPO_ROOT" ]; then return 0; fi
   autonomy_kit_stamp; kit_after="$AUTONOMY_KIT_STAMP"
   kit_guard_tree; tree_after="$KIT_GUARD_TREE"
-  if [ -n "$kit_root" ] && { [ "$KIT_GUARD_TREE_BEFORE_STATE" = unreadable ] || [ "$KIT_GUARD_TREE_STATE" = unreadable ]; }; then
+  if [ -n "$kit_root" ]; then
+    if [ "$KIT_GUARD_TREE_BEFORE_STATE" = unreadable ] || [ "$KIT_GUARD_TREE_STATE" = unreadable ]; then
+      unreadable=1
+    fi
+  elif [ -n "${KIT_GUARD_BEFORE%%|*}" ] || [ -n "${kit_after%%|*}" ] ||
+       [ -e "$SDD_HOME/.git" ] || [ -L "$SDD_HOME/.git" ]; then
+    kit_root="$SDD_HOME"
     unreadable=1
   fi
   # Equal values only establish a stable sample when both reads succeeded.

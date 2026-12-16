@@ -5107,7 +5107,7 @@ mut_KAIZEN_guard_floor_unpublished() {
 # incident, the inline retry and `sdd retry`. It survives the two control regimes on purpose —
 # a guard that has gone quiet is invisible to any world where nothing should have been said.
 mut_RUN_kit_touched_blind() {
-  sed -i 's@\[ "$kit_after" = "$KIT_GUARD_BEFORE" \] && return 0@[ true ] \&\& return 0@' "$1"
+  sed -i '/^kit_guard_check() {/,/^}/ s@\[ "$kit_after" = "$KIT_GUARD_BEFORE" \] && \[ "$unreadable" = 0 \] && return 0@[ true ] \&\& [ "$unreadable" = 0 ] \&\& return 0@' "$1"
 }
 
 # The guard stops excluding the kit's OWN missions and starts warning on every phase of every kit
