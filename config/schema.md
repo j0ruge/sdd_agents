@@ -302,9 +302,10 @@ entry in that installation's executor hat. Claude receives the
 projection under `--strict-mcp-config`. Codex applies the same
 selection with tool approval scoped to the selected servers and
 `approval_policy = "never"` for the phase. Claude resolves listed
-environment variables in the server configuration. Codex forwards the
-listed names to that server and keeps its model-shell environment
-policy. Credentials belong in the environment because the STDIO
+environment variables in the server configuration. The Codex adapter
+passes the listed variables to that server, including named Git
+overrides. It keeps the Codex process and model shell under their
+existing environment restrictions. Credentials belong in the environment because the STDIO
 process runs with the configured command arguments. A missing server,
 malformed definition or unsupported transport stops a launch before the
 session. The runner evaluates the selection again on retry and when a

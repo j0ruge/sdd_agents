@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import runpy
 import subprocess
+import sys
 import tempfile
 import tomllib
 import unittest
@@ -54,11 +55,13 @@ else:
         for name, server in servers.items():
             payload_name = server["args"][-1]
             server_env = {key: os.environ[key] for key in server["env_vars"]}
+            launched_process = subprocess.run([server["command"], *server["args"]],
+                                              env=server_env, capture_output=True, text=True)
             launched[name] = {
                 "payload": json.loads(server_env[payload_name]),
-                "checks": {key: server_env.get(key) == "local-marker"
-                           for key in ("SDD_TEST_MCP_MARK", "SDD_TEST_MCP_OTHER")},
-                "rc": subprocess.run([server["command"], *server["args"]], env=server_env).returncode,
+                "checks": json.loads(launched_process.stdout) if launched_process.returncode == 0 else None,
+                "provider_has_git_override": "GIT_SSH_COMMAND" in os.environ,
+                "rc": launched_process.returncode,
             }
         captured.append(launched)
     pathlib.Path(os.environ['FAKE_ARGS']).write_text(json.dumps(captured))
@@ -158,7 +161,8 @@ class AdapterTests(unittest.TestCase):
                 env["GIT_INDEX_FILE"] = str(base / "other-index")
                 subprocess.run(["git", "read-tree", "HEAD"], cwd=repo, check=True, env=env)
             if mcp_selection is not None:
-                env.update(SDD_TEST_MCP_MARK="local-marker", SDD_TEST_MCP_OTHER="local-marker")
+                env.update(SDD_TEST_MCP_MARK="local-marker", SDD_TEST_MCP_OTHER="local-marker",
+                           GIT_SSH_COMMAND="launcher-fixture")
                 projection = base / "mcp.json"
                 projection.write_text(json.dumps({"mcpServers": mcp_selection}))
                 args = (*args, "--mcp-config", str(projection))
@@ -413,9 +417,17 @@ class AdapterTests(unittest.TestCase):
         self.assertIn("MCP", events[-1]["result"])
 
     def test_only_declared_mcp_servers_pass_the_native_boundary(self):
-        selected = {"fixture_allowed": {"command": "/usr/bin/true",
-                                        "args": ['space and "quotes"', "caf\u00e9", "path\\fixture", chr(127)],
-                                        "env_vars": ["SDD_TEST_MCP_MARK"]}}
+        program = (
+            "import json, os; print(json.dumps({"
+            "'listed': os.environ.get('SDD_TEST_MCP_MARK') == 'local-marker',"
+            "'unlisted': 'SDD_TEST_MCP_OTHER' in os.environ,"
+            "'git_override': os.environ.get('GIT_SSH_COMMAND') == 'launcher-fixture',"
+            "'internal_payload': any(k.startswith('SDD_MCP_LAUNCH_') for k in os.environ)}))"
+        )
+        selected = {"fixture_allowed": {"command": sys.executable,
+                                        "args": ["-I", "-c", program, 'space and "quotes"', "caf\u00e9",
+                                                 "path\\fixture", chr(127)],
+                                        "env_vars": ["SDD_TEST_MCP_MARK", "GIT_SSH_COMMAND"]}}
         for phase_args in ((), ("--resume", THREAD)):
             for server, want in (("fixture_allowed", 0), ("fixture_foreign", 1), (None, 1)):
                 with self.subTest(server=server, phase_args=phase_args):
@@ -426,6 +438,7 @@ class AdapterTests(unittest.TestCase):
                         *phase_args, mcp_selection=selected,
                         events=[START, TURN, {"type": "item.completed", "item": item}, MESSAGE, COMPLETE],
                     )
+                    self.assertIsNotNone(native, events[-1]["result"])
                     self.assertEqual(rc, want, error)
                     entries = [argument for argument in native[0] if argument.startswith("mcp_servers=")]
                     self.assertEqual(len(entries), 1)
@@ -433,17 +446,19 @@ class AdapterTests(unittest.TestCase):
                     self.assertEqual(list(servers), ["fixture_allowed"])
                     server = servers["fixture_allowed"]
                     self.assertEqual(server["default_tools_approval_mode"], "approve")
-                    self.assertEqual(server["env_vars"][0], "SDD_TEST_MCP_MARK")
-                    self.assertNotIn("SDD_TEST_MCP_OTHER", server["env_vars"])
-                    self.assertFalse(any(argument in entry for argument in selected["fixture_allowed"]["args"]
+                    self.assertEqual(server["env_vars"], [server["args"][-1]])
+                    self.assertFalse(any(argument in entry for argument in selected["fixture_allowed"]["args"][3:]
                                          for entry in native[0]))
                     received = native[3]["fixture_allowed"]
                     self.assertEqual(received, {
-                        "payload": [selected["fixture_allowed"]["command"], selected["fixture_allowed"]["args"]],
-                        "checks": {"SDD_TEST_MCP_MARK": True, "SDD_TEST_MCP_OTHER": False}, "rc": 0,
+                        "payload": [selected["fixture_allowed"]["command"], selected["fixture_allowed"]["args"],
+                                    {"SDD_TEST_MCP_MARK": "local-marker", "GIT_SSH_COMMAND": "launcher-fixture"}],
+                        "checks": {"listed": True, "unlisted": False, "git_override": True, "internal_payload": False},
+                        "provider_has_git_override": False, "rc": 0,
                     })
                     shell_vars = next(entry for entry in native[0] if entry.startswith("shell_environment_policy.set="))
                     self.assertNotIn("SDD_TEST_MCP_MARK", shell_vars)
+                    self.assertNotIn("GIT_SSH_COMMAND", shell_vars)
                     self.assertEqual(events[-1]["is_error"], bool(want))
 
     def test_preflight_never_starts_a_model_and_refuses_unusable_sandbox(self):

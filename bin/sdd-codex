@@ -246,14 +246,15 @@ def mcp_override(servers, environment):
     launcher = ["-I", "-S", str(Path(__file__).resolve()), "--launch-mcp"]
     for name, server in servers.items():
         env_vars = server.get("env_vars", [])
-        if any(variable not in environment for variable in env_vars):
+        if any(variable not in os.environ for variable in env_vars):
             raise ValueError(f"MCP server '{name}': a variable named in env_vars is unavailable")
+        authorized_env = {variable: os.environ[variable] for variable in env_vars}
         payload = f"SDD_MCP_LAUNCH_{uuid.uuid4().hex}"
-        # The argv carries a reference. Each server receives its own definition.
-        environment[payload] = json.dumps([server["command"], server["args"]])
+        # Forward names from the launch environment without restoring Git overrides to Codex.
+        environment[payload] = json.dumps([server["command"], server["args"], authorized_env])
         args = json.dumps([*launcher, payload])
         entries.append(f'{json.dumps(name)}={{command={json.dumps(sys.executable)}, args={args}, '
-                       f'env_vars={json.dumps([*env_vars, payload])}, default_tools_approval_mode="approve"}}')
+                       f'env_vars={json.dumps([payload])}, default_tools_approval_mode="approve"}}')
     # DEL também precisa de escape quando o caminho do próprio kit entra em TOML.
     return ("mcp_servers={" + ", ".join(entries) + "}").replace("\\x7f", r"\\u007f")
 
@@ -262,8 +263,8 @@ def launch_mcp(payload):
     try:
         if not re.fullmatch(r"SDD_MCP_LAUNCH_[a-f0-9]{32}", payload):
             raise ValueError
-        command, arguments = json.loads(os.environ.pop(payload))
-        os.execv(command, [command, *arguments])
+        command, arguments, authorized_env = json.loads(os.environ.pop(payload))
+        os.execve(command, [command, *arguments], {**os.environ, **authorized_env})
     except (KeyError, OSError, TypeError, ValueError):
         print("sdd-codex: could not start the selected MCP server", file=sys.stderr)
         return 1
