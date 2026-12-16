@@ -22,3 +22,7 @@ encontra a evidência e leva a descrição com as continuações ao PR.
 | Backlog | `TODO.md` | ✅ | O achado da #396 referencia `f66e06987f1cf32d4ed24cf7df715a395e3546ca` e as 67 âncoras conferiram. |
 
 [Revisão](40-review-r1.md)
+
+A R2 conferiu a sincronização dos dois espelhos e a regra de
+contexto que mantém o handoff arquivado disponível ao publisher.
+[Revisão](40-review-r2.md)
