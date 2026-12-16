@@ -24,3 +24,11 @@ pausar a corrida.
 | Evidência da QA | `30-handoff-qa.md` | ✅ | O commit `93ca4e91` registra a jornada de terminal e indica o sensor que observou as duas saídas. |
 | Kaizen | `KAIZEN_LOG.md` | ✅ | `93ca4e91` registra os três avanços aceitos e as três correções de falsos verdes em fixture. |
 | Backlog | `TODO.md` | ✅ | `93ca4e91` anota a correção em `a0f5c76d`. O sensor confere as 69 âncoras. |
+
+## Conferência após R1
+
+| Área | Documento | Status | Evidência |
+|---|---|---|---|
+| Limites e revalidação | `docs/adr/0031-kit-guard-external-docs-fast-forward.md` e `docs/pipeline.md` | ✅ | `1f3f2742` exige os caminhos exatos e repete a leitura após a prova do histórico. |
+| Aviso recuperável | `docs/failure-modes.md` | ✅ | `1f3f2742` inclui as duas pontas no aviso do terminal se o journal estiver sem escrita. |
+| Prova do reteste | `20-handoff-exec.md`, `30-handoff-qa.md` e `KAIZEN_LOG.md` | ✅ | A matriz de 32 cenários e o Red dos cinco controles estão registrados no reteste de `1f3f2742`. |

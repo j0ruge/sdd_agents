@@ -46,3 +46,20 @@ KIT-TOUCHED.
 Verificar a jornada do alvo durante o fast-forward comprovado e a
 parada quando muda uma entrada local ou quando falta prova. O Check
 I1 usa o sensor de autonomia e o journal produzido pelo runner.
+
+## Reteste R1 · revisão externa
+
+A matriz em `1f3f2742d66728fcbe5c8a43b9e587854b11e074` passou com 32 cenários.
+Os cinco controles novos confirmaram que:
+
+- um diretório chamado `TODO.md` ou `tests/health-baseline.txt`
+  produz KIT-TOUCHED, mesmo com um único fast-forward externo;
+- trocar a origem de um rename staged e editar um arquivo protegido
+  durante a leitura da referência produzem a parada na primeira sessão;
+- com o journal do alvo sem escrita, o avanço permitido mantém as duas
+  pontas no aviso do terminal. O alvo prosseguiu na fixture.
+
+Os logs `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-rabbit-red.log` e
+`/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-rabbit-final-matrix.log` guardam o Red dos cinco
+controles e a matriz final. Os dois históricos reais passaram de novo,
+em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-rabbit-historical.log`.

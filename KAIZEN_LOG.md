@@ -24,6 +24,12 @@ repositórios do fixture.
 
 [Provas da implementação](docs/handoffs/20261216-l6g-kit-guard-docs/20-handoff-exec.md)
 
+No reteste R1, os cinco controles reproduziram quatro avisos indevidos
+ou tardios e uma perda do par de SHAs com o journal sem escrita. A
+correção `1f3f2742` fez os quatro casos divergentes pararem na
+primeira sessão e preservou as duas pontas no aviso do caso permitido.
+A matriz final mediu 32 cenários. A prova está no handoff EXEC da L6g.
+
 ## 2026-12-15 — L6f encaminha a regressão de lógica ao EXEC
 
 **Missão:** `20261215-l6f-qa-sem-interface`, L6f da campanha

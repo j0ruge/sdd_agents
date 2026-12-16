@@ -2,9 +2,9 @@
 missao: 20261216-l6g-kit-guard-docs
 fase: QA
 status: done
-data: 2026-12-16 01:55
-gate: "A jornada final confirmou 27 cenários em a0f5c76d792206d42825fad2a9fbfd3cd0912521. Saída em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-docs-root-matrix.log."
-qa_tested_head: a0f5c76d792206d42825fad2a9fbfd3cd0912521
+data: 2026-12-16 02:46
+gate: "O reteste R1 confirmou os cinco controles e a matriz de 32 cenários em 1f3f2742d66728fcbe5c8a43b9e587854b11e074. Saída em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-rabbit-final-matrix.log."
+qa_tested_head: 1f3f2742d66728fcbe5c8a43b9e587854b11e074
 ---
 
 # Handoff QA · L6g
@@ -57,3 +57,20 @@ fast-forward. O comando `bash tests/check-autonomy.sh` também a
 executa pela entrada normal da suíte. Os logs do cenário anterior e da
 matriz final estão em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-docs-root-red.log` e
 `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-docs-root-matrix.log`.
+
+## Reteste R1 · revisão externa
+
+A matriz em `1f3f2742d66728fcbe5c8a43b9e587854b11e074` passou com 32 cenários.
+Os cinco controles novos confirmaram que:
+
+- um diretório chamado `TODO.md` ou `tests/health-baseline.txt`
+  produz KIT-TOUCHED, mesmo com um único fast-forward externo;
+- trocar a origem de um rename staged e editar um arquivo protegido
+  durante a leitura da referência produzem a parada na primeira sessão;
+- com o journal do alvo sem escrita, o avanço permitido mantém as duas
+  pontas no aviso do terminal. O alvo prosseguiu na fixture.
+
+Os logs `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-rabbit-red.log` e
+`/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-rabbit-final-matrix.log` guardam o Red dos cinco
+controles e a matriz final. Os dois históricos reais passaram de novo,
+em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-rabbit-historical.log`.

@@ -187,7 +187,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   com a corrida viva: `kit-touched` 2×, 2 células `refez` e 2 das 6 intervenções da missão; o reflog dizia
   `merge origin/main: Fast-forward`, sem rótulo. Direção: com ADR, só o HEAD movido por entrada do reflog sem o
   rótulo da sessão (alheia, como esse fast-forward) e que não toca `bin agents templates config` vira aviso no
-  journal; a sujeira não commitada e o resto continuam parando a linha. RESOLVED by a0f5c76d
+  journal; a sujeira não commitada e o resto continuam parando a linha. RESOLVED by 1f3f2742
   — descoberto por `sdd-kaizen` na missão `20261014-amep-entrada-em-dois-niveis` (2026-10-20)
 
 - [ ] **O chapéu não pode declarar MCP, e o executor fica sem o REA** — `bin/sdd:6378` (`--strict-mcp-config`) —
