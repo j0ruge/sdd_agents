@@ -155,14 +155,25 @@ run() {
   ) > "$SDD_MCP_TEST_WORLD/run.log" 2>&1 || run_rc=$?
 }
 
+fails=0
+fail() {
+  printf '  FAIL  %s\n' "$1" >&2
+  fails=$((fails + 1))
+  [ -z "${SDD_MUTANT:-}" ] || exit 1
+}
+
 require() {
   local description="$1"
   shift
   if ! "$@"; then
-    printf '  FAIL  %s in %s (rc %s)\n' "$description" "$SDD_MCP_TEST_WORLD" "$run_rc" >&2
     tail -28 "$SDD_MCP_TEST_WORLD/run.log" >&2
-    exit 1
+    fail "$description in $SDD_MCP_TEST_WORLD (rc $run_rc)"
   fi
+}
+
+projection_clean() {
+  local saved="$SDD_MCP_TEST_WORLD/projection-path"
+  [ -s "$saved" ] && [ ! -e "$(cat "$saved")" ]
 }
 
 for engine in claude codex; do
@@ -171,7 +182,7 @@ for engine in claude codex; do
   require "runner accepts the selected MCP server" test "$run_rc" -eq 0
   require "selected server answered" grep -Fxq fixture_allowed:pong "$SDD_MCP_TEST_WORLD/answers"
   require "alheio remains unavailable" test ! -e "$SDD_MCP_TEST_WORLD/fixture_foreign"
-  require "projection cleans up" test ! -e "$(cat "$SDD_MCP_TEST_WORLD/projection-path")"
+  require "projection cleans up" projection_clean
   require "private argument stays out of diagnostics" test "$(grep -cF 'fixture argument with' "$SDD_MCP_TEST_WORLD/run.log" || true)" = 0
 
   world "$engine-foreign-control" fixture_foreign
@@ -218,7 +229,7 @@ for engine in claude codex; do
   : > "$SDD_MCP_TEST_WORLD/withdraw"
   run "$engine" "$SDD_MCP_TEST_CATALOG" run "$MISSION" --phase EXEC
   require "resume refuses withdrawn catalog" grep -Fq 'operator catalog or an executable could not be read' "$SDD_MCP_TEST_WORLD/run.log"
-  require "resume spends no second session after withdrawal" test "$(wc -l < "$SDD_MCP_TEST_WORLD/launched")" -eq 1
+  require "resume spends no second session after withdrawal" test "$(grep -c . "$SDD_MCP_TEST_WORLD/launched" 2>/dev/null || true)" = 1
 done
 
 world codex-leak fixture_allowed
@@ -252,6 +263,7 @@ chmod +x "$FIX/path/acli" "$FIX/path/gh"
 run claude "$SDD_MCP_TEST_CATALOG" close "$MISSION"
 require "close opens with the ticket hat's MCP selection" grep -Fxq fixture_allowed:pong "$SDD_MCP_TEST_WORLD/answers"
 require "close preserves the independent ticket verdict" grep -Fq 'FIXTURE-1 is still open' "$SDD_MCP_TEST_WORLD/run.log"
-require "close cleans its projection" test ! -e "$(cat "$SDD_MCP_TEST_WORLD/projection-path")"
+require "close cleans its projection" projection_clean
 
+[ "$fails" -eq 0 ] || exit 1
 printf '  ok    hat MCP authorization matrix\n'
