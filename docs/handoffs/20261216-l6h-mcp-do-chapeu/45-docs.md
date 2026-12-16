@@ -42,3 +42,8 @@ filtragem existente. [Provas](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup
 A R4 conferiu as variáveis adicionais do catálogo, os nomes
 reservados pelo runner e a saída do boot.
 [Artefato público de provas](evidence-L6h.md)
+
+
+A R5 verificou o catálogo e a regra do kit com a prova pública de
+retry, retirada da autorização e close nas CLIs instaladas.
+[Resultados por porta](evidence-L6h.md#jornada-por-porta)
