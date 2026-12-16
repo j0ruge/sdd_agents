@@ -77,12 +77,13 @@ you check it:
 2. compare it with the real diff (`git diff <base>...HEAD --stat`, then the files it lists);
 3. nothing in the diff reaches the user → `status: skipped`, citing the plan's decision and the
    files you read;
-4. something reaches the user → `status: blocked`, naming the files, with the whole remedy for the
-   human: remove `qa: skipped` from `00-missao.md` **and delete this handoff**
-   (`git rm docs/handoffs/<mission>/30-handoff-qa.md`), commit, then `sdd run`. A blocked handoff
-   left in place is read again by the gate, which stops the line after every session, so each
-   launch pays one more session before the close that rewrites it; without the handoff the next
-   run walks `plan` → `exec` → `close` in one launch.
+4. something reaches the user → `status: blocked`, naming the files. Give the human the whole
+   recovery in the target repository. Take `<sha>` from `git rev-parse HEAD`. In the mission's
+   handoff directory, use `git mv --` to move `30-handoff-qa.md` to `29-qa-refutada-<sha>.md`.
+   If the destination exists or the move fails, stop before editing `00-missao.md`. After a
+   successful move, remove `qa: skipped` from `00-missao.md`, commit both changes together and
+   run `sdd run <mission>`. The archive preserves the blocked verdict and its findings. The
+   resumed QA writes its next verdict at `30-handoff-qa.md`.
 
 Under the declaration never walk, never create `docs/qa/`, and never write `status: done`.
 

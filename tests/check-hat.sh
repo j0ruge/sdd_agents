@@ -430,9 +430,10 @@ hat_promise_probes() {
   qs="$(awk '/^## 2\. /{s=1; next} s && /^## /{s=0} s' "$qa")"
   if grep -qF 'When the plan declares `qa: skipped`' <<< "$qs" \
      && grep -qF 'status: blocked' <<< "$qs" \
-     && grep -qF 'git rm' <<< "$qs"; then
+     && grep -qF 'git mv --' <<< "$qs" \
+     && grep -qF '29-qa-refutada-<sha>.md' <<< "$qs"; then
     pass "hat: sdd-qa confirms a declared qa: skipped against the diff, and blocks with the whole remedy when it reaches the user"
-  else fail "hat: sdd-qa no longer confirms a declared qa: skipped against the diff, or lost the blocked branch and its remedy (git rm of the handoff)"; fi
+  else fail "hat: sdd-qa lost the blocked verdict or the command that archives the refuted handoff"; fi
   # ADR 0018 §2: after a done F<n> the runner routes the retest (QA:exec, then QA:close). Before the
   # route, the hat improvised it by calling the qa-* skills through the Skill tool, five times in
   # 2026-10; the sentence that forbids it lives in § 4, where the F<n> is born, read by section.
@@ -1319,11 +1320,11 @@ publisher_body_probes() {
   local pub="$ROOT/agents/sdd-publisher.md" b
   bullet() { awk -v m="$1" 'index($0, "- **" m "**") == 1 {s=1; print; next} s && /^- \*\*/{s=0} s && /^$/{s=0} s' "$pub" | tr -s ' \n' '  '; }
   b="$(bullet 'out-of-scope findings')"
-  if grep -qF 'TODO_FILE' <<< "$b" && grep -qF -- '- kit:' <<< "$b" && grep -qF 'whole, one line each' <<< "$b" \
-     && grep -qF 'the runner counts them' <<< "$b"; then
+  if grep -qF 'TODO_FILE' <<< "$b" && grep -qF -- '- kit:' <<< "$b" && grep -qF 'including its continuation lines' <<< "$b" \
+     && grep -qF 'counts one marker per item' <<< "$b" && grep -qF '29-qa-refutada-*.md' "$pub"; then
     pass "hat: the publisher carries every kit line of the handoffs into the body of the pull request, whole"
   else
-    fail "hat: the publisher's out-of-scope bullet lost the kit lines of the handoffs, 'whole, one line each', or that the runner counts them"
+    fail "hat: the publisher lost the archived kit items, their continuations, or the marker count"
   fi
   b="$(bullet 'how to verify')"
   if grep -qF "only what the reader's shell runs" <<< "$b" && grep -qF 'sdd preflight' <<< "$b" \

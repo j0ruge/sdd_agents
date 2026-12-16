@@ -61,7 +61,8 @@ Prosa da DOCS posterior à REVIEW — <caminhos fora do parecer, Nenhuma prosa p
 <Registrados no `TODO.md`; viram candidatas a missões futuras.>
 
 - <o quê> — `arquivo:linha`
-- kit: <a linha completa do handoff>
+- kit: <o item completo do handoff>
+  <continuações do mesmo achado, se houver>
 
 ## Riscos e não-feitos
 

@@ -452,9 +452,14 @@ Who declares it and who confirms it (ADR 0018 §1): when the grill decides QA do
 project with an interface, `sdd-planner` writes `qa: skipped` in the frontmatter of `00-missao.md`
 and the justification in the grill decisions. Only that literal changes the route: `qa_substep`
 sends the phase straight to `QA:close`, and `sdd-qa` confirms the declaration against the real
-diff — `status: skipped` when nothing reaches the user, `status: blocked` with the files and the
-remedy (remove the key **and** `git rm` the blocked handoff) when something does. Any other
-spelling keeps the route of today.
+diff. A change that reaches the user receives `status: blocked`, the files and the recovery
+instructions. In the target repository, take `<sha>` from `git rev-parse HEAD` and use
+`git mv --` to move `30-handoff-qa.md` to `29-qa-refutada-<sha>.md` in the same mission
+directory. If the destination exists or the move fails, stop before editing the declaration.
+After the move, remove `qa: skipped` from `00-missao.md`, commit both changes together
+and run `sdd run <mission>`. The archive carries the blocked verdict and its findings into
+the PR. The new QA verdict goes in `30-handoff-qa.md`. A diff with no user-facing change
+receives `status: skipped`.
 
 #### Review corrections and QA evidence
 
@@ -723,8 +728,10 @@ the two gates cannot disagree about which documents are `⛔`.
 `- kit:` line of the handoff, and the PR body is where the human who carries it across reads it.
 `mission_kit_lines` counts the lines of `<HANDOFF_DIR>/<mission>/[0-9][0-9]-*.md` — minus
 `00-missao.md`, `01-plano.md` and `50-pr.md` — that open with blanks and `- kit:`, outside any fence;
-the template's example lives in a quote (`> - kit:`) and does not count. The body counts
-`- kit:` and `- [ ] kit:` lines outside any fence, by the same fence rule, so an example in a code
+the template's example lives in a quote (`> - kit:`) and does not count. This includes any
+`29-qa-refutada-*.md` preserved during QA recovery. The publisher copies each item and its
+indented continuation lines. The gate counts only each marker outside fences. The PR body
+counts `- kit:` and `- [ ] kit:` lines by the same rule, so an example in a code
 block of the body pays for no finding; fewer is refused with both numbers and the REST PATCH as
 the way out. A count, never the text. The body is read **once** for the `⛔` rows and the `kit:`
 lines, and not at all when there is neither; a body gh cannot read says that neither was checked.
