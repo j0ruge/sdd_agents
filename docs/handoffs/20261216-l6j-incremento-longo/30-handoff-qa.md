@@ -4,7 +4,7 @@ fase: QA
 status: done
 data: 2026-12-16 14:22
 gate: "I1 mediu o retorno 3 sem abrir sessão nas três entradas de EXEC e a retomada após evidência Git válida."
-qa_tested_head: f45936a41e341e9c9d16f2e52f4abdc4e92f9206
+qa_tested_head: ac35ad6e2fae293951f44b444b1f671e71436566
 ---
 
 # Handoff QA · L6j
@@ -53,5 +53,11 @@ EXEC forçado com uma ADR ausente retornou 3 com o caminho da ADR
 e zero sessões novas. Com o ledger indisponível no Codex, a espera
 retornou 3, registrou o aviso e chamou o pager da fixture. O retry
 de uma linha marcada `blocked` também retornou 3 e chamou o pager.
+
+## Nova base da missão
+
+O teste de terminal de execução e retomada passou em `ac35ad6e2fae293951f44b444b1f671e71436566`,
+após a integração do PR #594. A projeção manteve 66 achados
+e conferiu as âncoras. O gate da QA verifica a suíte nessa árvore.
 
 [Handoff EXEC](20-handoff-exec.md)
