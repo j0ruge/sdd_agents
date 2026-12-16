@@ -603,6 +603,21 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `~/.claude/skills/ponytail`, e o planner do L2 da M4 do `expiry_guardian` leu a cópia do Codex, conferida
   byte a byte com o `skills/ponytail/SKILL.md` do upstream (`ebd8654c2c`) por `gh api`. Direção: nomear o
   caminho do Claude e o modo de conferir a cópia contra o upstream — found by `Claude` (2026-12-07)
+- [ ] **O `pr-ready` diz que o fio mudou quando só a resposta do worker não tem o texto exato** —
+  `bin/sdd-worker:2009` (`changed after its disposition`) — o `review_resolved_proof` reprova quando a linha
+  `review-disposition` não confere e quando a resposta do worker não é `Fixed in <sha> (finding <fingerprint>).`.
+  As duas causas saem com a mesma frase. No PR #83 do `dotp-remake`, o fio `PRRT_kwDOVNCYY87EWKD1` tinha o mesmo
+  fingerprint e nenhum comentário editado. A resposta era prosa de 756 caracteres, de uma sessão anterior, e o worker
+  procurou uma edição que não existia. Com a resposta trocada pelo texto exato, o `pr-ready` deu `ready`.
+  Direção: uma frase por causa, com o texto esperado da resposta quando ela difere — found by `Claude` (2026-12-15)
+- [ ] **O `sdd close` não lista as resoluções quando a base mora noutro worktree** — `bin/sdd:14256`
+  (`close_return_home`) — num worktree ligado, o `git checkout <DEFAULT_BRANCH>` falha porque o checkout principal
+  usa a branch. A função avisa `could not return to` e volta com 0 antes do `close_fast_forward_base` e do
+  `close_list_resolved`. No checkout principal com a `main` velha, o `resolve_mission` do `cmd_close`
+  (`bin/sdd:14382`) para em `mission … not found` antes de atualizar a base. No pós-merge do PR #83 do `dotp-remake`,
+  a lista só saiu depois de um `git pull --ff-only` à mão no checkout principal. O `docs/finding-prs.md` diz que o
+  comando atualiza a base. Direção: atualizar a base antes do `resolve_mission` e listar as resoluções contra o
+  `origin/<DEFAULT_BRANCH>` quando a volta falha — found by `Claude` (2026-12-15)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
