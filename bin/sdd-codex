@@ -23,10 +23,12 @@ HATS = (
     "sdd-ticket", "sdd-planner", "sdd-executor", "sdd-qa", "sdd-reviewer",
     "sdd-docs", "sdd-publisher", "sdd-kaizen", "preflight",
 )
-PRICE_VERSION = "openai-api-standard-short-context-2026-11-24"
+# Read again from each model's page on 2026-12-16: the gpt-6.2 rows had not changed.
+PRICE_VERSION = "openai-api-standard-short-context-2026-12-16"
 PRICE_USD_PER_MILLION = {
     "gpt-6.2-sol": (Decimal("2"), Decimal("0.10"), Decimal("10")),
     "gpt-6.2-astra": (Decimal("8"), Decimal("0.40"), Decimal("40")),
+    "gpt-6.3-astra": (Decimal("8"), Decimal("0.40"), Decimal("40")),
 }
 TOKEN_KEYS = ("input_tokens", "cached_input_tokens", "output_tokens")
 SHORT_CONTEXT_INPUT_LIMIT = 272_000

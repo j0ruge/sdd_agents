@@ -252,6 +252,34 @@ assert 'REVIEW stays on Sol xhigh under an EXEC override' grep -Eq 'model: gpt-6
 assert 'EXEC uses its configured model override' env PHASE_ENGINE=codex CODEX_PHASE_MODEL=gpt-6.2-astra \
   "$SDD" run "$MISSION" --phase EXEC --dry-run > "$FIX/model-out" 2>&1
 assert 'EXEC effort remains medium under its model override' grep -Eq 'model: gpt-6\.2-astra .*effort: medium ' "$FIX/model-out"
+# Every Codex phase that opens a session takes its model and effort from the config: the defaults
+# are ADR 0026's, and a key of one phase moves only that phase. Each projection is written to
+# $FIX/out, which a failed assert prints.
+codex_projection() { # codex_projection <phase> <VAR=value...> — the dry-run, its rc in $rc
+  local phase="$1"; shift
+  rc=0; env PHASE_ENGINE=codex APP_URL='http://qa.example.test:8080/' "$@" \
+    "$SDD" run "$MISSION" --phase "$phase" --dry-run > "$FIX/out" 2>&1 || rc=$?
+}
+codex_projection EXEC CODEX_EFFORT_EXEC=low
+assert 'EXEC accepts its configured effort' test "$rc" -eq 0
+assert 'EXEC projects its configured effort' grep -Eq 'model: gpt-6\.2-sol .*effort: low .*agent: sdd-executor' "$FIX/out"
+for phase_key in QA:sdd-qa REVIEW:sdd-reviewer DOCS:sdd-docs; do
+  phase="${phase_key%%:*}"; role="${phase_key#*:}"
+  codex_projection "$phase" "CODEX_MODEL_$phase=gpt-fixture-${phase,,}" "CODEX_EFFORT_$phase=fixture-effort" \
+    CODEX_MODEL_TICKET=gpt-fixture-ticket CODEX_EFFORT_EXEC=low
+  assert "$phase accepts its configured model and effort" test "$rc" -eq 0
+  assert "$phase projects its configured model and effort" \
+    grep -Eq "model: gpt-fixture-${phase,,} .*effort: fixture-effort .*agent: $role" "$FIX/out"
+done
+codex_projection REVIEW CODEX_MODEL_QA=gpt-fixture-qa CODEX_EFFORT_QA=low CODEX_EFFORT_EXEC=low
+assert 'REVIEW keeps its defaults when only other phases are configured' test "$rc" -eq 0
+assert 'REVIEW stays on Sol xhigh when only other phases are configured' \
+  grep -Eq 'model: gpt-6\.2-sol .*effort: xhigh .*agent: sdd-reviewer' "$FIX/out"
+for bad in "CODEX_MODEL_REVIEW=two words" "CODEX_EFFORT_QA=High" "CODEX_EFFORT_EXEC=-medium"; do
+  codex_projection REVIEW "$bad"
+  assert "a Codex phase key that is not a literal id is refused: $bad" test "$rc" -ne 0
+  assert "the refusal names the key: ${bad%%=*}" grep -Fq "${bad%%=*}" "$FIX/out"
+done
 
 assert 'Codex PR projection reaches a local handoff' run --phase PR --dry-run
 assert 'Codex PR projection says publication is a worker handoff' grep -Fq 'PR needs worker publish' "$FIX/out"
