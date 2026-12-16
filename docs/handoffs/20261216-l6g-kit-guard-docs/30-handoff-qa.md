@@ -2,9 +2,9 @@
 missao: 20261216-l6g-kit-guard-docs
 fase: QA
 status: done
-data: 2026-12-16 01:36
-gate: "A jornada de terminal confirmou 26 cenários no código 26c07e52862dffe1a4fa0152f76a5ff41d4702c9. Saída em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-final-autonomy.log. O commit avaliado acrescentou o checkpoint e os registros da prova."
-qa_tested_head: daaae727beef30df19834e0bd7d0554edb91647a
+data: 2026-12-16 01:55
+gate: "A jornada final confirmou 27 cenários em a0f5c76d792206d42825fad2a9fbfd3cd0912521. Saída em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-docs-root-matrix.log."
+qa_tested_head: a0f5c76d792206d42825fad2a9fbfd3cd0912521
 ---
 
 # Handoff QA · L6g
@@ -44,3 +44,16 @@ A jornada devolveu rc 0 e a matriz de 26 cenários. A inspeção de
 `daaae727beef30df19834e0bd7d0554edb91647a` conferiu que o diff desde o código testado contém
 checkpoint, handoff, registro de kaizen e a marca de resolução no TODO.
 A evidência integral está em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-final-autonomy.log`.
+
+## Reteste do filtro de caminhos
+
+No cenário `docs-root`, a integração real trocou a árvore `docs/`
+por um arquivo `docs` na raiz. O sensor conferiu a mudança de tipo
+de `tree` para `blob` e a parada do alvo com uma sessão. A matriz
+final de 27 cenários passou em `a0f5c76d792206d42825fad2a9fbfd3cd0912521`.
+
+A jornada final foi extraída do mesmo sensor para rodar a matriz de
+fast-forward. O comando `bash tests/check-autonomy.sh` também a
+executa pela entrada normal da suíte. Os logs do cenário anterior e da
+matriz final estão em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-docs-root-red.log` e
+`/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-docs-root-matrix.log`.

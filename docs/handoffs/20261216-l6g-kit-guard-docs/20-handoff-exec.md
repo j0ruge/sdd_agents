@@ -2,8 +2,8 @@
 missao: 20261216-l6g-kit-guard-docs
 fase: EXEC
 status: done
-data: 2026-12-16 01:35
-gate: "tests/check-autonomy.sh passou no SHA 26c07e52862dffe1a4fa0152f76a5ff41d4702c9 com rc 0. O sensor registrou a matriz de 26 casos em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-final-autonomy.log."
+data: 2026-12-16 01:55
+gate: "A matriz final da guarda passou em a0f5c76d792206d42825fad2a9fbfd3cd0912521 com 27 cenários. Saída em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-docs-root-matrix.log."
 ---
 
 # Handoff EXEC · L6g
@@ -33,6 +33,13 @@ KIT-TOUCHED.
   TEST_CMD. O log está em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-preflight.log`.
 - A inspeção das 1.028 âncoras passou em `26c07e52862dffe1a4fa0152f76a5ff41d4702c9`. Saída em
   `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-final-anchors.log`.
+
+- A revisão do filtro de caminhos reproduziu a troca de uma árvore
+  por um arquivo chamado `docs` no HEAD anterior. A guarda antes
+  registrava um aviso e abria duas sessões. Em `a0f5c76d792206d42825fad2a9fbfd3cd0912521` o alvo abriu
+  uma sessão e parou. A matriz em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-docs-root-matrix.log`
+  confirmou 27 cenários. Os dois históricos reais voltaram a passar
+  em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6g-docs-root-historical.log`.
 
 ## Boot da próxima fase
 

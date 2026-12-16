@@ -14,12 +14,13 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 | Três integrações permitidas, com kit limpo, kit sujo estável e merge de sincronização | Três paradas com KIT-TOUCHED | Três avisos KIT-DOCS-FF e continuação |
 | Leitura de status falha com HEAD estável | O controle abriu duas sessões sem kit-touched | O controle parou na primeira sessão com kit-touched |
 | Descoberta da raiz e status falham no checkout real | O controle abriu duas sessões sem kit-touched | O controle parou na primeira sessão com kit-touched |
+| A integração troca o diretório docs por um arquivo com o mesmo nome | A exclusão por nome autorizava o avanço e registrava KIT-DOCS-FF | O filtro de caminhos dentro de docs registra KIT-TOUCHED |
 
-O sensor aceitou a matriz de 26 cenários em `26c07e52862dffe1a4fa0152f76a5ff41d4702c9`. Uma edição
-do diário durante um avanço permitido continuou produzindo o bloqueio.
-Os dois históricos reais da issue passaram na parte que classifica os
-commits. A medição de continuação e de parada vem dos repositórios do
-fixture.
+O sensor executou a matriz final com 27 cenários em `a0f5c76d792206d42825fad2a9fbfd3cd0912521`.
+Uma edição do diário durante um avanço permitido continuou produzindo
+o bloqueio. Os dois históricos reais da issue passaram na parte que
+classifica os commits. A medição de continuação e de parada vem dos
+repositórios do fixture.
 
 [Provas da implementação](docs/handoffs/20261216-l6g-kit-guard-docs/20-handoff-exec.md)
 
