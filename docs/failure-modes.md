@@ -711,9 +711,10 @@ it: a session of this mission writing outside its repo, or you working on the ki
 
 A verified external fast-forward confined to documentation and the backlog files emits
 `KIT-DOCS-FF` with the full SHAs, and the run continues. The exception requires a single
-verified reflog entry and equal dirty-tree samples. A change to an already-dirty journal
-still triggers the stop. A failed read of the kit's working tree reports that verification
-could not complete. Restore read access before retrying that case.
+verified reflog entry and equal dirty-tree samples. The runner checks those readings again
+after examining the new history. A local edit to the kit's journal still triggers the stop.
+If the target's pipeline journal cannot be appended, the terminal warning carries the full
+SHA pair. A failed read of the kit's working tree stops the run. Restore access before retrying.
 [ADR 0031](adr/0031-kit-guard-external-docs-fast-forward.md)
 
 **What you do:** read the `what changed` clause. If it is your own work on the kit, do kit work in a

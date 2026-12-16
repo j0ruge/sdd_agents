@@ -5101,9 +5101,23 @@ kit_guard_read_ref() {
 }
 
 kit_guard_docs_diff() {
-  git -C "$SDD_HOME" --no-replace-objects diff --quiet --no-ext-diff --no-renames \
-    --ignore-submodules=none "$1" "$2" -- \
-    . ':(top,glob,exclude)docs/**' ':(top,exclude,literal)TODO.md' ':(top,exclude,literal)tests/health-baseline.txt'
+  local path
+  local -a paths=()
+  # The empty record attests successful completion. Git paths are never empty.
+  mapfile -d '' paths < <(
+    if git -C "$SDD_HOME" --no-replace-objects diff --name-only -z --no-ext-diff \
+       --no-renames --no-relative --ignore-submodules=none "$1" "$2" --; then
+      printf '\0'
+    fi
+  )
+  [ "${#paths[@]}" -gt 0 ] && [ -z "${paths[${#paths[@]}-1]}" ] || return 2
+  unset "paths[${#paths[@]}-1]"
+  for path in "${paths[@]}"; do
+    case "$path" in
+      docs/*|TODO.md|tests/health-baseline.txt) ;;
+      *) return 1 ;;
+    esac
+  done
 }
 
 # Check every newly reachable commit. A side-branch merge can import an
@@ -5131,8 +5145,9 @@ kit_guard_docs_history() {
   [ "$reached" = 1 ]
 }
 
-kit_guard_external_docs_ff() {
+kit_guard_external_docs_ff() {   # kit_guard_external_docs_ff <raw stamp>
   local entry fields subject fast_forward='^merge [^[:space:]:]+: Fast-forward$'
+  local head="$KIT_GUARD_HEAD" reflog="$KIT_GUARD_REFLOG" head_after
   [ -n "$KIT_GUARD_HEAD_BEFORE" ] && [ -n "$KIT_GUARD_HEAD" ] && [ -n "$LAST_PHASE_GIT_LABEL" ] || return 1
   [ "$KIT_GUARD_HEAD_BEFORE" != "$KIT_GUARD_HEAD" ] || return 1
   [[ "$KIT_GUARD_REFLOG" == *$'\n'* ]] && [ "${KIT_GUARD_REFLOG#*$'\n'}" = "$KIT_GUARD_REFLOG_BEFORE" ] || return 1
@@ -5143,7 +5158,16 @@ kit_guard_external_docs_ff() {
      "$subject" != "$LAST_PHASE_GIT_LABEL ("* && "$subject" =~ $fast_forward ]] || return 1
   git -C "$SDD_HOME" --no-replace-objects merge-base --is-ancestor \
     "$KIT_GUARD_HEAD_BEFORE" "$KIT_GUARD_HEAD" 2>/dev/null || return 1
-  kit_guard_docs_history "$KIT_GUARD_HEAD_BEFORE" "$KIT_GUARD_HEAD"
+  kit_guard_docs_history "$KIT_GUARD_HEAD_BEFORE" "$head" || return 1
+
+  # History reads can take time. Verify the same ref again, then confirm
+  # the working tree and bracket that final read with the verified HEAD.
+  kit_guard_read_ref "$1"
+  [ "$KIT_GUARD_HEAD" = "$head" ] && [ "$KIT_GUARD_REFLOG" = "$reflog" ] || return 1
+  kit_guard_tree
+  [ "$KIT_GUARD_TREE_STATE" = complete ] && [ "$KIT_GUARD_TREE" = "$KIT_GUARD_TREE_BEFORE" ] || return 1
+  head_after="$(git -C "$SDD_HOME" --no-replace-objects rev-parse --verify HEAD 2>/dev/null)" || return 1
+  [ "$head_after" = "$head" ]
 }
 
 # kit_guard_check <phase> — one warn and one journal line per DIVERGENCE, never per session.
@@ -5190,10 +5214,11 @@ kit_guard_check() {
     pipeline_log_line "$(date -Iseconds)  KIT-TOUCHED  $phase  kit_before=$KIT_GUARD_BEFORE  kit_after=$kit_after"
   elif [ "$KIT_GUARD_TREE_BEFORE_STATE" = complete ] && [ "$KIT_GUARD_TREE_STATE" = complete ] \
      && [ "$tree_after" = "$KIT_GUARD_TREE_BEFORE" ] \
-     && [ "${kit_after#*|}" = "${KIT_GUARD_BEFORE#*|}" ] && kit_guard_external_docs_ff; then
-    warn "the kit at $kit_root received an external documentation fast-forward during $phase"
+     && [ "${kit_after#*|}" = "${KIT_GUARD_BEFORE#*|}" ] && kit_guard_external_docs_ff "$kit_after"; then
+    warn "the kit at $kit_root received an external documentation fast-forward during $phase (kit_before=$KIT_GUARD_HEAD_BEFORE kit_after=$KIT_GUARD_HEAD)"
     pipeline_log_line "$(date -Iseconds)  KIT-DOCS-FF  $phase  kit_before=$KIT_GUARD_HEAD_BEFORE kit_after=$KIT_GUARD_HEAD"
   else
+    tree_after="$KIT_GUARD_TREE"
     # WHAT moved, said in the reason (#233): the stamps alone told the sales_quote's human only that
     # the kit was dirty, and finding the writer took a `git status` in the kit. The commits the kit
     # gained (`log before..after`, five at most) and the paths whose dirt moved. Guarded captures:
@@ -5429,15 +5454,18 @@ hat_reflog_window() {
 # `git status --porcelain -z`, one `XY path` line per entry with the NAME LITERAL — the line-mode
 # porcelain C-quotes a path holding a space (measured: `?? "docs/handoffs/m/a b.md"`) while `git
 # diff --name-only` prints it bare, and the two halves of the guard disagreed on one name. The
-# ORIG_PATH entry that follows a rename/copy is folded away. The kit guard reads the KIT's tree
-# through the same parser (kit_guard_tree), in the `-z` mode, which ends each entry with a NUL and
-# keeps a name holding a newline whole (#240). The hat's callers stay in the `\n` mode and pass no
+# ORIG_PATH entry that follows a rename/copy is folded away for the hat. The kit guard reads the
+# KIT's tree in checked mode with rename detection disabled. A rename then supplies both paths as
+# separate entries. The `-z` mode ends each entry with a NUL and keeps a newline whole (#240).
+# The hat's callers stay in the `\n` mode and pass no
 # root, so for them a newline inside a name is the one residue left (declared in the header above,
 # decision 5 of #240).
 hat_status_lines() {   # hat_status_lines [-z] [root] [--checked] — default REPO_ROOT; -z writes NUL records
   local entry skip=0 z=0 rc=0
+  local -a options=()
   if [ "${1:-}" = -z ]; then z=1; shift; fi
-  git -C "${1:-$REPO_ROOT}" status --porcelain -z --untracked-files=all 2>/dev/null |
+  if [ "${2:-}" = --checked ]; then options+=(--no-renames); fi
+  git -C "${1:-$REPO_ROOT}" status --porcelain -z --untracked-files=all "${options[@]}" 2>/dev/null |
     while IFS= read -r -d '' entry; do
       if [ "$skip" = 1 ]; then skip=0; continue; fi
       case "${entry:0:2}" in R?|C?|?R|?C) skip=1 ;; esac

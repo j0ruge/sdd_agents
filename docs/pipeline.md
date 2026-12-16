@@ -1072,9 +1072,10 @@ human who keeps the kit dirty and saves a file in it while a target's phase runs
 The runner checks one external fast-forward entry in the kit's reflog, equal verified dirty trees,
 and changes confined to `docs/`, `TODO.md` and `tests/health-baseline.txt` throughout the new history.
 A side-branch synchronization must match its second parent outside that list when the second parent
-already belonged to the starting history. A verified advance emits one `KIT-DOCS-FF` warning with
-the phase and both full SHAs. The phase continues and the guard refreshes its samples.
-A failed dirty-tree read stops with a message that the kit could not be verified.
+already belonged to the starting history. Before continuation, the runner rechecks the ref and
+working tree. It records the phase and both full SHAs in the `KIT-DOCS-FF` journal line and the
+terminal warning. The terminal retains the pair when the journal append fails. The guard refreshes
+its samples when the advance is verified. A failed dirty-tree read still stops the run.
 
 Since `20260903-a-fronteira-do-chapeu` it **stops the line**: an unproven difference arms `KIT_TOUCHED_WHY`,
 and `hat_crossed_escalation` — the one door it shares with the hat guard below — turns it into rc 3

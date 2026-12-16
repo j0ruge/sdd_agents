@@ -41,10 +41,16 @@ verified.
    must match that parent outside the allowed paths. Still inspect the
    new commits on the side branch.
 
+Recheck the full HEAD, reflog and dirty tree after reading the history.
+Read staged renames as a deletion and an addition so the tree retains
+both paths. Check the full HEAD again after the final tree sample.
+
 Emit one warning and a `KIT-DOCS-FF` journal line with the phase and both
-SHAs. Refresh the guard samples together and continue. A change to local
-dirt, a session-labelled move, a different reflog operation, unverified
-history or a query failure takes the existing `KIT-TOUCHED` path.
+full SHAs. The warning gives the same pair if the journal cannot append.
+Refresh the guard samples together and continue. A change to local dirt,
+a session-labelled move, a different reflog operation, unverified history
+or a query failure takes the existing `KIT-TOUCHED` path. Another process
+can change the kit after the final observation.
 
 ## Alternatives
 

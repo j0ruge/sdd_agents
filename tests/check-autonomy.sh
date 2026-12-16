@@ -5984,6 +5984,11 @@ kitguard_ff_history() (
   printf 'old\n' > bin/ff-canary
   printf 'outside the allowed paths\n' > tests/ff-original.txt
   git add -- docs/ff-journal.md bin/ff-canary tests/ff-original.txt
+  if [ "$scenario" = rename-source ]; then
+    printf 'identical contents\n' > bin/ff-rename-left
+    cp -- bin/ff-rename-left bin/ff-rename-right
+    git add -- bin/ff-rename-left bin/ff-rename-right
+  fi
   git commit -qm 'fixture: seed the kit'
   seed="$(git rev-parse HEAD)"
 
@@ -6038,6 +6043,15 @@ kitguard_ff_history() (
           git add -- "$scenario/ff-forbidden"
           git commit -qm 'fixture: change a protected path'
           ;;
+        todo-slot|baseline-slot)
+          local slot=TODO.md
+          if [ "$scenario" = baseline-slot ]; then slot=tests/health-baseline.txt; fi
+          git rm -q -- "$slot"
+          mkdir -- "$slot"
+          printf 'child of an exact path\n' > "$slot/note.md"
+          git add -- "$slot"
+          git commit -qm 'fixture: replace an exact file with a directory'
+          ;;
         docs-root)
           git rm -qr -- docs
           printf 'root file called docs\n' > docs
@@ -6062,6 +6076,7 @@ kitguard_ff_history() (
   git update-ref refs/remotes/origin/main HEAD
   git switch -q main
   case "$scenario" in
+    rename-source) git mv -- bin/ff-rename-left docs/ff-rename-target ;;
     dirty-kept|dirty-edit|dirty-and-ff|index-error)
       printf 'uncommitted before the session\n' >> docs/ff-journal.md
       ;;
@@ -6087,6 +6102,11 @@ kitguard_ff_case() {
   cat > "$shim/git" <<STUB
 #!/usr/bin/env bash
 if [ -e "$flag" ] && [ "\${1:-}" = -C ] && [ "\${2:-}" = "$kit" ]; then
+  if [ "$scenario" = late-dirty ] && [ "\${3:-}" = --no-replace-objects ] &&
+     [ "\${4:-}" = rev-parse ] && [ "\${5:-}" = --verify ] && [ ! -e "$shim/late-edit" ]; then
+    printf 'changed after the tree read\n' >> "$kit/bin/ff-canary"
+    : > "$shim/late-edit"
+  fi
   if [ "$scenario" = root-error ] && [ "\${3:-}" = rev-parse ] && [ "\${4:-}" = --show-toplevel ]; then
     : > "$shim/root-read-failed"
     exit 97
@@ -6129,6 +6149,14 @@ if [ "\$n" -eq 1 ]; then
       env -u GIT_REFLOG_ACTION git -C "$kit" merge -q --ff-only origin/main
       case "$scenario" in
         dirty-and-ff) printf 'edited during the session\n' >> "$kit/docs/ff-journal.md" ;;
+        late-dirty) : > "$flag" ;;
+        rename-source)
+          git -C "$kit" reset -q HEAD -- bin/ff-rename-left docs/ff-rename-target
+          git -C "$kit" restore --worktree -- bin/ff-rename-left
+          rm -- "$kit/bin/ff-rename-right"
+          git -C "$kit" add -A -- bin/ff-rename-right docs/ff-rename-target
+          ;;
+        no-journal) chmod 000 "$target/.sdd/logs/$MISSION/pipeline.log" ;;
         no-reflog) git -C "$kit" reflog expire --expire=all --all ;;
         missing-anchor) git -C "$kit" reflog delete --rewrite 'HEAD@{1}' ;;
         status-error) printf 'the status read must prove this state\n' >> "$kit/docs/ff-journal.md"; : > "$flag" ;;
@@ -6148,15 +6176,18 @@ STUB
   assert_eq "kit-guard FF $scenario exercises the planned operation" "1 $want" "$(kitguard_touched) $after"
   case "$expected" in
     warn) expected_counts="2 1 0 0" ;;
+    warn-terminal) expected_counts="2 0 0 0" ;;
     next-stop) expected_counts="2 1 1 1" ;;
     stop) expected_counts="1 0 1 1" ;;
   esac
   assert_eq "kit-guard FF $scenario classifies the divergence and controls continuation"     "$expected_counts"     "$(kitguard_sessions) $(grep -cF '  KIT-DOCS-FF  ' <<< "$log") $(grep -cF '  KIT-TOUCHED  ' <<< "$log") $(jq -s '[.[] | select(.kind=="kit-touched")] | length' "$LEDGER")"
-  if [ "$expected" != stop ]; then
+  if [ "$expected" = warn ] || [ "$expected" = next-stop ]; then
     assert_eq "kit-guard FF $scenario names the phase and both heads"       1 "$(kitguard_has "$log" "KIT-DOCS-FF  EXEC  kit_before=$before kit_after=$after")"
+  fi
+  if [ "$expected" != stop ]; then
     assert_eq "kit-guard FF $scenario emits the warning only once"       1 "$(grep -cF 'external documentation fast-forward' <<< "$transcript")"
   fi
-  if [ "$expected" != warn ]; then
+  if [ "$expected" = stop ] || [ "$expected" = next-stop ]; then
     assert_eq "kit-guard FF $scenario keeps the stop exit code" 3 "$rc"
   fi
   if [[ "$scenario" == stationary-error || "$scenario" == root-error ]]; then
@@ -6164,6 +6195,22 @@ STUB
       1 "$(kitguard_has "$transcript" 'could not be verified')"
   fi
   case "$scenario" in
+    late-dirty)
+      assert_eq "kit-guard FF late-dirty witnesses the write during ref discovery" \
+        1 "$(test -e "$shim/late-edit" && printf 1 || printf 0)"
+      assert_eq "kit-guard FF late-dirty names the changed kit file" \
+        1 "$(kitguard_has "$log" 'bin/ff-canary')"
+      ;;
+    rename-source)
+      assert_eq "kit-guard FF rename-source witnesses the new staged source" \
+        1 "$(git -C "$kit" status --porcelain --renames | grep -cFx 'R  bin/ff-rename-right -> docs/ff-rename-target')"
+      ;;
+    no-journal)
+      assert_eq "kit-guard FF no-journal witnesses the append failure" \
+        1 "$(kitguard_has "$transcript" 'the pipeline journal at')"
+      assert_eq "kit-guard FF no-journal keeps both heads in the warning" \
+        1 "$(kitguard_has "$transcript" "kit_before=$before kit_after=$after")"
+      ;;
     docs-root)
       assert_eq "kit-guard FF docs-root witnesses the tree replaced by a blob" \
         "tree blob" "$(git -C "$kit" cat-file -t "$before:docs") $(git -C "$kit" cat-file -t "$after:docs")"
@@ -6188,10 +6235,12 @@ STUB
 kit_ff_fails_before="$fails"
 for kit_ff_case in clean dirty-kept sync; do kitguard_ff_case "$kit_ff_case" warn; done
 for kit_ff_case in labelled reset two session-then-ff no-reflog missing-anchor status-error index-error stationary-error root-error \
-    bin agents templates config tests docs-root rename revert side-revert sync-resolution sync-foreign \
-    dirty-edit dirty-and-ff; do
+    bin agents templates config tests docs-root todo-slot baseline-slot \
+    rename rename-source revert side-revert sync-resolution sync-foreign \
+    dirty-edit dirty-and-ff late-dirty; do
   kitguard_ff_case "$kit_ff_case" stop
 done
+kitguard_ff_case no-journal warn-terminal
 kitguard_ff_case next-change next-stop
 if [ "$fails" -eq "$kit_ff_fails_before" ]; then pass "kit-guard: external docs fast-forward matrix"; fi
 
