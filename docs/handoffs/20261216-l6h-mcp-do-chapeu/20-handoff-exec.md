@@ -36,3 +36,11 @@ Claude.
 Conferir a seleção nas duas CLIs e o veredito do dispatcher
 na tentativa de chamar a fixture alheia. A jornada usa servidores
 inertes e provedor simulado em loopback.
+
+## Reteste da serialização
+
+O ensaio local reproduziu uma recusa do leitor TOML quando um
+argumento JSON continha DEL. A correção `401a5a93e523cd30311efc64d987cc7e9b9ebdcd` conserva o
+caractere com escape, como mostram `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-del-red.log` e
+`/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-del-green.log`. As duas jornadas com as CLIs reais
+passaram de novo nesse SHA.

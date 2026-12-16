@@ -2,9 +2,9 @@
 missao: 20261216-l6h-mcp-do-chapeu
 fase: QA
 status: done
-data: 2026-12-16 05:31
-gate: "A jornada de terminal nos dois backends confirmou seleção, chamada autorizada e recusa alheia em d75261a1668282c5287dc976ee28f7329b29222c. Saída em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-verified-qa-verdict.log."
-qa_tested_head: 1cfcfd779904cb16a78a7469cb512271d3c7fc55
+data: 2026-12-16 05:37
+gate: "A jornada nos dois backends confirmou seleção, chamada autorizada e recusa alheia em 401a5a93e523cd30311efc64d987cc7e9b9ebdcd. Saída em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-verified-qa-verdict.log."
+qa_tested_head: 401a5a93e523cd30311efc64d987cc7e9b9ebdcd
 ---
 
 # Handoff QA · L6h
@@ -21,9 +21,7 @@ foi recusada pelo próprio harness.
 A fase `EXEC` abriu as CLIs reais Claude Code 2.1.346 e Codex
 0.178.0 em alvos descartáveis. O provedor de modelo foi simulado em
 loopback com credencial sintética. O servidor MCP STDIO é inerte.
-O checkout da jornada usa o código `d75261a1668282c5287dc976ee28f7329b29222c`. O candidato
-`1cfcfd779904cb16a78a7469cb512271d3c7fc55` acrescentou o handoff de EXEC, o Check e os registros
-de TODO e kaizen.
+A jornada foi repetida em `401a5a93e523cd30311efc64d987cc7e9b9ebdcd` depois do ajuste no serializador de argumentos do Codex.
 
 | Harness e entrada | Instâncias da fixture | Resultado |
 |---|---|---|
