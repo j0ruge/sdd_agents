@@ -6425,7 +6425,8 @@ missing and write the artifacts. The gate will be re-evaluated."
     --permission-mode "$PERMISSION_MODE"
     --output-format stream-json --verbose
     --setting-sources "user,project,local"
-    --allowedTools "$ALLOWED_TOOLS" ${read_rules[@]+"${read_rules[@]}"} ${mcp_tools[@]+"${mcp_tools[@]}"}
+    --allowedTools "$ALLOWED_TOOLS" ${read_rules[@]+"${read_rules[@]}"}
+    ${mcp_tools[@]+"${mcp_tools[@]}"}
     --disallowedTools "$disallowed" --strict-mcp-config
     --max-budget-usd "$(phase_budget_usd "$phase")")
   if [ -n "$agent" ]; then cmd+=(--agent "$agent"); fi
