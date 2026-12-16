@@ -66,3 +66,5 @@ review-disposition review 6371309216 ab2ceed3516d552d2d3c9aa17f7aa8b66d6349a0 63
 review-disposition thread PRRT_kwDOT4v71c7E-vEy 0213143ab87eaa55466599dcb6f004994d112df8 63a45b0c877b4b325b2bf1c407d9059e71324a4b As seções Ferramentas e Sandboxes documentam a recusa antecipada dos nomes suprimidos pela porta.
 review-disposition thread PRRT_kwDOT4v71c7E-vE6 2c9b2693b6bf238ffb568799590bb6a4b634c43e 63a45b0c877b4b325b2bf1c407d9059e71324a4b O retry foi exercitado com as duas CLIs reais. O close usou Claude real e Jira e PR simulados.
 review-disposition thread PRRT_kwDOT4v71c7E-vFD 3588282cd086338dfcc0519c86c163380b28b6ec 63a45b0c877b4b325b2bf1c407d9059e71324a4b A tabela pública registra rc, init de Claude, chamada Codex e contagens de cada instância.
+
+review-disposition comment PRRC_kwDOT4v71c8AAAABJs9C-w c3f642b580156e2b2f1457fcb2cfbde10c0b3207 63a45b0c877b4b325b2bf1c407d9059e71324a4b O CodeRabbit confirmou a correção da regra de nomes reservados e o GitHub registrou o tópico resolvido.
