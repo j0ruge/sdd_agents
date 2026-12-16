@@ -51,3 +51,7 @@ O Codex concluiu a revisão da candidata no SHA `0036c7f0869de1d6bfe9479406130b4
 O Copilot informou cota insuficiente no [review 6375448786](https://github.com/j0ruge/sdd_agents/pull/592#pullrequestreview-6375448786).
 
 O CodeRabbit informou [limite de uso](https://github.com/j0ruge/sdd_agents/runs/153589007370) na candidata.
+
+## Disposições
+
+review-disposition review 6375448786 fd1bad1e5925448b8da5e223b011310d74dce168 5617f557f2ea2cce0875eb7032d5ada549e2223c O aviso informa que a cota impediu a revisão. A rodada registra o link do aviso e o SHA da candidata.
