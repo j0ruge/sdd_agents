@@ -24,7 +24,8 @@ you run on Sonnet — an explicit cost decision, not carelessness.
 
 Every handoff in `docs/handoffs/<mission>/`: `00-missao.md`, `01-plano.md`, `checkpoint.md`,
 `20-handoff-exec.md`, `30-handoff-qa.md`, `40-review-r<N>.md` (the last one), `45-docs.md`, and
-`10-ticket.md` if it exists. Plus `.sdd/config.sh` (`DEFAULT_BRANCH`, `TODO_FILE`) and the mission's `git log`.
+`10-ticket.md` if it exists. Read any `29-qa-refutada-*.md` archives in the same directory.
+Plus `.sdd/config.sh` (`DEFAULT_BRANCH`, `TODO_FILE`) and the mission's `git log`.
 
 ### 2. Check before pushing
 
@@ -112,10 +113,11 @@ target repo. Fill it **from what is in the handoffs**, inventing nothing and sof
   of `00-missao.md` against the later handoffs: one a later handoff answered stays in the list,
   ticked (`- [x]`), with the answer in one line and the file that gave it — it never disappears;
   the others stay `- [ ]`;
-- **out-of-scope findings** — what went to `TODO_FILE`, and every `- kit:` line of the handoffs,
-  whole, one line each (`- kit: <the line as the handoff wrote it>`): a finding about the kit born
-  in a target repo reaches the human here or is lost, and the runner counts them — a body with fewer
-  `- kit:` lines than the handoffs fails `gate_PR`;
+- **out-of-scope findings** — what went to `TODO_FILE`, and every `- kit:` item of the handoffs,
+  including the archived QA handoffs. Copy each item whole, including its continuation lines
+  and their indentation. A finding about the kit reaches the person who carries it over through
+  this PR body. The runner counts one marker per item. A body with fewer `- kit:` markers than
+  the handoffs fails `gate_PR`;
 - **the order before the merge** — only in a repo that owns `tests/check-mutation.sh`, as this line:
   `> Before the merge: every review bot → their fixes in one batch → ./bin/sdd health → sdd run <mission>`
 - **risks and not-dones** — honest. If QA was `skipped`, say so and why. If the review closed as

@@ -458,8 +458,10 @@ instructions. In the target repository, take `<sha>` from `git rev-parse HEAD` a
 directory. If the destination exists or the move fails, stop before editing the declaration.
 After the move, remove `qa: skipped` from `00-missao.md`, commit both changes together
 and run `sdd run <mission>`. The archive carries the blocked verdict and its findings into
-the PR. The new QA verdict goes in `30-handoff-qa.md`. A diff with no user-facing change
-receives `status: skipped`.
+the PR. Boot and census use the active handoff. The new QA verdict goes in `30-handoff-qa.md`.
+In a checkout with older installed hats, run `sdd install --force` with authorization before
+using the revised QA and publisher instructions. A diff with no user-facing change receives
+`status: skipped`.
 
 #### Review corrections and QA evidence
 

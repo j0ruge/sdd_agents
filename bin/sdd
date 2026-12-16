@@ -1162,11 +1162,12 @@ log_dir() {
 # a claim — it is pinned by its own differential fixture in tests/check-gates.sh, next to this
 # one, which goes red the moment either ordering changes under it.
 latest_matching() {
-  local pattern="$1"
+  local pattern="$1" exclude="${2:-^$}"
   # `|| true`: with no match, `ls` fails and `pipefail` would propagate the error into the
   # caller's assignment — inside a gate that would read as a silent failure instead of "absent".
   # shellcheck disable=SC2012,SC2086
-  ls -1d $pattern 2>/dev/null | sort -V | tail -1 || true
+  ls -1d $pattern 2>/dev/null |
+    SDD_LATEST_EXCLUDE="$exclude" awk '$0 !~ ENVIRON["SDD_LATEST_EXCLUDE"]' | sort -V | tail -1 || true
 }
 
 # mission_base_refs — the commits the mission branch is measured against, one per line: the local
@@ -3901,7 +3902,8 @@ handoff_tldr_ok() {   # handoff_tldr_ok <file> — sets GATE_WHY and returns 1 w
 # 2 of the reading order, never item 4. `latest_matching` sorts by version, so a mission that
 # reached 40-review-r10.md does not answer 40-review-r2.md.
 mission_latest_handoff() {   # mission_latest_handoff [<mission dir>]
-  latest_matching "${1:-$MISSION_DIR}/[1-9][0-9]-*.md"
+  # The QA archive travels to the publisher. Boot and census use the active handoff.
+  latest_matching "${1:-$MISSION_DIR}/[1-9][0-9]-*.md" '/29-qa-refutada-[^/]*[.]md$'
 }
 
 # The two sections of a handoff the next phase actually boots on: what happened (`## TL;DR`) and

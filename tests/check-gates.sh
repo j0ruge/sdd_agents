@@ -4434,6 +4434,7 @@ PY
   sed -i '2i qa: skipped' "$mission_dir/00-missao.md" || return 1
   {
     printf -- '---\nfase: QA\nstatus: blocked\n---\n\n# Blocked QA\n\n'
+    printf '## TL;DR\nA stale refutation appears only in the archive.\n\n'
     printf '%s\n\n' "$expected"
     printf '%s\n' '- A separate finding about the target stays in the same archive.'
   } > "$artifact"
@@ -4471,14 +4472,16 @@ PY
   boot="$("$SDD" run "$MISSION" --dry-run --phase QA 2>&1)"
   cp -- .sdd/logs/refuted-config-before.sh .sdd/config.sh || return 1
 
-  mkdir -p .sdd/logs/refuted-reviews || return 1
-  for review in "$mission_dir"/40-review-r*.md; do
-    [ -f "$review" ] && mv -- "$review" .sdd/logs/refuted-reviews/ || return 1
+  local context
+  mkdir -p .sdd/logs/refuted-later-handoffs || return 1
+  for review in "$mission_dir"/40-review-r*.md "$mission_dir/45-docs.md" "$mission_dir/50-pr.md"; do
+    [ -f "$review" ] && mv -- "$review" .sdd/logs/refuted-later-handoffs/ || return 1
   done
+  context="$("$SDD" boot "$MISSION" QA 2>&1)"
   cp -- .sdd/logs/refuted-qa-before.md "$artifact" || return 1
   git add -- "$artifact" && git commit -qm "test: a fresh QA proves the fixture" || return 1
   after_qa="$("$SDD" phase "$MISSION" 2>&1)"
-  mv -- .sdd/logs/refuted-reviews/*.md "$mission_dir/" || return 1
+  mv -- .sdd/logs/refuted-later-handoffs/*.md "$mission_dir/" || return 1
 
   printf '# Pull request\n' > .sdd/logs/pr-body
   outcome="$("$SDD" phase "$MISSION" 2>&1)"
@@ -4495,7 +4498,10 @@ PY
     if grep -qF '30-handoff-qa.md has status: blocked' <<< "$blocked" &&
        [ "$archive_blob" = "$base_blob" ] && [ "$reopened" = QA ] &&
        grep -qF 'missing 30-handoff-qa.md' <<< "$why" &&
-       grep -qF 'QA:plan' <<< "$boot" && [ "$after_qa" = REVIEW ] &&
+       grep -qF 'QA:plan' <<< "$boot" &&
+       grep -qF 'From 20-handoff-exec.md' <<< "$context" &&
+       ! grep -qF 'A stale refutation appears only in the archive.' <<< "$context" &&
+       [ "$after_qa" = REVIEW ] &&
        [ "$outcome" = PR ] && grep -qF 'carries 0 of the 1 kit: line(s)' <<< "$absent_why" &&
        [ "$body" = "$(printf '# Pull request\n\n%s' "$expected")" ] && [ "$whole" = DONE ] &&
        [ "$truncated" = DONE ] && [ "$truncated_text" != "$body" ]; then

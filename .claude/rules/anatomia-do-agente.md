@@ -169,7 +169,8 @@ o `checkpoint.md` é só a tabela, e as notas moram em `checkpoint-notas.md` (ap
 o boot **inlina** as últimas `BOOT_NOTES_TAIL=10` (`boot_notes_tail`) e manda não abrir o arquivo;
 **nomeia** o handoff mais recente (`mission_latest_handoff`, sobre a mesma `latest_matching` do gate
 de REVIEW) e inlina só `## TL;DR` + a seção de boot (`handoff_boot_sections`); nomeia os templates
-da fase (`phase_templates`).
+da fase (`phase_templates`). O boot e o censo usam o handoff ativo. O publisher lê os
+arquivos `29-qa-refutada-*.md` ao reunir os achados da missão para o PR.
 Desde `20261119-l1b-a-rodada-delta` ([ADR 0023](../../docs/adr/0023-the-next-round-reviews-the-delta.md))
 o orçamento vale também para o diff da REVIEW: da segunda rodada em diante o `phase_extra REVIEW`
 (`review_delta_prompt`) escreve a linha do `review_base_line`, e a sessão invoca
