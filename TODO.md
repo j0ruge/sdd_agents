@@ -566,10 +566,10 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   caminho do Claude e o modo de conferir a cópia contra o upstream — found by `Claude` (2026-12-07)
 - [ ] **Os blocos do `/sdd-worker` que leem `BASH_REMATCH` falham no zsh do Bash tool** — `commands/sdd-worker.md:437`
   (`BASH_REMATCH`) — no Claude Code o Bash tool roda zsh, e lá `[[ =~ ]]` não preenche `BASH_REMATCH`. Com o log
-  terminando em `sdd run rc=0`, o bloco deu `rc` vazio, e a parada sairia `indeterminate`; o `grant_pattern` do
-  lançamento e o `ready` do `merge_checked` têm a mesma forma. No `expiry_guardian` o rc foi lido com `tail`.
-  Direção: rodar os blocos por `bash -c`, ou trocar o regex por `case`/`sed`, com um caso que rode o bloco no zsh
-  — found by `Claude` (2026-12-15)
+  terminando em `sdd run rc=0`, o bloco deu `rc` vazio, e nem o ramo `unknown` nem o `3` roda: nada classifica a
+  parada. O `grant_pattern` do lançamento e o `ready` do `merge_checked` têm a mesma forma. No `expiry_guardian` o
+  rc foi lido com `tail`. Direção: rodar os blocos por `bash -c`, ou trocar o regex por `case`/`sed`, com um caso
+  que rode o bloco no zsh — found by `Claude` (2026-12-15)
 - [ ] **O kit não diz onde guardar o id de um subagente para outra sessão** — `commands/sdd-plan.md:196`
   (`tell the human in one line the id`) — no `expiry_guardian` os ids do planner, do revisor e do executor ficaram
   no scratchpad em `/tmp`, e um reinício os apagou. Voltaram por `~/.claude/projects/<projeto>/<sessão>/subagents/
