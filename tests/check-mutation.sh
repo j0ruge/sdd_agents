@@ -3865,6 +3865,11 @@ mut_RUN_degraded_label_blind() {
 # see: with REVIEW_MAX_ITER at 3 the two orders agree, which is exactly why check-gates.sh has to
 # spend a fourth fixture on `r10`. Reuse the mutation scoped to the handoff picker, which
 # keeps the version sort in health_skills intact.
+# An overdue operator increment reaches the model when admission ignores its owner.
+mut_RUN_operator_turn_bypass() {
+  sed -i '/^phase_admit_session() {/,/^}/ s@^    if \[ -n "$GATE_EXEC_OPERATOR" \]; then$@    if false; then@' "$1"
+}
+
 mut_RUN_sort_lexi() {
   mut_CENSUS_boot_bill_lexicographic "$1"
 }
@@ -5622,7 +5627,7 @@ mut_LEDGER_progress_leaks_across_phases() {
 # else, the witness `and the refusal that produced it is the Jidoka one` staying green beside it to
 # prove the fixture still reaches the Jidoka arm rather than some other refusal.
 mut_EXEC_blocked_publishes_count() {
-  sed -i 's@^  if \[ "\$blocked" -gt 0 \]; then GATE_WHY=@  if [ "$blocked" -gt 0 ]; then GATE_EXEC_PENDING="$pending"; GATE_EXEC_TOTAL="$total"; GATE_WHY=@' "$1"
+  sed -i '/^gate_EXEC() {/,/^}/ s@^    GATE_WHY="\$blocked increment@    GATE_EXEC_PENDING="$pending"; GATE_EXEC_TOTAL="$total"; GATE_WHY="$blocked increment@' "$1"
 }
 
 # The inline retry goes back to seeding its `pending_before` from `exec_after` ALONE — the spelling
@@ -8557,6 +8562,7 @@ CATALOG=(
   RUN_escalations_no_axis
   RUN_degraded_label_blind
   RUN_sort_lexi
+  RUN_operator_turn_bypass
   RUN_install_no_guard
   RUN_install_writes_through_link
   RUN_on_axis_forked

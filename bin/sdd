@@ -1668,10 +1668,19 @@ GATE_EXEC_TOTAL=""
 # cell site immediately before its `return 1`. Read in the parent shell only (derive_phase and the
 # direct gate calls of cmd_run/cmd_retry) — through `$(current_phase)` it dies with the subshell.
 GATE_EXEC_CELL=0
+GATE_EXEC_OPERATOR=""
+GATE_EXEC_BLOCKED=0
+
+operator_exec_reason() {
+  printf "increment %s is waiting for the operator. Follow %s/01-plano.md, then 'sdd run %s'.\n" \
+    "$1" "$MISSION_DIR" "$MISSION"
+}
 
 gate_EXEC() {
   GATE_EXEC_DIRTY=0
   GATE_EXEC_CELL=0
+  GATE_EXEC_OPERATOR=""
+  GATE_EXEC_BLOCKED=0
   # Emptied on ENTRY, the same reset GATE_EXEC_DIRTY and GATE_APP_DOWN get one screen up and for
   # the same reason: a gate that refuses below must not hand its caller the numbers of the gate
   # before it.
@@ -1687,8 +1696,10 @@ gate_EXEC() {
   # below. Two counts of one file is the defect this whole mission is about — the ledger's
   # `pending_after` and the gate's own "N of M" have to be the same reading or the judge is
   # comparing a number against prose that disagrees with it.
-  local id status commit
-  while IFS="$CK_SEP" read -r id _ _ status commit; do
+  local id title status commit operator_row first_open="" operator_id=""
+  while IFS="$CK_SEP" read -r id title _ status commit; do
+    operator_row=0
+    if [[ "$title" == '[operator] '* ]]; then operator_row=1; fi
     case "$status" in
       done)
         if [ -z "$commit" ] || [ "$commit" = "—" ] || [ "$commit" = "-" ]; then
@@ -1720,9 +1731,13 @@ gate_EXEC() {
           return 1
         fi
         ;;
-      # Valid and nothing to check — the arm exists so the enum stays exhaustive and the `*)` below
-      # keeps meaning "not one of the four". Counting them is checkpoint_tally's job, below.
-      pending|doing|blocked) ;;
+      pending|doing)
+        if [ -z "$first_open" ]; then
+          first_open="$id"
+          if [ "$operator_row" = 1 ]; then operator_id="$id"; fi
+        fi
+        ;;
+      blocked) ;;
       # Empty is what a row with fewer than five cells hands over (checkpoint_rows pads it the way
       # GFM renders it, issue #224): `invalid status ''` would name a status nobody wrote.
       '') GATE_EXEC_CELL=1
@@ -1759,7 +1774,16 @@ gate_EXEC() {
   # over a stopped line. Found by sdd-qa on 2026-08-30 with a real `sdd run`; the row it would have
   # spoiled exists in the real ledger. Blocking is not closing, which is also what `sdd autonomy`'s
   # own usage text promises.
-  if [ "$blocked" -gt 0 ]; then GATE_WHY="$blocked increment(s) 'blocked' — Jidoka: the line stops"; return 1; fi
+  if [ "$blocked" -gt 0 ]; then
+    GATE_EXEC_BLOCKED=1
+    GATE_WHY="$blocked increment(s) 'blocked' — Jidoka: the line stops"
+    return 1
+  fi
+  if [ -n "$operator_id" ]; then
+    GATE_EXEC_OPERATOR="$operator_id"
+    GATE_WHY="$(operator_exec_reason "$operator_id")"
+    return 1
+  fi
 
   GATE_EXEC_PENDING="$pending"
   GATE_EXEC_TOTAL="$total"
@@ -3519,9 +3543,41 @@ codex_worker_check() {
       SDD_EXPECTED_RUN_GRANT="${delegated_grant:-}" "$SDD_HOME/bin/sdd-worker" codex-run --mission "$MISSION_DIR" --phase "$phase" --model "$model" )
 }
 
-# Each call that can spend enforces the signed receipt in the actual target checkout.
-codex_admit_session() {
+exec_blocked_stop() {
+  info ""
+  bad "BLOCKED in EXEC — $GATE_WHY"
+  dim "  The line stopped on purpose: an increment was marked 'blocked' by the executor."
+  dim "  Read the execution-notes section of checkpoint.md — the reason is written there."
+  dim "  Once the impediment is cleared, set the increment back to 'pending' and 'sdd run'."
+  pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  increment marked blocked by the executor"
+  autonomy_blocked_row "increment-blocked" "EXEC" "$GATE_WHY"
+}
+
+checkpoint_has_operator() {
+  checkpoint_rows | awk -F "$CK_SEP" '$2 ~ /^\[operator\] / { found = 1 } END { exit !found }'
+}
+
+# The EXEC gate was evaluated in this lap, including the forced and retry paths.
+phase_admit_session() {
   local phase="$1" ledger repo
+  if [ "$phase" = EXEC ] && [ "$DRY_RUN" != 1 ]; then
+    if { [ "$GATE_EXEC_CELL" = 1 ] || [ "$GATE_EXEC_BLOCKED" = 1 ]; } && checkpoint_has_operator; then
+      if [ "$GATE_EXEC_BLOCKED" = 1 ]; then
+        exec_blocked_stop
+        return 3
+      fi
+      no_work_check "$phase" ""
+      if no_work_escalation "$phase"; then return 3; fi
+    fi
+    if [ -n "$GATE_EXEC_OPERATOR" ]; then
+      local why
+      why="$(operator_exec_reason "$GATE_EXEC_OPERATOR")"
+      bad "WAITING in EXEC — $why"
+      pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  $why"
+      autonomy_blocked_row "operator-increment" "$phase" "$why"
+      return 3
+    fi
+  fi
   [ "$PHASE_ENGINE" = codex ] || return 0
   if [ "$phase" = PR ]; then codex_pr_handoff "${2:-0}"; return 2; fi
   [ "$DRY_RUN" != 1 ] || return 0
@@ -11393,15 +11449,7 @@ cmd_run() {
     local ckstatus; ckstatus="$(checkpoint_rows | cut -d "$CK_SEP" -f4)"
     if [ "$phase" = "EXEC" ] && grep -qx "blocked" <<< "$ckstatus"; then
       gate_EXEC || true
-      info ""
-      bad "BLOCKED in EXEC — $GATE_WHY"
-      dim "  The line stopped on purpose: an increment was marked 'blocked' by the executor."
-      # Names the section by what it IS, not by its literal title: the heading is artifact
-      # content in OUTPUT_LANG, so hardcoding it here would leak one language into the runner.
-      dim "  Read the execution-notes section of checkpoint.md — the reason is written there."
-      dim "  Once the impediment is cleared, set the increment back to 'pending' and 'sdd run'."
-      pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  increment marked blocked by the executor"
-      autonomy_blocked_row "increment-blocked" "EXEC" "$GATE_WHY"
+      exec_blocked_stop
       return 3
     fi
 
@@ -11583,7 +11631,7 @@ cmd_run() {
     # with no session label (hat_guard_arm records the reflog's top). The inline retry is the same
     # lap and writes nothing more; `sdd retry` is its own door and keeps its own note.
     local admission_rc=0
-    codex_admit_session "$phase" "$degraded_logged" || admission_rc=$?
+    phase_admit_session "$phase" "$degraded_logged" || admission_rc=$?
     if [ "$admission_rc" -ne 0 ]; then
       if [ "$DRY_RUN" = 1 ] && [ "$admission_rc" = 2 ]; then return 0; fi
       return "$admission_rc"
@@ -11750,7 +11798,7 @@ cmd_run() {
       delegated_claude_reload_cap "$delegated_cap"
       if mission_budget_blown "$phase"; then return 3; fi
     fi
-    codex_admit_session "$phase" || return $?
+    phase_admit_session "$phase" || return $?
     run_phase "$phase" "$LAST_PHASE_SID"
     # The retry gets its own pair of fingerprints. Until now it ran with no measurement at all,
     # and `moved/total` is precisely the metric that needs it.
@@ -12024,7 +12072,7 @@ cmd_retry() {
   # BELOW the ceiling since decision 11a (#227's neighbour): written above it, a retry the ceiling
   # refused committed a note into a mission whose run bought nothing. Then the override's note, if
   # mission_budget_blown published one — both above `before=` and the two arms, never below.
-  codex_admit_session "$phase" || return $?
+  phase_admit_session "$phase" || return $?
   checkpoint_note_intervention "sdd retry (the phase was relaunched from the CLI with a fresh session)" "$phase"
   budget_override_note_write "$phase"
   step "retrying $phase with a FRESH session"
