@@ -4,7 +4,7 @@ fase: QA
 status: done
 data: 2026-12-16 12:02
 gate: "A jornada de terminal preservou o blob, reabriu a QA e mediu a passagem do item completo ao PR."
-qa_tested_head: 5042e16503778689b953ecba8f4c2f2db0e7d63f
+qa_tested_head: 5de087f293854e5ab3c7badf89a625fcf0628226
 ---
 
 # Handoff QA · L6i
@@ -38,3 +38,9 @@ Na fixture retomada depois do arquivamento, a CLI escolheu
 `20-handoff-exec.md` no boot e conservou o `29` para o publisher.
 O controle anterior mostrava o resumo histórico no contexto da QA.
 O Check R1 conferiu os dois espelhos instalados.
+
+
+A suíte também conferiu a âncora do mutante de ordenação depois
+da alteração do seletor. O controle anterior registrou
+`CATALOGUE-BROKEN: RUN_sort_lexi (rc 90)`. A nova âncora mantém
+o experimento de troca da ordenação por versões para a alfabética.
