@@ -180,7 +180,9 @@ plan. The queue can be absent from the mission worktree's base.
 Before every turn, the relay runs `sdd-worker codex-plan <campaign-dir> --lot <L>` to verify the
 signed Codex terms, the lot's plan authority, and the campaign's known budget. The worker's
 orchestration and the relay's planning turns are not part of the mission-spend ledger.
-Plan with `gpt-6.2-astra`. Read the pending question with
+The relay plans with `CODEX_PLAN_MODEL` at `CODEX_PLAN_EFFORT` from the mission worktree's
+`.sdd/config.sh` (defaults `gpt-6.3-astra` and `high`). `start` records both, and later turns of the
+mission keep them. Read the pending question with
 `sdd-plan-codex status <mission>` after a relay restart. Give the selected answer verbatim once
 with `sdd-plan-codex answer <mission> <question-id> <answer>`. If the native turn itself was
 interrupted, use `sdd-plan-codex recover <mission>` to recover the question from the same thread.
@@ -507,6 +509,8 @@ evidence and bot participation, leaving out any older grill section. The same re
 all grill answers and their decisions, including ◆ choices and their code blocks, from the committed
 mission. It skips fenced examples outside the choices and refuses duplicate decision sections.
 A list starting at a number other than 1 cannot interrupt a paragraph and hide a decision heading.
+Fill `Escopo da REVIEW` in the PR body using the latest review artifact and the DOCS checklist,
+following the cases in `templates/pr-body.md`.
 Publish with `publish_grill "$mission_dir" "$pr" "$body_file"` so the choices come first, outside earlier quotes or code.
 
 ```bash
@@ -644,7 +648,8 @@ context. The reviewer runs the full configured suite if the block is absent
 or fails verification. Hand the second line of
 `review_scope` to the subagent: on `base=<sha> — <round> …` it invokes `/codereview:codereview base=<sha>`
 and reads that round for the findings it left open; on `full — <reason>` the round is whole (a merge
-of the base after the last round makes it whole, by the same rule). Use `gpt-6.2-sol` at `xhigh` for the Codex review subagent, and load the installed Codex
+of the base after the last round makes it whole, by the same rule). Use `CODEX_MODEL_REVIEW` at `CODEX_EFFORT_REVIEW` from the mission worktree's `.sdd/config.sh`
+(defaults `gpt-6.2-sol` and `xhigh`) for the Codex review subagent, and load the installed Codex
 `codereview` skill for that round. Give the subagent the installed `sdd-reviewer` role's
 Check and suite measurement procedure. It runs the mission-aware Check replay and verifies the
 producer's suite evidence or executes the full `TEST_CMD`. It preserves both results even when a

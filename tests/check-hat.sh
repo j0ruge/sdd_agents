@@ -228,6 +228,15 @@ boot_probes() {
   if grep -q 'templates this phase writes from' <<< "$out5" && grep -q 'review\.md' <<< "$out5" \
        && ! grep -q 'pr-body\.md' <<< "$out5"; then pass "boot: and the REVIEW templates and not the publisher's"
   else fail "boot: REVIEW item 6 is wrong — named: $(grep -c 'this phase writes from' <<< "$out5"), pr-body.md: $(grep -c 'pr-body\.md' <<< "$out5")"; fi
+  local qa_boot qa_rc=0
+  qa_boot="$( cd "$box" && SDD_HOME="$ROOT" "$ROOT/bin/sdd" boot 20260101-n QA 2>&1 )" || qa_rc=$?
+  if [ "$qa_rc" -eq 0 ] && grep -qF 'commit e2e specs for browser journey defects' <<< "$qa_boot" \
+     && grep -qF 'give a fixable logic defect to the executor as an F<n>' <<< "$qa_boot" \
+     && ! grep -qF 'a confirmed finding becomes an e2e spec' <<< "$qa_boot"; then
+    pass "boot: QA close distinguishes browser journey specs from logic fixes"
+  else
+    fail "boot: QA close did not produce the browser journey and logic instructions with rc 0 (rc $qa_rc)"
+  fi
   rm -rf "$box"
 }
 
@@ -421,9 +430,10 @@ hat_promise_probes() {
   qs="$(awk '/^## 2\. /{s=1; next} s && /^## /{s=0} s' "$qa")"
   if grep -qF 'When the plan declares `qa: skipped`' <<< "$qs" \
      && grep -qF 'status: blocked' <<< "$qs" \
-     && grep -qF 'git rm' <<< "$qs"; then
+     && grep -qF 'git mv --' <<< "$qs" \
+     && grep -qF '29-qa-refutada-<sha>.md' <<< "$qs"; then
     pass "hat: sdd-qa confirms a declared qa: skipped against the diff, and blocks with the whole remedy when it reaches the user"
-  else fail "hat: sdd-qa no longer confirms a declared qa: skipped against the diff, or lost the blocked branch and its remedy (git rm of the handoff)"; fi
+  else fail "hat: sdd-qa lost the blocked verdict or the command that archives the refuted handoff"; fi
   # ADR 0018 §2: after a done F<n> the runner routes the retest (QA:exec, then QA:close). Before the
   # route, the hat improvised it by calling the qa-* skills through the Skill tool, five times in
   # 2026-10; the sentence that forbids it lives in § 4, where the F<n> is born, read by section.
@@ -442,6 +452,45 @@ hat_promise_probes() {
   if grep -qF 'test.fail()' <<< "$q3" && grep -qF 'after the preconditions' <<< "$q3"; then
     pass "hat: sdd-qa writes the spec of a bug no agent closes with test.fail() after its preconditions"
   else fail "hat: sdd-qa no longer says how the spec of a bug no agent closes stays a sensor without taking E2E_CMD down (test.fail() after the preconditions)"; fi
+
+  # Test ownership follows the defect. A browser can expose a logic failure, and the QA hat
+  # also handles terminal journeys without an E2E suite.
+  if grep -qF 'The executor writes the regression test in the TEST_CMD suite' <<< "$q3" \
+     && grep -qF 'A logic failure found in a browser follows the same route' <<< "$q3" \
+     && grep -qF 'confirmed defect of a browser journey' <<< "$q3" \
+     && [ "$(fm_value "$qa" writes)" = '$HANDOFF_DIR/$MISSION/**, $QA_DOCS_PATH/**, $E2E_DIR/**' ]; then
+    pass "hat: QA keeps browser journey specs and sends logic regression tests to the executor"
+  else
+    fail "hat: QA lost the distinction between browser specs and executor-owned logic tests or changed its write boundary"
+  fi
+
+  local ex_start ex_tdd
+  ex_start="$(awk '/^## 2\. /{s=1; next} s && /^## /{s=0} s' "$ROOT/agents/sdd-executor.md")"
+  ex_tdd="$(awk '/^## 3\. /{s=1; next} s && /^## /{s=0} s' "$ROOT/agents/sdd-executor.md")"
+  if grep -qF 'For a feature increment, test the behavior in its Check' <<< "$ex_tdd" \
+     && grep -qF 'For a defect fix, use the recorded reproduction' <<< "$ex_tdd"; then
+    pass "hat: the executor uses the planned behavior for Red on a feature and the reproduction on a fix"
+  else
+    fail "hat: the executor does not distinguish a feature Check from a defect reproduction in Red"
+  fi
+  if grep -qF 'When no BUG record exists, including in a project with an interface' <<< "$q4" \
+     && grep -qF 'entry labeled with its F<n> ID in `30-handoff-qa.md`' <<< "$q4" \
+     && grep -qF 'command, input, observed result and expected result' <<< "$q4" \
+     && grep -qF 'read the matching F<n> entry in 30-handoff-qa.md' <<< "$ex_start" \
+     && grep -qF 'Use the BUG record named by the increment when it points to one.' <<< "$ex_start" \
+     && ! grep -qF 'the bug is in the registry file the execution notes name' <<< "$ex_start"; then
+    pass "hat: the logic fix carries a matching F increment and a reproducible handoff or registry entry"
+  else
+    fail "hat: QA and EXEC disagree on the record of a reproducible F increment"
+  fi
+
+  if grep -qF 'The Check **must** include both things' <<< "$q4" \
+     && grep -qF 'Without an interface, the runner returns to `QA:close`' <<< "$q4" \
+     && grep -qF 'repeat the affected terminal journey' <<< "$q4"; then
+    pass "hat: a logic fix keeps regression and journey checks and returns terminal QA to its handoff"
+  else
+    fail "hat: a logic fix lost the regression and journey checks or the terminal QA retest"
+  fi
 }
 
 # --- /sdd-plan: the approval is the human's answer to a YES/NO question -------------------------
@@ -1271,11 +1320,11 @@ publisher_body_probes() {
   local pub="$ROOT/agents/sdd-publisher.md" b
   bullet() { awk -v m="$1" 'index($0, "- **" m "**") == 1 {s=1; print; next} s && /^- \*\*/{s=0} s && /^$/{s=0} s' "$pub" | tr -s ' \n' '  '; }
   b="$(bullet 'out-of-scope findings')"
-  if grep -qF 'TODO_FILE' <<< "$b" && grep -qF -- '- kit:' <<< "$b" && grep -qF 'whole, one line each' <<< "$b" \
-     && grep -qF 'the runner counts them' <<< "$b"; then
+  if grep -qF 'TODO_FILE' <<< "$b" && grep -qF -- '- kit:' <<< "$b" && grep -qF 'including its continuation lines' <<< "$b" \
+     && grep -qF 'counts one marker per item' <<< "$b" && grep -qF '29-qa-refutada-*.md' "$pub"; then
     pass "hat: the publisher carries every kit line of the handoffs into the body of the pull request, whole"
   else
-    fail "hat: the publisher's out-of-scope bullet lost the kit lines of the handoffs, 'whole, one line each', or that the runner counts them"
+    fail "hat: the publisher lost the archived kit items, their continuations, or the marker count"
   fi
   b="$(bullet 'how to verify')"
   if grep -qF "only what the reader's shell runs" <<< "$b" && grep -qF 'sdd preflight' <<< "$b" \

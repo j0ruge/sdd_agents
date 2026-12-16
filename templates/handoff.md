@@ -5,6 +5,7 @@ status: <done | blocked | skipped>
 sessao: <uuid da sessão que produziu este handoff — serve para --resume>
 data: <YYYY-MM-DD HH:MM>
 gate: <a evidência de que o gate desta fase passou — cada medida com o comando inteiro e o sha em que rodou, para ser refeita; "saídas em <caminho>" só quando o arquivo está lá; medida sem um dos dois fica fora>
+qa_tested_head: <Apenas no handoff de QA. SHA completo da árvore avaliada.>
 ---
 
 # Handoff — <fase> — <título da missão>
@@ -31,6 +32,10 @@ gate: <a evidência de que o gate desta fase passou — cada medida com o comand
 - `<hash>` — <o quê e por quê>
 
 ## Artefatos
+
+> Para um achado sem registro BUG, a entrada `F<n>` deve registrar o comando, a entrada, o resultado
+> observado e o resultado esperado. A descrição no checkpoint aponta para o mesmo ID.
+> Acrescente o resultado do reteste à entrada ao reescrever o handoff.
 
 | Arquivo | O que contém |
 |---|---|

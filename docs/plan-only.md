@@ -100,7 +100,8 @@ The example starts a standalone plan. For delegated planning, append
 `--campaign <absolute-campaign-dir> --lot <L>` to `start`. Mentioning a campaign or lot in the topic
 does not engage the delegation checks.
 
-The relay launches the SDD planner role with Astra at high effort under the read-only Codex sandbox.
+The relay launches the SDD planner role under the read-only Codex sandbox, with the model and effort of
+`CODEX_PLAN_MODEL` and `CODEX_PLAN_EFFORT` in `.sdd/config.sh` (defaults `gpt-6.3-astra` and `high`).
 It records each human answer with the question ID and the text presented, then resumes the exact
 Codex thread. If the relay loses the result of an active turn, `recover <mission>` resumes the saved
 thread to recover the pending question or draft. If the first thread ID was not recorded, it opens

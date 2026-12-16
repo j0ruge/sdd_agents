@@ -169,6 +169,30 @@ suite; you would only lose the next session.
 
 ---
 
+## An increment is waiting for the operator
+
+`sdd run`, forced EXEC or an EXEC retry exits with code 3 and
+names the operator's increment. The runner opens zero EXEC sessions.
+
+The first unfinished checkpoint row starts with `[operator]` and a space.
+The handoff takes precedence over the session budget and is reported
+even when the previous session reaches `--max-phases`. When the ledger
+append fails, the runner warns and still attempts the operator pager.
+Forced EXEC stops at an ADR refusal that prevents the ownership check.
+An ADR warning still leaves the validated operator wait in effect when
+the warning receipt cannot be written. A retry that completes a regular
+increment reports the operator handoff when the next row belongs to the
+operator.
+
+The planner uses the marker for work that exceeds the executor's command
+window.
+
+Run the command and Check in `01-plano.md`. Commit `record-<ID>.md` with
+the result, save the row as `done` with that commit's SHA, and run
+`sdd run <mission>`. The normal Check should read the saved result.
+
+---
+
 ## PLAN will not pass: `adr:` under `ADR_CHECK=block`
 
 **Symptom:** `sdd phase <mission>` keeps answering `PLAN`, and `sdd why <mission> PLAN` says
@@ -708,6 +732,14 @@ staged entry, or went clean. A name holding a backslash, a newline or a CR is pr
 prints it (`\\`, `\n`, `\r`), so `notes<newline>draft.md` reads `notes\ndraft.md` (#240). Since #233 a kit that was already dirty when the phase opened is watched too, path by path and
 by content, so saving a file in a dirty kit stops the line as well. The runner does not know who did
 it: a session of this mission writing outside its repo, or you working on the kit in another terminal.
+
+A verified external fast-forward confined to documentation and the backlog files emits
+`KIT-DOCS-FF` with the full SHAs, and the run continues. The exception requires a single
+verified reflog entry and equal dirty-tree samples. The runner checks those readings again
+after examining the new history. A local edit to the kit's journal still triggers the stop.
+If the target's pipeline journal cannot be appended, the terminal warning carries the full
+SHA pair. A failed read of the kit's working tree stops the run. Restore access before retrying.
+[ADR 0031](adr/0031-kit-guard-external-docs-fast-forward.md)
 
 **What you do:** read the `what changed` clause. If it is your own work on the kit, do kit work in a
 linked worktree (ADR 0016 §2; the `/sdd-plan` does it for a kit mission) and keep the checkout the PATH
@@ -1251,6 +1283,18 @@ gate opens. Two things worth knowing before you start it:
 
 Design, and why this is a stamp rather than CI, is
 [ADR 0004](adr/0004-mutation-catalogue-owner-stamp-not-ci.md).
+
+When the content key is new, `sdd health` evaluates the entire catalogue. The pilot command
+`SDD_MUTATION_REUSE=1 ./bin/sdd health` checks eligible kill witnesses first. Missing receipts,
+changes to the audited inputs, and unsupported toolchains cause execution. `./bin/sdd health --full`
+forces every mutant to run even when the environment enables the pilot. Both paths require current
+unsabotaged controls and the complete score.
+
+If a control fails, the catalogue reports `HARNESS-BROKEN` and shows the last lines from that
+control before cleaning up the sandbox. For a reordered control, the message names the step that
+ran first. To reproduce its order in isolation, run `tests/check-mutation.sh --only <slug>` with
+a slug whose recorded killer is that step. The catalogue runs the unsabotaged control in
+that order and checks its result before reporting the mutant's verdict.
 
 ---
 

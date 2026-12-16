@@ -28,6 +28,17 @@
 | Review | <todos os itens Grade A em r<N>> | [`40-review-r<N>.md`](<link>) |
 | Docs | <checklist de drift ✅> | [`45-docs.md`](<link>) |
 
+### Escopo da REVIEW
+
+SHA revisado — <reviewed_head: da última rodada, ou SHA revisado indisponível>
+
+Prosa da DOCS posterior à REVIEW — <caminhos fora do parecer, Nenhuma prosa posterior ou Escopo da prosa indisponível>
+
+<!-- Confirme que reviewed_head: pertence ao histórico do HEAD publicado. Compare as duas árvores
+     e confira as alterações de prosa com o checklist da DOCS. Liste os caminhos que ficaram fora
+     do parecer. Use Nenhuma prosa posterior só com uma comparação verificável sem alterações
+     de prosa da DOCS. Quando faltar o SHA ou falhar a comparação, informe a evidência indisponível. -->
+
 **Sensores novos** (<rodam no CI a partir deste PR | rodam na suíte local, pelo `<TEST_CMD>`>):
 
 - `<spec/teste>` — <o que ele prova>
@@ -50,7 +61,8 @@
 <Registrados no `TODO.md`; viram candidatas a missões futuras.>
 
 - <o quê> — `arquivo:linha`
-- kit: <a linha completa do handoff>
+- kit: <o item completo do handoff>
+  <continuações do mesmo achado, se houver>
 
 ## Riscos e não-feitos
 

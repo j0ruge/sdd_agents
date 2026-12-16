@@ -279,7 +279,11 @@ selftest() {
   # would leave every probe above green, because none of them runs the rules. So this one re-runs
   # the whole file over a doctored copy — the `--check <file>` shape CLAUDE.md names, with an env
   # guard instead of a flag so the child does not selftest itself into a recursion.
-  cp -r "$T_KEEP" "$box/tpl" || broken "could not copy templates/ — the end-to-end probe never ran"
+  mkdir "$box/tests" && cp -r "$T_KEEP" "$box/tpl" && cp -r "$ROOT/agents" "$box/agents" &&
+    ln -s "$ROOT/commands" "$box/commands" &&
+    ln -s "$ROOT/tests/isolate-git.sh" "$ROOT/tests/check-todo.sh" "$box/tests/" &&
+    cp "$SELF_PATH" "$box/tests/check-templates.sh" \
+    || broken "could not build the template and agent copies — the end-to-end probe never ran"
   local ctl_rc=0 poison_rc=0 poison_out
   # Negative control FIRST, and it is not ceremony — the sabotage pass measured what it buys. With
   # the control deleted and the copy replaced by an empty directory, the poison run still finds its
@@ -291,7 +295,7 @@ selftest() {
   # — templates/ is genuinely broken, or this probe is decoration — so the child's own complaint is
   # replayed instead of swallowed. Measured: without this, a real forbidden-prose regression exits
   # 92 quoting the control and never names the line the reader has to fix.
-  SDD_TPL_SELFTEST_CHILD=1 SDD_TEMPLATES_DIR="$box/tpl" bash "$SELF_PATH" > "$box/ctl.out" 2>&1 || ctl_rc=$?
+  SDD_TPL_SELFTEST_CHILD=1 SDD_TEMPLATES_DIR="$box/tpl" bash "$box/tests/check-templates.sh" > "$box/ctl.out" 2>&1 || ctl_rc=$?
   if [ "$ctl_rc" -ne 0 ]; then
     printf '  --- what the end-to-end child said about the real templates/ ---\n' >&2
     cat "$box/ctl.out" >&2
@@ -364,7 +368,22 @@ selftest() {
   printf '  ok    self-test: the suite refuses to run with the selftest skip variable set\n'
 
   printf '\n## O que foi corrigido\n\n| Achado | Hash |\n|---|---|\n' >> "$box/tpl/review.md"
-  poison_out="$(SDD_TPL_SELFTEST_CHILD=1 SDD_TEMPLATES_DIR="$box/tpl" bash "$SELF_PATH" 2>&1)" \
+  # Keep the field and proposal prefixes so a prefix-only assertion misses the incomplete guidance.
+  sed -i \
+    -e 's/^\*\*Onde:\*\*.*/**Onde:** `<arquivos>`/' \
+    -e 's/^Para um destino protegido em `\.claude\/`,.*/Para um destino protegido em `.claude\/`, registre o caminho./' \
+    -e 's/^No EXEC, registre o texto proposto .*/No EXEC, registre o texto proposto em um arquivo da missão./' \
+    -e '/^A DOCS leva o texto proposto /d' -e '/^Se a instalação for autorizada,/d' \
+    -e '/^Para outro destino protegido,/d' "$box/tpl/plano.md" &&
+    sed -i \
+      -e '/^  Check the active harness /d' \
+      -e 's/^  For a protected `\.claude\/` destination,.*/  For a protected `.claude\/` destination, name the path./' \
+      -e 's/^  Name a proposal file .*/  Name a proposal file in the mission folder for EXEC to write the exact text./' \
+      -e '/^  DOCS takes the proposal /d' -e '/^  An authorized install /d' \
+      -e '/^  For another protected destination,/d' "$box/agents/sdd-planner.md" &&
+    sed -i '/^When the plan names a protected `\.claude\/` destination,/d' "$box/agents/sdd-docs.md" \
+    || broken "could not alter the protected-path instructions in the plan and agent copies"
+  poison_out="$(SDD_TPL_SELFTEST_CHILD=1 SDD_TEMPLATES_DIR="$box/tpl" bash "$box/tests/check-templates.sh" 2>&1)" \
     || poison_rc=$?
   case "$poison_rc:$poison_out" in
     0:*) broken "a templates/review.md shipping '## O que foi corrigido' beside the new section exits 0 — the very rc the r1 of 20260901-o-revisor-so-acha reproduced" ;;
@@ -372,6 +391,26 @@ selftest() {
     *) broken "the doctored templates/ turned this sensor red (rc=$poison_rc) but not through the forbidden-prose rule — a red for the wrong reason is not a measurement" ;;
   esac
   printf '  ok    self-test: templates/ shipping the old section beside the new one turns this sensor red\n'
+  [ "$poison_rc" -eq 1 ] || broken "the doctored templates returned $poison_rc instead of 1"
+  local plan_rule
+  for plan_rule in \
+      'plano.md: missing the Where field names writable paths and owners' \
+      'plano.md: missing plan preserves protected harness paths' \
+      'plano.md: missing EXEC can check the proposal before DOCS' \
+      'plano.md: missing DOCS carries the proposal to the PR' \
+      'plano.md: missing authorized installs name the editable source and command' \
+      'plano.md: missing the plan raises other permission questions in the grill' \
+      'agents/sdd-planner.md: missing planner checks the harness and phase boundaries' \
+      'agents/sdd-planner.md: missing planner names the authorized owner' \
+      'agents/sdd-planner.md: missing planner points the Check to an EXEC deliverable' \
+      'agents/sdd-planner.md: missing planner sends the proposal through DOCS to publication' \
+      'agents/sdd-planner.md: missing planner names the authorized source and installation command' \
+      'agents/sdd-planner.md: missing planner raises other permission questions in the grill' \
+      'agents/sdd-docs.md: missing DOCS takes up the proposal named in the plan'; do
+    grep -qF "FAIL $plan_rule (" <<< "$poison_out" \
+      || broken "the copies with incomplete protected-path instructions did not report: $plan_rule"
+  done
+  pass 'self-test: protected-path assertions reject incomplete instructions'
 
   # The worker templates (R9 of 20261117-o-worker-orquestrador, achados #26 and #27 of the r5).
   # Each rule of worker_tpl runs over worlds whose answer is known: the real template copied, which
@@ -617,6 +656,32 @@ check plano.md '^## Contexto verificado'      "section 'Contexto verificado'"
 check plano.md 'comando que mediu'            "the verified context records the command beside each measured fact"
 check plano.md '^## Arquitetura da mudança'   "section 'Arquitetura da mudança'"
 check plano.md '^## Incrementos'              "section 'Incrementos'"
+check plano.md '^\*\*Onde:\*\* `<caminhos editáveis e fase responsável>`$' \
+  "the Where field names writable paths and owners"
+check plano.md '^Para um destino protegido em `[.]claude/`, registre o caminho e quem pode aplicar a proposta no PR[.]$' \
+  "plan preserves protected harness paths"
+check plano.md '^No EXEC, registre o texto proposto em um arquivo da missão e use esse arquivo no Check[.]$' \
+  "EXEC can check the proposal before DOCS"
+check plano.md '^A DOCS leva o texto proposto a `45-docs[.]md` para publicação no PR[.]$' \
+  "DOCS carries the proposal to the PR"
+check plano.md '^Se a instalação for autorizada, indique a fonte editável e o comando documentado[.]$' \
+  "authorized installs name the editable source and command"
+check plano.md '^Para outro destino protegido, confirme uma rota autorizada no grill antes de atribuir o incremento[.]$' \
+  "the plan raises other permission questions in the grill"
+check agents/sdd-planner.md '^  Check the active harness and the write scope \(`writes:`\) of the phase before assigning a destination[.]$' \
+  "planner checks the harness and phase boundaries" "$ROOT"
+check agents/sdd-planner.md '^  For a protected `[.]claude/` destination, name the path and who can apply the proposal from the PR[.]$' \
+  "planner names the authorized owner" "$ROOT"
+check agents/sdd-planner.md '^  Name a proposal file in the mission folder for EXEC to write the exact text and point the Check there[.]$' \
+  "planner points the Check to an EXEC deliverable" "$ROOT"
+check agents/sdd-planner.md '^  DOCS takes the proposal into `45-docs[.]md` for publication in the PR[.]$' \
+  "planner sends the proposal through DOCS to publication" "$ROOT"
+check agents/sdd-planner.md '^  An authorized install from a writable kit source uses that source and the documented install command[.]$' \
+  "planner names the authorized source and installation command" "$ROOT"
+check agents/sdd-planner.md '^  For another protected destination, confirm an authorized route in the grill before assigning the increment[.]$' \
+  "planner raises other permission questions in the grill" "$ROOT"
+check agents/sdd-docs.md '^When the plan names a protected `[.]claude/` destination, review the proposal file written by EXEC[.]$' \
+  "DOCS takes up the proposal named in the plan" "$ROOT"
 check plano.md '\*\*Check:\*\*'               "per-increment 'Check' field"
 check plano.md '\*\*Sensor durável:\*\*'      "per-increment 'Sensor durável' field"
 check plano.md '^## Riscos e não-feitos'      "section 'Riscos e não-feitos'"
@@ -717,6 +782,14 @@ check pr-body.md '^> Depois do merge: `sdd close <missão>`\.$' "names sdd close
 check pr-body.md '^## O que mudou'            "section 'O que mudou'"
 check pr-body.md '^## Como verificar'         "section 'Como verificar'"
 check pr-body.md '^## Evidências'             "section 'Evidências'"
+check pr-body.md '^### Escopo da REVIEW$' "PR body discloses the review scope"
+check pr-body.md '^SHA revisado — .*reviewed_head:.*SHA revisado indisponível' "the reviewed SHA has an unavailable case"
+check pr-body.md '^Prosa da DOCS posterior à REVIEW — .*Nenhuma prosa posterior.*Escopo da prosa indisponível' "the prose scope distinguishes later changes, absence and unavailable evidence"
+check pr-body.md 'reviewed_head: pertence ao histórico do HEAD publicado\. Compare as duas árvores' "the publisher must verify the reviewed SHA and compare the trees"
+check pr-body.md 'Use Nenhuma prosa posterior só com uma comparação verificável' "a verified diff is required to report no later prose"
+check pr-body.md 'Quando faltar o SHA ou falhar a comparação, informe a evidência indisponível' "a failed comparison is reported as unavailable evidence"
+check sdd-publisher.md '^ *- \*\*review scope\*\* — fill `Escopo da REVIEW`' "the publisher carries the review scope" "$ROOT/agents"
+check sdd-worker.md '^Fill `Escopo da REVIEW` in the PR body' "the campaign publisher carries the review scope" "$ROOT/commands"
 check pr-body.md '^## Plano'                  "section 'Plano'"
 check pr-body.md '^## Pendências \(Decisions for a Human\)' "open-questions section"
 check pr-body.md '^## Achados fora de escopo' "section 'Achados fora de escopo'"
@@ -736,7 +809,8 @@ check pr-body.md '^\*\*Sensores novos\*\* \(<rodam no CI a partir deste PR \| ro
 # The third is the sentence of the "Como verificar" comment, never the bare command: another section
 # that cites `sdd preflight` would leave that rule with no probe (finding #5 of r1 of L3).
 CHECKS_RUN=$((CHECKS_RUN + 1))
-if grep -qF -- '- kit: <a linha completa do handoff>' "$T/pr-body.md" \
+if grep -qF -- '- kit: <o item completo do handoff>' "$T/pr-body.md" \
+   && grep -qF -- '  <continuações do mesmo achado, se houver>' "$T/pr-body.md" \
    && grep -qF -- '- [x] <pendência do plano já respondida> — <a resposta em uma linha>' "$T/pr-body.md" \
    && grep -qF 'a linha do gate é `sdd preflight`' "$T/pr-body.md"; then
   pass "pr-body.md: the body has a place for the kit lines, the answered question and the preflight line"
@@ -849,6 +923,10 @@ echo "== templates/review.md =="
 for k in missao fase rodada status sessao data gate; do
   review_check "^${k}:" "frontmatter key '${k}'"
 done
+check agents/sdd-reviewer.md '^Compare the open findings by root cause and reviewed scope' \
+  "the reviewer compares the findings in their actual scopes" "$ROOT"
+review_check '^Compare os achados em aberto pela causa e pelo escopo' \
+  "the round records findings and scope alongside grades"
 review_check '^### Overall Grade' "the '### Overall Grade' heading gate_REVIEW greps, at level 3"
 review_check '^\| Criterion \| Grade \| Rationale \|' "the exact table header the gate parses"
 review_check '^\| \*\*Overall\*\* \|'  "the '**Overall**' row"
@@ -911,11 +989,11 @@ REVIEW_ASSERTIONS=$((CHECKS_RUN - REVIEW_MARK))
 # 24 → 26 in the F1 of the same mission, with the two `refute` rules above, then 26 → 27 in the I2
 # of `20261121-l3-gates-do-fim-da-linha`, with the `status:` rule, then 27 → 28 in the I8 of the
 # same mission, with the `gate:` rule, then 28 → 32 in L5c I2, with the Check replay contract,
-# and 32 → 34 in L5c R2, after counting both assertions about mitigation coverage.
+# 32 → 34 in L5c R2 for mitigation coverage, and 34 → 36 in L6e I1 for findings and scope.
 # A floor left behind
 # still PASSES while describing a smaller surface than the one it reads, which is the same
 # fail-open as a floor of zero — recounted in the commit that adds the rule, never later.
-REVIEW_FLOOR=34
+REVIEW_FLOOR=36
 if [ "$REVIEW_ASSERTIONS" -lt "$REVIEW_FLOOR" ]; then
   printf '  FAIL review.md: only %d assertion(s) ran, expected at least %d — a clean report over\n' \
     "$REVIEW_ASSERTIONS" "$REVIEW_FLOOR" >&2
@@ -935,19 +1013,19 @@ review_floor_probe() (
   box="$(mktemp -d "${TMPDIR:-/tmp}/sdd-review-floor-XXXXXX")" || return 1
   trap 'rm -rf -- "$box"' EXIT
   mkdir "$box/tests" &&
-    ln -s "$ROOT/agents" "$ROOT/templates" "$box/" &&
+    ln -s "$ROOT/agents" "$ROOT/commands" "$ROOT/templates" "$box/" &&
     ln -s "$ROOT/tests/isolate-git.sh" "$ROOT/tests/check-todo.sh" "$box/tests/" || return 1
   child="$box/tests/check-templates.sh"
   cp "$SELF_PATH" "$child" || return 1
   ulimit -v 524288 || return 1
   export SDD_TPL_SELFTEST_CHILD=1
   timeout -k 2 30 bash "$child" > "$box/control" 2>&1 &&
-    grep -qF '(34 assertion(s))' "$box/control" || { cat "$box/control" >&2; return 1; }
+    grep -qE '^  ok    rule: the review template .* \(36 assertion\(s\)\)$' "$box/control" || { cat "$box/control" >&2; return 1; }
   sed -e '/^check agents\/sdd-reviewer\.md .*For each mitigation linked/,+1d' \
       -e '/^check agents\/sdd-reviewer\.md .*finding and reflect it in the grade/,+1d' \
       "$SELF_PATH" > "$child" || return 1
   timeout -k 2 30 bash "$child" > "$box/reduced" 2>&1 || rc=$?
-  if [ "$rc" -ne 1 ] || ! grep -qF 'FAIL review.md: only 32 assertion(s) ran, expected at least 34' "$box/reduced"; then
+  if [ "$rc" -ne 1 ] || ! grep -qF 'FAIL review.md: only 34 assertion(s) ran, expected at least 36' "$box/reduced"; then
     tail -10 "$box/reduced" >&2
     return 1
   fi

@@ -39,6 +39,12 @@ atualizado: <YYYY-MM-DD HH:MM>
 > missão (`record-<ID>.md`: o que foi feito, a URL ou o ID que o prova, a data) e commita esse
 > arquivo; o hash dele vai na célula. Palavra na célula é rótulo, e o gate a recusa.
 >
+> **Incremento do operador.** Quando a duração prevista exceder a janela do executor, comece o
+> título com `[operator]` e um espaço. O planner descreve o comando, a duração e o Check rápido
+> no `01-plano.md`. Na vez dessa linha o runner espera pelo operador. Execute o comando e o
+> Check, commite `record-<ID>.md` com o resultado, salve a linha como `done` com o SHA do registro
+> e retome com `sdd run <missão>`.
+>
 > ⚠️ **Passo depois do merge ou numa janela externa não é incremento.** O merge do humano, um
 > yokoten nos repos-alvo, um smoke que exige a mesa livre: na tabela, cada um vira um `pending` que
 > nunca fecha ou um `blocked` que para a linha inteira.
