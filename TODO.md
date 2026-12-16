@@ -181,15 +181,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/checkpoint-notas.md` — descoberto por `sdd-executor`
   na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-28)
 
-- [ ] **O chapéu não pode declarar MCP, e o executor fica sem o REA** — `bin/sdd:6429` (`--strict-mcp-config`) —
-  toda fase roda sem servidor MCP, e um `mcp:` no chapéu para o runner ("carving those servers into a
-  --mcp-config is not implemented"). No `dotp-remake`, ler o `DotP_D14.exe` pelo MCP `rea` só cabe no PLAN: na
-  3.3d o planner levantou no REA o que o EXEC precisaria ler, e o dono pediu o REA também no `sdd run`. Direção:
-  montar um `--mcp-config` com só os servidores que o chapéu declara, tirados da config do humano (o `rea` traz
-  frida, gdb e adb: o recorte é a fronteira), e o `hat_init_facts` já compara o declarado com o visto.
-  RESOLVED by 5e5bc530
-  Fonte: grill da 3.3d do `dotp-remake` (2026-10-21) — descoberto por `sdd-plan` (relay) no `dotp-remake` (2026-10-21)
-
 - [ ] **O remédio do `qa: skipped` refutado apaga, com o handoff, os achados fora de escopo dele** —
   `agents/sdd-qa.md:80` (`delete this handoff`) — o `git rm` do `30-handoff-qa.md` tira da árvore a seção
   "Achados fora de escopo", e o achado do kit que só existia ali (o item acima) ficou só no histórico do alvo:
