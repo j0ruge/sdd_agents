@@ -209,6 +209,7 @@ step_timeout() { # step_timeout <step name> — prints the deadline in seconds; 
   "sdd health discriminates") echo 180 ;;
   "preflight and the install guard") echo 600 ;;
   "every hat declares its boundary") echo 60 ;;
+  "the hat uses operator-authorized MCP servers") echo 60 ;;
   "adr allocator and link check") echo 90 ;;
   "one checkout has one execution owner") echo 240 ;;
   "the worker answers from artifacts") echo 650 ;;
