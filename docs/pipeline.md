@@ -2157,7 +2157,9 @@ both before approval and reports an unavailable skill according to the target's 
 
 ### Codex campaigns
 
-Set `harness: codex`, `plan_model: gpt-6.2-astra`, and `exec_model: gpt-6.2-sol`.
+Set `harness: codex`, `plan_model: gpt-6.3-astra`, and `exec_model: gpt-6.2-sol`.
+The relay's model and effort are `CODEX_PLAN_MODEL` and `CODEX_PLAN_EFFORT` in `.sdd/config.sh`;
+keep `plan_model:` equal to the model.
 Use the [Codex planner relay](plan-only.md#codex-planner), then run preflight and launch the
 runner from the mission worktree with `PHASE_ENGINE=codex`. The preflight checks that Codex
 can open a command inside its sandbox. EXEC and DOCS use Sol at `medium`. QA and REVIEW

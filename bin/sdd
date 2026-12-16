@@ -154,7 +154,8 @@ load_config() {
   : "${E2E_CMD:=}"; : "${E2E_DIR:=e2e}"; : "${APP_URL:=}"; : "${APP_EXPECT:=}"
   : "${HANDOFF_DIR:=docs/handoffs}"; : "${QA_DOCS_PATH:=docs/qa}"; : "${TODO_FILE:=TODO.md}"
   : "${PHASE_ENGINE:=claude}"; : "${CODEX_PHASE_MODEL:=gpt-6.2-sol}"
-  export -n PHASE_ENGINE CODEX_PHASE_MODEL
+  : "${CODEX_PLAN_MODEL:=gpt-6.3-astra}"; : "${CODEX_PLAN_EFFORT:=high}"
+  export -n PHASE_ENGINE CODEX_PHASE_MODEL CODEX_PLAN_MODEL CODEX_PLAN_EFFORT
   case "$PHASE_ENGINE" in
     claude|codex) ;;
     *) die "PHASE_ENGINE must be claude or codex, got: '$PHASE_ENGINE'" ;;
@@ -7893,6 +7894,13 @@ cmd_preflight() {
     done
   elif command -v claude >/dev/null 2>&1; then ok "claude $(claude --version 2>&1 | head -1)"
   else _fail "claude CLI not found in PATH"; fi
+  # bin/sdd-plan-codex plans on these two keys under either engine: a Claude campaign may plan on Codex.
+  local codex_id='^[abcdefghijklmnopqrstuvwxyz0123456789][abcdefghijklmnopqrstuvwxyz0123456789._-]*$'
+  if [[ "$CODEX_PLAN_MODEL" =~ $codex_id && "$CODEX_PLAN_EFFORT" =~ $codex_id ]]; then
+    dim "  ---  Codex planner relay: $CODEX_PLAN_MODEL at $CODEX_PLAN_EFFORT effort (CODEX_PLAN_MODEL, CODEX_PLAN_EFFORT)"
+  else
+    _fail "CODEX_PLAN_MODEL and CODEX_PLAN_EFFORT must be literal Codex ids"
+  fi
 
   local t
   for t in git gh jq uuidgen; do

@@ -568,7 +568,7 @@ fi
 
 
 FULL_MODEL = "gpt-6.2-sol"
-PLAN_MODEL = "gpt-6.2-astra"
+PLAN_MODEL = "gpt-6.3-astra"
 CHOICE = "Use the local integration route"
 CHECKPOINT = """| ID | Increment | Check | Status | Commit |
 |---|---|---|---|---|
