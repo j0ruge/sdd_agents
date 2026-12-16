@@ -172,6 +172,12 @@ for ph in EXEC QA:close REVIEW DOCS PR; do
   assert_eq "$ph: the deny list starts with the base no phase ever used" "1" \
     "$(grep -c 'deny=CronCreate, CronDelete' <<< "$b")"
   assert_eq "$ph: MCP is strict when the hat declares none" "1" "$(grep -c 'mcp=<none: --strict-mcp-config>' <<< "$b")"
+  cmd="$(awk -v want="$ph" '
+    /^--- DRY RUN: phase .* ---$/ { ph = $5; next }
+    ph == want && /^command:/ { getline; print; exit }
+  ' <<< "$out")"
+  assert_eq "$ph: the Claude command carries the strict MCP flag" "1" \
+    "$(grep -cF -- ' --strict-mcp-config' <<< "$cmd")"
 done
 assert_eq "REVIEW denies the push the hat never needs" "1" \
   "$(printf '%s\n' "$out" | boundary_of REVIEW | grep -c 'Bash(git push:\*)')"

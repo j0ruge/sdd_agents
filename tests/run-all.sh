@@ -209,6 +209,7 @@ step_timeout() { # step_timeout <step name> — prints the deadline in seconds; 
   "sdd health discriminates") echo 180 ;;
   "preflight and the install guard") echo 600 ;;
   "every hat declares its boundary") echo 60 ;;
+  "the hat uses operator-authorized MCP servers") echo 60 ;;
   "adr allocator and link check") echo 90 ;;
   "one checkout has one execution owner") echo 240 ;;
   "the worker answers from artifacts") echo 650 ;;
@@ -272,8 +273,9 @@ run "entry point cannot fall through into itself" "$ROOT/tests/check-entrypoint.
 # Checkout coordination adds its sensor and the alternate linker: 17 -> 19 Bash paths.
 # tests/isolate-git.sh, sourced by every sensor and run by none (issue #226): 19 -> 20.
 # The campaign worker (ADR 0022) adds its program and its sensor: 20 -> 22.
+# The app fixture and the MCP sensor raise the measured surface to 25.
 LINT_SEVERITY=warning
-LINT_FLOOR=23
+LINT_FLOOR=25
 
 lint_surface() {
   local files=("$ROOT/bin/sdd" "$ROOT/bin/sdd-link-agents" "$ROOT/bin/sdd-worker") f
@@ -394,6 +396,7 @@ run "sdd health discriminates" "$ROOT/tests/check-health.sh"
 # Cost of letting it in, measured: 0.14 s per run, ~0.6 s of wall clock across the whole pool.
 run "preflight and the install guard" "$ROOT/tests/check-preflight.sh"
 run "every hat declares its boundary" "$ROOT/tests/check-hat.sh"
+run "the hat uses operator-authorized MCP servers" "$ROOT/tests/check-hat-mcp.sh"
 
 # Deliberately NOT guarded by SDD_MUTANT, for the reason the two steps above carry: the fifteen
 # `mut_ADR_*`/`mut_PLAN_adr_*`/`mut_EXEC_adr_*`/`mut_RUN_adr_*` entries of the catalogue are caught

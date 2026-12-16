@@ -4,6 +4,21 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-16 — L6h autoriza o MCP do chapéu
+
+**Missão:** `20261216-l6h-mcp-do-chapeu`, lote L6h.
+[Issue #359](https://github.com/j0ruge/sdd_agents/issues/359).
+
+| Controle | Antes | Depois |
+|---|---|---|
+| Chapéu com nome autorizado | O runner recusou a fase com rc 1 e zero lançamentos | As CLIs reais abriram uma instância declarada em cada backend |
+| Chamada Codex declarada | O adaptador devolveu rc 1 ao evento MCP de fixture | A chamada do servidor selecionado retornou `pong` |
+| Chapéu vazio ou tentativa alheia | A declaração preenchida já era recusada antes da sessão | Chapéu vazio iniciou zero servidores. A declaração seletiva iniciou um por backend e recusou a chamada alheia |
+
+O reteste em `d75261a1668282c5287dc976ee28f7329b29222c` usou Claude e Codex reais, provedor
+simulado em loopback e dois servidores STDIO inertes.
+[Handoff de QA](docs/handoffs/20261216-l6h-mcp-do-chapeu/30-handoff-qa.md)
+
 ## 2026-12-16 — L6g confere o fast-forward externo de documentação
 
 **Missão:** `20261216-l6g-kit-guard-docs`, L6g da campanha
