@@ -753,6 +753,12 @@ else
   fail "the retest boot tells the session to retest the fixed bugs" \
        "a QA:exec boot block quoting 'retest the fixed bugs'" "${retest_boot:-no QA:exec boot block}"
 fi
+if grep -qF "retest the affected journey from the matching entry in 30-handoff-qa.md" <<< "$retest_boot"; then
+  pass "the browser retest boot can replay an F increment that points to the QA handoff"
+else
+  fail "the browser retest boot can replay an F increment that points to the QA handoff" \
+       "a QA:exec instruction naming the matching entry in 30-handoff-qa.md" "$retest_boot"
+fi
 # A version from before the fix, restored by an ordinary commit after it: new commit, old bytes.
 git checkout -q "$retest_v1" -- "$RETEST_REPORT"
 git commit -qm "chore: the first version of the report comes back"

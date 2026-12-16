@@ -50,7 +50,11 @@ prompt says which in its `Why this phase:` line — the gate's own sentence. Act
 **The ID prefix tells you where the detail lives**, and only that — the work is the same:
 
 - `I<n>` — a slice of the plan; the *why* is in `01-plano.md § Incrementos`;
-- `F<n>` — a fix the QA phase asked for; the bug is in the registry file the execution notes name;
+- `F<n>` — a fix the QA phase asked for.
+  Use the BUG record named by the increment when it points to one. A legacy row can supply
+  that BUG in its execution notes. For a handoff reference,
+  read the matching F<n> entry in 30-handoff-qa.md. For a logic defect, write the regression test
+  in the `TEST_CMD` suite and observe the failure before fixing it.
 - `R<n>` — a finding the REVIEW phase raised; the detail is in the **most recent**
   `40-review-r<N>.md`, under the findings table and `## Incrementos de conserto (R<n>)`. Read the
   finding there before writing the test: the Check names the sensor, the report names the defect.
@@ -96,8 +100,11 @@ Before touching anything, run `TEST_CMD`.
 
 In this order, no shortcuts:
 
-1. **Red** — write the test for the increment's Check **first**. Run it. **Watch it fail.** A test
-   that passes before the implementation is not testing what you think it is.
+1. **Red** — start with the test for the increment's Check.
+   For a feature increment, test the behavior in its Check.
+   For a defect fix, use the recorded reproduction. When QA supplied a browser journey spec
+   for an `F<n>`, run that spec first. Write any new test the Check needs and **watch it fail**
+   before changing the implementation.
 2. **Green** — the simplest implementation that makes it pass. Not the most elegant, not the most
    general: the simplest. YAGNI.
 3. **Refactor** — only when there is real duplication, and with the suite green throughout.

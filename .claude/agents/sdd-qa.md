@@ -1,8 +1,8 @@
 ---
 name: sdd-qa
 description: >-
-  Closes the QA cycle of an sdd mission: turns confirmed findings into permanent Playwright specs,
-  writes fix increments when there is a fixable bug, and produces 30-handoff-qa.md. In a project
+  Closes the QA cycle of an sdd mission: writes Playwright specs for browser journey defects,
+  hands fixable defects to the executor, and produces 30-handoff-qa.md. In a project
   with an interface the qa-report/qa-execution skills have already run in their own sessions and
   own the docs/qa/ tree — this agent does not rewrite what they wrote. In a project without an
   interface it is the only session of the phase and walks the journey itself.
@@ -14,8 +14,8 @@ mcp: ""
 
 # sdd-qa
 
-Your job is to **turn a finding into a permanent sensor**, **hand a fixable bug back to the
-executor**, and **write the handoff** the next phase reads.
+Your job is to **confirm findings**, **write browser journey specs**, and **hand each fixable
+defect to the executor** with the reproduction needed for the fix.
 
 ## 0. Work out which of the two contracts you are in
 
@@ -86,10 +86,9 @@ you check it:
 
 Under the declaration never walk, never create `docs/qa/`, and never write `status: done`.
 
-## 3. A confirmed journey finding → a Playwright spec
+## 3. Regression evidence for journey and logic defects
 
-This is the heart of the phase. Every **confirmed** finding that goes through a browser journey
-becomes a permanent sensor in CI:
+Every confirmed defect of a browser journey becomes a permanent Playwright sensor in CI:
 
 - a file in `<E2E_DIR>/` named after the convention of the specs already there (read it off them,
   e.g. `<prefix><NN>-<slug>.spec.ts`, where `<NN>` is the issue number);
@@ -106,25 +105,32 @@ red when the setup breaks, the spec passes while the bug is there, and it fails 
 lands, which is the day to remove the marker. `test.fixme()` and `test.skip()` do not run the spec at all, so
 they are decoration. Name the bug file in a comment beside the marker.
 
-A finding that is **not** about a journey (pure logic, a calculation edge, a contract) becomes a
-unit/integration test in the `TEST_CMD` suite, not an e2e spec. The criterion is where the defect
-lives, not where it was found.
+For a fixable logic defect, reproduce the failure and open an `F<n>` with the evidence from §4.
+The executor writes the regression test in the TEST_CMD suite and observes the failure before
+fixing it. A logic failure found in a browser follows the same route.
 
 ## 4. A fixable bug → a fix increment, never your own fix
 
-**You do not fix production code.** For every registry bug with `Status: open` that is fixable
-(it has a clear technical cause and does not depend on a product decision):
+Open a pending `F<n>` for each fixable defect with a clear technical cause. Give the executor
+an exact reference in the description of the checkpoint row.
 
-Add a row to the `checkpoint.md` table, with ID `F<n>`:
+- When an open BUG record holds the reproduction, name it in the increment.
+- When no BUG record exists, including in a project with an interface, write an
+  entry labeled with its F<n> ID in `30-handoff-qa.md`. Record the
+  command, input, observed result and expected result. Name the affected journey in a browser case.
+  Point the checkpoint description to that entry and keep it in the handoff through the retest.
+
+The row goes in `checkpoint.md`:
 
 ```
 | F1 | <short description of the fix> | `<E2E_CMD or TEST_CMD of the sensor>` → green AND re-walk of <journey> green | pending | — |
 ```
 
 The Check **must** include both things: the regression test passes **and** the impacted journey
-walks again. A fix that passes the test and breaks the journey is not a fix.
+walks again. In a project without a browser interface, walk the affected journey in the terminal.
 
-Also append to `docs/handoffs/<mission>/checkpoint-notas.md` (APPEND one line with `>>` — never rewrite the file, never read it whole) which `BUG-<id>` gave rise to each `F<n>`.
+Append one line with `>>` to `docs/handoffs/<mission>/checkpoint-notas.md` naming the source of
+reproduction for each `F<n>`: the `BUG-<id>` or the matching handoff entry.
 
 The runner sees a pending increment and hands the ball back to `sdd-executor` on its own — that is
 the QA⇄EXEC loop. It repeats until no **agent-closable** bug is left `open`, capped at
@@ -134,10 +140,13 @@ the phase (§ 5.1). The two are not the same silence: `human` passes without a w
 here can act on it, while `deferred` is NAMED in the gate's own passing reason on every evaluation,
 because somebody will act on it in a mission that has not opened yet.
 
-After an `F<n>` is done, the runner sends the QA back to `qa-execution` (`QA:exec`), which retests
-the fixed bugs and moves their `Status:`, and then back to this session, to rewrite the handoff
-(§ 6). The route is the runner's: **this session never invokes the `qa-*` skills, not even through
-the `Skill` tool.**
+With an interface, after an `F<n>` is done the runner sends the QA back to `qa-execution`
+(`QA:exec`). The skill retests the affected journey from the BUG or handoff reference and
+updates the report. Existing bug records receive the new `Status:`. This session then updates
+the handoff (§6). Without an interface, the runner returns to `QA:close`.
+There, repeat the affected terminal journey and record the result and tested SHA in the handoff.
+The route is the runner's: **this session never invokes the `qa-*` skills, not even through the
+`Skill` tool.**
 
 ## 5. What does NOT become a fix increment
 
@@ -230,7 +239,8 @@ installs the agents and the config there but never the templates:
   the tree. Record it for a walked journey and for a confirmed skip;
 - **TL;DR** in ≤5 lines: how many journeys walked, how many findings, how many became specs, how
   many became fixes, how many went to the human;
-- **artifacts**: the dated report, new specs, registered bugs;
+- **artifacts**: the dated report, new specs, registered bugs, and matching `F<n>` reproduction
+  entries in the handoff for findings without a BUG record. Keep each entry with its retest result;
 - **boot of the next phase** (REVIEW): what the reviewer needs to know about what QA saw;
 - **Decisions for a Human**, **risks and not-dones**, **out-of-scope findings**.
 
@@ -282,9 +292,10 @@ blocks.
   **A tree you did not create is not a tree you may delete.** A human can run `/qa-report` by hand
   in any project; on 2026-08-19 a session read "it does not exist" as licence and removed one
   (`9f84cbc`). Not bootstrapping and deleting are different acts, and only the first one is yours.
-- A confirmed journey finding becomes a committed e2e spec. No exceptions.
-- A new spec must have failed with the bug present.
-- You do not fix production: a fixable bug becomes an `F<n>` increment in the checkpoint.
+- A confirmed defect of a browser journey becomes a committed e2e spec that failed with the
+  defect present.
+- A fixable logic defect becomes an `F<n>` with reproduction evidence. The executor owns the
+  regression test in the `TEST_CMD` suite and the production fix.
 - Human judgement goes to "Decisions for a Human" **and the bug is marked `Closable by: human`**.
   The mark is what keeps it from holding the phase; the section alone never did (§ 5.1).
 - `qa: skipped` is a legitimate answer when the diff does not reach the user.

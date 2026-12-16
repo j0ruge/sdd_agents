@@ -318,11 +318,21 @@ The phase is **three sessions**, and the current sub-step is **derived from the 
 |---|---|---|---|
 | `QA:plan` | `/qa-report` skill (no kit agent) | there is no charter in `<QA_DOCS_PATH>/charters/` | charters, personas, journeys |
 | `QA:exec` | `/qa-execution` skill (no kit agent) | there is a charter, but no `closed` report **of this mission** — or the mission's report was not rewritten after a done `F<n>` (the retest) | dated report + bug registry |
-| `QA:close` | `sdd-qa` agent | report **of this mission** `closed` — or a project with no interface, or the plan declares `qa: skipped` | e2e specs, fix increments, `30-handoff-qa.md` |
+| `QA:close` | `sdd-qa` agent | report **of this mission** `closed` — or a project with no interface, or the plan declares `qa: skipped` | browser journey specs, fix increments with reproduction evidence, `30-handoff-qa.md` |
 
 The two skills **own** `docs/qa/`; `sdd-qa` does not rewrite what they produced. A project **with
 no interface** (no `E2E_CMD` and no `APP_URL`) goes straight to `QA:close`: bootstrapping browser
 journeys in a project with no browser is the paperwork `skipped` exists to avoid.
+
+The QA hat writes a failing browser journey spec in `E2E_DIR` when the journey itself is defective.
+For a fixable logic defect, even when found through a browser, QA opens an `F<n>` with a
+reproduction and the executor writes the regression in the `TEST_CMD` suite. The increment names
+the BUG record when one exists, or the matching `F<n>` entry in `30-handoff-qa.md` with the
+command, input, observed result and expected result. A finding without a BUG record can use the
+handoff in either QA route. The Check covers both the regression and the affected journey.
+After the fix, `QA:exec` retests from the named reproduction and updates the browser report.
+The terminal route repeats the journey at `QA:close` and
+records the retest and the tested SHA in the handoff.
 
 **Passes when:** `30-handoff-qa.md` exists and (`status: skipped` **or** `status: done` and all of the
 conditions). `status: blocked` stops the line (`handoff-blocked`); any other value — the template's
