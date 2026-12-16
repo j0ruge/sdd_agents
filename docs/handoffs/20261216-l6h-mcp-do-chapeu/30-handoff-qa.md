@@ -4,7 +4,7 @@ fase: QA
 status: done
 data: 2026-12-16 07:51
 gate: "O reteste mede a variável Git no servidor selecionado e sua ausência no provedor Codex. O log identifica o SHA da jornada. Prova em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-review-native-proof.log."
-qa_tested_head: fbc83ab652f5182c2d48b384baf4b50e175e7df3
+qa_tested_head: 182d49776671b1c726d3318d117b853c0d26b18e
 ---
 
 # Handoff QA · L6h
