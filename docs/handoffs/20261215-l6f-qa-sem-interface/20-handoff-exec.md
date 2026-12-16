@@ -39,3 +39,22 @@ do F<n> aponta para a entrada de mesmo ID no handoff da QA.
 Conferir a jornada com o boot da QA sem interface, o reteste pelo terminal
 e as duas fontes de reprodução que o EXEC recebe. As rotas de lógica e
 de jornada do navegador têm asserções distintas no sensor de chapéus.
+
+## Conserto R1
+
+O EXEC usa o Check para escrever o vermelho de uma funcionalidade nova.
+Para corrigir um defeito, usa a reprodução registrada. O F<n> que
+aponta ao handoff é válido com ou sem interface. QA:exec lê a entrada
+para retestar a jornada quando o BUG não existe.
+
+- Antes da correção, o sensor dos chapéus falhou na distinção no Red e
+  na origem da reprodução. A projeção também falhou por faltar a
+  instrução do reteste com interface. Saídas em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6f-r1-hat-red.log`
+  e `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6f-r1-projection-red.log`.
+- As duas rotas foram exercitadas em `6b26212f1b92ebd084c09e7c833a7fe98a4c3892`. Saídas
+  `l6f-r1-terminal-final.log` e `l6f-r1-interface-final.log` em
+  `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74`.
+- A condição de consulta ao BUG passou no sensor em `6b26212f1b92ebd084c09e7c833a7fe98a4c3892`.
+  A prova está em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6f-r1-registry-condition-green.log`.
+- O registro de publicação distingue o SHA da jornada inicial do SHA
+  das suítes de gate e de revisão.

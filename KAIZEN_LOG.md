@@ -20,6 +20,10 @@ O contrato agora entrega a reprodução ao EXEC, que pode escrever
 o teste da suíte. O Check preserva o reteste da jornada e a QA
 registra a evidência do terminal no handoff.
 
+A revisão confirmou a leitura do handoff em dois cenários. Em terminal, após F1
+o reteste voltou a QA:close. Com interface simulada e sem BUG registrado, QA:exec
+recebeu a referência do F1 e a projeção aceitou o relatório atualizado.
+
 [Provas da implementação](docs/handoffs/20261215-l6f-qa-sem-interface/20-handoff-exec.md)
 
 ## 2026-12-09 — L5e: a REVIEW reaproveita provas verificáveis
