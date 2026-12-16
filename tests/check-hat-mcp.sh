@@ -31,9 +31,15 @@ claude = Path(sys.argv[0]).name == "claude"
 if claude:
     assert "--strict-mcp-config" in arguments, arguments
 else:
-    sys.stdin.read()
+    prompt = sys.stdin.read()
 file = Path(arguments[arguments.index("--mcp-config") + 1]) if "--mcp-config" in arguments else None
 servers = json.loads(file.read_text())["mcpServers"] if file else {}
+if not claude:
+    if servers:
+        assert f"Use only the authorized MCP servers {', '.join(servers)} when" in prompt
+        assert "Do not use MCP servers." not in prompt
+    else:
+        assert "Do not use MCP servers." in prompt
 if file:
     assert file.stat().st_mode & 0o777 == 0o600
     root.joinpath("projection-path").write_text(str(file))
@@ -197,9 +203,29 @@ for engine in claude codex; do
 
   world "$engine-missing" "fixture_allowed, missing"
   run "$engine" "$SDD_MCP_TEST_CATALOG" run "$MISSION" --phase EXEC --max-phases 1
-  require "partial authorization refuses the phase" grep -Fq 'does not authorize every MCP server' "$SDD_MCP_TEST_WORLD/run.log"
+  require "partial authorization refuses the phase" grep -Fq "MCP server 'missing' is not authorized" "$SDD_MCP_TEST_WORLD/run.log"
   require "partial authorization spends zero sessions" test ! -e "$SDD_MCP_TEST_WORLD/launched"
 done
+
+world codex-invalid-executable "fixture_allowed, fixture_foreign"
+printf '%s\n' '{"mcpServers":{"fixture_allowed":{"command":"/usr/bin/true"},"fixture_foreign":{"command":"/sdd-fixture-missing","args":["private fixture argument"]}}}' > "$SDD_MCP_TEST_CATALOG"
+run codex "$SDD_MCP_TEST_CATALOG" run "$MISSION" --phase EXEC --max-phases 1
+require "invalid executable names the server" grep -Fq "MCP server 'fixture_foreign': an authorized MCP command is not executable" "$SDD_MCP_TEST_WORLD/run.log"
+require "invalid executable hides operator arguments" test "$(grep -cF 'private fixture argument' "$SDD_MCP_TEST_WORLD/run.log" || true)" = 0
+require "invalid executable spends zero sessions" test ! -e "$SDD_MCP_TEST_WORLD/launched"
+
+world claude-invalid-env fixture_allowed
+printf '%s\n' '{"mcpServers":{"fixture_allowed":{"command":"/usr/bin/true","env_vars":["KEY=value"]}}}' > "$SDD_MCP_TEST_CATALOG"
+run claude "$SDD_MCP_TEST_CATALOG" run "$MISSION" --phase EXEC --max-phases 1
+require "literal environment assignment is refused" grep -Fq "MCP server 'fixture_allowed': env_vars must list distinct environment variable names" "$SDD_MCP_TEST_WORLD/run.log"
+require "literal environment assignment spends zero sessions" test ! -e "$SDD_MCP_TEST_WORLD/launched"
+
+world codex-missing-env fixture_allowed
+unset SDD_TEST_MCP_MISSING
+printf '%s\n' '{"mcpServers":{"fixture_allowed":{"command":"/usr/bin/true","env_vars":["SDD_TEST_MCP_MISSING"]}}}' > "$SDD_MCP_TEST_CATALOG"
+run codex "$SDD_MCP_TEST_CATALOG" run "$MISSION" --phase EXEC --max-phases 1
+require "missing environment variable names the server" grep -Fq "MCP server 'fixture_allowed': a variable named in env_vars is not exported" "$SDD_MCP_TEST_WORLD/run.log"
+require "missing environment variable spends zero sessions" test ! -e "$SDD_MCP_TEST_WORLD/launched"
 
 world dry-run fixture_allowed
 run claude "$SDD_MCP_TEST_CATALOG" run "$MISSION" --phase EXEC --dry-run

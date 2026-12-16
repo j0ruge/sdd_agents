@@ -1273,10 +1273,12 @@ Since the 2026-09-03 spec every phase also gets **the hat's boundary**: `--disal
 web search…) plus the `disallowedTools:` line of the phase's `agents/<hat>.md` (tool **names**)
 plus its `permissionsDeny:` line (permission **rules**, `Bash(git push:*)`).
 Claude receives `--strict-mcp-config` and the selected STDIO
-definitions when the hat requests authorized names. Codex applies
-the same selection through its adapter. [Operator authorization](../config/schema.md#operator-mcp-authorization)
-explains the external catalog. A deny beats
-an allow, so `Bash` stays allowed while `Bash(git push:*)` is denied to every hat but the
+definitions when the hat requests authorized names. The Codex adapter
+applies the same selection, and the role prompt allows only those servers.
+Each catalog entry can name exported variables needed by the server.
+[Operator authorization](../config/schema.md#operator-mcp-authorization)
+
+A deny beats an allow, so `Bash` stays allowed while `Bash(git push:*)` is denied to every hat but the
 publisher. `sdd run --dry-run` prints a `boundary:` line per phase with exactly what will be
 passed; `tests/check-dry-run.sh` asserts it.
 

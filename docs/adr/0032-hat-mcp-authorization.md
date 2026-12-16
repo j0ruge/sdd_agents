@@ -16,8 +16,9 @@ declare.
 Take the authorization catalog from the operator's launch environment.
 `SDD_MCP_CONFIG` points to an absolute JSON file outside the target
 checkout. The catalog uses `mcpServers` and defines local STDIO
-executables with absolute commands and optional string argument lists.
-Treat those executables and arguments as operator-trusted input.
+executables with absolute commands, optional string argument lists
+and optional names of exported environment variables. Treat those
+executables, arguments and names as operator-trusted input.
 
 Each hat declares the names it needs. Resolve the catalog, validate the
 requested entries and give the backend only that selection. A missing
@@ -34,8 +35,11 @@ existing Codex close capability boundary.
 Claude's initialization event reports an observed inventory. Codex's
 configuration and observed MCP calls supply different witnesses. In
 both paths, evidence of an undeclared call fails the phase. Diagnostics
-identify the relevant server and failure while the operator arguments
-remain private.
+identify the relevant server and failure. The Codex adapter
+passes the server arguments through its launch environment and forwards
+the configured environment variable names to the server. The two harnesses
+launch the STDIO process with the operator's arguments. Put credentials
+in exported variables.
 
 ## Alternatives
 

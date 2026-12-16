@@ -273,8 +273,9 @@ run "entry point cannot fall through into itself" "$ROOT/tests/check-entrypoint.
 # Checkout coordination adds its sensor and the alternate linker: 17 -> 19 Bash paths.
 # tests/isolate-git.sh, sourced by every sensor and run by none (issue #226): 19 -> 20.
 # The campaign worker (ADR 0022) adds its program and its sensor: 20 -> 22.
+# O fixture de app e o sensor MCP elevam o total medido para 25.
 LINT_SEVERITY=warning
-LINT_FLOOR=23
+LINT_FLOOR=25
 
 lint_surface() {
   local files=("$ROOT/bin/sdd" "$ROOT/bin/sdd-link-agents" "$ROOT/bin/sdd-worker") f

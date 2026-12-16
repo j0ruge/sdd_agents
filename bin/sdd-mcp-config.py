@@ -9,6 +9,7 @@ import sys
 
 
 NAME = re.compile(r"[A-Za-z0-9_-]+", re.ASCII)
+ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*", re.ASCII)
 
 
 def unique_object(pairs):
@@ -18,8 +19,8 @@ def unique_object(pairs):
     return result
 
 
-def stdio_definition(entry):
-    if not isinstance(entry, dict) or entry.keys() - {"type", "command", "args"}:
+def stdio_definition(entry, backend):
+    if not isinstance(entry, dict) or entry.keys() - {"type", "command", "args", "env_vars"}:
         raise ValueError("a declared MCP server needs an STDIO command and optional arguments")
     if entry.get("type", "stdio") != "stdio":
         raise ValueError("only STDIO MCP servers can be declared")
@@ -31,10 +32,23 @@ def stdio_definition(entry):
         raise ValueError("an authorized MCP command is not executable")
     if not isinstance(args, list) or any(not isinstance(arg, str) or "\0" in arg for arg in args):
         raise ValueError("authorized MCP arguments must be a list of strings")
-    return {"command": command, "args": args}
+    env_vars = entry.get("env_vars", [])
+    if (not isinstance(env_vars, list) or
+            any(not isinstance(name, str) or not ENV_NAME.fullmatch(name) for name in env_vars) or
+            len(set(env_vars)) != len(env_vars)):
+        raise ValueError("env_vars must list distinct environment variable names")
+    if any(name not in os.environ for name in env_vars):
+        raise ValueError("a variable named in env_vars is not exported")
+    definition = {"command": command, "args": args}
+    if env_vars:
+        if backend == "claude":
+            definition["env"] = {name: "${" + name + "}" for name in env_vars}
+        else:
+            definition["env_vars"] = env_vars
+    return definition
 
 
-def selection(repo, catalog, declaration):
+def selection(repo, catalog, declaration, backend):
     names = [name.strip() for name in declaration.split(",")]
     if any(not NAME.fullmatch(name) for name in names) or len(set(names)) != len(names):
         raise ValueError("the hat must name distinct MCP servers using letters, digits, underscores or dashes")
@@ -51,14 +65,22 @@ def selection(repo, catalog, declaration):
     servers = catalog.get("mcpServers") if isinstance(catalog, dict) else None
     if not isinstance(servers, dict):
         raise ValueError("the operator MCP catalog needs an mcpServers object")
-    if any(name not in servers for name in names):
-        raise ValueError("the operator catalog does not authorize every MCP server declared by the hat")
-    return {"mcpServers": {name: stdio_definition(servers[name]) for name in names}}
+    selected = {}
+    for name in names:
+        if name not in servers:
+            raise ValueError(f"MCP server '{name}' is not authorized by the operator catalog")
+        try:
+            selected[name] = stdio_definition(servers[name], backend)
+        except ValueError as error:
+            raise ValueError(f"MCP server '{name}': {error}") from None
+        except OSError:
+            raise ValueError(f"MCP server '{name}': the executable could not be read") from None
+    return {"mcpServers": selected}
 
 
 def main():
-    if len(sys.argv) != 4:
-        print("usage: sdd-mcp-config.py <checkout> <catalog> <declaration>", file=sys.stderr)
+    if len(sys.argv) != 5 or sys.argv[4] not in {"claude", "codex"}:
+        print("usage: sdd-mcp-config.py <checkout> <catalog> <declaration> <backend>", file=sys.stderr)
         return 2
     try:
         projected = json.dumps(selection(*sys.argv[1:]), ensure_ascii=False)

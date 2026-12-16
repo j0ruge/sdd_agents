@@ -46,7 +46,22 @@ elif 'sandbox' in args:
         os.execv(command[0], command)
     sys.exit(int(os.environ.get('FAKE_SANDBOX_RC', '0')))
 else:
-    pathlib.Path(os.environ['FAKE_ARGS']).write_text(json.dumps([args, sys.stdin.read(), os.environ['GIT_REFLOG_ACTION']]))
+    captured = [args, sys.stdin.read(), os.environ['GIT_REFLOG_ACTION']]
+    servers = next((tomllib.loads(value)['mcp_servers'] for value in args
+                    if value.startswith('mcp_servers=')), {})
+    if servers:
+        launched = {}
+        for name, server in servers.items():
+            payload_name = server["args"][-1]
+            server_env = {key: os.environ[key] for key in server["env_vars"]}
+            launched[name] = {
+                "payload": json.loads(server_env[payload_name]),
+                "checks": {key: server_env.get(key) == "local-marker"
+                           for key in ("SDD_TEST_MCP_MARK", "SDD_TEST_MCP_OTHER")},
+                "rc": subprocess.run([server["command"], *server["args"]], env=server_env).returncode,
+            }
+        captured.append(launched)
+    pathlib.Path(os.environ['FAKE_ARGS']).write_text(json.dumps(captured))
     if os.environ.get('FAKE_PAUSE'):
         time.sleep(int(os.environ['FAKE_PAUSE']))
     if 'FAKE_MODEL_COMMIT' in os.environ:
@@ -143,6 +158,7 @@ class AdapterTests(unittest.TestCase):
                 env["GIT_INDEX_FILE"] = str(base / "other-index")
                 subprocess.run(["git", "read-tree", "HEAD"], cwd=repo, check=True, env=env)
             if mcp_selection is not None:
+                env.update(SDD_TEST_MCP_MARK="local-marker", SDD_TEST_MCP_OTHER="local-marker")
                 projection = base / "mcp.json"
                 projection.write_text(json.dumps({"mcpServers": mcp_selection}))
                 args = (*args, "--mcp-config", str(projection))
@@ -398,7 +414,8 @@ class AdapterTests(unittest.TestCase):
 
     def test_only_declared_mcp_servers_pass_the_native_boundary(self):
         selected = {"fixture_allowed": {"command": "/usr/bin/true",
-                                        "args": ['space and "quotes"', "caf\u00e9", "path\\fixture", chr(127)]}}
+                                        "args": ['space and "quotes"', "caf\u00e9", "path\\fixture", chr(127)],
+                                        "env_vars": ["SDD_TEST_MCP_MARK"]}}
         for phase_args in ((), ("--resume", THREAD)):
             for server, want in (("fixture_allowed", 0), ("fixture_foreign", 1), (None, 1)):
                 with self.subTest(server=server, phase_args=phase_args):
@@ -412,9 +429,21 @@ class AdapterTests(unittest.TestCase):
                     self.assertEqual(rc, want, error)
                     entries = [argument for argument in native[0] if argument.startswith("mcp_servers=")]
                     self.assertEqual(len(entries), 1)
-                    authorized = {"fixture_allowed": {**selected["fixture_allowed"],
-                                                        "default_tools_approval_mode": "approve"}}
-                    self.assertEqual(tomllib.loads(entries[0]), {"mcp_servers": authorized})
+                    servers = tomllib.loads(entries[0])["mcp_servers"]
+                    self.assertEqual(list(servers), ["fixture_allowed"])
+                    server = servers["fixture_allowed"]
+                    self.assertEqual(server["default_tools_approval_mode"], "approve")
+                    self.assertEqual(server["env_vars"][0], "SDD_TEST_MCP_MARK")
+                    self.assertNotIn("SDD_TEST_MCP_OTHER", server["env_vars"])
+                    self.assertFalse(any(argument in entry for argument in selected["fixture_allowed"]["args"]
+                                         for entry in native[0]))
+                    received = native[3]["fixture_allowed"]
+                    self.assertEqual(received, {
+                        "payload": [selected["fixture_allowed"]["command"], selected["fixture_allowed"]["args"]],
+                        "checks": {"SDD_TEST_MCP_MARK": True, "SDD_TEST_MCP_OTHER": False}, "rc": 0,
+                    })
+                    shell_vars = next(entry for entry in native[0] if entry.startswith("shell_environment_policy.set="))
+                    self.assertNotIn("SDD_TEST_MCP_MARK", shell_vars)
                     self.assertEqual(events[-1]["is_error"], bool(want))
 
     def test_preflight_never_starts_a_model_and_refuses_unusable_sandbox(self):

@@ -285,9 +285,13 @@ underscores and dashes for names. An empty declaration launches with
 zero MCP servers and requires no catalog.
 
 The catalog uses a `mcpServers` object. Each selected STDIO entry
-has an absolute executable `command` and an optional `args` array
-of strings. Supply trusted programs and keep credentials in the
-operator's environment. Here is a catalog for an inert local fixture.
+has an absolute executable `command` and optional arrays `args` and
+`env_vars`. The `args` array contains strings. The `env_vars` array
+contains distinct exported variable names such as `SERVICE_API_KEY`,
+using letters, digits and underscores and starting with a letter or
+underscore. Put credential values in the launch environment. A missing
+variable stops the launch and names the server. This inert fixture
+needs no additional environment variables.
 
 ```json
 {"mcpServers":{"fixture_ping":{"command":"/opt/fixtures/stdio-ping","args":[]}}}
@@ -297,7 +301,11 @@ For an installation using REA, name the operator's configured `rea`
 entry in that installation's executor hat. Claude receives the
 projection under `--strict-mcp-config`. Codex applies the same
 selection with tool approval scoped to the selected servers and
-`approval_policy = "never"` for the phase. A missing server,
+`approval_policy = "never"` for the phase. Claude resolves listed
+environment variables in the server configuration. Codex forwards the
+listed names to that server and keeps its model-shell environment
+policy. Credentials belong in the environment because the STDIO
+process runs with the configured command arguments. A missing server,
 malformed definition or unsupported transport stops a launch before the
 session. The runner evaluates the selection again on retry and when a
 Claude close opens a session.

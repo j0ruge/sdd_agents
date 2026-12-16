@@ -151,8 +151,9 @@ isso pede sessão real, e o item D reabre se a próxima `/sdd-plan` medir que n�
 Desde a ADR 0032, cada chapéu pode declarar nomes de servidores STDIO. O catálogo externo
 fornecido pelo operador em `SDD_MCP_CONFIG` autoriza esses nomes. Claude recebe o recorte sob
 `--strict-mcp-config`. O Codex aplica a mesma seleção na configuração da sessão e usa o evento
-de chamada como testemunha de violações. Uma lista vazia admite zero servidores. A verificação
-da autorização ocorre antes de abrir a fase ou a retomada.
+de chamada como testemunha de violações. O catálogo pode indicar variáveis exportadas pelo
+nome para cada servidor. Uma lista vazia admite zero servidores. O runner verifica a autorização
+antes de abrir a fase ou a retomada.
 
 ## 3. Gestão de contexto — o que o agente sabe agora
 

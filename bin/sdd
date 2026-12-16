@@ -3468,7 +3468,7 @@ codex_phase_skill() {
 }
 
 codex_role_context() {
-  local step="$1" hat="$2" skill path role
+  local step="$1" hat="$2" mcp="${3:-}" skill path role
   skill="$(codex_phase_skill "$step")"
   if [ -n "$skill" ]; then
     if path="$(codex_skill_file "$skill")"; then
@@ -3492,7 +3492,11 @@ codex_role_context() {
   printf '\nPhase boundary (%s), in addition to the Codex sandbox:\n' "$hat"
   printf 'Denied capabilities and commands: %s\n' "$(hat_disallowed "$step")"
   printf 'Allowed write paths: %s\n' "$(hat_writes "$step" | sed '/^$/d')"
-  printf 'Do not use MCP servers. Never read or write another mission worktree.\n'
+  if [ -n "$mcp" ]; then
+    printf 'Use only the authorized MCP servers %s when the task needs them. Never read or write another mission worktree.\n' "$mcp"
+  else
+    printf 'Do not use MCP servers. Never read or write another mission worktree.\n'
+  fi
 }
 
 # A provider with GitHub credentials cannot be limited to the worker's pr act by a prompt.
@@ -3603,7 +3607,7 @@ hat_mcp() {   # hat_mcp <step> — the MCP servers the hat may see; "" ⇒ --str
 
 hat_mcp_selection() {
   [ -n "$1" ] || return 0
-  python3 -I -S "$SDD_HOME/bin/sdd-mcp-config.py" "$REPO_ROOT" "$SDD_LAUNCH_MCP_CONFIG" "$1"
+  python3 -I -S "$SDD_HOME/bin/sdd-mcp-config.py" "$REPO_ROOT" "$SDD_LAUNCH_MCP_CONFIG" "$1" "$2"
 }
 
 hat_mcp_tools() {
@@ -6405,7 +6409,7 @@ run_phase() {
   local disallowed mcp selected_mcp writes
   disallowed="$(hat_disallowed "$pstep")"
   mcp="$(hat_mcp "$pstep")"
-  selected_mcp="$(hat_mcp_selection "$mcp")" || die "MCP authorization refused for hat $hat"
+  selected_mcp="$(hat_mcp_selection "$mcp" "$PHASE_ENGINE")" || die "MCP authorization refused for hat $hat"
   writes="$(hat_writes "$pstep")"
   if [ -n "$resume_sid" ]; then
     prompt="The gate for phase $phase failed: ${GATE_WHY}
@@ -6439,7 +6443,7 @@ missing and write the artifacts. The gate will be re-evaluated."
     case "$phase" in PR|KAIZEN) die "$phase does not open a Codex campaign session" ;; esac
     [ -n "$hat" ] || die "$phase is not a Codex campaign phase"
     [ -x "$SDD_HOME/bin/sdd-codex" ] || die "Codex adapter not installed at $SDD_HOME/bin/sdd-codex"
-    role_context="$(codex_role_context "$pstep" "$hat")" \
+    role_context="$(codex_role_context "$pstep" "$hat" "$mcp")" \
       || die "required Codex skill $(codex_phase_skill "$pstep") is not installed — run 'sdd preflight'"
     prompt="$prompt
 
@@ -14696,7 +14700,7 @@ blocks the transition, say what it is and stop — but do not stop to request pe
   local -a close_effort=() close_read_rules=() close_mcp_tools=()
   local close_mcp selected_mcp
   close_mcp="$(hat_mcp "$phase")"
-  selected_mcp="$(hat_mcp_selection "$close_mcp")" || die "MCP authorization refused for hat $(phase_hat "$phase")"
+  selected_mcp="$(hat_mcp_selection "$close_mcp" claude)" || die "MCP authorization refused for hat $(phase_hat "$phase")"
   if [ -n "$EFFORT_TICKET" ]; then close_effort=(--effort "$EFFORT_TICKET"); fi
   mapfile -t close_read_rules < <(kit_read_rules)
   mapfile -t close_mcp_tools < <(hat_mcp_tools "$selected_mcp")

@@ -223,7 +223,7 @@ def phase_mcp(path):
         for name, server in servers.items():
             if not re.fullmatch(r"[A-Za-z0-9_-]+", name) or not isinstance(server, dict):
                 raise ValueError
-            if server.keys() != {"command", "args"}:
+            if not {"command", "args"} <= server.keys() <= {"command", "args", "env_vars"}:
                 raise ValueError
             command, arguments = server["command"], server["args"]
             if not isinstance(command, str) or "\0" in command or not Path(command).is_absolute():
@@ -231,31 +231,52 @@ def phase_mcp(path):
             if not isinstance(arguments, list) or any(
                     not isinstance(argument, str) or "\0" in argument for argument in arguments):
                 raise ValueError
+            env_vars = server.get("env_vars", [])
+            if (not isinstance(env_vars, list) or any(not isinstance(variable, str) or
+                    not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", variable) for variable in env_vars) or
+                    len(set(env_vars)) != len(env_vars)):
+                raise ValueError
         return servers
     except (KeyError, TypeError, ValueError, OSError):
         raise ValueError("invalid authorized MCP projection") from None
 
 
-def mcp_override(servers):
+def mcp_override(servers, environment):
     entries = []
+    launcher = ["-I", "-S", str(Path(__file__).resolve()), "--launch-mcp"]
     for name, server in servers.items():
-        command = json.dumps(server["command"], ensure_ascii=False)
-        arguments = json.dumps(server["args"], ensure_ascii=False)
-        # Selecting a server is the operator grant for that server only.
-        entries.append(f'{json.dumps(name)}={{command={command}, args={arguments}, '
-                       'default_tools_approval_mode="approve"}')
-    # DEL is legal in a JSON string but must be escaped in TOML.
-    return ("mcp_servers={" + ", ".join(entries) + "}").replace("\x7f", r"\u007f")
+        env_vars = server.get("env_vars", [])
+        if any(variable not in environment for variable in env_vars):
+            raise ValueError(f"MCP server '{name}': a variable named in env_vars is unavailable")
+        payload = f"SDD_MCP_LAUNCH_{uuid.uuid4().hex}"
+        # O argv carrega a referência; cada servidor recebe apenas sua definição.
+        environment[payload] = json.dumps([server["command"], server["args"]])
+        args = json.dumps([*launcher, payload])
+        entries.append(f'{json.dumps(name)}={{command={json.dumps(sys.executable)}, args={args}, '
+                       f'env_vars={json.dumps([*env_vars, payload])}, default_tools_approval_mode="approve"}}')
+    # DEL também precisa de escape quando o caminho do próprio kit entra em TOML.
+    return ("mcp_servers={" + ", ".join(entries) + "}").replace("\\x7f", r"\\u007f")
 
 
-def never_escalate(read_only, network, allowed_domains=(), private_git=None, mcp_servers=None):
+def launch_mcp(payload):
+    try:
+        if not re.fullmatch(r"SDD_MCP_LAUNCH_[a-f0-9]{32}", payload):
+            raise ValueError
+        command, arguments = json.loads(os.environ.pop(payload))
+        os.execv(command, [command, *arguments])
+    except (KeyError, OSError, TypeError, ValueError):
+        print("sdd-codex: could not start the selected MCP server", file=sys.stderr)
+        return 1
+
+
+def never_escalate(read_only, network, allowed_domains=(), private_git=None, mcp_config=None):
     # Ignore exec policy files too. A prefix rule granting allow can dispatch a command
     # outside the sandbox without an approval, even with approval_policy=never.
     cwd = json.dumps(str(Path.cwd()), ensure_ascii=False)
     settings = [
         "-c", 'approval_policy="never"',
         "-c", f'projects={{{cwd} = {{trust_level = "untrusted"}}}}',
-        "-c", mcp_override(mcp_servers or {}),
+        "-c", mcp_config or 'mcp_servers={}',
         "-c", 'features.apps=false',
         "-c", 'features.plugins=false',
         "-c", 'features.hooks=false',
@@ -666,6 +687,8 @@ def stream_turn(child, args, version, private_git=None, deadline=None, mcp_serve
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--launch-mcp":
+        return launch_mcp(sys.argv[2])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--sandbox-check")
@@ -732,10 +755,12 @@ def main():
             if args.qa_host is not None:
                 allowed_domains = (qa_app_host(args.qa_host),)
             mcp_servers = phase_mcp(args.mcp_config)
+            environment = git_environment()
+            mcp_config = mcp_override(mcp_servers, environment) if mcp_servers else None
             private = None if args.read_only else PrivateGitTurn(stack, Path.cwd(), binary)
             cmd.extend([*REQUIRED_FLAGS, "--model", args.model,
                         *never_escalate(args.read_only, network, allowed_domains,
-                                        private.private if private else None, mcp_servers)])
+                                        private.private if private else None, mcp_config)])
             cmd.extend(shell_policy(private))
             if args.effort:
                 cmd.extend(["-c", f"model_reasoning_effort={json.dumps(args.effort)}"])
@@ -746,7 +771,7 @@ def main():
             deadline = time.monotonic() + timeout_seconds
             with subprocess.Popen([timeout_bin, "--kill-after=5s", f"{timeout_seconds}s", *cmd],
                                   stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
-                                  env=git_environment()) as child:
+                                  env=environment) as child:
                 def forward_signal(number, _frame):
                     if child.poll() is None:
                         child.send_signal(number)
