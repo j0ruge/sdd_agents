@@ -4,7 +4,7 @@ fase: QA
 status: done
 data: 2026-12-16 07:11
 gate: "O reteste em d668f161c301364965feb6a89a195afb2e642c13 confirmou a variável nomeada, a resposta autorizada, a recusa alheia e a ausência do argumento privado no argv da CLI Codex. Provas em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-green.jsonl."
-qa_tested_head: 3c0697789e4dd8d54844b639e2dee07194b27492
+qa_tested_head: 320dc8f6c7629351a8e9dbebe514c17ab8c3e511
 ---
 
 # Handoff QA · L6h
