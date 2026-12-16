@@ -114,10 +114,11 @@ fixing it. A logic failure found in a browser follows the same route.
 Open a pending `F<n>` for each fixable defect with a clear technical cause. Give the executor
 an exact reference in the description of the checkpoint row.
 
-- With an interface, name the open BUG record that holds the reproduction.
-- Without an interface, write an entry labeled with its F<n> ID in `30-handoff-qa.md`. Include
-  the command, input, observed result and expected result. Point the checkpoint description to
-  that entry and keep it in the handoff through the retest.
+- When an open BUG record holds the reproduction, name it in the increment.
+- When no BUG record exists, including in a project with an interface, write an
+  entry labeled with its F<n> ID in `30-handoff-qa.md`. Record the
+  command, input, observed result and expected result. Name the affected journey in a browser case.
+  Point the checkpoint description to that entry and keep it in the handoff through the retest.
 
 The row goes in `checkpoint.md`:
 
@@ -140,8 +141,9 @@ here can act on it, while `deferred` is NAMED in the gate's own passing reason o
 because somebody will act on it in a mission that has not opened yet.
 
 With an interface, after an `F<n>` is done the runner sends the QA back to `qa-execution`
-(`QA:exec`). The skill retests the affected journey and moves the fixed bugs' `Status:`, then
-this session updates the handoff (§6). Without an interface, the runner returns to `QA:close`.
+(`QA:exec`). The skill retests the affected journey from the BUG or handoff reference and
+updates the report. Existing bug records receive the new `Status:`. This session then updates
+the handoff (§6). Without an interface, the runner returns to `QA:close`.
 There, repeat the affected terminal journey and record the result and tested SHA in the handoff.
 The route is the runner's: **this session never invokes the `qa-*` skills, not even through the
 `Skill` tool.**
@@ -237,8 +239,8 @@ installs the agents and the config there but never the templates:
   the tree. Record it for a walked journey and for a confirmed skip;
 - **TL;DR** in ≤5 lines: how many journeys walked, how many findings, how many became specs, how
   many became fixes, how many went to the human;
-- **artifacts**: the dated report, new specs, registered bugs, or matching `F<n>` reproduction
-  entries in the handoff without an interface. Keep each entry when you add its retest result;
+- **artifacts**: the dated report, new specs, registered bugs, and matching `F<n>` reproduction
+  entries in the handoff for findings without a BUG record. Keep each entry with its retest result;
 - **boot of the next phase** (REVIEW): what the reviewer needs to know about what QA saw;
 - **Decisions for a Human**, **risks and not-dones**, **out-of-scope findings**.
 

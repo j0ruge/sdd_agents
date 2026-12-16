@@ -50,11 +50,10 @@ prompt says which in its `Why this phase:` line — the gate's own sentence. Act
 **The ID prefix tells you where the detail lives**, and only that — the work is the same:
 
 - `I<n>` — a slice of the plan; the *why* is in `01-plano.md § Incrementos`;
-- `F<n>` — a fix the QA phase asked for. With an interface,
-  open the BUG record named by the increment or execution notes. Without an interface,
-  read the matching F<n> entry in 30-handoff-qa.md.
-  A legacy increment that names a BUG record carries its reproduction there. For a logic defect,
-  write the regression test in the `TEST_CMD` suite and observe the failure before fixing it.
+- `F<n>` — a fix the QA phase asked for. Open the BUG record named by the increment or the
+  execution notes of a legacy row. When the increment points to the handoff,
+  read the matching F<n> entry in 30-handoff-qa.md. For a logic defect, write the regression test
+  in the `TEST_CMD` suite and observe the failure before fixing it.
 - `R<n>` — a finding the REVIEW phase raised; the detail is in the **most recent**
   `40-review-r<N>.md`, under the findings table and `## Incrementos de conserto (R<n>)`. Read the
   finding there before writing the test: the Check names the sensor, the report names the defect.
@@ -100,9 +99,11 @@ Before touching anything, run `TEST_CMD`.
 
 In this order, no shortcuts:
 
-1. **Red** — start with the test for the increment's Check. For an `F<n>` with a browser journey spec
-   from QA, run that spec. For a new regression, write the test first and run it. **Watch it fail**
-   with the defect present, using the reproduction that the increment points to.
+1. **Red** — start with the test for the increment's Check.
+   For a feature increment, test the behavior in its Check.
+   For a defect fix, use the recorded reproduction. When QA supplied a browser journey spec
+   for an `F<n>`, run that spec first. Write any new test the Check needs and **watch it fail**
+   before changing the implementation.
 2. **Green** — the simplest implementation that makes it pass. Not the most elegant, not the most
    general: the simplest. YAGNI.
 3. **Refactor** — only when there is real duplication, and with the suite green throughout.

@@ -326,11 +326,12 @@ journeys in a project with no browser is the paperwork `skipped` exists to avoid
 
 The QA hat writes a failing browser journey spec in `E2E_DIR` when the journey itself is defective.
 For a fixable logic defect, even when found through a browser, QA opens an `F<n>` with a
-reproduction and the executor writes the regression in the `TEST_CMD` suite. With a browser,
-the increment points to the BUG record. Without a browser, it points to the matching `F<n>`
-entry in `30-handoff-qa.md` with the command, input, observed result and expected result.
-The Check covers both the regression and the affected journey. After the fix, the browser route
-updates the report through `QA:exec`. The terminal route repeats the journey at `QA:close` and
+reproduction and the executor writes the regression in the `TEST_CMD` suite. The increment names
+the BUG record when one exists, or the matching `F<n>` entry in `30-handoff-qa.md` with the
+command, input, observed result and expected result. A finding without a BUG record can use the
+handoff in either QA route. The Check covers both the regression and the affected journey.
+After the fix, `QA:exec` retests from the named reproduction and updates the browser report.
+The terminal route repeats the journey at `QA:close` and
 records the retest and the tested SHA in the handoff.
 
 **Passes when:** `30-handoff-qa.md` exists and (`status: skipped` **or** `status: done` and all of the

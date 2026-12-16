@@ -463,9 +463,17 @@ hat_promise_probes() {
     fail "hat: QA lost the distinction between browser specs and executor-owned logic tests or changed its write boundary"
   fi
 
-  local ex_start
+  local ex_start ex_tdd
   ex_start="$(awk '/^## 2\. /{s=1; next} s && /^## /{s=0} s' "$ROOT/agents/sdd-executor.md")"
-  if grep -qF 'entry labeled with its F<n> ID in `30-handoff-qa.md`' <<< "$q4" \
+  ex_tdd="$(awk '/^## 3\. /{s=1; next} s && /^## /{s=0} s' "$ROOT/agents/sdd-executor.md")"
+  if grep -qF 'For a feature increment, test the behavior in its Check' <<< "$ex_tdd" \
+     && grep -qF 'For a defect fix, use the recorded reproduction' <<< "$ex_tdd"; then
+    pass "hat: the executor uses the planned behavior for Red on a feature and the reproduction on a fix"
+  else
+    fail "hat: the executor does not distinguish a feature Check from a defect reproduction in Red"
+  fi
+  if grep -qF 'When no BUG record exists, including in a project with an interface' <<< "$q4" \
+     && grep -qF 'entry labeled with its F<n> ID in `30-handoff-qa.md`' <<< "$q4" \
      && grep -qF 'command, input, observed result and expected result' <<< "$q4" \
      && grep -qF 'read the matching F<n> entry in 30-handoff-qa.md' <<< "$ex_start" \
      && grep -qF 'the BUG record named by the increment' <<< "$ex_start" \
