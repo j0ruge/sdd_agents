@@ -4406,6 +4406,117 @@ rm -f "$FIX/.sdd/logs/pr-state" "$FIX/.sdd/logs/pr-head"
 assert_eq "gate_PR says it could not read the head, never that the head differs" "PR|1|0" \
   "$pru_phase|$(grep -c 'could not read the head of PR' <<< "$pru_why")|$(grep -c 'is at' <<< "$pru_why")"
 
+# Follow the QA hat's recovery command in a copy of the live PR fixture.
+refuted_qa_recovery() (
+  local recovery mission_dir artifact archive base_blob archive_blob blocked reopened boot after_qa
+  local outcome absent_why full_text body truncated whole review
+  recovery="$(mktemp -d "$SDD_STATE_FIX/refuted-qa-XXXXXX")" || return 1
+  cp -a -- "$FIX/." "$recovery/" || return 1
+  python3 -I - "$recovery/.stub/gh" "$FIX" "$recovery" <<'PY' || return 1
+from pathlib import Path
+import sys
+
+stub = Path(sys.argv[1])
+stub.write_text(stub.read_text().replace(*sys.argv[2:]))
+PY
+  cd -- "$recovery" || return 1
+  export PATH="$recovery/.stub:$PATH"
+  mission_dir="docs/handoffs/$MISSION"
+  artifact="$mission_dir/30-handoff-qa.md"
+  local qa_prompt="$ROOT/agents/sdd-qa.md"
+  local expected
+  expected="$(printf '%s\n' '- kit: preserve the whole finding' \
+    '  The first continuation identifies the failure.' \
+    '  The second continuation explains the recovery.')"
+  cp -- "$artifact" .sdd/logs/refuted-qa-before.md || return 1
+  cp -- .sdd/config.sh .sdd/logs/refuted-config-before.sh || return 1
+  printf '\nE2E_CMD=true\nQA_DOCS_PATH=".sdd/refuted-qa"\n' >> .sdd/config.sh
+  sed -i '2i qa: skipped' "$mission_dir/00-missao.md" || return 1
+  {
+    printf -- '---\nfase: QA\nstatus: blocked\n---\n\n# Blocked QA\n\n'
+    printf '## TL;DR\nA stale refutation appears only in the archive.\n\n'
+    printf '%s\n\n' "$expected"
+    printf '%s\n' '- A separate finding about the target stays in the same archive.'
+  } > "$artifact"
+  git add -- "$mission_dir/00-missao.md" "$artifact" && git commit -qm "test: refuted QA has a tracked finding" || return 1
+  base_blob="$(git rev-parse "HEAD:$artifact")" || return 1
+  blocked="$("$SDD" why "$MISSION" QA 2>&1 || true)"
+  archive="$mission_dir/29-qa-refutada-$(git rev-parse HEAD).md"
+  local recipe expected_recipe
+  recipe="$(awk '
+    /^When the plan declares / { section=1 }
+    section && /^Under the declaration / { exit }
+    section && /^   ```bash$/ { capture=1; next }
+    capture && /^   ```$/ { exit }
+    capture { sub(/^   /, ""); print }
+  ' "$qa_prompt")"
+  expected_recipe='sha=$(git rev-parse HEAD) &&
+  archive="29-qa-refutada-$sha.md" &&
+  test ! -e "$archive" && test ! -L "$archive" &&
+  git mv -- 30-handoff-qa.md "$archive"'
+  if [ "$recipe" = "$expected_recipe" ]; then
+    [ ! -e "$archive" ] && [ ! -L "$archive" ] && git mv -- "$artifact" "$archive" || return 1
+  elif [ -z "$recipe" ] && grep -qF 'delete this handoff' "$qa_prompt" \
+       && grep -qF 'git rm docs/handoffs/<mission>/30-handoff-qa.md' "$qa_prompt"; then
+    git rm -q -- "$artifact" || return 1
+  else
+    printf 'unknown QA recovery recipe\n'
+    return 1
+  fi
+  sed -i '/^qa: skipped$/d' "$mission_dir/00-missao.md" || return 1
+  git add -- "$mission_dir/00-missao.md" && git commit -qm "test: apply the QA recovery recipe" || return 1
+  archive_blob="$(git rev-parse --verify "HEAD:$archive" 2>/dev/null || true)"
+  reopened="$("$SDD" phase "$MISSION" 2>&1)"
+  local why
+  why="$("$SDD" why "$MISSION" QA 2>&1 || true)"
+  boot="$("$SDD" run "$MISSION" --dry-run --phase QA 2>&1)"
+  cp -- .sdd/logs/refuted-config-before.sh .sdd/config.sh || return 1
+
+  local context
+  mkdir -p .sdd/logs/refuted-later-handoffs || return 1
+  for review in "$mission_dir"/40-review-r*.md "$mission_dir/45-docs.md" "$mission_dir/50-pr.md"; do
+    [ -f "$review" ] && mv -- "$review" .sdd/logs/refuted-later-handoffs/ || return 1
+  done
+  context="$("$SDD" boot "$MISSION" QA 2>&1)"
+  cp -- .sdd/logs/refuted-qa-before.md "$artifact" || return 1
+  git add -- "$artifact" && git commit -qm "test: a fresh QA proves the fixture" || return 1
+  after_qa="$("$SDD" phase "$MISSION" 2>&1)"
+  mv -- .sdd/logs/refuted-later-handoffs/*.md "$mission_dir/" || return 1
+
+  printf '# Pull request\n' > .sdd/logs/pr-body
+  outcome="$("$SDD" phase "$MISSION" 2>&1)"
+  absent_why="$("$SDD" why "$MISSION" PR 2>&1 || true)"
+  if [ -f "$archive" ]; then
+    full_text="$(awk '/^- kit:/{inside=1} inside && /^$/{exit} inside{print}' "$archive")"
+    printf '# Pull request\n\n%s\n' "$full_text" > .sdd/logs/pr-body
+    body="$(gh pr view https://github.com/fixture/repo/pull/1 --json state,body | sed '1d')"
+    whole="$("$SDD" phase "$MISSION" 2>&1)"
+    printf '# Pull request\n\n%s\n' "$(sed '$d' <<< "$full_text")" > .sdd/logs/pr-body
+    truncated="$("$SDD" phase "$MISSION" 2>&1)"
+    local truncated_text
+    truncated_text="$(gh pr view https://github.com/fixture/repo/pull/1 --json state,body | sed '1d')"
+    if grep -qF '30-handoff-qa.md has status: blocked' <<< "$blocked" &&
+       [ "$archive_blob" = "$base_blob" ] && [ "$reopened" = QA ] &&
+       grep -qF 'missing 30-handoff-qa.md' <<< "$why" &&
+       grep -qF 'QA:plan' <<< "$boot" &&
+       grep -qF 'From 20-handoff-exec.md' <<< "$context" &&
+       ! grep -qF 'A stale refutation appears only in the archive.' <<< "$context" &&
+       [ "$after_qa" = REVIEW ] &&
+       [ "$outcome" = PR ] && grep -qF 'carries 0 of the 1 kit: line(s)' <<< "$absent_why" &&
+       [ "$body" = "$(printf '# Pull request\n\n%s' "$expected")" ] && [ "$whole" = DONE ] &&
+       [ "$truncated" = DONE ] && [ "$truncated_text" != "$body" ]; then
+      printf 'reopened with the whole item\n'
+      return 0
+    fi
+  fi
+  printf 'archive=%s; QA=%s; QA reason=%s; QA after replacement=%s; PR without item=%s; PR reason=%s\n' \
+    "${archive_blob:-missing}" "$reopened" "$why" "$after_qa" "$outcome" "$absent_why"
+)
+refuted_qa_result="$(refuted_qa_recovery)"
+assert_eq "refuted QA reopens and its archived kit item reaches the PR whole" \
+  "reopened with the whole item" "$refuted_qa_result"
+
+
 # 1e. KIT — every `- kit:` line of the handoffs travels in the PR body (item 8 of
 #     20261121-l3-gates-do-fim-da-linha): a finding about the kit born in a target repo reaches the
 #     human there, or is lost. Two real lines in 20-handoff-exec.md, one more inside a fence and one

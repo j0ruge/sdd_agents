@@ -809,7 +809,8 @@ check pr-body.md '^\*\*Sensores novos\*\* \(<rodam no CI a partir deste PR \| ro
 # The third is the sentence of the "Como verificar" comment, never the bare command: another section
 # that cites `sdd preflight` would leave that rule with no probe (finding #5 of r1 of L3).
 CHECKS_RUN=$((CHECKS_RUN + 1))
-if grep -qF -- '- kit: <a linha completa do handoff>' "$T/pr-body.md" \
+if grep -qF -- '- kit: <o item completo do handoff>' "$T/pr-body.md" \
+   && grep -qF -- '  <continuações do mesmo achado, se houver>' "$T/pr-body.md" \
    && grep -qF -- '- [x] <pendência do plano já respondida> — <a resposta em uma linha>' "$T/pr-body.md" \
    && grep -qF 'a linha do gate é `sdd preflight`' "$T/pr-body.md"; then
   pass "pr-body.md: the body has a place for the kit lines, the answered question and the preflight line"

@@ -3863,10 +3863,10 @@ mut_RUN_degraded_label_blind() {
 # already all-A when it was approved, so the gate PASSES and the mission walks past a report
 # nobody read. It is the sabotage that fails OPEN, and the one a fixture of three rounds cannot
 # see: with REVIEW_MAX_ITER at 3 the two orders agree, which is exactly why check-gates.sh has to
-# spend a fourth fixture on `r10`. The `sort -V` of health_skills (bin/sdd:1339) is left ALONE —
-# the sed anchors on `ls -1d $pattern` — so what dies is the picker and nothing else.
+# spend a fourth fixture on `r10`. Reuse the mutation scoped to the handoff picker, which
+# keeps the version sort in health_skills intact.
 mut_RUN_sort_lexi() {
-  sed -i 's@ls -1d $pattern 2>/dev/null | sort -V@ls -1d $pattern 2>/dev/null | sort@' "$1"
+  mut_CENSUS_boot_bill_lexicographic "$1"
 }
 
 # Turns the existence guard into a tautology, so `sdd install` walks into the sed again with a
