@@ -78,12 +78,20 @@ you check it:
 3. nothing in the diff reaches the user → `status: skipped`, citing the plan's decision and the
    files you read;
 4. something reaches the user → `status: blocked`, naming the files. Give the human the whole
-   recovery in the target repository. Take `<sha>` from `git rev-parse HEAD`. In the mission's
-   handoff directory, use `git mv --` to move `30-handoff-qa.md` to `29-qa-refutada-<sha>.md`.
-   If the destination exists or the move fails, stop before editing `00-missao.md`. After a
-   successful move, remove `qa: skipped` from `00-missao.md`, commit both changes together and
-   run `sdd run <mission>`. The archive preserves the blocked verdict and its findings. The
-   resumed QA writes its next verdict at `30-handoff-qa.md`.
+   recovery in the target repository. In the mission's handoff directory, archive the
+   blocked verdict as `29-qa-refutada-<sha>.md`.
+
+   ```bash
+   sha=$(git rev-parse HEAD) &&
+     archive="29-qa-refutada-$sha.md" &&
+     test ! -e "$archive" && test ! -L "$archive" &&
+     git mv -- 30-handoff-qa.md "$archive"
+   ```
+
+   If this command fails, stop before editing `00-missao.md`. After a successful move, remove
+   `qa: skipped` from `00-missao.md`, commit both changes together and run `sdd run <mission>`.
+   The archive preserves the blocked verdict and its findings. The resumed QA writes its next
+   verdict at `30-handoff-qa.md`.
 
 Under the declaration never walk, never create `docs/qa/`, and never write `status: done`.
 

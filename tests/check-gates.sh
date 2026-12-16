@@ -4441,9 +4441,22 @@ PY
   base_blob="$(git rev-parse "HEAD:$artifact")" || return 1
   blocked="$("$SDD" why "$MISSION" QA 2>&1 || true)"
   archive="$mission_dir/29-qa-refutada-$(git rev-parse HEAD).md"
-  if grep -qF 'git mv --' "$qa_prompt" && grep -qF '29-qa-refutada-<sha>.md' "$qa_prompt"; then
+  local recipe expected_recipe
+  recipe="$(awk '
+    /^When the plan declares / { section=1 }
+    section && /^Under the declaration / { exit }
+    section && /^   ```bash$/ { capture=1; next }
+    capture && /^   ```$/ { exit }
+    capture { sub(/^   /, ""); print }
+  ' "$qa_prompt")"
+  expected_recipe='sha=$(git rev-parse HEAD) &&
+  archive="29-qa-refutada-$sha.md" &&
+  test ! -e "$archive" && test ! -L "$archive" &&
+  git mv -- 30-handoff-qa.md "$archive"'
+  if [ "$recipe" = "$expected_recipe" ]; then
     [ ! -e "$archive" ] && [ ! -L "$archive" ] && git mv -- "$artifact" "$archive" || return 1
-  elif grep -qF 'delete this handoff' "$qa_prompt" && grep -qF 'git rm docs/handoffs/<mission>/30-handoff-qa.md' "$qa_prompt"; then
+  elif [ -z "$recipe" ] && grep -qF 'delete this handoff' "$qa_prompt" \
+       && grep -qF 'git rm docs/handoffs/<mission>/30-handoff-qa.md' "$qa_prompt"; then
     git rm -q -- "$artifact" || return 1
   else
     printf 'unknown QA recovery recipe\n'

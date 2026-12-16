@@ -92,7 +92,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-executor` na missão `20261121-l5-saida-humana-e-contrato-do-runner` (2026-11-25)
 
 - [ ] **O fixture de fast-forward do close esconde falhas na criação do remoto** —
-  `tests/check-gates.sh:7699` (`git clone`) — uma rodada de `--only` parou em `HARNESS-BROKEN` sem o diretório
+  `tests/check-gates.sh:7712` (`git clone`) — uma rodada de `--only` parou em `HARNESS-BROKEN` sem o diretório
   `peer`. O bloco descarta stderr do push e do clone e só acusa a comparação do fast-forward.
   Direção: validar a preparação do remoto e mostrar qual comando falhou antes de medir o close.
   Fonte: `docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/checkpoint-notas.md`
@@ -182,8 +182,9 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-28)
 
 - [ ] **O remédio do `qa: skipped` refutado apaga, com o handoff, os achados fora de escopo dele** —
-  `agents/sdd-qa.md:82` (`git mv --`) — o `git rm` do `30-handoff-qa.md` tira da árvore a seção
-  "Achados fora de escopo", e o achado do kit que só existia ali (a issue #359) ficou só no histórico do alvo:
+  `agents/sdd-qa.md:88` (`git mv --`) — a âncora atual indica a recuperação corrigida. Na
+  receita anterior, `git rm` tirava da árvore a seção "Achados fora de escopo" do
+  `30-handoff-qa.md`; o achado do kit que só existia ali (a issue #359) ficou só no histórico do alvo:
   o humano seguiu a receita no `magic_tutor` (`74c5610`) e só o achou na retro da sessão. Direção: o passo 4
   manda levar antes os achados do kit ao `TODO.md` do kit, ou o runner os colhe antes do `git rm`.
   — descoberto pela retro do `sdd` no `20261103-perfil-por-tipo` do `magic_tutor` (2026-11-03)
