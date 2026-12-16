@@ -1054,8 +1054,9 @@ review — and the autonomy rows of that very run then stamped the sha of the co
 made, recording a kit version that existed only because the run created it.
 
 Around every session that can commit — the two in `sdd run`'s loop, `sdd retry`, and `sdd close` —
-the runner samples the kit's `HEAD` plus its working-tree state before and after. A difference gets
-one `warn` and one `KIT-TOUCHED` line in `.sdd/logs/<mission>/pipeline.log`, naming both stamps.
+the runner samples the kit's `HEAD` plus its working-tree state before and after. A divergence
+outside the documentation exception gets one `warn` and one `KIT-TOUCHED` line in
+`.sdd/logs/<mission>/pipeline.log`, naming both stamps.
 Since #233 the working-tree sample is the dirty tree **by path and content** (`kit_guard_tree`: one
 `XY path` plus the md5 of the file and, since the Codex reviews of PR #237, its executable bit, or a
 symlink's target text — the entry as git stores it — and the path's index entry, mode and blob, so
@@ -1067,7 +1068,14 @@ changed), (mode changed), (index changed), (no longer dirty)>`, appended after t
 the admission and the terminal's `BLOCKED` line carries the whole clause. The price, accepted: a
 human who keeps the kit dirty and saves a file in it while a target's phase runs stops that line.
 
-Since `20260903-a-fronteira-do-chapeu` it **stops the line**: the difference arms `KIT_TOUCHED_WHY`,
+[ADR 0031](adr/0031-kit-guard-external-docs-fast-forward.md) defines the documentation exception.
+The runner checks one external fast-forward entry in the kit's reflog, equal verified dirty trees,
+and changes confined to `docs/`, `TODO.md` and `tests/health-baseline.txt` throughout the new history.
+A side-branch synchronization must match its second parent outside that list when the second parent
+already belonged to the starting history. A verified advance emits one `KIT-DOCS-FF` warning with
+the phase and both full SHAs. The phase continues and the guard refreshes its samples.
+
+Since `20260903-a-fronteira-do-chapeu` it **stops the line**: an unproven difference arms `KIT_TOUCHED_WHY`,
 and `hat_crossed_escalation` — the one door it shares with the hat guard below — turns it into rc 3
 and a `kit-touched` ledger row after the session's own row. The cost is named on both sides: a human
 editing the kit in another terminal while a mission runs is a real false positive, and now it

@@ -5970,6 +5970,208 @@ kitguard_sessions() { cat "$KIT_SESSION_COUNT" 2>/dev/null || printf 0; }
 # would make the regime fail the day the phase list grows — an assertion about the wrong thing.
 kitguard_has()      { if grep -qF "$2" <<< "$1"; then printf 1; else printf 0; fi }
 
+# #311: a target session sees a real Git fast-forward of the kit. The session
+# counter proves it reached the retry after a warning. A second change in that
+# retry must still be detected.
+kitguard_ff_history() (
+  set -e
+  local kit="$1" scenario="$2" seed before first other
+  cd "$kit"
+  git config user.name Fixture
+  git config user.email fixture@example.com
+  mkdir -p docs tests
+  printf 'before\n' > docs/ff-journal.md
+  printf 'old\n' > bin/ff-canary
+  printf 'outside the allowed paths\n' > tests/ff-original.txt
+  git add -- docs/ff-journal.md bin/ff-canary tests/ff-original.txt
+  git commit -qm 'fixture: seed the kit'
+  seed="$(git rev-parse HEAD)"
+
+  case "$scenario" in
+    sync|side-revert|sync-resolution|sync-foreign)
+      git branch ff-side "$seed"
+      if [ "$scenario" = sync-foreign ]; then
+        git switch -qc ff-foreign "$seed"
+        printf 'foreign behavior\n' > bin/ff-foreign
+        git add -- bin/ff-foreign
+        git commit -qm 'fixture: behavior from outside the starting history'
+        other="$(git rev-parse HEAD)"
+        git switch -q main
+      fi
+      printf 'already present on the kit base\n' > bin/ff-canary
+      git commit -qam 'fixture: establish the behavior before the session'
+      before="$(git rev-parse HEAD)"
+      git switch -q ff-side
+      printf 'documentation from the side branch\n' > docs/ff-side.md
+      git add -- docs/ff-side.md
+      git commit -qm 'fixture: document the side branch'
+      if [ "$scenario" = side-revert ]; then
+        printf 'intermediate behavior\n' > bin/ff-canary
+        git commit -qam 'fixture: change behavior on the side branch'
+        git show "$seed:bin/ff-canary" > bin/ff-canary
+        git commit -qam 'fixture: restore behavior on the side branch'
+      fi
+      git merge -q --no-ff --no-commit "${other:-$before}"
+      if [ "$scenario" = sync-resolution ]; then
+        printf 'behavior introduced by the merge\n' > bin/ff-resolution
+        git add -- bin/ff-resolution
+      fi
+      git commit -qm 'fixture: synchronize the side branch'
+      git switch -qc ff-integration main
+      git merge -q --no-ff -m 'fixture: integrate the docs branch' ff-side
+      first="$(git rev-parse HEAD)"
+      ;;
+    *)
+      before="$seed"
+      git switch -qc ff-integration
+      printf 'first documentation change\n' > docs/ff-doc.md
+      git add -- docs/ff-doc.md
+      git commit -qm 'fixture: update documentation'
+      first="$(git rev-parse HEAD)"
+      printf 'record a finding\n' > TODO.md
+      printf 'todo-findings 1\n' > tests/health-baseline.txt
+      git add -- TODO.md tests/health-baseline.txt
+      git commit -qm 'fixture: update the backlog and its baseline'
+      case "$scenario" in
+        bin|agents|templates|config|tests)
+          printf 'outside the allowed paths\n' > "$scenario/ff-forbidden"
+          git add -- "$scenario/ff-forbidden"
+          git commit -qm 'fixture: change a protected path'
+          ;;
+        rename)
+          git mv -- tests/ff-original.txt docs/ff-original.txt
+          git commit -qm 'fixture: rename a path into docs'
+          ;;
+        revert)
+          printf 'intermediate behavior\n' > bin/ff-canary
+          git commit -qam 'fixture: change behavior'
+          git show "$seed:bin/ff-canary" > bin/ff-canary
+          git commit -qam 'fixture: restore behavior'
+          ;;
+      esac
+      ;;
+  esac
+
+  git update-ref refs/remotes/origin/ff-first "$first"
+  git update-ref refs/remotes/origin/main HEAD
+  git switch -q main
+  case "$scenario" in
+    dirty-kept|dirty-edit|dirty-and-ff|index-error)
+      printf 'uncommitted before the session\n' >> docs/ff-journal.md
+      ;;
+  esac
+  test "$(git rev-parse HEAD)" = "$before"
+)
+
+kitguard_ff_case() {
+  local scenario="$1" expected="$2" kit="$OUTSIDE/ff-kit-$1" target="$OUTSIDE/ff-target-$1"
+  local before after want rc=0 setup_rc=0 log transcript expected_counts real_git
+  local flag="$OUTSIDE/ff-status-error-$1" shim="$OUTSIDE/ff-shim-$1"
+  git clone -q --shared "$FAKEKIT" "$kit" || { fail "kit-guard FF $scenario could not clone the kit"; return; }
+  kitguard_ff_history "$kit" "$scenario" > "$OUTSIDE/ff-history-$scenario.log" 2>&1
+  setup_rc=$?
+  if [ "$setup_rc" -ne 0 ]; then fail "kit-guard FF $scenario could not prepare its history"; return; fi
+  before="$(git -C "$kit" rev-parse HEAD)"
+  want="$(git -C "$kit" rev-parse origin/main)"
+  if [ "$scenario" = dirty-edit ]; then want="$before"; fi
+  kitguard_world "$target" "$kit" || { fail "kit-guard FF $scenario could not prepare the target"; return; }
+  kitguard_reset
+  real_git="$(command -v git)"
+  mkdir -p "$shim"
+  cat > "$shim/git" <<STUB
+#!/usr/bin/env bash
+if [ -e "$flag" ] && [ "\${1:-}" = -C ] && [ "\${2:-}" = "$kit" ]; then
+  case "$scenario:\${3:-}" in
+    status-error:status|index-error:ls-files)
+      : > "$shim/read-failed"
+      exit 97
+      ;;
+  esac
+fi
+exec "$real_git" "\$@"
+STUB
+  chmod +x "$shim/git"
+  if [ "$scenario" = index-error ]; then : > "$flag"; fi
+
+  cat > "$OUTSIDE/stub/claude" <<STUB
+#!/usr/bin/env bash
+set -euo pipefail
+n=\$(( \$(cat "$KIT_SESSION_COUNT" 2>/dev/null || echo 0) + 1 ))
+printf '%s\n' "\$n" > "$KIT_SESSION_COUNT"
+if [ "\$n" -eq 1 ]; then
+  case "$scenario" in
+    labelled) git -C "$kit" merge -q --ff-only origin/main ;;
+    reset) git -C "$kit" reset -q --hard origin/main ;;
+    two|session-then-ff)
+      if [ "$scenario" = two ]; then
+        env -u GIT_REFLOG_ACTION git -C "$kit" merge -q --ff-only origin/ff-first
+        env -u GIT_REFLOG_ACTION git -C "$kit" merge -q --ff-only origin/main
+      else
+        git -C "$kit" merge -q --ff-only origin/ff-first
+        env -u GIT_REFLOG_ACTION git -C "$kit" merge -q --ff-only origin/main
+      fi
+      ;;
+    dirty-edit)
+      printf 'edited during the session\n' >> "$kit/docs/ff-journal.md"
+      ;;
+    *)
+      env -u GIT_REFLOG_ACTION git -C "$kit" merge -q --ff-only origin/main
+      case "$scenario" in
+        dirty-and-ff) printf 'edited during the session\n' >> "$kit/docs/ff-journal.md" ;;
+        no-reflog) git -C "$kit" reflog expire --expire=all --all ;;
+        missing-anchor) git -C "$kit" reflog delete --rewrite 'HEAD@{1}' ;;
+        status-error) printf 'the status read must prove this state\n' >> "$kit/docs/ff-journal.md"; : > "$flag" ;;
+      esac
+      ;;
+  esac
+  : > "$KIT_COMMIT_MARK"
+elif [ "$scenario" = next-change ] && [ "\$n" -eq 2 ]; then
+  printf 'edited during the retry\n' >> "$kit/docs/ff-journal.md"
+fi
+cat "$STREAM_SAMPLE"
+STUB
+  chmod +x "$OUTSIDE/stub/claude"
+  transcript="$(cd "$target" && PATH="$shim:$PATH" "$kit/bin/sdd" run "$MISSION" 2>&1)" || rc=$?
+  log="$(cat "$target/.sdd/logs/$MISSION/pipeline.log" 2>/dev/null || true)"
+  after="$(git -C "$kit" rev-parse HEAD)"
+  assert_eq "kit-guard FF $scenario exercises the planned operation" "1 $want" "$(kitguard_touched) $after"
+  case "$expected" in
+    warn) expected_counts="2 1 0 0" ;;
+    next-stop) expected_counts="2 1 1 1" ;;
+    stop) expected_counts="1 0 1 1" ;;
+  esac
+  assert_eq "kit-guard FF $scenario classifies the divergence and controls continuation"     "$expected_counts"     "$(kitguard_sessions) $(grep -cF '  KIT-DOCS-FF  ' <<< "$log") $(grep -cF '  KIT-TOUCHED  ' <<< "$log") $(jq -s '[.[] | select(.kind=="kit-touched")] | length' "$LEDGER")"
+  if [ "$expected" != stop ]; then
+    assert_eq "kit-guard FF $scenario names the phase and both heads"       1 "$(kitguard_has "$log" "KIT-DOCS-FF  EXEC  kit_before=$before kit_after=$after")"
+    assert_eq "kit-guard FF $scenario emits the warning only once"       1 "$(grep -cF 'external documentation fast-forward' <<< "$transcript")"
+  fi
+  if [ "$expected" != warn ]; then
+    assert_eq "kit-guard FF $scenario keeps the stop exit code" 3 "$rc"
+  fi
+  case "$scenario" in
+    status-error|index-error)
+      assert_eq "kit-guard FF $scenario witnesses the failed read" 1 "$(test -e "$shim/read-failed" && printf 1 || printf 0)"
+      ;;
+    dirty-edit|dirty-and-ff|next-change)
+      if [ "$expected" = stop ]; then
+        assert_eq "kit-guard FF $scenario names the edited journal"           1 "$(kitguard_has "$log" 'docs/ff-journal.md (content changed)')"
+      else
+        assert_eq "kit-guard FF $scenario names the journal edited in the retry"           1 "$(kitguard_has "$log" 'docs/ff-journal.md')"
+      fi
+      ;;
+  esac
+}
+
+kit_ff_fails_before="$fails"
+for kit_ff_case in clean dirty-kept sync; do kitguard_ff_case "$kit_ff_case" warn; done
+for kit_ff_case in labelled reset two session-then-ff no-reflog missing-anchor status-error index-error \
+    bin agents templates config tests rename revert side-revert sync-resolution sync-foreign \
+    dirty-edit dirty-and-ff; do
+  kitguard_ff_case "$kit_ff_case" stop
+done
+kitguard_ff_case next-change next-stop
+if [ "$fails" -eq "$kit_ff_fails_before" ]; then pass "kit-guard: external docs fast-forward matrix"; fi
+
 # 1. THE INCIDENT. Exactly one KIT-TOUCHED for one divergence — not one per session, and
 #    `sessions:2` is what makes that sentence mean something: the retry guarantees there were two.
 #    `kit_before` and `kit_after` are demanded DIFFERENT: a line that printed the same stamp twice

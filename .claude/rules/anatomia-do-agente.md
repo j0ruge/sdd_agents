@@ -419,7 +419,9 @@ entrada do índice de cada caminho sujo (modo e blob) — `kit_guard_tree`, com 
 desde #240 a árvore chega ao `awk` por arquivos e nunca pelo ambiente, o status e o índice
 NUL-terminados (`hat_status_lines -z`), e o nome sai codificado como o `md5sum` o escapa; o
 HEAD está no carimbo, então a guarda lê os três lugares onde o git guarda um caminho —, e o
-motivo diz o que mudou: commits e caminhos); `hat_guard_check` nos três sítios onde
+motivo diz o que mudou: commits e caminhos). A [ADR 0031](../../docs/adr/0031-kit-guard-external-docs-fast-forward.md)
+registra a exceção que avisa `KIT-DOCS-FF` em um fast-forward externo verificável de docs, TODO
+e catraca, com árvore suja igual nas duas amostras. O `hat_guard_check` atua nos três sítios onde
 o `review_scope_check` só avisava, lendo commits **e** árvore contra `writes:`; o catálogo de
 mutação sabota **uma cópia** em `mktemp -d`. Desde #226 a suíte, o catálogo e todo
 `tests/check-*.sh` carregam `tests/isolate-git.sh` — uma definição, lista de
