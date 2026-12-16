@@ -3769,7 +3769,7 @@ phase_task() {
     EXEC)     printf '%s\n' "execute the NEXT pending increment of the checkpoint, in TDD, and commit" ;;
     QA:plan)  printf '%s\n' "plan the QA cycle for this mission: personas, journeys, scenarios and charters" ;;
     QA:exec)  printf '%s\n' "walk the journeys in persona and write the dated report + the bug registry. After a fix increment, retest the fixed bugs and move their Status. After a review correction, retest the affected journeys and update the mission report." ;;
-    QA:close|QA) printf '%s\n' "close the QA cycle: a confirmed finding becomes an e2e spec, a fixable bug becomes a fix increment, and write 30-handoff-qa.md" ;;
+    QA:close|QA) printf '%s\n' "close the QA cycle: commit e2e specs for browser journey defects, give a fixable logic defect to the executor as an F<n> with its reproduction, and write 30-handoff-qa.md" ;;
     REVIEW)   printf '%s\n' "review, reproduce and grade honestly; every finding that must be fixed becomes an R<n> increment in the checkpoint — you do NOT fix the code" ;;
     DOCS)     printf '%s\n' "sync the repo's living documentation with what this mission changed" ;;
     PR)       printf '%s\n' "push and open the PR carrying the evidence from the earlier phases" ;;

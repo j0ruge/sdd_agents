@@ -33,6 +33,10 @@ qa_tested_head: <Apenas no handoff de QA. SHA completo da árvore avaliada.>
 
 ## Artefatos
 
+> Na QA sem interface, cada entrada `F<n>` deve registrar o comando, a entrada, o resultado
+> observado e o resultado esperado. A descrição no checkpoint aponta para o mesmo ID.
+> Acrescente o resultado do reteste à entrada ao reescrever o handoff.
+
 | Arquivo | O que contém |
 |---|---|
 | `<caminho>` | <uma linha> |
