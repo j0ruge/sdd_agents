@@ -226,6 +226,15 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(events[-1]["usage"]["input_tokens"], 44948)
         self.assertEqual(events[-1]["estimated_cost_usd"], 0.1673696)
 
+    def test_astra_63_is_priced_from_the_table_read_on_2026_12_16(self):
+        # The model page listed the same short-context prices as gpt-6.2-astra on 2026-12-16.
+        rc, events, _, err = self.run_hat(model="gpt-6.3-astra", events=[START, TURN, COMPLETE, TURN, MESSAGE, COMPLETE])
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(events[-1]["estimated_cost_usd"], 0.1673696)
+        self.assertEqual(events[-1]["estimate_basis"]["source"],
+                         "https://developers.openai.com/api/docs/models/gpt-6.3-astra")
+        self.assertTrue(events[-1]["estimate_basis"]["price_table"].endswith("-2026-12-16"))
+
     def test_uncertain_price_inputs_cannot_become_zero_or_fake_precision(self):
         cases = [
             ("unknown-model", USAGE),

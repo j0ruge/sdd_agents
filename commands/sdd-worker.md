@@ -648,7 +648,8 @@ context. The reviewer runs the full configured suite if the block is absent
 or fails verification. Hand the second line of
 `review_scope` to the subagent: on `base=<sha> — <round> …` it invokes `/codereview:codereview base=<sha>`
 and reads that round for the findings it left open; on `full — <reason>` the round is whole (a merge
-of the base after the last round makes it whole, by the same rule). Use `gpt-6.2-sol` at `xhigh` for the Codex review subagent, and load the installed Codex
+of the base after the last round makes it whole, by the same rule). Use `CODEX_MODEL_REVIEW` at `CODEX_EFFORT_REVIEW` from the mission worktree's `.sdd/config.sh`
+(defaults `gpt-6.2-sol` and `xhigh`) for the Codex review subagent, and load the installed Codex
 `codereview` skill for that round. Give the subagent the installed `sdd-reviewer` role's
 Check and suite measurement procedure. It runs the mission-aware Check replay and verifies the
 producer's suite evidence or executes the full `TEST_CMD`. It preserves both results even when a
