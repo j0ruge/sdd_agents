@@ -61,6 +61,7 @@ DEFAULT_BRANCH="main"
 JIRA_ENABLED=false
 TEST_CMD=true
 E2E_CMD=""
+ON_ESCALATION_CMD=""
 CONFIG
 MISSION=20260101-operator-increment
 m="docs/handoffs/$MISSION"
@@ -115,6 +116,14 @@ waits_for_operator() {
 
 invoke run "$MISSION" --max-phases 2
 assert_eq "one run executes I1 and then waits at the operator" '3 I1' "$RUN_RC $(cat "$SDD_FIXTURE_LAUNCHES")"
+if jq -se '.[-1] | .event == "blocked" and .kind == "operator-increment" and .phase == "EXEC"
+    and (.gate_why | startswith("increment I2 is waiting for the operator."))' \
+    "$SDD_STATE_DIR/autonomy-log.jsonl" >/dev/null; then
+  pass "the run records the operator wait as the last escalation"
+else
+  fail "the run records the operator wait as the last escalation" "blocked EXEC for operator-increment I2" \
+    "no matching last row in the fixture ledger"
+fi
 i1="$(awk -F '|' '$2 ~ /^ I1 $/ && $5 ~ /^ done $/ {print $6}' "$m/checkpoint.md" | tr -d ' ')"
 if [ -n "$i1" ] && git merge-base --is-ancestor "$i1" HEAD &&
    grep -qF '| I2 | [operator] Run a fixture benchmark | true → 0 | pending | — |' "$m/checkpoint.md"; then
