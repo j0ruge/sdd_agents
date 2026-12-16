@@ -2,9 +2,9 @@
 missao: 20261216-l6h-mcp-do-chapeu
 fase: QA
 status: done
-data: 2026-12-16 05:53
+data: 2026-12-16 06:18
 gate: "A jornada nos dois backends confirmou seleção, chamada autorizada e recusa alheia em 401a5a93e523cd30311efc64d987cc7e9b9ebdcd. Saída em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-verified-qa-verdict.log."
-qa_tested_head: 572b7cfce0e0e4a7a62afa3ec0d6652eb78ca29c
+qa_tested_head: 174973528a1fcef6ab82feaf19a7ee78e58e28ba
 ---
 
 # Handoff QA · L6h
@@ -62,3 +62,13 @@ exerceu a ordem natural, a seleção de uma etapa inicial e o nome
 ausente. As três execuções chegaram ao sensor MCP com rc 0.
 
 [Verificação do prazo](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-timeout-failfast-verdict.log)
+
+O censo do modo de mutação passou depois de a etapa MCP adotar a
+primitiva de falha da suíte em `174973528a1fcef6ab82feaf19a7ee78e58e28ba`. O sensor focal passou
+em modo normal e no modo de mutação, sem executar o catálogo.
+Saída do controle em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-mcp-census-green.log`.
+
+Na primeira QA, o sensor do worker perdeu a testemunha do recibo
+em uma execução. O mesmo sensor, reexecutado isoladamente no
+sandbox Codex no SHA anterior, passou os 142 controles. Saída
+em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-native-worker-check.log`.
