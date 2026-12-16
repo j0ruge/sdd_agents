@@ -24,3 +24,6 @@ e libera a próxima linha após o checkpoint indicar uma prova válida.
 | Backlog | `TODO.md` | ✅ | O achado da #376 carrega o commit da correção e as 66 âncoras conferiram. |
 
 [Revisão](40-review-r1.md)
+
+A R2 conferiu a contagem da sessão anterior à espera do operador.
+[Revisão](40-review-r2.md)
