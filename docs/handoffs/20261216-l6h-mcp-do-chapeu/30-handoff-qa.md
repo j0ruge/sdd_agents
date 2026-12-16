@@ -2,9 +2,9 @@
 missao: 20261216-l6h-mcp-do-chapeu
 fase: QA
 status: done
-data: 2026-12-16 05:37
+data: 2026-12-16 05:53
 gate: "A jornada nos dois backends confirmou seleção, chamada autorizada e recusa alheia em 401a5a93e523cd30311efc64d987cc7e9b9ebdcd. Saída em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-verified-qa-verdict.log."
-qa_tested_head: 401a5a93e523cd30311efc64d987cc7e9b9ebdcd
+qa_tested_head: 572b7cfce0e0e4a7a62afa3ec0d6652eb78ca29c
 ---
 
 # Handoff QA · L6h
@@ -52,3 +52,13 @@ A saída normalizada da rodada e a verificação explícita das recusas
 estão em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-verified-qa.log` e
 `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-verified-qa-verdict.log`. O sensor das demais portas
 está em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-hat-mcp-focal.log`.
+
+## Integração do sensor na suíte
+
+A primeira suíte completa encontrou o sensor MCP ausente da tabela
+de prazos do `run-all.sh`. Acrescentei a janela mínima de 60
+segundos em `572b7cfce0e0e4a7a62afa3ec0d6652eb78ca29c`. A prova com os sensores de fixture
+exerceu a ordem natural, a seleção de uma etapa inicial e o nome
+ausente. As três execuções chegaram ao sensor MCP com rc 0.
+
+[Verificação do prazo](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-timeout-failfast-verdict.log)
