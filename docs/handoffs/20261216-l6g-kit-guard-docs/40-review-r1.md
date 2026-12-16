@@ -73,3 +73,7 @@ reflog, alterações protegidas no histórico, a sincronização legítima,
 a sujeira editada e a parada depois de um aviso permitido. A inspeção
 das âncoras de mutação passou. A execução integral do catálogo fica
 para o fechamento da campanha.
+
+## Participação do Copilot
+
+O Copilot informou cota insuficiente para revisar o SHA `397ae66024792539d0ddda46ac58fa5e9a30fb04`. O aviso registra a indisponibilidade da revisão. [Aviso no GitHub](https://github.com/j0ruge/sdd_agents/pull/587#pullrequestreview-6365323459)
