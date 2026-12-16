@@ -4884,8 +4884,8 @@ KIT_GUARD_BEFORE=""
 # edited again — the case "editado de novo" names.
 KIT_GUARD_TREE_BEFORE=""
 KIT_GUARD_TREE=""
-KIT_GUARD_TREE_BEFORE_OK=0
-KIT_GUARD_TREE_OK=0
+KIT_GUARD_TREE_BEFORE_STATE=unreadable
+KIT_GUARD_TREE_STATE=unreadable
 KIT_GUARD_HEAD_BEFORE=""
 KIT_GUARD_REFLOG_BEFORE=""
 KIT_GUARD_HEAD=""
@@ -4910,7 +4910,7 @@ KIT_GUARD_CHANGES=""
 # `ls-files` for the whole index (406 entries in the kit today), never one per path. `md5sum --`
 # (5th Codex review of PR #237): a dirty name that begins with `-` reached the one md5sum as an
 # option, and md5sum refused the WHOLE batch — every dirty path read `-` and no edit was seen.
-# Called, never `$( )`-captured: the result is a global. KIT_GUARD_TREE_OK
+# Called, never `$( )`-captured: the result is a global. KIT_GUARD_TREE_STATE
 # records whether the snapshot can authorize a documentation fast-forward.
 # ⚠️ DECLARED LIMITS: the content of every dirty path is READ at each arm and each check, so a large
 # untracked file in the kit costs its read twice per phase (ignored paths are never read); a gitlink (a
@@ -4921,7 +4921,7 @@ kit_guard_tree() {
   local sums e path digest
   local -a st=() index_entries=() links=() executables=()
   KIT_GUARD_TREE=""
-  KIT_GUARD_TREE_OK=1
+  KIT_GUARD_TREE_STATE=complete
   # GIT_OPTIONAL_LOCKS=0: a read, never a write — `git status` would otherwise refresh and rewrite
   # the index of a kit someone may be committing in at that very moment (measured on git 2.43: the
   # default rewrote a scratch repo's index after a `touch`, this did not). No probe reads the kit's
@@ -4934,18 +4934,18 @@ kit_guard_tree() {
   if [ "${#st[@]}" -gt 0 ] && [ -z "${st[${#st[@]}-1]}" ]; then
     unset "st[${#st[@]}-1]"
   else
-    KIT_GUARD_TREE_OK=0
+    KIT_GUARD_TREE_STATE=unreadable
   fi
   [ "${#st[@]}" -gt 0 ] || return 0
   sums="$( CDPATH='' cd "$SDD_HOME" 2>/dev/null \
            && for e in "${st[@]}"; do
                 if [ -f "${e:3}" ] && [ ! -L "${e:3}" ]; then printf '%s\0' "${e:3}"; fi
-              done | xargs -0 -r md5sum -- 2>/dev/null )" || KIT_GUARD_TREE_OK=0
+              done | xargs -0 -r md5sum -- 2>/dev/null )" || KIT_GUARD_TREE_STATE=unreadable
   mapfile -d '' index_entries < <(if git -C "$SDD_HOME" ls-files -s -z 2>/dev/null; then printf '\0'; fi)
   if [ "${#index_entries[@]}" -gt 0 ] && [ -z "${index_entries[${#index_entries[@]}-1]}" ]; then
     unset "index_entries[${#index_entries[@]}-1]"
   else
-    KIT_GUARD_TREE_OK=0
+    KIT_GUARD_TREE_STATE=unreadable
   fi
   for e in "${st[@]}"; do
     path="${e:3}"
@@ -4953,14 +4953,16 @@ kit_guard_tree() {
       if digest="$(readlink -- "$SDD_HOME/$path" | md5sum | cut -c1-32)"; then
         links+=("$digest  $path")
       else
-        KIT_GUARD_TREE_OK=0
+        KIT_GUARD_TREE_STATE=unreadable
       fi
     elif [ -f "$SDD_HOME/$path" ]; then
       if [ -x "$SDD_HOME/$path" ]; then executables+=("$path"); fi
-    elif [ -e "$SDD_HOME/$path" ] || [[ "${e:0:2}" != *D* ]]; then
-      # The existing digest also describes removals. Other file types and
-      # an unobserved working path do not provide proof of equal contents.
-      KIT_GUARD_TREE_OK=0
+    elif [ -e "$SDD_HOME/$path" ]; then
+      # Legacy snapshots describe these types without a content digest.
+      # They cannot justify a documentation-only fast-forward.
+      if [ "$KIT_GUARD_TREE_STATE" = complete ]; then KIT_GUARD_TREE_STATE=unsupported; fi
+    elif [[ "${e:0:2}" != *D* ]]; then
+      KIT_GUARD_TREE_STATE=unreadable
     fi
   done
   # FILES, never the environment nor `-v` (#240): awk expands backslash escapes in a -v value, which
@@ -5010,7 +5012,7 @@ kit_guard_tree() {
     RS='\n' <( printf '%s' "$sums" ) \
     RS='\0' <( printf '%s\0' "${links[@]}" ) \
     <( printf '%s\0' "${executables[@]}" ) \
-    <( printf '%s\0' "${st[@]}" ) )" || KIT_GUARD_TREE_OK=0
+    <( printf '%s\0' "${st[@]}" ) )" || KIT_GUARD_TREE_STATE=unreadable
 }
 
 # What moved between two kit trees, PUBLISHED in KIT_GUARD_CHANGES as one comma-separated clause:
@@ -5075,7 +5077,7 @@ kit_guard_arm() {
   KIT_GUARD_BEFORE="$AUTONOMY_KIT_STAMP"
   kit_guard_tree
   KIT_GUARD_TREE_BEFORE="$KIT_GUARD_TREE"
-  KIT_GUARD_TREE_BEFORE_OK="$KIT_GUARD_TREE_OK"
+  KIT_GUARD_TREE_BEFORE_STATE="$KIT_GUARD_TREE_STATE"
   kit_guard_read_ref "$KIT_GUARD_BEFORE"
   KIT_GUARD_HEAD_BEFORE="$KIT_GUARD_HEAD"
   KIT_GUARD_REFLOG_BEFORE="$KIT_GUARD_REFLOG"
@@ -5146,7 +5148,7 @@ kit_guard_external_docs_ff() {
 
 # kit_guard_check <phase> — one warn and one journal line per DIVERGENCE, never per session.
 kit_guard_check() {
-  local phase="${1:-}" kit_root kit_after tree_after sha_before sha_after commits="" what=""
+  local phase="${1:-}" kit_root kit_after tree_after sha_before sha_after commits="" what="" unreadable=0
   KIT_TOUCHED_WHY=""
   # DISARMED, and it is the projection that gets here that way — kit_guard_arm clears the baseline
   # under DRY_RUN and this is the line that reads the clearing. It is also the honest answer for an
@@ -5171,11 +5173,18 @@ kit_guard_check() {
   [ "$kit_root" = "$REPO_ROOT" ] && return 0
   autonomy_kit_stamp; kit_after="$AUTONOMY_KIT_STAMP"
   kit_guard_tree; tree_after="$KIT_GUARD_TREE"
-  # The TREE first and the stamp last, one line: the stamp alone is blind to a kit that was dirty
-  # before and was edited again (#233) — see KIT_GUARD_TREE_BEFORE.
-  [ "$tree_after" = "$KIT_GUARD_TREE_BEFORE" ] && [ "$kit_after" = "$KIT_GUARD_BEFORE" ] && return 0
+  if [ -n "$kit_root" ] && { [ "$KIT_GUARD_TREE_BEFORE_STATE" = unreadable ] || [ "$KIT_GUARD_TREE_STATE" = unreadable ]; }; then
+    unreadable=1
+  fi
+  # Equal values only establish a stable sample when both reads succeeded.
+  # The tree detects edits to paths that were already dirty at the start.
+  [ "$tree_after" = "$KIT_GUARD_TREE_BEFORE" ] && [ "$kit_after" = "$KIT_GUARD_BEFORE" ] && [ "$unreadable" = 0 ] && return 0
   kit_guard_read_ref "$kit_after"
-  if [ "$KIT_GUARD_TREE_BEFORE_OK" = 1 ] && [ "$KIT_GUARD_TREE_OK" = 1 ] \
+  if [ "$unreadable" = 1 ]; then
+    KIT_TOUCHED_WHY="the kit working tree at $kit_root could not be verified during $phase"
+    warn "$KIT_TOUCHED_WHY"
+    pipeline_log_line "$(date -Iseconds)  KIT-TOUCHED  $phase  kit_before=$KIT_GUARD_BEFORE  kit_after=$kit_after"
+  elif [ "$KIT_GUARD_TREE_BEFORE_STATE" = complete ] && [ "$KIT_GUARD_TREE_STATE" = complete ] \
      && [ "$tree_after" = "$KIT_GUARD_TREE_BEFORE" ] \
      && [ "${kit_after#*|}" = "${KIT_GUARD_BEFORE#*|}" ] && kit_guard_external_docs_ff; then
     warn "the kit at $kit_root received an external documentation fast-forward during $phase"
@@ -5206,7 +5215,7 @@ kit_guard_check() {
   # the end of the pipeline.
   KIT_GUARD_BEFORE="$kit_after"
   KIT_GUARD_TREE_BEFORE="$tree_after"
-  KIT_GUARD_TREE_BEFORE_OK="$KIT_GUARD_TREE_OK"
+  KIT_GUARD_TREE_BEFORE_STATE="$KIT_GUARD_TREE_STATE"
   KIT_GUARD_HEAD_BEFORE="$KIT_GUARD_HEAD"
   KIT_GUARD_REFLOG_BEFORE="$KIT_GUARD_REFLOG"
 }

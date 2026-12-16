@@ -712,7 +712,9 @@ it: a session of this mission writing outside its repo, or you working on the ki
 A verified external fast-forward confined to documentation and the backlog files emits
 `KIT-DOCS-FF` with the full SHAs, and the run continues. The exception requires a single
 verified reflog entry and equal dirty-tree samples. A change to an already-dirty journal
-still triggers the stop. [ADR 0031](adr/0031-kit-guard-external-docs-fast-forward.md)
+still triggers the stop. A failed read of the kit's working tree reports that verification
+could not complete. Restore read access before retrying that case.
+[ADR 0031](adr/0031-kit-guard-external-docs-fast-forward.md)
 
 **What you do:** read the `what changed` clause. If it is your own work on the kit, do kit work in a
 linked worktree (ADR 0016 §2; the `/sdd-plan` does it for a kit mission) and keep the checkout the PATH

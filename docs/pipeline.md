@@ -1074,6 +1074,7 @@ and changes confined to `docs/`, `TODO.md` and `tests/health-baseline.txt` throu
 A side-branch synchronization must match its second parent outside that list when the second parent
 already belonged to the starting history. A verified advance emits one `KIT-DOCS-FF` warning with
 the phase and both full SHAs. The phase continues and the guard refreshes its samples.
+A failed dirty-tree read stops with a message that the kit could not be verified.
 
 Since `20260903-a-fronteira-do-chapeu` it **stops the line**: an unproven difference arms `KIT_TOUCHED_WHY`,
 and `hat_crossed_escalation` — the one door it shares with the hat guard below — turns it into rc 3
