@@ -2162,8 +2162,10 @@ The relay's model and effort are `CODEX_PLAN_MODEL` and `CODEX_PLAN_EFFORT` in `
 keep `plan_model:` equal to the model.
 Use the [Codex planner relay](plan-only.md#codex-planner), then run preflight and launch the
 runner from the mission worktree with `PHASE_ENGINE=codex`. The preflight checks that Codex
-can open a command inside its sandbox. EXEC and DOCS use Sol at `medium`. QA and REVIEW
-use Sol at `xhigh`, including the worker's review rounds. The normal gates, checkout owner,
+can open a command inside its sandbox. Each phase reads its model and effort from
+`CODEX_PHASE_MODEL`, `CODEX_MODEL_<PHASE>` and `CODEX_EFFORT_<PHASE>` (ADR 0034). By default
+EXEC and DOCS use Sol at `medium`, and QA and REVIEW use Sol at `xhigh`, including the worker's
+review rounds. The normal gates, checkout owner,
 handoffs, and publisher's merge prerequisites apply.
 
 Before each model session, `sdd-worker codex-run --mission <mission-dir> --phase <phase> [--model <model>]` verifies
