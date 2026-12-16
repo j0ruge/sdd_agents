@@ -253,6 +253,8 @@ namespaces or declaring the local one out of scope is that repo's decision; the 
 |---|---|---|
 | `PHASE_ENGINE` | `claude` | `claude` or `codex`. The starter accepts an environment override such as `PHASE_ENGINE=codex sdd run <mission>`. A Codex run keeps the configuration it loaded at launch. If `.sdd/config.sh` changes, the next lap or inline retry stops and asks for a fresh invocation. |
 | `CODEX_PHASE_MODEL` | `gpt-6.2-sol` | Codex EXEC model id. It must match the campaign's `exec_model`. EXEC uses `medium`. DOCS and TICKET use Sol `medium`, and QA and REVIEW use Sol `xhigh`, regardless of this override. No Claude model or effort key is reused. |
+| `CODEX_PLAN_MODEL` | `gpt-6.3-astra` | Codex planner model id for `sdd-plan-codex`. `start` reads it from the mission worktree's config, or from the environment when the config leaves it unset, and records it; every later turn of that mission resumes on the recorded model. A record from before this key resumes on `gpt-6.2-astra`, the model it started with. |
+| `CODEX_PLAN_EFFORT` | `high` | Reasoning effort of the Codex planner, passed to `sdd-codex --effort`. Read and recorded with `CODEX_PLAN_MODEL`. `sdd preflight` shows both and fails on a value that is not a literal Codex id, under either `PHASE_ENGINE`. |
 
 A paid Codex run or retry must be in the actual mission worktree of a `harness: codex` campaign
 under effective worker delegation for the phase, with signed `allow_unknown_cost: true`. The

@@ -180,7 +180,9 @@ plan. The queue can be absent from the mission worktree's base.
 Before every turn, the relay runs `sdd-worker codex-plan <campaign-dir> --lot <L>` to verify the
 signed Codex terms, the lot's plan authority, and the campaign's known budget. The worker's
 orchestration and the relay's planning turns are not part of the mission-spend ledger.
-Plan with `gpt-6.2-astra`. Read the pending question with
+The relay plans with `CODEX_PLAN_MODEL` at `CODEX_PLAN_EFFORT` from the mission worktree's
+`.sdd/config.sh` (defaults `gpt-6.3-astra` and `high`). `start` records both, and later turns of the
+mission keep them. Read the pending question with
 `sdd-plan-codex status <mission>` after a relay restart. Give the selected answer verbatim once
 with `sdd-plan-codex answer <mission> <question-id> <answer>`. If the native turn itself was
 interrupted, use `sdd-plan-codex recover <mission>` to recover the question from the same thread.
