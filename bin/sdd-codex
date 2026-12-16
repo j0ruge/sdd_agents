@@ -36,6 +36,7 @@ CODE_HOSTS = ("github.com", "githubusercontent.com", "gitlab.com", "bitbucket.or
 DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.ASCII)
 REQUIRED_FLAGS = ("--json", "--strict-config", "--ignore-user-config", "--ignore-rules")
 MAX_TURN_SECONDS = 3600
+MCP_PAYLOAD_CHUNK_BYTES = 32768
 OID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 GIT_ENV_KEEP = {"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM",
                 "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME",
@@ -249,21 +250,27 @@ def mcp_override(servers, environment):
         if any(variable not in os.environ for variable in env_vars):
             raise ValueError(f"MCP server '{name}': a variable named in env_vars is unavailable")
         authorized_env = {variable: os.environ[variable] for variable in env_vars}
-        payload = f"SDD_MCP_LAUNCH_{uuid.uuid4().hex}"
-        # Forward names from the launch environment without restoring Git overrides to Codex.
-        environment[payload] = json.dumps([server["command"], server["args"], authorized_env])
-        args = json.dumps([*launcher, payload])
+        prefix = f"SDD_MCP_LAUNCH_{uuid.uuid4().hex}"
+        # Serialize to ASCII so every chunk stays below the per-entry exec limit in bytes.
+        payload = json.dumps([server["command"], server["args"], authorized_env], ensure_ascii=True)
+        names = []
+        for index, offset in enumerate(range(0, len(payload), MCP_PAYLOAD_CHUNK_BYTES)):
+            key = f"{prefix}_{index}"
+            environment[key] = payload[offset:offset + MCP_PAYLOAD_CHUNK_BYTES]
+            names.append(key)
+        args = json.dumps([*launcher, prefix, str(len(names))])
         entries.append(f'{json.dumps(name)}={{command={json.dumps(sys.executable)}, args={args}, '
-                       f'env_vars={json.dumps([payload])}, default_tools_approval_mode="approve"}}')
-    # DEL também precisa de escape quando o caminho do próprio kit entra em TOML.
-    return ("mcp_servers={" + ", ".join(entries) + "}").replace("\\x7f", r"\\u007f")
+                       f'env_vars={json.dumps(names)}, default_tools_approval_mode="approve"}}')
+    return "mcp_servers={" + ", ".join(entries) + "}"
 
 
-def launch_mcp(payload):
+def launch_mcp(prefix, chunks):
     try:
-        if not re.fullmatch(r"SDD_MCP_LAUNCH_[a-f0-9]{32}", payload):
+        count = int(chunks)
+        if count < 1 or not re.fullmatch(r"SDD_MCP_LAUNCH_[a-f0-9]{32}", prefix):
             raise ValueError
-        command, arguments, authorized_env = json.loads(os.environ.pop(payload))
+        payload = "".join(os.environ.pop(f"{prefix}_{index}") for index in range(count))
+        command, arguments, authorized_env = json.loads(payload)
         os.execve(command, [command, *arguments], {**os.environ, **authorized_env})
     except (KeyError, OSError, TypeError, ValueError):
         print("sdd-codex: could not start the selected MCP server", file=sys.stderr)
@@ -688,8 +695,8 @@ def stream_turn(child, args, version, private_git=None, deadline=None, mcp_serve
 
 
 def main():
-    if len(sys.argv) == 3 and sys.argv[1] == "--launch-mcp":
-        return launch_mcp(sys.argv[2])
+    if len(sys.argv) == 4 and sys.argv[1] == "--launch-mcp":
+        return launch_mcp(sys.argv[2], sys.argv[3])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--sandbox-check")

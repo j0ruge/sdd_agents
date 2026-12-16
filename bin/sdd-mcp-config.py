@@ -19,7 +19,7 @@ def unique_object(pairs):
     return result
 
 
-def stdio_definition(entry, backend):
+def stdio_definition(entry, backend, reserved_env):
     if not isinstance(entry, dict) or entry.keys() - {"type", "command", "args", "env_vars"}:
         raise ValueError("a declared MCP server needs an STDIO command and optional arguments")
     if entry.get("type", "stdio") != "stdio":
@@ -37,6 +37,8 @@ def stdio_definition(entry, backend):
             any(not isinstance(name, str) or not ENV_NAME.fullmatch(name) for name in env_vars) or
             len(set(env_vars)) != len(env_vars)):
         raise ValueError("env_vars must list distinct environment variable names")
+    if reserved_env.intersection(env_vars):
+        raise ValueError("env_vars includes a name reserved by the phase launcher")
     if any(name not in os.environ for name in env_vars):
         raise ValueError("a variable named in env_vars is not exported")
     definition = {"command": command, "args": args}
@@ -48,7 +50,7 @@ def stdio_definition(entry, backend):
     return definition
 
 
-def selection(repo, catalog, declaration, backend):
+def selection(repo, catalog, declaration, backend, reserved_env):
     names = [name.strip() for name in declaration.split(",")]
     if any(not NAME.fullmatch(name) for name in names) or len(set(names)) != len(names):
         raise ValueError("the hat must name distinct MCP servers using letters, digits, underscores or dashes")
@@ -70,7 +72,7 @@ def selection(repo, catalog, declaration, backend):
         if name not in servers:
             raise ValueError(f"MCP server '{name}' is not authorized by the operator catalog")
         try:
-            selected[name] = stdio_definition(servers[name], backend)
+            selected[name] = stdio_definition(servers[name], backend, reserved_env)
         except ValueError as error:
             raise ValueError(f"MCP server '{name}': {error}") from None
         except OSError:
@@ -79,11 +81,15 @@ def selection(repo, catalog, declaration, backend):
 
 
 def main():
-    if len(sys.argv) != 5 or sys.argv[4] not in {"claude", "codex"}:
-        print("usage: sdd-mcp-config.py <checkout> <catalog> <declaration> <backend>", file=sys.stderr)
+    suppression = sys.argv[5:]
+    if (len(sys.argv) < 5 or sys.argv[4] not in {"claude", "codex"} or
+            len(suppression) % 2 or any(flag != "-u" for flag in suppression[::2])):
+        print("usage: sdd-mcp-config.py <checkout> <catalog> <declaration> <backend> [-u NAME ...]",
+              file=sys.stderr)
         return 2
     try:
-        projected = json.dumps(selection(*sys.argv[1:]), ensure_ascii=False)
+        reserved_env = set(suppression[1::2])
+        projected = json.dumps(selection(*sys.argv[1:5], reserved_env), ensure_ascii=False)
         projected.encode("utf-8")
     except (OSError, UnicodeError, RuntimeError):
         print("MCP authorization: the operator catalog or an executable could not be read", file=sys.stderr)

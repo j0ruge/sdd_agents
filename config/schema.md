@@ -302,11 +302,14 @@ entry in that installation's executor hat. Claude receives the
 projection under `--strict-mcp-config`. Codex applies the same
 selection with tool approval scoped to the selected servers and
 `approval_policy = "never"` for the phase. Claude resolves listed
-environment variables in the server configuration. The Codex adapter
-passes the listed variables to that server, including named Git
-overrides. It keeps the Codex process and model shell under their
-existing environment restrictions. Credentials belong in the environment because the STDIO
-process runs with the configured command arguments. A missing server,
+environment variables in the server configuration. The list supplies
+additional variables alongside the harness environment, which can
+include defaults such as `PATH`. The Codex adapter passes named Git
+overrides to the selected server while keeping the provider and model
+shell under their existing environment restrictions. Names removed by
+the phase launcher, such as `CLAUDE_EFFORT`, are reserved. Use the
+environment for credentials. The STDIO process runs with the
+configured command arguments. A missing server,
 malformed definition or unsupported transport stops a launch before the
 session. The runner evaluates the selection again on retry and when a
 Claude close opens a session.

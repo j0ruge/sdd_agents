@@ -61,12 +61,12 @@ else:
     if servers:
         launched = {}
         for name, server in servers.items():
-            payload_name = server["args"][-1]
+            prefix, count = server["args"][-2:]
             server_env = {key: os.environ[key] for key in server["env_vars"]}
             launched_process = subprocess.run([server["command"], *server["args"]],
                                               env=server_env, capture_output=True, text=True)
             launched[name] = {
-                "payload": json.loads(server_env[payload_name]),
+                "payload": json.loads("".join(server_env[f"{prefix}_{index}"] for index in range(int(count)))),
                 "checks": json.loads(launched_process.stdout) if launched_process.returncode == 0 else None,
                 "provider_has_git_override": "GIT_SSH_COMMAND" in os.environ,
                 "rc": launched_process.returncode,
@@ -447,7 +447,8 @@ class AdapterTests(unittest.TestCase):
                     self.assertEqual(list(servers), ["fixture_allowed"])
                     server = servers["fixture_allowed"]
                     self.assertEqual(server["default_tools_approval_mode"], "approve")
-                    self.assertEqual(server["env_vars"], [server["args"][-1]])
+                    prefix, count = server["args"][-2:]
+                    self.assertEqual(server["env_vars"], [f"{prefix}_{index}" for index in range(int(count))])
                     self.assertFalse(any(argument in entry for argument in selected["fixture_allowed"]["args"][3:]
                                          for entry in native[0]))
                     received = native[3]["fixture_allowed"]
@@ -487,6 +488,20 @@ class AdapterTests(unittest.TestCase):
                     key: key == own_marker
                     for key in ("listed", "unlisted", "git_override", "internal_payload")
                 })
+
+    def test_large_mcp_environment_does_not_exceed_the_exec_entry_limit(self):
+        program = (
+            "import json, os; print(json.dumps({key: len(os.environ[key]) "
+            "for key in ('SDD_TEST_LARGE_A', 'SDD_TEST_LARGE_B')}))"
+        )
+        selected = {"large": {"command": sys.executable, "args": ["-I", "-c", program],
+                              "env_vars": ["SDD_TEST_LARGE_A", "SDD_TEST_LARGE_B"]}}
+        with patch.dict(os.environ, {"SDD_TEST_LARGE_A": "a" * 70000, "SDD_TEST_LARGE_B": "b" * 70000}):
+            rc, events, native, error = self.run_hat(mcp_selection=selected)
+        self.assertEqual(rc, 0, error or events[-1]["result"])
+        override = next(arg for arg in native[0] if arg.startswith("mcp_servers="))
+        self.assertGreater(len(tomllib.loads(override)["mcp_servers"]["large"]["env_vars"]), 1)
+        self.assertEqual(native[3]["large"]["checks"], {"SDD_TEST_LARGE_A": 70000, "SDD_TEST_LARGE_B": 70000})
 
     def test_preflight_never_starts_a_model_and_refuses_unusable_sandbox(self):
         result, native = self.invoke("--preflight")

@@ -207,6 +207,25 @@ for engine in claude codex; do
   require "partial authorization spends zero sessions" test ! -e "$SDD_MCP_TEST_WORLD/launched"
 done
 
+world codex-boot fixture_allowed
+run codex "$SDD_MCP_TEST_CATALOG" boot "$MISSION" EXEC
+require "boot shows the same selected MCP servers as the live phase" grep -Fq 'Use only the authorized MCP servers fixture_allowed when' "$SDD_MCP_TEST_WORLD/run.log"
+require "boot never launches a provider" test ! -e "$SDD_MCP_TEST_WORLD/launched"
+
+world codex-boot-empty ""
+run codex "$SDD_MCP_TEST_CATALOG.missing" boot "$MISSION" EXEC
+require "empty boot displays the prohibition without opening a catalog" grep -Fq 'Do not use MCP servers.' "$SDD_MCP_TEST_WORLD/run.log"
+
+for engine in claude codex; do
+  world "$engine-reserved-env" fixture_allowed
+  export CLAUDE_EFFORT=fixture
+  printf '%s\n' '{"mcpServers":{"fixture_allowed":{"command":"/usr/bin/true","env_vars":["CLAUDE_EFFORT"]}}}' > "$SDD_MCP_TEST_CATALOG"
+  run "$engine" "$SDD_MCP_TEST_CATALOG" run "$MISSION" --phase EXEC --max-phases 1
+  unset CLAUDE_EFFORT
+  require "reserved environment names are refused before launch" grep -Fq "MCP server 'fixture_allowed': env_vars includes a name reserved by the phase launcher" "$SDD_MCP_TEST_WORLD/run.log"
+  require "reserved environment name spends zero sessions" test ! -e "$SDD_MCP_TEST_WORLD/launched"
+done
+
 world codex-invalid-executable "fixture_allowed, fixture_foreign"
 printf '%s\n' '{"mcpServers":{"fixture_allowed":{"command":"/usr/bin/true"},"fixture_foreign":{"command":"/sdd-fixture-missing","args":["private fixture argument"]}}}' > "$SDD_MCP_TEST_CATALOG"
 run codex "$SDD_MCP_TEST_CATALOG" run "$MISSION" --phase EXEC --max-phases 1
@@ -290,6 +309,13 @@ run claude "$SDD_MCP_TEST_CATALOG" close "$MISSION"
 require "close opens with the ticket hat's MCP selection" grep -Fxq fixture_allowed:pong "$SDD_MCP_TEST_WORLD/answers"
 require "close preserves the independent ticket verdict" grep -Fq 'FIXTURE-1 is still open' "$SDD_MCP_TEST_WORLD/run.log"
 require "close cleans its projection" projection_clean
+
+export CLAUDE_CODE_EFFORT_LEVEL=fixture
+printf '%s\n' '{"mcpServers":{"fixture_allowed":{"command":"/usr/bin/true","env_vars":["CLAUDE_CODE_EFFORT_LEVEL"]}}}' > "$SDD_MCP_TEST_CATALOG"
+run claude "$SDD_MCP_TEST_CATALOG" close "$MISSION"
+unset CLAUDE_CODE_EFFORT_LEVEL
+require "close rejects its reserved variables before launch" grep -Fq 'a name reserved by the phase launcher' "$SDD_MCP_TEST_WORLD/run.log"
+require "close reservation buys no additional session" test "$(grep -c . "$SDD_MCP_TEST_WORLD/launched")" = 1
 
 [ "$fails" -eq 0 ] || exit 1
 printf '  ok    hat MCP authorization matrix\n'
