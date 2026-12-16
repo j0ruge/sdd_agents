@@ -17,6 +17,12 @@ achou o reteste em `QA:close`.
 
 ## Jornada de terminal
 
+Comando executado:
+
+```bash
+python3 -I /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6f-qa-terminal-fixture.py /home/joruge/.codex/worktrees/sdd-l6f-qa-sem-interface/sdd_agents f243fa77a06ec666f3526334a0405f2a73f1fe4f
+```
+
 1. `cat saida.txt` retornou `incorreto` na fixture. O resultado esperado era `correto`.
 2. A QA gravou a reprodução numa entrada F1 do próprio handoff e abriu F1
    pendente no checkpoint. `sdd phase` respondeu `EXEC`.
