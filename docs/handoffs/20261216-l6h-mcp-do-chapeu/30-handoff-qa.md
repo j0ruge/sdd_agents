@@ -4,7 +4,7 @@ fase: QA
 status: done
 data: 2026-12-16 08:35
 gate: "O reteste cobre o boot, a recusa de nomes reservados antes da sessão e o encaminhamento de valores grandes. Evidências em evidence-L6h.md."
-qa_tested_head: bd8f53388dad99321b1d5f597debfef381e87ec1
+qa_tested_head: de44433e63dd72b7d2d4fed20513dc70e9d651e9
 ---
 
 # Handoff QA · L6h
