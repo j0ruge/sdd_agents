@@ -4,7 +4,7 @@ fase: QA
 status: done
 data: 2026-12-16 14:22
 gate: "I1 mediu o retorno 3 sem abrir sessão nas três entradas de EXEC e a retomada após evidência Git válida."
-qa_tested_head: 803a33291de7c26024236c34f748d35e4afb3939
+qa_tested_head: 07e5502ee87ccb4e1491c6bea39c5a5e3650fa6b
 ---
 
 # Handoff QA · L6j
