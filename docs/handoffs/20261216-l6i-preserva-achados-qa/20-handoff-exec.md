@@ -29,3 +29,12 @@ operação e conferiu o blob, a nova QA e o texto entregue ao PR.
 os mesmos leitores nas duas versões.
 
 [QA](30-handoff-qa.md) · [Issue #396](https://github.com/j0ruge/sdd_agents/issues/396)
+
+
+## Prova da receita publicada
+
+O sensor agora compara o bloco de recuperação inteiro, com o SHA,
+a origem e o destino do movimento. Em `260eed021457f76be3fb9c52ea3a44c131afcd1f`, trocar a origem
+por um arquivo alheio preservando os demais trechos aciona
+`unknown QA recovery recipe`. O comando publicado passa a prova
+de arquivo, fases e texto no PR.

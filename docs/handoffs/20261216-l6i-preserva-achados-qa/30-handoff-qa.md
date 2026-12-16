@@ -4,7 +4,7 @@ fase: QA
 status: done
 data: 2026-12-16 11:12
 gate: "A jornada de terminal preservou o blob, reabriu a QA e mediu a passagem do item completo ao PR."
-qa_tested_head: 2e1e1ac93a565c5afb03b453464cf8b1be3bfc11
+qa_tested_head: 260eed021457f76be3fb9c52ea3a44c131afcd1f
 ---
 
 # Handoff QA · L6i
@@ -25,3 +25,8 @@ O controle de corpo truncado mostra o alcance de cada prova. O gate
 mede um marcador de kit. A comparação do texto mostra que uma
 continuação desapareceu. O caso funcional registra o RED e o GREEN
 em [Execução](20-handoff-exec.md).
+
+
+A prova também alterou a origem do movimento somente na cópia do
+prompt. O sensor recusou a receita divergente antes de executar um
+comando de recuperação. [Controle](20-handoff-exec.md#prova-da-receita-publicada)
