@@ -6038,6 +6038,12 @@ kitguard_ff_history() (
           git add -- "$scenario/ff-forbidden"
           git commit -qm 'fixture: change a protected path'
           ;;
+        docs-root)
+          git rm -qr -- docs
+          printf 'root file called docs\n' > docs
+          git add -- docs
+          git commit -qm 'fixture: replace the docs directory with a root file'
+          ;;
         rename)
           git mv -- tests/ff-original.txt docs/ff-original.txt
           git commit -qm 'fixture: rename a path into docs'
@@ -6158,6 +6164,10 @@ STUB
       1 "$(kitguard_has "$transcript" 'could not be verified')"
   fi
   case "$scenario" in
+    docs-root)
+      assert_eq "kit-guard FF docs-root witnesses the tree replaced by a blob" \
+        "tree blob" "$(git -C "$kit" cat-file -t "$before:docs") $(git -C "$kit" cat-file -t "$after:docs")"
+      ;;
     root-error)
       assert_eq "kit-guard FF root-error witnesses the missing root and status reads" \
         "1 1" "$(test -e "$shim/root-read-failed" && printf 1 || printf 0) $(test -e "$shim/read-failed" && printf 1 || printf 0)"
@@ -6178,7 +6188,7 @@ STUB
 kit_ff_fails_before="$fails"
 for kit_ff_case in clean dirty-kept sync; do kitguard_ff_case "$kit_ff_case" warn; done
 for kit_ff_case in labelled reset two session-then-ff no-reflog missing-anchor status-error index-error stationary-error root-error \
-    bin agents templates config tests rename revert side-revert sync-resolution sync-foreign \
+    bin agents templates config tests docs-root rename revert side-revert sync-resolution sync-foreign \
     dirty-edit dirty-and-ff; do
   kitguard_ff_case "$kit_ff_case" stop
 done

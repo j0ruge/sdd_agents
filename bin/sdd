@@ -5103,7 +5103,7 @@ kit_guard_read_ref() {
 kit_guard_docs_diff() {
   git -C "$SDD_HOME" --no-replace-objects diff --quiet --no-ext-diff --no-renames \
     --ignore-submodules=none "$1" "$2" -- \
-    . ':(top,exclude)docs' ':(top,exclude,literal)TODO.md' ':(top,exclude,literal)tests/health-baseline.txt'
+    . ':(top,glob,exclude)docs/**' ':(top,exclude,literal)TODO.md' ':(top,exclude,literal)tests/health-baseline.txt'
 }
 
 # Check every newly reachable commit. A side-branch merge can import an
