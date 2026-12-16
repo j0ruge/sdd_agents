@@ -61,7 +61,7 @@ segundos em `572b7cfce0e0e4a7a62afa3ec0d6652eb78ca29c`. A prova com os sensores 
 exerceu a ordem natural, a seleção de uma etapa inicial e o nome
 ausente. As três execuções chegaram ao sensor MCP com rc 0.
 
-[Verificação do prazo](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-timeout-failfast-verdict.log)
+[Verificação do prazo](evidence-L6h.md#jornada-nas-clis)
 
 O censo do modo de mutação passou depois de a etapa MCP adotar a
 primitiva de falha da suíte em `174973528a1fcef6ab82feaf19a7ee78e58e28ba`. O sensor focal passou
@@ -91,11 +91,11 @@ a ausência de sessão em recusas e a instrução de uso da seleção.
 O teste de adaptador também mede a política de ambiente da shell
 e o lançamento da ferramenta com argumentos que incluem DEL.
 
-- [Antes da correção](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-red.jsonl).
-- [Medição de ambiente e argv](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-proof.log).
-- [Reteste de Claude e Codex](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-green.jsonl).
-- [Matriz de autorização](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r2-focused-guard.log).
-- [Testes do adaptador Codex](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r2-codex-unit.log).
+- [Antes da correção](evidence-L6h.md#jornada-nas-clis).
+- [Medição de ambiente e argv](evidence-L6h.md#jornada-nas-clis).
+- [Reteste de Claude e Codex](evidence-L6h.md#jornada-nas-clis).
+- [Matriz de autorização](evidence-L6h.md#testes-do-adaptador).
+- [Testes do adaptador Codex](evidence-L6h.md#testes-do-adaptador).
 
 
 ## Reteste de variáveis Git
@@ -105,6 +105,6 @@ autorizava. O controle usou somente um marcador inerte e não executou
 conexões Git. A correção foi aplicada em `6ca8b410a840f9395139413aa1b2ef4d22c78882`. No reteste, o marcador chegou ao servidor escolhido e sem a variável de Git no provedor nem na shell
 do modelo. O teste com dois servidores simultâneos provou que cada um recebeu a variável do próprio catálogo. A jornada nas CLIs usa um provedor local sintético.
 
-- [Recusa antes da correção](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-adapter-red.log).
-- [Testes do adaptador](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-codex-unit-green.log).
-- [Reteste das CLIs](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-review-native-proof.log).
+- [Recusa antes da correção](evidence-L6h.md#testes-do-adaptador).
+- [Testes do adaptador](evidence-L6h.md#testes-do-adaptador).
+- [Reteste das CLIs](evidence-L6h.md#jornada-nas-clis).

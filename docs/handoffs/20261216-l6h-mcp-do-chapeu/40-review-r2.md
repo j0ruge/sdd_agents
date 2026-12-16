@@ -18,14 +18,14 @@ o servidor recusado e mede as quatro superfícies da suíte.
 ## Provas
 
 - A QA no Codex e a revisão no host executaram `tests/run-all.sh`
-  com rc 0 no SHA `22b31100c4261fe045f58482585805c8a71c0ee8`. [QA](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r2-qa-gate-suite.log) ·
-  [Revisão](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r2-review-exact-suite.log).
+  com rc 0 no SHA `22b31100c4261fe045f58482585805c8a71c0ee8`. [QA](evidence-L6h.md#suítes-e-checks) ·
+  [Revisão](evidence-L6h.md#suítes-e-checks).
 - Os Checks I1 e R1 passaram no mesmo SHA.
-  [Check](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r2-review-checkpoint.log).
+  [Check](evidence-L6h.md#suítes-e-checks).
 - A fixture com as duas CLIs confirmou variáveis de ambiente, argv,
-  respostas autorizadas e recusas. [Prova](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-proof.log).
+  respostas autorizadas e recusas. [Prova](evidence-L6h.md#jornada-nas-clis).
 - Omitir o sensor novo derrubou cada um dos quatro pisos.
-  [Controles de cobertura](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r2-floors-omit.log).
+  [Controles de cobertura](evidence-L6h.md#suítes-e-checks).
 - O Codex concluiu a primeira revisão pública do SHA `e0e3591e9258b3ada3503f6d3636d4882f8a944c`.
   O Copilot informou cota insuficiente.
   [Aviso](https://github.com/j0ruge/sdd_agents/pull/589#pullrequestreview-6368483249).
@@ -41,7 +41,7 @@ o servidor recusado e mede as quatro superfícies da suíte.
 |---|---|---|
 | Code Quality (Zen) | A | O runner projeta a seleção para o backend e reutiliza a porta de retry. |
 | Type Safety | A | O catálogo valida os nomes e a lista de variáveis antes do lançamento. |
-| Error Handling | A | A recusa identifica o servidor e preserva a privacidade dos argumentos. |
+| Error Handling | A | A recusa da configuração identifica o servidor e preserva a privacidade dos argumentos. |
 | Security | A | O escopo de ferramentas e a política da shell continuam ligados ao chapéu. |
 | Performance | A | O servidor é executado pelo processo de inicialização do adaptador. |
 | Test Coverage | A | I1, R1, a suíte funcional e a jornada nas CLIs passaram. |

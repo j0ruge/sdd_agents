@@ -18,14 +18,14 @@ a filtragem do provedor e da shell do modelo preservada.
 ## Provas
 
 - A QA no Codex e a revisão no host executaram `tests/run-all.sh` com rc 0
-  no SHA `182d49776671b1c726d3318d117b853c0d26b18e`. [QA](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-qa-gate-suite.log) ·
-  [Revisão](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-review-exact-suite.log).
+  no SHA `182d49776671b1c726d3318d117b853c0d26b18e`. [QA](evidence-L6h.md#suítes-e-checks) ·
+  [Revisão](evidence-L6h.md#suítes-e-checks).
 - I1, R1 e R2 passaram no mesmo SHA.
-  [Checks](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-review-checkpoint.log).
+  [Checks](evidence-L6h.md#suítes-e-checks).
 - A jornada real comprovou o marcador Git no servidor autorizado e sua
   ausência no provedor. O teste de adaptador iniciou dois servidores e
-  mediu o isolamento dos valores. [Jornada](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-review-native-proof.log) ·
-  [Adaptador](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-codex-unit-green.log).
+  mediu o isolamento dos valores. [Jornada](evidence-L6h.md#jornada-nas-clis) ·
+  [Adaptador](evidence-L6h.md#testes-do-adaptador).
 
 <!-- sdd:review-evidence-v1 -->
 <!-- sdd:check-evidence {"v":1,"mission":"20261216-l6h-mcp-do-chapeu","id":"I1","head":"182d49776671b1c726d3318d117b853c0d26b18e","round":3,"decision":"executed","reason":"input coverage not verified by reviewer","identity":"","inputs":"","want":"0 1","got":"0 1","rc":0} -->
@@ -39,8 +39,8 @@ a filtragem do provedor e da shell do modelo preservada.
 |---|---|---|
 | Code Quality (Zen) | A | O lançador reutiliza a definição de cada servidor. |
 | Type Safety | A | Os nomes continuam validados antes de preparar o ambiente. |
-| Error Handling | A | Uma variável indisponível recusa o lançamento e identifica o servidor. |
-| Security | A | Os valores chegam somente ao servidor selecionado. As proteções do provedor e da shell permanecem. |
+| Error Handling | A | A recusa de configuração por variável indisponível identifica o servidor antes do lançamento. |
+| Security | A | Cada servidor recebe as variáveis adicionais que seu catálogo nomeia. As proteções do provedor e da shell permanecem. |
 | Performance | A | A correção usa o mesmo processo de lançamento STDIO. |
 | Test Coverage | A | A suíte e os Checks passaram. A jornada cobriu as duas CLIs e o sensor cobriu dois servidores simultâneos. |
 | Documentation | A | O esquema registra como a variável de Git é encaminhada. |
