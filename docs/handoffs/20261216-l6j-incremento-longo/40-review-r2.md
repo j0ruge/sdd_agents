@@ -65,8 +65,14 @@ review-disposition thread PRRT_kwDOT4v71c7FJdrB a79c971067c2059ea77b05dbf7c9e36b
 review-disposition thread PRRT_kwDOT4v71c7FJx5M 89aa88dff148d318f40b921b24c9f62b651d3869 803a33291de7c26024236c34f748d35e4afb3939 A contagem validada passou de 3 null null para 3 2 3 e o leitor registrou uma sessão advanced.
 review-disposition thread PRRT_kwDOT4v71c7FJx5X 1569aa2271fd0345a02013db51179848456ad22f f45936a41e341e9c9d16f2e52f4abdc4e92f9206 A admissão compartilha a recusa de ADR em missões marcadas. A fixture por EXEC forçado retornou 3, identificou a ADR e abriu zero sessões.
 review-disposition thread PRRT_kwDOT4v71c7FJx5g 99af38e5d69c629c1f53da85496f2df28867b8ad f45936a41e341e9c9d16f2e52f4abdc4e92f9206 O Codex emite o aviso, retorna 3 e chama o pager quando o arquivo do ledger é indisponível. A fixture mediu a espera e o retry bloqueado.
-review-disposition thread PRRT_kwDOT4v71c7FJx5u 00344f08acac8f82bdad041b43f9855f79fe5605 07e5502ee87ccb4e1491c6bea39c5a5e3650fa6b Run, EXEC forçado e retry informam a vez do operador com o teto alcançado. A sessão comum subsequente ainda foi barrada pelo orçamento.
+review-disposition thread PRRT_kwDOT4v71c7FJx5u 0db0c7cc95e3ace80582c6c4f5ae14971b7b936f 07e5502ee87ccb4e1491c6bea39c5a5e3650fa6b Run, EXEC forçado e retry informam a vez do operador com o teto alcançado. A sessão comum subsequente ainda foi barrada pelo orçamento. O CodeRabbit confirmou a correção no próprio comentário.
 review-disposition thread PRRT_kwDOT4v71c7FJx52 cd82335d66f74268144a8e8f2d392ee86cfd9b01 07e5502ee87ccb4e1491c6bea39c5a5e3650fa6b O aceite aponta para o handoff rastreado com a saída das três chamadas do controle anterior.
-review-disposition thread PRRT_kwDOT4v71c7FJx5_ edf20db2112e4be43c2cfc7bcf9d80bdfb7ff23e 07e5502ee87ccb4e1491c6bea39c5a5e3650fa6b A fixture para antes de instalar a limpeza se mktemp falha.
-review-disposition thread PRRT_kwDOT4v71c7FJx6H 362638120055b27f71001da98333c89c5ba60082 07e5502ee87ccb4e1491c6bea39c5a5e3650fa6b A fixture define commit.gpgsign como false no próprio Git antes do primeiro commit. O cenário funcionou com um assinador global indisponível.
-review-disposition thread PRRT_kwDOT4v71c7FJx6R 53f4b003fe31313cea17a96a7482a6a162cc95eb 07e5502ee87ccb4e1491c6bea39c5a5e3650fa6b O config da fixture fixa HANDOFF_DIR e a jornada passou com outro valor no ambiente.
+review-disposition thread PRRT_kwDOT4v71c7FJx5_ 8b5363c4e8cf6ed481a3d1a07fa6b9fb6160cc1f 07e5502ee87ccb4e1491c6bea39c5a5e3650fa6b A fixture para antes de instalar a limpeza se mktemp falha. O CodeRabbit confirmou a correção no próprio comentário.
+review-disposition thread PRRT_kwDOT4v71c7FJx6H 265643bfa28fe0beb486790816c583430517a140 07e5502ee87ccb4e1491c6bea39c5a5e3650fa6b A fixture define commit.gpgsign como false no próprio Git antes do primeiro commit. O cenário funcionou com um assinador global indisponível. O CodeRabbit confirmou a correção no próprio comentário.
+review-disposition thread PRRT_kwDOT4v71c7FJx6R 09a80a8b3064cb27effcf4962da63ab30edd3376 07e5502ee87ccb4e1491c6bea39c5a5e3650fa6b O config da fixture fixa HANDOFF_DIR e a jornada passou com outro valor no ambiente. O CodeRabbit confirmou a correção no próprio comentário.
+
+## Confirmações automáticas
+
+O CodeRabbit marcou quatro threads como resolvidas e acrescentou a confirmação ao comentário original em f3de035b5b. As disposições usam as impressões verificadas dessas confirmações e preservam os commits de evidência.
+
+O CodeRabbit registrou limite de uso para uma nova revisão desse SHA. [Verificação no GitHub](https://github.com/j0ruge/sdd_agents/runs/153695779081)
