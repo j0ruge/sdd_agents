@@ -9,7 +9,7 @@ atualizado: 2026-12-16 07:51
 |---|---|---|---|---|
 | I1 | Aplicar a autorização STDIO do chapéu em Claude e Codex e provar admissão e recusa pelas portas do runner | `o=$(if [ -f tests/check-hat-mcp.sh ]; then bash tests/check-hat-mcp.sh; fi); r=$?; a=$(grep -cxF '  ok    hat MCP authorization matrix' <<< "$o"); echo "$r $a"` → `0 1` | done | 5e5bc5303d109d65dc3db0e75afdc61bec530cc9 |
 | R1 | Retestar a projeção de ambiente, o limite do argv do provedor e a identidade de chamadas | `python3 -I tests/check-codex-adapter.py >/dev/null 2>&1; echo "$?"` → `0` | done | d668f161c301364965feb6a89a195afb2e642c13 |
-| R2 | Confirmar a variável Git no servidor escolhido e sua ausência do provedor Codex e da shell do modelo | `python3 -I tests/check-codex-adapter.py AdapterTests.test_only_declared_mcp_servers_pass_the_native_boundary >/dev/null 2>&1; echo "$?"` → `0` | done | 6ca8b410a840f9395139413aa1b2ef4d22c78882 |
+| R2 | Confirmar a variável Git no servidor escolhido e sua ausência do provedor Codex e da shell do modelo | `python3 -I tests/check-codex-adapter.py AdapterTests.test_only_declared_mcp_servers_pass_the_native_boundary AdapterTests.test_mcp_environment_is_scoped_to_each_server >/dev/null 2>&1; echo "$?"` → `0` | done | 281cbbaaa6dc9163a304d1e56ff4a90a3356f63a |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
