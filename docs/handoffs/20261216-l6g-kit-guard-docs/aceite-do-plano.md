@@ -4,7 +4,7 @@ O plano da [#311](https://github.com/j0ruge/sdd_agents/issues/311) foi
 revalidado na base `0c17e6a5ecbc2306d5a6fc15bb21638878e5aa73`. A exceção exige um único fast-forward
 externo comprovado, a igualdade das amostras de sujeira e a conferência
 dos caminhos em cada commit novo. Os merges laterais exigem prova do
-pai de base e diff permitido. A [ADR 0031](../../../adr/0031-kit-guard-external-docs-fast-forward.md)
+pai de base e diff permitido. A [ADR 0031](../../adr/0031-kit-guard-external-docs-fast-forward.md)
 registra os critérios.
 
 O [Ponytail original](https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail/SKILL.md)
