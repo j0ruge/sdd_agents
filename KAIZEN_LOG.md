@@ -4,6 +4,25 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-16 — L6g confere o fast-forward externo de documentação
+
+**Missão:** `20261216-l6g-kit-guard-docs`, L6g da campanha
+`20261117-zerar-as-issues`. Achado [#311](https://github.com/j0ruge/sdd_agents/issues/311).
+
+| Medição em fixture | Antes | Depois |
+|---|---|---|
+| Três integrações permitidas, com kit limpo, kit sujo estável e merge de sincronização | Três paradas com KIT-TOUCHED | Três avisos KIT-DOCS-FF e continuação |
+| Leitura de status falha com HEAD estável | O controle abriu duas sessões sem kit-touched | O controle parou na primeira sessão com kit-touched |
+| Descoberta da raiz e status falham no checkout real | O controle abriu duas sessões sem kit-touched | O controle parou na primeira sessão com kit-touched |
+
+O sensor aceitou a matriz de 26 cenários em `26c07e52862dffe1a4fa0152f76a5ff41d4702c9`. Uma edição
+do diário durante um avanço permitido continuou produzindo o bloqueio.
+Os dois históricos reais da issue passaram na parte que classifica os
+commits. A medição de continuação e de parada vem dos repositórios do
+fixture.
+
+[Provas da implementação](docs/handoffs/20261216-l6g-kit-guard-docs/20-handoff-exec.md)
+
 ## 2026-12-15 — L6f encaminha a regressão de lógica ao EXEC
 
 **Missão:** `20261215-l6f-qa-sem-interface`, L6f da campanha
