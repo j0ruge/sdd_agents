@@ -966,7 +966,7 @@ scan_surface() {
   # Coordination adds its sensor and the alternate linker: 16 -> 18 Bash paths.
   # tests/isolate-git.sh, sourced by every sensor (issue #226): 18 -> 19.
   # The campaign worker (ADR 0022) adds its program and its sensor: 19 -> 21.
-  # O fixture de app e o sensor MCP também entram na superfície de pipefail.
+  # The app fixture and the MCP sensor are part of the pipefail surface.
   if [ "$n_files" -lt 24 ]; then
     printf '  FAIL  surface shrank to %d path(s), expected at least 24 — did something move?\n' \
       "$n_files" >&2

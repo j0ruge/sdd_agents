@@ -249,7 +249,7 @@ def mcp_override(servers, environment):
         if any(variable not in environment for variable in env_vars):
             raise ValueError(f"MCP server '{name}': a variable named in env_vars is unavailable")
         payload = f"SDD_MCP_LAUNCH_{uuid.uuid4().hex}"
-        # O argv carrega a referência; cada servidor recebe apenas sua definição.
+        # The argv carries a reference. Each server receives its own definition.
         environment[payload] = json.dumps([server["command"], server["args"]])
         args = json.dumps([*launcher, payload])
         entries.append(f'{json.dumps(name)}={{command={json.dumps(sys.executable)}, args={args}, '

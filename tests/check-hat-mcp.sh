@@ -187,7 +187,7 @@ for engine in claude codex; do
   run "$engine" "$SDD_MCP_TEST_CATALOG" run "$MISSION" --phase EXEC --max-phases 1
   require "runner accepts the selected MCP server" test "$run_rc" -eq 0
   require "selected server answered" grep -Fxq fixture_allowed:pong "$SDD_MCP_TEST_WORLD/answers"
-  require "alheio remains unavailable" test ! -e "$SDD_MCP_TEST_WORLD/fixture_foreign"
+  require "the foreign server remains unavailable" test ! -e "$SDD_MCP_TEST_WORLD/fixture_foreign"
   require "projection cleans up" projection_clean
   require "private argument stays out of diagnostics" test "$(grep -cF 'fixture argument with' "$SDD_MCP_TEST_WORLD/run.log" || true)" = 0
 
