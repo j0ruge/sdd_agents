@@ -228,14 +228,14 @@ boot_probes() {
   if grep -q 'templates this phase writes from' <<< "$out5" && grep -q 'review\.md' <<< "$out5" \
        && ! grep -q 'pr-body\.md' <<< "$out5"; then pass "boot: and the REVIEW templates and not the publisher's"
   else fail "boot: REVIEW item 6 is wrong — named: $(grep -c 'this phase writes from' <<< "$out5"), pr-body.md: $(grep -c 'pr-body\.md' <<< "$out5")"; fi
-  local qa_boot
-  qa_boot="$( cd "$box" && SDD_HOME="$ROOT" "$ROOT/bin/sdd" boot 20260101-n QA 2>&1 )" || true
-  if grep -qF 'commit e2e specs for browser journey defects' <<< "$qa_boot" \
+  local qa_boot qa_rc=0
+  qa_boot="$( cd "$box" && SDD_HOME="$ROOT" "$ROOT/bin/sdd" boot 20260101-n QA 2>&1 )" || qa_rc=$?
+  if [ "$qa_rc" -eq 0 ] && grep -qF 'commit e2e specs for browser journey defects' <<< "$qa_boot" \
      && grep -qF 'give a fixable logic defect to the executor as an F<n>' <<< "$qa_boot" \
      && ! grep -qF 'a confirmed finding becomes an e2e spec' <<< "$qa_boot"; then
     pass "boot: QA close distinguishes browser journey specs from logic fixes"
   else
-    fail "boot: QA close does not distinguish browser journey specs from logic fixes"
+    fail "boot: QA close did not produce the browser journey and logic instructions with rc 0 (rc $qa_rc)"
   fi
   rm -rf "$box"
 }
