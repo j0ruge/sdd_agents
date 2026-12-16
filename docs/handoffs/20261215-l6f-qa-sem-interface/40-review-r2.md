@@ -56,3 +56,13 @@ jornada e o SHA das suítes. O Copilot informou cota insuficiente.
 | Overall | A | As duas rotas passaram, os tópicos foram verificados e a suíte está verde. |
 
 ## Disposições
+
+review-disposition review 6363563181 7f7b8989bc4648ec1fcb9ea64168db895e1dc436 1d76e8b8a7c8b40dbfcdf80979e6b799243e34df O Copilot informou que a cota impediu a execução da revisão. O link do aviso consta da R2.
+
+review-disposition review 6363629922 2bdd6d159702c5c4ad819f689c078452ade36501 1d76e8b8a7c8b40dbfcdf80979e6b799243e34df A R2 comprova Red por Check ou reprodução, encaminhamento pelo handoff sem BUG e os SHAs distintos da jornada e da suíte.
+
+review-disposition thread PRRT_kwDOT4v71c7EwZ3U 4b77dfa49b26bbd3535b5fdb8b8bd7f0aa7943da f610fd71bf5adced8640903c7658a356fb124ab6 O Red usa o comportamento planejado para funcionalidade e a reprodução para defeitos. O sensor confere as duas instruções.
+
+review-disposition thread PRRT_kwDOT4v71c7EwZ3Y ac004806fa34f850a745b24dea3ff6ae1326ba87 6b26212f1b92ebd084c09e7c833a7fe98a4c3892 Um F<n> sem BUG aponta para o handoff. O sensor e a fixture verificam o reteste de QA:exec a partir da entrada.
+
+review-disposition thread PRRT_kwDOT4v71c7EwZ3b f916f66afb6dc7caffa76835e090f338563045cd 61a06d821617dea2db0ac1193400b9d347cef7b4 O publisher registra separadamente o SHA da jornada, o SHA do TEST_CMD e o par da projeção.
