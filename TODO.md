@@ -236,15 +236,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto pelo CodeRabbit em j0ruge/sdd_agents#458 ("Unverified", conferido na r3 da REVIEW do worker) na
   missão `20261121-l3-gates-do-fim-da-linha` (2026-11-21)
 
-- [ ] **O revisor não tem destino para o LOW que não move a nota** — `agents/sdd-reviewer.md:173`
-  (`Dispensable LOW that preserves the criterion grade`) — a regra antiga mandava MEDIUM/LOW barato para um `R<n>`.
-  Na missão `20261028-whf-162-jdb-na-descricao` do `warehouse_explorer_web`, as rodadas conservaram
-  11, 2 e 6 LOW dispensáveis no relatório, com motivo. A fase avançou na r3 com `Documentation` em B.
-  Registrar o LOW dispensável no relatório evita uma sessão dedicada ao item e preserva a régua da REVIEW.
-  RESOLVED by b8861986
-  — descoberto pela retro do `codereview` na r3 da `20261028-whf-162-jdb-na-descricao` (2026-10-30)
-  RECURRED 1: sdd_agents/20261117-o-worker-orquestrador (2026-11-18)
-
 ### Sem seção — chegaram depois da última classificação
 
 > ⚠️ Esta seção **chamava-se "Adiados por YAGNI"** e não guarda mais nenhum adiamento: os três que
