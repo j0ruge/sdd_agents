@@ -27,3 +27,6 @@ e libera a próxima linha após o checkpoint indicar uma prova válida.
 
 A R2 conferiu a contagem da sessão anterior à espera do operador.
 [Revisão](40-review-r2.md)
+
+A R3 conferiu a base integrada e a projeção do TODO.
+[Revisão](40-review-r3.md)
