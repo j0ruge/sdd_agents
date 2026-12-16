@@ -64,3 +64,13 @@ Na primeira QA, o sensor do worker perdeu a testemunha do recibo
 em uma execução. O mesmo sensor, reexecutado isoladamente no
 sandbox Codex no SHA anterior, passou os 142 controles. Saída
 em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-native-worker-check.log`.
+
+
+## Correção após a revisão do PR
+
+O commit `d668f161c301364965feb6a89a195afb2e642c13` passa ao servidor apenas os nomes
+de ambiente solicitados pelo operador. O Codex transporta argumentos
+privados pelo ambiente de lançamento e o prompt permite a mesma seleção
+que a porta aplicou. As recusas indicam a identidade do servidor. Os
+quatro pisos da suíte acompanham os novos totais observados, com ajuste
+da fixture de pipefail. O Check R1 verifica a projeção e as chamadas.
