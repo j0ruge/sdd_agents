@@ -78,6 +78,10 @@ The kit is English. The **artifacts** of a mission — handoffs, checkpoint, com
 body — are written in whatever the target repo declares in `OUTPUT_LANG`; leave it empty and the
 runner says nothing about language, and each session follows whatever the existing artifacts use.
 
+For a phase that uses a local MCP server, declare its name in the installed
+hat and provide the operator catalog through `SDD_MCP_CONFIG`.
+[Operator MCP authorization](config/schema.md#operator-mcp-authorization)
+
 ## Usage
 
 ```bash

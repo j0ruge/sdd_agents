@@ -67,6 +67,8 @@ _resolve_self() {
 }
 SDD_HOME="$(_resolve_self)"
 readonly SDD_HOME
+# Capture the operator's catalog before sourcing the target's configuration.
+readonly SDD_LAUNCH_MCP_CONFIG="${SDD_MCP_CONFIG:-}"
 
 # ---------------------------------------------------------------------------
 # Output
@@ -3599,6 +3601,36 @@ hat_mcp() {   # hat_mcp <step> — the MCP servers the hat may see; "" ⇒ --str
   if [ -n "$hat" ]; then hat_field "$hat" mcp; else printf '\n'; fi
 }
 
+hat_mcp_selection() {
+  [ -n "$1" ] || return 0
+  python3 -I -S "$SDD_HOME/bin/sdd-mcp-config.py" "$REPO_ROOT" "$SDD_LAUNCH_MCP_CONFIG" "$1"
+}
+
+hat_mcp_tools() {
+  [ -n "$1" ] || return 0
+  jq -r '.mcpServers | keys[] | "mcp__\(.)__*"' <<< "$1"
+}
+
+launch_with_mcp() {
+  local selected="$1" mcp_file mcp_path
+  shift
+  if [ -z "$selected" ]; then
+    "$@"
+    return
+  fi
+  (
+    mcp_file="$(mktemp /tmp/sdd-mcp-XXXXXX)" || return 1
+    trap 'rm -f -- "$mcp_file"' EXIT
+    mcp_path="$(realpath -e -- "$mcp_file")" || return 1
+    if [[ "$mcp_path" == "$REPO_ROOT/"* ]]; then
+      bad "could not create an MCP projection outside the target checkout"
+      return 1
+    fi
+    printf '%s\n' "$selected" > "$mcp_file" || return 1
+    "$@" --mcp-config "$mcp_path"
+  )
+}
+
 hat_expand() {   # hat_expand <globs> — $HANDOFF_DIR $MISSION $TODO_FILE $QA_DOCS_PATH $E2E_DIR $ADR_DIR
   local s="$1"
   # The four path keys arrive normalised by load_config (no leading `./`, no trailing `/`, a literal
@@ -6056,8 +6088,12 @@ hat_init_facts() {   # hat_init_facts <stream> <result json> <deny list> <declar
   # and leave the configured inventory out of the legacy "tools seen" telemetry.
   if jq -e '.provider == "codex" and .tool_inventory == "configured"' <<< "$init" >/dev/null; then
     local codex_mcp
-    codex_mcp="$(jq -sc '
-      [ .[] | .native_event.item? | select(.type == "mcp_tool_call") | .id ] | unique | length
+    codex_mcp="$(jq -sc --arg declared "$declared" '
+      ($declared | split(",") | map(gsub("^\\s+|\\s+$"; "") | select(length > 0))) as $allowed
+      | [ .[] | .native_event.item? | select(.type == "mcp_tool_call")
+          | select(.server as $server | ($server | type) != "string" or ($allowed | index($server)) == null)
+          | .id ]
+      | unique | length
     ' "$stream" 2>/dev/null)" || codex_mcp=""
     if [ "${codex_mcp:-0}" -gt 0 ]; then
       LAST_PHASE_MCP_SEEN="$codex_mcp"
@@ -6347,12 +6383,7 @@ run_phase() {
   if [ "$pstep" = REVIEW ] && [ "$DRY_RUN" != 1 ] && [ -z "$resume_sid" ]; then
     prompt+="$(review_suite_offer runner)"
   fi
-  # Three preconditions that fail LOUD, outside any capture (a die inside `$( )` ends the subshell
-  # and the parent goes on): the hat's source file exists (absent, hat_writes reads "anywhere"),
-  # its mirror is installed in the target (the harness loads the copy and refuses an unknown
-  # --agent at startup — a kit that gains a hat needs `sdd install --force` in every target), and
-  # it declares no MCP server (a --mcp-config carved from the human's is not built yet; under the
-  # whole set every undeclared server would stop the line).
+  # Source, mirror and operator authorization all have to pass before a launch.
   local hat; hat="$(phase_hat "$pstep")"
   if [ -n "$hat" ] && [ ! -f "$SDD_HOME/agents/$hat.md" ]; then
     die "hat $hat has no agents/$hat.md under $SDD_HOME — a missing hat would write anywhere"
@@ -6371,12 +6402,10 @@ run_phase() {
       die "agent $agent is not installed in $REPO_ROOT/.claude/agents/ — the harness loads the copy and refuses an unknown --agent; $remedy."
     fi
   fi
-  local disallowed mcp writes
+  local disallowed mcp selected_mcp writes
   disallowed="$(hat_disallowed "$pstep")"
   mcp="$(hat_mcp "$pstep")"
-  if [ -n "$mcp" ]; then
-    die "hat $hat declares mcp: '$mcp' — carving those servers into a --mcp-config is not implemented; leave mcp: empty (every phase runs under --strict-mcp-config)"
-  fi
+  selected_mcp="$(hat_mcp_selection "$mcp")" || die "MCP authorization refused for hat $hat"
   writes="$(hat_writes "$pstep")"
   if [ -n "$resume_sid" ]; then
     prompt="The gate for phase $phase failed: ${GATE_WHY}
@@ -6386,8 +6415,9 @@ missing and write the artifacts. The gate will be re-evaluated."
   fi
 
   # The kit's read-only rules ride as arguments of their own after the --allowedTools value.
-  local -a read_rules=()
+  local -a read_rules=() mcp_tools=()
   mapfile -t read_rules < <(kit_read_rules)
+  mapfile -t mcp_tools < <(hat_mcp_tools "$selected_mcp")
   # The label rides between the last `-u` and claude: `env` takes assignments only AFTER its
   # options, and `env NAME=v -u X cmd` would run `-u` as the command.
   local -a cmd=(env "${HARNESS_ENV_UNSET[@]}" "GIT_REFLOG_ACTION=$LAST_PHASE_GIT_LABEL" claude -p "$prompt"
@@ -6395,16 +6425,12 @@ missing and write the artifacts. The gate will be re-evaluated."
     --permission-mode "$PERMISSION_MODE"
     --output-format stream-json --verbose
     --setting-sources "user,project,local"
-    --allowedTools "$ALLOWED_TOOLS" ${read_rules[@]+"${read_rules[@]}"}
-    --disallowedTools "$disallowed"
+    --allowedTools "$ALLOWED_TOOLS" ${read_rules[@]+"${read_rules[@]}"} ${mcp_tools[@]+"${mcp_tools[@]}"}
+    --disallowedTools "$disallowed" --strict-mcp-config
     --max-budget-usd "$(phase_budget_usd "$phase")")
   if [ -n "$agent" ]; then cmd+=(--agent "$agent"); fi
   if [ -n "$effort" ]; then cmd+=(--effort "$effort"); fi
-  # Empty mcp: ⇒ the session sees no MCP server at all — and empty is the only value run_phase
-  # accepts today (see the precondition above); hat_init_facts still compares against the list so
-  # the day a --mcp-config is carved the sensor is already there.
-  local mcp_mode="$mcp"
-  if [ -z "$mcp" ]; then cmd+=(--strict-mcp-config); mcp_mode="<none: --strict-mcp-config>"; fi
+  local mcp_mode="${mcp:-<none: --strict-mcp-config>}"
   if [ -n "$resume_sid" ]; then cmd+=(--resume "$resume_sid" --fork-session)
   else cmd+=(--session-id "$sid"); fi
   local role_context app_hostport
@@ -6418,7 +6444,7 @@ missing and write the artifacts. The gate will be re-evaluated."
 
 $role_context"
     agent="$hat"
-    mcp_mode="<none: Codex adapter>"
+    mcp_mode="${mcp:-<none: Codex adapter>}"
     cmd=(env "${HARNESS_ENV_UNSET[@]}" "GIT_REFLOG_ACTION=$LAST_PHASE_GIT_LABEL"
       "$SDD_HOME/bin/sdd-codex" --model "$model" --effort "$effort" --hat "$hat")
     if [ "$hat" = sdd-qa ] && [ -n "$APP_URL" ]; then
@@ -6494,9 +6520,9 @@ $role_context"
   local watcher=""
   if progress_wanted; then stream_watch "$streamfile" & watcher=$!; fi
   if [ "$PHASE_ENGINE" = codex ]; then
-    ( cd "$REPO_ROOT" && "${cmd[@]}" ) > "$streamfile" 2>"${logfile%.json}.err" <<< "$prompt" || rc=$?
+    ( cd "$REPO_ROOT" && launch_with_mcp "$selected_mcp" "${cmd[@]}" ) > "$streamfile" 2>"${logfile%.json}.err" <<< "$prompt" || rc=$?
   else
-    ( cd "$REPO_ROOT" && "${cmd[@]}" ) > "$streamfile" 2>"${logfile%.json}.err" || rc=$?
+    ( cd "$REPO_ROOT" && launch_with_mcp "$selected_mcp" "${cmd[@]}" ) > "$streamfile" 2>"${logfile%.json}.err" || rc=$?
   fi
   # Before `ended`, so the watcher cannot print over the phase's own closing lines. `wait` is what
   # makes that a guarantee instead of a hope, and both are silenced: the watcher is killed by
@@ -14666,19 +14692,24 @@ blocks the transition, say what it is and stop — but do not stop to request pe
   # nested-session teardown of a long phase, and widening it for this call is a separate decision.
   # The kit's read-only rules are threaded by hand for the same reason (ADR 0019 §1): read from the
   # one definition run_phase reads, never copied, as arguments of their own after the value.
-  local -a close_effort=() close_read_rules=()
+  local -a close_effort=() close_read_rules=() close_mcp_tools=()
+  local close_mcp selected_mcp
+  close_mcp="$(hat_mcp "$phase")"
+  selected_mcp="$(hat_mcp_selection "$close_mcp")" || die "MCP authorization refused for hat $(phase_hat "$phase")"
   if [ -n "$EFFORT_TICKET" ]; then close_effort=(--effort "$EFFORT_TICKET"); fi
   mapfile -t close_read_rules < <(kit_read_rules)
+  mapfile -t close_mcp_tools < <(hat_mcp_tools "$selected_mcp")
   LAST_PHASE_CAMPAIGN="$(mission_campaign)"
-  ( cd "$REPO_ROOT" && env -u CLAUDE_CODE_EFFORT_LEVEL -u CLAUDE_EFFORT "GIT_REFLOG_ACTION=$LAST_PHASE_GIT_LABEL" claude -p "$close_prompt" \
+  ( cd "$REPO_ROOT" && launch_with_mcp "$selected_mcp" env -u CLAUDE_CODE_EFFORT_LEVEL -u CLAUDE_EFFORT "GIT_REFLOG_ACTION=$LAST_PHASE_GIT_LABEL" claude -p "$close_prompt" \
       --model "$MODEL_TICKET" ${close_effort[@]+"${close_effort[@]}"} --permission-mode "$PERMISSION_MODE" \
       --output-format stream-json --verbose \
       --setting-sources "user,project,local" --allowedTools "$ALLOWED_TOOLS" ${close_read_rules[@]+"${close_read_rules[@]}"} \
+      ${close_mcp_tools[@]+"${close_mcp_tools[@]}"} \
       --disallowedTools "$(hat_disallowed "$phase")" --strict-mcp-config \
       --session-id "$sid" --max-budget-usd "$BUDGET_PER_PHASE_USD" ) > "$streamfile" 2>"$errfile" || rc=$?
   ended=$(date +%s)
   stream_summary "$streamfile" > "$logfile"
-  hat_init_facts "$streamfile" "$logfile" "$(hat_disallowed "$phase")" "$(hat_mcp "$phase")"
+  hat_init_facts "$streamfile" "$logfile" "$(hat_disallowed "$phase")" "$close_mcp"
   journal_denials "$phase" "$logfile"
   # Same `|| echo` guard and same `// ""` as run_phase, for the two reasons written there: the jq
   # that FAILS, and the jq that succeeds over an empty summary having printed nothing.

@@ -148,6 +148,12 @@ na 3.6b do `dotp-remake`). Os outros sete continuam vetando. O probe (`tests/che
 `planner_agent_probes`) prova o arquivo, não que um subagente consiga chamar o `Monitor` no harness:
 isso pede sessão real, e o item D reabre se a próxima `/sdd-plan` medir que não.
 
+Desde a ADR 0032, cada chapéu pode declarar nomes de servidores STDIO. O catálogo externo
+fornecido pelo operador em `SDD_MCP_CONFIG` autoriza esses nomes. Claude recebe o recorte sob
+`--strict-mcp-config`. O Codex aplica a mesma seleção na configuração da sessão e usa o evento
+de chamada como testemunha de violações. Uma lista vazia admite zero servidores. A verificação
+da autorização ocorre antes de abrir a fase ou a retomada.
+
 ## 3. Gestão de contexto — o que o agente sabe agora
 
 **Regra.** A sessão lê o que o boot manda, e o boot manda **um orçamento**: as últimas N notas do

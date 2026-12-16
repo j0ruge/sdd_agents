@@ -76,7 +76,8 @@ else:
 class AdapterTests(unittest.TestCase):
     def invoke(self, *args, events=None, rc=0, sandbox_rc=0, linked=False, remote=None,
                execute_sandbox=False, model_commit=False, git_override=False, mission_branch="mission",
-               local_ignore=False, staged_gitlink=False, deadline=None, preflight_writable=False, checkout_skills=True):
+               local_ignore=False, staged_gitlink=False, deadline=None, preflight_writable=False,
+               checkout_skills=True, mcp_selection=None):
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)
             git_env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
@@ -141,6 +142,10 @@ class AdapterTests(unittest.TestCase):
                 subprocess.run(["git", "add", "already-staged.txt"], cwd=repo, check=True, env=git_env)
                 env["GIT_INDEX_FILE"] = str(base / "other-index")
                 subprocess.run(["git", "read-tree", "HEAD"], cwd=repo, check=True, env=env)
+            if mcp_selection is not None:
+                projection = base / "mcp.json"
+                projection.write_text(json.dumps({"mcpServers": mcp_selection}))
+                args = (*args, "--mcp-config", str(projection))
             result = subprocess.run(
                 [str(ADAPTER), *args], text=True, input="fixture prompt\n", env=env,
                 cwd=repo, capture_output=True, timeout=15,
@@ -390,6 +395,27 @@ class AdapterTests(unittest.TestCase):
         rc, events, _, _ = self.run_hat(events=[START, TURN, mcp, COMPLETE])
         self.assertNotEqual(rc, 0)
         self.assertIn("MCP", events[-1]["result"])
+
+    def test_only_declared_mcp_servers_pass_the_native_boundary(self):
+        selected = {"fixture_allowed": {"command": "/usr/bin/true",
+                                        "args": ['space and "quotes"', "caf\u00e9", "path\\fixture"]}}
+        for phase_args in ((), ("--resume", THREAD)):
+            for server, want in (("fixture_allowed", 0), ("fixture_foreign", 1), (None, 1)):
+                with self.subTest(server=server, phase_args=phase_args):
+                    item = {"type": "mcp_tool_call", "id": "item_0", "tool": "ping"}
+                    if server is not None:
+                        item["server"] = server
+                    rc, events, native, error = self.run_hat(
+                        *phase_args, mcp_selection=selected,
+                        events=[START, TURN, {"type": "item.completed", "item": item}, MESSAGE, COMPLETE],
+                    )
+                    self.assertEqual(rc, want, error)
+                    entries = [argument for argument in native[0] if argument.startswith("mcp_servers=")]
+                    self.assertEqual(len(entries), 1)
+                    authorized = {"fixture_allowed": {**selected["fixture_allowed"],
+                                                        "default_tools_approval_mode": "approve"}}
+                    self.assertEqual(tomllib.loads(entries[0]), {"mcp_servers": authorized})
+                    self.assertEqual(events[-1]["is_error"], bool(want))
 
     def test_preflight_never_starts_a_model_and_refuses_unusable_sandbox(self):
         result, native = self.invoke("--preflight")

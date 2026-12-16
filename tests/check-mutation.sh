@@ -2693,16 +2693,10 @@ mut_STATUS_complete_close_unnamed() {
   sed -i '/^cmd_status() {/,/^}/ s/^    post_merge_hint$/    :/' "$1"
 }
 
-# The hat's boundary (2026-09-03 spec). Two flags, one mutant each: dropping either one leaves the
-# session with the human's whole harness — 9 MCP servers including Gmail and Jira, 104 tools —
-# which is the measured "before". The projection prints what run_phase passes FROM THE SAME
-# VARIABLES that go into the command, and check-dry-run.sh reads that `boundary:` line, so each
-# of these dies there. The projection's `mcp=` field is the DECISION (mcp_mode is set on the same
-# line that appends the flag), so one `if false` drops the flag and the label together; the
-# second one swaps the deny list for the allow list rather than deleting the line, because
-# `boundary:` is printed from $disallowed and not from the array.
+# The dry-run sensor checks both the boundary description and the actual Claude argv.
+# The operator's MCP projection still requires the strict flag to suppress ambient servers.
 mut_RUN_strict_mcp_dropped() {
-  sed -i 's|^  if \[ -z "\$mcp" \]; then cmd+=(--strict-mcp-config); mcp_mode="<none: --strict-mcp-config>"; fi$|  if false; then cmd+=(--strict-mcp-config); mcp_mode="<none: --strict-mcp-config>"; fi|' "$1"
+  sed -i '/^run_phase() {/,/^}/ s/ --strict-mcp-config$//' "$1"
 }
 mut_RUN_disallowed_dropped() {
   sed -i '/^run_phase() {/,/^}/ s|^  disallowed="\$(hat_disallowed "\$pstep")"$|  disallowed="$ALLOWED_TOOLS"|' "$1"

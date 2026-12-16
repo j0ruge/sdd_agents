@@ -394,6 +394,7 @@ run "sdd health discriminates" "$ROOT/tests/check-health.sh"
 # Cost of letting it in, measured: 0.14 s per run, ~0.6 s of wall clock across the whole pool.
 run "preflight and the install guard" "$ROOT/tests/check-preflight.sh"
 run "every hat declares its boundary" "$ROOT/tests/check-hat.sh"
+run "the hat uses operator-authorized MCP servers" "$ROOT/tests/check-hat-mcp.sh"
 
 # Deliberately NOT guarded by SDD_MUTANT, for the reason the two steps above carry: the fifteen
 # `mut_ADR_*`/`mut_PLAN_adr_*`/`mut_EXEC_adr_*`/`mut_RUN_adr_*` entries of the catalogue are caught
