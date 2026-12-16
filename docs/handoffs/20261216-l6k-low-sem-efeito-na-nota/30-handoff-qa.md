@@ -11,8 +11,8 @@ qa_tested_head: 3826abeeadbe086a78653773923bbeccf717dc54
 
 A jornada executou `bash tests/check-templates.sh`. O controle
 positivo conferiu os destinos e a cópia instalada. Cada cenário
-negativo restaurou a orientação de agrupar LOW barato em uma
-seção. A última variante alterou só o espelho Claude.
+negativo acrescentou a orientação antiga de agrupar LOW barato
+na mesma seção da regra atual. A última variante alterou só o espelho Claude.
 
 O sensor exigiu a seção e o arquivo correspondentes em cada falha.
 A regra de nota do revisor, a tolerância de prosa do gate e a

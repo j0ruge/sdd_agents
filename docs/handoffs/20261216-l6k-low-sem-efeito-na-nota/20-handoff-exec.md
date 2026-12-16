@@ -16,7 +16,7 @@ espelho Claude a partir da fonte.
 |---|---|
 | Instruções anteriores | A regra antiga apareceu nas sete seções medidas. O sensor terminou com rc 1. |
 | Instruções alinhadas | O sensor terminou com rc 0 e emitiu a asserção agregada uma vez. |
-| Controles negativos | A restauração da ordem antiga falhou na seção alterada. A troca isolada da cópia instalada falhou na paridade. |
+| Controles negativos | A inserção da ordem antiga ao lado da regra nova falhou na seção alterada. A troca isolada da cópia instalada falhou na paridade. |
 
 Os consertos funcionais exigidos pelo aceite continuam com Check
 próprio. O LOW dispensável fica no relatório com critério, efeito

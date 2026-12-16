@@ -11,7 +11,7 @@ atualizado: 2026-12-16 18:18
 
 ## Insumos dos Checks da REVIEW (opcional)
 
-Executar o Check. O selftest cria controles em cópias temporárias e mede o resultado de processos filhos.
+Executar o Check. O selftest avalia diretamente cada cópia temporária do contrato.
 
 ## Incrementos de fix (QA e REVIEW)
 
