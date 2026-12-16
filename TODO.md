@@ -181,15 +181,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/checkpoint-notas.md` — descoberto por `sdd-executor`
   na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-28)
 
-- [ ] **O remédio do `qa: skipped` refutado apaga, com o handoff, os achados fora de escopo dele** —
-  `agents/sdd-qa.md:88` (`git mv --`) — a âncora atual indica a recuperação corrigida. Na
-  receita anterior, `git rm` tirava da árvore a seção "Achados fora de escopo" do
-  `30-handoff-qa.md`; o achado do kit que só existia ali (a issue #359) ficou só no histórico do alvo:
-  o humano seguiu a receita no `magic_tutor` (`74c5610`) e só o achou na retro da sessão. Direção: o passo 4
-  manda levar antes os achados do kit ao `TODO.md` do kit, ou o runner os colhe antes do `git rm`.
-  RESOLVED by f66e0698
-  — descoberto pela retro do `sdd` no `20261103-perfil-por-tipo` do `magic_tutor` (2026-11-03)
-
 - [ ] **A prova do adaptador Codex requer `tomllib`** —
   `tests/check-codex-adapter.py:9` (`tomllib`) — sem esse módulo, a suíte falha antes de executar as asserções.
   O README declara Python 3.9+, e a biblioteca padrão passou a incluir `tomllib` no Python 3.11.
