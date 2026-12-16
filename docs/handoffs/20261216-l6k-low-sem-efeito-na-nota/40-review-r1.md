@@ -50,3 +50,5 @@ entra como trabalho da rodada mesmo quando a nota é A.
 ## Participação do Copilot
 
 O Copilot informou cota insuficiente para revisar o SHA `58c78bc9f291f9db4c2754031420a49dc6890088`. O aviso registra a indisponibilidade da revisão. [Aviso no GitHub](https://github.com/j0ruge/sdd_agents/pull/597#pullrequestreview-6381110953)
+
+review-disposition review 6381110953 2d5487aabaa459e7d8cbd8314d3c1c81484f397a 25458e4ce8a6e1a3104e42839d321b1a7f51ccdd O corpo confirma que a cota impediu a revisão. O adendo à R1 registra o SHA e o aviso original do GitHub.
