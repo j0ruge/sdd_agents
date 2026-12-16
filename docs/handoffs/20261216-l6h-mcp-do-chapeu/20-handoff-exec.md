@@ -68,10 +68,11 @@ em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-native-wo
 
 ## Correção após a revisão do PR
 
-O commit `d668f161c301364965feb6a89a195afb2e642c13` passa ao servidor apenas os nomes
-de ambiente solicitados pelo operador. O Codex transporta argumentos
-privados pelo ambiente de lançamento e o prompt permite a mesma seleção
-que a porta aplicou. As recusas indicam a identidade do servidor. Os
+O commit `d668f161c301364965feb6a89a195afb2e642c13` passa ao servidor as
+variáveis adicionais que o operador indicou. O harness fornece também
+variáveis padrão, como `PATH`. O Codex transporta argumentos privados
+pelo ambiente de lançamento e o prompt usa a seleção aplicada pela porta.
+As recusas de configuração identificam o servidor. Os
 quatro pisos da suíte acompanham os novos totais observados, com ajuste
 da fixture de pipefail. O Check R1 verifica a projeção e as chamadas.
 

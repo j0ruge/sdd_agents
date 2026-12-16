@@ -60,3 +60,9 @@ review-disposition thread PRRT_kwDOT4v71c7E8uA3 90c85aee5a3054704a447b2daa22a486
 review-disposition thread PRRT_kwDOT4v71c7E8uA- 22e665bb3443f6f7bf2a2a6d5b15371b878be762 bd8f53388dad99321b1d5f597debfef381e87ec1 O esquema distingue as variáveis adicionais escolhidas das variáveis padrão do harness.
 review-disposition thread PRRT_kwDOT4v71c7E8uBB 95fb79a72284f0bae5bb6815347e6acbf20ee8a8 bd8f53388dad99321b1d5f597debfef381e87ec1 A revisão limita o diagnóstico por nome às recusas de configuração.
 review-disposition thread PRRT_kwDOT4v71c7E8uBC 744eaec88d6549e2a45b22b17c0e6687285b9d0f bd8f53388dad99321b1d5f597debfef381e87ec1 O artefato rastreado inclui o resultado público sanitizado e os relatórios apontam para ele.
+
+
+## Logs de QA e revisão
+
+As duas execuções de `tests/run-all.sh` no SHA `bd8f53388dad99321b1d5f597debfef381e87ec1` terminaram com rc 0.
+[Log de QA](evidence/qa-suite.txt) · [Log de REVIEW](evidence/review-suite.txt)

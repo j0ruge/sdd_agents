@@ -117,3 +117,9 @@ no catálogo foi rejeitado antes de uma sessão em ambos os backends.
 O adaptador entregou duas variáveis de fixture de 70.000 bytes ao
 servidor, mantendo os valores fora do argv do provedor.
 [Testes públicos](evidence-L6h.md#testes-do-adaptador)
+
+
+## Logs de QA e revisão
+
+As duas execuções de `tests/run-all.sh` no SHA `bd8f53388dad99321b1d5f597debfef381e87ec1` terminaram com rc 0.
+[Log de QA](evidence/qa-suite.txt) · [Log de REVIEW](evidence/review-suite.txt)

@@ -55,3 +55,9 @@ review-disposition thread PRRT_kwDOT4v71c7E6HWC 85b5e068717d655fa3869e6ef08c2f3c
 review-disposition thread PRRT_kwDOT4v71c7E6HWK 61def8330c4ca5a7a61b037f0a23d6976ab524d6 d668f161c301364965feb6a89a195afb2e642c13 A suíte mede 25 caminhos de lint, 24 de pipefail, 19 sensores de prefixo e 20 pontos de entrada Git. A fixture de pipefail acompanha o piso.
 review-disposition review 6369571887 7948d223114df886d87efdf06faafb86bb4d78fa 6ca8b410a840f9395139413aa1b2ef4d22c78882 O launcher encaminha as variáveis nomeadas ao servidor. O provedor e a shell mantêm a filtragem de Git.
 review-disposition thread PRRT_kwDOT4v71c7E7iV0 8a1b4189d4ff0be257953ef3faa6a0438b872a4c 6ca8b410a840f9395139413aa1b2ef4d22c78882 O launcher encaminha as variáveis nomeadas ao servidor. O provedor e a shell mantêm a filtragem de Git.
+
+
+## Logs de QA e revisão
+
+As duas execuções de `tests/run-all.sh` no SHA `bd8f53388dad99321b1d5f597debfef381e87ec1` terminaram com rc 0.
+[Log de QA](evidence/qa-suite.txt) · [Log de REVIEW](evidence/review-suite.txt)

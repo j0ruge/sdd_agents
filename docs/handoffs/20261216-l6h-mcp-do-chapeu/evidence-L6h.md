@@ -38,6 +38,8 @@ a seleção de ferramentas.
 
 ## Suítes e Checks
 
+[Log completo de QA](evidence/qa-suite.txt) · [Log completo de REVIEW](evidence/review-suite.txt)
+
 | Rodada | SHA avaliado em QA e REVIEW | Resultado |
 |---|---|---|
 | R1 | `b7986c8a89805fb902c2a4f763930243f18a1037` | Suítes completas com rc 0. I1 = 0 1. |
