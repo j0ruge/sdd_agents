@@ -4,7 +4,7 @@ fase: QA
 status: done
 data: 2026-12-16 11:12
 gate: "A jornada de terminal preservou o blob, reabriu a QA e mediu a passagem do item completo ao PR."
-qa_tested_head: 260eed021457f76be3fb9c52ea3a44c131afcd1f
+qa_tested_head: 9e29ec6944cc7091c1387eb1416fde030e73ec0e
 ---
 
 # Handoff QA · L6i
