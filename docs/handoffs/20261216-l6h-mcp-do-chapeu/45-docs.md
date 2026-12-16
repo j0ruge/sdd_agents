@@ -37,3 +37,8 @@ sobre credenciais na ADR 0032. A jornada medida está em
 A R3 confirmou no esquema o envio de variáveis de Git nomeadas para
 o servidor escolhido. A política do provedor e da shell conserva a
 filtragem existente. [Provas](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-review-native-proof.log)
+
+
+A R4 conferiu as variáveis adicionais do catálogo, os nomes
+reservados pelo runner e a saída do boot.
+[Artefato público de provas](evidence-L6h.md)

@@ -4,7 +4,7 @@ fase: QA
 status: done
 data: 2026-12-16 08:35
 gate: "O reteste cobre o boot, a recusa de nomes reservados antes da sessão e o encaminhamento de valores grandes. Evidências em evidence-L6h.md."
-qa_tested_head: 76b3da311302978b8fa5f3ee3de88a0065fc64b2
+qa_tested_head: bd8f53388dad99321b1d5f597debfef381e87ec1
 ---
 
 # Handoff QA · L6h
@@ -61,7 +61,7 @@ segundos em `572b7cfce0e0e4a7a62afa3ec0d6652eb78ca29c`. A prova com os sensores 
 exerceu a ordem natural, a seleção de uma etapa inicial e o nome
 ausente. As três execuções chegaram ao sensor MCP com rc 0.
 
-[Verificação do prazo](evidence-L6h.md#jornada-nas-clis)
+[Verificação do prazo](evidence-L6h.md#janela-do-sensor)
 
 O censo do modo de mutação passou depois de a etapa MCP adotar a
 primitiva de falha da suíte em `174973528a1fcef6ab82feaf19a7ee78e58e28ba`. O sensor focal passou
@@ -105,7 +105,7 @@ autorizava. O controle usou somente um marcador inerte e não executou
 conexões Git. A correção foi aplicada em `6ca8b410a840f9395139413aa1b2ef4d22c78882`. No reteste, o marcador chegou ao servidor escolhido e sem a variável de Git no provedor nem na shell
 do modelo. O teste com dois servidores simultâneos provou que cada um recebeu a variável do próprio catálogo. A jornada nas CLIs usa um provedor local sintético.
 
-- [Recusa antes da correção](evidence-L6h.md#testes-do-adaptador).
+- [Recusa antes da correção](evidence-L6h.md#recusa-anterior).
 - [Testes do adaptador](evidence-L6h.md#testes-do-adaptador).
 - [Reteste das CLIs](evidence-L6h.md#jornada-nas-clis).
 
