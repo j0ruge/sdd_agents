@@ -14642,12 +14642,32 @@ cmd_review_base() {
   review_base_line
 }
 
+# A completed R<n> records one closing commit, which the checkpoint may abbreviate.
+# List the other commits in the interval the reviewer will read, in chronological order.
+review_commits_without_increment() {
+  local base="$1" commits rows id _title _check status commit sha
+  local -A recorded=()
+  commits="$(git -C "$REPO_ROOT" rev-list --reverse "$base..HEAD" 2>/dev/null)" || return 1
+  rows="$(checkpoint_rows 2>/dev/null)" || return 1
+  while IFS="$CK_SEP" read -r id _title _check status commit; do
+    [[ "$id" =~ ^R[0-9]+$ && "$status" == "done" && "$commit" =~ ^[0-9a-fA-F]{7,64}$ ]] || continue
+    if sha="$(git -C "$REPO_ROOT" rev-parse -q --verify "$commit^{commit}" 2>/dev/null)"; then
+      recorded["$sha"]=1
+    fi
+  done <<< "$rows"
+  while IFS= read -r sha; do
+    if [ -n "$sha" ] && [ -z "${recorded[$sha]:-}" ]; then
+      printf -- '- %s\n' "$sha"
+    fi
+  done <<< "$commits"
+}
+
 # review_delta_prompt — the delta line of the REVIEW boot prompt (ADR 0023), read off the ONE
 # judgement review_base_line. Called by phase_extra REVIEW, inside the `$( )` of boot_prompt, so it
 # only prints. The two literals the probes read (`/codereview:codereview base=<sha>` and
 # `read <round> for the findings it left open`; `FULL round (<why>)`) each stay on one line.
 review_delta_prompt() {
-  local line sha round
+  local line sha round unlinked
   line="$(review_base_line)"
   case "${line%% *}" in
     base=*)
@@ -14657,6 +14677,11 @@ review_delta_prompt() {
       printf 'sentence, limits the skill to the delta — and read %s for the findings it left open.\n' "$round"
       printf 'A finding in code the delta did not touch goes to the TODO_FILE, never to an R<n>; the one\n'
       printf 'read outside the delta is a grep for the old spelling of an interface the delta changed.\n'
+      if ! unlinked="$(review_commits_without_increment "$sha")"; then
+        printf 'Unable to compare commits in the delta with completed R<n> increments.\n'
+      elif [ -n "$unlinked" ]; then
+        printf 'Commits in this delta without a recorded completed R<n> increment:\n%s\n' "$unlinked"
+      fi
       ;;
     *)
       printf '\nThis is a FULL round (%s): invoke /codereview:codereview over the mission diff.\n' "${line#full — }"

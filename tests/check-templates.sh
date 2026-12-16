@@ -922,6 +922,10 @@ echo "== templates/review.md =="
 for k in missao fase rodada status sessao data gate; do
   review_check "^${k}:" "frontmatter key '${k}'"
 done
+check agents/sdd-reviewer.md '^Compare the open findings by root cause and reviewed scope' \
+  "the reviewer compares the findings in their actual scopes" "$ROOT"
+review_check '^Compare os achados em aberto pela causa e pelo escopo' \
+  "the round records findings and scope alongside grades"
 review_check '^### Overall Grade' "the '### Overall Grade' heading gate_REVIEW greps, at level 3"
 review_check '^\| Criterion \| Grade \| Rationale \|' "the exact table header the gate parses"
 review_check '^\| \*\*Overall\*\* \|'  "the '**Overall**' row"
@@ -984,11 +988,11 @@ REVIEW_ASSERTIONS=$((CHECKS_RUN - REVIEW_MARK))
 # 24 → 26 in the F1 of the same mission, with the two `refute` rules above, then 26 → 27 in the I2
 # of `20261121-l3-gates-do-fim-da-linha`, with the `status:` rule, then 27 → 28 in the I8 of the
 # same mission, with the `gate:` rule, then 28 → 32 in L5c I2, with the Check replay contract,
-# and 32 → 34 in L5c R2, after counting both assertions about mitigation coverage.
+# 32 → 34 in L5c R2 for mitigation coverage, and 34 → 36 in L6e I1 for findings and scope.
 # A floor left behind
 # still PASSES while describing a smaller surface than the one it reads, which is the same
 # fail-open as a floor of zero — recounted in the commit that adds the rule, never later.
-REVIEW_FLOOR=34
+REVIEW_FLOOR=36
 if [ "$REVIEW_ASSERTIONS" -lt "$REVIEW_FLOOR" ]; then
   printf '  FAIL review.md: only %d assertion(s) ran, expected at least %d — a clean report over\n' \
     "$REVIEW_ASSERTIONS" "$REVIEW_FLOOR" >&2
@@ -1015,12 +1019,12 @@ review_floor_probe() (
   ulimit -v 524288 || return 1
   export SDD_TPL_SELFTEST_CHILD=1
   timeout -k 2 30 bash "$child" > "$box/control" 2>&1 &&
-    grep -qF '(34 assertion(s))' "$box/control" || { cat "$box/control" >&2; return 1; }
+    grep -qE '^  ok    rule: the review template .* \(36 assertion\(s\)\)$' "$box/control" || { cat "$box/control" >&2; return 1; }
   sed -e '/^check agents\/sdd-reviewer\.md .*For each mitigation linked/,+1d' \
       -e '/^check agents\/sdd-reviewer\.md .*finding and reflect it in the grade/,+1d' \
       "$SELF_PATH" > "$child" || return 1
   timeout -k 2 30 bash "$child" > "$box/reduced" 2>&1 || rc=$?
-  if [ "$rc" -ne 1 ] || ! grep -qF 'FAIL review.md: only 32 assertion(s) ran, expected at least 34' "$box/reduced"; then
+  if [ "$rc" -ne 1 ] || ! grep -qF 'FAIL review.md: only 34 assertion(s) ran, expected at least 36' "$box/reduced"; then
     tail -10 "$box/reduced" >&2
     return 1
   fi

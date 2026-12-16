@@ -93,6 +93,11 @@ inclusive o campo escrito e deixado em branco.
 > aparece de novo na seção seguinte, como incremento `R<n>` — nunca com hash: quem conserta é o
 > executor, na sessão de depois. O que foi refutado vai para `## O que foi refutado`, com evidência.
 
+Compare os achados em aberto pela causa e pelo escopo avaliados na rodada anterior.
+Registre o commit e o Check que comprovam cada correção. Identifique o achado que persiste
+pela mesma causa e os achados que surgiram com outra causa ou com uma mudança de escopo.
+Quando a nota se repetir, cite a evidência que justifica continuar ou parar a revisão.
+
 | # | Severidade | Achado | Onde |
 |---|---|---|---|
 | 1 | <CRITICAL \| HIGH \| MEDIUM \| LOW> | <o quê> | `<arquivo:linha>` |
