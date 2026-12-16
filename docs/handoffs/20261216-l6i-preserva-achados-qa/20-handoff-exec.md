@@ -38,3 +38,13 @@ a origem e o destino do movimento. Em `260eed021457f76be3fb9c52ea3a44c131afcd1f`
 por um arquivo alheio preservando os demais trechos aciona
 `unknown QA recovery recipe`. O comando publicado passa a prova
 de arquivo, fases e texto no PR.
+
+
+## Correções da revisão pública
+
+Em `c6c5d20b8e3420791f18d06eebe2b1d89d31ff61` o arquivo histórico ficou fora da seleção do boot e do
+censo. O publisher continua a ler suas ocorrências de `- kit:`.
+Antes da correção, o boot selecionava o `29` e mostrava seu resumo
+histórico. No reteste selecionou o `20-handoff-exec.md`. Os dois
+espelhos foram sincronizados por `sdd install --force` e conferidos
+com `cmp` pelo Check R1.
