@@ -1,0 +1,38 @@
+---
+missao: 20261216-l6h-mcp-do-chapeu
+fase: EXEC
+status: done
+data: 2026-12-16 05:30
+gate: "O sensor de autorização MCP passou. O adaptador verificou os eventos por servidor e o reteste real confirmou os dois backends no SHA d75261a1668282c5287dc976ee28f7329b29222c."
+---
+
+# Handoff EXEC · L6h
+
+## TL;DR
+
+O catálogo do operador governa a seleção STDIO do chapéu. O runner
+valida a lista e entrega as definições selecionadas para Claude e
+Codex. A seleção é refeita antes de uma nova sessão e no close
+Claude.
+
+## Provas
+
+- A porta de EXEC recusou uma declaração preenchida com rc 1 e
+  zero sessões no código inicial. Saída em
+  `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-mcp-claude-runtime-red.log`.
+- O adaptador inicial recusou a chamada Codex declarada de fixture
+  com rc 1. Com a correção, ela terminou com rc 0. Chamada alheia
+  e chamada sem identidade devolveram rc 1 nos controles.
+- `tests/check-hat-mcp.sh` passou na admissão e recusa,
+  retry, retirada da autorização, close e dry-run. A saída é
+  `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-hat-mcp-focal.log`.
+- Os sensores do adaptador Codex e da projeção passaram. O
+  commit de implementação é `5e5bc5303d109d65dc3db0e75afdc61bec530cc9`. O ajuste em
+  `d75261a1668282c5287dc976ee28f7329b29222c` preserva as âncoras dos mutantes das regras de leitura.
+- A prova nas CLIs reais está em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-verified-qa-verdict.log`.
+
+## Boot da próxima fase
+
+Conferir a seleção nas duas CLIs e o veredito do dispatcher
+na tentativa de chamar a fixture alheia. A jornada usa servidores
+inertes e provedor simulado em loopback.

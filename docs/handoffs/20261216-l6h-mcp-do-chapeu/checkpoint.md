@@ -7,7 +7,7 @@ atualizado: 2026-12-16 04:52
 
 | ID | Incremento | Check (comando → esperado) | Status | Commit |
 |---|---|---|---|---|
-| I1 | Aplicar a autorização STDIO do chapéu em Claude e Codex e provar admissão e recusa pelas portas do runner | `o=$(if [ -f tests/check-hat-mcp.sh ]; then bash tests/check-hat-mcp.sh; fi); r=$?; a=$(grep -cxF '  ok    hat MCP authorization matrix' <<< "$o"); echo "$r $a"` → `0 1` | pending | — |
+| I1 | Aplicar a autorização STDIO do chapéu em Claude e Codex e provar admissão e recusa pelas portas do runner | `o=$(if [ -f tests/check-hat-mcp.sh ]; then bash tests/check-hat-mcp.sh; fi); r=$?; a=$(grep -cxF '  ok    hat MCP authorization matrix' <<< "$o"); echo "$r $a"` → `0 1` | done | 5e5bc5303d109d65dc3db0e75afdc61bec530cc9 |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
