@@ -66,3 +66,6 @@ review-disposition thread PRRT_kwDOT4v71c7E8uBC 744eaec88d6549e2a45b22b17c0e6687
 
 As duas execuções de `tests/run-all.sh` no SHA `bd8f53388dad99321b1d5f597debfef381e87ec1` terminaram com rc 0.
 [Log de QA](evidence/qa-suite.txt) · [Log de REVIEW](evidence/review-suite.txt)
+
+review-disposition comment PRRC_kwDOT4v71c8AAAABJsY9Yg 775b51e8a9ecd7801d35b8c3b312737e5659f915 d76d4c8a1b8d4dd1453d5120ac766d4aa92079a2 O handoff EXEC distingue as variáveis adicionais das variáveis padrão, como PATH.
+review-disposition comment PRRC_kwDOT4v71c8AAAABJsY7lQ bc3424e2825888fef36a07c7daf7655ebb1b9212 d76d4c8a1b8d4dd1453d5120ac766d4aa92079a2 A QA e as revisões apontam para os logs completos das duas suítes no repositório, com caminhos locais normalizados.
