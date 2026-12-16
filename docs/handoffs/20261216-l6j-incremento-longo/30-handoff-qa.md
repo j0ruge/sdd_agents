@@ -4,7 +4,7 @@ fase: QA
 status: done
 data: 2026-12-16 14:22
 gate: "I1 mediu o retorno 3 sem abrir sessão nas três entradas de EXEC e a retomada após evidência Git válida."
-qa_tested_head: 660fbc44add4a9a8ec8d0ef637cbb82e0ffbb829
+qa_tested_head: 803a33291de7c26024236c34f748d35e4afb3939
 ---
 
 # Handoff QA · L6j
@@ -29,5 +29,17 @@ contador de aberturas. A duração no plano desta fixture é nominal.
 A asserção do ledger falhou em uma cópia que manteve a espera
 e omitiu só o registro. A mesma asserção passou com a escrita
 do evento `blocked` e da categoria `operator-increment`.
+
+## Contagem da sessão anterior
+
+A revisão externa apontou a perda da contagem quando a sessão conclui I1
+e a próxima linha é do operador. Ao reproduzir no head publicado, o
+ledger registrou `3 null null` para pendentes antes, pendentes depois e
+total. O leitor classificou uma sessão como `churned`.
+
+Com a correção, o ledger registrou `3 2 3`. O leitor classificou uma
+sessão como `advanced` e zero como `churned`. O teste confere o ledger
+bruto antes de dar à sua cópia uma atribuição de kit comparável. Os
+motivos das linhas `blocked` e da evidência inválida continuam cobertos.
 
 [Handoff EXEC](20-handoff-exec.md)
