@@ -42,4 +42,16 @@ sessão como `advanced` e zero como `churned`. O teste confere o ledger
 bruto antes de dar à sua cópia uma atribuição de kit comparável. Os
 motivos das linhas `blocked` e da evidência inválida continuam cobertos.
 
+## Limites e recuperação
+
+A CLI informou a espera com `--max-phases 1` depois da sessão de I1.
+Com o orçamento esgotado, as três entradas informaram a tarefa do
+operador. Depois da conclusão de I2, o orçamento bloqueou a sessão
+comum seguinte até a retomada com o orçamento padrão.
+
+EXEC forçado com uma ADR ausente retornou 3 com o caminho da ADR
+e zero sessões novas. Com o ledger indisponível no Codex, a espera
+retornou 3, registrou o aviso e chamou o pager da fixture. O retry
+de uma linha marcada `blocked` também retornou 3 e chamou o pager.
+
 [Handoff EXEC](20-handoff-exec.md)

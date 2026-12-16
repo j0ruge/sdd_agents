@@ -23,6 +23,14 @@ antes de iniciar o harness.
 | Retry de EXEC | 1 sessão de fixture | 0 sessões, rc 3 |
 | Retomada depois da evidência | A fixture podia entregar I2 ao agente | O traço observado foi I1 e I3, com a espera em I2 |
 
+Saída do controle anterior à implementação.
+
+```text
+run: rc 0, harness fixture launches 1
+forced: rc 0, harness fixture launches 1
+retry: rc 3, harness fixture launches 1
+```
+
 A fixture executa a CLI `sdd` real e substitui apenas o harness
 para contar as aberturas. O comando do operador é imediato e usa
 duração nominal no plano da fixture. As três portas preservaram a

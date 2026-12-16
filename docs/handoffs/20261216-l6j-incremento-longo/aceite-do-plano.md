@@ -11,4 +11,4 @@ imprimiu `127`. Forma, RED e vínculos dos riscos passaram. A ADR 0033
 registra a decisão e segue para aceitação no comando do kit.
 
 Aceite em 2026-12-16 14:06.
-[Controle anterior](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6j-operator-red.log)
+[Saída do controle anterior](20-handoff-exec.md#provas)

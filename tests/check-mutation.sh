@@ -3723,7 +3723,7 @@ mut_RUN_intervention_written_on_dry_run() {
 # blocked row takes (autonomy_blocked_row), after the durable write, with a bounded lifetime and
 # never on a projection. Each mutant changes one part of that boundary.
 mut_RUN_escalation_hook_silent() {
-  sed -i 's|^autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3"; escalation_hook "$1" "$2" "$3"; }$|autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3"; }|' "$1"
+  sed -i 's|^\(autonomy_blocked_row()  { autonomy_escalation_row .*;\) escalation_hook "$1" "$2" "$3"; }$|\1 }|' "$1"
 }
 mut_RUN_escalation_hook_on_dry_run() {
   sed -i '/^escalation_hook() {/,/^}/ s|^  \[ "$DRY_RUN" = "1" \] && return 0$|  :|' "$1"
@@ -3736,7 +3736,7 @@ mut_RUN_gate_log_in_tree() {
   sed -i '/^run_check_cmd() {/,/^}/ s|logfile="$(mktemp "$(log_dir)/${label}-|logfile="$(mktemp "$REPO_ROOT/${label}-|' "$1"
 }
 mut_RUN_escalation_hook_before_ledger() {
-  sed -i 's|^autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3"; escalation_hook "$1" "$2" "$3"; }$|autonomy_blocked_row()  { escalation_hook "$1" "$2" "$3"; autonomy_escalation_row "blocked" "$1" "$2" "$3"; }|' "$1"
+  sed -i 's|^\(autonomy_blocked_row()  { \)\(autonomy_escalation_row .*;\) \(escalation_hook .*;\) }$|\1\3 \2 }|' "$1"
 }
 mut_RUN_escalation_hook_timeout_short() {
   sed -i '/^escalation_hook() {/,/^}/ s|sdd-coordination.py" hook 5 1|sdd-coordination.py" hook 1 1|' "$1"
@@ -3867,7 +3867,7 @@ mut_RUN_degraded_label_blind() {
 # keeps the version sort in health_skills intact.
 # An overdue operator increment reaches the model when admission ignores its owner.
 mut_RUN_operator_turn_bypass() {
-  sed -i '/^phase_admit_session() {/,/^}/ s@^    if \[ -n "$GATE_EXEC_OPERATOR" \]; then$@    if false; then@' "$1"
+  sed -i '/^exec_operator_wait() {/,/^}/ s@^  \[ "\$1" = EXEC \].*|| return 1$@  return 1@' "$1"
 }
 
 mut_RUN_sort_lexi() {
@@ -6714,7 +6714,7 @@ mut_PLAN_adr_tbd_accepted() {
 # not on disk now. Blind, an ADR deleted or renamed after approval leaves the pipeline running
 # against a decision that no longer exists, and nothing anywhere reads it again.
 mut_EXEC_adr_drift_blind() {
-  sed -i '/^gate_EXEC() {/,/^}/ s@^  adr_gate_verdict exec || return 1$@  :@' "$1"
+  sed -i '/^gate_EXEC() {/,/^}/ s@^  if ! adr_gate_verdict exec; then$@  if false; then@' "$1"
 }
 
 # `warn` that says nothing is `off` with a config key that reads as set — the label without the

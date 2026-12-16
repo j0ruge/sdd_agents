@@ -175,6 +175,11 @@ suite; you would only lose the next session.
 names the operator's increment. The runner opens zero EXEC sessions.
 
 The first unfinished checkpoint row starts with `[operator]` and a space.
+The handoff takes precedence over the session budget and is reported
+even when the previous session reaches `--max-phases`. When the ledger
+append fails, the runner warns and still attempts the operator pager.
+Forced EXEC stops at an ADR refusal that prevents the ownership check.
+
 The planner uses the marker for work that exceeds the executor's command
 window.
 

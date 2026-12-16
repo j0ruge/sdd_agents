@@ -5,9 +5,10 @@ set -uo pipefail
 
 ROOT="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SDD="$ROOT/bin/sdd"
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/sdd-operator-increment-XXXXXX")"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/sdd-operator-increment-XXXXXX")" || exit 1
 trap 'rm -rf -- "$WORK"' EXIT
 export SDD_STATE_DIR="$WORK/state" SDD_FIXTURE_LAUNCHES="$WORK/launches" PHASE_ENGINE=claude
+export SDD_FIXTURE_PAGER="$WORK/pager"
 export SDD_PHASE_PROGRESS=off
 unset SDD_MCP_CONFIG SDD_DELEGATED_MISSION_CAP_USD SDD_DELEGATED_RUN_GRANT SDD_DELEGATED_CAMPAIGN_DIR
 
@@ -42,7 +43,7 @@ case "$id" in
     ;;
 esac
 printf '%s\n' '{"type":"system","subtype":"init","tools":["Bash"],"mcp_servers":[]}' \
-  '{"type":"result","subtype":"success","num_turns":1,"total_cost_usd":0}'
+  '{"type":"result","subtype":"success","num_turns":1,"total_cost_usd":0.5}'
 STUB
 cat > "$WORK/path/gh" <<'STUB'
 #!/usr/bin/env bash
@@ -53,15 +54,17 @@ export PATH="$WORK/path:$PATH"
 
 cd -- "$WORK/repo" || exit 1
 git init -qb main && git config user.name Fixture && git config user.email fixture@example.invalid \
+  && git config commit.gpgsign false \
   && git commit --allow-empty -qm 'fixture: base' && git switch -qc fixture || exit 1
 "$SDD" install > "$WORK/install.log" 2>&1 || { cat "$WORK/install.log"; exit 1; }
 cat > .sdd/config.sh <<'CONFIG'
 PROJECT_NAME="operator-increment-fixture"
 DEFAULT_BRANCH="main"
+HANDOFF_DIR="docs/handoffs"
 JIRA_ENABLED=false
 TEST_CMD=true
 E2E_CMD=""
-ON_ESCALATION_CMD=""
+ON_ESCALATION_CMD='printf "%s\n" "$SDD_REASON" > "$SDD_FIXTURE_PAGER"'
 CONFIG
 MISSION=20260101-operator-increment
 m="docs/handoffs/$MISSION"
@@ -114,7 +117,7 @@ waits_for_operator() {
   fi
 }
 
-invoke run "$MISSION" --max-phases 2
+invoke run "$MISSION" --max-phases 1
 assert_eq "one run executes I1 and then waits at the operator" '3 I1' "$RUN_RC $(cat "$SDD_FIXTURE_LAUNCHES")"
 assert_eq "the previous session publishes progress before the operator wait" '3 2 3' \
   "$(jq -rs '[.[] | select(.event == "session" and .phase == "EXEC")] | .[-1]
@@ -148,6 +151,32 @@ fi
 waits_for_operator "run waits at a pending operator increment" I2 run "$MISSION" --max-phases 1
 waits_for_operator "forced EXEC waits at a pending operator increment" I2 run "$MISSION" --phase EXEC --max-phases 1
 waits_for_operator "retry waits at a pending operator increment" I2 retry "$MISSION"
+BUDGET_MISSION_USD=0.1 waits_for_operator "the operator turn takes precedence over the session ceiling" I2 run "$MISSION" --max-phases 1
+BUDGET_MISSION_USD=0.1 waits_for_operator "forced EXEC waits even when the mission reached its ceiling" I2 run "$MISSION" --phase EXEC --max-phases 1
+BUDGET_MISSION_USD=0.1 waits_for_operator "retry reports the operator instructions at the ceiling" I2 retry "$MISSION"
+
+before_adr="$(wc -l < "$SDD_FIXTURE_LAUNCHES")"
+sed -i 's|^adr: none$|adr: docs/adr/missing-operator.md|' "$m/00-missao.md" &&
+  git add -- "$m/00-missao.md" && git commit -qm 'fixture: declare an absent ADR' || exit 1
+ADR_CHECK=block invoke run "$MISSION" --phase EXEC --max-phases 1
+if [ "$RUN_RC" = 3 ] && [ "$(wc -l < "$SDD_FIXTURE_LAUNCHES")" = "$before_adr" ] &&
+   grep -Fq 'missing-operator.md' "$WORK/runner.log"; then
+  pass "forced EXEC stops before session admission when the ADR is missing"
+else
+  fail "forced EXEC stops before session admission when the ADR is missing" "rc 3 with the ADR diagnostic and no new session" \
+    "rc $RUN_RC, $(wc -l < "$SDD_FIXTURE_LAUNCHES") launches (before $before_adr): $(cat "$WORK/runner.log")"
+fi
+sed -i 's|^adr: docs/adr/missing-operator.md$|adr: none|' "$m/00-missao.md" &&
+  git add -- "$m/00-missao.md" && git commit -qm 'fixture: restore the ADR declaration' || exit 1
+
+mkdir -p "$WORK/unwritable/autonomy-log.jsonl" || exit 1
+rm -f -- "$SDD_FIXTURE_PAGER"
+PHASE_ENGINE=codex SDD_STATE_DIR="$WORK/unwritable" \
+  waits_for_operator "Codex waits when the escalation ledger is unavailable" I2 run "$MISSION" --phase EXEC --max-phases 1
+assert_eq "the operator pager runs after the failed append" "operator-increment" "$(cat "$SDD_FIXTURE_PAGER" 2>/dev/null)"
+grep -Fq 'could not write the autonomy ledger' "$WORK/runner.log" &&
+  pass "the unavailable escalation ledger is reported" ||
+  fail "the unavailable escalation ledger is reported" "a ledger warning" "$(cat "$WORK/runner.log")"
 
 set_operator() {
   sed -i "s/^| I2 | .*/| I2 | [operator] Run a fixture benchmark | true → 0 | $1 | $2 |/" "$m/checkpoint.md" &&
@@ -180,6 +209,9 @@ assert_eq "a blocked operator increment keeps its existing Jidoka reason" "3 $be
 invoke retry "$MISSION"
 assert_eq "retry preserves the blocked operator increment's existing reason" "3 $before_blocked Jidoka" \
   "$RUN_RC $(wc -l < "$SDD_FIXTURE_LAUNCHES") $(grep -m1 -Fo 'Jidoka' "$WORK/runner.log")"
+PHASE_ENGINE=codex SDD_STATE_DIR="$WORK/unwritable" invoke retry "$MISSION"
+assert_eq "Codex retry preserves a blocked operator stop when the ledger is unavailable" "3 $before_blocked Jidoka increment-blocked" \
+  "$RUN_RC $(wc -l < "$SDD_FIXTURE_LAUNCHES") $(grep -m1 -Fo 'Jidoka' "$WORK/runner.log") $(cat "$SDD_FIXTURE_PAGER" 2>/dev/null)"
 
 mark_invalid() {
   local sha="$1" reason="$2" count context
@@ -211,6 +243,12 @@ git add -- "$m/checkpoint.md" && git commit -qm 'fixture: consecutive operator r
 waits_for_operator "the next operator retains ownership after the first receipt" I3 run "$MISSION" --max-phases 1
 sed -i 's/| I3 | \[operator\] Record the next increment |/| I3 | Record the next increment |/' "$m/checkpoint.md"
 git add -- "$m/checkpoint.md" && git commit -qm 'fixture: regular increment after operator receipt' || exit 1
+BUDGET_MISSION_USD=0.1 invoke run "$MISSION" --max-phases 1
+assert_eq "the session ceiling still protects the regular increment after the operator" '3 I1' \
+  "$RUN_RC $(cat "$SDD_FIXTURE_LAUNCHES")"
+grep -Fq 'mission budget:' "$WORK/runner.log" &&
+  pass "the regular increment names the budget refusal" ||
+  fail "the regular increment names the budget refusal" "the mission budget diagnostic" "$(cat "$WORK/runner.log")"
 invoke run "$MISSION" --max-phases 1
 assert_eq "the runner resumes the next regular increment after the operator" '0 I1 I3' \
   "$RUN_RC $(paste -sd ' ' "$SDD_FIXTURE_LAUNCHES")"

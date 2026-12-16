@@ -1670,6 +1670,7 @@ GATE_EXEC_TOTAL=""
 GATE_EXEC_CELL=0
 GATE_EXEC_OPERATOR=""
 GATE_EXEC_BLOCKED=0
+GATE_EXEC_ADR_DENIED=0
 
 operator_exec_reason() {
   printf "increment %s is waiting for the operator. Follow %s/01-plano.md, then 'sdd run %s'.\n" \
@@ -1681,6 +1682,7 @@ gate_EXEC() {
   GATE_EXEC_CELL=0
   GATE_EXEC_OPERATOR=""
   GATE_EXEC_BLOCKED=0
+  GATE_EXEC_ADR_DENIED=0
   # Emptied on ENTRY, the same reset GATE_EXEC_DIRTY and GATE_APP_DOWN get one screen up and for
   # the same reason: a gate that refuses below must not hand its caller the numbers of the gate
   # before it.
@@ -1688,7 +1690,10 @@ gate_EXEC() {
   GATE_EXEC_TOTAL=""
   # DRIFT, and only drift: PLAN already refused an undecided `adr:`, so what reaches here is a
   # mission whose ADR was on disk when the human approved the plan. This asks whether it still is.
-  adr_gate_verdict exec || return 1
+  if ! adr_gate_verdict exec; then
+    GATE_EXEC_ADR_DENIED=1
+    return 1
+  fi
   local rows; rows="$(checkpoint_rows)"
   [ -n "$rows" ] || { GATE_WHY="checkpoint.md is empty"; return 1; }
 
@@ -3550,11 +3555,20 @@ exec_blocked_stop() {
   dim "  Read the execution-notes section of checkpoint.md — the reason is written there."
   dim "  Once the impediment is cleared, set the increment back to 'pending' and 'sdd run'."
   pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  increment marked blocked by the executor"
-  autonomy_blocked_row "increment-blocked" "EXEC" "$GATE_WHY"
+  autonomy_blocked_row "increment-blocked" "EXEC" "$GATE_WHY" best-effort
 }
 
 checkpoint_has_operator() {
   checkpoint_rows | awk -F "$CK_SEP" '$2 ~ /^\[operator\] / { found = 1 } END { exit !found }'
+}
+
+exec_operator_wait() {
+  [ "$1" = EXEC ] && [ "$DRY_RUN" != 1 ] && [ -n "$GATE_EXEC_OPERATOR" ] || return 1
+  local why
+  why="$(operator_exec_reason "$GATE_EXEC_OPERATOR")"
+  bad "WAITING in EXEC — $why"
+  pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  $why"
+  autonomy_blocked_row "operator-increment" EXEC "$why" best-effort
 }
 
 # The EXEC gate was evaluated in this lap, including the forced and retry paths.
@@ -3568,14 +3582,6 @@ phase_admit_session() {
       fi
       no_work_check "$phase" ""
       if no_work_escalation "$phase"; then return 3; fi
-    fi
-    if [ -n "$GATE_EXEC_OPERATOR" ]; then
-      local why
-      why="$(operator_exec_reason "$GATE_EXEC_OPERATOR")"
-      bad "WAITING in EXEC — $why"
-      pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  $why"
-      autonomy_blocked_row "operator-increment" "$phase" "$why"
-      return 3
     fi
   fi
   [ "$PHASE_ENGINE" = codex ] || return 0
@@ -5719,7 +5725,8 @@ ledger_repo_is_temp() {   # ledger_repo_is_temp <path> — 0 when it sits under 
 # EVERY row goes through here, so every guard holds for every caller. The guards do NOT live in
 # the callers: the journal already paid that lesson — there are three escalation paths, and a
 # fourth added tomorrow would be born with the defect.
-autonomy_append() {   # autonomy_append <one json object, already built>
+autonomy_append() {   # autonomy_append <one json object, already built> [best-effort]
+  local receipt_mode="${2:-strict}"
   # The projection must not write. Worse here than in the journal: a projected row does not just
   # lie in an audit trail, it enters the judge's arithmetic and shifts the metric forever.
   # NOTE: written as an `if` on purpose, not the journal's `&&`-form guard. The journal's exact
@@ -5732,8 +5739,9 @@ autonomy_append() {   # autonomy_append <one json object, already built>
   # ledger that JSONL gives no way to detect afterwards — the mission goes on, same as the
   # unwritable-file guard right below, so it gets the same warn.
   [ -n "${1:-}" ] || {
-    [ "${PHASE_ENGINE:-claude}" != codex ] || die "Codex budget requires a valid autonomy ledger row"
-    warn "autonomy ledger row came out empty (jq failed to build it?) — the mission goes on, the row is lost"; return 0
+    [ "${PHASE_ENGINE:-claude}" != codex ] || [ "$receipt_mode" = best-effort ] ||
+      die "Codex budget requires a valid autonomy ledger row"
+    warn "autonomy ledger row came out empty (jq failed to build it?) — the row is lost"; return 0
   }
   # `runner_sha` (#129) is added HERE, at the door every row goes through, and not in the four
   # builders: a writer added tomorrow is born carrying it. It is the HEAD the process was LAUNCHED
@@ -5784,8 +5792,9 @@ autonomy_append() {   # autonomy_append <one json object, already built>
   # curated warning below. Both writers were aligned on purpose (R8), and are corrected together
   # (r3 finding #1) so they do not drift apart a third time.
   printf '%s\n' "$row" 2>/dev/null >> "$file" || {
-    [ "${PHASE_ENGINE:-claude}" != codex ] || die "Codex budget requires recording the session in $file"
-    warn "could not write the autonomy ledger at $file — the mission goes on, the row is lost"
+    [ "${PHASE_ENGINE:-claude}" != codex ] || [ "$receipt_mode" = best-effort ] ||
+      die "Codex budget requires recording the session in $file"
+    warn "could not write the autonomy ledger at $file — the row is lost"
     return 0
   }
 }
@@ -5818,7 +5827,7 @@ autonomy_have_jq() {
 # aggregation with no jq to touch — but it would record "stopped" for a run that went on, and the
 # ledger exists to record fact. Everything ELSE about the two rows is one decision (the kit stamp,
 # the gate_why cap, the absent session fields), so it lives here once and cannot drift apart.
-autonomy_escalation_row() {   # autonomy_escalation_row <event> <kind> <phase> <gate_why>
+autonomy_escalation_row() {   # autonomy_escalation_row <event> <kind> <phase> <gate_why> [receipt mode]
   autonomy_have_jq || return 0
   # Called, never substituted: `$(autonomy_kit_stamp)` would reset its one-shot warning flag.
   autonomy_kit_stamp; local stamp="$AUTONOMY_KIT_STAMP" krev="$AUTONOMY_KIT_REV"
@@ -5854,7 +5863,7 @@ autonomy_escalation_row() {   # autonomy_escalation_row <event> <kind> <phase> <
       kit_rev: (if $rev == "" then null else $rev end),
       kit_rev_dirty: (if $rdirty == "" then null else ($rdirty == "true") end),
       project: $project, repo: $repo, mission: $mission, phase: $phase,
-      gate_why: $why}' )"
+      gate_why: $why}' )" "${5:-strict}"
 }
 
 # Called, never substituted, for the same reason the body above says: the kit stamp's one-shot
@@ -5884,7 +5893,7 @@ escalation_hook() {   # escalation_hook <kind> <phase> <gate_why> — never fail
     warn "ON_ESCALATION_CMD exited non-zero or timed out — the escalation still stops the run"
   fi
 }
-autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3"; escalation_hook "$1" "$2" "$3"; }
+autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3" "${4:-strict}"; escalation_hook "$1" "$2" "$3"; }
 autonomy_degraded_row() { autonomy_escalation_row "degraded" "$1" "$2" "$3"; }
 
 # The FACT that a phase closed without buying a session. Not an escalation — nothing went wrong,
@@ -11465,6 +11474,12 @@ cmd_run() {
     # the gate failing is the whole point here.
     if [ "$phase" = "EXEC" ]; then
       gate_EXEC || true
+      if [ "$GATE_EXEC_ADR_DENIED" = 1 ] && [ "$DRY_RUN" != 1 ] && checkpoint_has_operator; then
+        bad "BLOCKED in EXEC — $GATE_WHY"
+        pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  $GATE_WHY"
+        autonomy_blocked_row "adr-check" EXEC "$GATE_WHY" best-effort
+        return 3
+      fi
       # ADR_CHECK=warn leaves a trail, once per run. The gate has already answered by here, so
       # GATE_ADR_WARN_WHY is armed or it is not; writing it from inside the gate would put a
       # ledger row behind every `sdd status` and every `sdd phase`, which re-evaluate gates.
@@ -11494,6 +11509,7 @@ cmd_run() {
         autonomy_blocked_row "dirty-tree" "EXEC" "$GATE_WHY"
         return 3
       fi
+      if exec_operator_wait "$phase"; then return 3; fi
     fi
 
     # L2: the mission ceiling comes before the phase ceiling — money already spent, before a session.
@@ -11758,6 +11774,7 @@ cmd_run() {
     # `--max-phases` ceiling — a phase no session can satisfy must not answer a paced run with 0.
     if app_down_escalation "$phase"; then return 3; fi
     if hat_crossed_escalation "$phase"; then return 3; fi
+    if exec_operator_wait "$phase"; then return 3; fi
 
     phases_run=$((phases_run + 1))
     if [ "$max_phases" -gt 0 ] && [ "$phases_run" -ge "$max_phases" ]; then
@@ -12065,6 +12082,7 @@ cmd_retry() {
   # there is nothing to attribute the note to, and nothing is committed on the human's behalf.
   no_work_check "$phase" ""
   if no_work_escalation "$phase"; then return 3; fi
+  if exec_operator_wait "$phase"; then return 3; fi
   # L2: the second door of the mission ceiling — a retry is a session too.
   delegated_claude_reload_cap "$delegated_cap"
   if mission_budget_blown "$phase"; then return 3; fi

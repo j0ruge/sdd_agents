@@ -22,7 +22,11 @@ validated operator-owned row produces a stop with exit code 3
 before a session opens. The message points the operator to the
 increment in `01-plano.md`. The forced EXEC path and retry honor the
 same ownership. The blocked-row and invalid-checkpoint diagnoses
-retain their precedence. A dry run has no session or ledger effects.
+retain their precedence. Forced EXEC stops with the ADR diagnostic
+when ADR drift prevents the ownership check for a marked checkpoint.
+An operator wait reports the handoff before the session budget and
+when the previous session meets a run's phase limit. A dry run has
+no session or ledger effects.
 
 The operator runs the documented command and Check, commits a
 `record-<ID>.md` with the observed result, and saves `done` with that
