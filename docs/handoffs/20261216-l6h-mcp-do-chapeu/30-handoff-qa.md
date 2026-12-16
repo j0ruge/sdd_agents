@@ -2,9 +2,9 @@
 missao: 20261216-l6h-mcp-do-chapeu
 fase: QA
 status: done
-data: 2026-12-16 07:51
-gate: "O reteste mede a variável Git no servidor selecionado e sua ausência no provedor Codex. O log identifica o SHA da jornada. Prova em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r3-review-native-proof.log."
-qa_tested_head: 182d49776671b1c726d3318d117b853c0d26b18e
+data: 2026-12-16 08:35
+gate: "O reteste cobre o boot, a recusa de nomes reservados antes da sessão e o encaminhamento de valores grandes. Evidências em evidence-L6h.md."
+qa_tested_head: 76b3da311302978b8fa5f3ee3de88a0065fc64b2
 ---
 
 # Handoff QA · L6h
@@ -108,3 +108,12 @@ do modelo. O teste com dois servidores simultâneos provou que cada um recebeu a
 - [Recusa antes da correção](evidence-L6h.md#testes-do-adaptador).
 - [Testes do adaptador](evidence-L6h.md#testes-do-adaptador).
 - [Reteste das CLIs](evidence-L6h.md#jornada-nas-clis).
+
+
+## Reteste das portas de lançamento
+
+O boot exibe a mesma seleção autorizada que a fase. Um nome reservado
+no catálogo foi rejeitado antes de uma sessão em ambos os backends.
+O adaptador entregou duas variáveis de fixture de 70.000 bytes ao
+servidor, mantendo os valores fora do argv do provedor.
+[Testes públicos](evidence-L6h.md#testes-do-adaptador)
