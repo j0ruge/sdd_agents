@@ -531,6 +531,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `merge` ou do `postmerge` nomeia essas linhas. Direção: o `pr-ready` nomear o `⛔` sem prova de aplicação, ou o
   `postmerge` levá-lo por regra escrita.
   — descoberto pela sessão orquestradora na campanha `20261203-som-do-dotp-2014` do dotp-remake (2026-12-03)
+  RECURRED 1: expiry_guardian/20261216-calibracao-historico-e-troca (2026-12-16)
 
 - [ ] **O `check-todo.sh --baseline` aceita a troca do título de um item aberto** — `tests/check-todo.sh:125`
   (`--baseline`) — o título é a chave do espelho de issues (`templates/todo.pt-BR.md`), e a troca solta a issue do
@@ -544,6 +545,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `$0` do `awk` de `:446` virou `mudo`, e o `"${4:-}"` de `:683` passou intacto. Copiado como veio, o bloco
   recusa toda entrada ou age sobre o PR errado. Direção: `${1}` nos blocos, `$(0)` no `awk` e um teste que
   renderize o comando com argumento. Sessão Claude Code da M4 do `expiry_guardian` — found by `Claude` (2026-12-07)
+  RECURRED 2: expiry_guardian/20261215 (2026-12-15); expiry_guardian/20261216-calibracao-historico-e-troca (2026-12-16)
 - [ ] **Campanha em Codex acumula cópias de agente defasadas sem aviso** — `bin/sdd:8518` (`PHASE_ENGINE`)
   — o check `agent … stale` do preflight só roda com `PHASE_ENGINE=claude`, e no Codex o runner lê
   `$SDD_HOME/agents/<hat>.md`. No `expiry_guardian`, seis cópias de `.claude/agents/` ficaram atrás do kit
@@ -562,6 +564,61 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `~/.claude/skills/ponytail`, e o planner do L2 da M4 do `expiry_guardian` leu a cópia do Codex, conferida
   byte a byte com o `skills/ponytail/SKILL.md` do upstream (`ebd8654c2c`) por `gh api`. Direção: nomear o
   caminho do Claude e o modo de conferir a cópia contra o upstream — found by `Claude` (2026-12-07)
+- [ ] **Os blocos do `/sdd-worker` que leem `BASH_REMATCH` falham no zsh do Bash tool** — `commands/sdd-worker.md:437`
+  (`BASH_REMATCH`) — no Claude Code o Bash tool roda zsh, e lá `[[ =~ ]]` não preenche `BASH_REMATCH`. Com o log
+  terminando em `sdd run rc=0`, o bloco deu `rc` vazio, e nem o ramo `unknown` nem o `3` roda: nada classifica a
+  parada. O `grant_pattern` do lançamento e o `ready` do `merge_checked` têm a mesma forma. No `expiry_guardian` o
+  rc foi lido com `tail`. Direção: rodar os blocos por `bash -c`, ou trocar o regex por `case`/`sed`, com um caso
+  que rode o bloco no zsh — found by `Claude` (2026-12-15)
+- [ ] **O kit não diz onde guardar o id de um subagente para outra sessão** — `commands/sdd-plan.md:196`
+  (`tell the human in one line the id`) — no `expiry_guardian` os ids do planner, do revisor e do executor ficaram
+  no scratchpad em `/tmp`, e um reinício os apagou. Voltaram por `~/.claude/projects/<projeto>/<sessão>/subagents/
+  agent-*.meta.json`, e o `SendMessage` retomou o executor na conversa retomada. Depois de um `/clear`, o id só
+  serve a quem ainda roda: o revisor vivo recebeu a mensagem e notificou a conversa nova, e o planner terminado deu
+  `No transcript found for agent ID`, porque a conversa nova grava noutra pasta de sessão. Ele voltou por um planner
+  novo com o briefing em arquivo. Direção: nomear esse caminho no `/sdd-plan` e no "Context" do `/sdd-worker`, o
+  journal como lugar do ponteiro e o briefing em arquivo como volta do terminado — found by `Claude` (2026-12-15)
+- [ ] **O `check-todo` reprova o item `RESOLVED by` quando o conserto apaga o símbolo da âncora** —
+  `tests/check-todo.sh:93` (`within 10 lines`) — o item consertado fica aberto até o chore pós-merge, e a âncora
+  ainda aponta o que o conserto tirou. No JRC-Brasil/expiry_guardian#57, o `b9043fb` tirou "oito jornadas" do
+  `DESIGN.md`, e o item marcado deu âncora fora do alvo. O contorno foi reapontar a âncora para o que o conserto
+  escreveu (`b20d48e`). Direção: o lint medir a âncora do item `RESOLVED by` no pai do hash, ou o ciclo de vida
+  do template mandar reapontar no mesmo commit — found by `Claude` (2026-12-16)
+- [ ] **O `pr-grill` só traz as escolhas do planner quando elas moram no grill do `00-missao.md`** —
+  `bin/sdd-worker:2157` (`grill_section`) — ele lê só o `## Decisões do grill`. No L4 do `expiry_guardian`, as
+  escolhas que o planner fez sozinho só apareceram no `02-extrato-da-aprovacao.md` do worker e foram copiadas à
+  mão para o corpo do JRC-Brasil/expiry_guardian#57. No L6, com um `### Escolhas do planner` dentro do grill, o
+  `pr-grill` as trouxe. Direção: o `agents/sdd-planner.md` nomear esse `###` dentro do grill, que o `pr-grill`
+  já renderiza — found by `Claude` (2026-12-16)
+- [ ] **Fora do kit, o `review-suite` não deixa bloco de evidência, e o revisor roda a suíte de novo** —
+  `bin/sdd:15269` (`tests/run-all.sh`) — o `review_suite_produce` só oferece o bloco quando o projeto é o
+  `sdd_agents` com `TEST_CMD=tests/run-all.sh`; num alvo ele roda o `TEST_CMD` e devolve só o rc. No L4 do
+  `expiry_guardian`, as rodadas r3 a r6 rodaram o gate duas vezes cada, uns 3 min a mais por rodada, e os logs do
+  verbo não têm `sdd:review-suite`. Direção: oferecer o bloco também no alvo, ou o verbo dizer que o revisor
+  vai repetir a suíte — found by `Claude` (2026-12-16)
+- [ ] **Um Check que lê um item do `TODO.md` fica vermelho depois do pós-merge** — `agents/sdd-planner.md:216`
+  (`TODO_FILE`) — o Check prova o fechamento pelo `RESOLVED by` do item, e o chore pós-merge apaga o item, como
+  manda o ciclo de vida. Aconteceu duas vezes no `expiry_guardian`: o I10 do L1 da M5, refutado como defeito na r7
+  daquela missão, e o I7 do L4, que virou o R2 do JRC-Brasil/expiry_guardian#59 (`35e76c9`). Direção: o planner
+  escrever esse Check aceitando o item ausente quando o hash do conserto é ancestral do HEAD
+  — found by `Claude` (2026-12-16)
+- [ ] **Num worktree sem dependências, o `review-suite` sai com rc 127 em vez de dizer o que falta** —
+  `bin/sdd:15271` (`TEST_CMD`) — no worktree recém-cortado do pós-merge do L4 do `expiry_guardian`, sem
+  `node_modules`, o `TEST_CMD` parou em `tsc: not found`, e o verbo devolveu só o rc 127. A causa só apareceu no
+  log. Direção: o `review-suite` reconhecer o rc 127 e dizer que faltam as dependências do checkout
+  — found by `Claude` (2026-12-16)
+- [ ] **O `--baseline` do `check-todo` chama de herdada a âncora que o próprio PR tirou do alvo** —
+  `tests/check-todo.sh:130` (`--baseline fails only on the violations`) — ele mede a cópia do `TODO.md` em `<ref>`
+  contra os arquivos do HEAD. Um PR que desloca o arquivo ancorado sem tocar o `TODO.md` faz a base falhar igual, e
+  a violação sai herdada. No JRC-Brasil/expiry_guardian#58, o `--anchors` deu `2 off target`, e o `--baseline` deu
+  `0 new shape violation(s) … (2 inherited)`; a base, na árvore dela, deu `0 off target`. Sem correção verificada.
+  Direção: medir a cópia de `<ref>` na árvore de `<ref>` — found by `Claude` (2026-12-16)
+- [ ] **Dois itens abertos ancorados no mesmo símbolo passam por todos os sensores** —
+  `tests/check-todo.sh:145` (`duplicate open item numbers`) — o j0ruge/sdd_agents#573 abriu um item em
+  `commands/sdd-worker.md:513` (`publish_grill() (`) com o de 07/12 já na base, em `:515` (`publish_grill`), sobre o
+  mesmo defeito. Nem o `--check`, nem o `--baseline`, nem o CodeRabbit avisaram, e a duplicata só apareceu ao ler os
+  abertos. Direção: o `check-todo` avisar dois itens abertos com âncora no mesmo arquivo, a até 10 linhas, com um
+  símbolo contido no outro — found by `Claude` (2026-12-16)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
