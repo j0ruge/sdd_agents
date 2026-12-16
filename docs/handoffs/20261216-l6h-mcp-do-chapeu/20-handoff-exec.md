@@ -74,3 +74,13 @@ privados pelo ambiente de lançamento e o prompt permite a mesma seleção
 que a porta aplicou. As recusas indicam a identidade do servidor. Os
 quatro pisos da suíte acompanham os novos totais observados, com ajuste
 da fixture de pipefail. O Check R1 verifica a projeção e as chamadas.
+
+
+## Encaminhamento de variáveis de Git
+
+O Codex encontrou uma diferença entre o catálogo e o lançador.
+O catálogo aceitava o nome exportado, e a limpeza do ambiente
+do provedor impedia repassá-lo. Em `6ca8b410a840f9395139413aa1b2ef4d22c78882` o lançador recebe
+a definição e as variáveis autorizadas por servidor. Permanecem a
+limpeza do ambiente do provedor e a política da shell do modelo.
+O Check R2 mede os três pontos.
