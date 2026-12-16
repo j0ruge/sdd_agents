@@ -244,7 +244,8 @@ def mcp_override(servers):
         # Selecting a server is the operator grant for that server only.
         entries.append(f'{json.dumps(name)}={{command={command}, args={arguments}, '
                        'default_tools_approval_mode="approve"}')
-    return "mcp_servers={" + ", ".join(entries) + "}"
+    # DEL is legal in a JSON string but must be escaped in TOML.
+    return ("mcp_servers={" + ", ".join(entries) + "}").replace("\x7f", r"\u007f")
 
 
 def never_escalate(read_only, network, allowed_domains=(), private_git=None, mcp_servers=None):

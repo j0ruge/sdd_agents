@@ -398,7 +398,7 @@ class AdapterTests(unittest.TestCase):
 
     def test_only_declared_mcp_servers_pass_the_native_boundary(self):
         selected = {"fixture_allowed": {"command": "/usr/bin/true",
-                                        "args": ['space and "quotes"', "caf\u00e9", "path\\fixture"]}}
+                                        "args": ['space and "quotes"', "caf\u00e9", "path\\fixture", chr(127)]}}
         for phase_args in ((), ("--resume", THREAD)):
             for server, want in (("fixture_allowed", 0), ("fixture_foreign", 1), (None, 1)):
                 with self.subTest(server=server, phase_args=phase_args):
