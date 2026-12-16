@@ -4,7 +4,7 @@ fase: QA
 status: done
 data: 2026-12-16 14:22
 gate: "I1 mediu o retorno 3 sem abrir sessão nas três entradas de EXEC e a retomada após evidência Git válida."
-qa_tested_head: eac01e9fbeda3b3a016d7ae58622eb6f7e412465
+qa_tested_head: 660fbc44add4a9a8ec8d0ef637cbb82e0ffbb829
 ---
 
 # Handoff QA · L6j
@@ -25,5 +25,9 @@ contador de aberturas. A duração no plano desta fixture é nominal.
 4. As evidências Git inválidas foram recusadas. Um caso com dois
    incrementos do operador esperou por cada um na sua vez. Os casos
    `blocked` preservaram o motivo da parada.
+
+A asserção do ledger falhou em uma cópia que manteve a espera
+e omitiu só o registro. A mesma asserção passou com a escrita
+do evento `blocked` e da categoria `operator-increment`.
 
 [Handoff EXEC](20-handoff-exec.md)
