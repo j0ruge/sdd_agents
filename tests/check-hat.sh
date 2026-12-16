@@ -476,7 +476,7 @@ hat_promise_probes() {
      && grep -qF 'entry labeled with its F<n> ID in `30-handoff-qa.md`' <<< "$q4" \
      && grep -qF 'command, input, observed result and expected result' <<< "$q4" \
      && grep -qF 'read the matching F<n> entry in 30-handoff-qa.md' <<< "$ex_start" \
-     && grep -qF 'the BUG record named by the increment' <<< "$ex_start" \
+     && grep -qF 'Use the BUG record named by the increment when it points to one.' <<< "$ex_start" \
      && ! grep -qF 'the bug is in the registry file the execution notes name' <<< "$ex_start"; then
     pass "hat: the logic fix carries a matching F increment and a reproducible handoff or registry entry"
   else

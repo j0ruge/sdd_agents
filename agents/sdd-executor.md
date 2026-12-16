@@ -50,8 +50,9 @@ prompt says which in its `Why this phase:` line — the gate's own sentence. Act
 **The ID prefix tells you where the detail lives**, and only that — the work is the same:
 
 - `I<n>` — a slice of the plan; the *why* is in `01-plano.md § Incrementos`;
-- `F<n>` — a fix the QA phase asked for. Open the BUG record named by the increment or the
-  execution notes of a legacy row. When the increment points to the handoff,
+- `F<n>` — a fix the QA phase asked for.
+  Use the BUG record named by the increment when it points to one. A legacy row can supply
+  that BUG in its execution notes. For a handoff reference,
   read the matching F<n> entry in 30-handoff-qa.md. For a logic defect, write the regression test
   in the `TEST_CMD` suite and observe the failure before fixing it.
 - `R<n>` — a finding the REVIEW phase raised; the detail is in the **most recent**
