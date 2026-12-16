@@ -5902,7 +5902,7 @@ escalation_hook() {   # escalation_hook <kind> <phase> <gate_why> — never fail
   fi
 }
 autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3" "${4:-strict}"; escalation_hook "$1" "$2" "$3"; }
-autonomy_degraded_row() { autonomy_escalation_row "degraded" "$1" "$2" "$3"; }
+autonomy_degraded_row() { autonomy_escalation_row "degraded" "$1" "$2" "$3" "${4:-strict}"; }
 
 # The FACT that a phase closed without buying a session. Not an escalation — nothing went wrong,
 # the pipeline moved forward — and not a session, because none was spent; a third event, and the
@@ -11506,7 +11506,7 @@ cmd_run() {
         warn "ADR_CHECK=warn — $GATE_ADR_WARN_WHY"
         pipeline_log_line "$(date -Iseconds)  DEGRADED  EXEC  ADR_CHECK=warn — $GATE_ADR_WARN_WHY"
         # CALLED, never substituted: it writes the ledger and publishes nothing worth capturing.
-        autonomy_degraded_row "adr-check" "EXEC" "$GATE_ADR_WARN_WHY"
+        autonomy_degraded_row "adr-check" "EXEC" "$GATE_ADR_WARN_WHY" "${GATE_EXEC_OPERATOR:+best-effort}"
       fi
       if [ "$GATE_EXEC_DIRTY" = "1" ]; then
         info ""
@@ -12143,6 +12143,7 @@ cmd_retry() {
     "$review_before" "$review_after" "$review_max" "$step_after"
   if hat_crossed_escalation "$phase"; then return 3; fi
   if [ "$PHASE_ENGINE" = codex ] && session_died_escalation "$phase"; then return 3; fi
+  if exec_operator_wait "$phase"; then return 3; fi
   if [ "$gate_rc" -eq 0 ]; then ok "gate $phase: $GATE_WHY"; return 0; fi
   # AN rc 3 IS AN ESCALATION, and this door used to be the only one that returned 3 in silence: no
   # BLOCKED line in the journal, no row in the ledger. `docs/pipeline.md` promises one JSON line per

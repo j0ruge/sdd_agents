@@ -93,6 +93,7 @@ cat > "$m/checkpoint.md" <<'CHECKPOINT'
 | I3 | Record the next increment | true → 0 | pending | — |
 CHECKPOINT
 git add -A && git commit -qm 'fixture: approved mission' || exit 1
+fixture_start="$(git rev-parse HEAD)" || exit 1
 
 invoke() {
   RUN_RC=0
@@ -167,10 +168,18 @@ else
   fail "forced EXEC stops before session admission when the ADR is missing" "rc 3 with the ADR diagnostic and no new session" \
     "rc $RUN_RC, $(wc -l < "$SDD_FIXTURE_LAUNCHES") launches (before $before_adr): $(cat "$WORK/runner.log")"
 fi
+mkdir -p "$WORK/unwritable/autonomy-log.jsonl" || exit 1
+rm -f -- "$SDD_FIXTURE_PAGER" || exit 1
+ADR_CHECK=warn PHASE_ENGINE=codex SDD_STATE_DIR="$WORK/unwritable" \
+  waits_for_operator "Codex waits after an unwritable ADR warning receipt" I2 run "$MISSION" --phase EXEC --max-phases 1
+assert_eq "the ADR warning leaves the operator pager available" "operator-increment" \
+  "$(cat "$SDD_FIXTURE_PAGER" 2>/dev/null)"
+grep -Fq 'ADR_CHECK=warn' "$WORK/runner.log" &&
+  pass "the ADR warning is still printed when its receipt fails" ||
+  fail "the ADR warning is still printed when its receipt fails" "the ADR warning" "$(cat "$WORK/runner.log")"
 sed -i 's|^adr: docs/adr/missing-operator.md$|adr: none|' "$m/00-missao.md" &&
   git add -- "$m/00-missao.md" && git commit -qm 'fixture: restore the ADR declaration' || exit 1
 
-mkdir -p "$WORK/unwritable/autonomy-log.jsonl" || exit 1
 rm -f -- "$SDD_FIXTURE_PAGER"
 PHASE_ENGINE=codex SDD_STATE_DIR="$WORK/unwritable" \
   waits_for_operator "Codex waits when the escalation ledger is unavailable" I2 run "$MISSION" --phase EXEC --max-phases 1
@@ -254,6 +263,16 @@ grep -Fq 'mission budget:' "$WORK/runner.log" &&
 invoke run "$MISSION" --max-phases 1
 assert_eq "the runner resumes the next regular increment after the operator" '0 I1 I3' \
   "$RUN_RC $(paste -sd ' ' "$SDD_FIXTURE_LAUNCHES")"
+
+# Replay the first gate from the unchanged starting point in this disposable repository.
+git -C "$WORK/repo" reset --hard "$fixture_start" >/dev/null || exit 1
+rm -f -- "$SDD_FIXTURE_PAGER" || exit 1
+: > "$SDD_FIXTURE_LAUNCHES"
+SDD_STATE_DIR="$WORK/retry-state" invoke retry "$MISSION"
+assert_eq "retry raises the operator escalation after finishing an ordinary increment" '3 I1 operator-increment' \
+  "$RUN_RC $(cat "$SDD_FIXTURE_LAUNCHES") $(cat "$SDD_FIXTURE_PAGER" 2>/dev/null)"
+assert_eq "retry writes the operator category to the escalation ledger" 'blocked operator-increment' \
+  "$(jq -rs '.[-1] | "\(.event) \(.kind)"' "$WORK/retry-state/autonomy-log.jsonl")"
 
 [ "$fails" -eq 0 ] || exit 1
 printf '  ok    operator increments wait before EXEC and release the next increment with evidence\n'

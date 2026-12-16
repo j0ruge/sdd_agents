@@ -6722,7 +6722,7 @@ mut_EXEC_adr_drift_blind() {
 # migration countable: without it, "we are on warn and it is quiet" and "we are on warn and nobody
 # is looking" are the same sentence.
 mut_RUN_adr_warn_silent() {
-  sed -i '/^cmd_run() {/,/^}/ s@^        autonomy_degraded_row "adr-check" "EXEC" "$GATE_ADR_WARN_WHY"$@        :@' "$1"
+  sed -i '/^cmd_run() {/,/^}/ s@^        autonomy_degraded_row "adr-check" "EXEC" .*@        :@' "$1"
 }
 
 # adr_declare picks the dialect from what is on DISK and adr_spec_link is the reader of the same
