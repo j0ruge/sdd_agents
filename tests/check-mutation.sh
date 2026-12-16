@@ -3723,7 +3723,7 @@ mut_RUN_intervention_written_on_dry_run() {
 # blocked row takes (autonomy_blocked_row), after the durable write, with a bounded lifetime and
 # never on a projection. Each mutant changes one part of that boundary.
 mut_RUN_escalation_hook_silent() {
-  sed -i 's|^autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3"; escalation_hook "$1" "$2" "$3"; }$|autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3"; }|' "$1"
+  sed -i 's|^\(autonomy_blocked_row()  { autonomy_escalation_row .*;\) escalation_hook "$1" "$2" "$3"; }$|\1 }|' "$1"
 }
 mut_RUN_escalation_hook_on_dry_run() {
   sed -i '/^escalation_hook() {/,/^}/ s|^  \[ "$DRY_RUN" = "1" \] && return 0$|  :|' "$1"
@@ -3736,7 +3736,7 @@ mut_RUN_gate_log_in_tree() {
   sed -i '/^run_check_cmd() {/,/^}/ s|logfile="$(mktemp "$(log_dir)/${label}-|logfile="$(mktemp "$REPO_ROOT/${label}-|' "$1"
 }
 mut_RUN_escalation_hook_before_ledger() {
-  sed -i 's|^autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3"; escalation_hook "$1" "$2" "$3"; }$|autonomy_blocked_row()  { escalation_hook "$1" "$2" "$3"; autonomy_escalation_row "blocked" "$1" "$2" "$3"; }|' "$1"
+  sed -i 's|^\(autonomy_blocked_row()  { \)\(autonomy_escalation_row .*;\) \(escalation_hook .*;\) }$|\1\3 \2 }|' "$1"
 }
 mut_RUN_escalation_hook_timeout_short() {
   sed -i '/^escalation_hook() {/,/^}/ s|sdd-coordination.py" hook 5 1|sdd-coordination.py" hook 1 1|' "$1"
@@ -3865,6 +3865,11 @@ mut_RUN_degraded_label_blind() {
 # see: with REVIEW_MAX_ITER at 3 the two orders agree, which is exactly why check-gates.sh has to
 # spend a fourth fixture on `r10`. Reuse the mutation scoped to the handoff picker, which
 # keeps the version sort in health_skills intact.
+# An overdue operator increment reaches the model when admission ignores its owner.
+mut_RUN_operator_turn_bypass() {
+  sed -i '/^exec_operator_wait() {/,/^}/ s@^  \[ -n "\$GATE_EXEC_OPERATOR" \] || return 1$@  return 1@' "$1"
+}
+
 mut_RUN_sort_lexi() {
   mut_CENSUS_boot_bill_lexicographic "$1"
 }
@@ -5622,7 +5627,7 @@ mut_LEDGER_progress_leaks_across_phases() {
 # else, the witness `and the refusal that produced it is the Jidoka one` staying green beside it to
 # prove the fixture still reaches the Jidoka arm rather than some other refusal.
 mut_EXEC_blocked_publishes_count() {
-  sed -i 's@^  if \[ "\$blocked" -gt 0 \]; then GATE_WHY=@  if [ "$blocked" -gt 0 ]; then GATE_EXEC_PENDING="$pending"; GATE_EXEC_TOTAL="$total"; GATE_WHY=@' "$1"
+  sed -i '/^gate_EXEC() {/,/^}/ s@^    GATE_WHY="\$blocked increment@    GATE_EXEC_PENDING="$pending"; GATE_EXEC_TOTAL="$total"; GATE_WHY="$blocked increment@' "$1"
 }
 
 # The inline retry goes back to seeding its `pending_before` from `exec_after` ALONE — the spelling
@@ -6709,7 +6714,7 @@ mut_PLAN_adr_tbd_accepted() {
 # not on disk now. Blind, an ADR deleted or renamed after approval leaves the pipeline running
 # against a decision that no longer exists, and nothing anywhere reads it again.
 mut_EXEC_adr_drift_blind() {
-  sed -i '/^gate_EXEC() {/,/^}/ s@^  adr_gate_verdict exec || return 1$@  :@' "$1"
+  sed -i '/^gate_EXEC() {/,/^}/ s@^  if ! adr_gate_verdict exec; then$@  if false; then@' "$1"
 }
 
 # `warn` that says nothing is `off` with a config key that reads as set — the label without the
@@ -6717,7 +6722,7 @@ mut_EXEC_adr_drift_blind() {
 # migration countable: without it, "we are on warn and it is quiet" and "we are on warn and nobody
 # is looking" are the same sentence.
 mut_RUN_adr_warn_silent() {
-  sed -i '/^cmd_run() {/,/^}/ s@^        autonomy_degraded_row "adr-check" "EXEC" "$GATE_ADR_WARN_WHY"$@        :@' "$1"
+  sed -i '/^cmd_run() {/,/^}/ s@^        autonomy_degraded_row "adr-check" "EXEC" .*@        :@' "$1"
 }
 
 # adr_declare picks the dialect from what is on DISK and adr_spec_link is the reader of the same
@@ -8557,6 +8562,7 @@ CATALOG=(
   RUN_escalations_no_axis
   RUN_degraded_label_blind
   RUN_sort_lexi
+  RUN_operator_turn_bypass
   RUN_install_no_guard
   RUN_install_writes_through_link
   RUN_on_axis_forked

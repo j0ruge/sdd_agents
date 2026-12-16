@@ -176,6 +176,11 @@ Every increment needs:
   DOCS takes the proposal into `45-docs.md` for publication in the PR.
   An authorized install from a writable kit source uses that source and the documented install command.
   For another protected destination, confirm an authorized route in the grill before assigning the increment.
+- **operator-owned work:** when an increment's expected duration exceeds the executor's command
+  window, start its checkpoint title with `[operator]` and a space. Keep its status as
+  `pending`. In `01-plano.md`, record the command, expected duration, applicable window and a
+  fast Check for the result. The operator records the result in `record-<ID>.md`, commits it
+  and saves `done` with its SHA before resuming.
 - **an executable Check**: command → expected result. "Verify that it works" is not a Check.
   ⚠️ When a Check merges stderr into stdout (`2>&1` or any other spelling), each `grep` that
   reads the merged output anchors on `^  ok    ` — four spaces, caret included. If the sensor

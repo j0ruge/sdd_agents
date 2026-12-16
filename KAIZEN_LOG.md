@@ -4,6 +4,20 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-16 — L6j conserva a vez do operador
+
+**Missão:** `20261216-l6j-incremento-longo`. [Issue #376](https://github.com/j0ruge/sdd_agents/issues/376).
+
+| Porta na rodada do operador | Antes | Depois |
+|---|---|---|
+| `sdd run` | 1 abertura do harness de fixture | 0 aberturas, rc 3 |
+| `sdd run --phase EXEC` | 1 abertura do harness de fixture | 0 aberturas, rc 3 |
+| `sdd retry` de EXEC | 1 abertura do harness de fixture | 0 aberturas, rc 3 |
+
+A fixture completa registrou 2 sessões permitidas, I1 e I3. Entre
+elas, I2 aguardou a evidência do operador. Após o commit do registro,
+o runner abriu I3. [Prova](docs/handoffs/20261216-l6j-incremento-longo/20-handoff-exec.md)
+
 ## 2026-12-16 — L6i mantém o handoff da QA refutada
 
 **Missão:** `20261216-l6i-preserva-achados-qa`, lote L6i. [Issue #396](https://github.com/j0ruge/sdd_agents/issues/396).

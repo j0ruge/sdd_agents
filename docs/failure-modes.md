@@ -169,6 +169,30 @@ suite; you would only lose the next session.
 
 ---
 
+## An increment is waiting for the operator
+
+`sdd run`, forced EXEC or an EXEC retry exits with code 3 and
+names the operator's increment. The runner opens zero EXEC sessions.
+
+The first unfinished checkpoint row starts with `[operator]` and a space.
+The handoff takes precedence over the session budget and is reported
+even when the previous session reaches `--max-phases`. When the ledger
+append fails, the runner warns and still attempts the operator pager.
+Forced EXEC stops at an ADR refusal that prevents the ownership check.
+An ADR warning still leaves the validated operator wait in effect when
+the warning receipt cannot be written. A retry that completes a regular
+increment reports the operator handoff when the next row belongs to the
+operator.
+
+The planner uses the marker for work that exceeds the executor's command
+window.
+
+Run the command and Check in `01-plano.md`. Commit `record-<ID>.md` with
+the result, save the row as `done` with that commit's SHA, and run
+`sdd run <mission>`. The normal Check should read the saved result.
+
+---
+
 ## PLAN will not pass: `adr:` under `ADR_CHECK=block`
 
 **Symptom:** `sdd phase <mission>` keeps answering `PLAN`, and `sdd why <mission> PLAN` says

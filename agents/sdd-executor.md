@@ -32,6 +32,9 @@ Re-exploring what has already been verified is the waste this pipeline exists to
 ## 2. Pick the increment
 
 The **first** one with `Status: pending` in the `checkpoint.md` table, top to bottom. Exactly one.
+A title starting with `[operator]` followed by a space belongs to the operator. Resolve earlier
+work already in `doing` before reaching that boundary. Hand the marked increment to the operator
+using the command in `01-plano.md` when it is their turn.
 
 **No row is `pending`?** Then the runner opened this session for another reason, and the boot
 prompt says which in its `Why this phase:` line — the gate's own sentence. Act on it:

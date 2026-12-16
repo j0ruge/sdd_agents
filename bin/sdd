@@ -1683,10 +1683,21 @@ GATE_EXEC_TOTAL=""
 # cell site immediately before its `return 1`. Read in the parent shell only (derive_phase and the
 # direct gate calls of cmd_run/cmd_retry) — through `$(current_phase)` it dies with the subshell.
 GATE_EXEC_CELL=0
+GATE_EXEC_OPERATOR=""
+GATE_EXEC_BLOCKED=0
+GATE_EXEC_ADR_DENIED=0
+
+operator_exec_reason() {
+  printf "increment %s is waiting for the operator. Follow %s/01-plano.md, then 'sdd run %s'.\n" \
+    "$1" "$MISSION_DIR" "$MISSION"
+}
 
 gate_EXEC() {
   GATE_EXEC_DIRTY=0
   GATE_EXEC_CELL=0
+  GATE_EXEC_OPERATOR=""
+  GATE_EXEC_BLOCKED=0
+  GATE_EXEC_ADR_DENIED=0
   # Emptied on ENTRY, the same reset GATE_EXEC_DIRTY and GATE_APP_DOWN get one screen up and for
   # the same reason: a gate that refuses below must not hand its caller the numbers of the gate
   # before it.
@@ -1694,7 +1705,10 @@ gate_EXEC() {
   GATE_EXEC_TOTAL=""
   # DRIFT, and only drift: PLAN already refused an undecided `adr:`, so what reaches here is a
   # mission whose ADR was on disk when the human approved the plan. This asks whether it still is.
-  adr_gate_verdict exec || return 1
+  if ! adr_gate_verdict exec; then
+    GATE_EXEC_ADR_DENIED=1
+    return 1
+  fi
   local rows; rows="$(checkpoint_rows)"
   [ -n "$rows" ] || { GATE_WHY="checkpoint.md is empty"; return 1; }
 
@@ -1702,8 +1716,10 @@ gate_EXEC() {
   # below. Two counts of one file is the defect this whole mission is about — the ledger's
   # `pending_after` and the gate's own "N of M" have to be the same reading or the judge is
   # comparing a number against prose that disagrees with it.
-  local id status commit
-  while IFS="$CK_SEP" read -r id _ _ status commit; do
+  local id title status commit operator_row first_open="" operator_id=""
+  while IFS="$CK_SEP" read -r id title _ status commit; do
+    operator_row=0
+    if [[ "$title" == '[operator] '* ]]; then operator_row=1; fi
     case "$status" in
       done)
         if [ -z "$commit" ] || [ "$commit" = "—" ] || [ "$commit" = "-" ]; then
@@ -1735,9 +1751,13 @@ gate_EXEC() {
           return 1
         fi
         ;;
-      # Valid and nothing to check — the arm exists so the enum stays exhaustive and the `*)` below
-      # keeps meaning "not one of the four". Counting them is checkpoint_tally's job, below.
-      pending|doing|blocked) ;;
+      pending|doing)
+        if [ -z "$first_open" ]; then
+          first_open="$id"
+          if [ "$operator_row" = 1 ]; then operator_id="$id"; fi
+        fi
+        ;;
+      blocked) ;;
       # Empty is what a row with fewer than five cells hands over (checkpoint_rows pads it the way
       # GFM renders it, issue #224): `invalid status ''` would name a status nobody wrote.
       '') GATE_EXEC_CELL=1
@@ -1774,10 +1794,19 @@ gate_EXEC() {
   # over a stopped line. Found by sdd-qa on 2026-08-30 with a real `sdd run`; the row it would have
   # spoiled exists in the real ledger. Blocking is not closing, which is also what `sdd autonomy`'s
   # own usage text promises.
-  if [ "$blocked" -gt 0 ]; then GATE_WHY="$blocked increment(s) 'blocked' — Jidoka: the line stops"; return 1; fi
+  if [ "$blocked" -gt 0 ]; then
+    GATE_EXEC_BLOCKED=1
+    GATE_WHY="$blocked increment(s) 'blocked' — Jidoka: the line stops"
+    return 1
+  fi
 
   GATE_EXEC_PENDING="$pending"
   GATE_EXEC_TOTAL="$total"
+  if [ -n "$operator_id" ]; then
+    GATE_EXEC_OPERATOR="$operator_id"
+    GATE_WHY="$(operator_exec_reason "$operator_id")"
+    return 1
+  fi
 
   if [ "$pending" -gt 0 ]; then GATE_WHY="$pending of $total increment(s) still to execute"; return 1; fi
 
@@ -3546,9 +3575,49 @@ codex_worker_check() {
       SDD_EXPECTED_RUN_GRANT="${delegated_grant:-}" "$SDD_HOME/bin/sdd-worker" codex-run --mission "$MISSION_DIR" --phase "$phase" --model "$model" )
 }
 
-# Each call that can spend enforces the signed receipt in the actual target checkout.
-codex_admit_session() {
+exec_blocked_stop() {
+  info ""
+  bad "BLOCKED in EXEC — $GATE_WHY"
+  dim "  The line stopped on purpose: an increment was marked 'blocked' by the executor."
+  dim "  Read the execution-notes section of checkpoint.md — the reason is written there."
+  dim "  Once the impediment is cleared, set the increment back to 'pending' and 'sdd run'."
+  pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  increment marked blocked by the executor"
+  autonomy_blocked_row "increment-blocked" "EXEC" "$GATE_WHY" best-effort
+}
+
+checkpoint_has_operator() {
+  checkpoint_rows | awk -F "$CK_SEP" '$2 ~ /^\[operator\] / { found = 1 } END { exit !found }'
+}
+
+exec_operator_wait() {
+  [ "$1" = EXEC ] && [ "$DRY_RUN" != 1 ] || return 1
+  if [ "$GATE_EXEC_ADR_DENIED" = 1 ] && checkpoint_has_operator; then
+    bad "BLOCKED in EXEC — $GATE_WHY"
+    pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  $GATE_WHY"
+    autonomy_blocked_row "adr-check" EXEC "$GATE_WHY" best-effort
+    return 0
+  fi
+  [ -n "$GATE_EXEC_OPERATOR" ] || return 1
+  local why
+  why="$(operator_exec_reason "$GATE_EXEC_OPERATOR")"
+  bad "WAITING in EXEC — $why"
+  pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  $why"
+  autonomy_blocked_row "operator-increment" EXEC "$why" best-effort
+}
+
+# The EXEC gate was evaluated in this lap, including the forced and retry paths.
+phase_admit_session() {
   local phase="$1" ledger repo
+  if [ "$phase" = EXEC ] && [ "$DRY_RUN" != 1 ]; then
+    if { [ "$GATE_EXEC_CELL" = 1 ] || [ "$GATE_EXEC_BLOCKED" = 1 ]; } && checkpoint_has_operator; then
+      if [ "$GATE_EXEC_BLOCKED" = 1 ]; then
+        exec_blocked_stop
+        return 3
+      fi
+      no_work_check "$phase" ""
+      if no_work_escalation "$phase"; then return 3; fi
+    fi
+  fi
   [ "$PHASE_ENGINE" = codex ] || return 0
   if [ "$phase" = PR ]; then codex_pr_handoff "${2:-0}"; return 2; fi
   [ "$DRY_RUN" != 1 ] || return 0
@@ -5690,7 +5759,8 @@ ledger_repo_is_temp() {   # ledger_repo_is_temp <path> — 0 when it sits under 
 # EVERY row goes through here, so every guard holds for every caller. The guards do NOT live in
 # the callers: the journal already paid that lesson — there are three escalation paths, and a
 # fourth added tomorrow would be born with the defect.
-autonomy_append() {   # autonomy_append <one json object, already built>
+autonomy_append() {   # autonomy_append <one json object, already built> [best-effort]
+  local receipt_mode="${2:-strict}"
   # The projection must not write. Worse here than in the journal: a projected row does not just
   # lie in an audit trail, it enters the judge's arithmetic and shifts the metric forever.
   # NOTE: written as an `if` on purpose, not the journal's `&&`-form guard. The journal's exact
@@ -5703,8 +5773,9 @@ autonomy_append() {   # autonomy_append <one json object, already built>
   # ledger that JSONL gives no way to detect afterwards — the mission goes on, same as the
   # unwritable-file guard right below, so it gets the same warn.
   [ -n "${1:-}" ] || {
-    [ "${PHASE_ENGINE:-claude}" != codex ] || die "Codex budget requires a valid autonomy ledger row"
-    warn "autonomy ledger row came out empty (jq failed to build it?) — the mission goes on, the row is lost"; return 0
+    [ "${PHASE_ENGINE:-claude}" != codex ] || [ "$receipt_mode" = best-effort ] ||
+      die "Codex budget requires a valid autonomy ledger row"
+    warn "autonomy ledger row came out empty (jq failed to build it?) — the row is lost"; return 0
   }
   # `runner_sha` (#129) is added HERE, at the door every row goes through, and not in the four
   # builders: a writer added tomorrow is born carrying it. It is the HEAD the process was LAUNCHED
@@ -5755,8 +5826,9 @@ autonomy_append() {   # autonomy_append <one json object, already built>
   # curated warning below. Both writers were aligned on purpose (R8), and are corrected together
   # (r3 finding #1) so they do not drift apart a third time.
   printf '%s\n' "$row" 2>/dev/null >> "$file" || {
-    [ "${PHASE_ENGINE:-claude}" != codex ] || die "Codex budget requires recording the session in $file"
-    warn "could not write the autonomy ledger at $file — the mission goes on, the row is lost"
+    [ "${PHASE_ENGINE:-claude}" != codex ] || [ "$receipt_mode" = best-effort ] ||
+      die "Codex budget requires recording the session in $file"
+    warn "could not write the autonomy ledger at $file — the row is lost"
     return 0
   }
 }
@@ -5789,7 +5861,7 @@ autonomy_have_jq() {
 # aggregation with no jq to touch — but it would record "stopped" for a run that went on, and the
 # ledger exists to record fact. Everything ELSE about the two rows is one decision (the kit stamp,
 # the gate_why cap, the absent session fields), so it lives here once and cannot drift apart.
-autonomy_escalation_row() {   # autonomy_escalation_row <event> <kind> <phase> <gate_why>
+autonomy_escalation_row() {   # autonomy_escalation_row <event> <kind> <phase> <gate_why> [receipt mode]
   autonomy_have_jq || return 0
   # Called, never substituted: `$(autonomy_kit_stamp)` would reset its one-shot warning flag.
   autonomy_kit_stamp; local stamp="$AUTONOMY_KIT_STAMP" krev="$AUTONOMY_KIT_REV"
@@ -5825,7 +5897,7 @@ autonomy_escalation_row() {   # autonomy_escalation_row <event> <kind> <phase> <
       kit_rev: (if $rev == "" then null else $rev end),
       kit_rev_dirty: (if $rdirty == "" then null else ($rdirty == "true") end),
       project: $project, repo: $repo, mission: $mission, phase: $phase,
-      gate_why: $why}' )"
+      gate_why: $why}' )" "${5:-strict}"
 }
 
 # Called, never substituted, for the same reason the body above says: the kit stamp's one-shot
@@ -5855,8 +5927,8 @@ escalation_hook() {   # escalation_hook <kind> <phase> <gate_why> — never fail
     warn "ON_ESCALATION_CMD exited non-zero or timed out — the escalation still stops the run"
   fi
 }
-autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3"; escalation_hook "$1" "$2" "$3"; }
-autonomy_degraded_row() { autonomy_escalation_row "degraded" "$1" "$2" "$3"; }
+autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3" "${4:-strict}"; escalation_hook "$1" "$2" "$3"; }
+autonomy_degraded_row() { autonomy_escalation_row "degraded" "$1" "$2" "$3" "${4:-strict}"; }
 
 # The FACT that a phase closed without buying a session. Not an escalation — nothing went wrong,
 # the pipeline moved forward — and not a session, because none was spent; a third event, and the
@@ -11427,15 +11499,7 @@ cmd_run() {
     local ckstatus; ckstatus="$(checkpoint_rows | cut -d "$CK_SEP" -f4)"
     if [ "$phase" = "EXEC" ] && grep -qx "blocked" <<< "$ckstatus"; then
       gate_EXEC || true
-      info ""
-      bad "BLOCKED in EXEC — $GATE_WHY"
-      dim "  The line stopped on purpose: an increment was marked 'blocked' by the executor."
-      # Names the section by what it IS, not by its literal title: the heading is artifact
-      # content in OUTPUT_LANG, so hardcoding it here would leak one language into the runner.
-      dim "  Read the execution-notes section of checkpoint.md — the reason is written there."
-      dim "  Once the impediment is cleared, set the increment back to 'pending' and 'sdd run'."
-      pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  increment marked blocked by the executor"
-      autonomy_blocked_row "increment-blocked" "EXEC" "$GATE_WHY"
+      exec_blocked_stop
       return 3
     fi
 
@@ -11468,7 +11532,7 @@ cmd_run() {
         warn "ADR_CHECK=warn — $GATE_ADR_WARN_WHY"
         pipeline_log_line "$(date -Iseconds)  DEGRADED  EXEC  ADR_CHECK=warn — $GATE_ADR_WARN_WHY"
         # CALLED, never substituted: it writes the ledger and publishes nothing worth capturing.
-        autonomy_degraded_row "adr-check" "EXEC" "$GATE_ADR_WARN_WHY"
+        autonomy_degraded_row "adr-check" "EXEC" "$GATE_ADR_WARN_WHY" "${GATE_EXEC_OPERATOR:+best-effort}"
       fi
       if [ "$GATE_EXEC_DIRTY" = "1" ]; then
         info ""
@@ -11480,6 +11544,7 @@ cmd_run() {
         autonomy_blocked_row "dirty-tree" "EXEC" "$GATE_WHY"
         return 3
       fi
+      if exec_operator_wait "$phase"; then return 3; fi
     fi
 
     # L2: the mission ceiling comes before the phase ceiling — money already spent, before a session.
@@ -11617,7 +11682,7 @@ cmd_run() {
     # with no session label (hat_guard_arm records the reflog's top). The inline retry is the same
     # lap and writes nothing more; `sdd retry` is its own door and keeps its own note.
     local admission_rc=0
-    codex_admit_session "$phase" "$degraded_logged" || admission_rc=$?
+    phase_admit_session "$phase" "$degraded_logged" || admission_rc=$?
     if [ "$admission_rc" -ne 0 ]; then
       if [ "$DRY_RUN" = 1 ] && [ "$admission_rc" = 2 ]; then return 0; fi
       return "$admission_rc"
@@ -11744,6 +11809,7 @@ cmd_run() {
     # `--max-phases` ceiling — a phase no session can satisfy must not answer a paced run with 0.
     if app_down_escalation "$phase"; then return 3; fi
     if hat_crossed_escalation "$phase"; then return 3; fi
+    if exec_operator_wait "$phase"; then return 3; fi
 
     phases_run=$((phases_run + 1))
     if [ "$max_phases" -gt 0 ] && [ "$phases_run" -ge "$max_phases" ]; then
@@ -11784,7 +11850,7 @@ cmd_run() {
       delegated_claude_reload_cap "$delegated_cap"
       if mission_budget_blown "$phase"; then return 3; fi
     fi
-    codex_admit_session "$phase" || return $?
+    phase_admit_session "$phase" || return $?
     run_phase "$phase" "$LAST_PHASE_SID"
     # The retry gets its own pair of fingerprints. Until now it ran with no measurement at all,
     # and `moved/total` is precisely the metric that needs it.
@@ -12051,6 +12117,7 @@ cmd_retry() {
   # there is nothing to attribute the note to, and nothing is committed on the human's behalf.
   no_work_check "$phase" ""
   if no_work_escalation "$phase"; then return 3; fi
+  if exec_operator_wait "$phase"; then return 3; fi
   # L2: the second door of the mission ceiling — a retry is a session too.
   delegated_claude_reload_cap "$delegated_cap"
   if mission_budget_blown "$phase"; then return 3; fi
@@ -12058,7 +12125,7 @@ cmd_retry() {
   # BELOW the ceiling since decision 11a (#227's neighbour): written above it, a retry the ceiling
   # refused committed a note into a mission whose run bought nothing. Then the override's note, if
   # mission_budget_blown published one — both above `before=` and the two arms, never below.
-  codex_admit_session "$phase" || return $?
+  phase_admit_session "$phase" || return $?
   checkpoint_note_intervention "sdd retry (the phase was relaunched from the CLI with a fresh session)" "$phase"
   budget_override_note_write "$phase"
   step "retrying $phase with a FRESH session"
@@ -12102,6 +12169,7 @@ cmd_retry() {
     "$review_before" "$review_after" "$review_max" "$step_after"
   if hat_crossed_escalation "$phase"; then return 3; fi
   if [ "$PHASE_ENGINE" = codex ] && session_died_escalation "$phase"; then return 3; fi
+  if exec_operator_wait "$phase"; then return 3; fi
   if [ "$gate_rc" -eq 0 ]; then ok "gate $phase: $GATE_WHY"; return 0; fi
   # AN rc 3 IS AN ESCALATION, and this door used to be the only one that returned 3 in silence: no
   # BLOCKED line in the journal, no row in the ledger. `docs/pipeline.md` promises one JSON line per

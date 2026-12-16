@@ -210,6 +210,7 @@ step_timeout() { # step_timeout <step name> — prints the deadline in seconds; 
   "preflight and the install guard") echo 600 ;;
   "every hat declares its boundary") echo 60 ;;
   "the hat uses operator-authorized MCP servers") echo 60 ;;
+  "operator increments wait before EXEC") echo 90 ;;
   "adr allocator and link check") echo 90 ;;
   "one checkout has one execution owner") echo 240 ;;
   "the worker answers from artifacts") echo 650 ;;
@@ -275,7 +276,7 @@ run "entry point cannot fall through into itself" "$ROOT/tests/check-entrypoint.
 # The campaign worker (ADR 0022) adds its program and its sensor: 20 -> 22.
 # The app fixture and the MCP sensor raise the measured surface to 25.
 LINT_SEVERITY=warning
-LINT_FLOOR=25
+LINT_FLOOR=26
 
 lint_surface() {
   local files=("$ROOT/bin/sdd" "$ROOT/bin/sdd-link-agents" "$ROOT/bin/sdd-worker") f
@@ -397,6 +398,7 @@ run "sdd health discriminates" "$ROOT/tests/check-health.sh"
 run "preflight and the install guard" "$ROOT/tests/check-preflight.sh"
 run "every hat declares its boundary" "$ROOT/tests/check-hat.sh"
 run "the hat uses operator-authorized MCP servers" "$ROOT/tests/check-hat-mcp.sh"
+run "operator increments wait before EXEC" "$ROOT/tests/check-operator-increment.sh"
 
 # Deliberately NOT guarded by SDD_MUTANT, for the reason the two steps above carry: the fifteen
 # `mut_ADR_*`/`mut_PLAN_adr_*`/`mut_EXEC_adr_*`/`mut_RUN_adr_*` entries of the catalogue are caught
