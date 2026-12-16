@@ -183,10 +183,11 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 - [ ] **O remédio do `qa: skipped` refutado apaga, com o handoff, os achados fora de escopo dele** —
   `agents/sdd-qa.md:82` (`git mv --`) — o `git rm` do `30-handoff-qa.md` tira da árvore a seção
-  "Achados fora de escopo", e o achado do kit que só existia ali (o item acima) ficou só no histórico do alvo:
+  "Achados fora de escopo", e o achado do kit que só existia ali (a issue #359) ficou só no histórico do alvo:
   o humano seguiu a receita no `magic_tutor` (`74c5610`) e só o achou na retro da sessão. Direção: o passo 4
   manda levar antes os achados do kit ao `TODO.md` do kit, ou o runner os colhe antes do `git rm`.
   — descoberto pela retro do `sdd` no `20261103-perfil-por-tipo` do `magic_tutor` (2026-11-03)
+  RESOLVED by f66e0698
 
 - [ ] **A prova do adaptador Codex requer `tomllib`** —
   `tests/check-codex-adapter.py:9` (`tomllib`) — sem esse módulo, a suíte falha antes de executar as asserções.

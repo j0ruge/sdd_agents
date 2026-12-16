@@ -4,6 +4,21 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-16 — L6i mantém o handoff da QA refutada
+
+**Missão:** `20261216-l6i-preserva-achados-qa`, lote L6i. [Issue #396](https://github.com/j0ruge/sdd_agents/issues/396).
+
+| Controle na fixture | Antes | Depois |
+|---|---|---|
+| Arquivo bloqueado | Zero arquivos de arquivo preservados. | Um blob arquivado com o mesmo ID de Git e todos os achados. |
+| Retomada da QA | QA reabriu e avançou após receber o novo handoff. | QA reabriu em `QA:plan` e avançou a `REVIEW` com o arquivo preservado. |
+| Corpo do PR sem o único marcador | `DONE`. | `PR`, com zero de um marcador. |
+| Corpo completo | O arquivo removido não oferecia o item ao publisher. | Um marcador e duas continuações conferidos pelo comparador. `DONE`. |
+
+A prova exercita o runner, o Git da fixture e o `gh` simulado.
+A remoção de uma continuação mantém a contagem do gate, e a
+comparação de texto detecta a perda. [Prova de execução](docs/handoffs/20261216-l6i-preserva-achados-qa/20-handoff-exec.md)
+
 ## 2026-12-16 — L6h autoriza o MCP do chapéu
 
 **Missão:** `20261216-l6h-mcp-do-chapeu`, lote L6h.

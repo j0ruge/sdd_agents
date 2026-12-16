@@ -1,0 +1,31 @@
+---
+missao: 20261216-l6i-preserva-achados-qa
+fase: EXEC
+status: done
+data: 2026-12-16 11:12
+gate: "I1 passou com a receita de arquivo preservado, a reabertura de QA e o item completo no PR."
+---
+
+# Handoff EXEC · L6i
+
+O commit `f66e06987f1cf32d4ed24cf7df715a395e3546ca` muda a recuperação do handoff refutado e as instruções
+de publicação. O arquivo rastreado fica na missão, em `29-qa-refutada-<sha>.md`,
+e a QA recebe o caminho `30-handoff-qa.md` para a próxima prova.
+
+## Evidências
+
+| Controle | Antes | Depois |
+|---|---|---|
+| Conteúdo do handoff bloqueado | Arquivo removido. | Blob arquivado idêntico, inclusive o achado sem `kit:`. |
+| QA após a recuperação | `QA` pela falta do `30`. Novo handoff leva a `REVIEW`. | `QA:plan` na fixture com interface e `REVIEW` depois da nova prova. |
+| PR com item omitido | `DONE`. | `PR`, zero de um marcador exigido. |
+| PR com item completo | O achado não estava na árvore. | `DONE` e as duas continuações iguais ao arquivo. |
+| PR com uma continuação cortada | A comparação não tinha o item original. | O comparador acusa a perda, com a contagem do gate em uma ocorrência. |
+
+O RED funcional executou a antiga operação. A fixture perdeu o arquivo
+e avançou a `DONE` com o achado omitido. O GREEN executou a nova
+operação e conferiu o blob, a nova QA e o texto entregue ao PR.
+`tests/check-gates.sh` confirmou o Check I1. O código do runner usa
+os mesmos leitores nas duas versões.
+
+[QA](30-handoff-qa.md) · [Issue #396](https://github.com/j0ruge/sdd_agents/issues/396)
