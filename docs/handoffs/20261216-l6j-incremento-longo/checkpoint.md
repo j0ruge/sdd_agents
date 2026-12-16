@@ -1,6 +1,6 @@
 ---
 missao: 20261216-l6j-incremento-longo
-atualizado: 2026-12-16 14:00
+atualizado: 2026-12-16 14:17
 ---
 
 # Checkpoint — Incremento do operador
@@ -9,7 +9,7 @@ atualizado: 2026-12-16 14:00
 
 | ID | Incremento | Check (comando → esperado) | Status | Commit |
 |---|---|---|---|---|
-| I1 | Respeitar a vez do operador nas portas de EXEC | `bash tests/check-operator-increment.sh >/dev/null 2>&1; echo $?` → `0` | pending | — |
+| I1 | Respeitar a vez do operador nas portas de EXEC | `bash tests/check-operator-increment.sh >/dev/null 2>&1; echo $?` → `0` | done | af098ec2e7daf45454194938526ddd5294760c84 |
 
 ## Insumos dos Checks da REVIEW (opcional)
 

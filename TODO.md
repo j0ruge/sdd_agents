@@ -228,12 +228,11 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Custo e escala
 
 - [ ] **Um incremento que roda por quase 1 h não cabe no `sdd-executor`, que não tem `Monitor`** —
-  `agents/sdd-executor.md:7` (`disallowedTools`) — a fronteira do chapéu
-  (`docs/superpowers/specs/2026-09-03-a-fronteira-do-chapeu-design.md`) tira o `Monitor` e o `ScheduleWakeup` do
-  executor, e o Bash em primeiro plano para em 10 min. No `magic_tutor` (missão `20261021-dica-mais-rapida`), o I8 a
-  I10 eram a bancada real (7 rodadas do coach, de 45 min a 1 h em segundo plano), e a sessão do relay os rodou à mão
-  ("rodados pela sessão do relay", `checkpoint-notas.md`). Direção: o `/sdd-plan` marca como do operador o
-  incremento cujo comando passa de 10 min, com o comando e o critério no plano, e o runner não o entrega ao executor.
+  `agents/sdd-executor.md:7` (`disallowedTools`) — o chapéu de EXEC veda `Monitor` e `ScheduleWakeup`.
+  No `magic_tutor` (missão `20261021-dica-mais-rapida`), I8 a I10 reuniam 7 rodadas do coach de 45 min a 1 h.
+  A sessão do relay as rodou à mão (`checkpoint-notas.md`) porque excediam o timeout padrão de 10 min do Bash.
+  O `/sdd-plan` marca a vez do operador com comando e critério no plano, e o runner espera pelo registro.
+  RESOLVED by af098ec2
   — descoberto pelo relay da missão `20261021-dica-mais-rapida` do `magic_tutor` (2026-10-21)
 
 - [ ] **Um `sdd run` retomado sobre um handoff que já diz `status: blocked` compra uma sessão antes de parar** —
