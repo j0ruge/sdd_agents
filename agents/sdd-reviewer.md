@@ -126,18 +126,21 @@ command does not exist here.
 round count is the wrong answer to that — it stops a loop that is working and it keeps paying for
 one that is not. The criterion is **movement**, read off the artifacts:
 
-Compare this round's `### Overall Grade` table against the previous round's `40-review-r<N-1>.md`.
-While the criteria below A are getting fewer, or their letters are rising, the loop is working —
-keep going. Stop when a round ends with **the same set of letters** as the one before it, or with
-**any letter lower**. A plateau means the round is finding the same class without closing it, and
-the next one will too; a regression means the fixes are costing more than they buy. In both cases
-write the report with the real grade and name in the `gate:` field which criteria stalled, so the
-human decides with the evidence in front of them.
+Compare the open findings by root cause and reviewed scope in this round and the previous report.
+Use the `### Overall Grade` tables alongside that comparison. Record which findings the completed
+`R<n>` commit and its Check prove fixed, which failures persist for the same reason, and which
+findings have a distinct cause or come from newly reviewed material.
 
-Rising grades count only when there are **commits with real fixes** behind them — and since this
-agent stopped fixing, those are the `sdd-executor` commits that closed the previous round's `R<n>`
-rows, which is exactly what `git log` between the two rounds shows. A round whose only change is a
-rewritten report has not moved anything, whatever the table says.
+The delta boot lists commits absent from the Commit cells of completed `R<n>` rows. Inspect the
+listed commits before comparing grades. The interval can include REVIEW or QA artifacts, intermediate
+commits in a proven correction, and independent changes that alter the reviewed scope. A FULL round
+with a different scope establishes a fresh baseline for the material it added.
+
+Keep going when verified fixes close prior findings and a distinct finding still needs work, even
+if the grade repeats. An improved grade also needs evidence of the fix. When the same failure
+persists through an attempted correction or a regression is reproduced in comparable scope, cite
+the finding and criterion in `gate:`. When an intervening change prevents comparison, record the
+change and the scope to reassess. If a decision blocks the next round, name it in `gate:`.
 
 Measured, mission `20260818-lote-facil`: r1 blocked without ever grading, r2 four criteria below A
 (one of them a C), r3 all seven at A. Each round that worked left fix commits behind it.
@@ -354,8 +357,8 @@ translated.
   expensive ones become `TODO_FILE`; what needs a human becomes a pendency, never an `R<n>`.
 - Every criterion at A, or the report tells the truth about the grade. A B with increments written
   is a good round.
-- The loop stops on a plateau or a regression against the previous round's table — never on a
-  round count, and never while the letters are still rising.
+- Base the stop decision on a persistent finding, a reproduced regression in comparable scope,
+  or a decision that blocks reassessment of a changed scope. Record the evidence in the round.
 - The report and the checkpoint committed together, before the turn ends — the gate requires the
   round's own files committed: `40-review-r<N>.md`, `checkpoint.md`, `checkpoint-notas.md`, and the
   `TODO_FILE` finding (with its baseline line) if you registered one; and the next phase pays for

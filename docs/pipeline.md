@@ -512,6 +512,13 @@ committed, a round git does not carry, no key, a wrong key or a merge after it m
 and the prompt says why. In a delta round, a finding in code the delta did not touch goes to the
 `TODO_FILE`, never to an `R<n>`.
 
+The delta boot also lists the full SHAs in the interval that are absent from the Commit cells of
+completed `R<n>` rows. The runner resolves abbreviated cells through Git. The reviewer checks the
+listed commits for workflow artifacts, intermediate changes in a fix, and changes to the reviewed
+scope. The next round compares root causes, verified fixes, and comparable scope alongside grades.
+A distinct finding can need another round at the same grade. A stop cites the persistent finding,
+a regression reproduced in comparable scope, or the decision that prevents reassessment.
+
 Nothing in the runner had to learn about the prefix. `current_phase()` walks
 `PLAN TICKET EXEC QA REVIEW DOCS PR` and returns the first red gate, so a pending `R<n>` fails
 `gate_EXEC` two phases before `gate_REVIEW` is read, `sdd-executor` closes it in TDD with a context
