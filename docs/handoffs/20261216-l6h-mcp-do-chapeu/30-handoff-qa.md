@@ -2,9 +2,9 @@
 missao: 20261216-l6h-mcp-do-chapeu
 fase: QA
 status: done
-data: 2026-12-16 06:18
-gate: "A jornada nos dois backends confirmou seleção, chamada autorizada e recusa alheia em 401a5a93e523cd30311efc64d987cc7e9b9ebdcd. Saída em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-verified-qa-verdict.log."
-qa_tested_head: 174973528a1fcef6ab82feaf19a7ee78e58e28ba
+data: 2026-12-16 07:11
+gate: "O reteste em d668f161c301364965feb6a89a195afb2e642c13 confirmou a variável nomeada, a resposta autorizada, a recusa alheia e a ausência do argumento privado no argv da CLI Codex. Provas em /home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-green.jsonl."
+qa_tested_head: 3c0697789e4dd8d54844b639e2dee07194b27492
 ---
 
 # Handoff QA · L6h
@@ -72,3 +72,26 @@ Na primeira QA, o sensor do worker perdeu a testemunha do recibo
 em uma execução. O mesmo sensor, reexecutado isoladamente no
 sandbox Codex no SHA anterior, passou os 142 controles. Saída
 em `/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-native-worker-check.log`.
+
+
+## Reteste após a revisão pública
+
+O Codex real deixou de responder ao servidor que exigia a variável
+sintética quando a definição ainda não a encaminhava. No mesmo controle,
+o argumento do servidor aparecia em seu argv. Em `d668f161c301364965feb6a89a195afb2e642c13`,
+a variável permitida chegou ao servidor e a alheia ficou de fora.
+As duas CLIs responderam `pong` pelo servidor escolhido e recusaram
+a chamada ao servidor alheio. O Codex manteve o argumento privado
+fora do argv do provedor. A fase usou o mesmo provedor local
+sintético da rodada anterior.
+
+A configuração inválida de um segundo servidor agora nomeia esse
+servidor e omite seus argumentos. O sensor focal mede o diagnóstico,
+a ausência de sessão em recusas e a instrução de uso da seleção.
+O teste de adaptador também mede a política de ambiente da shell
+e o lançamento da ferramenta com argumentos que incluem DEL.
+
+- [Antes da correção](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-red.jsonl).
+- [Reteste de Claude e Codex](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-review-native-green.jsonl).
+- [Matriz de autorização](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r2-focused-guard.log).
+- [Testes do adaptador Codex](/home/joruge/.local/state/sdd-l6d.O8o6Orc3/cleanup-ci-c49eba74/l6h-r2-codex-unit.log).
