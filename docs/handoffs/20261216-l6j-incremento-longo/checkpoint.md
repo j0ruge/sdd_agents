@@ -11,6 +11,7 @@ atualizado: 2026-12-16 14:17
 |---|---|---|---|---|
 | I1 | Respeitar a vez do operador nas portas de EXEC | `bash tests/check-operator-increment.sh >/dev/null 2>&1; echo $?` → `0` | done | af098ec2e7daf45454194938526ddd5294760c84 |
 | R1 | Medir o avanço que antecede a espera do operador | `o=$(bash tests/check-operator-increment.sh 2>&1); r=$?; echo "$r $(grep -cE '^  ok    autonomy classifies the completed increment as advanced$' <<< "$o")"` → `0 1` | done | f45936a41e341e9c9d16f2e52f4abdc4e92f9206 |
+| R2 | Preservar categoria e pager nos limites de ADR e retry | `o=$(bash tests/check-operator-increment.sh 2>&1); r=$?; echo "$r $(grep -cE '^  ok    retry writes the operator category to the escalation ledger$' <<< "$o")"` → `0 1` | done | 5841dbbe96d93ba273167242f26a8c80d60ec026 |
 
 ## Insumos dos Checks da REVIEW (opcional)
 

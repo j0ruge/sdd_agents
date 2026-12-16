@@ -4,7 +4,7 @@ fase: QA
 status: done
 data: 2026-12-16 14:22
 gate: "I1 mediu o retorno 3 sem abrir sessão nas três entradas de EXEC e a retomada após evidência Git válida."
-qa_tested_head: ac35ad6e2fae293951f44b444b1f671e71436566
+qa_tested_head: 5841dbbe96d93ba273167242f26a8c80d60ec026
 ---
 
 # Handoff QA · L6j
@@ -59,5 +59,15 @@ de uma linha marcada `blocked` também retornou 3 e chamou o pager.
 O teste de terminal de execução e retomada passou em `ac35ad6e2fae293951f44b444b1f671e71436566`,
 após a integração do PR #594. A projeção manteve 66 achados
 e conferiu as âncoras. O gate da QA verifica a suíte nessa árvore.
+
+## Aviso de ADR e conclusão por retry
+
+Com `ADR_CHECK=warn` e o ledger indisponível, a fixture anterior
+devolveu 1 antes de anunciar a espera. A CLI corrigida manteve o
+aviso, devolveu 3, nomeou o incremento do operador e chamou o pager.
+
+Um retry que concluiu I1 abriu uma única sessão e encontrou I2 do
+operador. A fixture anterior escreveu `retry-gate-red` no ledger
+e no pager. A correção escreveu `operator-increment` nos dois.
 
 [Handoff EXEC](20-handoff-exec.md)
