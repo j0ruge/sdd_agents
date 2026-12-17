@@ -497,7 +497,9 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   delta da r3 ao head, 35 e 1520. O código da base já passou pela revisão do PR dele, e o `pr-ready` não exige a
   rodada inteira; o worker escolheu o delta contra o verbo, sem rastro no artefato. Direção: dar
   `base=<reviewed_head>` com a junção como foco (`git show --remerge-diff <merge>`), ou registrar a escolha na rodada.
+  Em 17/12, no expiry_guardian#65, o merge `0cc9a0c` da missão (pais ancestrais ou descendentes) pediu rodada inteira.
   — descoberto pela sessão orquestradora na campanha `20261203-som-do-dotp-2014` do dotp-remake (2026-12-03)
+  RECURRED 1: expiry_guardian/20261215-colaboradores-reativar-e-motivo (2026-12-17)
 
 - [ ] **O `review-findings` lê o "sem cota" do Copilot como achado, e o `pr-ready` espera uma disposição** —
   `bin/sdd-worker:1728` (`no findings`) — só o corpo vazio, `lgtm`, `looks good`, `thanks`, `no findings`,
@@ -627,6 +629,21 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `sdd install --force` num commit próprio (`c51cbeb`) antes do plano, e o preflight do `run` deu
   `8 kit agent(s) checked`.
   Direção: o ato `plan` conferir as cópias e trazê-las num commit antes do planner — found by `Claude` (2026-12-16)
+- [ ] **O worker não tem como esperar o recibo do Codex, e cada sessão reescreve a espera** —
+  `commands/sdd-worker.md:679` (`wait for its receipt`) — o ato `review` manda pedir o `@codex review` e esperar o
+  recibo no head, com a parada `no-receipt` aos 60 minutos, mas nem o comando nem o `bin/sdd-worker` trazem o laço.
+  No L8 do `expiry_guardian`, o handoff apontava o laço do #63 "no transcript desta sessão", perdido no `/clear`, e a
+  espera foi reescrita à mão. O `codex-review-state:v1` é editado no lugar: no JRC-Brasil/expiry_guardian#64, o
+  comentário `7805099495` nasceu às 11:55:03 e mudou às 12:01:46, então quem espera um comentário novo não vê o
+  recibo, e quem casa pela hora repete a M13. Sem correção verificada. Direção: um verbo `sdd-worker codex-wait
+  <mission-dir> <pr>` que relê o corpo e devolve `receipt <sha>` ou `no-receipt` — found by `Claude` (2026-12-17)
+- [ ] **A revalidação do plano feito à frente espera o pós-merge do antecessor, mesmo só de documentação** —
+  `commands/sdd-worker.md:231` (`wait for the predecessor's verified merge`) — o ato `approve` manda esperar o merge do
+  antecessor e o pós-merge dele antes de revalidar. No L5 do `expiry_guardian`, o turno 3 do planner revalidou contra o
+  merge `0cc9a0c` com o #65 ainda em revisão, e o relay mediu o delta até `49372c8` antes do approve: só as linhas 5
+  e 6 do roadmap e a pasta do L8. Isso poupou ~15 minutos sem perder a prova. Sem correção verificada. Direção:
+  revalidar a partir do merge da missão e exigir a medida do delta até a base final no bloco do approve
+  — found by `Claude` (2026-12-17)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
