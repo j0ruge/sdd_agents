@@ -129,7 +129,10 @@ Use these source templates (read all of them):
 {files}
 This relay supplies the human's answers verbatim, one turn at a time. Each turn, ask one material question with
 concrete choices and a recommendation, until the decisions are sufficient. Never invent a human answer.
-Use plain text for questions. When ready to hand back the plan, reply with a single JSON object with exactly
+Use plain text for questions. Write each option on its own line, starting with a distinct capital letter
+and a closing parenthesis, like A) Option text. Add the literal [recommended] before the text of the
+recommended option only, like A) [recommended] Option text. Welcome a reply by option letter, exact
+option text, or free text. When ready to hand back the plan, reply with a single JSON object with exactly
 the three target filenames above as keys and the COMPLETE Markdown drafts as string values. No code fence or extra text.
 In the mission frontmatter set missao to {args.mission}, branch to the current branch, and aprovacao to a blank value.
 {campaign} The relay materializes the draft and the regular SDD gate handles approval.
@@ -222,6 +225,24 @@ def inline_grill_text(text):
     )
 
 
+def is_recommended_answer(record):
+    options = re.findall(
+        r"^[ \t]*([A-Z])\)[ \t]+(\[recommended\][ \t]+)?([^\n]+)$",
+        record.get("question", ""), re.M,
+    )
+    labels = {label for label, _, _ in options}
+    if len(labels) != len(options) or sum(bool(marker) for _, marker, _ in options) != 1:
+        return False
+    reply = record["answer"].strip()
+    matches = [
+        bool(marker)
+        for label, marker, text in options
+        if reply in {label, f"{label})", text.strip(), f"{label}) {text.strip()}",
+                     f"{label}) {marker}{text.strip()}"}
+    ]
+    return matches == [True]
+
+
 def record_grill(mission_text, answers):
     """Render decisions from the relay receipts, never the model's recollection."""
     section = re.search(r"^(## (?:Decis[^\n]* do grill|Grill decisions)[^\n]*)\n.*?(?=^## |\Z)",
@@ -232,7 +253,15 @@ def record_grill(mission_text, answers):
         lines.append(f"{number}. Question {record['question_id']}")
         if "question" in record:
             lines.append(f"   - question: {inline_grill_text(record['question'])}")
-        lines.extend([f"   - answer: (other: {inline_grill_text(record['answer'])})", ""])
+        answer = inline_grill_text(record["answer"])
+        if is_recommended_answer(record):
+            lines.append(f"   - response: {answer}")
+            mark = "(recommended)"
+        else:
+            # Preserve literal parentheses without confusing them with the mark's delimiters.
+            choice = answer.replace("(", "&#40;").replace(")", "&#41;")
+            mark = f"(other: {choice})"
+        lines.extend([f"   - answer: {mark}", ""])
     rendered = "\n".join([*lines, ""])
     if section:
         return mission_text[:section.start()] + rendered + mission_text[section.end():]

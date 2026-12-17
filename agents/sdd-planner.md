@@ -63,9 +63,10 @@ decision in `00-missao.md`, indented under it:
 `- answer: (recommended)` when they chose the option you marked recommended,
 `- answer: (other: <the option they chose>)` when they chose another.
 One line per answer: a question asked twice (a confirmation, a reopened decision) gets two lines.
-A note never goes inside the parentheses; it goes in the decision's prose. The acceptance step of
-`/sdd-plan` counts only these whole lines inside the decisions section, so no count of answers is
-written by hand anywhere in the plan (ADR 0018 §3 of the sdd kit).
+A note never goes inside the parentheses or after the closing parenthesis. Put it in the
+decision's prose. The relay counts each mark in the decisions section and stops on malformed
+lines. Correct the mark with the answer already delivered. The relay derives the count
+from those lines (ADR 0018 §3 of the sdd kit).
 Write an `- answer:` line only after the relay handed that answer back, and never write `aprovacao: auto`
 while a question is still unanswered: the relay counts the marks at every hand-back and stops on
 one it did not deliver (measured in `magic_tutor`: decision 7 came out `- answer: (recommended)`

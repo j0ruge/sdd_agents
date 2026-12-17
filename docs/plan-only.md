@@ -91,7 +91,7 @@ planner relay. Set `QUESTION_ID` from the `status` output before answering.
 ```bash
 "$SDD_KIT/bin/sdd-plan-codex" start 20261124-example 'Update the example command'
 "$SDD_KIT/bin/sdd-plan-codex" status 20261124-example
-"$SDD_KIT/bin/sdd-plan-codex" answer 20261124-example "$QUESTION_ID" "Use option A"
+"$SDD_KIT/bin/sdd-plan-codex" answer 20261124-example "$QUESTION_ID" A
 # Repeat status and answer for any further question. Finish only at status draft.
 "$SDD_KIT/bin/sdd-plan-codex" finish 20261124-example
 ```
@@ -109,8 +109,10 @@ a new thread with the saved opening prompt. If `finish` rejects a draft, `recove
 correction in the same thread. The record lives in this worktree's Git metadata and is removed with
 the worktree.
 `finish` writes the three plan artifacts and fills the grill decision section with the recorded
-questions and human answers. Older answers recorded without question text still show the question
-ID and answer. Run the usual checkpoint checks and approval gate next. If the draft requires an
+questions and human answers. A reply that uniquely selects the option labelled `[recommended]`
+by its letter or exact text produces a `(recommended)` mark and retains the original reply.
+Other replies retain their text in `(other: ...)`, including older receipts without question text.
+Run the usual checkpoint checks and approval gate next. If the draft requires an
 ADR, allocate it with `sdd adr new` and record its path before approval.
 
 ### Docker checks in Codex

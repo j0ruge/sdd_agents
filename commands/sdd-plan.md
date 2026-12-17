@@ -214,10 +214,12 @@ and it never paraphrases either side.
   of `ui24_agent`: a background suite of the planner ended after the hand-back, and the planner
   asked question 1 again with the human's answer already with the relay.
 - **Count the answer marks at every hand-back.** From the moment `00-missao.md` exists, run the
-  reader of D22 (the `awk` of step 3.2 of "When the artifacts exist") at every hand-back, and stop when its `M` exceeds the answers you handed back:
+  reader of D22 from "When the artifacts exist" at every hand-back. If it reports an invalid mark,
+  stop and send its line and reason back to the planner for correction. Keep the answer already
+  delivered and run the reader again on the next hand-back. Stop when its `M` exceeds the answers you handed back:
   the planner marked an answer the human never gave. Show the human that decision and send the
-  planner nothing until they answer it. Under `aprovacao: auto` too, because step 2 of the
-  acceptance skips the reader. Measured in `magic_tutor`: decision 7 came out
+  planner nothing until they answer it. Do this under `aprovacao: auto` too. Measured in
+  `magic_tutor`: decision 7 came out
   `- answer: (recommended)` with `aprovacao: auto` before Q7 reached the human, and `sdd status`
   read `plan approved (auto)`; the relay caught it by reading the file.
 - **A message can land after the hand-back.** Read what `SendMessage` returns. When the planner was
@@ -264,6 +266,58 @@ For a Codex plan with a Docker-dependent acceptance check, follow
 [Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex) before accepting the plan, including under
 `auto`. Return to planning if there is no verified execution environment.
 
+Run the D22 reader before accepting the plan, including under `auto`. On a nonzero result,
+send the invalid lines and reasons to the planner and measure again before proceeding.
+
+```bash
+awk '
+function invalid(reason) {
+    printf "%s:%d: %s\n", FILENAME, FNR, reason > "/dev/stderr"
+    refused = 1
+}
+function closing_paren(mark,    i, char, depth) {
+    for (i = 1; i <= length(mark); i++) {
+        char = substr(mark, i, 1)
+        if (char == "\\") i++
+        else if (char == "(") depth++
+        else if (char == ")" && --depth == 0) return i
+    }
+    return 0
+}
+/^## / {
+    in_grill = /^## (Decis.* do grill|Grill decisions)/
+}
+in_grill && /^[[:blank:]]*- answer:/ {
+    m++
+    mark = $0
+    if (!sub(/^[[:blank:]]+- answer: /, "", mark)) {
+        invalid("expected an indented \"- answer: \" mark")
+    } else if (mark == "(recommended)") {
+        n++
+    } else if (mark ~ /^\(recommended\)/) {
+        invalid("move any text after the closing parenthesis to the decision prose")
+    } else if (mark ~ /^\(other:/) {
+        end = closing_paren(mark)
+        if (!end) invalid("missing closing parenthesis")
+        else if (end < length(mark)) invalid("move any text after the closing parenthesis to the decision prose")
+        else if (mark !~ /^\(other: .*[^[:space:]].*\)$/) invalid("the choice is missing after other:")
+    } else {
+        invalid("expected (recommended) or (other: CHOICE)")
+    }
+}
+END {
+    print n + 0 " (recommended) of " m + 0
+    if (refused) exit 1
+}
+' <HANDOFF_DIR>/<mission>/00-missao.md
+```
+
+`M` counts every answer mark in the grill decisions section. `N` counts only valid
+`(recommended)` marks. Each valid mark occupies one indented line, with no trailing text.
+Keep notes in the decision's prose. The reader ignores prose that quotes the token and
+marks in other sections. Inside the grill section, reserve the answer syntax for actual
+answers, including in code fences.
+
 1. Run the kit's `tests/check-checkpoint.sh --risks <mission-directory>` before accepting the plan.
    A refusal goes back to the planner with its line and link. A legacy mission without `risk_links`
    is unchanged. Then run `sdd why <mission> PLAN` and show its line. It validates the gate without spending a session.
@@ -301,19 +355,8 @@ For a Codex plan with a Docker-dependent acceptance check, follow
       **Tech Stack**; the global constraints (scope, out of scope, the grill decisions); each increment
       as `### Task <ID>`, with **Files:**, `- [ ]` steps (command and expected result) and the
       Check; the PLAN-AUTO table and the pending items for the human; and the count of the grill
-      answers, `N (recommended) of M`, from this reader of D22:
+      answers, `N (recommended) of M`, from the D22 reader above.
 
-      ```bash
-      awk '/^## / { s = /^## Decis[^ ]* do grill/ } s && /^ +- answer: \((recommended|other: .+)\)$/ { m++; if (/^ +- answer: \(recommended\)$/) n++ } END { print n + 0 " (recommended) of " m + 0 }' <HANDOFF_DIR>/<mission>/00-missao.md
-      ```
-
-      `M` counts the whole lines `- answer: (recommended)` or `- answer: (other: …)` inside the
-      section of grill decisions; `N`, the `(recommended)` among them. Nothing else counts: prose
-      that quotes the token, a note inside the parentheses, a mark split over two lines, an
-      unindented `- answer:` line, the template's placeholder, any other section. The section
-      heading is matched in ASCII, because `tests/check-lang.sh` refuses the accented title inside
-      `commands/`. Two declared limits: an `- answer:` line inside a code fence of that section
-      counts, and a mark with a trailing space or `\r` does not (the answer drops out of `M`).
       Beside `N (recommended) of M`, say how many of the `M` were delegated — the answers you gave under
       **Grill answers delegated in writing**, which the prose of each decision also names — and list
       those decisions by number and title: they are the answers the human never saw.

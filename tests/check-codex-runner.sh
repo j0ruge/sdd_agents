@@ -786,3 +786,4 @@ review_rounds
 
 python3 "$ROOT/tests/check-codex-adapter.py"
 python3 "$ROOT/tests/check-codex-planner.py"
+python3 -B "$ROOT/tests/test_planner_contract.py"
