@@ -50,3 +50,5 @@ e I18 mantém os 17 pares históricos.
 ## Participação do Copilot
 
 O Copilot informou cota insuficiente para revisar o SHA `7d7f81b74bc02c926eefb56aa9d1ac3dbc047d2c`. O aviso registra a indisponibilidade da revisão. [Aviso no GitHub](https://github.com/j0ruge/sdd_agents/pull/603#pullrequestreview-6392468476)
+
+review-disposition review 6392468476 7f16485d2896b265ab67d14b4911a64ce9933c7c e3f1f28f402cfa472e2fffd462fab85b4b8ca0f1 O corpo confirma que a cota impediu a revisão. O adendo à revisão registra o SHA e o aviso original do GitHub.
