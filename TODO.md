@@ -616,6 +616,15 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   quando rodar o `sdd close` e sob que autoridade, já que ele abre uma sessão paga — found by `Claude`
   (2026-12-08)
 
+- [ ] **A campanha do próprio kit para os `sdd run` dos alvos a cada linha do journal** — `bin/sdd:5308`
+  (`kit_guard_check`) — o worker da `20261117-zerar-as-issues` grava `journal.md` e `handoff-L5*.md` no
+  checkout principal. A guarda compara também o conteúdo de caminhos já sujos. No `expiry_guardian` houve
+  `KIT-TOUCHED` 1× na M6 e 3× na `20261210-calibracao-p6` (EXEC, QA e EXEC), com relançamentos manuais.
+  O passo 5 de `commands/sdd-worker.md:111` já proíbe a escrita, mas o adiamento depende de o worker
+  saber quais runs usam o checkout. Direção: coordenar a escrita com todos esses runs ou executar com
+  uma cópia imutável do kit. A #311 já tratou fast-forward documental comprovado, via `eb562746`.
+  — found by `Claude` (2026-12-10)
+
 ## Decidido — não reabrir
 <!-- sdd:decided -->
 - **O laço de melhoria da sessão interativa não enxergaria o kit** — resolvido fora do kit, sem commit deste repo: `retrofit-watch` 0.2.0 (`j0ruge/skills@960e47b`) reconhece `/sdd-*`, subagente `sdd-*` e o CLI `sdd` (2026-10-01)
