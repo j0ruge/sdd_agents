@@ -1,6 +1,6 @@
 ---
 missao: 20261217-l7c-contrato-do-planner
-atualizado: 2026-12-17 12:48
+atualizado: 2026-12-17 17:11
 ---
 
 # Checkpoint — Contrato do planner
@@ -16,6 +16,8 @@ atualizado: 2026-12-17 12:48
 | I7 | Check específico | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_specific_check >/dev/null 2>&1; echo $?` → `0` | done | 6a1ffbea |
 | I8 | Deriva de âncora | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | done | b45de811 |
 | R1 | Preservar o rascunho ao registrar a leitura fria | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_cold_read >/dev/null 2>&1; echo $?` → `0` | done | a0c34898 |
+| F1 | Exibir a diferença da âncora e distinguir fim de arquivo (F1 em `30-handoff-qa.md`) | `python3 -B tests/test_planner_contract.py PlannerContractTest.test_anchor_drift_diagnostic PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | pending | — |
+| F2 | Exigir prova de âncoras no aceite novo (F2 em `30-handoff-qa.md`) | `python3 -B tests/test_planner_contract.py PlannerContractTest.test_new_approval_anchor_receipt PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
 

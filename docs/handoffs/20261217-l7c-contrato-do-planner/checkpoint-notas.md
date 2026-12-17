@@ -8,3 +8,5 @@
 - 2026-12-17 15:50 · `EXEC` · I8 (#524): b45de811. A prova real cobriu a referência deslocada, a edição local e commitada, a remoção, a falta do recibo, a retomada e o plano anterior. As divergências bloquearam a primeira sessão. O catálogo confirmou 1039 âncoras. A suíte nativa passou sobre a mesma árvore de código, conferida por Git.
 - 2026-12-17 15:51 · `EXEC` · R1 (#499): a0c34898. O teste vermelho observou a alteração dos bytes da missão durante o registro. A correção grava só o recibo; a assertiva de rascunho intacto ficou verde e o gate continua recusando um parecer desatualizado. A suíte nativa passou sobre a mesma árvore de código, conferida por Git.
 - intervention: sdd note-manual (the phase was recorded from the CLI as done by hand) — EXEC — 2026-12-17 15:51 · written by the runner
+- 2026-12-17 17:11 · `QA` · F1 (#524): reprodução em `30-handoff-qa.md#f1`. A recusa omite os textos da âncora e confunde a linha vazia com fim de arquivo.
+- 2026-12-17 17:11 · `QA` · F2 (#524): reprodução em `30-handoff-qa.md#f2`. O aceite novo sem recibo admitiu a primeira EXEC com a âncora deslocada.
