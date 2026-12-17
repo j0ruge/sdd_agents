@@ -10838,15 +10838,18 @@ approval_check_changes() {
 # everywhere else.
 plan_anchor_action() {
   local m="$MISSION_DIR/00-missao.md" receipt="$MISSION_DIR/04-ancoras-aprovadas.json"
-  if ! frontmatter_has "$m" plan_anchors && [ ! -e "$receipt" ] \
+  local block=optional
+  if frontmatter_has "$m" plan_anchors; then
+    if [ "$(frontmatter "$m" plan_anchors)" != v1 ]; then
+      printf '%s\n' 'plan anchors: expected plan_anchors: v1 in the mission frontmatter' >&2
+      return 1
+    fi
+    block=required
+  elif [ "$1" != record ] && [ ! -e "$receipt" ] \
       && [ -z "$(git -C "$REPO_ROOT" log -1 --format=%H -- "${receipt#"$REPO_ROOT"/}")" ]; then
     return 0
   fi
-  if [ "$(frontmatter "$m" plan_anchors)" != v1 ]; then
-    printf '%s\n' 'plan anchors: expected plan_anchors: v1 in the mission frontmatter' >&2
-    return 1
-  fi
-  python3 -I -S "$SDD_HOME/bin/sdd-plan-anchors.py" "$1" "$REPO_ROOT" "$MISSION_DIR" "${@:2}"
+  python3 -I -S "$SDD_HOME/bin/sdd-plan-anchors.py" "$1" "$REPO_ROOT" "$MISSION_DIR" "$block" "${@:2}"
 }
 
 cmd_plan_anchors() {

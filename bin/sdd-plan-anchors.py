@@ -49,8 +49,15 @@ def write_json(path, value):
         tmp.unlink(missing_ok=True)
 
 
-def declarations(plan):
-    context = re.search(r"(?ms)^## Contexto verificado[^\n]*\n(.*?)(?=^## |\Z)", plan.decode("utf-8"))
+def declarations(plan, require_block):
+    text = plan.decode("utf-8")
+    context = re.search(r"(?ms)^## Contexto verificado[^\n]*\n(.*?)(?=^## |\Z)", text)
+    if not require_block and "sdd:plan-anchor" not in text:
+        prose = context[1] if context else text
+        cited_line = r"`[^\s`]+:[1-9][0-9]*`"
+        bare_path = r"(?<![\w./:@-])(?:[\w.-]+/)+[\w.-]+:[1-9][0-9]*\b|(?<![\w./:@-])[\w-]+\.[\w.-]+:[1-9][0-9]*\b"
+        if not re.search(f"{cited_line}|{bare_path}", prose):
+            return []
     if not context:
         raise ValueError("missing the verified context in 01-plano.md")
     lines = context[1].splitlines()
@@ -140,6 +147,7 @@ def main():
     parser.add_argument("action", choices=("record", "check", "start"))
     parser.add_argument("root", type=Path)
     parser.add_argument("mission", type=Path)
+    parser.add_argument("block", choices=("required", "optional"))
     parser.add_argument("stream", type=Path, nargs="?")
     args = parser.parse_args()
     root, mission = args.root.resolve(), args.mission.resolve()
@@ -147,7 +155,7 @@ def main():
     if not relative.parts or ".git" in relative.parts:
         raise ValueError("the mission must be in the target checkout")
     plan = read_regular(mission / "01-plano.md")
-    anchors = declarations(plan)
+    anchors = declarations(plan, args.block == "required")
     path = mission / RECEIPT
     if args.action == "record":
         head = git(root, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()

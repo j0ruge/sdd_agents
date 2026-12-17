@@ -521,7 +521,7 @@ class PlannerContractTest(unittest.TestCase):
             folder.mkdir(parents=True)
             (folder / "00-missao.md").write_text(
                 f"---\nmissao: {mission}\nbranch: work\naprovacao:\n"
-                "risk_links: v1\nplan_anchors: v1\nadr: none\n---\n# Mission\n"
+                "risk_links: v1\nadr: none\n---\n# Mission\n"
             )
             (folder / "01-plano.md").write_text(
                 "# Plan\n\n## Contexto verificado (não re-descobrir)\n\n"
@@ -532,6 +532,18 @@ class PlannerContractTest(unittest.TestCase):
                 "| ID | Incremento | Check | Status | Commit |\n|---|---|---|---|---|\n"
                 "| I1 | First | `echo ok` → `ok` | pending | — |\n"
             )
+            plan = folder / "01-plano.md"
+            declared = plan.read_text()
+            plan.write_text(
+                "# Plan\n\n## Contexto verificado\n\nEvidence: `anchor.txt:2`.\n"
+                "\n## Riscos e não-feitos\n\nSem riscos.\n"
+            )
+            undeclared = run(str(ROOT / "bin/sdd"), "approve", mission, input="y\n")
+            self.assertNotEqual(undeclared.returncode, 0, undeclared.stdout + undeclared.stderr)
+            self.assertIn("the verified context needs one local anchor block", undeclared.stderr)
+            self.assertIn("aprovacao:\n", (folder / "00-missao.md").read_text())
+            self.assertFalse((folder / "04-ancoras-aprovadas.json").exists())
+            plan.write_text(declared)
             approval = run(str(ROOT / "bin/sdd"), "approve", mission, input="y\n")
             self.assertEqual(approval.returncode, 0, approval.stdout + approval.stderr)
             receipt = folder / "04-ancoras-aprovadas.json"

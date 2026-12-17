@@ -19,8 +19,11 @@ the runner opens a provider session. Both can reuse those boundaries.
 For a new approval, record the Git commit used for the review of the local
 anchors and bind the record to the accepted plan. Measure the declared anchors
 against that commit and the checkout presented for approval. Reject an
-unreadable or invalid reference and a path outside the checkout. An approval
-made under the previous contract retains its existing behavior.
+unreadable or invalid reference and a path outside the checkout. Every new
+human approval records a receipt, including drafts without the frontmatter
+marker. A draft that cites local file lines must declare its anchors. A draft
+with no local line references can record an empty receipt. An approval made
+under the previous contract retains its existing behavior.
 
 Before starting the first EXEC session, read the expected line from the
 approved Git object and compare it with the line in the execution checkout.

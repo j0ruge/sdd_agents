@@ -265,7 +265,10 @@ field existed.
 
 ### EXEC — one session per increment
 
-Plans marked `plan_anchors: v1` carry a committed anchor receipt from approval.
+Every new `sdd approve` commits an anchor receipt. Plans marked `plan_anchors: v1`
+require the local anchor block. A draft without the marker still needs the block
+when its verified context cites local file lines. A draft without local line
+references can carry an empty receipt.
 Before opening the first EXEC session, the runner compares each approved line against the
 current checkout, including local edits. A missing or changed line stops the session before
 launch. The diagnostic shows the approved line number and short, printable excerpts drawn from

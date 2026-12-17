@@ -549,6 +549,10 @@ mut_PLAN_readback_ignored() {
 }
 
 # Approval still records the local anchors, but the launch stops consulting them.
+mut_APPROVE_plan_anchor_marker_opt_out() {
+  sed -i '/^plan_anchor_action() {$/a\  if [ "$1" = record ] \&\& ! frontmatter_has "$MISSION_DIR/00-missao.md" plan_anchors; then return 0; fi' "$1"
+}
+
 mut_EXEC_plan_anchor_drift_ignored() {
   sed -i '/^plan_anchor_action() {$/a\  [ "$1" = record ] || return 0' "$1"
 }
@@ -8125,6 +8129,7 @@ CATALOG=(
   AUTONOMY_close_remainder_silent
   AUTONOMY_close_key_subsequence
   PLAN_readback_ignored
+  APPROVE_plan_anchor_marker_opt_out
   EXEC_plan_anchor_drift_ignored
   PLAN_empty_approval
   PLAN_kaizen_born_blind
