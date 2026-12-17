@@ -49,7 +49,7 @@ export PATH="$HOME/repos/sdd_agents/bin:$PATH"     # or ln -s .../bin/sdd ~/.loc
 cd ~/repos/my-project
 sdd install            # creates .sdd/config.sh and copies .claude/agents/sdd-*.md
 $EDITOR .sdd/config.sh # set TEST_CMD, E2E_CMD, APP_URL, OUTPUT_LANG, JIRA_ENABLED...
-sdd preflight          # environment sensor: claude, gh, GNU userland, git 2.31+, agent-browser, clean tree
+sdd preflight          # checks CLI tools, GNU userland, Git capabilities, agent-browser and a clean tree
 ```
 
 Adopting **only** the planning half — the three artifacts, executed by an interactive session
@@ -77,6 +77,10 @@ the sessions: when it lives outside the repo, declare its directory in `READ_EXT
 The kit is English. The **artifacts** of a mission — handoffs, checkpoint, commit messages, PR
 body — are written in whatever the target repo declares in `OUTPUT_LANG`; leave it empty and the
 runner says nothing about language, and each session follows whatever the existing artifacts use.
+
+For a phase that uses a local MCP server, declare its name in the installed
+hat and provide the operator catalog through `SDD_MCP_CONFIG`.
+[Operator MCP authorization](config/schema.md#operator-mcp-authorization)
 
 ## Usage
 
@@ -121,8 +125,7 @@ sdd run <mission> --max-phases 2    # stop after N phases
 sdd adr new --slug <s> --spec <path>  # reserve the id after the highest visible ADR and write both sides of the link
 sdd adr check [--mission <m>]         # read the links back; rc 0 clean, 1 violation, 2 bad configuration
 
-sdd-worker <verb> <dir> [args]        # the campaign worker's verbs (delegate, level, allows, budget, next, pr-ready);
-                                      #   they answer from artifacts and never act — see below
+sdd-worker <verb> <dir> [args]        # the campaign worker's verbs (headless, delegate, level, allows, budget, next, pr-grill, pr-ready, review-ci, review-findings)
 ```
 
 For `setsid nohup sdd run`, see `sdd help` and the [detached-run guide](docs/failure-modes.md#the-sdd-run-process-itself-disappeared).
@@ -162,12 +165,15 @@ Set `SPEC_DIR` if the repo keeps a SpecKit-style tree, and the same two-way chec
 [ADR 0008](docs/adr/0008-adr-ids-are-allocated-and-links-are-checked.md).
 
 `sdd-worker` lives beside `sdd` in the kit's `bin/`, and it is the program of the **campaign
-worker** ([ADR 0022](docs/adr/0022-the-worker-is-a-session-orchestrator.md)): an interactive
-session, following `commands/sdd-worker.md`, that takes a queue of missions through plan, approval,
+worker** ([ADR 0022](docs/adr/0022-the-worker-is-a-session-orchestrator.md)): a session that
+follows `commands/sdd-worker.md` and takes a queue of missions through plan, approval,
 run, review and merge inside a delegation the owner signed with `sdd-worker delegate` — a file with
 a level (`assisted` < `pr` < `plan` < `merge` < `full`), the lots it covers, an end and two
-ceilings. The verbs only answer: the effective level, whether an act fits it, the spend, the next
-act, and whether a pull request meets the merge bar on its head sha. An absent, unsigned, expired
+ceilings. The read verbs report the effective level, whether an act fits it, the spend, the next
+act, and whether a pull request meets the merge bar. The review act uses `review-ci` to publish the
+suite result as `local/ci` on the tested PR head and `review-findings --resolve` to post replies
+and mark verified bot threads resolved on GitHub. `pr-ready` requires success from the worker's
+GitHub account on that same PR head. An absent, unsigned, expired
 or illegible delegation answers `assisted`, and then the worker does nothing alone. With the
 `bin/` directory on the `PATH`, `sdd-worker` is there too; with only `sdd` symlinked, link
 `sdd-worker` as well, or call it by the path `commands/sdd-worker.md` resolves:
@@ -180,6 +186,9 @@ the declared limits are in [`docs/pipeline.md`](docs/pipeline.md#the-worker).
 
 For a Codex campaign, set `harness: codex`. Link the worker skill and use `$sdd-worker <campaign-dir>`
 in a new Codex session, or open the worker command instructions directly.
+On Linux, use `sdd-worker headless <campaign-dir>` to start or resume a signed Codex campaign
+without keeping a terminal open. See the [headless procedure](commands/sdd-worker.md#headless-launch-and-recovery)
+for the pager, ownership checks, and stop and recovery commands.
 
 ```bash
 mkdir -p ~/.agents/skills
@@ -224,7 +233,13 @@ repo sees none of it. Run it **after the last code commit**: editing docs or reg
 Over content whose key is already in the set, `sdd health` **skips the catalogue**: it runs the fast
 suite, the ratchet and every static check, and its `catalogue skipped` line names
 `./bin/sdd health --full`, which measures the catalogue again (`--with-mutation` stays a synonym of
-the default, and `--full` beside `--release` is refused). Only the catalogue's own verdict — a census
+the default, and `--full` beside `--release` is refused). A new key runs every mutant by default.
+The pilot opts in with `SDD_MUTATION_REUSE=1 ./bin/sdd health`. It can reuse a kill when its original
+witness and all verified inputs match. Fresh controls and the full catalogue census still apply.
+The initial witness covers the runner's entry point on Linux. The Git common directory holds the
+records under `sdd-mutation/witnesses/`. See
+[ADR 0030](docs/adr/0030-reuse-proven-mutation-verdicts.md).
+Only the catalogue's own verdict — a census
 that disagrees, a gap, a survivor, a TIMED-OUT mutant — takes a key away; a red fast suite fails the
 health and leaves the key alone. Design and discarded alternatives in
 [ADR 0004](docs/adr/0004-mutation-catalogue-owner-stamp-not-ci.md) and, for the place and the skip,
@@ -252,6 +267,7 @@ the directory `docs/handoffs/<YYYYMMDD>-<slug>/`.
 | Where | What is in it |
 |---|---|
 | [`docs/pipeline.md`](docs/pipeline.md) | state machine, gates per phase, what each agent reads and writes |
+| [REVIEW evidence](docs/pipeline.md#review--grade-a-where-a-sensor-exists-b-tolerated-on-prose) | selective Check replay, full replay, and suite evidence reuse |
 | [`docs/failure-modes.md`](docs/failure-modes.md) | what breaks, how the kit reacts, how to get unstuck |
 | [`docs/plan-only.md`](docs/plan-only.md) | adopting the planning half alone, and setting up a new project for it |
 | [`docs/finding-prs.md`](docs/finding-prs.md) | merging a queue of PRs that only register `TODO.md` findings, and the post-merge chore |
@@ -286,6 +302,14 @@ no kit agent.
 
 authenticated `claude` CLI · authenticated `gh` · `bash` 4+ · `git` · `uuidgen` (util-linux) ·
 `jq` · Python 3.9+ · Linux 5.3+ procfs and flock/subreaper/pidfd support · `agent-browser` (only for the QA phase of projects with a UI).
+
+Worker operations that read the worktree inventory require Git with
+`git worktree list --porcelain -z` support (Git 2.36+). If Git cannot list the worktrees,
+the worker reports the failed command and its exit status without acting on a partial list.
+
+Publishing requires `git merge-tree --write-tree` support (Git 2.38+).
+`sdd preflight` checks for this capability before a run. The publisher still verifies
+the projected TODO for the exact base and head before each push.
 
 **Linux with the GNU userland.** The kit calls `md5sum`, `date -Iseconds` and `sort -V`,
 and its own suite calls `sed -i` with no argument and `grep -P`. `sdd preflight` measures these

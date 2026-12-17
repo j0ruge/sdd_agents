@@ -32,18 +32,28 @@ cada fatia — o detalhe que não cabe numa célula.
 ### <ID> — <título do incremento>
 
 **O quê:** <a mudança, concreta>
-**Onde:** `<arquivos>`
+**Onde:** `<caminhos editáveis e fase responsável>`
 **Como (TDD):** <o teste que vem primeiro, e o que ele deve falhar antes de passar>
 **Check:** `<comando>` → `<resultado esperado>`
 **Sensor durável:** <teste/spec/lint que fica no CI provando isto para sempre — ou justificativa
 de por que só cabe checagem manual efêmera aqui>
 **Reversível por:** <como desfazer, se for a única fatia revertida>
 
+Para um destino protegido em `.claude/`, registre o caminho e quem pode aplicar a proposta no PR.
+No EXEC, registre o texto proposto em um arquivo da missão e use esse arquivo no Check.
+A DOCS leva o texto proposto a `45-docs.md` para publicação no PR.
+Se a instalação for autorizada, indique a fonte editável e o comando documentado.
+Para outro destino protegido, confirme uma rota autorizada no grill antes de atribuir o incremento.
+
+<!-- Preencha a tabela com um ID exato do checkpoint, como I1, ou com um destino concreto, como
+`adiado → 20270101-proxima-missao`. O comando e o esperado ficam no Check do incremento.
+Não use pipes dentro das células. Se não houver riscos, substitua a tabela por `Sem riscos.`. -->
+
 ## Riscos e não-feitos
 
-| Risco | Probabilidade | Mitigação |
-|---|---|---|
-| <o quê> | <alta/média/baixa> | <o que fazemos se acontecer; mitigação que cita um sensor traz o comando rodado contra o alvo e a saída> |
+| Risco | Probabilidade | Mitigação | Vínculo |
+|---|---|---|---|
+| <o quê> | <alta/média/baixa> | <o que fazemos se acontecer> | <ID exato ou destino do adiamento> |
 
 ## Verificação end-to-end
 

@@ -10,7 +10,8 @@ trap 'rm -rf "$FIX"' EXIT
 KIT="$FIX/kit" REPO="$FIX/repo" MISSION="20260101-codex-fixture"
 export SDD_STATE_DIR="$FIX/state" SDD_PHASE_PROGRESS=off
 export FIX
-unset PHASE_ENGINE CODEX_PHASE_MODEL
+# The outer TEST_CMD's tag does not identify any producer in this fixture.
+unset PHASE_ENGINE CODEX_PHASE_MODEL SDD_CHECK_TAG
 mkdir -p "$KIT/bin" "$REPO" "$FIX/path"
 cp "$ROOT/bin/sdd" "$ROOT/bin/sdd-coordination.py" "$KIT/bin/"
 ln -s "$ROOT/agents" "$KIT/agents"
@@ -21,6 +22,22 @@ export PATH="$FIX/path:$PATH"
 cat > "$FIX/path/claude" <<'STUB'
 #!/usr/bin/env bash
 touch "$FIX/claude.called"
+if [ -f "$FIX/claude-cap-change" ]; then
+  if [ -n "${SDD_DELEGATED_MISSION_CAP_USD:-}" ]; then touch "$FIX/delegated-cap-leaked"; fi
+  printf '%s\n' "$BUDGET_MISSION_USD" >> "$FIX/claude-caps"
+  replacement="$(cat "$FIX/claude-cap-change")"
+  if [ -n "$replacement" ]; then
+    : > "$FIX/claude-cap-change"
+    commit="$(git rev-parse --short HEAD)"
+    if [[ "$replacement" != *' inline' ]]; then
+      sed -i "s/^| I1 .*$/| I1 | slice one | true → 0 | done | $commit |/" \
+        docs/handoffs/20260101-codex-fixture/checkpoint.md
+    fi
+    sed -i "s/^BUDGET_MISSION_USD=.*/BUDGET_MISSION_USD=${replacement%% *}/" .sdd/config.sh
+  fi
+  printf '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0,"num_turns":1}\n'
+  exit 0
+fi
 exit 97
 STUB
 cat > "$FIX/path/gh" <<'STUB'
@@ -31,6 +48,7 @@ cat > "$KIT/bin/sdd-worker" <<'STUB'
 #!/usr/bin/env bash
 set -eu
 printf '%s\n' "$PWD|$*" >> "$FIX/guard"
+printf '%s\n' "${SDD_EXPECTED_RUN_GRANT:-}" >> "$FIX/guard-grants"
 [ -f "$FIX/signed" ] || { echo "missing signed unknown-cost allowance" >&2; exit 1; }
 STUB
 cat > "$KIT/bin/sdd-codex" <<'STUB'
@@ -52,11 +70,104 @@ if [ "${1:-}" = --sandbox-check ]; then
   printf '%s|%s\n' "$2" "${4:-offline}" >> "$FIX/sandbox-hosts"
   exec bash -c "$2"
 fi
+[ -z "${SDD_DELEGATED_RUN_GRANT:-}${SDD_DELEGATED_CAMPAIGN_DIR:-}" ] || exit 98
 printf '%s\n' "$PWD|$*|${GIT_REFLOG_ACTION:-}" >> "$FIX/provider"
 cat >> "$FIX/prompt"
+if [ -f "$FIX/change-cap" ]; then
+  printf '%s\n' "$BUDGET_MISSION_USD" >> "$FIX/provider-caps"
+  replacement="$(cat "$FIX/change-cap")"
+  if [ -n "$replacement" ]; then
+    : > "$FIX/change-cap"
+    if [[ "$replacement" == *' added'* ]]; then
+      printf 'BUDGET_MISSION_USD="%s"\n' "${replacement%% *}" >> .sdd/config.sh
+    else
+      sed -i "s/^BUDGET_MISSION_USD=\"[0-9.]*\"/BUDGET_MISSION_USD=\"${replacement%% *}\"/" .sdd/config.sh
+    fi
+    if [[ "$replacement" == *' mixed' ]]; then printf '\n# Unrelated edit\n' >> .sdd/config.sh; fi
+    if [[ "$replacement" == *' progress' ]]; then
+      commit="$(git rev-parse --short HEAD)"
+      sed -i "s/^| I1 .*$/| I1 | slice one | true → 0 | done | $commit |/" \
+        docs/handoffs/20260101-codex-fixture/checkpoint.md
+    fi
+  fi
+fi
 jq -se 'last | .event == "codex_launch" and (.launch_id | type == "string")' \
   "$SDD_STATE_DIR/autonomy-log.jsonl" > /dev/null || touch "$FIX/missing-launch"
 native=3a80f12a-8f18-4077-8358-558cd54c75ff
+if [ -f "$FIX/review-fixture" ]; then
+  # The provider fixture runs the command from the role the runner supplied.
+  kit="$FIX/kit"
+  mission=20260102-review-fixture
+  checkpoint="docs/handoffs/$mission/checkpoint.md"
+  head="$(git rev-parse HEAD)"
+  checks_log="$FIX/review-checks"
+  suite_log="$FIX/review-suite"
+  # shellcheck disable=SC1091
+  . .sdd/config.sh
+  contract="$(sed -n '/^<!-- sdd:review-measurement -->$/,/^<!-- \/sdd:review-measurement -->$/p' "$FIX/prompt" |
+    sed '/^<!-- /d; /^```/d')"
+  if [ -f "$FIX/review-paired" ]; then
+    control_start="$SECONDS"
+    control_rc=0; control_suite_rc=0
+    "$kit/tests/check-checkpoint.sh" --green "$checkpoint" > "$FIX/review-control-checks" 2>&1 || control_rc=$?
+    (eval "$TEST_CMD") > "$FIX/review-control-suite" 2>&1 || control_suite_rc=$?
+    printf '%s %s %s %s\n' "$head" "$control_rc" "$control_suite_rc" "$((SECONDS - control_start))" > "$FIX/review-control"
+    cp "$FIX/review-witness" "$FIX/review-control-witness"
+    : > "$FIX/review-witness"
+  fi
+  review_suite=()
+  suite_source=executed
+  suite_offer="$(sed -n '/^<!-- sdd:review-suite -->$/,/^<!-- \/sdd:review-suite -->$/p' "$FIX/prompt" |
+    sed '/^<!-- /d')"
+  if [ -n "$suite_offer" ]; then eval "$suite_offer"; fi
+  suite_world="$(cat "$FIX/suite-world" 2>/dev/null || true)"
+  if [ -n "$suite_world" ]; then
+    test -n "${review_suite[0]-}"
+    case "$suite_world" in
+      missing) review_suite=() ;;
+      log) printf 'truncated\n' > "${review_suite[4]}" ;;
+      mode) review_suite[1]=claude ;;
+      command) review_suite[3]='tests/run-all.sh --list' ;;
+      head) git commit -qm 'Move the fixture head' --allow-empty; head="$(git rev-parse HEAD)" ;;
+      dirty) touch unrelated ;;
+      tool) printf '# Change the active tool\n' >> "$FIX/path/awk" ;;
+    esac
+  fi
+  if [ -n "$contract" ]; then
+    verified_inputs="$head:I1,I2"
+    eval "$contract"
+  else
+    # Measure the legacy path on the unchanged runner before switching the contract.
+    grep -Fq 'tests/check-checkpoint.sh --green <checkpoint>' "$FIX/prompt"
+    check_rc=0; suite_rc=0
+    "$kit/tests/check-checkpoint.sh" --green "$checkpoint" > "$checks_log" 2>&1 || check_rc=$?
+    (eval "$TEST_CMD") > "$suite_log" 2>&1 || suite_rc=$?
+  fi
+  if [ "$suite_world" = dirty ]; then rm -f unrelated; fi
+  printf '%s %s %s\n' "$head" "$check_rc" "$suite_rc" > "$FIX/review-result"
+  printf '%s\n' "$suite_source" > "$FIX/review-suite-source"
+  dir="${checkpoint%/*}"
+  round=1
+  while [ -f "$dir/40-review-r$round.md" ]; do round=$((round + 1)); done
+  report="$dir/40-review-r$round.md"
+  sed -e "s/^reviewed_head:.*/reviewed_head: $head/" \
+    -e "s/^gate:.*/gate: TEST_CMD completed with rc $suite_rc/" \
+    -e 's/^status:.*/status: done/' \
+    -e 's/| <A> | <[^|]*> |/| A | measured in fixture |/' \
+    -e 's/| \*\*<A>\*\* | <[^|]*> |/| **A** | measured in fixture |/' \
+    "$kit/templates/review.md" > "$report"
+  if [ "$check_rc" -ne 0 ]; then
+    sed -i '/^| Code Quality /s/| A |/| B |/' "$report"
+    sed -n '/^  FAIL  /p' "$checks_log" >> "$report"
+  fi
+  {
+    printf '\n<!-- sdd:review-evidence-v1 -->\n'
+    sed -n '/^<!-- sdd:check-evidence /p' "$checks_log"
+    printf '<!-- /sdd:review-evidence-v1 -->\n'
+  } >> "$report"
+  git add -- "$report"
+  git commit -qm "Record fixture round $round"
+fi
 if [ -f "$FIX/hat-cross" ]; then printf 'forbidden\n' > foreign.txt; fi
 if [ -f "$FIX/closed-exec-then-error" ]; then
   mission=docs/handoffs/20260101-codex-fixture
@@ -88,6 +199,7 @@ MDIR="$REPO/docs/handoffs/$MISSION"
 cat > "$MDIR/00-missao.md" <<'MISSION'
 ---
 missao: 20260101-codex-fixture
+campaign: fixture-campaign
 branch: develop
 aprovacao: auto
 ---
@@ -140,6 +252,34 @@ assert 'REVIEW stays on Sol xhigh under an EXEC override' grep -Eq 'model: gpt-6
 assert 'EXEC uses its configured model override' env PHASE_ENGINE=codex CODEX_PHASE_MODEL=gpt-6.2-astra \
   "$SDD" run "$MISSION" --phase EXEC --dry-run > "$FIX/model-out" 2>&1
 assert 'EXEC effort remains medium under its model override' grep -Eq 'model: gpt-6\.2-astra .*effort: medium ' "$FIX/model-out"
+# Every Codex phase that opens a session takes its model and effort from the config: the defaults
+# are ADR 0026's, and a key of one phase moves only that phase. Each projection is written to
+# $FIX/out, which a failed assert prints.
+codex_projection() { # codex_projection <phase> <VAR=value...> — the dry-run, its rc in $rc
+  local phase="$1"; shift
+  rc=0; env PHASE_ENGINE=codex APP_URL='http://qa.example.test:8080/' "$@" \
+    "$SDD" run "$MISSION" --phase "$phase" --dry-run > "$FIX/out" 2>&1 || rc=$?
+}
+codex_projection EXEC CODEX_EFFORT_EXEC=low
+assert 'EXEC accepts its configured effort' test "$rc" -eq 0
+assert 'EXEC projects its configured effort' grep -Eq 'model: gpt-6\.2-sol .*effort: low .*agent: sdd-executor' "$FIX/out"
+for phase_key in QA:sdd-qa REVIEW:sdd-reviewer DOCS:sdd-docs; do
+  phase="${phase_key%%:*}"; role="${phase_key#*:}"
+  codex_projection "$phase" "CODEX_MODEL_$phase=gpt-fixture-${phase,,}" "CODEX_EFFORT_$phase=fixture-effort" \
+    CODEX_MODEL_TICKET=gpt-fixture-ticket CODEX_EFFORT_EXEC=low
+  assert "$phase accepts its configured model and effort" test "$rc" -eq 0
+  assert "$phase projects its configured model and effort" \
+    grep -Eq "model: gpt-fixture-${phase,,} .*effort: fixture-effort .*agent: $role" "$FIX/out"
+done
+codex_projection REVIEW CODEX_MODEL_QA=gpt-fixture-qa CODEX_EFFORT_QA=low CODEX_EFFORT_EXEC=low
+assert 'REVIEW keeps its defaults when only other phases are configured' test "$rc" -eq 0
+assert 'REVIEW stays on Sol xhigh when only other phases are configured' \
+  grep -Eq 'model: gpt-6\.2-sol .*effort: xhigh .*agent: sdd-reviewer' "$FIX/out"
+for bad in "CODEX_MODEL_REVIEW=two words" "CODEX_EFFORT_QA=High" "CODEX_EFFORT_EXEC=-medium"; do
+  codex_projection REVIEW "$bad"
+  assert "a Codex phase key that is not a literal id is refused: $bad" test "$rc" -ne 0
+  assert "the refusal names the key: ${bad%%=*}" grep -Fq "${bad%%=*}" "$FIX/out"
+done
 
 assert 'Codex PR projection reaches a local handoff' run --phase PR --dry-run
 assert 'Codex PR projection says publication is a worker handoff' grep -Fq 'PR needs worker publish' "$FIX/out"
@@ -162,7 +302,9 @@ touch "$FIX/signed"
 rc=0; run --phase EXEC --budget-override || rc=$?
 assert 'Codex refuses the standalone budget override' grep -q -- '--budget-override does not apply' "$FIX/out"
 assert 'budget override spends no session' no_launch
-rc=0; run --phase EXEC || rc=$?
+rc=0; SDD_DELEGATED_RUN_GRANT=0123456789ab SDD_DELEGATED_CAMPAIGN_DIR=fixture run --phase EXEC || rc=$?
+assert 'Codex sends the run grant to both worker checks without passing it to the provider' \
+  test "$(cat "$FIX/guard-grants")" = $'\n0123456789ab\n0123456789ab'
 assert 'a successful harness response without artifacts fails the actual gate' test "$rc" -eq 3
 assert 'first invocation uses the target checkout, model, effort and reflog label' grep -Eq "^$REPO\\|--model gpt-6\\.2-sol --effort medium --hat sdd-executor\\|sdd:EXEC:" "$FIX/provider"
 assert 'inline retry resumes the actual native thread' grep -Fq -- '--resume 3a80f12a-8f18-4077-8358-558cd54c75ff' "$FIX/provider"
@@ -181,6 +323,11 @@ assert 'the Codex launch is recorded before the provider starts' test ! -e "$FIX
 assert 'each finished session refers to one earlier launch' jq -es '
   (map(select(.event == "session")) | map(.launch_id) | sort) ==
   (map(select(.event == "codex_launch")) | map(.launch_id) | sort)
+' "$SDD_STATE_DIR/autonomy-log.jsonl"
+
+assert 'campaign attribution is recorded on each paid session and its launch' jq -es '
+  map(select(.event == "session" or .event == "codex_launch"))
+  | length == 4 and all(.[]; .campaign == "fixture-campaign")
 ' "$SDD_STATE_DIR/autonomy-log.jsonl"
 
 touch "$FIX/hat-cross"
@@ -214,6 +361,19 @@ rm "$MDIR/10-ticket.md"
 rc=0; PHASE_ENGINE=codex "$SDD" preflight > "$FIX/out" 2>&1 || rc=$?
 assert 'Codex preflight exits green without Claude mirrors' test "$rc" -eq 0
 assert 'Codex preflight uses the selected adapter capability probe' test -f "$FIX/adapter.preflight"
+planner_home="$FIX/planner-user"
+planner_codex="$FIX/planner-codex"
+mkdir -p "$planner_home/.claude/plugins/cache/market/grill/1/skills/grill-with-docs" \
+         "$planner_codex/skills"
+printf '# Cached fixture\n' > "$planner_home/.claude/plugins/cache/market/grill/1/skills/grill-with-docs/SKILL.md"
+HOME="$planner_home" CODEX_HOME="$planner_codex" PHASE_ENGINE=codex "$SDD" preflight > "$FIX/out" 2>&1
+assert 'Codex preflight does not count the Claude plugin cache for the planner' grep -Fq \
+  'warn  planner skills: missing grilling and domain-modeling.' "$FIX/out"
+mkdir -p "$planner_codex/skills/grill-with-docs"
+printf '# Active fixture\n' > "$planner_codex/skills/grill-with-docs/SKILL.md"
+HOME="$planner_home" CODEX_HOME="$planner_codex" PHASE_ENGINE=codex "$SDD" preflight > "$FIX/out" 2>&1
+assert 'Codex preflight recognizes the combined planner skill in its active roots' grep -Eq \
+  '^  ok   planner skills: grill-with-docs$' "$FIX/out"
 touch "$FIX/login.missing"
 rc=0; PHASE_ENGINE=codex "$SDD" preflight > "$FIX/out" 2>&1 || rc=$?
 assert 'Codex preflight cannot report readiness when the adapter refuses' test "$rc" -ne 0
@@ -311,6 +471,299 @@ assert 'The judge extracts Codex receipts from the unknown event bucket' jq -e \
     and any(.latest.detail[]; .mission == "cost-mixed" and .cost_usd == 2.5 and .unknown_cost_sessions == 1)
     and any(.latest.detail[]; .mission == "cost-all-unknown" and .cost_usd == 0 and .unknown_cost_sessions == 1)
   ' "$FIX/out"
+)
+
+review_rounds() (
+  local REPO="$FIX/review-repo" MISSION=20260102-review-fixture MDIR
+  local initial head1 head2 r1 r2 r3 second world control_head control_rc control_suite_rc control_elapsed
+  # The adapter stub needs the same clean home as a real sandbox-check, even late in the suite.
+  local -x HOME="$FIX/sdd-codex-check-review"
+  MDIR="docs/handoffs/$MISSION"
+  export SDD_STATE_DIR="$FIX/review-state"
+  trap 'rm -f "$FIX/review-fixture"' EXIT
+  touch "$FIX/signed"
+  mkdir -p "$HOME" "$REPO/$MDIR" "$REPO/.sdd" "$REPO/.agents/skills/codereview" "$KIT/tests"
+  cp "$ROOT/tests/check-checkpoint.sh" "$ROOT/tests/isolate-git.sh" "$KIT/tests/"
+  cd "$REPO" || exit 1
+  git init -q -b review-fixture
+  git config user.email fixture@example.com
+  git config user.name Fixture
+  git config core.hooksPath /dev/null
+  printf '.sdd/logs/\n' > .gitignore
+  printf '# Review skill fixture\n' > .agents/skills/codereview/SKILL.md
+  cat > .sdd/config.sh <<'CONFIG'
+PROJECT_NAME=sdd_agents
+DEFAULT_BRANCH=develop
+TEST_CMD=tests/run-all.sh
+JIRA_ENABLED=false
+CONFIG
+  mkdir -p tests
+  cat > tests/run-all.sh <<'SUITE'
+#!/usr/bin/env bash
+set -eu
+git rev-parse HEAD >> "$FIX/review-suites"
+printf '%s %s\n' "${SDD_CHECK_TAG:-reviewer}" "$(git rev-parse HEAD)" >> "$FIX/review-suite-producers"
+test -f affected
+echo 'suite complete'
+SUITE
+  chmod +x tests/run-all.sh
+  printf -- '---\nmissao: %s\nbranch: review-fixture\naprovacao: auto\n---\n# Mission\n' "$MISSION" > "$MDIR/00-missao.md"
+  : > "$MDIR/01-plano.md"
+  : > "$MDIR/checkpoint-notas.md"
+  for handoff in 20-handoff-exec 30-handoff-qa; do
+    printf -- '---\nstatus: done\ngate: The CLI and configured suite passed.\n---\n# Evidence\n\n## TL;DR\n\nThe fixture is ready for review.\n' > "$MDIR/$handoff.md"
+  done
+  printf 'pass\n' > stable
+  printf 'pass\n' > affected
+  git add . && git commit -qm 'Prepare fixture inputs'
+  initial="$(git rev-parse --short HEAD)"
+  cat > "$MDIR/checkpoint.md" <<CHECKPOINT
+| ID | Incremento | Check (comando → esperado) | Status | Commit |
+|---|---|---|---|---|
+| I1 | Stable | \`echo I1 >> '$FIX/review-witness'; cat stable\` → \`pass\` | done | $initial |
+| I2 | Affected | \`echo I2 >> '$FIX/review-witness'; cat affected\` → \`pass\` | done | $initial |
+
+<!-- sdd:review-inputs-v1 -->
+sdd:review-inputs I1 stable @cat
+sdd:review-inputs I2 affected @cat
+<!-- /sdd:review-inputs-v1 -->
+CHECKPOINT
+  git add "$MDIR" && git commit -qm 'Declare measured Checks'
+  r1="$MDIR/40-review-r1.md"; r2="$MDIR/40-review-r2.md"; r3="$MDIR/40-review-r3.md"
+  printf 'review\n' > "$FIX/review-fixture"
+  review_round() {
+    local expected="$1" check_rc="$2" head run_rc=0 start
+    : > "$FIX/prompt"; : > "$FIX/review-witness"; : > "$FIX/review-suites"
+    rm -f -- "$FIX/review-result" "$FIX/review-checks" "$FIX/review-suite" "$FIX/review-suite-source"
+    start="$SECONDS"
+    run --phase REVIEW --max-phases 1 || run_rc=$?
+    head="$(git rev-parse HEAD^)"
+    printf '  review fixture: %s head=%s checks=%s check_rc=%s suite_calls=%s runner_rc=%s elapsed=%ss\n' \
+      "$3" "$head" "$(paste -sd, "$FIX/review-witness")" "$check_rc" "$(wc -l < "$FIX/review-suites")" "$run_rc" "$((SECONDS - start))"
+    assert "$3: runner returned from the selected round" test "$run_rc" = 0
+    assert "$3: verdict and head" grep -Fxq "$head $check_rc 0" "$FIX/review-result"
+    assert "$3: executed Checks" test "$(cat "$FIX/review-witness")" = "$expected"
+    assert "$3: suite ran on the recorded head" grep -Fxq "$head" "$FIX/review-suites"
+    assert "$3: reviewer suite completed" grep -Fxq 'suite complete' "$FIX/review-suite"
+  }
+  review_round $'I1\nI2' 0 'first review'
+  head1="$(git rev-parse HEAD^)"
+  assert 'first report names reviewed head' grep -Fxq "reviewed_head: $head1" "$r1"
+  advance() {
+    printf 'pass\n\n' > affected
+    printf '| R1 | New | `echo R1 >> %q; echo pass` → `pass` | done | %s |\n' "$FIX/review-witness" "$initial" >> "$MDIR/checkpoint.md"
+    git add . && git commit -qm 'Change one input and add a Check'
+  }
+  advance
+  : > "$FIX/review-paired"
+  review_round $'I2\nR1' 0 'second review'
+  mv "$FIX/review-paired" "$FIX/review-paired-done"
+  second="$(git rev-parse HEAD)"
+  head2="$(git rev-parse HEAD^)"
+  read -r control_head control_rc control_suite_rc control_elapsed < "$FIX/review-control"
+  assert 'explicit full and selective control use the same head and verdict' test "$control_head $control_rc $control_suite_rc" = "$head2 0 0"
+  assert 'explicit full control executes all Checks' test "$(cat "$FIX/review-control-witness")" = $'I1\nI2\nR1'
+  assert 'explicit full control also completed the suite' grep -Fxq 'suite complete' "$FIX/review-control-suite"
+  printf '  review fixture: explicit full head=%s checks=I1,I2,R1 review_suite=1 rc=0 elapsed=%ss\n' "$control_head" "$control_elapsed"
+  assert 'second report names the original execution' grep -Fq "\"origin_head\":\"$head1\"" "$r2"
+  review_round $'R1' 0 'third review'
+  assert 'third report still points to the original execution' grep -Fq "\"origin_head\":\"$head1\"" "$r3"
+  assert 'third report pins the original round' grep -Fq '"origin_round":1' "$r3"
+
+  for world in incomplete divergent wrong-previous ambiguous edited-origin legacy no-proof restored failing; do
+    git reset -q --hard "$head2"
+    if [ "$world" != restored ]; then git show "$second:$r2" > "$r2"; fi
+    case "$world" in
+      incomplete) sed -i '/^<!-- sdd:check-evidence .*"id":"I1"/d' "$r2" ;;
+      divergent) sed -i "s/\"origin_head\":\"$head1\"/\"origin_head\":\"$head2\"/" "$r2" ;;
+      wrong-previous) sed -i "s/\"previous_head\":\"$head1\"/\"previous_head\":\"$head2\"/" "$r2" ;;
+      ambiguous) sed -i '/^<!-- sdd:check-evidence .*"id":"I1"/p' "$r2" ;;
+      edited-origin)
+        git add "$r2" && git commit -qm 'Record the intermediate round'
+        printf '\nEdited after the original round.\n' >> "$r1"
+        ;;
+      legacy) sed -i '/^reviewed_head:/d' "$r2" ;;
+      no-proof) sed -i '/^<!-- sdd:review-evidence-v1 -->/,/^<!-- \/sdd:review-evidence-v1 -->/d' "$r2" ;;
+      restored)
+        git reset -q --hard "$head2^"
+        printf 'pass\n\n' > stable
+        git add stable && git commit -qm 'Change the stable input in the intermediate round'
+        review_round $'I1\nI2\nR1' 0 'second review with changed stable input'
+        printf 'pass\n' > stable
+        git add stable && git commit -qm 'Restore the stable input'
+        ;;
+      failing) printf 'different\n' > affected ;;
+    esac
+    git add -A
+    if [ "$world" != restored ]; then git commit -qm "Build the $world fixture"; fi
+    case "$world" in
+      legacy|no-proof) review_round $'I1\nI2\nR1' 0 "$world" ;;
+      restored) review_round $'I1\nR1' 0 "$world" ;;
+      failing)
+        review_round $'I2\nR1' 1 "$world"
+        assert 'report records the affected Check diagnostic' grep -Fq "I2: expected 'pass', got 'different' (rc 0)" "$r3"
+        assert 'report records the independent suite' grep -Fxq 'gate: TEST_CMD completed with rc 0' "$r3"
+        ;;
+      *) review_round $'I1\nR1' 0 "$world" ;;
+    esac
+  done
+  printf '  ok    review rounds preserve original evidence and exact-head integration\n'
+  printf '%s\n' '#!/usr/bin/env bash' 'exec /usr/bin/awk "$@"' > "$FIX/path/awk"
+  chmod +x "$FIX/path/awk"
+  local qa_tested_head world_head reviewed want_source want_check
+  for world in valid missing log mode command head dirty tool failing; do
+    git reset -q --hard "$head2"
+    if [ "$world" = failing ]; then
+      printf 'different\n' > affected
+      git add affected && git commit -qm 'Expose an affected Check failure'
+    fi
+    # These cases derive the phase. Record QA after preparing the candidate inputs
+    # so the runner reaches the REVIEW suite-reuse check on that tree.
+    qa_tested_head="$(git rev-parse HEAD)"
+    sed -i "/^status: done$/a qa_tested_head: $qa_tested_head" "$MDIR/30-handoff-qa.md"
+    git add "$MDIR/30-handoff-qa.md" && git commit -qm 'Record QA of the review candidate'
+    world_head="$(git rev-parse HEAD)"
+    : > "$FIX/review-suites"; : > "$FIX/review-witness"; : > "$FIX/prompt"
+    : > "$FIX/review-suite-producers"
+    rm -f -- "$FIX/review-result" "$FIX/review-checks" "$FIX/review-suite" "$FIX/review-suite-source"
+    case "$world" in
+      valid|failing) rm -f "$FIX/suite-world"; want_source=reused ;;
+      *) printf '%s\n' "$world" > "$FIX/suite-world"; want_source=executed ;;
+    esac
+    # The fixture measures nominal reuse, even when the surrounding sensor runs in the catalogue.
+    SDD_MUTANT='' SDD_MUTANT_FIRST='' run --max-phases 1 || :
+    reviewed="$(git rev-parse HEAD^)"
+    want_check=0
+    if [ "$world" = failing ]; then want_check=1; fi
+    assert "$world: Check and suite verdicts are independent" \
+      grep -Fxq "$reviewed $want_check 0" "$FIX/review-result"
+    assert "$world: selected suite source" grep -Fxq "$want_source" "$FIX/review-suite-source"
+    assert "$world: earlier gate ran the full suite" \
+      grep -Eq "^sdd-gate-exec-test-.* $world_head$" "$FIX/review-suite-producers"
+    if [ "$want_source" = executed ]; then
+      assert "$world: reviewer ran its own full suite" \
+        grep -Fxq "reviewer $reviewed" "$FIX/review-suite-producers"
+    else
+      assert "$world: only the producer ran the suite on the reviewed head" \
+        test "$(grep -Fxc "$reviewed" "$FIX/review-suites")" = 1
+    fi
+    if [ "$want_check" = 0 ]; then
+      assert "$world: runner revalidates the suite on the report commit" \
+        grep -Eq "^sdd-gate-review-test-.* $(git rev-parse HEAD)$" "$FIX/review-suite-producers"
+    fi
+    printf '  suite fixture: world=%s head=%s producer_head=%s source=%s check_rc=%s same_head_calls=%s\n' \
+      "$world" "$reviewed" "$world_head" "$want_source" "$want_check" "$(grep -Fxc "$reviewed" "$FIX/review-suites")"
+  done
+  printf '  ok    review reuses only a verified full suite on the same head\n'
+
+)
+review_rounds
+
+# The live worker validates the signed cap. Only the model and host checks are fixtures.
+(
+  export SDD_STATE_DIR="$FIX/cap-state"
+  mkdir "$SDD_STATE_DIR"
+  git switch -qc cap-fixture "$(git rev-list --max-parents=0 HEAD)"
+  sed -i 's/^branch:.*/branch: cap-fixture/; /^campaign:/a lot: L1' "$MDIR/00-missao.md"
+  printf '%s\n' '| I2 | slice two | true | pending | — |' >> "$MDIR/checkpoint.md"
+  printf '%s\n' 'ON_ESCALATION_CMD=true' 'BUDGET_MISSION_USD="60"  # Fixture mission cap' >> .sdd/config.sh
+  cp .sdd/config.sh "$FIX/launch-config"
+  d="$REPO/docs/campaigns/fixture-campaign"
+  mkdir -p "$d"
+  sed -e 's/^campaign:.*/campaign: fixture-campaign/' -e 's/^harness:.*/harness: codex/' \
+    -e 's/^exec_model:.*/exec_model: gpt-6.2-sol/' "$ROOT/templates/campaign.md" > "$d/campaign.md"
+  sed -e 's/^campaign:.*/campaign: fixture-campaign/' -e 's/^level:.*/level: pr/' \
+    -e 's/^lots:.*/lots: all/' -e 's/^expires:.*/expires: 2099-01-01 00:00/' \
+    -e 's/^budget_mission_usd:.*/budget_mission_usd: 60/' \
+    -e 's/^budget_campaign_usd:.*/budget_campaign_usd: 500/' \
+    -e 's/^allow_unknown_cost:.*/allow_unknown_cost: true/' "$ROOT/templates/delegation.md" > "$d/delegation.md"
+  rm "$KIT/bin/sdd-worker"
+  ln -s "$ROOT/bin/sdd-worker" "$KIT/bin/sdd-worker"
+  "$KIT/bin/sdd-worker" delegate "$d" <<< y > "$FIX/out" 2>&1
+  git add .sdd/config.sh "$d" "$MDIR" && git commit -qm 'Sign the campaign fixture'
+  export BUDGET_MISSION_USD=60
+
+  for replacement in '100 added' 0 '40 mixed' '40 added' 40; do
+    cp "$FIX/launch-config" .sdd/config.sh
+    git show HEAD:"docs/handoffs/$MISSION/checkpoint.md" > "$MDIR/checkpoint.md"
+    if [[ "$replacement" == *' added' ]]; then sed -i '/^BUDGET_MISSION_USD=/d' .sdd/config.sh; fi
+    case "$replacement" in
+      '100 added') printf '%s progress\n' "$replacement" ;;
+      *) printf '%s\n' "$replacement" ;;
+    esac > "$FIX/change-cap"
+    : > "$FIX/provider-caps"
+    rc=0; run || rc=$?
+    assert "changed config stops the original run ($replacement)" test "$rc" -ne 0
+    assert "no second session under the old invocation ($replacement)" test "$(cat "$FIX/provider-caps")" = 60
+    case "$replacement" in
+      '100 added'|0)
+        assert "refusal names the file and both caps ($replacement)" \
+          grep -Fq "$REPO/.sdd/config.sh sets BUDGET_MISSION_USD=${replacement%% *}, which sdd run applies over the signed budget_mission_usd: 60" "$FIX/out"
+        rc=0; PHASE_ENGINE=codex "$SDD" retry "$MISSION" > "$FIX/out" 2>&1 || rc=$?
+        assert "fresh retry revalidates signed cap ($replacement)" test "$rc" -eq 3
+        assert "fresh retry launches nothing ($replacement)" test "$(cat "$FIX/provider-caps")" = 60
+        ;;
+      '40 mixed')
+        assert 'mixed edit still requires manual review' grep -Fq 'Codex launch configuration changed' "$FIX/out"
+        assert 'mixed edit offers no automatic resume' bash -c '! grep -Fq "Codex mission cap reduced" "$1"' bash "$FIX/out"
+        ;;
+      '40 added'|40)
+        assert 'pure reduction allows only a new invocation' \
+          grep -Fq "Codex mission cap reduced from 60 to 40 in $REPO/.sdd/config.sh" "$FIX/out"
+        assert 'restart diagnostic pins the reduced file and phase' \
+          grep -Fq "(config $(git hash-object --no-filters -- .sdd/config.sh), phase EXEC)" "$FIX/out"
+        ;;
+    esac
+  done
+  rc=0; PHASE_ENGINE=codex "$SDD" preflight > "$FIX/out" 2>&1 || rc=$?
+  assert 'dirty reduction cannot pass preflight' test "$rc" -ne 0
+  assert 'failed preflight opens no provider session' test "$(cat "$FIX/provider-caps")" = 60
+  git add .sdd/config.sh && git commit -qm 'Record the reduced config in the fixture'
+  "$KIT/bin/sdd-worker" allows "$d" run --mission "$MDIR" > "$FIX/out" 2>&1
+  "$KIT/bin/sdd-worker" budget "$d" >> "$FIX/out" 2>&1
+  rc=0; PHASE_ENGINE=codex "$SDD" preflight > "$FIX/out" 2>&1 || rc=$?
+  assert 'reduced cap relaunch passes Codex preflight' test "$rc" -eq 0
+  cp "$SDD_STATE_DIR/autonomy-log.jsonl" "$FIX/ledger-before-known-spend"
+  printf '{"event":"session","mission":"%s","cost_usd":40}\n' "$MISSION" >> "$SDD_STATE_DIR/autonomy-log.jsonl"
+  rc=0; run || rc=$?
+  assert 'relaunch checks spend against the reduced cap' grep -Fq 'reached its US$ 40 cap' "$FIX/out"
+  assert 'relaunch at the new cap launches nothing' test "$(cat "$FIX/provider-caps")" = 60
+  cp "$FIX/ledger-before-known-spend" "$SDD_STATE_DIR/autonomy-log.jsonl"
+  rc=0; run --max-phases 1 || rc=$?
+  assert 'new Codex invocation opens one session at the reduced cap' test "$(cat "$FIX/provider-caps")" = $'60\n40'
+
+  mkdir -p .claude/agents
+  cp "$ROOT/agents/sdd-executor.md" .claude/agents/
+
+  for world in 100 0 '0 inline' 40 standalone; do
+    cp "$FIX/launch-config" .sdd/config.sh
+    git show HEAD:"docs/handoffs/$MISSION/checkpoint.md" > "$MDIR/checkpoint.md"
+    : > "$FIX/claude-caps"
+    signed_cap=60; replacement="$world"
+    if [ "$world" = standalone ]; then signed_cap=""; replacement=100; fi
+    printf '%s\n' "$replacement" > "$FIX/claude-cap-change"
+    rc=0
+    SDD_DELEGATED_MISSION_CAP_USD="$signed_cap" PHASE_ENGINE=claude \
+      "$SDD" run "$MISSION" --max-phases 2 > "$FIX/out" 2>&1 || rc=$?
+    case "$world" in
+      100|0|'0 inline')
+        assert "delegated Claude rejects the reloaded cap ($world)" \
+          grep -Fq "$REPO/.sdd/config.sh sets BUDGET_MISSION_USD=${world%% *} outside the signed mission cap of 60" "$FIX/out"
+        assert "invalid Claude reload opens no second session ($world)" test "$(cat "$FIX/claude-caps")" = 60
+        ;;
+      *)
+        assert "Claude preserves valid config precedence ($world)" \
+          test "$(cat "$FIX/claude-caps")" = "60"$'\n'"$replacement"
+        ;;
+    esac
+  done
+  assert 'the launch constraint does not turn child runs into delegated runs' test ! -e "$FIX/delegated-cap-leaked"
+  sed -i '/^BUDGET_MISSION_USD=/d' .sdd/config.sh
+  rc=0; BUDGET_MISSION_USD=100 run || rc=$?
+  assert 'Codex refuses a launch whose cap differs from the worker check' \
+    grep -Fq 'gives 60 to the worker, but the runner would use 100' "$FIX/out"
+  assert 'mismatched cap opens no further Codex session' test "$(cat "$FIX/provider-caps")" = $'60\n40'
+  printf '  ok    delegated sessions respect cap changes\n'
 )
 
 python3 "$ROOT/tests/check-codex-adapter.py"

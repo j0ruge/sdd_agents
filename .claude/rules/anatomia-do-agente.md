@@ -40,6 +40,10 @@ matou o backend do humano e o relançou com `nohup`, e o `sdd run` ficou vivo at
 Desde `20261012-a-rota-da-qa` o `turn_rule` diz também que todo carimbo de hora que a fase escreve
 (`data:`, `atualizado:`, nota) sai de `date` rodado no mesmo lote de comandos: no L4 do `sales_quote`
 o `10-ticket.md` dizia 12:10 para uma sessão às 17:03, e o `45-docs.md` 18:10 para uma às 18:02.
+O `turn_rule` também orienta todas as fases, inclusive KAIZEN, sobre o teto da chamada Bash
+e como recolher PID, saída e código de saída no mesmo turno. Para remoção autorizada, manda
+verificar o caminho resolvido e passá-lo literalmente numa chamada separada das operações Git.
+As permissões continuam a cargo do harness.
 
 ## 2. Ferramentas — capacidades, não todas as possíveis
 
@@ -118,6 +122,12 @@ do preflight reprova (`_fail`) a skill que uma fase vai invocar e que o `.skills
 não lista: é a resposta do harness, e a busca em diretórios é convenção. A suíte do kit roda com o
 `SDD_SKILLS_ROOT` vazio (`tests/isolate-git.sh`).
 
+O planner se orienta pela lista da própria sessão: prefere o par `grilling` e `domain-modeling`,
+usa `grill-with-docs` quando falta parte do par e recorre ao contrato escrito para o que faltar.
+O preflight informa essas alternativas pelo `.skills` do probe Claude ou pelas raízes ativas do
+Codex. Uma cópia apenas no cache não prova disponibilidade. O aviso é informativo e não reduz
+as exigências das skills que as fases invocam.
+
 **Dívida declarada.** Fechada em `20260903-a-fronteira-do-chapeu`: cada `agents/*.md` declara
 `disallowedTools:`, `writes:` e `mcp:`, o runner passa `--disallowedTools` e `--strict-mcp-config`
 por fase, e a linha `init` do stream prova no ledger (`mcp_seen`, `tools_leaked`). Medido antes:
@@ -138,6 +148,14 @@ na 3.6b do `dotp-remake`). Os outros sete continuam vetando. O probe (`tests/che
 `planner_agent_probes`) prova o arquivo, não que um subagente consiga chamar o `Monitor` no harness:
 isso pede sessão real, e o item D reabre se a próxima `/sdd-plan` medir que não.
 
+Desde a ADR 0032, cada chapéu pode declarar nomes de servidores STDIO. O catálogo externo
+fornecido pelo operador em `SDD_MCP_CONFIG` autoriza esses nomes. Claude recebe o recorte sob
+`--strict-mcp-config`. O Codex aplica a mesma seleção na configuração da sessão e usa o evento
+de chamada como testemunha de violações. O catálogo pode indicar, pelo nome, as variáveis
+adicionais do ambiente que cada servidor recebe. A porta recusa nomes reservados que ela própria
+suprime, como `CLAUDE_EFFORT`, antes de lançar a fase ou a retomada. Uma lista vazia
+admite zero servidores.
+
 ## 3. Gestão de contexto — o que o agente sabe agora
 
 **Regra.** A sessão lê o que o boot manda, e o boot manda **um orçamento**: as últimas N notas do
@@ -151,7 +169,8 @@ o `checkpoint.md` é só a tabela, e as notas moram em `checkpoint-notas.md` (ap
 o boot **inlina** as últimas `BOOT_NOTES_TAIL=10` (`boot_notes_tail`) e manda não abrir o arquivo;
 **nomeia** o handoff mais recente (`mission_latest_handoff`, sobre a mesma `latest_matching` do gate
 de REVIEW) e inlina só `## TL;DR` + a seção de boot (`handoff_boot_sections`); nomeia os templates
-da fase (`phase_templates`).
+da fase (`phase_templates`). O boot e o censo usam o handoff ativo. O publisher lê os
+arquivos `29-qa-refutada-*.md` ao reunir os achados da missão para o PR.
 Desde `20261119-l1b-a-rodada-delta` ([ADR 0023](../../docs/adr/0023-the-next-round-reviews-the-delta.md))
 o orçamento vale também para o diff da REVIEW: da segunda rodada em diante o `phase_extra REVIEW`
 (`review_delta_prompt`) escreve a linha do `review_base_line`, e a sessão invoca
@@ -162,7 +181,10 @@ um merge depois dela, a rodada é inteira e o prompt diz por quê. O delta se im
 frase (r7 do #414). O mesmo juízo responde por `sdd review-base <missão>`, que o ato `review` do worker
 passa ao subagente; ele roda sem a trava do checkout, então o `git status` que toda consulta roda
 para saber se a rodada está commitada leva `GIT_OPTIONAL_LOCKS=0` e não reescreve o índice (r3 da
-missão). A medida em dinheiro: r2/r1 de 0,36 no L2, contra 0,61 e 0,97 nos L1 e L1b, sem delta, e 1,0 a 1,5 na missão do worker (`KAIZEN_LOG.md`, 2026-11-21).
+missão). O boot delta exibe os SHAs do intervalo que o campo Commit dos `R<n>` concluídos
+não cobre. O relatório usa esses commits para comparar o escopo e os achados que seguem
+abertos, com a prova de cada correção.
+A medida em dinheiro: r2/r1 de 0,36 no L2, contra 0,61 e 0,97 nos L1 e L1b, sem delta, e 1,0 a 1,5 na missão do worker (`KAIZEN_LOG.md`, 2026-11-21).
 Desde `20260922-o-motivo-da-fase` o boot também diz **por que** a fase
 foi aberta: a linha `Why this phase:` carrega o `GATE_WHY` que o `derive_phase` publicou (chamado,
 nunca `$( )`), ou diz `forced from the CLI` quando o runner não derivou a fase — o executor da
@@ -195,6 +217,10 @@ missão e válido além dela: `Edit` sem `Read` prévio **passa** em sessão int
 em `claude -p` headless, que é o regime de toda fase — intuição colhida interativamente não
 transfere para a fase (US$ 0,045 para descobrir).
 
+O boot da REVIEW pode carregar o resultado integral observado pelo dono da invocação.
+O revisor confirma o mesmo checkout limpo, SHA, comando, modo e insumos antes de usar a prova.
+Quando a conferência falha, executa o `TEST_CMD` integral.
+
 ## 4. Mecanismos de verificação — como checa o próprio trabalho
 
 **Regra.** É o princípio 1: gate lê **artefato**, nunca rótulo — e **nota de revisão é rótulo**
@@ -207,12 +233,19 @@ no checkpoint, `git log`, `gh pr view`); Check por incremento; **dezessete** sen
 `tests/run-all.sh` (o décimo sétimo é `check-worker.sh`, desde `20261117-o-worker-orquestrador`);
 catálogo de mutação com carimbo no
 `sdd health` (a chave lê `bin/ tests/ templates/ config/ agents/` — `agents/` desde a ADR 0015 §1,
-porque o runner lê cada chapéu dali); guarda de kit em quatro portas. Desde `20260917-o-numero-do-adr-nao-e-prosa` o
+porque o runner lê cada chapéu dali); guarda de kit em quatro portas. No piloto da
+[ADR 0030](../../docs/adr/0030-reuse-proven-mutation-verdicts.md), `SDD_MUTATION_REUSE=1` habilita
+o reúso comprovado quando o catálogo mede uma chave nova. Os controles continuam da rodada atual.
+O health executa o catálogo integral por padrão, e `--full` força a execução de todos os mutantes.
+Desde `20260917-o-numero-do-adr-nao-e-prosa` o
 `gate_PLAN` também cobra o `adr:` sob `ADR_CHECK=block`, e o comentário do gate **nomeia o dono do
 artefato** — `sdd-planner`, com o humano na sala —, que é a segunda metade da régua do princípio 1.
 É por isso que a recusa mora no PLAN e não no EXEC: nenhum agente do kit decide trade-off
 arquitetural, então cobrar a decisão de uma fase sem humano seria o gate insatisfazível. O
 próprio kit roda sob `block` desde `20261004-lote-4-a-catraca-zera` (§5).
+Na ADR 0033, `gate_EXEC` identifica a primeira linha por concluir que tem o marcador `[operator]`
+no título. A admissão para antes de abrir uma sessão quando chega a vez do operador.
+A evidência de conclusão usa o commit alcançável que o gate já valida.
 Desde `20260925-o-sensor-le-o-que-a-ancora-diz` o `TEST_CMD` deixa de ser certificado por grafia:
 `config_read_key` é a única leitura de chave fora do `load_config` e diz por que o arquivo não
 carrega ("does not parse" ou "does not evaluate", o mesmo rc 2);
@@ -238,6 +271,12 @@ leitores; reescrito = bytes que nenhuma versão até o conserto teve, trazidos p
 é merge), e o `sdd-qa` deixa de chamar as skills `qa-*` pela ferramenta `Skill`.
 O `gate_QA` cobra o frescor pela mesma `qa_fix_ahead_of`, nos dois caminhos: um
 `30-handoff-qa.md` não reescrito depois do último `F<n>` feito reprova, nomeando o F.
+Desde `20261215-l6d-qa-pos-review`, o handoff registra em `qa_tested_head` a árvore avaliada.
+Um `R<n>` concluído reabre a QA quando a árvore muda fora da pasta de handoff desta missão e a
+evidência anterior fica defasada. O relatório da jornada ativa e o handoff de fechamento têm
+provas de frescor independentes. A comparação com a árvore atual inclui commits posteriores ao
+último reteste. Com `qa: skipped` no plano ou sem interface, o `close`
+reavalia o veredito. O `qa-execution` retesta a jornada ativa quando o relatório exige atualização.
 E o `gate_DOCS` passou a ler o plano: sem o literal `kaizen_log: skipped` no frontmatter do
 `00-missao.md` (a linha K8 do checklist é prosa), a branch tem de acrescentar ao `KAIZEN_LOG.md` uma
 entrada — um bloco `## ` cujo título e uma linha que cita o id inteiro da missão são novos no diff
@@ -311,6 +350,10 @@ pelo executável (`SDD_CHECK_TAG`). Dois sensores ganharam regra: o `check-check
 `atualizado:` no futuro (regra 7) e o `check-todo.sh`, sob `--baseline`, o `PR #N` solto sem
 commit que o cite (regra 8).
 
+O `sdd preflight` confere se o Git anuncia `merge-tree --write-tree` e reprova se a opção
+faltar. A sonda não projeta uma mescla. O publisher continua verificando o TODO do par exato
+de base e missão antes de cada push, conforme a ADR 0028.
+
 **Dívida declarada.** A nota de revisão continua sendo rótulo; o que L1 fechou foi que rótulo
 sem sensor comprava rodada — hoje `gate_REVIEW` tolera `REVIEW_PROSE_MIN_GRADE` só nas linhas
 de `REVIEW_PROSE_CRITERIA` (prosa) e exige A em todo o resto, nome desconhecido incluído. As
@@ -347,9 +390,11 @@ toda outra fase. Limite declarado: missão feita inteira à mão nesta máquina 
 O `docs/adr/` deixou de ser memória **sem rota**. `sdd adr new` escolhe o número seguinte ao
 maior arquivo regular de ADR visível no checkout, nos refs locais e de rastreamento remoto e no
 disco dos demais worktrees. A saída indica a origem do máximo quando ela fica fora do checkout.
-A criação exclusiva protege o arquivo de destino, não serializa alocações entre worktrees e
-não enxerga branches que só existem em outra máquina. Com `--spec`, o comando escreve os dois
-lados do vínculo. `sdd adr check` lê de volta em dois escopos.
+A trava exclusiva do diretório Git comum serializa as alocações entre worktrees, da leitura
+do maior número até a declaração da spec ou a reversão da reserva. A criação exclusiva protege
+o arquivo de destino. Com `--spec`, o comando escreve os dois lados do vínculo e preserva a
+reserva se o vínculo já foi escrito quando o processo encerra. `sdd adr check` lê de volta
+em dois escopos.
 A rota do ADR é o `sdd-planner` com o humano, e o gate de PLAN é quem cobra. Desde
 `20261004-lote-4-a-catraca-zera`
 o próprio kit roda sob `ADR_CHECK=block`: as 14 missões anteriores ao mecanismo declaram `adr:`
@@ -388,7 +433,9 @@ entrada do índice de cada caminho sujo (modo e blob) — `kit_guard_tree`, com 
 desde #240 a árvore chega ao `awk` por arquivos e nunca pelo ambiente, o status e o índice
 NUL-terminados (`hat_status_lines -z`), e o nome sai codificado como o `md5sum` o escapa; o
 HEAD está no carimbo, então a guarda lê os três lugares onde o git guarda um caminho —, e o
-motivo diz o que mudou: commits e caminhos); `hat_guard_check` nos três sítios onde
+motivo diz o que mudou: commits e caminhos). A [ADR 0031](../../docs/adr/0031-kit-guard-external-docs-fast-forward.md)
+registra a exceção que avisa `KIT-DOCS-FF` em um fast-forward externo verificável de docs, TODO
+e catraca, com árvore suja igual nas duas amostras. O `hat_guard_check` atua nos três sítios onde
 o `review_scope_check` só avisava, lendo commits **e** árvore contra `writes:`; o catálogo de
 mutação sabota **uma cópia** em `mktemp -d`. Desde #226 a suíte, o catálogo e todo
 `tests/check-*.sh` carregam `tests/isolate-git.sh` — uma definição, lista de
@@ -398,8 +445,10 @@ para um temporário apagado), 0 de 16 depois. O censo mora no `check-health.sh`
 (`surface: every sensor sources …`). O env do harness é apagado por `run_phase()` antes do
 `claude -p` (L5 da auditoria). Desde o PR #166 isso inclui o effort herdado: `CLAUDE_CODE_EFFORT_LEVEL`
 e `CLAUDE_EFFORT` estão no `HARNESS_ENV_UNSET` e no `env -u` do `sdd close`, porque a primeira passa
-por cima das settings; o nível da fase é do kit (`EFFORT_<FASE>` → `--effort`, vazio = settings) e
-fica no `effort=` do `pipeline.log`, na linha da fase e na do `CLOSE`, já que o stream não o traz. Desde `20260918-a-excecao-do-chapeu-e-o-genero-diferido` a fronteira
+por cima das settings. Os nomes suprimidos pela porta são reservados no `env_vars` do catálogo
+MCP. O runner os recusa antes do lançamento. O nível da fase é do kit (`EFFORT_<FASE>` →
+`--effort`, vazio = settings) e fica no `effort=` do `pipeline.log`, na linha da fase
+e na do `CLOSE`, já que o stream não o traz. Desde `20260918-a-excecao-do-chapeu-e-o-genero-diferido` a fronteira
 é constante do chapéu **mais** variável do projeto: `HAT_WRITES_EXTRA` (`hat_writes_extra_each`, a
 única definição da gramática; `hat_extra_path_ok`, a guarda no molde do `adr_dir_ok`;
 `hat_writes_extra_for`, somado por chapéu em `hat_writes`), validada no `load_config` e **nunca**
@@ -420,6 +469,9 @@ do `load_config`. Re-exec do `bin/sdd` entre voltas foi recusado: o runner não 
 julgaria a própria REVIEW. Limites no comentário do `config_reload`: o que o `cmd_run` derivou antes
 do laço (branch da missão, `MISSION_DIR`) fica com o valor do lançamento; edição feita durante a
 sessão chega ao gate da volta **seguinte**; `sdd retry`, `sdd close` e `sdd kaizen` leem uma vez só.
+Para Claude delegado, o runner confere o teto assinado no config recarregado e relê só o valor
+efetivo do teto para decidir a tentativa na mesma volta. Codex mantém a guarda do arquivo inteiro
+e não aplica edição na mesma invocação. O worker revalida uma redução de teto antes de reabrir.
 Desde `20261020-a-sessao-le-o-que-o-boot-manda` (ADR 0019 §1 e §2) a permissão que o runner pede ao
 harness para fora do repo do alvo é **só de leitura**: as regras do `kit_read_rules` nos templates do
 kit e nos diretórios que o `READ_EXTRA` do projeto declara. Com a regra, um `Write` no mesmo
@@ -613,6 +665,10 @@ pergunta, só `y` assina, e sai 66 sem escrever nada quando não lê resposta, o
 de um worktree que guarda missão dela (o conjunto estreito: worktree sem missão da campanha não é
 lido, e ler o arquivo seria executá-lo). As paradas do worker (sem recibo do Codex 60 min depois do pedido, nota abaixo de A depois de
 3 rodadas, conflito no merge fora do `TODO.md` e da catraca, e os dois tetos) chamam o mesmo pager.
+O worker conserva a saída e o rc do ato que decidiu parar, e leva a mesma linha ao diário e ao
+pager. No `sdd run` com rc 3 ele não pagina de novo. O log da invocação distingue
+`mission-ceiling` de `phase-ceiling`, sem mudar o `budget-exhausted` que o ledger registra nos
+dois casos. Sem diagnóstico legível, o worker não atribui a parada a um teto.
 
 **Dívida declarada.** "Pare depois desta fase" existe: `--phase X --max-phases 1` — a linha
 anterior desta seção dizia que não existia, e estava errada (foi o comando do incidente das 18:45).

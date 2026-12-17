@@ -129,6 +129,15 @@ run() { # run <name> <command...>
     # this suite's output from a file (run_check_cmd in bin/sdd), so a survivor holds no pipe open.
     if [ "$limit" = 0 ]; then
       "$@" || rc=$?
+    elif [ "${SDD_MUTANT:-}" = 1 ] && [ "${1##*/}" = check-entrypoint.sh ] \
+         && [ "${SDD_MUTATION_WITNESS_ROOT:-}" -ef "$ROOT" ] \
+         && [ -x /usr/bin/env ] && [ -x /usr/bin/timeout ] && [ -x /usr/bin/bash ]; then
+      # Match the isolated witness in check-mutation.sh. The sensor's internal
+      # probe overrides must not reach an actual mutation verdict. Nested test
+      # suites with their own fixture environment keep that environment.
+      /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C GIT_CONFIG_NOSYSTEM=1 \
+        GIT_CONFIG_GLOBAL=/dev/null SDD_MUTANT=1 /usr/bin/timeout \
+        --foreground --kill-after=10 "$limit" /usr/bin/bash "$@" || rc=$?
     else
       timeout --foreground --kill-after=10 "$limit" "$@" || rc=$?
     fi
@@ -177,6 +186,11 @@ run() { # run <name> <command...>
 # (R9 of 20261117-o-worker-orquestrador, achado #36 of the r5), nothing of the kit running and a
 # load of 1.1 to 2.0 on 20 cores: 66.0, 67.1, 67.0 and 67.9 s, so its line is 8 × 68 = 544, rounded
 # up to 550. A lone run at 14:36 of the same day took 29 s: the clock of this machine moves.
+# The ambiguous headless recovery fixture adds about 32 s on its own. The suite hit 550 s while
+# finishing this step after adding that fixture, so allow 650 s for it and for timing variation.
+# With the selective review fixture, the checkpoint sensor took 75.72 s in the Codex
+# sandbox on 2026-12-06 after the suite timed out at 60 s. Eight times the measurement
+# rounds up to 610 s.
 step_timeout() { # step_timeout <step name> — prints the deadline in seconds; rc 1 when the step has none
   case "$1" in
   "runner syntax (bash -n)") echo 60 ;;
@@ -186,7 +200,7 @@ step_timeout() { # step_timeout <step name> — prints the deadline in seconds; 
   "language: no Portuguese prose on the kit surface") echo 60 ;;
   "no writer piped into grep -q (pipefail)") echo 60 ;;
   "findings file holds its shape") echo 60 ;;
-  "checkpoint Checks cannot read a red assertion as green") echo 60 ;;
+  "checkpoint Checks cannot read a red assertion as green") echo 610 ;;
   "template contract") echo 60 ;;
   "gate state machine") echo 600 ;;
   "dry-run projection") echo 60 ;;
@@ -195,9 +209,11 @@ step_timeout() { # step_timeout <step name> — prints the deadline in seconds; 
   "sdd health discriminates") echo 180 ;;
   "preflight and the install guard") echo 600 ;;
   "every hat declares its boundary") echo 60 ;;
+  "the hat uses operator-authorized MCP servers") echo 60 ;;
+  "operator increments wait before EXEC") echo 90 ;;
   "adr allocator and link check") echo 90 ;;
   "one checkout has one execution owner") echo 240 ;;
-  "the worker answers from artifacts") echo 550 ;;
+  "the worker answers from artifacts") echo 650 ;;
   "Codex campaign and planner") echo 180 ;;
   "catalogue anchors: every mutant still applies") echo 60 ;;
   "mutation: the suite dies when the runner is sabotaged") echo 0 ;;
@@ -258,8 +274,9 @@ run "entry point cannot fall through into itself" "$ROOT/tests/check-entrypoint.
 # Checkout coordination adds its sensor and the alternate linker: 17 -> 19 Bash paths.
 # tests/isolate-git.sh, sourced by every sensor and run by none (issue #226): 19 -> 20.
 # The campaign worker (ADR 0022) adds its program and its sensor: 20 -> 22.
+# The app fixture and the MCP sensor raise the measured surface to 25.
 LINT_SEVERITY=warning
-LINT_FLOOR=23
+LINT_FLOOR=26
 
 lint_surface() {
   local files=("$ROOT/bin/sdd" "$ROOT/bin/sdd-link-agents" "$ROOT/bin/sdd-worker") f
@@ -301,6 +318,7 @@ if [ -z "${SDD_MUTANT:-}" ]; then
     # the three globals it reads.
     export -f lint_surface; export ROOT LINT_SEVERITY LINT_FLOOR
     run "lint: the runner and the whole suite" bash -c lint_surface
+    export -nf lint_surface
   else
     # STDERR, and the redirect is the assertion `surface: --list prints steps only` in
     # check-health.sh. `--list` promises "the steps that WOULD run"; this notice is not a step, and
@@ -379,6 +397,8 @@ run "sdd health discriminates" "$ROOT/tests/check-health.sh"
 # Cost of letting it in, measured: 0.14 s per run, ~0.6 s of wall clock across the whole pool.
 run "preflight and the install guard" "$ROOT/tests/check-preflight.sh"
 run "every hat declares its boundary" "$ROOT/tests/check-hat.sh"
+run "the hat uses operator-authorized MCP servers" "$ROOT/tests/check-hat-mcp.sh"
+run "operator increments wait before EXEC" "$ROOT/tests/check-operator-increment.sh"
 
 # Deliberately NOT guarded by SDD_MUTANT, for the reason the two steps above carry: the fifteen
 # `mut_ADR_*`/`mut_PLAN_adr_*`/`mut_EXEC_adr_*`/`mut_RUN_adr_*` entries of the catalogue are caught

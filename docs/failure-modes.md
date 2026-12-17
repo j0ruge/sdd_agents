@@ -169,6 +169,30 @@ suite; you would only lose the next session.
 
 ---
 
+## An increment is waiting for the operator
+
+`sdd run`, forced EXEC or an EXEC retry exits with code 3 and
+names the operator's increment. The runner opens zero EXEC sessions.
+
+The first unfinished checkpoint row starts with `[operator]` and a space.
+The handoff takes precedence over the session budget and is reported
+even when the previous session reaches `--max-phases`. When the ledger
+append fails, the runner warns and still attempts the operator pager.
+Forced EXEC stops at an ADR refusal that prevents the ownership check.
+An ADR warning still leaves the validated operator wait in effect when
+the warning receipt cannot be written. A retry that completes a regular
+increment reports the operator handoff when the next row belongs to the
+operator.
+
+The planner uses the marker for work that exceeds the executor's command
+window.
+
+Run the command and Check in `01-plano.md`. Commit `record-<ID>.md` with
+the result, save the row as `done` with that commit's SHA, and run
+`sdd run <mission>`. The normal Check should read the saved result.
+
+---
+
 ## PLAN will not pass: `adr:` under `ADR_CHECK=block`
 
 **Symptom:** `sdd phase <mission>` keeps answering `PLAN`, and `sdd why <mission> PLAN` says
@@ -283,7 +307,7 @@ QA session reads `advanced` when its **sub-step** advanced (`step_after` later t
 `plan < exec < close`) or when its close wrote `F<n>` increments — slice `5b98087` went from
 `44 advanced · 9 churned` to `47 advanced · 6 churned` over the same rows. The reason is the same
 one each time: a gate that refuses **by design** until the phase is done (`gate_EXEC` until the
-last increment, `gate_REVIEW` until Grade A within `REVIEW_MAX_ITER`, `gate_QA` until the close) had the pipeline's own designed loop counted as waste. Every reading is
+last increment, `gate_REVIEW` until Grade A within any configured round ceiling, `gate_QA` until the close) had the pipeline's own designed loop counted as waste. Every reading is
 computed by TODAY's binary over the whole ledger, so any single `sdd autonomy` run is internally
 consistent — what is not comparable is a number on your screen against a number frozen in prose.
 
@@ -488,8 +512,8 @@ coordinated execution. `tests/check-preflight.sh` keeps the GNU behaviour probe 
 
 ## `sdd preflight` warns: this git does not know `--path-format`
 
-**Symptom:** a yellow `warn` line about `rev-parse --path-format` (2.31+). Nothing fails, no phase
-stops.
+**Symptom:** a yellow `warn` line about `rev-parse --path-format` (2.31+). This warning does not
+fail preflight. Missing `merge-tree --write-tree` support does. See [Git requirements](../README.md#requirements).
 
 **Cause:** the autonomy ledger stamps a repository **identity** on every row, and that identity is
 the shared `.git` resolved absolute. `ledger_repo_root` asks for it in one shot with
@@ -709,6 +733,14 @@ prints it (`\\`, `\n`, `\r`), so `notes<newline>draft.md` reads `notes\ndraft.md
 by content, so saving a file in a dirty kit stops the line as well. The runner does not know who did
 it: a session of this mission writing outside its repo, or you working on the kit in another terminal.
 
+A verified external fast-forward confined to documentation and the backlog files emits
+`KIT-DOCS-FF` with the full SHAs, and the run continues. The exception requires a single
+verified reflog entry and equal dirty-tree samples. The runner checks those readings again
+after examining the new history. A local edit to the kit's journal still triggers the stop.
+If the target's pipeline journal cannot be appended, the terminal warning carries the full
+SHA pair. A failed read of the kit's working tree stops the run. Restore access before retrying.
+[ADR 0031](adr/0031-kit-guard-external-docs-fast-forward.md)
+
 **What you do:** read the `what changed` clause. If it is your own work on the kit, do kit work in a
 linked worktree (ADR 0016 §2; the `/sdd-plan` does it for a kit mission) and keep the checkout the PATH
 runs from on `main` and clean; then `sdd run` again. If it is the session's, the finding belongs in
@@ -740,6 +772,7 @@ there; after the merge, `git worktree remove` it.
 
 **Symptom:** `BLOCKED in REVIEW` with `N review round(s) already on disk, REVIEW_MAX_ITER=M`.
 
+A positive `REVIEW_MAX_ITER` enables this ceiling. The default is zero.
 **The ceiling counts rounds IN TOTAL**, derived from the `40-review-r<N>.md` files — not sessions
 per invocation. Re-running `sdd run` does **not** hand out a fresh set of rounds, which is exactly
 what it used to do: 4 REVIEW sessions over 3 invocations, ~US$ 107, and no `BLOCKED` anywhere. So
@@ -766,7 +799,7 @@ Three shapes and three different diagnoses:
   functions as it reads the file, so a `sdd run` process that predates this guard carries the
   `bin/sdd` it parsed at startup and never calls it — which is how `20260901-o-revisor-so-acha`,
   the mission that added the guard, measured itself. The evidence that survives that window is the
-  round's own `git diff --name-only <head the session opened with> HEAD`; `docs/pipeline.md § The
+  round's own `git diff --name-only --no-renames <head the session opened with> HEAD`; `docs/pipeline.md § The
   review scope guard` spells it out.
 
 **What you do:** read the last `40-review-r<N>.md` — the real grade is there. If the findings are
@@ -776,9 +809,8 @@ items visible, instead of hiding the problem.
 
 **To run one more round anyway**, two ways, and they mean different things. `sdd run <mission>
 --phase REVIEW` is exempt from the disk-derived ceiling — a human asking for one specific round
-with their eyes on it — and is the right one when you know what that round has to fix. Raising
-`REVIEW_MAX_ITER` in `.sdd/config.sh` lifts the ceiling for every future round of every mission in
-the repo, which is a decision about the project and not about this mission.
+with their eyes on it — and is the right one when you know what that round has to fix. Changing
+`REVIEW_MAX_ITER` in `.sdd/config.sh` raises or removes the ceiling for every mission in the repo, which is a decision about the project and not about this mission.
 
 **Never:** edit the report to put an A there. That switches off the mission's only quality sensor.
 
@@ -1156,7 +1188,7 @@ reopens the phase (`review_later_code_ok`): a commit that is not a merge, newer 
 added the round, touched a path outside the `writes:` of the REVIEW and DOCS hats. The round did not
 see that code.
 
-**What you do:** below `REVIEW_MAX_ITER`, nothing by hand — the next derived lap opens a delta round
+**What you do:** with the default or below a positive `REVIEW_MAX_ITER`, nothing by hand — the next derived lap opens a delta round
 (ADR 0023) over that code, and that round, a fresh review of the head, is what clears the refusal.
 Reverting the commit does **not** clear it: the gate reads each commit after the round, never the
 net diff, so the commit and its revert both stay in the range, and the head after the revert still
@@ -1251,6 +1283,18 @@ gate opens. Two things worth knowing before you start it:
 
 Design, and why this is a stamp rather than CI, is
 [ADR 0004](adr/0004-mutation-catalogue-owner-stamp-not-ci.md).
+
+When the content key is new, `sdd health` evaluates the entire catalogue. The pilot command
+`SDD_MUTATION_REUSE=1 ./bin/sdd health` checks eligible kill witnesses first. Missing receipts,
+changes to the audited inputs, and unsupported toolchains cause execution. `./bin/sdd health --full`
+forces every mutant to run even when the environment enables the pilot. Both paths require current
+unsabotaged controls and the complete score.
+
+If a control fails, the catalogue reports `HARNESS-BROKEN` and shows the last lines from that
+control before cleaning up the sandbox. For a reordered control, the message names the step that
+ran first. To reproduce its order in isolation, run `tests/check-mutation.sh --only <slug>` with
+a slug whose recorded killer is that step. The catalogue runs the unsabotaged control in
+that order and checks its result before reporting the mutant's verdict.
 
 ---
 

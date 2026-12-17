@@ -266,6 +266,26 @@ assert_has "a modern git is told it speaks --path-format" "git speaks --path-for
 assert_lacks "...and is not warned about an old git" \
   "this git does not know 'rev-parse --path-format'" "$out_newgit"
 
+# Simulate the older merge-tree without changing the version or rev-parse capability.
+mkdir -p "$FIX/.no-write-tree"
+{
+  printf '#!/usr/bin/env bash\n'
+  printf 'if [ "$1" = merge-tree ]; then echo "usage: git merge-tree <base-tree> <branch1> <branch2>" >&2; exit 129; fi\n'
+  printf 'exec %q "$@"\n' "$(command -v git)"
+} > "$FIX/.no-write-tree/git"
+chmod +x "$FIX/.no-write-tree/git"
+out_no_write_tree="$( PATH="$FIX/.no-write-tree:$PATH" "$SDD" preflight 2>&1 )"
+assert_has "the Git without merge-tree write-tree still supports the ledger flag" \
+  "ok   git speaks --path-format (2.31+)" "$out_no_write_tree"
+merge_tree_lines='^  (ok|warn|fail) +git .*merge-tree --write-tree'
+base_failures="$(sed -nE 's/^([0-9]+) check\(s\) failed$/\1/p' <<< "$out_newgit")"
+assert_eq "preflight detects missing merge-tree write-tree before publication" \
+  "$(printf '  %s   git supports merge-tree --write-tree\n%s\n%s\n' ok \
+    '  fail  git does not support merge-tree --write-tree. Upgrade to Git 2.38+ before publishing' \
+    "$(( ${base_failures:-0} + 1 )) check(s) failed")" \
+  "$(grep -E "$merge_tree_lines" <<< "$out_newgit"
+     grep -E "$merge_tree_lines|^[0-9]+ check\(s\) failed$" <<< "$out_no_write_tree")"
+
 # The same warning, read for what it must NOT say outside the kit (QA-1 of mission
 # 20261026-health-pula-catalogo). The fix wave 291d9af taught it that the mutation stamps and the
 # killer map take the same fallback: true, and about the KIT's own machinery. This fixture is a
@@ -451,6 +471,51 @@ assert_eq "preflight fails a skill a phase will invoke when the init line of the
 assert_eq "preflight says nothing about hooks or the skills list without an init line" \
   "noinit:hooks=0,saw-none=0,skill=0 nokey:skill=0" \
   "noinit:hooks=$(grep -cF -- "$HK_ANY" <<< "$out_hk_noinit"),saw-none=$(grep -cF 'the probe session ran no hook' <<< "$out_hk_noinit"),skill=$(grep -cF 'is not in the skills list' <<< "$out_hk_noinit") nokey:skill=$(grep -cF 'is not in the skills list' <<< "$out_sk_nokey")"
+
+# The combined name is in the captured init fixture above. Alter only its planner entries.
+# Cache copies that the init stream does not advertise must not count as available.
+planner_root="$FIX/planner-skills"
+for planner_skill in grilling domain-modeling grill-with-docs; do
+  planner_cache="$planner_root/plugins/cache/market/grill/1/skills/$planner_skill"
+  mkdir -p "$planner_cache" || exit 1
+  printf '# Fixture\n' > "$planner_cache/SKILL.md"
+done
+planner_world() {
+  local list="$1"
+  jq -c --argjson list "$list" '.skills = ["codereview:codereview"] + $list' \
+    "$FIX/.stub/init-with-bash.jsonl" > "$FIX/.stub/init-planner.jsonl" || return 1
+  SDD_SKILLS_ROOT="$planner_root" hk_world "$FIX/.stub/init-planner.jsonl" "$FIX/.stub/hooks-green.jsonl"
+}
+planner_lines() {
+  sed -n 's/^  \(ok\|warn\)  *\(planner skills:.*\)$/\1 \2/p' <<< "$1"
+}
+planner_split="$(planner_world '["grilling","domain-modeling"]')"
+planner_combined="$(planner_world '["grill-with-docs"]')"
+planner_both="$(planner_world '["grilling","domain-modeling","grill-with-docs"]')"
+planner_partial="$(planner_world '["grilling"]')"
+planner_domain="$(planner_world '["domain-modeling"]')"
+planner_absent="$(planner_world '[]')"
+planner_contract="$FIX/.claude/agents/sdd-planner.md"
+planner_mark='planner skill discovery covers split combined and absent forms'
+if [ "$(planner_lines "$planner_split")" = 'ok planner skills: grilling + domain-modeling' ] &&
+   [ "$(planner_lines "$planner_both")" = "$(planner_lines "$planner_split")" ] &&
+   [ "$(planner_lines "$planner_combined")" = 'ok planner skills: grill-with-docs' ] &&
+   [[ "$(planner_lines "$planner_partial")" == 'warn planner skills: missing domain-modeling.'*'Install'* ]] &&
+   [[ "$(planner_lines "$planner_domain")" == 'warn planner skills: missing grilling.'*'Install'* ]] &&
+   [[ "$(planner_lines "$planner_absent")" == 'warn planner skills: missing grilling and domain-modeling.'*'Install'* ]] &&
+   [ -z "$(planner_lines "$out_sk_nokey")" ] &&
+   [ "$(fails_of "$planner_absent")" = "$fo_green" ] &&
+   cmp -s "$ROOT/agents/sdd-planner.md" "$planner_contract" &&
+   grep -Fq 'Check the skills listed for this session' "$planner_contract" &&
+   grep -Fq 'use `Skill(grill-with-docs)`' "$planner_contract" &&
+   grep -Fq 'use `Skill(grilling)` for the grill and `Skill(domain-modeling)`' "$planner_contract" &&
+   grep -Fq 'use each available split skill for its part' "$planner_contract" &&
+   grep -Fq 'follow the written contract for the missing part' "$planner_contract"; then
+  pass "$planner_mark"
+else
+  fail "$planner_mark" 'split preferred, combined accepted, actionable partial/absent warnings, matching installed hat' \
+    "split=$(planner_lines "$planner_split"); combined=$(planner_lines "$planner_combined"); both=$(planner_lines "$planner_both"); partial=$(planner_lines "$planner_partial"); domain=$(planner_lines "$planner_domain"); absent=$(planner_lines "$planner_absent")"
+fi
 
 # Stub B: no Bash when asked AS THE HAT, Bash otherwise — the harness of 2026-09-06.
 cat > "$FIX/.stub/claude" <<STUB
@@ -1593,11 +1658,42 @@ mv .sdd/config.sh.bak .sdd/config.sh
 # so the preflight says so; the same PATH in a target repo says nothing.
 echo "== the process TEST_CMD leaves running, and the suite with no linter =="
 cp .sdd/config.sh .sdd/config.sh.bak
-printf '#!/usr/bin/env bash\nbash -c "exec -a l4argvsecret sleep 5" >/dev/null 2>&1 &\nprintf "%%s\\n" "$!" > "%s/straggler-pid"\nexit 0\n' "$PROBE" > "$PROBE/suite-straggler.sh"
+mkfifo "$PROBE/straggler-delay" || exit 1
+cat > "$PROBE/suite-straggler.sh" <<'EOF'
+#!/usr/bin/env bash
+fixture_dir="$(dirname -- "$0")"
+sleep_exe="$(command -v sleep)" || exit 1
+(
+  # Keep the child in Bash for a second without spawning a second sleeper.
+  read -rt 1 <> "$fixture_dir/straggler-delay" || :
+  exec -a l4argvsecret "$sleep_exe" 5
+) >/dev/null 2>&1 &
+child=$!
+trap 'kill "$child" 2>/dev/null || :; wait "$child" 2>/dev/null || :' EXIT
+deadline=$((SECONDS + 5))
+while ! [[ "/proc/$child/exe" -ef "$sleep_exe" ]]; do
+  if ! kill -0 "$child" 2>/dev/null; then
+    printf 'straggler fixture: child pid %s exited before executing sleep\n' "$child" >&2
+    exit 1
+  fi
+  if (( SECONDS >= deadline )); then
+    printf 'straggler fixture: timed out waiting for child pid %s to execute sleep\n' "$child" >&2
+    exit 1
+  fi
+  sleep 0.02
+done
+printf '%s\n' "$child" > "$fixture_dir/straggler-pid" || exit 1
+trap - EXIT
+EOF
 chmod +x "$PROBE/suite-straggler.sh"
 ST_WARN='warn  TEST_CMD left a process running after it exited:'
-sed -i "s|^TEST_CMD=.*|TEST_CMD=\"$PROBE/suite-straggler.sh\"|" .sdd/config.sh
+# Sample the executable as soon as the fixture returns, before preflight scans for survivors.
+printf -v st_cmd "%q && read -r st_probe_pid < %q && readlink \"/proc/\$st_probe_pid/exe\" > %q" \
+  "$PROBE/suite-straggler.sh" "$PROBE/straggler-pid" "$PROBE/straggler-exe"
+{ grep -v '^TEST_CMD=' .sdd/config.sh.bak; printf 'TEST_CMD=%q\n' "$st_cmd"; } > .sdd/config.sh
 st_left="$( "$SDD" preflight 2>&1 )"
+assert_eq "straggler fixture waits for the child executable before returning" \
+  "$(readlink -f "$(command -v sleep)")" "$(cat "$PROBE/straggler-exe" 2>/dev/null || true)"
 st_pid="$(cat "$PROBE/straggler-pid" 2>/dev/null || true)"
 sed -i "s|^TEST_CMD=.*|TEST_CMD=\"$PROBE/suite-green.sh\"|" .sdd/config.sh
 st_none="$( "$SDD" preflight 2>&1 )"
@@ -2886,15 +2982,15 @@ mkdir -p "$FIX/prefix-red/sub" && printf '{"name":"s","scripts":{"test":"exit 3"
 ( cd "$FIX/prefix-red" && "$SDD" install >/dev/null 2>&1 )
 sed -i 's|^TEST_CMD=.*|TEST_CMD="npm --prefix sub test"|' "$FIX/prefix-red/.sdd/config.sh"
 out2="$( cd "$FIX/prefix-red" && "$SDD" preflight 2>&1 )"
-# And the root check earns its place with a manifest the runner names while it IS there: a malformed
-# package.json makes npm cite it (EJSONPARSE), and without the root check that read as "missing".
+# Keep the same npm output as the greenfield fixture and change only the presence of the manifest
+# as far as the warning is concerned. npm itself can change its diagnostic between versions.
 node_target "$FIX/bad-json" '{}'
 printf '{"name": \n' > "$FIX/bad-json/package.json"
 inst3="$( cd "$FIX/bad-json" && "$SDD" install 2>&1 )"
 sed -i 's|^TEST_CMD=.*|TEST_CMD="npm test"|' "$FIX/bad-json/.sdd/config.sh"
-out3="$( cd "$FIX/bad-json" && "$SDD" preflight 2>&1 )"
-assert_eq "a manifest the runner cites while it exists (malformed) is still a fail" "FAILED" \
-  "$(grep -qF 'TEST_CMD FAILED' <<< "$out3" && printf 'FAILED' || printf 'excused')"
+out3="$( cd "$FIX/bad-json" && PATH="$FIX/.npmstub:$PATH" "$SDD" preflight 2>&1 )"
+assert_eq "a manifest the runner cites while it exists (malformed) is still a fail" "FAILED, no warn" \
+  "$(grep -qF 'TEST_CMD FAILED' <<< "$out3" && printf 'FAILED' || printf 'excused'), $(grep -qF 'expected if I1 creates the scaffold' <<< "$out3" && printf 'warn' || printf 'no warn')"
 # The same malformed manifest, read by the kit: node_gate_scripts answers "no gate script" both for
 # a repo that declares none and for one it could not read, and the second used to be silence —
 # install wrote a bare `npm test`, preflight never warned. Both now SAY they could not read it, and

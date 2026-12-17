@@ -1,0 +1,3 @@
+## Riscos e não-feitos
+| Risco | Probabilidade | Mitigação | Vínculo |
+Sem riscos.

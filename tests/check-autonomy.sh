@@ -667,12 +667,15 @@ printf '%s\n' \
   "2026-01-01T10:01:00-03:00  REVIEW  agent=sdd-reviewer  model=opus  session=b  rc=1  dur=1s  cost_usd=?  log=/dev/null" \
   "2026-01-01T10:02:00-03:00  EXEC  agent=sdd-executor  model=opus  session=c  rc=0  dur=1s  cost_usd=49.5  log=/dev/null" >> "$PLOG"
 printf 'BUDGET_MISSION_USD=150\n' >> .sdd/config.sh
-"$SDD" run "$MISSION" >/dev/null 2>&1; rc=$?
+mission_stop="$( "$SDD" run "$MISSION" 2>&1 >/dev/null )"; rc=$?
 assert_eq "US\$ 150.00 spent against a ceiling of 150 stops with rc 3: one budget-exhausted row, no session" \
   "3 1 blocked budget-exhausted EXEC yes" \
   "$rc $(nrows) $(rows '.event') $(rows '.kind') $(rows '.phase') $(rows '(.gate_why | test("mission budget"))' | sed 's/true/yes/;s/false/no/')"
 assert_eq "and the journal says why, naming the phase that did not open" "1" \
   "$(grep -c 'BLOCKED  EXEC  mission budget' "$PLOG")"
+assert_eq "mission ceiling diagnostic keeps the blocked row's original reason" \
+  "sdd run stop: mission-ceiling — $(rows '.gate_why')" \
+  "$(grep '^sdd run stop:' <<< "$mission_stop")"
 : > "$LEDGER"
 # Read off the whole mission directory, so a note in either notes file counts.
 mdir_notes() { grep -RhcE '^[[:space:]]*-[[:space:]]*intervention:' "$MDIR" 2>/dev/null | awk '{s += $1} END {print s + 0}'; }
@@ -1638,7 +1641,7 @@ chmod +x "$OUTSIDE/stub/claude"
 # session whose gate REFUSED, so the round below is the designed loop advancing and not a passing
 # gate wearing new fields. Read as three bare numbers this would go green over a gate that passed,
 # where `outcome` never needed the new arm at all.
-assert_eq "the REVIEW row carries rounds_before, rounds_after and rounds_max" "REVIEW fail 0 1 3" \
+assert_eq "the REVIEW row carries rounds_before, rounds_after and rounds_max" "REVIEW fail 0 1 0" \
   "$(jq -r -s '.[0] | "\(.phase) \(.gate) \(.rounds_before) \(.rounds_after) \(.rounds_max)"' "$LEDGER")"
 # Anti-vacuity of the regime: one lap, one session. A run that took a second lap would put another
 # row here and the reading above would be about a session this block never described.
@@ -1676,9 +1679,7 @@ gate: suite green, tree clean, every criterion A
 ---
 ### Overall Grade
 
-| Criterion | Grade | Rationale |
-|---|---|---|
-| Correctness | A | Read the diff line by line; no finding survived verification. |
+$(sed -n '/^| Criterion |/,/^$/p' "$ROOT/templates/review.md" | sed -e 's/<A>/A/g' -e 's/<[^|]*>/clean/g')
 MD
   git -C "$FIX" add -A
   git -C "$FIX" commit -qm "chore: round one landed clean"
@@ -1691,7 +1692,7 @@ chmod +x "$OUTSIDE/stub/claude"
 "$SDD" run "$MISSION" >/dev/null 2>&1
 # The floor is the REVIEW row itself: it proves the gate really did pass in the parent shell and
 # really did publish, so the nulls one row later are a guard doing its job and not an empty ledger.
-assert_eq "the REVIEW row of the round that satisfied the gate says so" "REVIEW pass 0 1 3" \
+assert_eq "the REVIEW row of the round that satisfied the gate says so" "REVIEW pass 0 1 0" \
   "$(jq -r -s '.[0] | "\(.phase) \(.gate) \(.rounds_before) \(.rounds_after) \(.rounds_max)"' "$LEDGER")"
 assert_eq "a non-REVIEW row carries the three round fields as null" "DOCS true" \
   "$(jq -r -s '.[1] | "\(.phase) \(.rounds_before == null and .rounds_after == null
@@ -1798,9 +1799,7 @@ gate: suite green, tree clean, every criterion A
 ---
 ### Overall Grade
 
-| Criterion | Grade | Rationale |
-|---|---|---|
-| Correctness | A | Read the diff line by line; no finding survived verification. |
+$(sed -n '/^| Criterion |/,/^$/p' "$ROOT/templates/review.md" | sed -e 's/<A>/A/g' -e 's/<[^|]*>/clean/g')
 MD
   git -C "$FIX" add -A
   git -C "$FIX" commit -qm "chore: round one landed clean"
@@ -2081,6 +2080,9 @@ assert_eq "the run came BACK to the blown REVIEW budget — the lap the old runn
 # and writing the row on the fall-through as well as in the branch.
 assert_eq "and it ends on the pair that already existed, with no new event in the enum" \
   "budget-exhausted" "$(jq -r -s '[.[] | select(.event == "blocked")][0].kind' "$LEDGER")"
+assert_eq "phase ceiling diagnostic keeps the blocked row's phase and original reason" \
+  "sdd run stop: phase-ceiling — REVIEW: $(jq -r 'select(.event == "blocked") | .gate_why' "$LEDGER")" \
+  "$(grep '^sdd run stop:' <<< "$err")"
 # The DERIVED-BRANCH-ONLY rule of gate_pass_rows, and THIS is the fixture that reaches it — the
 # only path in cmd_run where `force_phase` survives into a lap that already has a failed phase
 # behind it. The degradation jumps to PR over a REVIEW whose gate is still failing; a writer
@@ -2291,7 +2293,8 @@ l3_round="$MDIR/40-review-r$l3_rn.md"
 l3_round_doc() { # l3_round_doc <status> <with the grade table: 1|0>
   printf -- '---\nfase: REVIEW\nrodada: %s\nstatus: %s\ngate: tests/run-all.sh green\n---\n\n## TL;DR\n\nround\n' "$l3_rn" "$1"
   [ "$2" = 1 ] || return 0
-  printf '\n### Overall Grade\n\n| Criterion | Grade | Rationale |\n|-----------|-------|-----------|\n| **Overall** | **A** | clean |\n'
+  printf '\n### Overall Grade\n\n'
+  sed -n '/^| Criterion |/,/^$/p' "$ROOT/templates/review.md" | sed -e 's/<A>/A/g' -e 's/<[^|]*>/clean/g'
 }
 : > "$LEDGER"
 l3_round_doc blocked 1 > "$l3_round"
@@ -5967,6 +5970,280 @@ kitguard_sessions() { cat "$KIT_SESSION_COUNT" 2>/dev/null || printf 0; }
 # would make the regime fail the day the phase list grows — an assertion about the wrong thing.
 kitguard_has()      { if grep -qF "$2" <<< "$1"; then printf 1; else printf 0; fi }
 
+# #311: a target session sees a real Git fast-forward of the kit. The session
+# counter proves it reached the retry after a warning. A second change in that
+# retry must still be detected.
+kitguard_ff_history() (
+  set -e
+  local kit="$1" scenario="$2" seed before first other
+  cd "$kit"
+  git config user.name Fixture
+  git config user.email fixture@example.com
+  mkdir -p docs tests
+  printf 'before\n' > docs/ff-journal.md
+  printf 'old\n' > bin/ff-canary
+  printf 'outside the allowed paths\n' > tests/ff-original.txt
+  git add -- docs/ff-journal.md bin/ff-canary tests/ff-original.txt
+  if [ "$scenario" = rename-source ]; then
+    printf 'identical contents\n' > bin/ff-rename-left
+    cp -- bin/ff-rename-left bin/ff-rename-right
+    git add -- bin/ff-rename-left bin/ff-rename-right
+  fi
+  git commit -qm 'fixture: seed the kit'
+  seed="$(git rev-parse HEAD)"
+
+  case "$scenario" in
+    sync|side-revert|sync-resolution|sync-foreign)
+      git branch ff-side "$seed"
+      if [ "$scenario" = sync-foreign ]; then
+        git switch -qc ff-foreign "$seed"
+        printf 'foreign behavior\n' > bin/ff-foreign
+        git add -- bin/ff-foreign
+        git commit -qm 'fixture: behavior from outside the starting history'
+        other="$(git rev-parse HEAD)"
+        git switch -q main
+      fi
+      printf 'already present on the kit base\n' > bin/ff-canary
+      git commit -qam 'fixture: establish the behavior before the session'
+      before="$(git rev-parse HEAD)"
+      git switch -q ff-side
+      printf 'documentation from the side branch\n' > docs/ff-side.md
+      git add -- docs/ff-side.md
+      git commit -qm 'fixture: document the side branch'
+      if [ "$scenario" = side-revert ]; then
+        printf 'intermediate behavior\n' > bin/ff-canary
+        git commit -qam 'fixture: change behavior on the side branch'
+        git show "$seed:bin/ff-canary" > bin/ff-canary
+        git commit -qam 'fixture: restore behavior on the side branch'
+      fi
+      git merge -q --no-ff --no-commit "${other:-$before}"
+      if [ "$scenario" = sync-resolution ]; then
+        printf 'behavior introduced by the merge\n' > bin/ff-resolution
+        git add -- bin/ff-resolution
+      fi
+      git commit -qm 'fixture: synchronize the side branch'
+      git switch -qc ff-integration main
+      git merge -q --no-ff -m 'fixture: integrate the docs branch' ff-side
+      first="$(git rev-parse HEAD)"
+      ;;
+    *)
+      before="$seed"
+      git switch -qc ff-integration
+      printf 'first documentation change\n' > docs/ff-doc.md
+      git add -- docs/ff-doc.md
+      git commit -qm 'fixture: update documentation'
+      first="$(git rev-parse HEAD)"
+      printf 'record a finding\n' > TODO.md
+      printf 'todo-findings 1\n' > tests/health-baseline.txt
+      git add -- TODO.md tests/health-baseline.txt
+      git commit -qm 'fixture: update the backlog and its baseline'
+      case "$scenario" in
+        bin|agents|templates|config|tests)
+          printf 'outside the allowed paths\n' > "$scenario/ff-forbidden"
+          git add -- "$scenario/ff-forbidden"
+          git commit -qm 'fixture: change a protected path'
+          ;;
+        todo-slot|baseline-slot)
+          local slot=TODO.md
+          if [ "$scenario" = baseline-slot ]; then slot=tests/health-baseline.txt; fi
+          git rm -q -- "$slot"
+          mkdir -- "$slot"
+          printf 'child of an exact path\n' > "$slot/note.md"
+          git add -- "$slot"
+          git commit -qm 'fixture: replace an exact file with a directory'
+          ;;
+        docs-root)
+          git rm -qr -- docs
+          printf 'root file called docs\n' > docs
+          git add -- docs
+          git commit -qm 'fixture: replace the docs directory with a root file'
+          ;;
+        rename)
+          git mv -- tests/ff-original.txt docs/ff-original.txt
+          git commit -qm 'fixture: rename a path into docs'
+          ;;
+        revert)
+          printf 'intermediate behavior\n' > bin/ff-canary
+          git commit -qam 'fixture: change behavior'
+          git show "$seed:bin/ff-canary" > bin/ff-canary
+          git commit -qam 'fixture: restore behavior'
+          ;;
+      esac
+      ;;
+  esac
+
+  git update-ref refs/remotes/origin/ff-first "$first"
+  git update-ref refs/remotes/origin/main HEAD
+  git switch -q main
+  case "$scenario" in
+    rename-source) git mv -- bin/ff-rename-left docs/ff-rename-target ;;
+    dirty-kept|dirty-edit|dirty-and-ff|index-error)
+      printf 'uncommitted before the session\n' >> docs/ff-journal.md
+      ;;
+  esac
+  test "$(git rev-parse HEAD)" = "$before"
+)
+
+kitguard_ff_case() {
+  local scenario="$1" expected="$2" kit="$OUTSIDE/ff-kit-$1" target="$OUTSIDE/ff-target-$1"
+  local before after want rc=0 setup_rc=0 log transcript expected_counts real_git
+  local flag="$OUTSIDE/ff-status-error-$1" shim="$OUTSIDE/ff-shim-$1"
+  git clone -q --shared "$FAKEKIT" "$kit" || { fail "kit-guard FF $scenario could not clone the kit"; return; }
+  kitguard_ff_history "$kit" "$scenario" > "$OUTSIDE/ff-history-$scenario.log" 2>&1
+  setup_rc=$?
+  if [ "$setup_rc" -ne 0 ]; then fail "kit-guard FF $scenario could not prepare its history"; return; fi
+  before="$(git -C "$kit" rev-parse HEAD)"
+  want="$(git -C "$kit" rev-parse origin/main)"
+  if [[ "$scenario" == dirty-edit || "$scenario" == stationary-error || "$scenario" == root-error ]]; then want="$before"; fi
+  kitguard_world "$target" "$kit" || { fail "kit-guard FF $scenario could not prepare the target"; return; }
+  kitguard_reset
+  real_git="$(command -v git)"
+  mkdir -p "$shim"
+  cat > "$shim/git" <<STUB
+#!/usr/bin/env bash
+if [ -e "$flag" ] && [ "\${1:-}" = -C ] && [ "\${2:-}" = "$kit" ]; then
+  if [ "$scenario" = late-dirty ] && [ "\${3:-}" = --no-replace-objects ] &&
+     [ "\${4:-}" = rev-parse ] && [ "\${5:-}" = --verify ] && [ ! -e "$shim/late-edit" ]; then
+    printf 'changed after the tree read\n' >> "$kit/bin/ff-canary"
+    : > "$shim/late-edit"
+  fi
+  if [ "$scenario" = root-error ] && [ "\${3:-}" = rev-parse ] && [ "\${4:-}" = --show-toplevel ]; then
+    : > "$shim/root-read-failed"
+    exit 97
+  fi
+  case "$scenario:\${3:-}" in
+    status-error:status|stationary-error:status|root-error:status|index-error:ls-files)
+      : > "$shim/read-failed"
+      exit 97
+      ;;
+  esac
+fi
+exec "$real_git" "\$@"
+STUB
+  chmod +x "$shim/git"
+  if [[ "$scenario" == index-error || "$scenario" == stationary-error || "$scenario" == root-error ]]; then : > "$flag"; fi
+
+  cat > "$OUTSIDE/stub/claude" <<STUB
+#!/usr/bin/env bash
+set -euo pipefail
+n=\$(( \$(cat "$KIT_SESSION_COUNT" 2>/dev/null || echo 0) + 1 ))
+printf '%s\n' "\$n" > "$KIT_SESSION_COUNT"
+if [ "\$n" -eq 1 ]; then
+  case "$scenario" in
+    labelled) git -C "$kit" merge -q --ff-only origin/main ;;
+    reset) git -C "$kit" reset -q --hard origin/main ;;
+    two|session-then-ff)
+      if [ "$scenario" = two ]; then
+        env -u GIT_REFLOG_ACTION git -C "$kit" merge -q --ff-only origin/ff-first
+        env -u GIT_REFLOG_ACTION git -C "$kit" merge -q --ff-only origin/main
+      else
+        git -C "$kit" merge -q --ff-only origin/ff-first
+        env -u GIT_REFLOG_ACTION git -C "$kit" merge -q --ff-only origin/main
+      fi
+      ;;
+    stationary-error|root-error) : ;;
+    dirty-edit)
+      printf 'edited during the session\n' >> "$kit/docs/ff-journal.md"
+      ;;
+    *)
+      env -u GIT_REFLOG_ACTION git -C "$kit" merge -q --ff-only origin/main
+      case "$scenario" in
+        dirty-and-ff) printf 'edited during the session\n' >> "$kit/docs/ff-journal.md" ;;
+        late-dirty) : > "$flag" ;;
+        rename-source)
+          git -C "$kit" reset -q HEAD -- bin/ff-rename-left docs/ff-rename-target
+          git -C "$kit" restore --worktree -- bin/ff-rename-left
+          rm -- "$kit/bin/ff-rename-right"
+          git -C "$kit" add -A -- bin/ff-rename-right docs/ff-rename-target
+          ;;
+        no-journal) chmod 000 "$target/.sdd/logs/$MISSION/pipeline.log" ;;
+        no-reflog) git -C "$kit" reflog expire --expire=all --all ;;
+        missing-anchor) git -C "$kit" reflog delete --rewrite 'HEAD@{1}' ;;
+        status-error) printf 'the status read must prove this state\n' >> "$kit/docs/ff-journal.md"; : > "$flag" ;;
+      esac
+      ;;
+  esac
+  : > "$KIT_COMMIT_MARK"
+elif [ "$scenario" = next-change ] && [ "\$n" -eq 2 ]; then
+  printf 'edited during the retry\n' >> "$kit/docs/ff-journal.md"
+fi
+cat "$STREAM_SAMPLE"
+STUB
+  chmod +x "$OUTSIDE/stub/claude"
+  transcript="$(cd "$target" && PATH="$shim:$PATH" "$kit/bin/sdd" run "$MISSION" 2>&1)" || rc=$?
+  log="$(cat "$target/.sdd/logs/$MISSION/pipeline.log" 2>/dev/null || true)"
+  after="$(git -C "$kit" rev-parse HEAD)"
+  assert_eq "kit-guard FF $scenario exercises the planned operation" "1 $want" "$(kitguard_touched) $after"
+  case "$expected" in
+    warn) expected_counts="2 1 0 0" ;;
+    warn-terminal) expected_counts="2 0 0 0" ;;
+    next-stop) expected_counts="2 1 1 1" ;;
+    stop) expected_counts="1 0 1 1" ;;
+  esac
+  assert_eq "kit-guard FF $scenario classifies the divergence and controls continuation"     "$expected_counts"     "$(kitguard_sessions) $(grep -cF '  KIT-DOCS-FF  ' <<< "$log") $(grep -cF '  KIT-TOUCHED  ' <<< "$log") $(jq -s '[.[] | select(.kind=="kit-touched")] | length' "$LEDGER")"
+  if [ "$expected" = warn ] || [ "$expected" = next-stop ]; then
+    assert_eq "kit-guard FF $scenario names the phase and both heads"       1 "$(kitguard_has "$log" "KIT-DOCS-FF  EXEC  kit_before=$before kit_after=$after")"
+  fi
+  if [ "$expected" != stop ]; then
+    assert_eq "kit-guard FF $scenario emits the warning only once"       1 "$(grep -cF 'external documentation fast-forward' <<< "$transcript")"
+  fi
+  if [ "$expected" = stop ] || [ "$expected" = next-stop ]; then
+    assert_eq "kit-guard FF $scenario keeps the stop exit code" 3 "$rc"
+  fi
+  if [[ "$scenario" == stationary-error || "$scenario" == root-error ]]; then
+    assert_eq "kit-guard FF refuses equal values when status reads fail" \
+      1 "$(kitguard_has "$transcript" 'could not be verified')"
+  fi
+  case "$scenario" in
+    late-dirty)
+      assert_eq "kit-guard FF late-dirty witnesses the write during ref discovery" \
+        1 "$(test -e "$shim/late-edit" && printf 1 || printf 0)"
+      assert_eq "kit-guard FF late-dirty names the changed kit file" \
+        1 "$(kitguard_has "$log" 'bin/ff-canary')"
+      ;;
+    rename-source)
+      assert_eq "kit-guard FF rename-source witnesses the new staged source" \
+        1 "$(git -C "$kit" status --porcelain --renames | grep -cFx 'R  bin/ff-rename-right -> docs/ff-rename-target')"
+      ;;
+    no-journal)
+      assert_eq "kit-guard FF no-journal witnesses the append failure" \
+        1 "$(kitguard_has "$transcript" 'the pipeline journal at')"
+      assert_eq "kit-guard FF no-journal keeps both heads in the warning" \
+        1 "$(kitguard_has "$transcript" "kit_before=$before kit_after=$after")"
+      ;;
+    docs-root)
+      assert_eq "kit-guard FF docs-root witnesses the tree replaced by a blob" \
+        "tree blob" "$(git -C "$kit" cat-file -t "$before:docs") $(git -C "$kit" cat-file -t "$after:docs")"
+      ;;
+    root-error)
+      assert_eq "kit-guard FF root-error witnesses the missing root and status reads" \
+        "1 1" "$(test -e "$shim/root-read-failed" && printf 1 || printf 0) $(test -e "$shim/read-failed" && printf 1 || printf 0)"
+      ;;
+    status-error|index-error|stationary-error)
+      assert_eq "kit-guard FF $scenario witnesses the failed read" 1 "$(test -e "$shim/read-failed" && printf 1 || printf 0)"
+      ;;
+    dirty-edit|dirty-and-ff|next-change)
+      if [ "$expected" = stop ]; then
+        assert_eq "kit-guard FF $scenario names the edited journal"           1 "$(kitguard_has "$log" 'docs/ff-journal.md (content changed)')"
+      else
+        assert_eq "kit-guard FF $scenario names the journal edited in the retry"           1 "$(kitguard_has "$log" 'docs/ff-journal.md')"
+      fi
+      ;;
+  esac
+}
+
+kit_ff_fails_before="$fails"
+for kit_ff_case in clean dirty-kept sync; do kitguard_ff_case "$kit_ff_case" warn; done
+for kit_ff_case in labelled reset two session-then-ff no-reflog missing-anchor status-error index-error stationary-error root-error \
+    bin agents templates config tests docs-root todo-slot baseline-slot \
+    rename rename-source revert side-revert sync-resolution sync-foreign \
+    dirty-edit dirty-and-ff late-dirty; do
+  kitguard_ff_case "$kit_ff_case" stop
+done
+kitguard_ff_case no-journal warn-terminal
+kitguard_ff_case next-change next-stop
+if [ "$fails" -eq "$kit_ff_fails_before" ]; then pass "kit-guard: external docs fast-forward matrix"; fi
+
 # 1. THE INCIDENT. Exactly one KIT-TOUCHED for one divergence — not one per session, and
 #    `sessions:2` is what makes that sentence mean something: the retry guarantees there were two.
 #    `kit_before` and `kit_after` are demanded DIFFERENT: a line that printed the same stamp twice
@@ -6769,6 +7046,7 @@ echo "== sdd close spends a session, so it writes a row =="
 kitguard_reset
 CLW="$OUTSIDE/close-ledger"
 kitguard_world "$CLW"
+sed -i '2i campaign: fixture-campaign' "$CLW/docs/handoffs/$MISSION/00-missao.md"
 sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$CLW/.sdd/config.sh"
 printf -- '---\nfase: TICKET\nissue: SQ-9\n---\n# TICKET\n' > "$CLW/docs/handoffs/$MISSION/10-ticket.md"
 # An issue that is NOT Done: the pre-check finds acli reachable, so the session runs.
@@ -6820,6 +7098,8 @@ assert_eq "close writes a row that is not a session row wearing a CLOSE label" "
 assert_eq "close row carries cost_usd, and the turns, cache and harness beside it" \
   "0.0362104 1 18134 2.1.260 true" \
   "$(rows 'select(.event == "close") | "\(.cost_usd) \(.turns) \(.cache_read) \(.harness) \(.dur_s != null and (.dur_s | type) == "number")"')"
+assert_eq "close row names the campaign of the paid session" "fixture-campaign" \
+  "$(rows 'select(.event == "close") | .campaign')"
 # The close door's DENIED lines (ADR 0019): cmd_close reads its session through the same
 # hat_init_facts as run_phase and names the denials right after it, as run_phase does — two doors
 # and one probe each, since a call removed from either one is invisible to the other's probe. The

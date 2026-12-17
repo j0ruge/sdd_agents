@@ -16,6 +16,8 @@
 #                                            (minutes: ONE mutant against the suite, or against one
 #                                             sensor in seconds — a HINT before a commit, never the
 #                                             verdict; exit 0 = caught, 1 = not caught or no answer)
+#        tests/check-mutation.sh --reuse-selftest
+#                                            (probe the witness and its receipt in a temporary copy)
 #        tests/check-mutation.sh --touched <rev> [--list]
 #                                            (seconds to minutes: the mutants whose last killer, in
 #                                             the map `sdd health` writes, is a sensor the diff of
@@ -47,13 +49,16 @@ ROOT="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # hour, `sdd health` names no culprit, and both were anchors today's merges had broken. Applying
 # the 389 without running the suite found them in 20 seconds. So the fast suite asks this question
 # on every gate, and the expensive one stays where 4c86712 put it.
-ANCHORS_ONLY=0 ONLY_SLUG="" ONLY_SENSOR="" TOUCHED_REV="" TOUCHED_LIST=0
-USAGE="want nothing, --anchors, --only <slug> [sensor.sh], or --touched <rev> [--list]"
+ANCHORS_ONLY=0 ONLY_SLUG="" ONLY_SENSOR="" TOUCHED_REV="" TOUCHED_LIST=0 REUSE_SELFTEST=0
+USAGE="want nothing, --anchors, --only <slug> [sensor.sh], --touched <rev> [--list], or --reuse-selftest"
 case "${1:-}" in
   "") [ "$#" -le 1 ] || { echo "check-mutation.sh: unexpected argument '$2' ($USAGE)" >&2; exit 2; } ;;
   --anchors)
     [ "$#" -eq 1 ] || { echo "check-mutation.sh: --anchors takes no argument, got '$2' ($USAGE)" >&2; exit 2; }
     ANCHORS_ONLY=1 ;;
+  --reuse-selftest)
+    [ "$#" -eq 1 ] || { echo "check-mutation.sh: --reuse-selftest takes no argument" >&2; exit 2; }
+    REUSE_SELFTEST=1 ;;
   --only)
     if [ "$#" -lt 2 ] || [ "$#" -gt 3 ] || [ -z "$2" ]; then
       echo "check-mutation.sh: --only takes a catalogue slug and at most one sensor ($USAGE)" >&2; exit 2
@@ -205,18 +210,27 @@ control_verdict() {
 # (FIRSTS, issue 169): each has to be green with ITS killer run first. The map reorders every
 # mutant's suite so its last killer runs first; a step that went red only for running first would
 # read a survivor as caught, and the usual-order control cannot see that. A control that wrote no rc
-# is not green. control_verdict stays as it is, because --only and pool_selftest read it alone.
+# is not green. Report the failed control's output before the scratch directory is cleaned up.
 controls_verdict() {
-  local k rc
-  control_verdict "$1" || return 1
-  for ((k = 1; k <= ${#FIRSTS[@]}; k++)); do
-    rc="$(cat "$1/control-first-$k.rc" 2>/dev/null || true)"
-    [ "$rc" = 0 ] && continue
-    printf "HARNESS-BROKEN: the copy is not green with '%s' run first (control-first-%s rc %s)\n" \
-      "${FIRSTS[k-1]}" "$k" "${rc:-none}"
-    return 1
-  done
-  return 0
+  local k rc why control=control
+  if why="$(control_verdict "$1")"; then
+    for ((k = 1; k <= ${#FIRSTS[@]}; k++)); do
+      rc="$(cat "$1/control-first-$k.rc" 2>/dev/null || true)"
+      [ "$rc" = 0 ] && continue
+      control="control-first-$k"
+      printf -v why "HARNESS-BROKEN: the copy is not green with '%s' run first (%s rc %s)" \
+        "${FIRSTS[k-1]}" "$control" "${rc:-none}"
+      break
+    done
+  fi
+  [ -n "$why" ] || return 0
+  if [ -s "$1/$control.log" ]; then
+    fail "$why" "last lines from $control.log:"
+    tail -n 20 -- "$1/$control.log" >&2
+  else
+    fail "$why" "no control output in $control.log"
+  fi
+  return 1
 }
 
 # control_run <dir> <control-fn> — runs the control in a subshell of its own and, if it came back
@@ -331,6 +345,7 @@ controls_selftest() {
 '
       printf 'printf %%s "${SDD_MUTANT_FIRST-unset}" > %q
 ' "$WORK/env-$k"
+      printf 'echo "fixture %s"\n' "$k"
       printf 'exit "$(cat %q 2>/dev/null || echo 0)"
 ' "$WORK/exit-$k"
     } > "$WORK/control-first-$k/tests/run-all.sh"
@@ -345,14 +360,23 @@ controls_selftest() {
     || { echo "  SELFTEST FAIL  controls: each box did not run with its own killer first (got '$(cat "$WORK/env-1" 2>/dev/null)|$(cat "$WORK/env-2" 2>/dev/null)')" >&2; return 1; }
   # (b)
   echo 1 > "$WORK/exit-2"; run_first_control 2
-  why="$(controls_verdict "$WORK")" && { echo "  SELFTEST FAIL  controls: a red control with stepB first was read as green" >&2; return 1; }
+  printf 'fixture usual order\n' > "$WORK/control.log"
+  why="$(controls_verdict "$WORK" 2>&1)" && { echo "  SELFTEST FAIL  controls: a red control with stepB first was read as green" >&2; return 1; }
   case "$why" in *"'stepB' run first"*) : ;; *) echo "  SELFTEST FAIL  controls: the refusal did not name the killer: $why" >&2; return 1 ;; esac
+  if [[ "$why" != *'fixture 2'* || "$why" = *'fixture usual order'* ]]; then
+    echo "  SELFTEST FAIL  controls: a red control must show its own output: $why" >&2
+    return 1
+  fi
   run_pool "$WORK" cs_control_green cs_mutant m1 m2 m3 m4 m5 m6 m7 m8
   [ "$POOL_LAUNCHED" -le "$JOBS" ] \
     || { echo "  SELFTEST FAIL  controls: a red control by killer still let $POOL_LAUNCHED of 8 mutants launch, expected at most $JOBS" >&2; return 1; }
   # (c)
-  echo 0 > "$WORK/exit-2"; run_first_control 2; rm -f "$WORK/control-first-1.rc"
-  controls_verdict "$WORK" >/dev/null && { echo "  SELFTEST FAIL  controls: a control with no rc was read as green" >&2; return 1; }
+  echo 0 > "$WORK/exit-2"; run_first_control 2; rm -f "$WORK/control-first-1.rc" "$WORK/control-first-1.log"
+  why="$(controls_verdict "$WORK" 2>&1)" && { echo "  SELFTEST FAIL  controls: a control with no rc was read as green" >&2; return 1; }
+  case "$why" in *'control-first-1 rc none'*'no control output'*) : ;; *) echo "  SELFTEST FAIL  controls: missing output went unreported: $why" >&2; return 1 ;; esac
+  echo 1 > "$WORK/control.rc"
+  why="$(controls_verdict "$WORK" 2>&1)" && { echo "  SELFTEST FAIL  controls: a red usual-order control was read as green" >&2; return 1; }
+  case "$why" in *'control rc 1'*'fixture usual order'*) : ;; *) echo "  SELFTEST FAIL  controls: the usual-order output went unreported: $why" >&2; return 1 ;; esac
   # (d)
   KILLER=([x]=stepB [y]=stepA [z]=stepB)
   [ "$(distinct_killers | tr '\n' ' ')" = 'stepA stepB ' ] \
@@ -812,7 +836,7 @@ mut_EXEC_cell_marker_never_armed() {
 # Form (a) of no-work never matches: a no-op commit moves HEAD, the lap is bought again with the
 # same reason, and the loop runs until the phase ceiling — the incident's pending-row variant.
 mut_RUN_no_work_same_reason_blind() {
-  sed -i '/^no_work_check() {/,/^}/ s@\[ "\$prev" = "\$GATE_WHY" \]@[ "$prev" = "#never" ]@' "$1"
+  sed -i '/^no_work_check() {/,/^}/ s@\[ "\$prev" = "\$why" \]@[ "$prev" = "#never" ]@' "$1"
 }
 
 # Door 2 of no-work goes: `sdd run --phase EXEC` over an unreadable cell buys the inline retry after
@@ -877,11 +901,11 @@ mut_QA_status_enum_loose() {
   sed -i "s|.*grep -qE '\^\[\[:space:\]\]\*-\.\*\\\\\*\\\\\*Status.*|  grep -qE '\\\\*\\\\*Status:\\\\*\\\\*.*closed' \"\$report\"|" "$1"  # sdd-pipefail-waiver: sed s|…|…| delimiter, not a pipe
 }
 
-# Issue #205: the handoff's `status:` enum, which is not the report's `**Status:**` above. Past the
-# `skipped` and `blocked` arms only `done` may read as success; neutered, the template's literal
-# `<done | blocked | skipped>`, `BLOCKED` and a missing line all pass gate_QA as `done`.
+# Issue #205: the handoff's `status:` enum. Past the `blocked` arm, only `done` and `skipped`
+# can pass the freshness checks. With this guard disabled, the template's literal
+# `<done | blocked | skipped>`, `BLOCKED` and a missing line all pass the guard as `done`.
 mut_QA_handoff_status_enum_open() {
-  sed -i '/^gate_QA() {/,/^}/ s|^  if \[ "$st" != "done" \]; then$|  if false; then|' "$1"
+  sed -i '/^gate_QA() {/,/^}/ s|^  if \[ "$st" != "done" \] \&\& \[ "$st" != "skipped" \]; then$|  if false; then|' "$1"
 }
 
 # Same family, in the bug registry: with `.*open` the legend
@@ -1465,7 +1489,12 @@ mut_QA_e2e_current_log_by_spelling() {
 }
 
 mut_REVIEW_stops_at_h3() {
-  sed -i 's|.*inside && /\^#{1,6}\[\[:space:\]\]/ { exit }.*|      inside \&\& /^###[[:space:]]/ { exit }|' "$1"
+  sed -i '/^gate_REVIEW() {/,/^}/ s@if (table) exit; next@if ($0 ~ /^###[[:space:]]/) exit; next@' "$1"
+}
+
+# The complete template must still reach the grade verdict when every required name is present.
+mut_REVIEW_required_names_unseen() {
+  sed -i '/^gate_REVIEW() {/,/^}/ s@if (!(want\[k\] in seen))@if (1)@' "$1"
 }
 
 mut_REVIEW_accepts_B() {      # any grade passes — the gate stops requiring Grade A
@@ -1970,6 +1999,9 @@ mut_PRE_path_format_warn_silent() {
 }
 mut_PRE_path_format_probe_inverted() {
   sed -i '/^cmd_preflight()/,/^}/ s@grep -c [.] )" = 1 \]; then@grep -c . )" = 99 ]; then@' "$1"
+}
+mut_PRE_merge_tree_unchecked() {
+  sed -i '/^  if .*git merge-tree --write-tree -h/c\  if true; then' "$1"
 }
 # The same warning's sentence about the KIT's stamps and killer map, unscoped again: the shape the
 # fix wave 291d9af shipped, where a target repo on a git older than 2.31 was told about a
@@ -2661,16 +2693,10 @@ mut_STATUS_complete_close_unnamed() {
   sed -i '/^cmd_status() {/,/^}/ s/^    post_merge_hint$/    :/' "$1"
 }
 
-# The hat's boundary (2026-09-03 spec). Two flags, one mutant each: dropping either one leaves the
-# session with the human's whole harness — 9 MCP servers including Gmail and Jira, 104 tools —
-# which is the measured "before". The projection prints what run_phase passes FROM THE SAME
-# VARIABLES that go into the command, and check-dry-run.sh reads that `boundary:` line, so each
-# of these dies there. The projection's `mcp=` field is the DECISION (mcp_mode is set on the same
-# line that appends the flag), so one `if false` drops the flag and the label together; the
-# second one swaps the deny list for the allow list rather than deleting the line, because
-# `boundary:` is printed from $disallowed and not from the array.
+# The dry-run sensor checks both the boundary description and the actual Claude argv.
+# The operator's MCP projection still requires the strict flag to suppress ambient servers.
 mut_RUN_strict_mcp_dropped() {
-  sed -i 's|^  if \[ -z "\$mcp" \]; then cmd+=(--strict-mcp-config); mcp_mode="<none: --strict-mcp-config>"; fi$|  if false; then cmd+=(--strict-mcp-config); mcp_mode="<none: --strict-mcp-config>"; fi|' "$1"
+  sed -i '/^run_phase() {/,/^}/ s/ --strict-mcp-config$//' "$1"
 }
 mut_RUN_disallowed_dropped() {
   sed -i '/^run_phase() {/,/^}/ s|^  disallowed="\$(hat_disallowed "\$pstep")"$|  disallowed="$ALLOWED_TOOLS"|' "$1"
@@ -2829,7 +2855,7 @@ mut_RUN_hat_extra_path_unnamed() {
   sed -i "s|HAT_WRITES_EXTRA path '\$_hwx_path' (hat \$_hwx_hat)|HAT_WRITES_EXTRA path (hat \$_hwx_hat)|" "$1"
 }
 mut_RUN_kit_touched_silent() {
-  sed -i '/^kit_guard_check() {/,/^}/ s|^  KIT_TOUCHED_WHY="the kit at |  : "the kit at |' "$1"
+  sed -i '/^kit_guard_check() {/,/^}/ s|^    KIT_TOUCHED_WHY="the kit at |    : "the kit at |' "$1"
 }
 # Issue #139: the runner measures that the kit moved, never who moved it. One mutant puts the old
 # accusation back in the row; the other sends every reading to the hat remedy, which tells a human
@@ -3457,7 +3483,7 @@ mut_HEALTH_release_line3_blind() {
 # first REVIEW of a mission stops on a file the reviewer never touched. Dies on "a file the human
 # left untracked BEFORE the session is not the hat's crossing".
 mut_RUN_hat_guard_ignores_prior_dirt() {
-  sed -i '/^hat_guard_arm() {/,/^}/ s|^  HAT_STATUS_BEFORE="\$(hat_status_lines)"$|  HAT_STATUS_BEFORE=""|' "$1"
+  sed -i '/^hat_guard_arm() {/,/^}/ s|^  HAT_STATUS_BEFORE="\$(hat_status_lines "\$REPO_ROOT" --no-renames)"$|  HAT_STATUS_BEFORE=""|' "$1"
 }
 # The habit is refused again: `sdd health --with-mutation` dies as an unknown option. Dies on
 # check-hat.sh's "--with-mutation is accepted as a synonym".
@@ -3697,7 +3723,7 @@ mut_RUN_intervention_written_on_dry_run() {
 # blocked row takes (autonomy_blocked_row), after the durable write, with a bounded lifetime and
 # never on a projection. Each mutant changes one part of that boundary.
 mut_RUN_escalation_hook_silent() {
-  sed -i 's|^autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3"; escalation_hook "$1" "$2" "$3"; }$|autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3"; }|' "$1"
+  sed -i 's|^\(autonomy_blocked_row()  { autonomy_escalation_row .*;\) escalation_hook "$1" "$2" "$3"; }$|\1 }|' "$1"
 }
 mut_RUN_escalation_hook_on_dry_run() {
   sed -i '/^escalation_hook() {/,/^}/ s|^  \[ "$DRY_RUN" = "1" \] && return 0$|  :|' "$1"
@@ -3710,7 +3736,7 @@ mut_RUN_gate_log_in_tree() {
   sed -i '/^run_check_cmd() {/,/^}/ s|logfile="$(mktemp "$(log_dir)/${label}-|logfile="$(mktemp "$REPO_ROOT/${label}-|' "$1"
 }
 mut_RUN_escalation_hook_before_ledger() {
-  sed -i 's|^autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3"; escalation_hook "$1" "$2" "$3"; }$|autonomy_blocked_row()  { escalation_hook "$1" "$2" "$3"; autonomy_escalation_row "blocked" "$1" "$2" "$3"; }|' "$1"
+  sed -i 's|^\(autonomy_blocked_row()  { \)\(autonomy_escalation_row .*;\) \(escalation_hook .*;\) }$|\1\3 \2 }|' "$1"
 }
 mut_RUN_escalation_hook_timeout_short() {
   sed -i '/^escalation_hook() {/,/^}/ s|sdd-coordination.py" hook 5 1|sdd-coordination.py" hook 1 1|' "$1"
@@ -3763,7 +3789,7 @@ mut_RUN_budget_override_note_kept() {
 # lap's override bought, and the note is lost. Caught by `--budget-override lifted on the draft
 # jump's REVIEW lap is written above the PR session it bought`.
 mut_RUN_budget_override_note_reset_on_entry() {
-  sed -i '/^mission_budget_blown() {/,/^}/ s|^  local phase="$1" spent ceiling="$BUDGET_MISSION_USD"$|&\n  BUDGET_OVERRIDE_NOTE=""|' "$1"
+  sed -i '/^mission_budget_blown() {/,/^}/ s|^  local phase="$1" spent ceiling="$BUDGET_MISSION_USD" measurement reached$|&\n  BUDGET_OVERRIDE_NOTE=""|' "$1"
 }
 mut_RUN_budget_override_not_one_shot() {
   sed -i '/^mission_budget_blown() {/,/^}/ { /^      BUDGET_OVERRIDE_NOTED=1$/d; }' "$1"
@@ -3837,10 +3863,15 @@ mut_RUN_degraded_label_blind() {
 # already all-A when it was approved, so the gate PASSES and the mission walks past a report
 # nobody read. It is the sabotage that fails OPEN, and the one a fixture of three rounds cannot
 # see: with REVIEW_MAX_ITER at 3 the two orders agree, which is exactly why check-gates.sh has to
-# spend a fourth fixture on `r10`. The `sort -V` of health_skills (bin/sdd:1339) is left ALONE —
-# the sed anchors on `ls -1d $pattern` — so what dies is the picker and nothing else.
+# spend a fourth fixture on `r10`. Reuse the mutation scoped to the handoff picker, which
+# keeps the version sort in health_skills intact.
+# An overdue operator increment reaches the model when admission ignores its owner.
+mut_RUN_operator_turn_bypass() {
+  sed -i '/^exec_operator_wait() {/,/^}/ s@^  \[ -n "\$GATE_EXEC_OPERATOR" \] || return 1$@  return 1@' "$1"
+}
+
 mut_RUN_sort_lexi() {
-  sed -i 's@ls -1d $pattern 2>/dev/null | sort -V@ls -1d $pattern 2>/dev/null | sort@' "$1"
+  mut_CENSUS_boot_bill_lexicographic "$1"
 }
 
 # Turns the existence guard into a tautology, so `sdd install` walks into the sed again with a
@@ -4432,7 +4463,7 @@ mut_APPROVE_commits_only_missao() {
 # on the branch the plan now lives on. Only visible because the approve fixture leaves its ADR
 # UNTRACKED — committed and intact, leaving it out would change nothing in the diff.
 mut_APPROVE_adr_file_left_out() {
-  sed -i '/^cmd_approve() {/,/^}/ s@^         paths+=( "\$adr_value" )$@         :@' "$1"
+  sed -i '/^cmd_approve() {/,/^}/ s@^    paths+=( "\$adr_value" )$@    :@' "$1"
 }
 
 # The ORDER of the two guards in cmd_run, not their presence. Both calls stay — the warning simply
@@ -5075,7 +5106,7 @@ mut_KAIZEN_guard_floor_unpublished() {
 # incident, the inline retry and `sdd retry`. It survives the two control regimes on purpose —
 # a guard that has gone quiet is invisible to any world where nothing should have been said.
 mut_RUN_kit_touched_blind() {
-  sed -i 's@\[ "$kit_after" = "$KIT_GUARD_BEFORE" \] && return 0@[ true ] \&\& return 0@' "$1"
+  sed -i '/^kit_guard_check() {/,/^}/ s@\[ "$kit_after" = "$KIT_GUARD_BEFORE" \] && \[ "$unreadable" = 0 \] && return 0@[ true ] \&\& [ "$unreadable" = 0 ] \&\& return 0@' "$1"
 }
 
 # The guard stops excluding the kit's OWN missions and starts warning on every phase of every kit
@@ -5185,7 +5216,7 @@ mut_RUN_kit_guard_tree_unarmed() {
 # kit (#233, sales_quote). Caught by `kit-guard: the BLOCKED line names the commit the kit gained …`
 # and the `named` term of the already-dirty assertion.
 mut_RUN_kit_touched_says_nothing_changed() {
-  sed -i '/^kit_guard_check() {/,/^}/ { /^  KIT_TOUCHED_WHY="${KIT_TOUCHED_WHY:+/d; }' "$1"
+  sed -i '/^kit_guard_check() {/,/^}/ { /^    KIT_TOUCHED_WHY="${KIT_TOUCHED_WHY:+/d; }' "$1"
 }
 # The three rules of kit_guard_changes that only the reason shows (final review of
 # 20261006-lote-5-o-que-o-lote-4-deixou, findings 6 and 8): a path dirty before the phase and clean
@@ -5266,10 +5297,10 @@ mut_RUN_hat_status_z_newline() {
 # retargeted to an identical file compares equal. Both silent; both caught by `kit-guard: an
 # already-dirty symlink retargeted to an identical file stops the line …` in check-autonomy.sh.
 mut_RUN_kit_guard_link_unhashed() {
-  sed -i '/^kit_guard_tree() {/,/^}/ s|do \[ -L "${e:3}" \] \&\& printf|do false \&\& printf|' "$1"
+  sed -i '/^kit_guard_tree() {/,/^}/ s|if \[ -L "\$SDD_HOME/\$path" \]; then|if false; then|' "$1"
 }
 mut_RUN_kit_guard_link_followed() {
-  sed -i '/^kit_guard_tree() {/,/^}/ s|$(readlink -- "${e:3}" \| md5sum|$(cat -- "${e:3}" \| md5sum|' "$1"
+  sed -i '/^kit_guard_tree() {/,/^}/ s|$(readlink -- "\$SDD_HOME/\$path" \| md5sum|$(cat -- "\$SDD_HOME/\$path" \| md5sum|' "$1"
 }
 
 # ---------------------------------------------------------------------------
@@ -5596,7 +5627,7 @@ mut_LEDGER_progress_leaks_across_phases() {
 # else, the witness `and the refusal that produced it is the Jidoka one` staying green beside it to
 # prove the fixture still reaches the Jidoka arm rather than some other refusal.
 mut_EXEC_blocked_publishes_count() {
-  sed -i 's@^  if \[ "\$blocked" -gt 0 \]; then GATE_WHY=@  if [ "$blocked" -gt 0 ]; then GATE_EXEC_PENDING="$pending"; GATE_EXEC_TOTAL="$total"; GATE_WHY=@' "$1"
+  sed -i '/^gate_EXEC() {/,/^}/ s@^    GATE_WHY="\$blocked increment@    GATE_EXEC_PENDING="$pending"; GATE_EXEC_TOTAL="$total"; GATE_WHY="$blocked increment@' "$1"
 }
 
 # The inline retry goes back to seeding its `pending_before` from `exec_after` ALONE — the spelling
@@ -6527,6 +6558,17 @@ mut_RUN_review_scope_quotepath_default() {   # since the hat's boundary: the dif
   sed -i '/^hat_diff_names() {/,/^}/ s@ -c core\.quotePath=false diff --name-only @ diff --name-only @' "$1"
 }
 
+mut_RUN_hat_rename_detection() {
+  sed -i '/^hat_diff_names() {/,/^}/ s|diff --name-only --no-renames|diff --name-only|' "$1"
+}
+mut_RUN_hat_staged_rename_before() {
+  sed -i '/^hat_guard_arm() {/,/^}/ s@hat_status_lines "\$REPO_ROOT" --no-renames@hat_status_lines@' "$1"
+}
+
+mut_RUN_hat_staged_rename_after() {
+  sed -i '/^hat_guard_check() {/,/^}/ s@hat_status_lines "\$REPO_ROOT" --no-renames@hat_status_lines@' "$1"
+}
+
 # The guard above, firing correctly — and taking the runner down with it. `pipeline_log_line` ends
 # in a redirection, and under `set -e` a redirection that fails kills the shell where it happens:
 # with `.sdd/logs/<mission>/pipeline.log` unwritable (a chmod, a read-only mount, a full disk), the
@@ -6683,7 +6725,7 @@ mut_PLAN_adr_tbd_accepted() {
 # not on disk now. Blind, an ADR deleted or renamed after approval leaves the pipeline running
 # against a decision that no longer exists, and nothing anywhere reads it again.
 mut_EXEC_adr_drift_blind() {
-  sed -i '/^gate_EXEC() {/,/^}/ s@^  adr_gate_verdict exec || return 1$@  :@' "$1"
+  sed -i '/^gate_EXEC() {/,/^}/ s@^  if ! adr_gate_verdict exec; then$@  if false; then@' "$1"
 }
 
 # `warn` that says nothing is `off` with a config key that reads as set — the label without the
@@ -6691,7 +6733,7 @@ mut_EXEC_adr_drift_blind() {
 # migration countable: without it, "we are on warn and it is quiet" and "we are on warn and nobody
 # is looking" are the same sentence.
 mut_RUN_adr_warn_silent() {
-  sed -i '/^cmd_run() {/,/^}/ s@^        autonomy_degraded_row "adr-check" "EXEC" "$GATE_ADR_WARN_WHY"$@        :@' "$1"
+  sed -i '/^cmd_run() {/,/^}/ s@^        autonomy_degraded_row "adr-check" "EXEC" .*@        :@' "$1"
 }
 
 # adr_declare picks the dialect from what is on DISK and adr_spec_link is the reader of the same
@@ -6737,7 +6779,21 @@ mut_ADR_link_outside_namespace() {
 # undo it. Without the rollback the ADR stays on disk pointing one way and the retry advances the
 # id — every attempt burning a number adr_next_id will never hand out again.
 mut_ADR_no_rollback_on_declare_fail() {
-  sed -i '/^adr_new() {/,/^}/ s@^    rm -f "$path"$@    :@' "$1"
+  sed -i '/^adr_new() {/,/^}/ s@^  trap .adr_allocation_rollback .* EXIT$@  :@' "$1"
+}
+
+mut_ADR_rollback_removes_published() {
+  sed -i '/^adr_allocation_rollback() {/,/^}/ s@^    if adr_spec_link "\$spec".*return 0; fi$@    :@' "$1"
+}
+
+mut_ADR_alloc_unlocked() {
+  sed -i '/^adr_new() {/,/^}/ s@flock -x "\$adr_lock_fd"@true@' "$1"
+}
+mut_ADR_alloc_worktree_lock() {
+  sed -i '/^adr_new() {/,/^}/ s@>>"\$common/sdd-adr-allocation.lock"@>>"$root/.sdd/adr-allocation.lock"@' "$1"
+}
+mut_ADR_alloc_shared_lock() {
+  sed -i '/^adr_new() {/,/^}/ s@flock -x "\$adr_lock_fd"@flock -s "$adr_lock_fd"@' "$1"
 }
 
 # The preflight exists to answer "will the phases run here?" before a session is paid for. Reading
@@ -7124,15 +7180,34 @@ mut_RUN_install_guess_unsaid() {
 # ADR sdd adr new wrote `proposed` reaches the approval commit `proposed`. Caught by "sdd approve
 # turns the proposed ADR that adr: names into accepted, in the approval commit" (check-gates.sh).
 mut_RUN_approve_adr_left_proposed() {
-  sed -i '/^cmd_approve() {/,/^}/ s@^         adr_accept "\$REPO_ROOT/\$adr_value"$@         : "$REPO_ROOT/$adr_value"@' "$1"
+  sed -i '/^cmd_approve() {/,/^}/ s@^    adr_accept "\$REPO_ROOT/\$adr_value"$@    : "$REPO_ROOT/$adr_value"@' "$1"
 }
 # The adr: containment dropped (CodeRabbit on PR #391): `../x.md` and a path through a directory
 # symlinked out of the tree reach adr_accept again, which rewrites the Status line of a file outside
 # the checkout. Caught by "sdd approve leaves an ADR that resolves outside the checkout as it is, says
 # so, and commits the mission without it" (check-gates.sh).
 mut_RUN_approve_adr_outside_rewritten() {
-  sed -i '/^cmd_approve() {/,/^}/ s@ \&\& ! adr_dir_contained "\$REPO_ROOT" "\$adr_value"; then$@ \&\& false; then@' "$1"
+  sed -i '/^approval_adr_path() {/,/^}/ s@ \&\& ! adr_dir_contained "\$REPO_ROOT" "\$adr_value"; then$@ \&\& false; then@' "$1"
 }
+
+# Without the refusal, approval proceeds even when the inventory has external paths.
+mut_RUN_approve_external_ignored() {
+  sed -i '/^approval_check_changes() {/,/^}/ s@^  if \[ -n "\${external\[0\]+x}" \]; then$@  if false; then@' "$1"
+}
+# The PLAN gate accepts an unbound mitigation when it skips the structural validator.
+mut_RUN_plan_risk_links_ignored() {
+  sed -i '/^gate_PLAN() {/,/^}/ s@^  plan_risk_links || return 1$@  :@' "$1"
+}
+# Approval must validate the destination checkpoint before writing consent.
+mut_RUN_approve_post_switch_risks_ignored() {
+  sed -i '/^cmd_approve() {/,/^}/ {
+    /^  ensure_mission_branch$/ {
+      n
+      s@^  plan_risk_links required || die "\$GATE_WHY"$@  :@
+    }
+  }' "$1"
+}
+
 # Item I of TODO.md, one mutant per half of "sdd status names the TEST_CMD before the gate that
 # runs it, and a missing mission is told about --no-gates" (check-gates.sh): the announcement in
 # run_check_cmd turned into a no-op, and the --no-gates taken out of the not-found message.
@@ -7254,8 +7329,8 @@ mut_WORKER_allows_merge_at_plan() {
 mut_WORKER_allows_ignores_lot() {
   sed -i '/^cmd_allows() {/,/^}/ s@^    effective_level "\$1" "\$lot" @    effective_level "$1" "" @' "${1%/*}/sdd-worker"
 }
-# The filter of the campaign's missions dropped from the sum: every line of the ledger counts, other
-# campaigns' and other repos' included. Caught by "budget: the sum counts the campaign's missions and
+# The legacy mission filter is dropped: a row can count without a mission in the inventory.
+# Caught by "budget: the sum counts the campaign's missions and
 # no other" (check-worker.sh).
 mut_WORKER_budget_counts_every_mission() {
   sed -i '/^cmd_budget() {/,/^}/ s@(\.mission | IN(\$ARGS\.positional\[\]))@true@' "${1%/*}/sdd-worker"
@@ -7297,7 +7372,7 @@ mut_WORKER_ready_codex_any_sha() {
 # An unresolved review thread no longer stops the merge. Caught by "pr-ready: one open thread fails
 # threads" (check-worker.sh).
 mut_WORKER_ready_threads_unread() {
-  sed -i '/^cmd_pr_ready() {/,/^}/ s@^  if \[ "\$open" -ne 0 \]; then$@  if false; then@' "${1%/*}/sdd-worker"
+  sed -i '/^review_findings_ready() {/,/^}/ s@^  if \[ "\$open" -ne 0 \]; then$@  if false; then@' "${1%/*}/sdd-worker"
 }
 # The state and the mergeability are no longer read: a conflicting or closed pull request is ready.
 # Caught by "pr-ready: a conflicting or closed pull request fails mergeable" (check-worker.sh).
@@ -7383,7 +7458,7 @@ mut_WORKER_cap_file_unread() {
 # budget. Caught by "cap: a repo config that sets BUDGET_MISSION_USD above the signed mission cap,
 # or to 0, stops budget and names the key" (check-worker.sh).
 mut_WORKER_cap_caller_env_leaks() {
-  sed -i '/^config_key() {/,/^}/ s@^    \[ "\$#" -lt 3 \] || printf -v "\$key" .%s. "\$3"$@    :@' "${1%/*}/sdd-worker"
+  sed -i '/^config_key() {/,/^}/ s@^    \[ "\$#" -lt 3 \] || export "\$key=\$3"$@    :@' "${1%/*}/sdd-worker"
 }
 # A zero in the repo's config holds as a cap: BUDGET_MISSION_USD=0 is no ceiling for the runner, and
 # the worker would launch a mission with none. Caught by "cap: a repo config that sets
@@ -7520,11 +7595,11 @@ mut_WORKER_pr_ready_rewrites_index() {
   sed -i '/^cmd_pr_ready() {/,/^}/ s/GIT_OPTIONAL_LOCKS=0 \(git -C "\$dir" -c core\.quotePath=false status\)/\1/' "${1%/*}/sdd-worker"
 }
 # The reviewed head no longer has to be an ancestor of the head: a round over a commit the pull
-# request dropped reads as a review of this history (achado #9 of the mission's review r5). Caught
+# request dropped reads as a review of this history, while Git errors still block. Caught
 # by "range: a commit after the reviewed head that touches code, a merge resolution and a reviewed
 # head the pull request does not carry each fail review" (check-worker.sh).
 mut_WORKER_range_ancestry_unchecked() {
-  sed -i '/^cmd_pr_ready() {/,/^}/ s@^  if \[ "\$anc" -eq 1 \]; then$@  if false; then@' "${1%/*}/sdd-worker"
+  sed -i '/^cmd_pr_ready() {/,/^}/ s@^  anc=0; git .* || anc=\$?$@&; [ "$anc" -ne 1 ] || anc=0@' "${1%/*}/sdd-worker"
 }
 # Each commit of the range is judged by the diff between the two ends again: a change to code made
 # after the round and reverted before the head is never seen (achado #10 of the mission's review r5).
@@ -7692,7 +7767,7 @@ mut_WORKER_criteria_counted() {
 # Caught by "criteria: a round that leaves out the row of a criterion fails review and names it, an A
 # in every row present is not an A in every criterion" (check-worker.sh).
 mut_WORKER_criteria_past_heading() {
-  sed -i '/^round_missing() {/,/^}/ s@^\(    /^#+\[ \\t]/ \){ exit }$@\1{ next }@' "${1%/*}/sdd-worker"
+  sed -i "/^GRADE_TABLE_AWK='\$/,/^'\$/ s/if (table) exit; next/next/" "${1%/*}/sdd-worker"
 }
 # The base is no longer read: a mission merged into it whose worktree was removed, with the
 # campaign's checkout behind, is found nowhere, next plans its lot again and budget forgets its
@@ -7723,13 +7798,44 @@ mut_WORKER_gone_copy_shown() {
 mut_WORKER_reuse_limit_dropped() {
   sed -i '/^# a merged pull request of an earlier use of the same branch name makes the lot done/d' "${1%/*}/sdd-worker"
 }
-# The comment of cmd_pr_ready stops naming the CHANGES_REQUESTED review with no inline comment among
-# what the verb does not read (decision 1 of the owner on the mission's review r6). Caught by
-# "blind: cmd_pr_ready and docs/pipeline.md declare what pr-ready does not read — the body of a
-# review, a CHANGES_REQUESTED with no inline comment, local/ci — and point at TODO.md"
-# (check-worker.sh).
-mut_WORKER_blind_limit_dropped() {
-  sed -i '/^# .*`CHANGES_REQUESTED` that carries no inline comment/d' "${1%/*}/sdd-worker"
+# Skipping the review body check clears a finding with no disposition.
+# Caught by "review findings have verified dispositions" (check-worker.sh).
+mut_WORKER_body_disposition_unchecked() {
+  sed -i '/^review_findings_ready() {/,/^}/ s@^    if ! jq -e .*review_disposition_commit .*; then$@    if false; then@' "${1%/*}/sdd-worker"
+}
+# An edited worker reply can hide a recorded follow-up if its ID does not select the thread.
+mut_WORKER_comment_claim_ignored() {
+  sed -i '/^review_findings_ready() {/,/^}/ s@^      any(.*\$claims\.comment.*) or$@      false or@' "${1%/*}/sdd-worker"
+}
+# A published claim keeps a resolved thread's follow-ups under verification.
+mut_WORKER_historical_claims_ignored() {
+  sed -i '/^review_historical_claims() {/,/^}/ s@^  if \[ "\$3" = "\[\]" \]; then$@  if true; then@' "${1%/*}/sdd-worker"
+}
+# A known follow-up cannot stand in for the original finding or the worker reply.
+mut_WORKER_displaced_followup_ignored() {
+  sed -i '/^review_followup_positions() {/,/^}/ s@^  if \[ -n "\$displaced_comment" \]; then$@  if false; then@' "${1%/*}/sdd-worker"
+}
+# The worker must check a known follow-up's position before any remote write.
+mut_WORKER_prewrite_followup_position_ignored() {
+  sed -i '/^cmd_review_findings() {/,/^}/ s@^    review_followup_positions .* || return .*@    :@' "${1%/*}/sdd-worker"
+}
+# An initial empty inventory cannot stand in for verified historical claims.
+mut_WORKER_empty_history_reused() {
+  sed -i '/^cmd_review_findings() {/,/^}/ s@^    if \[ "\$GH_THREADS" = "\[\]" \]; then history=""; fi$@    :@' "${1%/*}/sdd-worker"
+}
+# A follow-up recorded in the current round needs a matching comment in the inventory.
+mut_WORKER_missing_comment_ignored() {
+  sed -i '/^review_findings_ready() {/,/^}/ s@^  if \[ -n "\$missing_comment" \]; then$@  if false; then@' "${1%/*}/sdd-worker"
+}
+# Without the status verdict, an untested head can merge.
+# Caught by "merge requires local ci on the tested head" (check-worker.sh).
+mut_WORKER_local_ci_ignored() {
+  sed -i '/^cmd_pr_ready() {/,/^}/ s@^  if \[ "\$ci" != success \]; then$@  if false; then@' "${1%/*}/sdd-worker"
+}
+# Skipping the grill check lets the PR body misstate a committed decision.
+# Caught by "merge binds answers and consent to head" (check-worker.sh).
+mut_WORKER_grill_body_unchecked() {
+  sed -i '/^cmd_pr_ready() {/,/^}/ s/^  pr_grill_ready .*$/  :/' "${1%/*}/sdd-worker"
 }
 # The campaign ceiling is read between acts again (achado #3 of the mission's review r6): with
 # 9.50 left of 200 and a mission cap of 40, budget answers rc 0 and the next run may end past the
@@ -7760,7 +7866,7 @@ mut_WORKER_codex_unknown_cost_unchecked() {
 # Estimated API usage belongs to the separate subtotal. Treating it as actual spend makes
 # the signed ceiling claim that it covers billing the harness did not report.
 mut_WORKER_codex_estimate_billed() {
-  sed -i 's@\.cost_usd | select(measured)\] as \$mission_amounts@(.cost_usd // .estimated_cost_usd) | select(measured)] as $mission_amounts@' "${1%/*}/sdd-worker"
+  sed -i 's@row.get("cost_usd") for row in rows@(row.get("cost_usd") if row.get("cost_usd") is not None else row.get("estimated_cost_usd")) for row in rows@' "${1%/*}/sdd-worker"
 }
 # A left equal to the mission cap stops: the run that would end the campaign at its ceiling exactly
 # is refused. Caught by "budget: at the ceiling or above it the verb leaves rc 1" (the boundary
@@ -7790,7 +7896,7 @@ mut_WORKER_derived_lot_label() {
 # this one, and merge is allowed. Caught by "derived: …" (check-worker.sh), the world another
 # campaign.
 mut_WORKER_derived_campaign_unchecked() {
-  sed -i '/^cmd_allows() {/,/^}/ s@^    if \[ "\$mc" != "\$id" \]; then$@    if false; then@' "${1%/*}/sdd-worker"
+  sed -i '/^cmd_allows() {/,/^}/ s@^    elif \[ "\$mc" != "\$id" \]; then$@    elif false; then@' "${1%/*}/sdd-worker"
 }
 # A mission whose lot: is empty is read as no lot, which answers the signed level over every ceiling.
 # Caught by "derived: …" (check-worker.sh), the world no lot.
@@ -7814,23 +7920,6 @@ mut_WORKER_derived_plan_by_mission() {
 # worlds no 00-missao.md and no folder.
 mut_WORKER_derived_missing_file_asks() {
   sed -i '/^cmd_allows() {/,/^}/ s@^    if \[ ! -f "\$mf" \]; then$@    if false; then@' "${1%/*}/sdd-worker"
-}
-# The header of campaign_set stops declaring that a mission of the campaign that never reached the
-# base and whose worktree was removed is found nowhere, and that its spend leaves the sum (achado #1
-# of the mission's review r7): the limit is kept, and silent. Caught by "discarded: a mission that
-# never reached the base and whose worktree was removed leaves the sum of budget, rc 0, and
-# campaign_set, cmd_budget, docs/pipeline.md and the template declare it with what the owner does"
-# (check-worker.sh).
-mut_WORKER_discarded_limit_dropped() {
-  sed -i '/^# campaign_set <root> <id>/,/^campaign_set() {$/ { /^# never reached the base and whose worktree was removed is found nowhere/d }' \
-    "${1%/*}/sdd-worker"
-}
-# The comment of cmd_budget stops telling the owner what to do until a source of that mission
-# exists: remove its worktree only after signing a campaign ceiling lower by what it spent. Caught
-# by "discarded: …" (check-worker.sh).
-mut_WORKER_discarded_remedy_dropped() {
-  sed -i '/^# budget <campaign-dir>/,/^cmd_budget() {$/ s/remove the worktree of a mission that will not reach the base only after/remove the worktree of a mission that will not reach the base after/' \
-    "${1%/*}/sdd-worker"
 }
 # campaign_set compares the HANDOFF_DIR of a worktree of the set as written again, and the runner
 # reads it normalised (load_config): `././docs/handoffs//` there and `docs/handoffs` in the campaign
@@ -7926,7 +8015,10 @@ mut_REVIEW_head_diff_failure_passes() {
 # writes: in the range passes" (check-gates.sh), and by the range-diff stub, which fails the spelling
 # with the option only.
 mut_REVIEW_head_range_quoted() {
-  sed -i '/^review_head_ok()/,/^}/ s| -c core.quotePath=false diff --name-only "$sha" "$rc_commit"| diff --name-only "$sha" "$rc_commit"|' "$1"
+  sed -i '/^review_head_ok()/,/^}/ s| -c core.quotePath=false diff --name-only --no-renames "$sha" "$rc_commit"| diff --name-only --no-renames "$sha" "$rc_commit"|' "$1"
+}
+mut_REVIEW_head_rename_detection() {
+  sed -i '/^review_head_ok()/,/^}/ s|diff --name-only --no-renames|diff --name-only|' "$1"
 }
 # The gate's shape is capped at 40 hex again: a SHA-256 repository's round is refused as no commit.
 # Caught by "gate_REVIEW: a 64-hex reviewed_head of a SHA-256 repository reaches the range rule".
@@ -7944,6 +8036,7 @@ CATALOG=(
   REVIEW_head_signature_shown
   REVIEW_head_diff_failure_passes
   REVIEW_head_range_quoted
+  REVIEW_head_rename_detection
   COORD_review_base_locked
   RUN_review_base_absent_as_base
   RUN_review_base_commit_unchecked
@@ -8193,6 +8286,7 @@ CATALOG=(
   QA_e2e_unnamed_project_dropped
   QA_e2e_current_log_by_spelling
   REVIEW_stops_at_h3
+  REVIEW_required_names_unseen
   REVIEW_accepts_B
   REVIEW_every_row_as_prose
   REVIEW_floor_ignored
@@ -8263,6 +8357,7 @@ CATALOG=(
   PRE_testcmd_never_run
   PRE_path_format_warn_silent
   PRE_path_format_probe_inverted
+  PRE_merge_tree_unchecked
   PRE_path_format_kit_note_unscoped
   PRE_path_format_kit_note_never
   RUN_approve_next_unconditional
@@ -8496,6 +8591,7 @@ CATALOG=(
   RUN_escalations_no_axis
   RUN_degraded_label_blind
   RUN_sort_lexi
+  RUN_operator_turn_bypass
   RUN_install_no_guard
   RUN_install_writes_through_link
   RUN_on_axis_forked
@@ -8800,6 +8896,9 @@ CATALOG=(
   RUN_config_path_keys_raw
   RUN_config_path_keys_unvalidated
   RUN_review_scope_quotepath_default
+  RUN_hat_rename_detection
+  RUN_hat_staged_rename_before
+  RUN_hat_staged_rename_after
   RUN_journal_write_stops_the_line
   RUN_journal_raw_redirection_error
   RUN_ledger_raw_redirection_error
@@ -8810,12 +8909,16 @@ CATALOG=(
   ADR_dir_escapes_repo
   ADR_link_outside_namespace
   ADR_no_rollback_on_declare_fail
+  ADR_rollback_removes_published
   ADR_preflight_skips_validation
   ADR_dir_glob_chars
   ADR_dir_symlink_escape
   ADR_number_mismatch_blind
   ADR_bare_number_blind
   ADR_alloc_no_excl
+  ADR_alloc_unlocked
+  ADR_alloc_worktree_lock
+  ADR_alloc_shared_lock
   ADR_alloc_refs_unread
   ADR_alloc_worktrees_unread
   ADR_alloc_source_unnamed
@@ -8843,6 +8946,9 @@ CATALOG=(
   RUN_install_guess_unsaid
   RUN_approve_adr_left_proposed
   RUN_approve_adr_outside_rewritten
+  RUN_approve_external_ignored
+  RUN_plan_risk_links_ignored
+  RUN_approve_post_switch_risks_ignored
   RUN_status_suite_unannounced
   RUN_missing_mission_no_gates_unsaid
   RUN_mission_dash_unrefused
@@ -8936,7 +9042,15 @@ CATALOG=(
   WORKER_gone_failure_swallowed
   WORKER_gone_copy_shown
   WORKER_reuse_limit_dropped
-  WORKER_blind_limit_dropped
+  WORKER_body_disposition_unchecked
+  WORKER_comment_claim_ignored
+  WORKER_historical_claims_ignored
+  WORKER_displaced_followup_ignored
+  WORKER_prewrite_followup_position_ignored
+  WORKER_empty_history_reused
+  WORKER_missing_comment_ignored
+  WORKER_local_ci_ignored
+  WORKER_grill_body_unchecked
   WORKER_ceiling_room_unchecked
   WORKER_ceiling_cap_rounded
   WORKER_ceiling_float_compare
@@ -8949,8 +9063,6 @@ CATALOG=(
   WORKER_derived_from_unnamed
   WORKER_derived_plan_by_mission
   WORKER_derived_missing_file_asks
-  WORKER_discarded_limit_dropped
-  WORKER_discarded_remedy_dropped
   WORKER_handoff_dir_unnormalized
 )
 
@@ -8972,13 +9084,13 @@ in_gap_list() { # in_gap_list <slug>
 }
 
 sandbox() { # sandbox <target-dir> — the whole kit the suite needs, and nothing more
-  mkdir -p "$1"
+  mkdir -p "$1" || return 1
   # `agents/` earned its place here the day check-preflight.sh started asserting that a drifted
   # .claude/agents/ copy fails: its fixture runs `sdd install`, and with no agents/ to install from
   # there is no copy to drift — the assertions would pass vacuously in every sandbox while the
   # control run stayed green. It is NOT copied for check-lang.sh, which reads it too but is guarded
   # out of the mutants; adding it here does not make that guard removable.
-  cp -r "$ROOT/bin" "$ROOT/tests" "$ROOT/templates" "$ROOT/config" "$ROOT/agents" "$1/"
+  cp -r "$ROOT/bin" "$ROOT/tests" "$ROOT/templates" "$ROOT/config" "$ROOT/agents" "$1/" || return 1
   # `CLAUDE.md` and `TODO.md` earned their place the day check-health.sh started demanding that the
   # backlog-ratchet policy be written in both: that rule resolves them from its OWN kit root, which
   # inside a sandbox is the sandbox. Absent, the rule has nowhere to live and REFUSES — correctly,
@@ -8989,27 +9101,27 @@ sandbox() { # sandbox <target-dir> — the whole kit the suite needs, and nothin
   # probe of check-worker.sh reads both from its own kit root, and without them the control run of
   # `--only WORKER_unknown_verb_accepted check-worker.sh` went red on that probe — measured in
   # 20261117-o-worker-orquestrador, I10. Read, never mutated: out of the stamp key.
-  cp "$ROOT/CLAUDE.md" "$ROOT/TODO.md" "$ROOT/README.md" "$ROOT/CONTEXT.md" "$1/"
+  cp "$ROOT/CLAUDE.md" "$ROOT/TODO.md" "$ROOT/README.md" "$ROOT/CONTEXT.md" "$1/" || return 1
   # `docs/adr` and NOT `docs`: check-kaizen.sh asserts the runner still names ADR 0003, and the
   # sabotage that strips the citation has to be able to kill it INSIDE a mutant. Three small files,
-  # against a `docs/` tree whose handoffs are megabytes and which no sensor here reads — the
-  # sensors that DO read the rest of docs/ (check-todo.sh, check-checkpoint.sh) are the ones
-  # run-all.sh guards out under SDD_MUTANT, so this stays the whole kit the suite needs and nothing
-  # more.
-  mkdir -p "$1/docs"
-  cp -r "$ROOT/docs/adr" "$1/docs/"
+  # against a `docs/` tree whose handoffs are megabytes. The sensors that traverse the tree
+  # (check-todo.sh, check-checkpoint.sh) are guarded out under SDD_MUTANT.
+  mkdir -p "$1/docs" || return 1
+  cp -r "$ROOT/docs/adr" "$1/docs/" || return 1
   # `docs/pipeline.md`, one file and not the tree, for the same reason: check-kaizen.sh compares the
   # sdd:series-fields block of it with the keys the series prints (issue 98), and the mutant that
   # renames a key in kaizen_series has to die INSIDE a sandbox. Without the file the control run
   # went red on "one series-fields block" — measured, the first --only of that mutant. Like docs/adr
   # it is read whatever the mutant is, never mutated, so it stays out of the stamp key.
-  cp "$ROOT/docs/pipeline.md" "$1/docs/"
+  # check-hat.sh also checks three operator guides in the sandbox itself.
+  cp "$ROOT/docs/pipeline.md" "$ROOT/docs/finding-prs.md" "$ROOT/docs/plan-only.md" \
+    "$ROOT/docs/failure-modes.md" "$1/docs/" || return 1
   # `commands/`, the fifth entry born the same way: check-hat.sh asserts that /sdd-plan shows the
   # plan and asks YES or NO before `sdd approve`, reading commands/sdd-plan.md from its own kit root.
   # Absent here, the control run went red on that probe (`awk: cannot open`) and `sdd health` read
   # HARNESS-BROKEN before a single mutant ran — measured on the first health of PR #222, which no
   # fast step could have seen: `--anchors` copies only bin/. Read, never mutated: out of the stamp key.
-  cp -r "$ROOT/commands" "$1/"
+  cp -r "$ROOT/commands" "$1/" || return 1
   # `.gitignore`, the sixth, the same way: check-autonomy.sh builds its fake kit with the kit's real
   # ignore rules (regime 2c — an editor's swap file is not the kit), copied from its own kit root.
   # Absent here, that `cp` failed in silence, the swap file reached `git status`, the control went
@@ -9062,22 +9174,241 @@ apply_mutant() {
   return 0
 }
 
+# The entry point witness runs with the same fixed shell environment every time.
+# Its source and the sourced helper are pinned to the versions whose inputs were
+# audited. A changed script needs a new audit before its verdict can be reused.
+mutation_witness() { # mutation_witness <sandbox>
+  (
+    cd -- "$1" || return 2
+    /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C GIT_CONFIG_NOSYSTEM=1 \
+      GIT_CONFIG_GLOBAL=/dev/null SDD_MUTANT=1 \
+      /usr/bin/timeout --foreground --kill-after=10 60 /usr/bin/bash ./tests/check-entrypoint.sh
+  )
+}
+
+run_mutation_suite() { # run_mutation_suite <sandbox> <first-step>
+  SDD_MUTANT=1 SDD_MUTANT_FIRST="$2" SDD_MUTATION_WITNESS_ROOT="$1" "$1/tests/run-all.sh"
+}
+
+mutation_witness_caught() { # mutation_witness_caught <log> (the caller checks rc 1)
+  grep -Fxq "$WITNESS_FAILURE" "$1"
+}
+
+mutation_witness_system() {
+  local tool out path
+  local -a binaries=() libraries=()
+  [ -z "${BASH_ENV:-}${ENV:-}${LD_PRELOAD:-}${LD_LIBRARY_PATH:-}" ] || return 1
+  # This first profile is limited to fixed Linux userland tools and their libraries.
+  # Locale and Git configuration are fixed by mutation_witness above.
+  for tool in bash basename cat dirname env git grep id mkdir mktemp rm timeout wc; do
+    path="/usr/bin/$tool"
+    [ -f "$path" ] && [ -x "$path" ] || return 1
+    binaries+=("$path")
+    out="$(/usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C /usr/bin/ldd "$path")" || return 1
+    [[ "$out" != *"not found"* ]] || return 1
+    out="$(/usr/bin/awk '$1 ~ /^\// {print $1} $2 == "=>" && $3 ~ /^\// {print $3}' <<< "$out")" || return 1
+    [ -n "$out" ] || return 1
+    while read -r path; do
+      libraries+=("$path")
+    done <<< "$out"
+  done
+  [ "${#libraries[@]}" -gt 0 ] || return 1
+  {
+    printf '%s\n' "${binaries[@]}" "${libraries[@]}" | LC_ALL=C sort -u |
+      xargs -r -d '\n' sha256sum &&
+      uname -sr && id -u
+  } || return 1
+}
+
+mutation_witness_key() { # mutation_witness_key <sandbox> <observed-system>
+  local box="$1" system="$2" path files
+  [ -n "$system" ] || return 1
+  (
+    cd -- "$box" || return 1
+    for path in tests/check-entrypoint.sh tests/isolate-git.sh tests/run-all.sh bin/sdd; do
+      [ -f "$path" ] && [ ! -L "$path" ] && [ -r "$path" ] || return 1
+    done
+    sha256sum --check --status <<'HASHES' || return 1
+0dc87a6d0e8a79a53d1d391b5ec3b929a28b898f7dbb4c25eb34165a7c9f0e0b  tests/check-entrypoint.sh
+265bb35122f9774cfc8376c7e3371310d2bbdd79f6929056fd28a02fee002a0e  tests/isolate-git.sh
+HASHES
+    files="$(sha256sum bin/sdd tests/run-all.sh tests/check-mutation.sh &&
+             stat -c '%a %n' bin/sdd tests/run-all.sh tests/check-mutation.sh \
+               tests/check-entrypoint.sh tests/isolate-git.sh)" || return 1
+    digest="$(sha256sum <<< "$system $files")" || return 1
+    printf '%s\n' "${digest%% *}"
+  )
+}
+
+mutation_receipt_hit() { # mutation_receipt_hit <file> <slug> <witness-key>
+  local receipt="$1" slug="$2" key="$3"
+  local size revision observation
+  local -a lines=()
+  [ -f "$receipt" ] && [ ! -L "$receipt" ] && [ -s "$receipt" ] || return 1
+  size="$(stat -c '%s' -- "$receipt")" && [ "$size" -le 1024 ] || return 1
+  mapfile -t lines < "$receipt" || return 1
+  [ "${#lines[@]}" = 6 ] && [[ "${lines[3]}" =~ ^[0-9a-f]{40}(-|[0-9a-f]{24}-)[a-zA-Z0-9_.-]+$ ]] || return 1
+  revision="${lines[3]%%-*}"
+  git -C "$ROOT" cat-file -e "$revision^{commit}" 2>/dev/null || return 1
+  observation="$receipt.observations/${lines[3]}"
+  cmp -s -- "$receipt" <(mutation_receipt_body "$slug" "$key" "${lines[3]}" "$observation")
+}
+
+mutation_receipt_body() { # mutation_receipt_body <slug> <witness-key> <execution-id> <observation>
+  local slug="$1" key="$2" origin="$3" dir="$4" file size
+  for file in suite.log witness.log; do
+    [ -f "$dir/$file" ] && [ ! -L "$dir/$file" ] || return 1
+    size="$(stat -c '%s' -- "$dir/$file")" && [ "$size" -le 32768 ] || return 1
+    mutation_witness_caught "$dir/$file" || return 1
+  done
+  [ "$(killer_of "$dir/suite.log")" = "$WITNESS_STEP" ] || return 1
+  printf '%s\n' 'sdd-mutation-witness-v2 caught' "$slug" "$key" "$origin"
+  ( cd -- "$dir" && sha256sum -- suite.log witness.log )
+}
+
+mutation_receipt_write() { # mutation_receipt_write <file> <slug> <witness-key> <execution-id> <suite-log> <witness-log>
+  local receipt="$1" origin="$4" tmp observation
+  [[ "$origin" =~ ^[0-9a-f]{40}(-|[0-9a-f]{24}-)[a-zA-Z0-9_.-]+$ ]] || return 1
+  mkdir -p -- "$receipt.observations" || return 1
+  # Create both original logs before publishing the pointer to their hashes.
+  observation="$receipt.observations/$origin"
+  mkdir -m 700 -- "$observation" || return 1
+  cp -- "$5" "$observation/suite.log" && cp -- "$6" "$observation/witness.log" || return 1
+  tmp="$(mktemp -- "$receipt.tmp.XXXXXXXX")" || return 1
+  if mutation_receipt_body "$2" "$3" "$origin" "$observation" > "$tmp" \
+     && mv -fT -- "$tmp" "$receipt"; then
+    return 0
+  fi
+  rm -f -- "$tmp"
+  return 1
+}
+
+reuse_selftest() {
+  local slug=RUN_entrypoint_unguarded box="$WORK/reuse" receipt="$WORK/receipt"
+  local before after system origin rc=0 suite_rc=0
+  origin="$(git -C "$ROOT" rev-parse HEAD)" || return 1
+  system="$(mutation_witness_system)" || return 1
+  sandbox "$box" || return 1
+  if mutation_witness "$box" > "$WORK/witness.log" 2>&1; then
+    apply_mutant "mut_$slug" "$box" || return 1
+  else
+    echo "  FAIL  reuse: the original witness control did not pass" >&2
+    return 1
+  fi
+  mutation_witness "$box" > "$WORK/witness.log" 2>&1 || rc=$?
+  run_mutation_suite "$box" "$WITNESS_STEP" > "$WORK/witness-suite.log" 2>&1 || suite_rc=$?
+  before="$(mutation_witness_key "$box" "$system")" || return 1
+  [ "$rc:$suite_rc" = 1:1 ] && mutation_witness_caught "$WORK/witness.log" || return 1
+  ! mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
+  mutation_receipt_write "$receipt" "$slug" "$before" "$origin-fixture" \
+    "$WORK/witness-suite.log" "$WORK/witness.log" || return 1
+  mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
+  ! mutation_receipt_hit "$receipt" "different-mutant" "$before" || return 1
+  after="$(mutation_witness_key "$box" "$system different-context")" || return 1
+  ! mutation_receipt_hit "$receipt" "$slug" "$after" || return 1
+  printf '\nAn agent prose edit for the paired control.\n' >> "$box/agents/sdd-executor.md"
+  after="$(mutation_witness_key "$box" "$system")" || return 1
+  [ "$after" = "$before" ] && mutation_receipt_hit "$receipt" "$slug" "$after" || return 1
+  chmod a-x "$box/bin/sdd" || return 1
+  after="$(mutation_witness_key "$box" "$system")" || return 1
+  ! mutation_receipt_hit "$receipt" "$slug" "$after" || return 1
+  printf '\n# A changed runner input for the paired control.\n' >> "$box/bin/sdd"
+  after="$(mutation_witness_key "$box" "$system")" || return 1
+  ! mutation_receipt_hit "$receipt" "$slug" "$after" || return 1
+  mutation_receipt_write "$receipt" "$slug" "$before" "$(printf '%040d' 0)-missing" \
+    "$WORK/witness-suite.log" "$WORK/witness.log" || return 1
+  ! mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
+  mutation_receipt_write "$receipt" "$slug" "$before" "$origin-evidence" \
+    "$WORK/witness-suite.log" "$WORK/witness.log" || return 1
+  mv -- "$receipt.observations/$origin-evidence/witness.log" "$WORK/missing-witness" || return 1
+  ! mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
+  printf 'malformed receipt\n' > "$receipt"
+  ! mutation_receipt_hit "$receipt" "$slug" "$before" || return 1
+  printf '\n' >> "$box/tests/check-entrypoint.sh"
+  ! mutation_witness_key "$box" "$system" >/dev/null || return 1
+  pass 'reuse: an observed witness survives an agent edit; changed sensor, chmod and bad records require execution'
+
+  PROOF_DIR="$WORK/proofs"
+  PROOF_SYSTEM="$system"
+  KILLER["$slug"]="$WITNESS_STEP"
+  SDD_EP_FORCE_FAIL=invalid-stage run_mutant "$slug"
+  [ "$(cat "$WORK/$slug.rc")" = 1 ] && [ -s "$WORK/$slug.proof" ] \
+    && [ ! -e "$WORK/$slug.reused" ] || return 1
+  local original
+  original="$(cat "$WORK/$slug.proof")" || return 1
+  [ ! -e "$PROOF_DIR/$slug/$original" ] || return 1
+  publish_mutation_receipts "$origin-fixture" "$slug" || return 1
+  mv -- "$WORK/$slug" "$WORK/cold-mutant" || return 1
+  rm -f -- "$WORK/$slug.proof" || return 1
+  REUSE_PROVEN=1
+  run_mutant "$slug"
+  [ "$(cat "$WORK/$slug.rc")" = 1 ] && [ -s "$WORK/$slug.reused" ] \
+    && [ ! -e "$WORK/$slug.proof" ] || return 1
+  REUSE_PROVEN=0
+  mv -- "$WORK/$slug" "$WORK/reused-mutant" || return 1
+  rm -f -- "$WORK/$slug.reused" || return 1
+  run_mutant "$slug"
+  [ ! -e "$WORK/$slug.reused" ] && [ -s "$WORK/$slug.proof" ] || return 1
+  pass 'reuse: the catalogue reuses a prior kill and the integral path executes it again'
+}
+
+WITNESS_SLUG=RUN_entrypoint_unguarded
+WITNESS_STEP='entry point cannot fall through into itself'
+WITNESS_FAILURE='  FAIL  bin/sdd: the entry point is `main "$@"`'
+PROOF_DIR='' PROOF_SYSTEM='' REUSE_PROVEN=0
 run_mutant() {
   # Two `local`s on purpose (SC2318): collapsed into one, the `$slug` on the right expands BEFORE
   # this line's own assignment lands, so it reads the caller's global — correct today only by the
   # coincidence that the loop variable happens to share the name. Rename the loop variable and
   # every mutant silently shares `$WORK/`, one box for all of them.
   local slug="$1"
-  local box="$WORK/$slug" arc=0
-  sandbox "$box"
+  local box="$WORK/$slug" arc=0 key='' rc=0 proof_rc=0
+  if ! sandbox "$box"; then
+    echo 99 > "$box.rc"
+    return
+  fi
   apply_mutant "mut_$slug" "$box" || arc=$?
   if [ "$arc" -ne 0 ]; then echo "$arc" > "$box.rc"; return; fi
-  local rc=0 t0=$SECONDS
-  SDD_MUTANT=1 SDD_MUTANT_FIRST="${KILLER[$slug]:-}" "$box/tests/run-all.sh" > "$box.log" 2>&1 || rc=$?
+  if [ "$slug" = "$WITNESS_SLUG" ] && [ -n "$PROOF_DIR" ]; then
+    key="$(mutation_witness_key "$box" "$PROOF_SYSTEM")" || key=''
+    if [ -n "$key" ] && [ "$REUSE_PROVEN" = 1 ] && [ "${KILLER[$slug]:-}" = "$WITNESS_STEP" ] \
+       && mutation_receipt_hit "$PROOF_DIR/$slug/$key" "$slug" "$key"; then
+      printf '%s\n' "$key" > "$box.reused" || return 1
+      printf '%s\n' "$WITNESS_STEP" > "$box.killer" || return 1
+      printf '%s\n' "${SECS[$slug]:-}" > "$box.secs" || return 1
+      echo 1 > "$box.rc"
+      return
+    fi
+  fi
+  local t0=$SECONDS
+  run_mutation_suite "$box" "${KILLER[$slug]:-}" > "$box.log" 2>&1 || rc=$?
   echo "$((SECONDS - t0))" > "$box.secs"
   echo "$rc" > "$box.rc"
   # A timed-out mutant names no killer: the step that ran out of time did not kill it.
   [ "$rc" -eq 0 ] || [ "$rc" -eq 124 ] || killer_of "$box.log" > "$box.killer"
+  # Train only on the named failure from a real suite run and a matching isolated
+  # witness. Publication is deferred until the parent accepts the suite controls.
+  if [ -n "$key" ] && [ "$rc" -eq 1 ] && [ "$(cat "$box.killer")" = "$WITNESS_STEP" ] \
+     && mutation_witness_caught "$box.log"; then
+    mutation_witness "$box" > "$box.witness.log" 2>&1 || proof_rc=$?
+    if [ "$proof_rc" -eq 1 ] && mutation_witness_caught "$box.witness.log" \
+       && [ "$(mutation_witness_key "$box" "$PROOF_SYSTEM")" = "$key" ]; then
+      printf '%s\n' "$key" > "$box.proof"
+    fi
+  fi
+}
+
+publish_mutation_receipts() { # publish_mutation_receipts <execution-id> <slug> ...
+  local origin="$1" slug key
+  shift
+  for slug in "$@"; do
+    [ -s "$WORK/$slug.proof" ] || continue
+    key="$(cat "$WORK/$slug.proof")" || return 1
+    [[ "$key" =~ ^[0-9a-f]{64}$ ]] || return 1
+    mkdir -p -- "$PROOF_DIR/$slug" &&
+      mutation_receipt_write "$PROOF_DIR/$slug/$key" "$slug" "$key" "$origin" \
+        "$WORK/$slug.log" "$WORK/$slug.witness.log" || return 1
+  done
 }
 
 # The controls by killer (issue 169). FIRSTS holds the distinct killers of the map, one control
@@ -9089,7 +9420,7 @@ FIRSTS=()
 run_first_control() { # run_first_control <k> — writes $WORK/control-first-<k>.rc and .log
   local box="$WORK/control-first-$1" rc=0
   [ -d "$box" ] || sandbox "$box"
-  SDD_MUTANT=1 SDD_MUTANT_FIRST="${FIRSTS[$1-1]}" "$box/tests/run-all.sh" > "$WORK/control-first-$1.log" 2>&1 || rc=$?
+  run_mutation_suite "$box" "${FIRSTS[$1-1]}" > "$WORK/control-first-$1.log" 2>&1 || rc=$?
   echo "$rc" > "$WORK/control-first-$1.rc"
 }
 run_job() { # run_job <slug | @first:<k>> — the pool's one job function
@@ -9439,7 +9770,7 @@ export SDD_MUTATION_FIXTURE_ROOT="$ROOT"
 CONTROL_FIRST=''
 run_control() {
   local rc=0
-  SDD_MUTANT=1 SDD_MUTANT_FIRST="${CONTROL_FIRST:-}" "$WORK/control/tests/run-all.sh" > "$WORK/control.log" 2>&1 || rc=$?
+  run_mutation_suite "$WORK/control" "${CONTROL_FIRST:-}" > "$WORK/control.log" 2>&1 || rc=$?
   echo "$rc" > "$WORK/control.rc"
 }
 
@@ -9483,6 +9814,11 @@ only_deadline() { # sets ONLY_DEADLINE, or exits 2 naming the bad value
     ''|0*|*[!0-9]*) echo "check-mutation.sh: SDD_ONLY_DEADLINE must be a whole number of seconds >= 1 (got: $ONLY_DEADLINE)" >&2; exit 2 ;;
   esac
 }
+
+if [ "$REUSE_SELFTEST" = 1 ]; then
+  reuse_selftest || { echo "  FAIL  mutation witness reuse selftest" >&2; exit 1; }
+  exit 0
+fi
 
 if [ -n "$ONLY_SLUG" ]; then
   known=0
@@ -9646,6 +9982,12 @@ fi
 echo "== control (the first job of the pool) =="
 sandbox "$WORK/control"
 
+if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  PROOF_SYSTEM="$(mutation_witness_system 2>/dev/null)" || PROOF_SYSTEM=''
+  [ -z "$PROOF_SYSTEM" ] || PROOF_DIR="${KILLERS_FILE%/*}/witnesses"
+fi
+[ "${SDD_MUTATION_REUSE:-0}" != 1 ] || REUSE_PROVEN=1
+
 load_killer_maps
 echo "== killer map: ${#KILLER[@]} mutant(s) run their last killer first, ${#SECS[@]} with a recorded time =="
 mapfile -t ORDER < <(for slug in "${CATALOG[@]}"; do printf '%s\t%s\n' "$slug" "${SECS[$slug]:-}"; done | launch_order)
@@ -9683,15 +10025,10 @@ else
   fi
 fi
 
-if why="$(controls_verdict "$WORK")"; then
-  pass "the kit copy is green with no sabotage, in the usual order and with each of the ${#FIRSTS[@]} killer(s) of the map first"
-else
-  fail "$why" "the score would read 100% by vacuity — see $WORK/control.log"
-  tail -20 "$WORK/control.log" >&2
-  exit 1
-fi
+controls_verdict "$WORK" || exit 1
+pass "the kit copy is green with no sabotage, in the usual order and with each of the ${#FIRSTS[@]} killer(s) of the map first"
 
-caught=0; gaps=0; errors=0
+caught=0; gaps=0; errors=0; reused=0
 for slug in "${CATALOG[@]}"; do
   rc="$(cat "$WORK/$slug.rc" 2>/dev/null || echo 99)"
   case "$(rc_verdict "$rc")" in
@@ -9719,11 +10056,24 @@ for slug in "${CATALOG[@]}"; do
              "gap closed — drop it from the list, or it becomes a permanent excuse"
         errors=$((errors + 1))
       else
-        pass "$slug — the suite dies (rc $rc)"
+        if [ -s "$WORK/$slug.reused" ]; then
+          pass "$slug — reused kill (rc $rc)"
+          reused=$((reused + 1))
+        else
+          pass "$slug — the suite dies (rc $rc)"
+        fi
         caught=$((caught + 1))
       fi ;;
   esac
 done
+
+if [ -n "$PROOF_DIR" ] && [ "$errors" -eq 0 ] && [ "$gaps" -eq 0 ]; then
+  proof_origin="$(git -C "$ROOT" rev-parse HEAD)-${WORK##*/}"
+  if ! publish_mutation_receipts "$proof_origin" "$WITNESS_SLUG"; then
+    echo "  warn  a mutation witness could not be retained"
+  fi
+fi
+printf '== mutant suites reused: %d of %d ==\n' "$reused" "${#CATALOG[@]}"
 
 # Rewritten as a union (write_killer_map): this run's line for every slug of CATALOG, the line the
 # map already had for every other. A map that cannot be written is said and costs the next run its

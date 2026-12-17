@@ -26,6 +26,7 @@ fails=0
 # armed first, so dropping the clear turns the close pair red on every machine.
 export EFFORT_TICKET=xhigh
 while IFS= read -r effort_var; do unset "$effort_var"; done < <(compgen -v EFFORT_)
+unset REVIEW_MAX_ITER
 
 # The Jidoka assertion below runs a REAL (non-dry) `sdd run`, which writes an autonomy ledger row
 # on the blocked-increment path. run-all.sh already exports SDD_STATE_DIR for every test it runs,
@@ -2276,6 +2277,99 @@ git reset -q "$fresh_base"
 git checkout -q -- "$MDIR/checkpoint.md"
 assert_phase "the fixture is back where the next block starts, after the freshness worlds" "REVIEW"
 
+# The closing handoff and the journey report can be at different points in the review history.
+review_qa_fails="$fails"
+review_qa_base="$(git rev-parse HEAD)"
+review_report=docs/qa/reports/2030-01-01-review.md
+review_note="$MDIR/review-qa-fixture.md"
+review_handoff="$MDIR/30-handoff-qa.md"
+cp "$review_handoff" "$SDD_STATE_FIX/review-qa-handoff.md"
+cp docs/qa/reports/2026-01-01-fixture.md "$review_report"
+git add -- "$review_report" && git commit -qm 'chore: the report before review corrections'
+review_tested="$(git rev-parse HEAD)"
+printf -- '---\nfase: QA\nstatus: skipped\n---\n' > "$review_handoff"
+git add -- "$review_handoff" && git commit -qm 'chore: the legacy skipped verdict before the review'
+review_legacy="$(git rev-parse HEAD)"
+printf -- '---\nfase: QA\nstatus: done\nqa_tested_head: %s\ngate: the journey passed\n---\n' \
+  "$review_tested" > "$review_handoff"
+git add -- "$review_handoff" && git commit -qm 'chore: QA records the tree it walked'
+
+printf 'Review evidence\n' > "$review_note"
+git add -- "$review_note" && git commit -qm 'docs: update a mission note'
+printf '| R1 | A mission note | `true` → 0 | done | %s |\n' "$(git rev-parse --short HEAD)" >> "$MDIR/checkpoint.md"
+assert_phase 'a review correction limited to the handoff keeps the QA verdict' REVIEW
+review_alias="$(cd "$FIX" && "$SDD" why "/$MISSION" QA 2>&1)"
+assert_eq 'a leading slash preserves the verdict for a handoff-only correction' \
+  'QA: report 2030-01-01-review.md closed, registry clean, suites green' "$review_alias"
+
+printf 'New product behavior\n' > review-behavior.txt
+git add -- review-behavior.txt && git commit -qm 'fix: change the tested behavior'
+assert_why 'a later source change makes the verdict stale even when the recorded R only touched the handoff' \
+  QA '30-handoff-qa.md was not revalidated after R1'
+printf 'Implementation evidence\n' >> "$review_note"
+git add -- "$review_note" && git commit -qm 'docs: record the review correction'
+printf '| R2 | Change behavior and record it | `true` → 0 | done | %s |\n' \
+  "$(git rev-parse --short HEAD)" >> "$MDIR/checkpoint.md"
+assert_phase 'a multi-commit review correction reopens QA' QA
+assert_why 'QA identifies the review correction after the tested tree' QA '30-handoff-qa.md was not revalidated after R2'
+
+printf -- '- The close still cites the old tested commit.\n' >> "$review_handoff"
+git add -- "$review_handoff" && git commit -qm 'chore: rewrite the close with the old tested commit'
+assert_why 'rewriting a handoff with the old tested head does not refresh QA' QA '30-handoff-qa.md was not revalidated after R2'
+
+git checkout "$review_legacy" -- "$review_handoff"
+git commit -qm 'chore: restore the legacy skipped verdict'
+assert_why 'a restored legacy skip is rechecked with the latest outstanding review correction' QA '30-handoff-qa.md was not revalidated after R2'
+
+record_review_close() {
+  printf -- '---\nfase: QA\nstatus: done\nqa_tested_head: %s\ngate: the close reviewed the new tree\n---\n' \
+    "$(git rev-parse HEAD)" > "$review_handoff"
+  git add -- "$review_handoff" && git commit -qm 'chore: record the tree covered at QA close'
+}
+record_review_close
+assert_why 'a fresh close cannot certify an old journey report' QA '2030-01-01-review.md was not retested after R2'
+printf -- '- Review correction retested\n' >> "$review_report"
+git add -- "$review_report" && git commit -qm 'chore: retest the corrected journey'
+record_review_close
+assert_phase 'the updated handoff and report restore the QA verdict' REVIEW
+review_alias="$(cd "$FIX" && "$SDD" why "/$MISSION" QA 2>&1)"
+assert_eq 'a leading slash recognizes the updated QA evidence' \
+  'QA: report 2030-01-01-review.md closed, registry clean, suites green' "$review_alias"
+
+printf 'A later change after the correction was retested\n' >> review-behavior.txt
+git add -- review-behavior.txt && git commit -qm 'fix: update the candidate after the retest'
+assert_why 'a product commit after a completed retest makes the prior close stale' \
+  QA '30-handoff-qa.md was not revalidated after R2'
+record_review_close
+assert_why 'another close still needs a report covering the newer candidate' QA '2030-01-01-review.md was not retested after R2'
+printf -- '- The follow-up change was retested\n' >> "$review_report"
+git add -- "$review_report" && git commit -qm 'chore: retest the latest candidate'
+record_review_close
+assert_phase 'retesting and closing on the latest candidate restores REVIEW' REVIEW
+
+# Commit only gitlinks here. The gate compares the recorded product tree without needing a
+# submodule checkout, even when the target hides submodules in its ordinary diffs.
+git update-index --add --cacheinfo "160000,$review_tested,review-dependency"
+git commit -qm 'fix: include a product submodule in the candidate'
+printf -- '- The product submodule was assessed\n' >> "$review_report"
+git add -- "$review_report" && git commit -qm 'chore: test the candidate with a product submodule'
+record_review_close
+assert_phase 'QA accepts the tested submodule revision' REVIEW
+git update-index --cacheinfo "160000,$review_legacy,review-dependency"
+git commit -qm 'fix: update the product submodule'
+git config diff.ignoreSubmodules all
+assert_why 'QA sees a submodule commit regardless of diff display settings' \
+  QA '30-handoff-qa.md was not revalidated after R2'
+git config --unset diff.ignoreSubmodules
+
+assert_eq 'QA revalidation follows the reviewed tree' "$review_qa_fails" "$fails"
+assert_eq 'QA revalidation compares the full candidate' "$review_qa_fails" "$fails"
+
+git reset -q "$review_qa_base"
+git checkout -q -- "$MDIR/checkpoint.md"
+cp "$SDD_STATE_FIX/review-qa-handoff.md" "$review_handoff"
+rm -f -- "$review_report" "$review_note" review-behavior.txt
+
 echo "== QA phase — project WITHOUT an interface =="
 # With no E2E_CMD and no APP_URL the docs/qa/ tree is never created by anyone. Here the gate
 # measures the handoff: `status: done` only passes together with the evidence of the journey.
@@ -2690,14 +2784,73 @@ assert_why_absent "and the reason does not name the separator as a criterion" "R
 # ever, on the most expensive phase in the kit. The rounds are on disk as `40-review-r<N>.md`, which
 # is where the whole kit derives its state from.
 #
-# The fixture already carries r1, r2, r3, r10 and r11, so the count on disk is 11 against a
-# REVIEW_MAX_ITER of 3. r11 goes red so REVIEW is the DERIVED phase again.
+# The fixture already carries r1, r2, r3, r10 and r11. Make r11 red so REVIEW is derived again.
 sed -i 's/^| Security | A | clean |/| Security | C | injection left open |/;s/^| \*\*Overall\*\* .*/| **Overall** | **C** | one HIGH left open |/' \
   "$MDIR/40-review-r11.md"
 git add -A && git commit -qm "chore: review r11 red again"
 assert_phase "fixture: REVIEW is the derived phase again" "REVIEW"
 
 review_sessions_spent() { phase_sessions_spent REVIEW; }
+for review_settings in default zero; do
+  rv_before="$(review_sessions_spent)"
+  if [ "$review_settings" = default ]; then
+    out_uncapped="$( cd "$FIX" && "$SDD" run "$MISSION" --max-phases 1 2>&1 )"
+  else
+    out_uncapped="$( cd "$FIX" && REVIEW_MAX_ITER=0 "$SDD" run "$MISSION" --max-phases 1 2>&1 )"
+  fi
+  rv_after="$(review_sessions_spent)"
+  if [ "$rv_after" -gt "$rv_before" ] && ! grep -qF 'rounds IN TOTAL' <<< "$out_uncapped"; then
+    pass "uncapped REVIEW ($review_settings) opens a session after round 11"
+  else
+    fail "uncapped REVIEW ($review_settings) opens a session after round 11" \
+         'a new REVIEW session without a round-ceiling stop' "$rv_before → $rv_after log(s): $(tail -3 <<< "$out_uncapped")"
+  fi
+done
+
+# Renumbering an unchanged failing report must not buy another uncapped session.
+mkdir -p "$FIX/.git/review-bin"
+cat > "$FIX/.git/review-bin/claude" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+for round in 12 13 14; do
+  report="$SDD_TEST_REVIEW_DIR/40-review-r$round.md"
+  [ ! -e "$report" ] || continue
+  if [ "$SDD_TEST_REVIEW_KIND" = missing-table ]; then
+    printf '# Review without a grade table\n' > "$report"
+  else
+    cp -- "$SDD_TEST_REVIEW_DIR/40-review-r11.md" "$report"
+  fi
+  git add -- "$report"
+  git commit -qm "fixture: another unchanged review"
+  exit 0
+done
+exit 98
+STUB
+chmod +x "$FIX/.git/review-bin/claude"
+for review_kind in same-grade missing-table; do
+  rv_expected=1
+  # The first report changes the reason from a bad grade to a missing table.
+  [ "$review_kind" != missing-table ] || rv_expected=2
+  rv_before="$(review_sessions_spent)"
+  rv_rc=0
+  rv_stalled="$(cd "$FIX" && PATH="$FIX/.git/review-bin:$PATH" SDD_TEST_REVIEW_DIR="$MDIR" \
+    SDD_TEST_REVIEW_KIND="$review_kind" REVIEW_MAX_ITER=0 BUDGET_MISSION_USD=0 \
+    "$SDD" run "$MISSION" --max-phases "$((rv_expected + 1))" 2>&1)" || rv_rc=$?
+  rv_after="$(review_sessions_spent)"
+  desc="uncapped REVIEW stops when only the report number moves ($review_kind)"
+  if [ "$rv_rc" -eq 3 ] && [ "$((rv_after - rv_before))" -eq "$rv_expected" ] &&
+     grep -qF 'BLOCKED in REVIEW — no work a session could do' <<< "$rv_stalled"; then
+    pass "$desc"
+  else
+    fail "$desc" "$rv_expected new REVIEW session(s), then rc 3 for no work" \
+      "rc $rv_rc, $rv_before → $rv_after sessions: $(tail -4 <<< "$rv_stalled")"
+  fi
+  rm -f -- "$MDIR/40-review-r12.md" "$MDIR/40-review-r13.md" "$MDIR/40-review-r14.md"
+  git add -A -- "$MDIR" && git commit -qm 'fixture: restore the red review round'
+done
+
+printf 'REVIEW_MAX_ITER=3\n' >> .sdd/config.sh
+git add -- .sdd/config.sh && git commit -qm "chore: configure a positive review ceiling"
 rv_before="$(review_sessions_spent)"
 out_rv="$( cd "$FIX" && "$SDD" run "$MISSION" 2>&1 )"; rc_rv=$?
 rv_after="$(review_sessions_spent)"
@@ -2770,6 +2923,8 @@ sed -i 's/^| Security | C |.*/| Security | A | clean |/;s/^| \*\*Overall\*\* .*/
   "$MDIR/40-review-r11.md"
 git add -A && git commit -qm "chore: review r11 green"
 assert_phase "with the ceiling fixture gone the mission is back at DOCS" "DOCS"
+sed -i '/^REVIEW_MAX_ITER=3$/d' .sdd/config.sh
+git add -- .sdd/config.sh && git commit -qm "chore: restore the default review setting"
 
 # --- the Rationale column ---------------------------------------------------
 #
@@ -2919,7 +3074,7 @@ i3_why   "gate: escapes survive verbatim" 'placeholder \(<a\\tb>\)' "tree dirty|
 #     defect this round's second pass found, which is the loop CLAUDE.md says to break by asking
 #     what state is missing. The missing state was the COUNT of the backslashes.
 write_r11 "measured, nothing open"
-sed -i 's/^| Code Quality (Zen) | A | measured, nothing open |$/| Escaping (\\\\| A | measured, nothing open |/' \
+sed -i 's/^| Code Quality (Zen) | A | measured, nothing open |$/&\n| Escaping (\\\\| A | measured, nothing open |/' \
   "$MDIR/40-review-r11.md"
 commit_r11
 i3_phase "a cell ending in an escaped backslash sits against a REAL delimiter" "DOCS"
@@ -3318,6 +3473,40 @@ rm -f "$MDIR/40-review-r12.md" l1b-outside.txt l1b-doc.txt
 git add -A && git commit -qm "chore: drop the r12 fixture" >/dev/null
 assert_phase "with the r12 fixture gone the mission is back at DOCS" "DOCS"
 
+# The round must cover both ends of a rename. The fixture verifies that Git recognizes the move.
+review_rename_case() {
+  local from="$1" to="$2" outside="$3" reviewed names outcome rc=0
+  printf 'fixture text\n' > "$from" && git add -- "$from" &&
+    git commit -qm 'add review rename fixture' || return 1
+  reviewed="$(git rev-parse HEAD)" || return 1
+  git mv -- "$from" "$to" && git commit -qm 'move review rename fixture' || return 1
+  names="$(git -c diff.renames=true diff --name-status "$reviewed" HEAD)" || return 1
+  test "$names" = "$(printf 'R100\t%s\t%s' "$from" "$to")" || return 1
+  write_r12 "$reviewed" || return 1
+  if [ -n "$outside" ]; then
+    outcome="$(cd "$FIX" && "$SDD" why "$MISSION" REVIEW 2>&1)"
+    [[ "$outcome" == *"$outside changed between reviewed_head"* ]] || rc=1
+  else
+    outcome="$(cd "$FIX" && "$SDD" phase "$MISSION" 2>&1)"
+    test "$outcome" = DOCS || rc=1
+  fi
+  git rm -q -- "$to" && git commit -qm 'drop review rename fixture' || return 1
+  return "$rc"
+}
+
+review_rename_in=0
+review_rename_out=0
+review_rename_inside=0
+review_rename_dir="${MDIR#"$FIX/"}"
+git config diff.renames true || exit 1
+review_rename_case l7b-review-in.txt "$review_rename_dir/l7b-review-in.txt" l7b-review-in.txt && review_rename_in=1
+review_rename_case "$review_rename_dir/l7b-review-out.txt" l7b-review-out.txt l7b-review-out.txt && review_rename_out=1
+review_rename_case "$review_rename_dir/l7b-review-a.txt" "$review_rename_dir/l7b-review-b.txt" '' && review_rename_inside=1
+git config --unset diff.renames || exit 1
+assert_eq "review checks both paths of a renamed fixture file" 'in:1 out:1 inside:1' \
+  "in:$review_rename_in out:$review_rename_out inside:$review_rename_inside"
+git rm -q -- "$MDIR/40-review-r12.md" && git commit -qm 'drop rename review round' || exit 1
+
 # Code committed after the round reopens REVIEW (ADR 0024, decision 4; mission
 # 20261121-l3-gates-do-fim-da-linha). The fixture's main is the DEFAULT_BRANCH, where the
 # `--not <base>` of review_later_code_ok empties every range and no world could turn red, so these
@@ -3385,8 +3574,11 @@ if ( cd "$SHA256_FIX" && git init -q --object-format=sha256 -b main \
      && echo one > code.txt && git add -A && git commit -qm init ) >/dev/null 2>&1; then
   s256_head="$(git -C "$SHA256_FIX" rev-parse HEAD)"
   echo two > "$SHA256_FIX/code.txt"; git -C "$SHA256_FIX" commit -qam "code after the reviewed head"
-  printf -- '---\nfase: REVIEW\nrodada: 1\nreviewed_head: %s\n---\n\n# Review r1\n\n### Overall Grade\n\n| Criterion | Grade | Rationale |\n|---|---|---|\n| Code Quality (Zen) | A | clean |\n' \
-    "$s256_head" > "$SHA256_FIX/docs/handoffs/$MISSION/40-review-r1.md"
+  {
+    printf -- '---\nfase: REVIEW\nrodada: 1\nreviewed_head: %s\n---\n\n# Review r1\n\n### Overall Grade\n\n' "$s256_head"
+    printf '| Criterion | Grade | Rationale |\n|---|---|---|\n'
+    for c in "${i3_rows[@]}" Overall; do printf '| %s | A | clean |\n' "$c"; done
+  } > "$SHA256_FIX/docs/handoffs/$MISSION/40-review-r1.md"
   git -C "$SHA256_FIX" add -A && git -C "$SHA256_FIX" commit -qm "review r1"
 fi
 s256_base="$( ( cd "$SHA256_FIX" && "$SDD" review-base "$MISSION" 2>&1 ) || true )"
@@ -4248,6 +4440,117 @@ rm -f "$FIX/.sdd/logs/pr-state" "$FIX/.sdd/logs/pr-head"
 assert_eq "gate_PR says it could not read the head, never that the head differs" "PR|1|0" \
   "$pru_phase|$(grep -c 'could not read the head of PR' <<< "$pru_why")|$(grep -c 'is at' <<< "$pru_why")"
 
+# Follow the QA hat's recovery command in a copy of the live PR fixture.
+refuted_qa_recovery() (
+  local recovery mission_dir artifact archive base_blob archive_blob blocked reopened boot after_qa
+  local outcome absent_why full_text body truncated whole review
+  recovery="$(mktemp -d "$SDD_STATE_FIX/refuted-qa-XXXXXX")" || return 1
+  cp -a -- "$FIX/." "$recovery/" || return 1
+  python3 -I - "$recovery/.stub/gh" "$FIX" "$recovery" <<'PY' || return 1
+from pathlib import Path
+import sys
+
+stub = Path(sys.argv[1])
+stub.write_text(stub.read_text().replace(*sys.argv[2:]))
+PY
+  cd -- "$recovery" || return 1
+  export PATH="$recovery/.stub:$PATH"
+  mission_dir="docs/handoffs/$MISSION"
+  artifact="$mission_dir/30-handoff-qa.md"
+  local qa_prompt="$ROOT/agents/sdd-qa.md"
+  local expected
+  expected="$(printf '%s\n' '- kit: preserve the whole finding' \
+    '  The first continuation identifies the failure.' \
+    '  The second continuation explains the recovery.')"
+  cp -- "$artifact" .sdd/logs/refuted-qa-before.md || return 1
+  cp -- .sdd/config.sh .sdd/logs/refuted-config-before.sh || return 1
+  printf '\nE2E_CMD=true\nQA_DOCS_PATH=".sdd/refuted-qa"\n' >> .sdd/config.sh
+  sed -i '2i qa: skipped' "$mission_dir/00-missao.md" || return 1
+  {
+    printf -- '---\nfase: QA\nstatus: blocked\n---\n\n# Blocked QA\n\n'
+    printf '## TL;DR\nA stale refutation appears only in the archive.\n\n'
+    printf '%s\n\n' "$expected"
+    printf '%s\n' '- A separate finding about the target stays in the same archive.'
+  } > "$artifact"
+  git add -- "$mission_dir/00-missao.md" "$artifact" && git commit -qm "test: refuted QA has a tracked finding" || return 1
+  base_blob="$(git rev-parse "HEAD:$artifact")" || return 1
+  blocked="$("$SDD" why "$MISSION" QA 2>&1 || true)"
+  archive="$mission_dir/29-qa-refutada-$(git rev-parse HEAD).md"
+  local recipe expected_recipe
+  recipe="$(awk '
+    /^When the plan declares / { section=1 }
+    section && /^Under the declaration / { exit }
+    section && /^   ```bash$/ { capture=1; next }
+    capture && /^   ```$/ { exit }
+    capture { sub(/^   /, ""); print }
+  ' "$qa_prompt")"
+  expected_recipe='sha=$(git rev-parse HEAD) &&
+  archive="29-qa-refutada-$sha.md" &&
+  test ! -e "$archive" && test ! -L "$archive" &&
+  git mv -- 30-handoff-qa.md "$archive"'
+  if [ "$recipe" = "$expected_recipe" ]; then
+    [ ! -e "$archive" ] && [ ! -L "$archive" ] && git mv -- "$artifact" "$archive" || return 1
+  elif [ -z "$recipe" ] && grep -qF 'delete this handoff' "$qa_prompt" \
+       && grep -qF 'git rm docs/handoffs/<mission>/30-handoff-qa.md' "$qa_prompt"; then
+    git rm -q -- "$artifact" || return 1
+  else
+    printf 'unknown QA recovery recipe\n'
+    return 1
+  fi
+  sed -i '/^qa: skipped$/d' "$mission_dir/00-missao.md" || return 1
+  git add -- "$mission_dir/00-missao.md" && git commit -qm "test: apply the QA recovery recipe" || return 1
+  archive_blob="$(git rev-parse --verify "HEAD:$archive" 2>/dev/null || true)"
+  reopened="$("$SDD" phase "$MISSION" 2>&1)"
+  local why
+  why="$("$SDD" why "$MISSION" QA 2>&1 || true)"
+  boot="$("$SDD" run "$MISSION" --dry-run --phase QA 2>&1)"
+  cp -- .sdd/logs/refuted-config-before.sh .sdd/config.sh || return 1
+
+  local context
+  mkdir -p .sdd/logs/refuted-later-handoffs || return 1
+  for review in "$mission_dir"/40-review-r*.md "$mission_dir/45-docs.md" "$mission_dir/50-pr.md"; do
+    [ -f "$review" ] && mv -- "$review" .sdd/logs/refuted-later-handoffs/ || return 1
+  done
+  context="$("$SDD" boot "$MISSION" QA 2>&1)"
+  cp -- .sdd/logs/refuted-qa-before.md "$artifact" || return 1
+  git add -- "$artifact" && git commit -qm "test: a fresh QA proves the fixture" || return 1
+  after_qa="$("$SDD" phase "$MISSION" 2>&1)"
+  mv -- .sdd/logs/refuted-later-handoffs/*.md "$mission_dir/" || return 1
+
+  printf '# Pull request\n' > .sdd/logs/pr-body
+  outcome="$("$SDD" phase "$MISSION" 2>&1)"
+  absent_why="$("$SDD" why "$MISSION" PR 2>&1 || true)"
+  if [ -f "$archive" ]; then
+    full_text="$(awk '/^- kit:/{inside=1} inside && /^$/{exit} inside{print}' "$archive")"
+    printf '# Pull request\n\n%s\n' "$full_text" > .sdd/logs/pr-body
+    body="$(gh pr view https://github.com/fixture/repo/pull/1 --json state,body | sed '1d')"
+    whole="$("$SDD" phase "$MISSION" 2>&1)"
+    printf '# Pull request\n\n%s\n' "$(sed '$d' <<< "$full_text")" > .sdd/logs/pr-body
+    truncated="$("$SDD" phase "$MISSION" 2>&1)"
+    local truncated_text
+    truncated_text="$(gh pr view https://github.com/fixture/repo/pull/1 --json state,body | sed '1d')"
+    if grep -qF '30-handoff-qa.md has status: blocked' <<< "$blocked" &&
+       [ "$archive_blob" = "$base_blob" ] && [ "$reopened" = QA ] &&
+       grep -qF 'missing 30-handoff-qa.md' <<< "$why" &&
+       grep -qF 'QA:plan' <<< "$boot" &&
+       grep -qF 'From 20-handoff-exec.md' <<< "$context" &&
+       ! grep -qF 'A stale refutation appears only in the archive.' <<< "$context" &&
+       [ "$after_qa" = REVIEW ] &&
+       [ "$outcome" = PR ] && grep -qF 'carries 0 of the 1 kit: line(s)' <<< "$absent_why" &&
+       [ "$body" = "$(printf '# Pull request\n\n%s' "$expected")" ] && [ "$whole" = DONE ] &&
+       [ "$truncated" = DONE ] && [ "$truncated_text" != "$body" ]; then
+      printf 'reopened with the whole item\n'
+      return 0
+    fi
+  fi
+  printf 'archive=%s; QA=%s; QA reason=%s; QA after replacement=%s; PR without item=%s; PR reason=%s\n' \
+    "${archive_blob:-missing}" "$reopened" "$why" "$after_qa" "$outcome" "$absent_why"
+)
+refuted_qa_result="$(refuted_qa_recovery)"
+assert_eq "refuted QA reopens and its archived kit item reaches the PR whole" \
+  "reopened with the whole item" "$refuted_qa_result"
+
+
 # 1e. KIT — every `- kit:` line of the handoffs travels in the PR body (item 8 of
 #     20261121-l3-gates-do-fim-da-linha): a finding about the kit born in a target repo reaches the
 #     human there, or is lost. Two real lines in 20-handoff-exec.md, one more inside a fence and one
@@ -4994,6 +5297,16 @@ echo "== sdd approve =="
 # tests/check-lang.sh (which scans this file) owns the rule that kit surface carries no Portuguese.
 # `titulo:` deliberately differs from the body's own heading: grepping it in the output is then
 # proof the frontmatter key was READ, not that the body happened to contain the words.
+# Ordinary draft fixtures use the current risk contract so each probe reaches its own approval check.
+approval_fixture_risks() {
+  local dir="$1"
+  if ! grep -q '^risk_links:' "$dir/00-missao.md"; then
+    sed -i '2i risk_links: v1' "$dir/00-missao.md"
+  fi
+  printf '\n' >> "$dir/01-plano.md"
+  sed -n '1p;3p' "$ROOT/templates/risk-links.pt-BR.txt" >> "$dir/01-plano.md"
+}
+
 AM="20260102-approve"
 AMDIR="$FIX/docs/handoffs/$AM"
 mkdir -p "$AMDIR"
@@ -5029,11 +5342,11 @@ cat > "$AMDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | fatia-de-fixture | `true` → 0 | pending | — |
 EOF
+approval_fixture_risks "$AMDIR"
 # The three artifacts are left UNTRACKED on purpose, and it buys two things for free. First, the
 # real first-approval state: nothing says the planner committed, and `git commit -- <path>` refuses
 # a path git has never heard of — the command has to stage it. Second, the commit's blast radius
-# below has a control: the whole mission directory belongs in it, and an unrelated dirty file does
-# not, so `git add -A` and `-- 00-missao.md` both fail the same assertion from opposite sides.
+# below checks that the whole mission directory belongs in the approval commit.
 #
 # The `adr:` above names a file that is also left UNTRACKED, and that is the only shape in which
 # leaving it out of the commit is visible: committed and intact, it would add nothing to the diff.
@@ -5048,6 +5361,249 @@ EOF
 mkdir -p "$FIX/docs/adr"
 ( cd "$FIX" && "$SDD" adr new --slug approve-fixture >/dev/null 2>&1 ) || true
 APPROVE_ADR_BORN="$(grep -c '^- \*\*Status\*\*: proposed (' "$FIX/docs/adr/0001-approve-fixture.md" 2>/dev/null)" || true
+
+approval_external_probe() (
+  local repo="$SDD_STATE_FIX/approval-external" mission="docs/handoffs/$AM"
+  local adr=docs/adr/0001-approve-fixture.md sibling="$mission"$'-other/new\nfile'
+  local head index mission_blob adr_blob out rc answer path failed=0
+  mkdir -p "$repo/.sdd" "$repo/$mission" "$repo/docs/adr" "${repo}/${sibling%/*}" \
+    && cp "$FIX/.sdd/config.sh" "$repo/.sdd/" \
+    && cp "$AMDIR/"*.md "$repo/$mission/" \
+    && cp "$FIX/$adr" "$repo/$adr" && cd "$repo" \
+    && git init -qb main || exit 90
+  printf 'rename source\n' > 'rename source.txt'
+  printf 'delete source\n' > deleted.txt
+  printf '/ignored.txt\n' > .gitignore
+  git add -A && git -c user.name=Fixture -c user.email=fixture@example.com commit -qm 'approval fixture' \
+    && git config user.name Fixture && git config user.email fixture@example.com \
+    && git mv 'rename source.txt' "$mission/renamed.txt" && rm deleted.txt || exit 91
+  printf 'staged\n' > 'staged file.txt'
+  printf 'untracked\n' > "$sibling"
+  printf 'ignored\n' > ignored.txt
+  git add -- 'staged file.txt' || exit 92
+  head="$(git rev-parse HEAD)" && index="$(git hash-object .git/index)" \
+    && mission_blob="$(git hash-object "$mission/00-missao.md")" \
+    && adr_blob="$(git hash-object "$adr")" || exit 93
+
+  for answer in eof yes; do
+    rc=0
+    if [ "$answer" = eof ]; then
+      out="$("$SDD" approve "$AM" </dev/null 2>&1)" || rc=$?
+    else
+      out="$("$SDD" approve "$AM" <<< y 2>&1)" || rc=$?
+    fi
+    printf '%s: rc=%s, HEAD=%s, index=%s, approval=%s, ADR=%s\n%s\n' \
+      "$answer" "$rc" "$(git rev-parse HEAD)" "$(git hash-object .git/index)" \
+      "$(grep -m1 '^aprovacao:' "$mission/00-missao.md")" \
+      "$(grep -m1 '^- \*\*Status\*\*:' "$adr")" "$out"
+    if [ "$rc" -ne 1 ] || [ "$(git rev-parse HEAD)" != "$head" ] \
+      || [ "$(git branch --show-current)" != main ] || [ "$(git hash-object .git/index)" != "$index" ] \
+      || [ "$(git hash-object "$mission/00-missao.md")" != "$mission_blob" ] \
+      || [ "$(git hash-object "$adr")" != "$adr_blob" ] \
+      || ! grep -qF 'external changes' <<< "$out" || [[ "$out" == *ignored.txt* ]]; then
+      failed=1
+    fi
+    for path in 'staged file.txt' "$sibling" deleted.txt 'rename source.txt'; do
+      grep -qxF "  $(printf '%q' "$path")" <<< "$out" || failed=1
+    done
+  done
+  [ "$failed" -eq 0 ] || return "$failed"
+
+  # The checkout may change the inventory even when the approved artifacts still match.
+  git reset -q --hard HEAD && rm -- "$sibling" || exit 94
+  printf '#!/usr/bin/env bash\nprintf "checkout output\\n" > checkout-output.txt\n' > .git/hooks/post-checkout
+  chmod +x .git/hooks/post-checkout || exit 95
+  rc=0
+  out="$("$SDD" approve "$AM" <<< y 2>&1)" || rc=$?
+  printf 'after checkout: rc=%s\n%s\n' "$rc" "$out"
+  [ "$rc" -eq 1 ] && grep -qxF '  checkout-output.txt' <<< "$out" \
+    && [ "$(git branch --show-current)" = "missao/$AM" ] && [ "$(git rev-parse HEAD)" = "$head" ] \
+    && [ "$(git hash-object "$mission/00-missao.md")" = "$mission_blob" ] \
+    && [ "$(git hash-object "$adr")" = "$adr_blob" ]
+)
+
+if APPROVE_EXTERNAL_OUT="$(approval_external_probe)"; then
+  pass "approval refuses external changes before writing"
+else
+  fail "approval refuses external changes before writing" \
+       "both input modes refuse without writes, and changes after checkout also stop approval" \
+       "$APPROVE_EXTERNAL_OUT"
+fi
+
+plan_risk_probe() (
+  local mission=20260102-risk-links dir out row approval rc plan crlf markup opening closing
+  local -a format=()
+  mapfile -t format < "$ROOT/templates/risk-links.pt-BR.txt" || exit 90
+  dir="$FIX/docs/handoffs/$mission"
+  plan="$dir/01-plano.md"
+  mkdir -p "$dir" || exit 90
+  trap 'rm -rf "$dir"' EXIT
+  sed -e "s/$AM/$mission/g" -e 's/^aprovacao:$/aprovacao: auto/' -e '/^risk_links:/d' \
+    "$AMDIR/00-missao.md" > "$dir/00-missao.md"
+  printf '| ID | Increment | Check | Status | Commit |\n|---|---|---|---|---|\n' > "$dir/checkpoint.md"
+  printf '| I1 | fixture | `echo ok` → `ok` | pending | — |\n' >> "$dir/checkpoint.md"
+  cp "${SDD_MUTATION_FIXTURE_ROOT:-$ROOT}/docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/01-plano.md" "$plan" || exit 90
+  out="$("$SDD" why "$mission" PLAN 2>&1)"
+  [[ $out == *'plan approved (auto)'* ]] || { printf 'legacy: %s\n' "$out"; exit 1; }
+
+  bash "$ROOT/tests/check-checkpoint.sh" --risks "$dir" || exit 1
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  [[ $rc -eq 1 && $out == *'must declare risk_links: v1'* ]] \
+    || { printf 'strict validator without marker, rc %s: %s\n' "$rc" "$out"; exit 1; }
+
+  sed -i 's/^aprovacao: auto$/aprovacao:/' "$dir/00-missao.md"
+  approval="$(git hash-object "$dir/00-missao.md")"
+  rc=0
+  out="$("$SDD" approve "$mission" 2>&1 <<< n)" || rc=$?
+  [[ $rc -eq 1 && $out == *'risk links:'* && $out == *'risk_links: v1'* &&
+     $out != *'approve this plan'* && $(git hash-object "$dir/00-missao.md") == "$approval" ]] \
+    || { printf 'missing marker before approval, rc %s: %s\n' "$rc" "$out"; exit 1; }
+
+  sed -i '/^aprovacao:/s/$/ auto/; /^aprovacao:/a risk_links: v1' "$dir/00-missao.md"
+  for row in I99 I1-extra 'adiado →' I1 'adiado → 20270101-follow--up' 'adiado → 20270101-follow-up'; do
+    printf '%s\n\n%s\n|---|---|---|---|\n| fixture | low | verify | %s |\n' \
+      "${format[0]}" "${format[1]}" "$row" > "$plan"
+    out="$("$SDD" why "$mission" PLAN 2>&1)"
+    case "$row" in
+      I1|*follow--up|*follow-up) [[ $out == *'plan approved (auto)'* ]] ;;
+      *) [[ $out == *'01-plano.md:5:'* && $out == *"$row"* ]] ;;
+    esac || { printf '%s: %s\n' "$row" "$out"; exit 1; }
+  done
+  printf '| second risk | low | verify | I99 |\n' >> "$plan"
+  out="$("$SDD" why "$mission" PLAN 2>&1)"
+  [[ $out == *'01-plano.md:6:'* && $out == *I99* ]] || { printf 'second risk: %s\n' "$out"; exit 1; }
+  sed -i '$d' "$plan"
+  sed -i 's/`echo ok` → `ok`/manual check/' "$dir/checkpoint.md"
+  sed -i 's/adiado → 20270101-follow-up/I1/' "$plan"
+  out="$("$SDD" why "$mission" PLAN 2>&1)"
+  [[ $out == *'01-plano.md:5:'* && $out == *'I1'* && $out == *'executable Check'* ]] \
+    || { printf 'malformed Check: %s\n' "$out"; exit 1; }
+
+  printf '| ID | Increment | Check | Status | Commit |\n|---|---|---|---|---|\n' > "$dir/checkpoint.md"
+  printf '%s\n' '| I1 | fixture | `echo ok\|again` → `ok` | pending | — |' >> "$dir/checkpoint.md"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  [[ $rc -eq 1 && $out == *'01-plano.md:5:'* && $out == *'checkpoint.md row I1'* &&
+     $out == *'including escaped pipes'* && $out != *'must name exactly one increment'* ]] \
+    || { printf 'escaped pipe in linked Check, rc %s: %s\n' "$rc" "$out"; exit 1; }
+
+  printf '%s\n\n%s\n' "${format[0]}" "${format[2]}" > "$plan"
+  out="$("$SDD" why "$mission" PLAN 2>&1)"
+  [[ $out == *'plan approved (auto)'* ]] || { printf 'no risks: %s\n' "$out"; exit 1; }
+
+  for markup in fenced comment; do
+    if [ "$markup" = fenced ]; then opening='   ````markdown'; closing='   ````'
+    else opening='<!--'; closing='-->'; fi
+    printf '%s\n' "$opening" "${format[0]}" "${format[2]}" '## Next section' "$closing" > "$plan"
+    rc=0
+    out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+    [[ "$rc" == 1 && $out == *'missing risk rows or explicit no-risks declaration'* ]] \
+      || { printf 'hidden risk declaration in %s, rc %s: %s\n' "$markup" "$rc" "$out"; exit 1; }
+    printf '%s\n' '' "${format[0]}" '' "${format[2]}" >> "$plan"
+    bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" || exit 1
+  done
+
+  printf '%s\n\n%s\n|---|---|---|---|\n| fixture | low | verify | I1 |\n' \
+    "${format[0]}" "${format[1]}" > "$plan"
+  printf '%s\n' '```markdown' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' \
+    '| I1 | fixture | `echo ok` → `ok` | pending | — |' '```' > "$dir/checkpoint.md"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  [[ "$rc" == 1 && $out == *"link 'I1' must name exactly one increment"* ]] \
+    || { printf 'fenced Check accepted, rc %s: %s\n' "$rc" "$out"; exit 1; }
+  printf '%s\n' '~~~markdown' '    ~~~' "${format[0]}" "${format[2]}" '~~~' > "$plan"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  [[ "$rc" == 1 && $out == *'missing risk rows or explicit no-risks declaration'* ]] \
+    || { printf 'literal fence accepted a risk example, rc %s: %s\n' "$rc" "$out"; exit 1; }
+  printf '%s\n' '    ~~~literal' '' "${format[0]}" "${format[2]}" > "$plan"
+  bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" || exit 1
+  printf '%s\n' 'A heading' '===' '2. Example list' '   ~~~markdown' \
+    '   example' '    ~~~' '' "${format[0]}" "${format[2]}" > "$plan"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  if [ "$rc" != 0 ]; then printf 'Setext plus list refused actual risk declaration, rc %s: %s\n' "$rc" "$out"; exit 1; fi
+  printf '%s\n' 'Notes `` literal' 'and <!-- here ``' '' "${format[0]}" "${format[2]}" > "$plan"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  if [ "$rc" != 0 ]; then printf 'multiline code span hid the risk declaration, rc %s: %s\n' "$rc" "$out"; exit 1; fi
+  printf '%s\n' 'Notes <!--' "${format[0]}" "${format[2]}" > "$plan"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  if [ "$rc" != 0 ]; then printf 'ATX heading did not end the inline context, rc %s: %s\n' "$rc" "$out"; exit 1; fi
+  printf '%s\n' "${format[0]}" 'Notes <!--' "${format[2]}" '-->' > "$plan"
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$dir" 2>&1)" || rc=$?
+  [[ "$rc" == 1 && $out == *'missing risk rows or explicit no-risks declaration'* ]] \
+    || { printf 'inline comment accepted a risk example, rc %s: %s\n' "$rc" "$out"; exit 1; }
+  printf '%s\n\n%s\n' "${format[0]}" "${format[2]}" > "$plan"
+
+  crlf="$dir/crlf"
+  mkdir "$crlf" || exit 90
+  awk '{ printf "%s\r\n", $0 }' "$dir/00-missao.md" > "$crlf/00-missao.md"
+  cp "$plan" "$crlf/01-plano.md" || exit 90
+  bash "$ROOT/tests/check-checkpoint.sh" --risks-required "$crlf" || exit 1
+  mv "$crlf/01-plano.md" "$crlf/plan-evidence.md" || exit 90
+  rc=0
+  out="$(bash "$ROOT/tests/check-checkpoint.sh" --risks "$crlf" 2>&1)" || rc=$?
+  [[ $rc -ne 0 && $out == *01-plano.md* ]] || { printf 'CRLF plan diagnostic rc %s: %s\n' "$rc" "$out"; exit 1; }
+
+  printf '%s\n\n%s |\n|---|---|---|\n| fixture | low | verify |\n' \
+    "${format[0]}" "${format[1]% |* |}" > "$plan"
+  sed -i 's/^aprovacao: auto$/aprovacao:/' "$dir/00-missao.md"
+  approval="$(git hash-object "$dir/00-missao.md")"
+  rc=0
+  out="$("$SDD" approve "$mission" 2>&1 <<< y)" || rc=$?
+  [[ $rc -ne 0 && $out == *'01-plano.md:3:'* && $out == *'link column'* \
+     && $(git hash-object "$dir/00-missao.md") == "$approval" ]] \
+    || { printf 'approve rc %s: %s\n' "$rc" "$out"; exit 1; }
+)
+
+if RISK_LINKS_OUT="$(plan_risk_probe)"; then
+  pass "new plans bind each risk to a check or a destination"
+else
+  fail "new plans bind each risk to a check or a destination" \
+       "the gate checks exact IDs and deferrals, and approve refuses a missing link column" "$RISK_LINKS_OUT"
+fi
+
+post_switch_risk_probe() (
+  local scratch mission=20260102-risk-at-destination branch dir dest rc=0 out
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/sdd-risk-at-destination-XXXXXX")" || exit 90
+  trap 'rm -rf -- "$scratch"' EXIT
+  cd -- "$scratch" || exit 90
+  branch="missao/$mission"
+  dir="docs/handoffs/$mission"
+  git init -qb main && git config user.name Fixture &&
+    git config user.email fixture@example.invalid && git config commit.gpgsign false &&
+    mkdir -p .sdd "$dir" || exit 90
+  printf 'PROJECT_NAME=fixture\nDEFAULT_BRANCH=main\nJIRA_ENABLED=false\nTEST_CMD=true\n' > .sdd/config.sh
+  printf -- '---\nmissao: %s\nbranch: %s\naprovacao:\nrisk_links: v1\n---\n# Draft fixture\n' \
+    "$mission" "$branch" > "$dir/00-missao.md"
+  {
+    sed -n '1p;2p' "$ROOT/templates/risk-links.pt-BR.txt"
+    printf '|---|---|---|---|\n| fixture | low | verify | I1 |\n'
+  } > "$dir/01-plano.md"
+  printf '%s\n' '| ID | Increment | Check | Status | Commit |' '|---|---|---|---|---|' \
+    '| I1 | fixture | `echo ok` → `ok` | pending | — |' > "$dir/checkpoint.md"
+  git add . && git commit -qm 'fixture: reviewed draft' &&
+    git switch -qc "$branch" || exit 90
+  sed -i 's/| I1 |/| I2 |/' "$dir/checkpoint.md"
+  git commit -qam 'fixture: destination has another Check' && dest="$(git rev-parse HEAD)" &&
+    git switch -q main || exit 90
+  out="$("$SDD" approve "$mission" 2>&1 <<< y)" || rc=$?
+  printf 'after checkout: rc %s, branch %s\n%s\n' "$rc" "$(git branch --show-current)" "$out"
+  [[ "$rc" == 1 && $out == *"link 'I1' must name exactly one increment"* ]] &&
+    [ "$(git branch --show-current)" = "$branch" ] && [ "$(git rev-parse HEAD)" = "$dest" ] &&
+    [ -z "$(git status --porcelain)" ] && grep -qx 'aprovacao:' "$dir/00-missao.md"
+)
+
+if POST_SWITCH_RISK_OUT="$(post_switch_risk_probe)"; then
+  pass "approval revalidates linked Checks in the destination branch"
+else
+  fail "approval revalidates linked Checks in the destination branch" \
+       "a changed Check is refused after branch switch and approval remains empty" "$POST_SWITCH_RISK_OUT"
+fi
 
 # --- 1. the preview, and `n` as a real no-op.
 #
@@ -5123,11 +5679,6 @@ fi
 # human in fact typed y. House rule: the text of the right branch AND the absence of the other's
 # marker.
 #
-# The unrelated dirty file is planted here and read by assertion 3 — the commit has to carry the
-# mission directory and nothing else, and a fixture with a clean tree cannot tell
-# `git commit -- <dir>` from `git commit -a`. It rides along through the branch switch below: the
-# switch is `git checkout -b`, which carries a dirty tree instead of refusing it.
-echo "unrelated change" >> file.txt
 # Everything except the FIRST `aprovacao:` line — the one in the frontmatter, the only line the
 # write is allowed to touch. `grep -v '^aprovacao:'` would have been the obvious filter and is the
 # wrong one: it also hides the copy the fixture body carries at column 0, which is precisely what a
@@ -5191,8 +5742,8 @@ fi
 # exactly four paths here — because a plan approved with 01-plano.md and checkpoint.md left as `??`
 # is a plan no commit carries, and its checkpoint.md half is one the next gate_REVIEW refuses as a
 # dirty tree (since issue 115 that gate reads the round's files, checkpoint.md among them, and no
-# longer 01-plano.md). And the unrelated edit planted above must
-# still be uncommitted afterwards. The second call has to be a no-op — a human who runs it twice, or
+# longer 01-plano.md). The second call has to be a no-op even with an external edit — a human who
+# runs it twice, or
 # a script that retries, must not stack a second `chore(missao)` commit onto an approved plan; it is
 # run while still ON the mission branch, because on `main` the directory no longer exists.
 #
@@ -5221,6 +5772,7 @@ APPROVE_FILES="$(grep -c . <<< "$APPROVE_TOUCHED")"
 APPROVE_DIR_ENTRIES=( "$AMDIR"/* )
 APPROVE_DIR_N="${#APPROVE_DIR_ENTRIES[@]}"
 APPROVE_HEAD_1="$(git rev-parse HEAD)"
+echo "unrelated change after approval" >> file.txt
 APPROVE_AGAIN_OUT="$( cd "$FIX" && "$SDD" approve "$AM" 2>&1 <<< "y" )"; APPROVE_AGAIN_RC=$?
 if [ "$APPROVE_SUBJECT" = "chore(missao): plan $AM approved by the human" ] \
    && [ "$APPROVE_FILES" -eq 4 ] \
@@ -5229,13 +5781,14 @@ if [ "$APPROVE_SUBJECT" = "chore(missao): plan $AM approved by the human" ] \
    && grep -qx "docs/handoffs/$AM/01-plano.md" <<< "$APPROVE_TOUCHED" \
    && grep -qx "docs/handoffs/$AM/checkpoint.md" <<< "$APPROVE_TOUCHED" \
    && grep -qx "docs/adr/0001-approve-fixture.md" <<< "$APPROVE_TOUCHED" \
-   && grep -q '^ M file.txt' <<< "$APPROVE_STATUS" \
+   && [ -z "$APPROVE_STATUS" ] \
+   && grep -qF 'is already approved' <<< "$APPROVE_AGAIN_OUT" \
    && [ "$APPROVE_AGAIN_RC" -eq 0 ] \
    && [ "$(git rev-parse HEAD)" = "$APPROVE_HEAD_1" ]; then
   pass "sdd approve commits the mission directory and nothing else"
 else
   fail "sdd approve commits the mission directory and nothing else" \
-       "the three artifacts and the adr: file in the commit, the unrelated edit left dirty, HEAD unmoved on the second call" \
+       "exactly the three artifacts and the declared ADR in the commit, and an already approved no-op" \
        "subject '$APPROVE_SUBJECT', $APPROVE_FILES file(s): ${APPROVE_TOUCHED//$'\n'/ · }, rc2 $APPROVE_AGAIN_RC, status: ${APPROVE_STATUS//$'\n'/ · }, second call: $(tail -2 <<< "$APPROVE_AGAIN_OUT")"
 fi
 # --- 3b. and the ADR it commits is accepted (item G of TODO.md).
@@ -5258,19 +5811,19 @@ sed -e "s/^missao: .*/missao: $AC/" -e "s|^branch: .*|branch: missao/$AC|" -e 's
     -e 's|^adr: .*|adr: docs/adr/0009-hand-accepted.md|' <<< "$AC_MISSAO" > "$FIX/docs/handoffs/$AC/00-missao.md"
 printf '# Plano\n' > "$FIX/docs/handoffs/$AC/01-plano.md"
 git show "missao/$AM:docs/handoffs/$AM/checkpoint.md" > "$FIX/docs/handoffs/$AC/checkpoint.md" 2>/dev/null || true
+approval_fixture_risks "$FIX/docs/handoffs/$AC"
 # `mkdir -p` again: docs/adr/ held only the first ADR, which now lives on that mission's branch, so
 # git removed the directory with it when the checkout came back to main.
 mkdir -p "$FIX/docs/adr"
 printf '# ADR 0009 — hand accepted\n\n- **Status**: accepted (—, 2026-01-01)\n- **Spec**: TBD\n\nbody\n' \
   > "$FIX/docs/adr/0009-hand-accepted.md"
-cp "$FIX/docs/adr/0009-hand-accepted.md" "$FIX/hand-accepted.expected"
+cp "$FIX/docs/adr/0009-hand-accepted.md" "$SDD_STATE_FIX/hand-accepted.expected"
 AC_RC=0; AC_OUT="$( cd "$FIX" && "$SDD" approve "$AC" 2>&1 <<< "y" )" || AC_RC=$?
 AC_SAME=no
 # `-s` on the expected file first: a control whose ADR was never written would compare nothing.
-[ -s "$FIX/hand-accepted.expected" ] && git show HEAD:docs/adr/0009-hand-accepted.md 2>/dev/null \
-  | cmp -s - "$FIX/hand-accepted.expected" && AC_SAME=yes
+[ -s "$SDD_STATE_FIX/hand-accepted.expected" ] && git show HEAD:docs/adr/0009-hand-accepted.md 2>/dev/null \
+  | cmp -s - "$SDD_STATE_FIX/hand-accepted.expected" && AC_SAME=yes
 AC_SUBJECT="$(git log -1 --format=%s)"
-rm -f "$FIX/hand-accepted.expected"
 if [ "$APPROVE_ADR_BORN" = 1 ] \
    && grep -qx -- '- \*\*Status\*\*: accepted (—, [0-9-]*)' <<< "$APPROVE_ADR_STATUS" \
    && ! grep -qF 'proposed' <<< "$APPROVE_ADR_STATUS" \
@@ -5297,14 +5850,17 @@ mkdir -p "$OUTADR"
 printf '# ADR 0010 — outside\n\n- **Status**: proposed (—, 2026-01-01)\n- **Spec**: TBD\n\nbody\n' \
   > "$OUTADR/0010-outside.md"
 cp "$OUTADR/0010-outside.md" "$OUTADR.expected"
-ln -s "$OUTADR" "$FIX/docs/adr-out"
 out_world() { # out_world <mission> <adr: value> → "rc:<n> same:<yes|no> committed:<n> warned:<0|1> subject:<0|1>"
   local m="$1" v="$2" rc=0 out same=no
   mkdir -p "$FIX/docs/handoffs/$m"
+  case "$v" in
+    docs/handoffs/*) ln -s "$OUTADR" "$FIX/docs/handoffs/$m/adr-out" ;;
+  esac
   sed -e "s/^missao: .*/missao: $m/" -e "s|^branch: .*|branch: missao/$m|" -e 's/^aprovacao: .*/aprovacao:/' \
       -e "s|^adr: .*|adr: $v|" <<< "$AC_MISSAO" > "$FIX/docs/handoffs/$m/00-missao.md"
   printf '# Plano\n' > "$FIX/docs/handoffs/$m/01-plano.md"
   git show "missao/$AM:docs/handoffs/$AM/checkpoint.md" > "$FIX/docs/handoffs/$m/checkpoint.md" 2>/dev/null || true
+  approval_fixture_risks "$FIX/docs/handoffs/$m"
   out="$( cd "$FIX" && "$SDD" approve "$m" 2>&1 <<< "y" )" || rc=$?
   # `-s` first: an expected file never written would compare nothing.
   [ -s "$OUTADR.expected" ] && cmp -s "$OUTADR/0010-outside.md" "$OUTADR.expected" && same=yes
@@ -5316,8 +5872,8 @@ out_world() { # out_world <mission> <adr: value> → "rc:<n> same:<yes|no> commi
   git checkout -q main 2>/dev/null || true
 }
 OUT_DOTDOT="$(out_world 20260103-approve-adr-dotdot "../${OUTADR##*/}/0010-outside.md")"
-OUT_LINK="$(out_world 20260103-approve-adr-link docs/adr-out/0010-outside.md)"
-rm -f "$FIX/docs/adr-out" "$OUTADR.expected"
+OUT_LINK="$(out_world 20260103-approve-adr-link docs/handoffs/20260103-approve-adr-link/adr-out/0010-outside.md)"
+rm -f "$OUTADR.expected"
 rm -rf "$OUTADR"
 assert_eq "sdd approve leaves an ADR that resolves outside the checkout as it is, says so, and commits the mission without it" \
   "dotdot rc:0 same:yes committed:0 warned:1 subject:1 · link rc:0 same:yes committed:0 warned:1 subject:1" \
@@ -5362,11 +5918,13 @@ cat > "$SHUTDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | slice one | `true` → 0 | pending | — |
 EOF
+approval_fixture_risks "$SHUTDIR"
+SHUT_CONFIG_HEAD="$(git rev-parse HEAD)"
 sed -i 's/^JIRA_ENABLED=false/JIRA_ENABLED=true/' .sdd/config.sh
+git add -f -- .sdd/config.sh && git commit -qm 'fixture: enable Jira before approval' || exit 1
 SHUT_OUT="$( cd "$FIX" && "$SDD" approve "$SHUT" 2>&1 <<< "y" )"; SHUT_RC=$?
 SHUT_LINE="$(grep -m1 '^aprovacao:' "$SHUTDIR/00-missao.md")"
 SHUT_WHY="$( cd "$FIX" && "$SDD" why "$SHUT" 2>&1 )"
-sed -i 's/^JIRA_ENABLED=true/JIRA_ENABLED=false/' .sdd/config.sh
 
 # Composed into one string so the red names which term went wrong. Four terms, and each is a
 # different way the fix could be wrong: the approval still has to be WRITTEN (a fix that refused to
@@ -5389,6 +5947,7 @@ assert_eq "and the reason really is one approving does not touch" \
 # field, not JIRA_ENABLED). A `rm -rf` would leave tracked deletions behind, and every block below
 # would then run on this branch with a dirty tree.
 git checkout -q main
+git reset -q --keep "$SHUT_CONFIG_HEAD" || exit 1
 
 # --- 3b. the declared branch already exists and carries ANOTHER plan.
 #
@@ -5417,6 +5976,7 @@ EOF
 |---|---|---|---|---|
 | I1 | fatia de fixture | `true` → `0` | pending | — |
 EOF
+  approval_fixture_risks "$TKDIR"
 }
 git checkout -q -b missao/20260104-approve-taken
 tk_mission A
@@ -5467,6 +6027,7 @@ cat > "$PHDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | fatia de fixture | `true` → `0` | pending | — |
 EOF
+approval_fixture_risks "$PHDIR"
 PH_HEAD_0="$(git rev-parse HEAD)"
 PH_OUT="$( cd "$FIX" && "$SDD" approve "$PH" 2>&1 <<< "y" )"; PH_RC=$?
 PH_CURRENT="$(git branch --show-current)"
@@ -5533,6 +6094,7 @@ cat > "$NKDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | fatia-de-fixture | `true` → 0 | pending | — |
 EOF
+approval_fixture_risks "$NKDIR"
 NK_BEFORE="$(cat "$NKDIR/00-missao.md")"
 NK_HEAD_0="$(git rev-parse HEAD)"
 NK_OUT="$( cd "$FIX" && "$SDD" approve "$NK" 2>&1 <<< "y" )"; NK_RC=$?
@@ -6548,10 +7110,11 @@ cat > "$QMDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | fatia de fixture | `true` → `0` | pending | — |
 EOF
+approval_fixture_risks "$QMDIR"
 printf -- '---\nmissao: %s\n---\n# Verdict\n' "$QM" > "$QMDIR/05-verdict.md"
 ( cd "$FIX" && git add -A && git commit -qm "fixture: a kaizen-born plan carrying auto" ) >/dev/null
 
-# The SIBLING that keeps the fix honest: `auto` with no verdict beside it is an ordinary
+# The SIBLING that keeps the fix honest: `auto` with no verdict beside it is a legacy
 # planner-written plan, already approved, and `sdd approve` must go on declining it. Without this
 # half the cheapest way to satisfy the assertion above is to drop `auto` from the bail case
 # altogether — which would rewrite every legitimate `auto` into `humano-<today>` on contact,
@@ -6561,7 +7124,7 @@ QN="20260107-planner-auto"
 QNDIR="$FIX/docs/handoffs/$QN"
 mkdir -p "$QNDIR"
 sed -e "s/$QM/$QN/" -e 's/^titulo:.*/titulo: fixture — an ordinary plan the planner approved/' \
-    "$QMDIR/00-missao.md" > "$QNDIR/00-missao.md"
+    -e '/^risk_links:/d' "$QMDIR/00-missao.md" > "$QNDIR/00-missao.md"
 : > "$QNDIR/01-plano.md"
 cp "$QMDIR/checkpoint.md" "$QNDIR/checkpoint.md"
 ( cd "$FIX" && git add -A && git commit -qm "fixture: a planner-written plan approved auto" ) >/dev/null
@@ -6640,6 +7203,7 @@ cat > "$QWDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | fatia de fixture | `true` → `0` | pending | — |
 EOF
+approval_fixture_risks "$QWDIR"
 ( cd "$FIX" && git add -A && git commit -qm "fixture: a plan waiting for approval" ) >/dev/null
 
 ( cd "$FIX" && git checkout -q main )
@@ -6708,6 +7272,7 @@ cat > "$FIX/elsewhere/real-missao.md" <<'EOF'
 missao: 20260109-linked-mission
 titulo: fixture — a mission file that is a link
 aprovacao:
+risk_links: v1
 branch: <placeholder>
 ---
 # Mission
@@ -6719,6 +7284,7 @@ cat > "$FLDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | fatia de fixture | `true` → `0` | pending | — |
 EOF
+approval_fixture_risks "$FLDIR"
 ( cd "$FIX" && git add -A && git commit -qm "fixture: a linked mission file" ) >/dev/null
 FL_HEAD_0="$( cd "$FIX" && git rev-parse HEAD )"
 FL_OUT="$( cd "$FIX" && "$SDD" approve "$FL" 2>&1 <<< "y" )"; FL_RC=$?
@@ -6763,6 +7329,7 @@ cat > "$FCDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 | fatia de fixture | `true` → `0` | pending | — |
 EOF
+approval_fixture_risks "$FCDIR"
 printf '#!/bin/sh\nexit 1\n' > "$FIX/.nochmod/chmod"
 /bin/chmod +x "$FIX/.nochmod/chmod"
 ( cd "$FIX" && printf '.nochmod/\n' >> .git/info/exclude && git add -A && git commit -qm "fixture: a plan whose chmod fails" ) >/dev/null
@@ -6802,6 +7369,7 @@ cat > "$FTDIR/checkpoint.md" <<'EOF'
 |---|---|---|---|---|
 | I1 |  | `true` → `0` | pending | — |
 EOF
+approval_fixture_risks "$FTDIR"
 ( cd "$FIX" && git add -A && git commit -qm "fixture: a plan with an empty Title cell" ) >/dev/null
 FT_OUT="$( cd "$FIX" && "$SDD" approve "$FT" 2>&1 <<< "n" )"
 assert_eq "an empty Title cell leaves the approve listing reading the increment's own status" "1" \
@@ -7177,21 +7745,66 @@ git -C "$FIX" checkout -q "$CLOSE_HOME"
 # either way (finding 7 of the judge's window). Now the close fetches and fast-forwards, and never
 # forces. A LOCAL bare remote and a peer clone that pushes stand in for GitHub; 8c/8d/8e above ran
 # with no remote at all, and they are the control for "no upstream".
-CLOSE_REMOTE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/sdd-close-remote-XXXXXX")"
-git init -q --bare "$CLOSE_REMOTE_DIR/origin.git"
-git -C "$FIX" remote add origin "$CLOSE_REMOTE_DIR/origin.git"
-git -C "$FIX" push -q -u origin "$CLOSE_HOME" 2>/dev/null
-git clone -q -b "$CLOSE_HOME" "$CLOSE_REMOTE_DIR/origin.git" "$CLOSE_REMOTE_DIR/peer" 2>/dev/null
+close_fixture_git() {
+  local operation="$1" rc=0
+  shift
+  git "$@" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    printf 'check-gates: close fixture: %s failed\n' "$operation" >&2
+  fi
+  return "$rc"
+}
+
 peer_merges() {  # peer_merges <message> — the remote default branch moves one commit
-  git -C "$CLOSE_REMOTE_DIR/peer" -c user.email=peer@example.com -c user.name=peer \
-    commit -q --allow-empty -m "$1"
-  git -C "$CLOSE_REMOTE_DIR/peer" push -q origin "$CLOSE_HOME" 2>/dev/null
+  close_fixture_git 'peer commit' -C "$CLOSE_REMOTE_DIR/peer" \
+    -c user.email=peer@example.com -c user.name=peer commit -q --allow-empty -m "$1" || return
+  close_fixture_git 'peer push' -C "$CLOSE_REMOTE_DIR/peer" push -q origin "$CLOSE_HOME"
 }
 peer_tip() { git -C "$CLOSE_REMOTE_DIR/peer" rev-parse HEAD; }
 
-git -C "$FIX" checkout -q -b LH-12_ff-branch
-peer_merges "the PR is merged on the remote"
-close_run "done" 0
+close_first_remote_merge() {
+  close_fixture_git init init -q --bare "$CLOSE_REMOTE_DIR/origin.git" || return
+  close_fixture_git 'remote add' -C "$FIX" remote add origin "$CLOSE_REMOTE_DIR/origin.git" || return
+  close_fixture_git push -C "$FIX" push -q -u origin "$CLOSE_HOME" || return
+  close_fixture_git clone clone -q -b "$CLOSE_HOME" "$CLOSE_REMOTE_DIR/origin.git" "$CLOSE_REMOTE_DIR/peer" || return
+  close_fixture_git checkout -C "$FIX" checkout -q -b LH-12_ff-branch || return
+  peer_merges "the PR is merged on the remote" || return
+  close_run "done" 0
+}
+
+# Run the same preparation as the fast-forward case with real Git failures.
+# The close stub leaves a marker if preparation ever reaches the measurement.
+probe_close_fixture_failure() (
+  export LC_ALL=C
+  FIX="$SDD_STATE_FIX/close-$1/source"
+  CLOSE_REMOTE_DIR="$SDD_STATE_FIX/close-$1/remote"
+  mkdir -p "$CLOSE_REMOTE_DIR" &&
+    git init -q -b "$CLOSE_HOME" "$FIX" &&
+    git -C "$FIX" -c user.email=fixture@example.com -c user.name=fixture \
+      commit -q --allow-empty -m seed || return 1
+  if [ "$1" = push ]; then
+    CLOSE_HOME="${CLOSE_HOME}-missing"
+  else
+    mkdir "$CLOSE_REMOTE_DIR/peer" &&
+      touch "$CLOSE_REMOTE_DIR/peer/occupied" || return 1
+  fi
+  close_run() { printf 'close invoked\n'; }
+  close_first_remote_merge
+)
+
+assert_close_fixture_failure() {
+  local operation="$1" git_error="$2" out failed=0
+  out="$(probe_close_fixture_failure "$operation" 2>&1)" || failed=1
+  assert_eq "close fixture reports $operation failure before running close" \
+    "failed:1 operation:1 git:1 close:0" \
+    "failed:$failed operation:$(has "$out" "^check-gates: close fixture: $operation failed$") git:$(has "$out" "$git_error") close:$(has "$out" '^close invoked$')"
+}
+
+assert_close_fixture_failure push '^error: src refspec .* does not match any$'
+assert_close_fixture_failure clone '^fatal: destination path .* already exists and is not an empty directory\.$'
+
+CLOSE_REMOTE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/sdd-close-remote-XXXXXX")" || exit 1
+close_first_remote_merge || exit 1
 assert_eq "close: fast-forwards the default branch to its upstream" \
   "rc:0 branch:$CLOSE_HOME tip:remote said:1" \
   "rc:$CLOSE_RC_OUT branch:$(git -C "$FIX" rev-parse --abbrev-ref HEAD) tip:$([ "$(git -C "$FIX" rev-parse "$CLOSE_HOME")" = "$(peer_tip)" ] && echo remote || echo stale) said:$(has "$CLOSE_OUT" 'fast-forwarded')"
@@ -7201,7 +7814,7 @@ assert_eq "close: fast-forwards the default branch to its upstream" \
 git -C "$FIX" -c user.email=fix@example.com -c user.name=fixture commit -q --allow-empty -m "local only"
 CLOSE_LOCAL_SHA="$(git -C "$FIX" rev-parse "$CLOSE_HOME")"
 git -C "$FIX" checkout -q -b LH-13_diverged-branch
-peer_merges "the remote moves on"
+peer_merges "the remote moves on" || exit 1
 close_run "done" 0
 assert_eq "close: a diverged default branch is warned, never forced" \
   "rc:0 branch:$CLOSE_HOME sha:kept warned:1" \
@@ -7210,7 +7823,7 @@ git -C "$FIX" reset -q --hard "origin/$CLOSE_HOME"
 
 # Already on the default branch, behind: the old early return skipped everything, and this is the
 # case where the session had nowhere to come back from and still owes the merge.
-peer_merges "another merge while the session stood on the base"
+peer_merges "another merge while the session stood on the base" || exit 1
 close_run "done" 0
 assert_eq "close: already on the default branch it still fast-forwards" \
   "rc:0 tip:remote said:1" \
@@ -7221,7 +7834,7 @@ assert_eq "close: already on the default branch it still fast-forwards" \
 # so a runner that forgot the refusal and moved anyway reads `sha:moved`.
 # 8i. Dirty ON the default branch: the early return used to skip it; now it must not fast-forward
 #     under uncommitted work, and says so.
-peer_merges "a merge the dirty base must not take"
+peer_merges "a merge the dirty base must not take" || exit 1
 CLOSE_LOCAL_SHA="$(git -C "$FIX" rev-parse "$CLOSE_HOME")"
 printf 'uncommitted work on the base\n' > "$FIX/human-draft.txt"
 close_run "done" 0
@@ -7230,12 +7843,12 @@ assert_eq "close: dirty on the default branch it does not fast-forward, and says
   "rc:$CLOSE_RC_OUT sha:$([ "$(git -C "$FIX" rev-parse "$CLOSE_HOME")" = "$CLOSE_LOCAL_SHA" ] && echo kept || echo moved) kept:$([ -e "$FIX/human-draft.txt" ] && printf 1 || printf 0) warned:$(has "$CLOSE_OUT" 'not fast-forwarding')"
 rm -f "$FIX/human-draft.txt"
 # 8j. The fetch fails (an origin that is not there): warned, and no fast-forward to a stale ref.
-git -C "$FIX" remote set-url origin "$CLOSE_REMOTE_DIR/nowhere.git"
+close_fixture_git 'remote set-url' -C "$FIX" remote set-url origin "$CLOSE_REMOTE_DIR/nowhere.git" || exit 1
 close_run "done" 0
 assert_eq "close: a fetch that fails is warned, and nothing moves" \
   "rc:0 sha:kept warned:1" \
   "rc:$CLOSE_RC_OUT sha:$([ "$(git -C "$FIX" rev-parse "$CLOSE_HOME")" = "$CLOSE_LOCAL_SHA" ] && echo kept || echo moved) warned:$(has "$CLOSE_OUT" 'could not fetch')"
-git -C "$FIX" remote set-url origin "$CLOSE_REMOTE_DIR/origin.git"
+close_fixture_git 'remote set-url' -C "$FIX" remote set-url origin "$CLOSE_REMOTE_DIR/origin.git" || exit 1
 # 8k. No timeout(1) on PATH: an unbounded fetch could hang the close, so it is SKIPPED and said.
 #     PATH is every directory the suite has, as symlinks, minus timeout — the no-curl recipe of
 #     check-preflight.sh. The stubs come first because $FIX/.stub leads PATH.

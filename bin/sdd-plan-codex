@@ -19,7 +19,11 @@ TEMPLATES = {
     "01-plano.md": "plano.md",
     "checkpoint.md": "checkpoint.md",
 }
-MODEL = "gpt-6.2-astra"
+DEFAULT_MODEL = "gpt-6.3-astra"
+DEFAULT_EFFORT = "high"
+# A record started before CODEX_PLAN_MODEL existed ran on this model, and its thread resumes on it.
+LEGACY_MODEL = "gpt-6.2-astra"
+CODEX_ID = re.compile(r"[a-z0-9][a-z0-9._-]*")
 MISSION = re.compile(r"[0-9]{8}-[a-z0-9-]+")
 SESSION = re.compile(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
 
@@ -59,6 +63,22 @@ def save(path, state):
         out.flush()
         os.fsync(out.fileno())
     os.replace(tmp, path)
+
+
+def planner_settings(root):
+    """Read CODEX_PLAN_MODEL and CODEX_PLAN_EFFORT the way the runner reads its keys."""
+    values = subprocess.check_output(
+        ["bash", "-ec", '. "$1"\nprintf "%s\\n%s" "${CODEX_PLAN_MODEL:-}" "${CODEX_PLAN_EFFORT:-}"',
+         "sdd-plan-codex", str(root / ".sdd/config.sh")],
+        text=True,
+    ).split("\n")
+    if len(values) != 2:
+        raise ValueError("CODEX_PLAN_MODEL and CODEX_PLAN_EFFORT must be single-line values")
+    model, effort = values[0] or DEFAULT_MODEL, values[1] or DEFAULT_EFFORT
+    for key, value in (("CODEX_PLAN_MODEL", model), ("CODEX_PLAN_EFFORT", effort)):
+        if not CODEX_ID.fullmatch(value):
+            raise ValueError(f"{key} must be a literal Codex id")
+    return model, effort
 
 
 def status(state):
@@ -102,6 +122,7 @@ def opening_prompt(root, args):
     campaign = ""
     if args.campaign:
         campaign = f"Set campaign to {Path(args.campaign).name} and lot to {args.lot} in the mission frontmatter."
+        campaign += f"\nRead the canonical queue at `{args.campaign / 'campaign.md'}` before planning lot {args.lot}."
     return f"""Act as the registered SDD planner for mission {args.mission} in {root}.
 Read {instructions}, the repository instructions and .sdd/config.sh. Follow the planner contract and OUTPUT_LANG.
 Use these source templates (read all of them):
@@ -120,7 +141,9 @@ Topic:
 
 def turn(path, state, prompt, lock, recovering=False):
     check_delegated_plan(state)
-    cmd = [str(KIT / "bin/sdd-codex"), "--model", MODEL, "--effort", "high", "--hat", "sdd-planner", "--read-only"]
+    # A thread keeps the model and effort it started with, whatever the config says later.
+    cmd = [str(KIT / "bin/sdd-codex"), "--model", state.get("model", LEGACY_MODEL),
+           "--effort", state.get("effort", DEFAULT_EFFORT), "--hat", "sdd-planner", "--read-only"]
     previous = state.get("session")
     if previous:
         cmd.extend(["--resume", previous])
@@ -245,6 +268,8 @@ def materialize(root, mission, state):
         expected.update(campaign=Path(state["campaign"]).name, lot=state["lot"])
     if not branch or any(fields.get(key) != [value] for key, value in expected.items()):
         raise ValueError("mission draft must name this mission and branch once, with one blank approval")
+    if fields.get("risk_links") != ["v1"]:
+        raise ValueError("00-missao.md: risk_links must be declared once as v1")
     draft = {**draft, "00-missao.md": record_grill(mission_text, state["answers"])}
     base.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=base, prefix=".sdd-plan-") as temp:
@@ -253,6 +278,12 @@ def materialize(root, mission, state):
         for filename, content in draft.items():
             (staging / filename).write_text(content.rstrip() + "\n", encoding="utf-8")
         subprocess.run([str(KIT / "tests/check-checkpoint.sh"), "--check", str(staging / "checkpoint.md")], check=True)
+        risks = subprocess.run(
+            [str(KIT / "tests/check-checkpoint.sh"), "--risks", str(staging)],
+            capture_output=True, text=True,
+        )
+        if risks.returncode:
+            raise ValueError(risks.stderr.strip() or "risk link validation failed")
         staging.rename(dest)
     print(dest)
 
@@ -298,7 +329,8 @@ def main():
         if args.act == "start":
             if path.exists():
                 raise ValueError("planner already exists. Use status")
-            state = {"stage": "starting", "session": None, "answers": []}
+            model, effort = planner_settings(root)
+            state = {"stage": "starting", "session": None, "answers": [], "model": model, "effort": effort}
             if args.campaign or args.lot:
                 if not args.campaign or not re.fullmatch(r"L[0-9]+[a-z]?", args.lot or ""):
                     raise ValueError("--campaign and --lot are required together for delegated planning")

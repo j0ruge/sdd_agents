@@ -39,9 +39,15 @@ tests grep them.
 
 ## 1. Brainstorm and grill (with the human)
 
-Invoke `Skill(grilling)` for the grill and `Skill(domain-modeling)` for the vocabulary and the
-ADRs (`grill-with-docs` is the package that brings both, and the model cannot invoke it). One
-question at a time; do not move on with a half answer.
+Check the skills listed for this session before invoking any of them. When both split skills
+are listed, use `Skill(grilling)` for the grill and `Skill(domain-modeling)` for the vocabulary
+and ADRs. Otherwise, use `Skill(grill-with-docs)` for both if it is listed. If there is no
+combined skill, use each available split skill for its part and follow the written contract for the missing part.
+When the harness lists a skill by file instead of exposing the Skill tool, read that file and
+follow it. Do not infer availability from a marketplace clone or the plugin cache.
+
+The written contract is to run the grill below, use the target's vocabulary (§2), and record
+the ADR decision (§6). Ask one question at a time and do not move on with a half answer.
 What you are hunting for:
 
 - the **real** problem (not the literal request);
@@ -125,6 +131,9 @@ now — and the repo's `TODO.md` may be stale: confirm before planning on top of
 grill or the gemba turns up that does not fit this mission goes to `TODO_FILE` (principle 5); one
 already open there gains an entry on the item's `RECURRED` line (the kit's `templates/todo.md`),
 never a new item, and one already decided is the human's to reopen — say so in the grill.
+If you are still on the base and the mission branch has not been cut, keep any new finding or
+recurrence as a proposed TODO entry in `01-plano.md`. The approval flow shows that proposal and
+records it in `TODO_FILE` only after the mission branch exists and is checked out.
 
 Before you name anything, read the naming and language rules of the target in its `CLAUDE.md` and
 in `.claude/rules/`: identifiers, file names, the test convention. Every new file and symbol of the
@@ -145,8 +154,33 @@ named in Portuguese against the target's `<CRITICAL>` rule, caught only by a bot
 
 ## 4. Slice into increments with sensors
 
+For a mission planned by `sdd-worker`, load the original `DietrichGebert/ponytail` skill before
+slicing. Use the harness's verified upstream installation. On Codex, read
+`$HOME/.codex/skills/ponytail/SKILL.md` when that is the upstream install. Use the installed
+original and skip Hermes or fork copies. If the original cannot be read, report that to the
+worker and record the reason in `01-plano.md`.
+
+Before handing the plan back, use what you read to review `01-plano.md` and `checkpoint.md`
+together. Remove work outside the agreed scope, combine steps that deliver and prove one change
+in one session, and split a step that cannot reach a checked commit in one session. Keep the
+ordering and acceptance criteria intact, with an executable Check for each resulting increment.
+In the increments section of `01-plano.md`, name the skill source and record what changed or
+why the original split already fits. A note saying only that Ponytail was applied is insufficient.
+
 Every increment needs:
 
+- **paths and owners:** in `Where`, list the writable files and the phase responsible for each.
+  Check the active harness and the write scope (`writes:`) of the phase before assigning a destination.
+  For a protected `.claude/` destination, name the path and who can apply the proposal from the PR.
+  Name a proposal file in the mission folder for EXEC to write the exact text and point the Check there.
+  DOCS takes the proposal into `45-docs.md` for publication in the PR.
+  An authorized install from a writable kit source uses that source and the documented install command.
+  For another protected destination, confirm an authorized route in the grill before assigning the increment.
+- **operator-owned work:** when an increment's expected duration exceeds the executor's command
+  window, start its checkpoint title with `[operator]` and a space. Keep its status as
+  `pending`. In `01-plano.md`, record the command, expected duration, applicable window and a
+  fast Check for the result. The operator records the result in `record-<ID>.md`, commits it
+  and saves `done` with its SHA before resuming.
 - **an executable Check**: command → expected result. "Verify that it works" is not a Check.
   ⚠️ When a Check merges stderr into stdout (`2>&1` or any other spelling), each `grep` that
   reads the merged output anchors on `^  ok    ` — four spaces, caret included. If the sensor
@@ -234,6 +268,14 @@ Resolve the guide from the kit root that contains the templates named in the boo
 read-only planner cannot probe the host, leave approval empty and ask the relay or operator to
 measure and record the results before approval.
 
+Keep `risk_links: v1` from the mission template. In the plan's risk section, write one exact
+checkpoint ID per mitigation, or defer it with `adiado → YYYYMMDD-slug` naming the destination
+mission. If there are no risks, use the template's no-risks declaration instead of a table. Use
+the exact heading, column labels and bare link values from the plan template. Do not copy the
+command and expected result into the plan. They belong in the linked Check.
+Run the kit's `tests/check-checkpoint.sh --risks <mission-directory>` and record its rc under
+criterion d. A refusal names the line to fix. Fix it before either automatic or human approval.
+
 Fill the `00-missao.md` table **with evidence**, not with optimism:
 
 | # | Criterion |
@@ -241,7 +283,7 @@ Fill the `00-missao.md` table **with evidence**, not with optimism:
 | a | grill with no unaddressed open questions (🚩 empty, or items deferred with an owner) |
 | b | kaizen checklist 100% ✅ and DDD 100% ✅ or a justified `n/a` |
 | c | the plan passes the self-containment test |
-| d | every increment has an executable Check, red at HEAD (`--red` above) |
+| d | every increment has an executable Check, red at HEAD, and risk links validate |
 | e | `versao:` confirmed by the human (or `JIRA_ENABLED=false`) |
 | f | `adr:` is a decision — a path, or the literal `none` (see § 6.1) |
 
