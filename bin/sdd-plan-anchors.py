@@ -129,7 +129,10 @@ def check_lines(root, receipt):
 def previous_launch(marker, root, mission):
     if not marker.is_file():
         return False
-    previous = root / json.loads(read_regular(marker))["stream"]
+    data = json.loads(read_regular(marker))
+    if data.get("started") is True:
+        return True
+    previous = root / data["stream"]
     allowed = root / ".sdd/logs" / mission.name
     if previous.resolve() != previous or previous.parent != allowed or not previous.is_file():
         return False
@@ -146,11 +149,12 @@ def previous_launch(marker, root, mission):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("record", "check", "start"))
+    parser.add_argument("action", choices=("record", "check", "start", "confirm"))
     parser.add_argument("root", type=Path)
     parser.add_argument("mission", type=Path)
     parser.add_argument("block", choices=("required", "optional"))
     parser.add_argument("stream", type=Path, nargs="?")
+    parser.add_argument("--approval-adr", nargs=3, metavar=("PATH", "STATUS_PREFIX", "PROPOSED"))
     args = parser.parse_args()
     root, mission = args.root.resolve(), args.mission.resolve()
     relative = mission.relative_to(root)
@@ -160,6 +164,16 @@ def main():
     anchors = declarations(plan, args.block == "required")
     path = mission / RECEIPT
     if args.action == "record":
+        if args.approval_adr:
+            name, prefix, proposed = args.approval_adr
+            if any(path == name for path, _ in anchors):
+                for number, line in enumerate(file_lines(read_regular(root / name)), 1):
+                    if line.startswith(prefix.encode()):
+                        if line.startswith((prefix + proposed).encode()) and [name, number] in anchors:
+                            raise ValueError(
+                                f"{name}:{number}: choose an anchor outside the ADR status line that approval updates"
+                            )
+                        break
         head = git(root, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()
         receipt = {"head": head, "plan": digest(plan), "anchors": anchors}
         check_lines(root, receipt)
@@ -173,11 +187,21 @@ def main():
     if not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", receipt["head"]) \
             or receipt["anchors"] != anchors or receipt["plan"] != digest(plan):
         raise ValueError("the anchor receipt belongs to a different plan")
-    common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").decode().strip())
+    common_dir = os.fsdecode(git(root, "rev-parse", "--git-common-dir")).removesuffix("\n")
+    if not common_dir:
+        raise ValueError("cannot identify the checkout Git common directory")
+    common = (root / common_dir).resolve(strict=True)
     marker = common / "sdd-plan-anchor-starts" / f"{digest(raw)}.json"
     if marker.parent.is_symlink():
         raise ValueError("the checkout anchor proof directory is redirected")
-    if previous_launch(marker, root, mission):
+    launched = previous_launch(marker, root, mission)
+    if args.action == "confirm":
+        if launched and args.stream is not None:
+            attempted = json.loads(read_regular(marker))
+            if attempted.get("stream") == str(args.stream.relative_to(root)):
+                write_json(marker, {"started": True})
+        return
+    if launched:
         return
     check_lines(root, receipt)
     if args.action == "start":

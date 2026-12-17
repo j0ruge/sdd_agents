@@ -176,6 +176,13 @@ class PlannerContractTest(unittest.TestCase):
                 held = query(repo)
                 self.assertEqual(held.returncode, 0, held.stderr)
                 self.assertIn(f"CHECKOUT-OWNER checkout={repo}", held.stdout)
+                campaign = json.loads(record)
+                campaign.update(campaign=True, supervisor={"pid": 1, "start": "0"}, worker=identity)
+                ownership.write_text(json.dumps(campaign))
+                survivor = query(repo)
+                self.assertEqual(survivor.returncode, 0, survivor.stdout + survivor.stderr)
+                self.assertIn(f"CHECKOUT-OWNER checkout={repo} owner={identity['pid']}", survivor.stdout)
+                ownership.write_text(record)
                 for free in (sibling, other):
                     result = query(free)
                     self.assertEqual(result.returncode, 0, result.stderr)
@@ -332,7 +339,7 @@ class PlannerContractTest(unittest.TestCase):
                 f"---\nmissao: {mission}\natualizado: 2026-12-17 12:30\n---\n\n"
                 "| ID | Incremento | Check | Status | Commit |\n"
                 "|---|---|---|---|---|\n"
-                "| I1 | First | `echo ok` → `ok` | pending | — |\n"
+                "  | I1 | First | `echo ok` → `ok` | pending | — |\n"
             )
 
             def phase():
@@ -347,11 +354,12 @@ class PlannerContractTest(unittest.TestCase):
             verifier = kit / "bin/sdd-codex"
             verifier.write_text(
                 "#!/usr/bin/env python3\n"
-                "import json, sys\n"
+                "import json, os, sys\n"
                 "from pathlib import Path\n"
                 "Path('verifier-calls.json').write_text(json.dumps([sys.argv[1:], sys.stdin.read()]))\n"
-                "print(json.dumps({'type':'result','is_error':False,"
-                "'result':'APTO\\nI1, its harness and the expected Check are specified.'}))\n"
+                "assessment = os.environ.get('SDD_TEST_READBACK_ASSESSMENT',"
+                " 'APTO\\nI1, its harness and the expected Check are specified.')\n"
+                "print(json.dumps({'type':'result','is_error':False,'result':assessment}))\n"
             )
             verifier.chmod(0o755)
             records = repo / ".git/sdd-codex-planner"
@@ -371,7 +379,17 @@ class PlannerContractTest(unittest.TestCase):
             self.assertNotIn("private-transcript", prompt)
             self.assertIn("The first change is described here.", prompt)
             self.assertEqual(handoff.read_bytes(), original_mission)
-            self.assertIn("verdict: APTO", (folder / "03-leitura-independente.md").read_text())
+            receipt = folder / "03-leitura-independente.md"
+            saved_receipt = receipt.read_bytes()
+            self.assertIn(b"verdict: APTO", saved_receipt)
+            gap = subprocess.run([str(kit / "bin/sdd-plan-codex"), "readback", mission], cwd=repo,
+                                 env={**env, "SDD_TEST_READBACK_ASSESSMENT": "LACUNA\nI1 has no setup command."},
+                                 capture_output=True, text=True)
+            self.assertNotEqual(gap.returncode, 0)
+            self.assertIn("LACUNA", gap.stdout + gap.stderr)
+            state = json.loads((records / f"{mission}.json").read_text())
+            self.assertEqual(state["readback_gap"], "I1 has no setup command.")
+            self.assertEqual(receipt.read_bytes(), saved_receipt)
             self.assertNotIn("plan readback", phase())
 
             text = checkpoint.read_text()
@@ -549,6 +567,9 @@ class PlannerContractTest(unittest.TestCase):
             anchor = repo / "anchor.txt"
             original = "first\napproved evidence\nlast\n"
             anchor.write_text(original)
+            adr = repo / "docs/adr/0001-anchor.md"
+            adr.parent.mkdir(parents=True)
+            adr.write_text("# ADR\n- **Status**: proposed (2026-12-17)\n")
             git("add", ".")
             git("commit", "-qm", "Fixture baseline")
             base = git("rev-parse", "HEAD")
@@ -578,6 +599,16 @@ class PlannerContractTest(unittest.TestCase):
             self.assertIn("the verified context needs one local anchor block", undeclared.stderr)
             self.assertIn("aprovacao:\n", (folder / "00-missao.md").read_text())
             self.assertFalse((folder / "04-ancoras-aprovadas.json").exists())
+            plan.write_text(declared.replace("anchor.txt:2", "docs/adr/0001-anchor.md:2"))
+            manifest = folder / "00-missao.md"
+            initial_manifest = manifest.read_text()
+            manifest.write_text(initial_manifest.replace("adr: none", "adr: docs/adr/0001-anchor.md"))
+            self_changing = run(str(ROOT / "bin/sdd"), "approve", mission, input="y\n")
+            self.assertNotEqual(self_changing.returncode, 0)
+            self.assertIn("outside the ADR status line", self_changing.stderr)
+            self.assertIn("proposed", adr.read_text())
+            self.assertFalse((folder / "04-ancoras-aprovadas.json").exists())
+            manifest.write_text(initial_manifest)
             plan.write_text(declared)
             approval = run(str(ROOT / "bin/sdd"), "approve", mission, input="y\n")
             self.assertEqual(approval.returncode, 0, approval.stdout + approval.stderr)
@@ -642,6 +673,9 @@ class PlannerContractTest(unittest.TestCase):
             anchor.write_text(original + "unrelated edit\n")
             launched = execute()
             self.assertTrue(marker.is_file(), launched.stdout + launched.stderr)
+            streams = list((repo / ".sdd/logs" / mission).glob("EXEC-*.stream.jsonl"))
+            self.assertEqual(len(streams), 1)
+            streams[0].rename(parent / "retired-exec.stream.jsonl")
             anchor.write_text("new\n" + original)
             execute("retry")
             self.assertGreaterEqual(len(marker.read_text().splitlines()), 2)

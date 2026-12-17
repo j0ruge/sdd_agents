@@ -133,7 +133,12 @@ def holds_lock(value, lock, role='supervisor'):
 def checkout_observation(root, lock, meta_path):
     value = metadata(meta_path)
     boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
-    if value.get('checkout') == root and value.get('boot_id') == boot and holds_lock(value, lock):
+    if value.get('campaign') is True:
+        value = campaign_owner(value, root, lock)
+        if value:
+            print(describe('CHECKOUT-OWNER', root, value))
+            return 0
+    elif value.get('checkout') == root and value.get('boot_id') == boot and holds_lock(value, lock):
         print(describe('CHECKOUT-OWNER', root, value))
         return 0
 

@@ -292,7 +292,7 @@ def mission_base(root):
     return base
 
 
-def independent_readback(root, mission, state):
+def independent_readback(root, mission, path, state):
     check_delegated_plan(state)
     dest = mission_base(root) / mission
     if not dest.is_dir() or dest.is_symlink():
@@ -324,8 +324,16 @@ def independent_readback(root, mission, state):
     session = result.get("session_id")
     if isinstance(session, str) and SESSION.fullmatch(session):
         assessment = assessment.replace(session, "[planner session]")
+    assessment = public_text(state, assessment)
+    verdict, _, reason = assessment.strip().partition("\n")
+    if verdict == "LACUNA" and reason.strip():
+        state["readback_gap"] = reason.strip()
+        save(path, state)
+        raise ValueError(f"LACUNA: independent reading saved in the private planner record {path}")
     subprocess.run([*helper, "record", str(dest), snapshot["fingerprint"]], input=assessment,
                    text=True, check=True)
+    if state.pop("readback_gap", None) is not None:
+        save(path, state)
 
 
 def materialize(root, mission, state):
@@ -458,7 +466,7 @@ def main():
                 turn(path, state, args.answer, lock)
             elif args.act == "recover":
                 if state["stage"] == "draft":
-                    reason = state.get("draft_error", "Check the three artifacts against the planner contract.")
+                    reason = state.get("readback_gap") or state.get("draft_error", "Check the three artifacts against the planner contract.")
                     turn(path, state, f"Revise the last planner draft. {reason}", lock)
                 elif state["stage"] != "interrupted":
                     raise ValueError("no interrupted planner turn or draft to recover")
@@ -472,7 +480,7 @@ def main():
                                    "line give your result. Count the human's answer only if it reached you.")
                     turn(path, state, prompt, lock, recovering=True)
             elif args.act == "readback":
-                independent_readback(root, args.mission, state)
+                independent_readback(root, args.mission, path, state)
                 return
             elif args.act == "finish":
                 try:

@@ -53,9 +53,9 @@ def normalized_checkpoint(text, *, legacy=False):
             text = "---\n" + frontmatter + "---\n" + sections[2]
     lines = []
     for line in text.splitlines(keepends=True):
-        if re.match(r"^\|[ \t]*[FR][0-9]+[ \t]*\|", line):
+        if re.match(r"^[ \t]*\|[ \t]*[FR][0-9]+[ \t]*\|", line):
             continue
-        if re.match(r"^\|[ \t]*I[0-9]+[ \t]*\|", line):
+        if re.match(r"^[ \t]*\|[ \t]*I[0-9]+[ \t]*\|", line):
             cells = line.rsplit("|", 3)
             if len(cells) != 4:
                 raise ValueError("a checkpoint row has no status or commit")

@@ -54,3 +54,8 @@ Registrar o SHA avaliado, comandos e resultados em `30-handoff-qa.md`.
 A baixa das oito issues e a catraca do TODO ficam para o pós-merge.
 Os mutantes focais de leitura fria, guarda de âncoras e trava do linker foram
 medidos no sandbox. O catálogo integral fica para o fechamento autorizado.
+
+## Reexecução dos Checks
+
+Em uma nova sessão a partir da raiz do repositório, execute
+`bash tests/check-checkpoint.sh --green docs/handoffs/20261217-l7c-contrato-do-planner/checkpoint.md`.
