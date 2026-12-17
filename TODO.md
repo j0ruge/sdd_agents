@@ -110,7 +110,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   (`line = A`), que nunca casa e dá sempre `indeterminate`. Direção: nenhum `$<dígito>` em `commands/` (variável
   ou `${1}`; no `awk`, `$(0)`, a medir) e um sensor que o recuse.
   — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-22)
-  RECURRED 1: dotp-remake/20261203-som-do-dotp-2014 (2026-12-03)
+  RECURRED 2: dotp-remake/20261203-som-do-dotp-2014 (2026-12-03); dotp-remake/20261206-a-vitrine-e-o-revelar (2026-12-15)
 
 - [ ] **Um Check por presença de um ID solto fica verde por outra mudança, e o `--red` não vê o termo cego** —
   `agents/sdd-planner.md:212` (`Write a Check by the PRESENCE`) — a regra não avisa que um ID curto (`D13`) pode
@@ -631,6 +631,19 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   saber quais runs usam o checkout. Direção: coordenar a escrita com todos esses runs ou executar com
   uma cópia imutável do kit. A #311 já tratou fast-forward documental comprovado, via `eb562746`.
   — found by `Claude` (2026-12-10)
+
+- [ ] **O `pr-ready` diz que o fio mudou quando só a resposta do worker não tem o texto exato** —
+  `bin/sdd-worker:2009` (`changed after its disposition`) — uma disposição divergente e uma resposta fora de
+  `Fixed in <sha> (finding <fingerprint>).` podem cair na mesma frase. Em j0ruge/dotp-remake#83, o thread tinha
+  o mesmo fingerprint e nenhum comentário editado. A resposta anterior era prosa de 756 caracteres.
+  Após registrar a resposta com a forma esperada, o `pr-ready` deu `ready`. Direção: identificar a prova que
+  falhou, preservando a exigência de confirmar ambas — found by `Claude` (2026-12-15)
+- [ ] **O `sdd close` não lista as resoluções quando a base mora noutro worktree** — `bin/sdd:14597`
+  (`close_return_home`) — se a branch base já está no checkout principal, o `checkout` falha e a função
+  retorna antes de `close_list_resolved`. No checkout principal desatualizado, `cmd_close` (`bin/sdd:14721`)
+  chama `resolve_mission` antes de buscar a base. Depois de j0ruge/dotp-remake#83, a lista só saiu quando o
+  operador atualizou o checkout principal. Direção: usar a referência remota verificada para a consulta
+  de resoluções e da missão, preservando o checkout que já detém a base — found by `Claude` (2026-12-15)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
