@@ -90,6 +90,8 @@ def file_lines(content):
 def diagnostic_line(line, approved):
     if line is None:
         return "end of file"
+    if not line:
+        return "blank line"
     excerpt = line.decode("utf-8", errors="replace")
     secret_hint = r"(?i)secret|token|senha|password|credential|authorization|api[_ -]?key|bearer|cookie|private key"
     if (line in approved and 0 < len(line) <= 120 and excerpt.isprintable()

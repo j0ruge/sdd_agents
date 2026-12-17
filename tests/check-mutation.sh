@@ -548,11 +548,12 @@ mut_PLAN_readback_ignored() {
   sed -i '/^gate_PLAN() {/,/^}/ s@^  plan_readback_ready || return 1$@  :@' "$1"
 }
 
-# Approval still records the local anchors, but the launch stops consulting them.
+# A new approval with no frontmatter marker skips the anchor receipt.
 mut_APPROVE_plan_anchor_marker_opt_out() {
   sed -i '/^plan_anchor_action() {$/a\  if [ "$1" = record ] \&\& ! frontmatter_has "$MISSION_DIR/00-missao.md" plan_anchors; then return 0; fi' "$1"
 }
 
+# Approval still records the local anchors, but the launch stops consulting them.
 mut_EXEC_plan_anchor_drift_ignored() {
   sed -i '/^plan_anchor_action() {$/a\  [ "$1" = record ] || return 0' "$1"
 }

@@ -586,6 +586,11 @@ class PlannerContractTest(unittest.TestCase):
             self.assertIn("found end of file", missing_line.stdout + missing_line.stderr)
             self.assertFalse(marker.exists())
 
+            anchor.write_text("first\n\nlast\n")
+            blank_line = execute()
+            self.assertIn("found blank line", blank_line.stdout + blank_line.stderr)
+            self.assertFalse(marker.exists())
+
             local_value = "FIXTURE_ONLY_LOCAL_VALUE_87654"
             anchor.write_text("first\n" + local_value + "\nlast\n")
             changed = execute()
