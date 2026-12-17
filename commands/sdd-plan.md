@@ -260,6 +260,10 @@ and it never paraphrases either side.
 
 ## When the artifacts exist
 
+For a Codex plan with a Docker-dependent acceptance check, follow
+[Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex) before accepting the plan, including under
+`auto`. Return to planning if there is no verified execution environment.
+
 1. Run the kit's `tests/check-checkpoint.sh --risks <mission-directory>` before accepting the plan.
    A refusal goes back to the planner with its line and link. A legacy mission without `risk_links`
    is unchanged. Then run `sdd why <mission> PLAN` and show its line. It validates the gate without spending a session.

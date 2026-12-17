@@ -493,6 +493,39 @@ hat_promise_probes() {
   fi
 }
 
+# Each approval and publication path must reach the same recipe at the point where it acts.
+docker_plan_probes() {
+  local link='plan-only.md#docker-checks-in-codex' approval plan worker run publisher merge recipe
+  approval="$(awk '/^## When the artifacts exist/{s=1; next} s && /^## /{exit} s' "$ROOT/commands/sdd-plan.md")"
+  plan="$(awk '/^## 6\. Close the PLAN-AUTO gate/{s=1; next} s && /^## /{exit} s' "$ROOT/agents/sdd-planner.md")"
+  worker="$(awk '/^### `approve`$/{s=1; next} s && /^### /{exit} s' "$ROOT/commands/sdd-worker.md")"
+  run="$(awk '/^### `run`$/{s=1; next} s && /^### /{exit} s' "$ROOT/commands/sdd-worker.md")"
+  merge="$(awk '/^### `merge`$/{s=1; next} s && /^### /{exit} s' "$ROOT/commands/sdd-worker.md")"
+  publisher="$(awk '/^### 2\. Check before pushing/{s=1; next} s && /^### /{exit} s' "$ROOT/agents/sdd-publisher.md")"
+  recipe="$(awk '/^### Docker checks in Codex$/{s=1; next} s && /^### /{exit} s' "$ROOT/docs/plan-only.md")"
+  if grep -qF "$link" <<< "$approval" && grep -qF 'before accepting the plan' <<< "$approval" \
+     && grep -qF "$link" <<< "$plan" && grep -qF 'leave approval empty' <<< "$plan" \
+     && grep -qF 'measure and record the results before approval' <<< "$plan" \
+     && grep -qF "$link" <<< "$worker" && grep -qF 'Before calling `sdd approve`' <<< "$worker" \
+     && grep -qF "$link" <<< "$run" && grep -qF 'verify the chosen environment before launching' <<< "$run" \
+     && grep -qF 'timeout 5s docker version' <<< "$recipe" \
+     && grep -qF -- '--sandbox-check "$docker_probe"' <<< "$recipe"; then
+    pass 'docker plan: Codex approval and run use the same bounded host and sandbox probes'
+  else
+    fail 'docker plan: Codex approval or run lacks the bounded Docker readiness check'
+  fi
+  if grep -qF "$link" <<< "$publisher" && grep -qF "$link" <<< "$merge" \
+     && grep -qF 'Record the host integration run and the sandbox gate on the same SHA' <<< "$publisher" \
+     && grep -qF 'Recheck both when the head changes' <<< "$publisher" \
+     && grep -qF 'verify the same-head evidence' <<< "$merge" && grep -qF 'Return to publication' <<< "$merge" \
+     && grep -qF 'same SHA' <<< "$recipe" && grep -qF '`local/ci`' <<< "$recipe" \
+     && grep -qF 'each new PR head' <<< "$recipe"; then
+    pass 'docker plan: host-only integration and TEST_CMD are checked together before success or merge'
+  else
+    fail 'docker plan: publisher or merge lacks same-head proof for host-only integration'
+  fi
+}
+
 # --- /sdd-plan: the approval is the human's answer to a YES/NO question -------------------------
 # The human asked for it in the grill of 20261004-lote-4-a-catraca-zera: approving a plan used to
 # mean reading "sdd approve <mission>" off the screen and typing it. `sdd approve` reads its `y`
@@ -1896,6 +1929,7 @@ hat_staged_rename_probes
 qa_agent_probes
 hat_promise_probes
 command_approval_probes
+docker_plan_probes
 command_relay_probes
 command_worktree_probes
 command_worktree_return_probes

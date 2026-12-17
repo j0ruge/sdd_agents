@@ -213,6 +213,10 @@ integrating an insertion ahead of it. After integration, reread the queue, budge
 
 ### `approve`
 
+Before calling `sdd approve` for a Codex plan with a Docker-dependent acceptance check,
+follow [Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex). Measure from the mission worktree and
+return to planning if the check lacks a verified execution environment.
+
 `sdd-worker allows <campaign-dir> approve --mission <mission-dir>`
 
 Read the sizing note in `01-plano.md` against the increments in `checkpoint.md`. Return a plan
@@ -281,6 +285,9 @@ If any check fails, keep the draft and report the failed gate. Reenter the norma
 approval. The separate `run` act still needs its own authority, budget and preflight.
 
 ### `run`
+
+For an already-approved Codex plan with a Docker-dependent acceptance check,
+verify the chosen environment before launching the run using [Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex).
 
 `sdd-worker allows <campaign-dir> run --mission <mission-dir>`
 
@@ -680,6 +687,10 @@ and wait for its receipt on the new head. Re-read findings if a review arrives d
 The merge act still requires `pr-ready` on the published head with both receipts.
 
 ### `merge`
+
+For a plan that assigns Docker integration checks to the host, verify the same-head evidence
+from [Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex). Return to publication when the evidence
+is absent or belongs to an earlier head.
 
 `sdd-worker allows <campaign-dir> merge --mission <mission-dir>`
 
