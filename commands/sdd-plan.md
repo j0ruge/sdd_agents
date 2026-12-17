@@ -284,7 +284,9 @@ the three artifacts from that snapshot and the checkout with no grill history. A
 or `LACUNA` on the first line, followed by the starting point, change and Check for I1.
 After `APTO`, pass the assessment on stdin to
 `python3 <kit>/bin/sdd-plan-readback.py record <mission-directory> <fingerprint>`.
-A gap or a stale fingerprint sends the draft back for correction and another reading.
+Use the receipt as the evidence for criterion c when you present the plan. The readback writes
+the receipt beside the draft. A gap or a stale fingerprint sends the draft back for correction
+and another reading.
 
 For a draft with `plan_anchors: v1`, review the local anchor block with the plan. A manual
 `sdd approve` records the Git commit used to verify the anchors in the approval commit.

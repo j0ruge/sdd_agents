@@ -92,7 +92,8 @@ sdd approve <mission>          # writes 'aprovacao: humano-YYYY-MM-DD' and commi
 at the artifacts, and format drift enters in silence.
 
 Record a fresh independent reading before approving a draft that declares `plan_readback: v1`.
-The readback identifies the starting point, change and Check for I1 in the version being approved.
+Present the readback receipt as the evidence for criterion c. It identifies the starting point,
+change and Check for I1 in the version being approved.
 See the [planner relay instructions](../commands/sdd-plan.md#when-the-artifacts-exist).
 
 Before approving a draft, include `risk_links: v1` and give each mitigation a checkpoint Check or

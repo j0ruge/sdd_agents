@@ -358,6 +358,7 @@ class PlannerContractTest(unittest.TestCase):
                     {"question_id":"private-transcript","answer":"Do not send this history"}
                 ],
             }))
+            original_mission = handoff.read_bytes()
             proof = subprocess.run([str(kit / "bin/sdd-plan-codex"), "readback", mission],
                                    cwd=repo, env=env, capture_output=True, text=True)
             self.assertEqual(proof.returncode, 0, proof.stdout + proof.stderr)
@@ -366,7 +367,8 @@ class PlannerContractTest(unittest.TestCase):
             self.assertNotIn("--resume", args)
             self.assertNotIn("private-transcript", prompt)
             self.assertIn("The first change is described here.", prompt)
-            self.assertIn("| c | Autocontenção | ✅ |", handoff.read_text())
+            self.assertEqual(handoff.read_bytes(), original_mission)
+            self.assertIn("verdict: APTO", (folder / "03-leitura-independente.md").read_text())
             self.assertNotIn("plan readback", phase())
 
             text = checkpoint.read_text()

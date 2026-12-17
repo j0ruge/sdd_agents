@@ -85,17 +85,8 @@ def record(folder, expected, assessment):
     artifacts = read_plan(folder)
     if fingerprint(artifacts) != expected:
         raise ValueError("the plan changed during the independent reading")
-    mission = folder / FILES[0]
-    updated, count = re.subn(
-        r"(?m)^(\|[ \t]*c[ \t]*\|[^|\n]+\|)[^\n]*$",
-        r"\1 ✅ | Parecer independente em " + RECEIPT + " |",
-        artifacts[FILES[0]],
-    )
-    if count != 1:
-        raise ValueError("the PLAN-AUTO table needs one criterion c")
     receipt = f"# Leitura independente\n\nplan_sha256: {expected}\nverdict: APTO\n\n{proof.strip()}\n"
     replace_file(folder / RECEIPT, receipt)
-    replace_file(mission, updated)
     verify(folder)
 
 
@@ -109,9 +100,7 @@ def verify(folder):
     header = f"# Leitura independente\n\nplan_sha256: {expected}\nverdict: APTO\n\n"
     if not text.startswith(header) or not text[len(header):].strip():
         raise ValueError("the receipt does not attest to this version of the plan")
-    if not re.search(r"(?m)^\|[ \t]*c[ \t]*\|[^|\n]+\|[ \t]*✅[ \t]*\|",
-                     artifacts[FILES[0]]):
-        raise ValueError("criterion c has no recorded independent approval")
+
 
 
 def main():
