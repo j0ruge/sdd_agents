@@ -1,4 +1,5 @@
 """Exercise the planner contract through the relay's production entry points."""
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -129,6 +130,63 @@ class PlannerContractTest(unittest.TestCase):
                 marks = read_answer_marks(mission)
                 self.assertEqual(marks.returncode, 0, marks.stderr)
                 self.assertEqual(marks.stdout.strip(), "3 (recommended) of 9")
+
+
+    def test_checkout_owner(self):
+        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+
+        def git(repo, *args):
+            return subprocess.check_output(
+                ["git", "-C", str(repo), *args], env=env, text=True
+            ).strip()
+
+        def query(repo):
+            return subprocess.run(
+                [str(ROOT / "bin/sdd"), "checkout-owner"], cwd=repo, env=env,
+                capture_output=True, text=True,
+            )
+
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            repo, sibling, other = (root / name for name in ("repo", "sibling", "other"))
+            for checkout in (repo, other):
+                checkout.mkdir()
+                git(checkout, "init", "-q", "--initial-branch=main")
+            git(repo, "-c", "user.email=probe@sdd", "-c", "user.name=probe",
+                "-c", "commit.gpgsign=false", "commit", "-qm", "fixture", "--allow-empty")
+            git(repo, "worktree", "add", "-q", "--detach", str(sibling), "HEAD")
+            meta = Path(git(repo, "rev-parse", "--absolute-git-dir"))
+            lock = meta / "sdd-coordination.lock"
+            ownership = meta / "sdd-coordination.json"
+            self.assertFalse((repo / "docs/handoffs").exists())
+            self.assertIn(f"CHECKOUT-FREE checkout={repo}", query(repo).stdout)
+            self.assertFalse(lock.exists())
+
+            with lock.open("w") as handle:
+                fcntl.flock(handle, fcntl.LOCK_EX)
+                start = Path("/proc/self/stat").read_text().rsplit(")", 1)[1].split()[19]
+                identity = {"pid": os.getpid(), "start": start}
+                record = json.dumps({
+                    "checkout": str(repo), "owner": identity, "supervisor": identity,
+                    "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
+                    "lock_fd": handle.fileno(),
+                })
+                ownership.write_text(record)
+                held = query(repo)
+                self.assertEqual(held.returncode, 0, held.stderr)
+                self.assertIn(f"CHECKOUT-OWNER checkout={repo}", held.stdout)
+                for free in (sibling, other):
+                    result = query(free)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(f"CHECKOUT-FREE checkout={free}", result.stdout)
+                ownership.write_text("{}")
+                inconclusive = query(repo)
+                self.assertNotEqual(inconclusive.returncode, 0)
+                self.assertIn(f"CHECKOUT-UNAVAILABLE checkout={repo}", inconclusive.stderr)
+                ownership.write_text(record)
+            released = query(repo)
+            self.assertEqual(released.returncode, 0, released.stderr)
+            self.assertIn(f"CHECKOUT-FREE checkout={repo}", released.stdout)
 
 
 if __name__ == "__main__":

@@ -1019,11 +1019,14 @@ command_before_probes() {
     fail "command: /sdd-plan no longer compares the current branch with DEFAULT_BRANCH before the planner reads the repository, or no longer asks the human for the base when they differ"
   fi
   if grep -qF 'sdd status --no-gates <mission>' <<< "$before_sec" \
+     && grep -qF 'sdd checkout-owner' <<< "$before_sec" \
+     && grep -qF 'CHECKOUT-UNAVAILABLE' <<< "$before_sec" \
+     && ! grep -qF 'pgrep -af' <<< "$before_sec" \
      && grep -qF 'CHECKOUT-OWNER' <<< "$before_sec" \
      && grep -qF 'outside the directory of the mission in flight' <<< "$then_sec"; then
     pass "command: /sdd-plan moves to a worktree when another command holds the checkout, and watches only what that run cannot change"
   else
-    fail "command: /sdd-plan no longer moves to a worktree when another command holds the checkout (sdd status --no-gates, CHECKOUT-OWNER), or watches the main checkout without leaving out what that run changes"
+    fail "command: /sdd-plan no longer moves to a worktree when another command holds the checkout (sdd checkout-owner, CHECKOUT-OWNER), or watches the main checkout without leaving out what that run changes"
   fi
   # CodeRabbit on #456, two rules. The exits are taken in order, so the topic one has to come before
   # the checkout-owner one: the folder of a mission in flight is in this checkout, and the worktree

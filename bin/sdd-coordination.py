@@ -130,6 +130,29 @@ def holds_lock(value, lock, role='supervisor'):
         return False
 
 
+def checkout_observation(root, lock, meta_path):
+    value = metadata(meta_path)
+    boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+    if value.get('checkout') == root and value.get('boot_id') == boot and holds_lock(value, lock):
+        print(describe('CHECKOUT-OWNER', root, value))
+        return 0
+
+    # Registry entries for waiters have an arrow after the record number. The actual lock
+    # has its FLOCK class in the second column and its device and inode in the sixth.
+    stat_result = os.fstat(lock)
+    device = (os.major(stat_result.st_dev), os.minor(stat_result.st_dev), stat_result.st_ino)
+    for line in Path('/proc/locks').read_text().splitlines():
+        fields = line.split()
+        if len(fields) < 6 or fields[1] != 'FLOCK':
+            continue
+        major, minor, inode = fields[5].split(':')
+        if (int(major, 16), int(minor, 16), int(inode)) == device:
+            print(f'CHECKOUT-UNAVAILABLE checkout={root} — the lock has no verified owner', file=sys.stderr)
+            return 1
+    print(f'CHECKOUT-FREE checkout={root}')
+    return 0
+
+
 def campaign_owner(value, root, lock):
     boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
     if value.get('campaign') is not True or value.get('checkout') != root or value.get('boot_id') != boot:
@@ -661,10 +684,13 @@ def main():
     meta_path = directory / 'sdd-coordination.json'
     if mode in ('show', 'check', 'stop'):
         try:
-            lock = os.open(lock_path, os.O_RDWR | os.O_NOFOLLOW)
+            access = os.O_RDONLY if mode == 'show' and kind == 'checkout' else os.O_RDWR
+            lock = os.open(lock_path, access | os.O_NOFOLLOW)
         except FileNotFoundError:
             if mode == 'stop':
                 return no_campaign_owner()
+            if mode == 'show' and kind == 'checkout':
+                print(f'CHECKOUT-FREE checkout={root}')
             return 0 if mode == 'show' else 1
     else:
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -675,6 +701,8 @@ def main():
     if mode == 'stop':
         return stop_campaign(root, lock, meta_path)
     if mode == 'show':
+        if kind == 'checkout':
+            return checkout_observation(root, lock, meta_path)
         value = metadata(meta_path)
         if kind == 'campaign':
             value = campaign_owner(value, root, lock)

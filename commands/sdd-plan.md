@@ -24,11 +24,11 @@ writes the artifacts from memory, and their headings are the contract the gates 
 
    **Then read the checkout, before anything is written or delegated.** Read `HANDOFF_DIR` and
    `DEFAULT_BRANCH` from that config here (step 3 still reports them, later), and run, at the root,
-   `git status --porcelain`, `git branch --show-current` and `ls <HANDOFF_DIR>`. When that directory
-   holds a mission folder, also run `sdd status --no-gates <mission>` with the name of any one of them:
-   it takes no lock and refuses to run without a mission name, and a `CHECKOUT-OWNER` line in its
-   answer means another command holds this checkout. With no mission folder at all, run
-   `pgrep -af '[b]in/sdd run'` instead. Show the human one line with what you read, then take the
+   `git status --porcelain`, `git branch --show-current`, `ls <HANDOFF_DIR>` and
+   `sdd checkout-owner`. The last command observes the lock of this worktree without taking it,
+   including before any mission folder exists. If there is a mission folder, use
+   `sdd status --no-gates <mission>` for its artifacts. Show the human one line with what you read,
+   then take the
    first of these exits that applies:
    - **A folder in `HANDOFF_DIR` already covers the topic:** stop, and show the human that folder
      and what `sdd status --no-gates` says of it. In `dotp-remake` 3.6d the tree held twelve paths
@@ -36,8 +36,10 @@ writes the artifacts from memory, and their headings are the contract the gates 
      merged: only the relay's own `git status` and `git log` held the planner. This exit comes
      first even when a run holds the checkout: the folder of a mission in flight lives here, and
      the worktree of step 2, cut from `origin/<DEFAULT_BRANCH>`, does not have it until it merges.
-   - **Another command holds the checkout** (a `CHECKOUT-OWNER` line, or a live `sdd run` of this
-     repository): step 2 applies, even outside the kit. The planner writing here would put a foreign
+   - **Ownership is inconclusive** (`CHECKOUT-UNAVAILABLE` or an unreadable result): stop before
+     delegating and show the checkout and diagnostic. Confirm ownership before resuming.
+   - **Another command holds the checkout** (a `CHECKOUT-OWNER` line): step 2 applies, even outside
+     the kit. The planner writing here would put a foreign
      `00-missao.md` inside that run's phase, which its hat guard reads as the phase's own writing
      (`HAT-CROSSED`), and every commit of the run would move the `HEAD` the relay watches.
    - **A dirty tree with no command holding the checkout, or a branch other than `DEFAULT_BRANCH`:**

@@ -14112,6 +14112,7 @@ USAGE
              [--full]      run the catalogue anyway, over a key already measured
              [--release]   the six lines of ADR 0007 — apt for another repo of the organisation? —
                            read from artifacts; never runs the suite
+  sdd checkout-owner        observe ownership of this checkout before a mission exists
   sdd status <mission>       where the mission stands, gate by gate, and what is missing
     --no-gates               the same page off the DISK alone: no suite, no e2e, no next phase
   sdd approve <mission>      show the plan and, on an explicit y, write the human approval into
@@ -14376,6 +14377,15 @@ coordination_enter() {
   return "$rc"
 }
 
+cmd_checkout_owner() {
+  [ "$#" -eq 0 ] || die "usage: sdd checkout-owner"
+  local root
+  root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "CHECKOUT-UNAVAILABLE: not inside a Git checkout"
+  coordination_paths "$root"
+  command -v python3 >/dev/null 2>&1 || die "CHECKOUT-UNAVAILABLE: no python3 on PATH"
+  "${COORDINATION_PYTHON[@]}" "$SDD_HOME/bin/sdd-coordination.py" show "$COORDINATION_ROOT" "$COORDINATION_DIR" checkout
+}
+
 coordination_owner() {
   coordination_paths "$REPO_ROOT"
   if command -v python3 >/dev/null 2>&1; then
@@ -14423,6 +14433,7 @@ main() {
     preflight) cmd_preflight "$@" ;;
     health)    cmd_health "$@" ;;
     status)    cmd_status "$@" ;;
+    checkout-owner) cmd_checkout_owner "$@" ;;
     approve)   cmd_approve "$@" ;;
     phase)     cmd_phase "$@" ;;
     why)       cmd_why "$@" ;;
