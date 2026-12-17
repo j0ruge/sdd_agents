@@ -503,14 +503,21 @@ docker_plan_probes() {
   merge="$(awk '/^### `merge`$/{s=1; next} s && /^### /{exit} s' "$ROOT/commands/sdd-worker.md")"
   publisher="$(awk '/^### 2\. Check before pushing/{s=1; next} s && /^### /{exit} s' "$ROOT/agents/sdd-publisher.md")"
   recipe="$(awk '/^### Docker checks in Codex$/{s=1; next} s && /^### /{exit} s' "$ROOT/docs/plan-only.md")"
-  if grep -qF "$link" <<< "$approval" && grep -qF "$link" <<< "$plan" && grep -qF "$link" <<< "$worker" \
-     && grep -qF "$link" <<< "$run" && grep -qF 'timeout 5s docker version' <<< "$recipe" \
+  if grep -qF "$link" <<< "$approval" && grep -qF 'before accepting the plan' <<< "$approval" \
+     && grep -qF "$link" <<< "$plan" && grep -qF 'leave approval empty' <<< "$plan" \
+     && grep -qF 'measure and record the results before approval' <<< "$plan" \
+     && grep -qF "$link" <<< "$worker" && grep -qF 'Before calling `sdd approve`' <<< "$worker" \
+     && grep -qF "$link" <<< "$run" && grep -qF 'verify the chosen environment before launching' <<< "$run" \
+     && grep -qF 'timeout 5s docker version' <<< "$recipe" \
      && grep -qF -- '--sandbox-check "$docker_probe"' <<< "$recipe"; then
     pass 'docker plan: Codex approval and run use the same bounded host and sandbox probes'
   else
     fail 'docker plan: Codex approval or run lacks the bounded Docker readiness check'
   fi
   if grep -qF "$link" <<< "$publisher" && grep -qF "$link" <<< "$merge" \
+     && grep -qF 'Record the host integration run and the sandbox gate on the same SHA' <<< "$publisher" \
+     && grep -qF 'Recheck both when the head changes' <<< "$publisher" \
+     && grep -qF 'verify the same-head evidence' <<< "$merge" && grep -qF 'Return to publication' <<< "$merge" \
      && grep -qF 'same SHA' <<< "$recipe" && grep -qF '`local/ci`' <<< "$recipe" \
      && grep -qF 'each new PR head' <<< "$recipe"; then
     pass 'docker plan: host-only integration and TEST_CMD are checked together before success or merge'
