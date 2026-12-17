@@ -12,3 +12,4 @@
 - 2026-12-17 17:11 · `QA` · F2 (#524): reprodução em `30-handoff-qa.md#f2`. O aceite novo sem recibo admitiu a primeira EXEC com a âncora deslocada.
 - 2026-12-17 17:50 · QA · F1 (8561c673): o reteste confirmou a posição da linha deslocada, a distinção entre linha vazia e fim de arquivo e a impressão digital para conteúdo novo.
 - 2026-12-17 17:50 · QA · F2 (dc084f44): nova aprovação registra a âncora sem o campo, recusa a citação sem declaração e impede a primeira EXEC após a deriva. O plano previamente aprovado preservou a rota.
+- intervention: sdd note-manual (the phase was recorded from the CLI as done by hand) — QA — 2026-12-17 17:50 · written by the runner
