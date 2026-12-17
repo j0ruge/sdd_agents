@@ -4423,9 +4423,9 @@ readonly AUTONOMY_RUNNER_SHA
 
 autonomy_log_path() { printf '%s/autonomy-log.jsonl' "${SDD_STATE_DIR:-$HOME/.sdd}"; }
 
-# The ABSOLUTE git common directory of <dir>, or NOTHING and rc 1 outside a git repository. ONE
-# resolution for its two readers — ledger_repo_root (the identity) and mutation_stamp_dir (the place
-# of the stamps, ADR 0021) — so a repair here reaches both: the four defects below lived here first.
+# The ABSOLUTE git common directory of <dir>, or NOTHING and rc 1 outside a git repository.
+# Ledger identity, mutation stamp placement and ADR allocation share this resolution.
+# The fallbacks below preserve their checkout identity on older Git versions.
 git_common_dir_abs() { # git_common_dir_abs <dir>
   local start="$1" gitdir common
   gitdir="$( git -C "$start" rev-parse --path-format=absolute --git-common-dir 2>/dev/null )" || return 1
@@ -5492,7 +5492,7 @@ HAT_REFLOG_COUNT=0
 hat_guard_arm() {
   HAT_STATUS_BEFORE=""; HAT_REFLOG_TOP=""; HAT_REFLOG_COUNT=0
   [ "$DRY_RUN" = "1" ] && return 0
-  HAT_STATUS_BEFORE="$(hat_status_lines)"
+  HAT_STATUS_BEFORE="$(hat_status_lines "$REPO_ROOT" --no-renames)"
   local lines; lines="$(hat_reflog_lines)"
   if [ -n "$lines" ]; then
     HAT_REFLOG_TOP="${lines%%$'\n'*}"
@@ -5515,7 +5515,7 @@ hat_reflog_lines() {
 # for the range-diff fallback, so the flag below cannot be right in one half and gone in the other.
 # `core.quotePath=false`: see the DECLARED LIMITS above.
 hat_diff_names() {   # hat_diff_names <old sha> <new sha>
-  git -C "$REPO_ROOT" -c core.quotePath=false diff --name-only "$1" "$2" 2>/dev/null || true
+  git -C "$REPO_ROOT" -c core.quotePath=false diff --name-only --no-renames "$1" "$2" 2>/dev/null || true
 }
 
 # hat_reflog_window <HEAD before> <HEAD now> <expanded globs> — rc 0 when the reflog accounts for the move, rc 1
@@ -5594,11 +5594,11 @@ hat_reflog_window() {
 # The hat's callers stay in the `\n` mode and pass no
 # root, so for them a newline inside a name is the one residue left (declared in the header above,
 # decision 5 of #240).
-hat_status_lines() {   # hat_status_lines [-z] [root] [--checked] — default REPO_ROOT; -z writes NUL records
+hat_status_lines() {   # hat_status_lines [-z] [root] [--checked|--no-renames] — default REPO_ROOT; -z writes NUL records
   local entry skip=0 z=0 rc=0
   local -a options=()
   if [ "${1:-}" = -z ]; then z=1; shift; fi
-  if [ "${2:-}" = --checked ]; then options+=(--no-renames); fi
+  if [ "${2:-}" = --checked ] || [ "${2:-}" = --no-renames ]; then options+=(--no-renames); fi
   git -C "${1:-$REPO_ROOT}" status --porcelain -z --untracked-files=all "${options[@]}" 2>/dev/null |
     while IFS= read -r -d '' entry; do
       if [ "$skip" = 1 ]; then skip=0; continue; fi
@@ -5652,7 +5652,7 @@ hat_guard_check() {   # hat_guard_check <phase> <HEAD before the session> — ar
       changed="$(hat_diff_names "$before" "$head_now")"
     fi
   fi
-  status="$(hat_status_lines)"
+  status="$(hat_status_lines "$REPO_ROOT" --no-renames)"
   if [ -n "$HAT_STATUS_BEFORE" ]; then
     status="$( grep -vxF -f <(printf '%s\n' "$HAT_STATUS_BEFORE") <<< "$status" || true )"
   fi
@@ -10408,11 +10408,31 @@ adr_accept() {
 # wins. It is not a finding by the D15 rule: no sensor claims to measure what it does not, and in
 # a target repo, where docs/adr is scanned by nothing, OUTPUT_LANG is the right answer. A kit
 # writing its own ADRs reads tests/check-lang.sh, which is the sensor that actually decides.
+# A link already written by adr_declare keeps the reservation on exit.
+adr_allocation_rollback() {
+  local path="$1" spec="$2" rel="$3"
+  if [ -n "$spec" ]; then
+    [ -r "$spec" ] || return 0
+    if adr_spec_link "$spec" && [ "$ADR_LINK_VALUE" = "$rel" ]; then return 0; fi
+  fi
+  rm -f -- "$path"
+}
+
 adr_new() {
   local root="$1" slug="$2" ticket="$3" spec="$4" dry="$5"
   grep -qE '^[a-z0-9-]+$' <<< "$slug" \
     || die "sdd adr new: --slug '$slug' is not lower-case letters, digits and hyphens"
-  local dir="$root/${ADR_DIR%/}" rel id path
+  local dir="$root/${ADR_DIR%/}" rel id path common adr_lock_fd
+  if [ "$dry" != 1 ]; then
+    if common="$(git_common_dir_abs "$root")"; then
+      exec {adr_lock_fd}>>"$common/sdd-adr-allocation.lock" \
+        || die "sdd adr new: could not open the allocation lock in $common"
+      flock -x "$adr_lock_fd" \
+        || die "sdd adr new: could not acquire the allocation lock in $common"
+    elif [ -e "$root/.git" ] || [ -L "$root/.git" ]; then
+      die "sdd adr new: could not resolve the Git common directory of $root"
+    fi
+  fi
   adr_next_id "$root"
   id="$ADR_NEXT_ID"
   rel="${ADR_DIR%/}/$id-$slug.md"
@@ -10452,6 +10472,11 @@ adr_new() {
   mkdir -p "$dir"
   adr_reserve "$path" \
     || die "sdd adr new: $rel already exists — nothing was written (the id is reserved with O_EXCL, never overwritten)"
+  # cmd_adr runs the allocation in a subshell. Keep the lock through any rollback,
+  # including an exit from the spec writer before it can return a status.
+  local adr_rollback_path="$path" adr_rollback_spec="" adr_rollback_link="$rel"
+  if [ -n "$spec_rel" ]; then adr_rollback_spec="$root/$spec_rel"; fi
+  trap 'adr_allocation_rollback "$adr_rollback_path" "$adr_rollback_spec" "$adr_rollback_link"' EXIT
 
   {
     printf '# ADR %s — %s\n\n' "$id" "$slug"
@@ -10473,9 +10498,9 @@ adr_new() {
   # disk and a read-only tree reach the same line. adr_declare publishes ADR_DECLARE_WHY and is
   # CALLED, never `$( )`, so the reason survives the rollback.
   if [ -n "$spec_rel" ] && ! adr_declare "$root/$spec_rel" "$rel"; then
-    rm -f "$path"
     die "sdd adr new: ${ADR_DECLARE_WHY:-could not write the spec side of the link} — $rel was NOT reserved, so the id stays free"
   fi
+  trap - EXIT
   ok "$rel reserved${spec_rel:+, and $spec_rel now declares it}"
 }
 
@@ -10684,7 +10709,7 @@ cmd_adr() {
   case "$verb" in
     new)
       [ -n "$slug" ] || die "sdd adr new: --slug is required (see 'sdd help')"
-      adr_new "$COORDINATION_ROOT" "$slug" "$ticket" "$spec" "$dry"
+      ( adr_new "$COORDINATION_ROOT" "$slug" "$ticket" "$spec" "$dry" )
       ;;
     check)
       local root="${repo:-$REPO_ROOT}"
@@ -15035,7 +15060,7 @@ review_head_ok() {
   fi
   rc_commit="$(git -C "$REPO_ROOT" -c log.showSignature=false log -1 --diff-filter=A --format=%H -- "$round" 2>/dev/null || true)"
   [ -n "$rc_commit" ] || return 0
-  if ! changed="$(git -C "$REPO_ROOT" -c core.quotePath=false diff --name-only "$sha" "$rc_commit" 2>/dev/null)"; then
+  if ! changed="$(git -C "$REPO_ROOT" -c core.quotePath=false diff --name-only --no-renames "$sha" "$rc_commit" 2>/dev/null)"; then
     GATE_WHY="$name: git diff cannot list what changed between reviewed_head $short and the round's commit — the gate does not pass a round it cannot read"
     return 1
   fi

@@ -799,7 +799,7 @@ Three shapes and three different diagnoses:
   functions as it reads the file, so a `sdd run` process that predates this guard carries the
   `bin/sdd` it parsed at startup and never calls it — which is how `20260901-o-revisor-so-acha`,
   the mission that added the guard, measured itself. The evidence that survives that window is the
-  round's own `git diff --name-only <head the session opened with> HEAD`; `docs/pipeline.md § The
+  round's own `git diff --name-only --no-renames <head the session opened with> HEAD`; `docs/pipeline.md § The
   review scope guard` spells it out.
 
 **What you do:** read the last `40-review-r<N>.md` — the real grade is there. If the findings are

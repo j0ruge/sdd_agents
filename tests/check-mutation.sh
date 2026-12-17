@@ -3483,7 +3483,7 @@ mut_HEALTH_release_line3_blind() {
 # first REVIEW of a mission stops on a file the reviewer never touched. Dies on "a file the human
 # left untracked BEFORE the session is not the hat's crossing".
 mut_RUN_hat_guard_ignores_prior_dirt() {
-  sed -i '/^hat_guard_arm() {/,/^}/ s|^  HAT_STATUS_BEFORE="\$(hat_status_lines)"$|  HAT_STATUS_BEFORE=""|' "$1"
+  sed -i '/^hat_guard_arm() {/,/^}/ s|^  HAT_STATUS_BEFORE="\$(hat_status_lines "\$REPO_ROOT" --no-renames)"$|  HAT_STATUS_BEFORE=""|' "$1"
 }
 # The habit is refused again: `sdd health --with-mutation` dies as an unknown option. Dies on
 # check-hat.sh's "--with-mutation is accepted as a synonym".
@@ -6558,6 +6558,17 @@ mut_RUN_review_scope_quotepath_default() {   # since the hat's boundary: the dif
   sed -i '/^hat_diff_names() {/,/^}/ s@ -c core\.quotePath=false diff --name-only @ diff --name-only @' "$1"
 }
 
+mut_RUN_hat_rename_detection() {
+  sed -i '/^hat_diff_names() {/,/^}/ s|diff --name-only --no-renames|diff --name-only|' "$1"
+}
+mut_RUN_hat_staged_rename_before() {
+  sed -i '/^hat_guard_arm() {/,/^}/ s@hat_status_lines "\$REPO_ROOT" --no-renames@hat_status_lines@' "$1"
+}
+
+mut_RUN_hat_staged_rename_after() {
+  sed -i '/^hat_guard_check() {/,/^}/ s@hat_status_lines "\$REPO_ROOT" --no-renames@hat_status_lines@' "$1"
+}
+
 # The guard above, firing correctly — and taking the runner down with it. `pipeline_log_line` ends
 # in a redirection, and under `set -e` a redirection that fails kills the shell where it happens:
 # with `.sdd/logs/<mission>/pipeline.log` unwritable (a chmod, a read-only mount, a full disk), the
@@ -6768,7 +6779,21 @@ mut_ADR_link_outside_namespace() {
 # undo it. Without the rollback the ADR stays on disk pointing one way and the retry advances the
 # id — every attempt burning a number adr_next_id will never hand out again.
 mut_ADR_no_rollback_on_declare_fail() {
-  sed -i '/^adr_new() {/,/^}/ s@^    rm -f "$path"$@    :@' "$1"
+  sed -i '/^adr_new() {/,/^}/ s@^  trap .adr_allocation_rollback .* EXIT$@  :@' "$1"
+}
+
+mut_ADR_rollback_removes_published() {
+  sed -i '/^adr_allocation_rollback() {/,/^}/ s@^    if adr_spec_link "\$spec".*return 0; fi$@    :@' "$1"
+}
+
+mut_ADR_alloc_unlocked() {
+  sed -i '/^adr_new() {/,/^}/ s@flock -x "\$adr_lock_fd"@true@' "$1"
+}
+mut_ADR_alloc_worktree_lock() {
+  sed -i '/^adr_new() {/,/^}/ s@>>"\$common/sdd-adr-allocation.lock"@>>"$root/.sdd/adr-allocation.lock"@' "$1"
+}
+mut_ADR_alloc_shared_lock() {
+  sed -i '/^adr_new() {/,/^}/ s@flock -x "\$adr_lock_fd"@flock -s "$adr_lock_fd"@' "$1"
 }
 
 # The preflight exists to answer "will the phases run here?" before a session is paid for. Reading
@@ -7990,7 +8015,10 @@ mut_REVIEW_head_diff_failure_passes() {
 # writes: in the range passes" (check-gates.sh), and by the range-diff stub, which fails the spelling
 # with the option only.
 mut_REVIEW_head_range_quoted() {
-  sed -i '/^review_head_ok()/,/^}/ s| -c core.quotePath=false diff --name-only "$sha" "$rc_commit"| diff --name-only "$sha" "$rc_commit"|' "$1"
+  sed -i '/^review_head_ok()/,/^}/ s| -c core.quotePath=false diff --name-only --no-renames "$sha" "$rc_commit"| diff --name-only --no-renames "$sha" "$rc_commit"|' "$1"
+}
+mut_REVIEW_head_rename_detection() {
+  sed -i '/^review_head_ok()/,/^}/ s|diff --name-only --no-renames|diff --name-only|' "$1"
 }
 # The gate's shape is capped at 40 hex again: a SHA-256 repository's round is refused as no commit.
 # Caught by "gate_REVIEW: a 64-hex reviewed_head of a SHA-256 repository reaches the range rule".
@@ -8008,6 +8036,7 @@ CATALOG=(
   REVIEW_head_signature_shown
   REVIEW_head_diff_failure_passes
   REVIEW_head_range_quoted
+  REVIEW_head_rename_detection
   COORD_review_base_locked
   RUN_review_base_absent_as_base
   RUN_review_base_commit_unchecked
@@ -8867,6 +8896,9 @@ CATALOG=(
   RUN_config_path_keys_raw
   RUN_config_path_keys_unvalidated
   RUN_review_scope_quotepath_default
+  RUN_hat_rename_detection
+  RUN_hat_staged_rename_before
+  RUN_hat_staged_rename_after
   RUN_journal_write_stops_the_line
   RUN_journal_raw_redirection_error
   RUN_ledger_raw_redirection_error
@@ -8877,12 +8909,16 @@ CATALOG=(
   ADR_dir_escapes_repo
   ADR_link_outside_namespace
   ADR_no_rollback_on_declare_fail
+  ADR_rollback_removes_published
   ADR_preflight_skips_validation
   ADR_dir_glob_chars
   ADR_dir_symlink_escape
   ADR_number_mismatch_blind
   ADR_bare_number_blind
   ADR_alloc_no_excl
+  ADR_alloc_unlocked
+  ADR_alloc_worktree_lock
+  ADR_alloc_shared_lock
   ADR_alloc_refs_unread
   ADR_alloc_worktrees_unread
   ADR_alloc_source_unnamed

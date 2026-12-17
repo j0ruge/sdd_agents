@@ -390,9 +390,11 @@ toda outra fase. Limite declarado: missão feita inteira à mão nesta máquina 
 O `docs/adr/` deixou de ser memória **sem rota**. `sdd adr new` escolhe o número seguinte ao
 maior arquivo regular de ADR visível no checkout, nos refs locais e de rastreamento remoto e no
 disco dos demais worktrees. A saída indica a origem do máximo quando ela fica fora do checkout.
-A criação exclusiva protege o arquivo de destino, não serializa alocações entre worktrees e
-não enxerga branches que só existem em outra máquina. Com `--spec`, o comando escreve os dois
-lados do vínculo. `sdd adr check` lê de volta em dois escopos.
+A trava exclusiva do diretório Git comum serializa as alocações entre worktrees, da leitura
+do maior número até a declaração da spec ou a reversão da reserva. A criação exclusiva protege
+o arquivo de destino. Com `--spec`, o comando escreve os dois lados do vínculo e preserva a
+reserva se o vínculo já foi escrito quando o processo encerra. `sdd adr check` lê de volta
+em dois escopos.
 A rota do ADR é o `sdd-planner` com o humano, e o gate de PLAN é quem cobra. Desde
 `20261004-lote-4-a-catraca-zera`
 o próprio kit roda sob `ADR_CHECK=block`: as 14 missões anteriores ao mecanismo declaram `adr:`

@@ -3473,6 +3473,40 @@ rm -f "$MDIR/40-review-r12.md" l1b-outside.txt l1b-doc.txt
 git add -A && git commit -qm "chore: drop the r12 fixture" >/dev/null
 assert_phase "with the r12 fixture gone the mission is back at DOCS" "DOCS"
 
+# The round must cover both ends of a rename. The fixture verifies that Git recognizes the move.
+review_rename_case() {
+  local from="$1" to="$2" outside="$3" reviewed names outcome rc=0
+  printf 'fixture text\n' > "$from" && git add -- "$from" &&
+    git commit -qm 'add review rename fixture' || return 1
+  reviewed="$(git rev-parse HEAD)" || return 1
+  git mv -- "$from" "$to" && git commit -qm 'move review rename fixture' || return 1
+  names="$(git -c diff.renames=true diff --name-status "$reviewed" HEAD)" || return 1
+  test "$names" = "$(printf 'R100\t%s\t%s' "$from" "$to")" || return 1
+  write_r12 "$reviewed" || return 1
+  if [ -n "$outside" ]; then
+    outcome="$(cd "$FIX" && "$SDD" why "$MISSION" REVIEW 2>&1)"
+    [[ "$outcome" == *"$outside changed between reviewed_head"* ]] || rc=1
+  else
+    outcome="$(cd "$FIX" && "$SDD" phase "$MISSION" 2>&1)"
+    test "$outcome" = DOCS || rc=1
+  fi
+  git rm -q -- "$to" && git commit -qm 'drop review rename fixture' || return 1
+  return "$rc"
+}
+
+review_rename_in=0
+review_rename_out=0
+review_rename_inside=0
+review_rename_dir="${MDIR#"$FIX/"}"
+git config diff.renames true || exit 1
+review_rename_case l7b-review-in.txt "$review_rename_dir/l7b-review-in.txt" l7b-review-in.txt && review_rename_in=1
+review_rename_case "$review_rename_dir/l7b-review-out.txt" l7b-review-out.txt l7b-review-out.txt && review_rename_out=1
+review_rename_case "$review_rename_dir/l7b-review-a.txt" "$review_rename_dir/l7b-review-b.txt" '' && review_rename_inside=1
+git config --unset diff.renames || exit 1
+assert_eq "review checks both paths of a renamed fixture file" 'in:1 out:1 inside:1' \
+  "in:$review_rename_in out:$review_rename_out inside:$review_rename_inside"
+git rm -q -- "$MDIR/40-review-r12.md" && git commit -qm 'drop rename review round' || exit 1
+
 # Code committed after the round reopens REVIEW (ADR 0024, decision 4; mission
 # 20261121-l3-gates-do-fim-da-linha). The fixture's main is the DEFAULT_BRANCH, where the
 # `--not <base>` of review_later_code_ok empties every range and no world could turn red, so these
@@ -7711,21 +7745,66 @@ git -C "$FIX" checkout -q "$CLOSE_HOME"
 # either way (finding 7 of the judge's window). Now the close fetches and fast-forwards, and never
 # forces. A LOCAL bare remote and a peer clone that pushes stand in for GitHub; 8c/8d/8e above ran
 # with no remote at all, and they are the control for "no upstream".
-CLOSE_REMOTE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/sdd-close-remote-XXXXXX")"
-git init -q --bare "$CLOSE_REMOTE_DIR/origin.git"
-git -C "$FIX" remote add origin "$CLOSE_REMOTE_DIR/origin.git"
-git -C "$FIX" push -q -u origin "$CLOSE_HOME" 2>/dev/null
-git clone -q -b "$CLOSE_HOME" "$CLOSE_REMOTE_DIR/origin.git" "$CLOSE_REMOTE_DIR/peer" 2>/dev/null
+close_fixture_git() {
+  local operation="$1" rc=0
+  shift
+  git "$@" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    printf 'check-gates: close fixture: %s failed\n' "$operation" >&2
+  fi
+  return "$rc"
+}
+
 peer_merges() {  # peer_merges <message> — the remote default branch moves one commit
-  git -C "$CLOSE_REMOTE_DIR/peer" -c user.email=peer@example.com -c user.name=peer \
-    commit -q --allow-empty -m "$1"
-  git -C "$CLOSE_REMOTE_DIR/peer" push -q origin "$CLOSE_HOME" 2>/dev/null
+  close_fixture_git 'peer commit' -C "$CLOSE_REMOTE_DIR/peer" \
+    -c user.email=peer@example.com -c user.name=peer commit -q --allow-empty -m "$1" || return
+  close_fixture_git 'peer push' -C "$CLOSE_REMOTE_DIR/peer" push -q origin "$CLOSE_HOME"
 }
 peer_tip() { git -C "$CLOSE_REMOTE_DIR/peer" rev-parse HEAD; }
 
-git -C "$FIX" checkout -q -b LH-12_ff-branch
-peer_merges "the PR is merged on the remote"
-close_run "done" 0
+close_first_remote_merge() {
+  close_fixture_git init init -q --bare "$CLOSE_REMOTE_DIR/origin.git" || return
+  close_fixture_git 'remote add' -C "$FIX" remote add origin "$CLOSE_REMOTE_DIR/origin.git" || return
+  close_fixture_git push -C "$FIX" push -q -u origin "$CLOSE_HOME" || return
+  close_fixture_git clone clone -q -b "$CLOSE_HOME" "$CLOSE_REMOTE_DIR/origin.git" "$CLOSE_REMOTE_DIR/peer" || return
+  close_fixture_git checkout -C "$FIX" checkout -q -b LH-12_ff-branch || return
+  peer_merges "the PR is merged on the remote" || return
+  close_run "done" 0
+}
+
+# Run the same preparation as the fast-forward case with real Git failures.
+# The close stub leaves a marker if preparation ever reaches the measurement.
+probe_close_fixture_failure() (
+  export LC_ALL=C
+  FIX="$SDD_STATE_FIX/close-$1/source"
+  CLOSE_REMOTE_DIR="$SDD_STATE_FIX/close-$1/remote"
+  mkdir -p "$CLOSE_REMOTE_DIR" &&
+    git init -q -b "$CLOSE_HOME" "$FIX" &&
+    git -C "$FIX" -c user.email=fixture@example.com -c user.name=fixture \
+      commit -q --allow-empty -m seed || return 1
+  if [ "$1" = push ]; then
+    CLOSE_HOME="${CLOSE_HOME}-missing"
+  else
+    mkdir "$CLOSE_REMOTE_DIR/peer" &&
+      touch "$CLOSE_REMOTE_DIR/peer/occupied" || return 1
+  fi
+  close_run() { printf 'close invoked\n'; }
+  close_first_remote_merge
+)
+
+assert_close_fixture_failure() {
+  local operation="$1" git_error="$2" out failed=0
+  out="$(probe_close_fixture_failure "$operation" 2>&1)" || failed=1
+  assert_eq "close fixture reports $operation failure before running close" \
+    "failed:1 operation:1 git:1 close:0" \
+    "failed:$failed operation:$(has "$out" "^check-gates: close fixture: $operation failed$") git:$(has "$out" "$git_error") close:$(has "$out" '^close invoked$')"
+}
+
+assert_close_fixture_failure push '^error: src refspec .* does not match any$'
+assert_close_fixture_failure clone '^fatal: destination path .* already exists and is not an empty directory\.$'
+
+CLOSE_REMOTE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/sdd-close-remote-XXXXXX")" || exit 1
+close_first_remote_merge || exit 1
 assert_eq "close: fast-forwards the default branch to its upstream" \
   "rc:0 branch:$CLOSE_HOME tip:remote said:1" \
   "rc:$CLOSE_RC_OUT branch:$(git -C "$FIX" rev-parse --abbrev-ref HEAD) tip:$([ "$(git -C "$FIX" rev-parse "$CLOSE_HOME")" = "$(peer_tip)" ] && echo remote || echo stale) said:$(has "$CLOSE_OUT" 'fast-forwarded')"
@@ -7735,7 +7814,7 @@ assert_eq "close: fast-forwards the default branch to its upstream" \
 git -C "$FIX" -c user.email=fix@example.com -c user.name=fixture commit -q --allow-empty -m "local only"
 CLOSE_LOCAL_SHA="$(git -C "$FIX" rev-parse "$CLOSE_HOME")"
 git -C "$FIX" checkout -q -b LH-13_diverged-branch
-peer_merges "the remote moves on"
+peer_merges "the remote moves on" || exit 1
 close_run "done" 0
 assert_eq "close: a diverged default branch is warned, never forced" \
   "rc:0 branch:$CLOSE_HOME sha:kept warned:1" \
@@ -7744,7 +7823,7 @@ git -C "$FIX" reset -q --hard "origin/$CLOSE_HOME"
 
 # Already on the default branch, behind: the old early return skipped everything, and this is the
 # case where the session had nowhere to come back from and still owes the merge.
-peer_merges "another merge while the session stood on the base"
+peer_merges "another merge while the session stood on the base" || exit 1
 close_run "done" 0
 assert_eq "close: already on the default branch it still fast-forwards" \
   "rc:0 tip:remote said:1" \
@@ -7755,7 +7834,7 @@ assert_eq "close: already on the default branch it still fast-forwards" \
 # so a runner that forgot the refusal and moved anyway reads `sha:moved`.
 # 8i. Dirty ON the default branch: the early return used to skip it; now it must not fast-forward
 #     under uncommitted work, and says so.
-peer_merges "a merge the dirty base must not take"
+peer_merges "a merge the dirty base must not take" || exit 1
 CLOSE_LOCAL_SHA="$(git -C "$FIX" rev-parse "$CLOSE_HOME")"
 printf 'uncommitted work on the base\n' > "$FIX/human-draft.txt"
 close_run "done" 0
@@ -7764,12 +7843,12 @@ assert_eq "close: dirty on the default branch it does not fast-forward, and says
   "rc:$CLOSE_RC_OUT sha:$([ "$(git -C "$FIX" rev-parse "$CLOSE_HOME")" = "$CLOSE_LOCAL_SHA" ] && echo kept || echo moved) kept:$([ -e "$FIX/human-draft.txt" ] && printf 1 || printf 0) warned:$(has "$CLOSE_OUT" 'not fast-forwarding')"
 rm -f "$FIX/human-draft.txt"
 # 8j. The fetch fails (an origin that is not there): warned, and no fast-forward to a stale ref.
-git -C "$FIX" remote set-url origin "$CLOSE_REMOTE_DIR/nowhere.git"
+close_fixture_git 'remote set-url' -C "$FIX" remote set-url origin "$CLOSE_REMOTE_DIR/nowhere.git" || exit 1
 close_run "done" 0
 assert_eq "close: a fetch that fails is warned, and nothing moves" \
   "rc:0 sha:kept warned:1" \
   "rc:$CLOSE_RC_OUT sha:$([ "$(git -C "$FIX" rev-parse "$CLOSE_HOME")" = "$CLOSE_LOCAL_SHA" ] && echo kept || echo moved) warned:$(has "$CLOSE_OUT" 'could not fetch')"
-git -C "$FIX" remote set-url origin "$CLOSE_REMOTE_DIR/origin.git"
+close_fixture_git 'remote set-url' -C "$FIX" remote set-url origin "$CLOSE_REMOTE_DIR/origin.git" || exit 1
 # 8k. No timeout(1) on PATH: an unbounded fetch could hang the close, so it is SKIPPED and said.
 #     PATH is every directory the suite has, as symlinks, minus timeout — the no-curl recipe of
 #     check-preflight.sh. The stubs come first because $FIX/.stub leads PATH.

@@ -1658,11 +1658,42 @@ mv .sdd/config.sh.bak .sdd/config.sh
 # so the preflight says so; the same PATH in a target repo says nothing.
 echo "== the process TEST_CMD leaves running, and the suite with no linter =="
 cp .sdd/config.sh .sdd/config.sh.bak
-printf '#!/usr/bin/env bash\nbash -c "exec -a l4argvsecret sleep 5" >/dev/null 2>&1 &\nprintf "%%s\\n" "$!" > "%s/straggler-pid"\nexit 0\n' "$PROBE" > "$PROBE/suite-straggler.sh"
+mkfifo "$PROBE/straggler-delay" || exit 1
+cat > "$PROBE/suite-straggler.sh" <<'EOF'
+#!/usr/bin/env bash
+fixture_dir="$(dirname -- "$0")"
+sleep_exe="$(command -v sleep)" || exit 1
+(
+  # Keep the child in Bash for a second without spawning a second sleeper.
+  read -rt 1 <> "$fixture_dir/straggler-delay" || :
+  exec -a l4argvsecret "$sleep_exe" 5
+) >/dev/null 2>&1 &
+child=$!
+trap 'kill "$child" 2>/dev/null || :; wait "$child" 2>/dev/null || :' EXIT
+deadline=$((SECONDS + 5))
+while ! [[ "/proc/$child/exe" -ef "$sleep_exe" ]]; do
+  if ! kill -0 "$child" 2>/dev/null; then
+    printf 'straggler fixture: child pid %s exited before executing sleep\n' "$child" >&2
+    exit 1
+  fi
+  if (( SECONDS >= deadline )); then
+    printf 'straggler fixture: timed out waiting for child pid %s to execute sleep\n' "$child" >&2
+    exit 1
+  fi
+  sleep 0.02
+done
+printf '%s\n' "$child" > "$fixture_dir/straggler-pid" || exit 1
+trap - EXIT
+EOF
 chmod +x "$PROBE/suite-straggler.sh"
 ST_WARN='warn  TEST_CMD left a process running after it exited:'
-sed -i "s|^TEST_CMD=.*|TEST_CMD=\"$PROBE/suite-straggler.sh\"|" .sdd/config.sh
+# Sample the executable as soon as the fixture returns, before preflight scans for survivors.
+printf -v st_cmd "%q && read -r st_probe_pid < %q && readlink \"/proc/\$st_probe_pid/exe\" > %q" \
+  "$PROBE/suite-straggler.sh" "$PROBE/straggler-pid" "$PROBE/straggler-exe"
+{ grep -v '^TEST_CMD=' .sdd/config.sh.bak; printf 'TEST_CMD=%q\n' "$st_cmd"; } > .sdd/config.sh
 st_left="$( "$SDD" preflight 2>&1 )"
+assert_eq "straggler fixture waits for the child executable before returning" \
+  "$(readlink -f "$(command -v sleep)")" "$(cat "$PROBE/straggler-exe" 2>/dev/null || true)"
 st_pid="$(cat "$PROBE/straggler-pid" 2>/dev/null || true)"
 sed -i "s|^TEST_CMD=.*|TEST_CMD=\"$PROBE/suite-green.sh\"|" .sdd/config.sh
 st_none="$( "$SDD" preflight 2>&1 )"

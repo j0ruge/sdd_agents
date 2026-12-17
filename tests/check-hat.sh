@@ -29,9 +29,9 @@
 #       rule, and it belongs in `disallowedTools:` where the harness also enforces it
 # Floor: at least 8 hats on disk, or the glob stopped matching and this sensor reads nothing.
 #
-# This file measures markdown, so no sabotage of bin/sdd can make it die: it carries a selftest
-# (`tests/check-hat.sh selftest`, rc 90 = a probe failed, 93 = the probe floor shrank), and the
-# selftest exercises the REPORTING path through `--check <file>`, never the parser alone.
+# The declaration selftest exercises the reporting path through `--check <file>`.
+# `tests/check-hat.sh selftest` returns 90 when a probe fails and 93 when the probe floor shrinks.
+# The rename fixture exercises the runner's guard with both ends of a Git move.
 #
 # Usage: tests/check-hat.sh              (exit 0 = every hat declares its boundary)
 #        tests/check-hat.sh --check <f>  (one file, exit 1 on any violation — the selftest's path)
@@ -1818,6 +1818,81 @@ EOF
   else fail "$fixture_desc (rc $rc)"$'\n'"$out"; fi
 }
 
+hat_rename_case() (
+  local REPO_ROOT="$1" from="$2" to="$3" outside="$4" mode="${5:-committed}" before names
+  # The guard reads these values from its caller.
+  # shellcheck disable=SC2034
+  local DRY_RUN=0 LAST_PHASE_STEP=REVIEW LAST_PHASE_GIT_LABEL=sdd:REVIEW:0123abcd
+  # shellcheck disable=SC2034
+  local LAST_PHASE_MCP_SEEN=0 LAST_PHASE_TOOLS_LEAKED=0
+  # Load just the real guard and its Git readers. This fixture supplies the hat's writes.
+  # shellcheck disable=SC1090
+  source <(sed -n '/^hat_guard_arm() {/,/^}/p; /^hat_reflog_lines() {/,/^}/p; /^hat_diff_names() {/,/^}/p; /^hat_reflog_window() {/,/^}/p; /^hat_status_lines() {/,/^}/p; /^hat_path_allowed() {/,/^}/p; /^hat_guard_check() {/,/^}/p' "$ROOT/bin/sdd")
+  phase_hat() { printf 'sdd-reviewer\n'; }
+  hat_writes() { printf 'allowed/*\n'; }
+  warn() { :; }
+  pipeline_log_line() { :; }
+
+  git init -q "$REPO_ROOT" && cd -- "$REPO_ROOT" || return 1
+  git config core.logAllRefUpdates true && git config diff.renames true &&
+    git config commit.gpgsign false &&
+    git config user.name fixture && git config user.email fixture@example.com &&
+    mkdir -p allowed && printf 'fixture text\n' > "$from" &&
+    git add -- "$from" && git commit -qm 'add rename fixture' || return 1
+  before="$(git rev-parse HEAD)" || return 1
+  if [ "$mode" != pre-existing ]; then hat_guard_arm; fi
+  git mv -- "$from" "$to" || return 1
+  if [ "$mode" = committed ]; then
+    GIT_REFLOG_ACTION="$LAST_PHASE_GIT_LABEL" git commit -qm 'move rename fixture' || return 1
+    names="$(git diff --name-status "$before" HEAD)" || return 1
+  else
+    names="$(git diff --cached --name-status)" || return 1
+  fi
+  if [ "$mode" = pre-existing ]; then hat_guard_arm; fi
+  test "$names" = "$(printf 'R100\t%s\t%s' "$from" "$to")" || return 1
+
+  hat_guard_check REVIEW "$before"
+  if [ "$mode" = committed ]; then test -n "$HAT_WINDOW_OWN" || return 1; fi
+  test -z "$FOREIGN_COMMIT_WHY" || return 1
+  if [ -n "$outside" ]; then
+    [[ "$HAT_CROSSED_WHY" == *"touched 1 path(s) outside its writes: $outside" ]]
+  else
+    test -z "$HAT_CROSSED_WHY"
+  fi
+)
+
+hat_rename_probes() {
+  local box desc='hat checks both paths of a renamed fixture file' in_result=0 out_result=0 inside_result=0
+  box="$(mktemp -d -t sdd-hat-rename-XXXXXX)" || { fail "$desc (mktemp failed)"; return; }
+  PROBE_BOXES+=("$box")
+  hat_rename_case "$box/in" outside.txt allowed/note.txt outside.txt && in_result=1
+  hat_rename_case "$box/out" allowed/note.txt outside.txt outside.txt && out_result=1
+  hat_rename_case "$box/inside" allowed/note.txt allowed/other.txt '' && inside_result=1
+  if [ "$in_result $out_result $inside_result" = '1 1 1' ]; then
+    pass "$desc"
+  else
+    fail "$desc (in=$in_result, out=$out_result, inside=$inside_result)"
+  fi
+}
+
+hat_staged_rename_probes() {
+  local box
+  box="$(mktemp -d -t sdd-hat-staged-rename-XXXXXX)" || { fail 'staged rename fixture unavailable'; return; }
+  PROBE_BOXES+=("$box")
+  if hat_rename_case "$box/staged" outside.txt allowed/note.txt outside.txt staged; then
+    pass 'hat checks both paths of a staged rename'
+  else
+    fail 'hat checks both paths of a staged rename'
+  fi
+  if hat_rename_case "$box/pre-existing" outside.txt allowed/note.txt '' pre-existing; then
+    pass 'hat separates pre-existing staged renames from session changes'
+  else
+    fail 'hat separates pre-existing staged renames from session changes'
+  fi
+}
+
+hat_rename_probes
+hat_staged_rename_probes
 qa_agent_probes
 hat_promise_probes
 command_approval_probes

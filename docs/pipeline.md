@@ -1155,7 +1155,9 @@ on git 2.43 does); the status half still charges a concurrent writer's *uncommit
 a target-repo hook that reads `GIT_REFLOG_ACTION` to detect a rebase would see one in every session
 git call; and the kit guard does not read the label.
 Trailing slashes are stripped off `HANDOFF_DIR` before that comparison, because the allowlist is a
-glob matched against what `git diff --name-only` prints and the key arrives from your
+glob matched against what `git diff --name-only --no-renames` prints. Both ends of a rename
+are checked against that glob. Both snapshots of the working tree use the same mode so the guard
+can compare staged moves with the pre-existing paths. The key arrives from your
 `.sdd/config.sh` exactly as you typed it — `HANDOFF_DIR="docs/handoffs/"` would otherwise make
 every healthy round warn about its own report. The other side of that same match is git's: the
 diff is taken with `-c core.quotePath=false`, because with git's default a tracked path holding
@@ -1241,7 +1243,7 @@ ledger in one world, so neither writer can be fixed alone.
 What can be computed after the fact is the round's own diff, and that is the evidence to cite:
 
 ```bash
-git -c core.quotePath=false diff --name-only <the head the REVIEW session opened with> HEAD
+git -c core.quotePath=false diff --name-only --no-renames <the head the REVIEW session opened with> HEAD
 ```
 
 Every path there outside `<HANDOFF_DIR>/<mission>/`, `TODO_FILE` and `tests/health-baseline.txt` is
