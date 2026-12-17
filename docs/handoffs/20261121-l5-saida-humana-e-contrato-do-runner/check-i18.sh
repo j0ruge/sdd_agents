@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
-readonly RESOLUTION_TODO_SENSOR="$PWD/tests/check-todo.sh"
+resolution_root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)" || exit 1
+readonly RESOLUTION_TODO_SENSOR="$resolution_root/tests/check-todo.sh"
 
 resolution_pairs() {
   bash "$RESOLUTION_TODO_SENSOR" --resolved "$1" | cut -f2-

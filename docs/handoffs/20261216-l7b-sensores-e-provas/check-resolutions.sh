@@ -148,11 +148,14 @@ closure_git_routing_selftest() (
   trap 'rm -rf -- "$fixture"' EXIT
   bait="$fixture/bait"
   git init -q -b main "$bait"
+  printf 'original index entry\n' > "$bait/tracked.txt"
+  git -C "$bait" add -- tracked.txt
   git -C "$bait" -c user.name=fixture -c user.email=fixture@example.com \
-    -c commit.gpgsign=false commit -qm 'seed routing fixture' --allow-empty
+    -c commit.gpgsign=false commit -qm 'seed routing fixture'
   before_sha="$(git -C "$bait" rev-parse HEAD)"
   git -C "$bait" for-each-ref > "$fixture/before.refs"
   cp "$bait/.git/config" "$fixture/before.config"
+  cp "$bait/.git/index" "$fixture/before.index"
 
   GIT_DIR="$bait/.git" GIT_COMMON_DIR="$bait/.git" GIT_WORK_TREE="$bait" \
     GIT_INDEX_FILE="$bait/.git/index" closure_selftest
@@ -161,7 +164,8 @@ closure_git_routing_selftest() (
   git -C "$bait" for-each-ref > "$fixture/after.refs"
   cmp -s "$fixture/before.refs" "$fixture/after.refs"
   cmp -s "$fixture/before.config" "$bait/.git/config"
-  test -z "$(git -C "$bait" status --porcelain)"
+  cmp -s "$fixture/before.index" "$bait/.git/index"
+  test -z "$(GIT_OPTIONAL_LOCKS=0 git -C "$bait" status --porcelain)"
   printf '  ok    resolution selftest isolates inherited Git routing\n'
 )
 
