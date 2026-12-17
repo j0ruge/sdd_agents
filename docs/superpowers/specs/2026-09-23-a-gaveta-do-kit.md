@@ -39,6 +39,10 @@ fase, `EFFORT_<FASE>` e `--effort` (PR #166, merge `c81dd46`), que nunca esteve 
 > Nasceu no PR #59 (`perf/catalogo-para-no-primeiro-vermelho`, mergeado em `d0ac22d`). Todo número
 > foi medido em 2026-09-23 com o comando ou a amostra citada; estimativa está marcada como tal.
 
+A [L6a](../../handoffs/20261211-l6a-carimbo-por-mutante/checkpoint.md) prepara o piloto
+opt-in da issue #340. A fixture verifica reúso explícito, execução integral por padrão
+e `--full`. Os vereditos e tempos do ensaio pareado ficam para a rodada final da campanha.
+
 **De onde se partiu.** O `sdd health` sobre o catálogo de 389 mutantes levou **3h05** (`589a7bc`,
 23:57 → 03:02) e **3h23** (`54af87e`, 10:23 → 13:47). O "meia hora" que esteve escrito no `e1d0c49`
 e no `CLAUDE.md` nunca foi medido. A conta é `mutantes × suíte comportamental ÷ jobs`, e os três
@@ -307,9 +311,12 @@ São quatro, todas abertas em 2026-09-22 a partir da missão do `lighthouse_proj
 
 ## F6 — O worker (W1–W7)
 
-A [issue #466, worker no Codex](../plans/2026-11-24-worker-codex.md), tem implementação no
-worktree da missão. Em 2026-11-24, o [piloto real](../../handoffs/20261124-worker-codex/record-I2.md)
-passou de PLAN a DOCS e parou no handoff de PR, sem publicação. A integração com a base segue pendente.
+O suporte do worker ao Codex entrou na main pelo [PR #511](https://github.com/j0ruge/sdd_agents/pull/511),
+merge `57bba7d3`. Em 2026-11-24, o [piloto real](../../handoffs/20261124-worker-codex/record-I2.md)
+retomou o planejamento, passou de PLAN a DOCS e parou no handoff de PR, sem publicação.
+A [verificação da L7a](../../handoffs/20261216-l7a-prova-worker-codex/20-handoff-exec.md)
+confirmou a entrega e a evidência de regressão Claude para a
+[issue #466](https://github.com/j0ruge/sdd_agents/issues/466).
 
 Com a [L5b integrada](../../handoffs/20261126-l5b-o-worker-e-os-verbos-dele/checkpoint.md), o worker
 dispara o plano antecipado de campanhas Codex com pedido escrito e dono de execução confirmado.
@@ -320,6 +327,11 @@ Na [L5d](../../handoffs/20261127-sdd-worker-headless/checkpoint.md), o lançamen
 de campanhas Codex sem terminal passaram em fixture. A QA observou dois lotes integrados,
 planejamento antecipado e entrega de avisos a um destinatário local. A campanha real fica para
 um eventual piloto. [Procedimento headless](../../../commands/sdd-worker.md#headless-launch-and-recovery).
+
+A [L5e](../../handoffs/20261130-sdd-delta-checks/checkpoint.md) entrou na main em df599be8
+pelo PR #559. O piloto da L5c reaproveitou um Check histórico. No piloto pareado do terceiro
+incremento, o reúso evitou uma execução integral da suíte no mesmo SHA e contexto, com o
+mesmo resultado. A integração exige um `review-ci` independente no HEAD publicado.
 
 Spec completo neste repo: `docs/superpowers/specs/2026-09-22-o-worker-roadmap-design.md` (trazido
 do branch local `docs/worker-roadmap`, commit `8722dc1`, que nunca tinha sido empurrado). O desenho

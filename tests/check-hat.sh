@@ -29,9 +29,9 @@
 #       rule, and it belongs in `disallowedTools:` where the harness also enforces it
 # Floor: at least 8 hats on disk, or the glob stopped matching and this sensor reads nothing.
 #
-# This file measures markdown, so no sabotage of bin/sdd can make it die: it carries a selftest
-# (`tests/check-hat.sh selftest`, rc 90 = a probe failed, 93 = the probe floor shrank), and the
-# selftest exercises the REPORTING path through `--check <file>`, never the parser alone.
+# The declaration selftest exercises the reporting path through `--check <file>`.
+# `tests/check-hat.sh selftest` returns 90 when a probe fails and 93 when the probe floor shrinks.
+# The rename fixture exercises the runner's guard with both ends of a Git move.
 #
 # Usage: tests/check-hat.sh              (exit 0 = every hat declares its boundary)
 #        tests/check-hat.sh --check <f>  (one file, exit 1 on any violation — the selftest's path)
@@ -228,6 +228,15 @@ boot_probes() {
   if grep -q 'templates this phase writes from' <<< "$out5" && grep -q 'review\.md' <<< "$out5" \
        && ! grep -q 'pr-body\.md' <<< "$out5"; then pass "boot: and the REVIEW templates and not the publisher's"
   else fail "boot: REVIEW item 6 is wrong — named: $(grep -c 'this phase writes from' <<< "$out5"), pr-body.md: $(grep -c 'pr-body\.md' <<< "$out5")"; fi
+  local qa_boot qa_rc=0
+  qa_boot="$( cd "$box" && SDD_HOME="$ROOT" "$ROOT/bin/sdd" boot 20260101-n QA 2>&1 )" || qa_rc=$?
+  if [ "$qa_rc" -eq 0 ] && grep -qF 'commit e2e specs for browser journey defects' <<< "$qa_boot" \
+     && grep -qF 'give a fixable logic defect to the executor as an F<n>' <<< "$qa_boot" \
+     && ! grep -qF 'a confirmed finding becomes an e2e spec' <<< "$qa_boot"; then
+    pass "boot: QA close distinguishes browser journey specs from logic fixes"
+  else
+    fail "boot: QA close did not produce the browser journey and logic instructions with rc 0 (rc $qa_rc)"
+  fi
   rm -rf "$box"
 }
 
@@ -421,9 +430,10 @@ hat_promise_probes() {
   qs="$(awk '/^## 2\. /{s=1; next} s && /^## /{s=0} s' "$qa")"
   if grep -qF 'When the plan declares `qa: skipped`' <<< "$qs" \
      && grep -qF 'status: blocked' <<< "$qs" \
-     && grep -qF 'git rm' <<< "$qs"; then
+     && grep -qF 'git mv --' <<< "$qs" \
+     && grep -qF '29-qa-refutada-<sha>.md' <<< "$qs"; then
     pass "hat: sdd-qa confirms a declared qa: skipped against the diff, and blocks with the whole remedy when it reaches the user"
-  else fail "hat: sdd-qa no longer confirms a declared qa: skipped against the diff, or lost the blocked branch and its remedy (git rm of the handoff)"; fi
+  else fail "hat: sdd-qa lost the blocked verdict or the command that archives the refuted handoff"; fi
   # ADR 0018 §2: after a done F<n> the runner routes the retest (QA:exec, then QA:close). Before the
   # route, the hat improvised it by calling the qa-* skills through the Skill tool, five times in
   # 2026-10; the sentence that forbids it lives in § 4, where the F<n> is born, read by section.
@@ -442,6 +452,78 @@ hat_promise_probes() {
   if grep -qF 'test.fail()' <<< "$q3" && grep -qF 'after the preconditions' <<< "$q3"; then
     pass "hat: sdd-qa writes the spec of a bug no agent closes with test.fail() after its preconditions"
   else fail "hat: sdd-qa no longer says how the spec of a bug no agent closes stays a sensor without taking E2E_CMD down (test.fail() after the preconditions)"; fi
+
+  # Test ownership follows the defect. A browser can expose a logic failure, and the QA hat
+  # also handles terminal journeys without an E2E suite.
+  if grep -qF 'The executor writes the regression test in the TEST_CMD suite' <<< "$q3" \
+     && grep -qF 'A logic failure found in a browser follows the same route' <<< "$q3" \
+     && grep -qF 'confirmed defect of a browser journey' <<< "$q3" \
+     && [ "$(fm_value "$qa" writes)" = '$HANDOFF_DIR/$MISSION/**, $QA_DOCS_PATH/**, $E2E_DIR/**' ]; then
+    pass "hat: QA keeps browser journey specs and sends logic regression tests to the executor"
+  else
+    fail "hat: QA lost the distinction between browser specs and executor-owned logic tests or changed its write boundary"
+  fi
+
+  local ex_start ex_tdd
+  ex_start="$(awk '/^## 2\. /{s=1; next} s && /^## /{s=0} s' "$ROOT/agents/sdd-executor.md")"
+  ex_tdd="$(awk '/^## 3\. /{s=1; next} s && /^## /{s=0} s' "$ROOT/agents/sdd-executor.md")"
+  if grep -qF 'For a feature increment, test the behavior in its Check' <<< "$ex_tdd" \
+     && grep -qF 'For a defect fix, use the recorded reproduction' <<< "$ex_tdd"; then
+    pass "hat: the executor uses the planned behavior for Red on a feature and the reproduction on a fix"
+  else
+    fail "hat: the executor does not distinguish a feature Check from a defect reproduction in Red"
+  fi
+  if grep -qF 'When no BUG record exists, including in a project with an interface' <<< "$q4" \
+     && grep -qF 'entry labeled with its F<n> ID in `30-handoff-qa.md`' <<< "$q4" \
+     && grep -qF 'command, input, observed result and expected result' <<< "$q4" \
+     && grep -qF 'read the matching F<n> entry in 30-handoff-qa.md' <<< "$ex_start" \
+     && grep -qF 'Use the BUG record named by the increment when it points to one.' <<< "$ex_start" \
+     && ! grep -qF 'the bug is in the registry file the execution notes name' <<< "$ex_start"; then
+    pass "hat: the logic fix carries a matching F increment and a reproducible handoff or registry entry"
+  else
+    fail "hat: QA and EXEC disagree on the record of a reproducible F increment"
+  fi
+
+  if grep -qF 'The Check **must** include both things' <<< "$q4" \
+     && grep -qF 'Without an interface, the runner returns to `QA:close`' <<< "$q4" \
+     && grep -qF 'repeat the affected terminal journey' <<< "$q4"; then
+    pass "hat: a logic fix keeps regression and journey checks and returns terminal QA to its handoff"
+  else
+    fail "hat: a logic fix lost the regression and journey checks or the terminal QA retest"
+  fi
+}
+
+# Each approval and publication path must reach the same recipe at the point where it acts.
+docker_plan_probes() {
+  local link='plan-only.md#docker-checks-in-codex' approval plan worker run publisher merge recipe
+  approval="$(awk '/^## When the artifacts exist/{s=1; next} s && /^## /{exit} s' "$ROOT/commands/sdd-plan.md")"
+  plan="$(awk '/^## 6\. Close the PLAN-AUTO gate/{s=1; next} s && /^## /{exit} s' "$ROOT/agents/sdd-planner.md")"
+  worker="$(awk '/^### `approve`$/{s=1; next} s && /^### /{exit} s' "$ROOT/commands/sdd-worker.md")"
+  run="$(awk '/^### `run`$/{s=1; next} s && /^### /{exit} s' "$ROOT/commands/sdd-worker.md")"
+  merge="$(awk '/^### `merge`$/{s=1; next} s && /^### /{exit} s' "$ROOT/commands/sdd-worker.md")"
+  publisher="$(awk '/^### 2\. Check before pushing/{s=1; next} s && /^### /{exit} s' "$ROOT/agents/sdd-publisher.md")"
+  recipe="$(awk '/^### Docker checks in Codex$/{s=1; next} s && /^### /{exit} s' "$ROOT/docs/plan-only.md")"
+  if grep -qF "$link" <<< "$approval" && grep -qF 'before accepting the plan' <<< "$approval" \
+     && grep -qF "$link" <<< "$plan" && grep -qF 'leave approval empty' <<< "$plan" \
+     && grep -qF 'measure and record the results before approval' <<< "$plan" \
+     && grep -qF "$link" <<< "$worker" && grep -qF 'Before calling `sdd approve`' <<< "$worker" \
+     && grep -qF "$link" <<< "$run" && grep -qF 'verify the chosen environment before launching' <<< "$run" \
+     && grep -qF 'timeout 5s docker version' <<< "$recipe" \
+     && grep -qF -- '--sandbox-check "$docker_probe"' <<< "$recipe"; then
+    pass 'docker plan: Codex approval and run use the same bounded host and sandbox probes'
+  else
+    fail 'docker plan: Codex approval or run lacks the bounded Docker readiness check'
+  fi
+  if grep -qF "$link" <<< "$publisher" && grep -qF "$link" <<< "$merge" \
+     && grep -qF 'Record the host integration run and the sandbox gate on the same SHA' <<< "$publisher" \
+     && grep -qF 'Recheck both when the head changes' <<< "$publisher" \
+     && grep -qF 'verify the same-head evidence' <<< "$merge" && grep -qF 'Return to publication' <<< "$merge" \
+     && grep -qF 'same SHA' <<< "$recipe" && grep -qF '`local/ci`' <<< "$recipe" \
+     && grep -qF 'each new PR head' <<< "$recipe"; then
+    pass 'docker plan: host-only integration and TEST_CMD are checked together before success or merge'
+  else
+    fail 'docker plan: publisher or merge lacks same-head proof for host-only integration'
+  fi
 }
 
 # --- /sdd-plan: the approval is the human's answer to a YES/NO question -------------------------
@@ -1271,11 +1353,11 @@ publisher_body_probes() {
   local pub="$ROOT/agents/sdd-publisher.md" b
   bullet() { awk -v m="$1" 'index($0, "- **" m "**") == 1 {s=1; print; next} s && /^- \*\*/{s=0} s && /^$/{s=0} s' "$pub" | tr -s ' \n' '  '; }
   b="$(bullet 'out-of-scope findings')"
-  if grep -qF 'TODO_FILE' <<< "$b" && grep -qF -- '- kit:' <<< "$b" && grep -qF 'whole, one line each' <<< "$b" \
-     && grep -qF 'the runner counts them' <<< "$b"; then
+  if grep -qF 'TODO_FILE' <<< "$b" && grep -qF -- '- kit:' <<< "$b" && grep -qF 'including its continuation lines' <<< "$b" \
+     && grep -qF 'counts one marker per item' <<< "$b" && grep -qF '29-qa-refutada-*.md' "$pub"; then
     pass "hat: the publisher carries every kit line of the handoffs into the body of the pull request, whole"
   else
-    fail "hat: the publisher's out-of-scope bullet lost the kit lines of the handoffs, 'whole, one line each', or that the runner counts them"
+    fail "hat: the publisher lost the archived kit items, their continuations, or the marker count"
   fi
   b="$(bullet 'how to verify')"
   if grep -qF "only what the reader's shell runs" <<< "$b" && grep -qF 'sdd preflight' <<< "$b" \
@@ -1769,9 +1851,85 @@ EOF
   else fail "$fixture_desc (rc $rc)"$'\n'"$out"; fi
 }
 
+hat_rename_case() (
+  local REPO_ROOT="$1" from="$2" to="$3" outside="$4" mode="${5:-committed}" before names
+  # The guard reads these values from its caller.
+  # shellcheck disable=SC2034
+  local DRY_RUN=0 LAST_PHASE_STEP=REVIEW LAST_PHASE_GIT_LABEL=sdd:REVIEW:0123abcd
+  # shellcheck disable=SC2034
+  local LAST_PHASE_MCP_SEEN=0 LAST_PHASE_TOOLS_LEAKED=0
+  # Load just the real guard and its Git readers. This fixture supplies the hat's writes.
+  # shellcheck disable=SC1090
+  source <(sed -n '/^hat_guard_arm() {/,/^}/p; /^hat_reflog_lines() {/,/^}/p; /^hat_diff_names() {/,/^}/p; /^hat_reflog_window() {/,/^}/p; /^hat_status_lines() {/,/^}/p; /^hat_path_allowed() {/,/^}/p; /^hat_guard_check() {/,/^}/p' "$ROOT/bin/sdd")
+  phase_hat() { printf 'sdd-reviewer\n'; }
+  hat_writes() { printf 'allowed/*\n'; }
+  warn() { :; }
+  pipeline_log_line() { :; }
+
+  git init -q "$REPO_ROOT" && cd -- "$REPO_ROOT" || return 1
+  git config core.logAllRefUpdates true && git config diff.renames true &&
+    git config commit.gpgsign false &&
+    git config user.name fixture && git config user.email fixture@example.com &&
+    mkdir -p allowed && printf 'fixture text\n' > "$from" &&
+    git add -- "$from" && git commit -qm 'add rename fixture' || return 1
+  before="$(git rev-parse HEAD)" || return 1
+  if [ "$mode" != pre-existing ]; then hat_guard_arm; fi
+  git mv -- "$from" "$to" || return 1
+  if [ "$mode" = committed ]; then
+    GIT_REFLOG_ACTION="$LAST_PHASE_GIT_LABEL" git commit -qm 'move rename fixture' || return 1
+    names="$(git diff --name-status "$before" HEAD)" || return 1
+  else
+    names="$(git diff --cached --name-status)" || return 1
+  fi
+  if [ "$mode" = pre-existing ]; then hat_guard_arm; fi
+  test "$names" = "$(printf 'R100\t%s\t%s' "$from" "$to")" || return 1
+
+  hat_guard_check REVIEW "$before"
+  if [ "$mode" = committed ]; then test -n "$HAT_WINDOW_OWN" || return 1; fi
+  test -z "$FOREIGN_COMMIT_WHY" || return 1
+  if [ -n "$outside" ]; then
+    [[ "$HAT_CROSSED_WHY" == *"touched 1 path(s) outside its writes: $outside" ]]
+  else
+    test -z "$HAT_CROSSED_WHY"
+  fi
+)
+
+hat_rename_probes() {
+  local box desc='hat checks both paths of a renamed fixture file' in_result=0 out_result=0 inside_result=0
+  box="$(mktemp -d -t sdd-hat-rename-XXXXXX)" || { fail "$desc (mktemp failed)"; return; }
+  PROBE_BOXES+=("$box")
+  hat_rename_case "$box/in" outside.txt allowed/note.txt outside.txt && in_result=1
+  hat_rename_case "$box/out" allowed/note.txt outside.txt outside.txt && out_result=1
+  hat_rename_case "$box/inside" allowed/note.txt allowed/other.txt '' && inside_result=1
+  if [ "$in_result $out_result $inside_result" = '1 1 1' ]; then
+    pass "$desc"
+  else
+    fail "$desc (in=$in_result, out=$out_result, inside=$inside_result)"
+  fi
+}
+
+hat_staged_rename_probes() {
+  local box
+  box="$(mktemp -d -t sdd-hat-staged-rename-XXXXXX)" || { fail 'staged rename fixture unavailable'; return; }
+  PROBE_BOXES+=("$box")
+  if hat_rename_case "$box/staged" outside.txt allowed/note.txt outside.txt staged; then
+    pass 'hat checks both paths of a staged rename'
+  else
+    fail 'hat checks both paths of a staged rename'
+  fi
+  if hat_rename_case "$box/pre-existing" outside.txt allowed/note.txt '' pre-existing; then
+    pass 'hat separates pre-existing staged renames from session changes'
+  else
+    fail 'hat separates pre-existing staged renames from session changes'
+  fi
+}
+
+hat_rename_probes
+hat_staged_rename_probes
 qa_agent_probes
 hat_promise_probes
 command_approval_probes
+docker_plan_probes
 command_relay_probes
 command_worktree_probes
 command_worktree_return_probes

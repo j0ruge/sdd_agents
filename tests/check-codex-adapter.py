@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import runpy
 import subprocess
+import sys
 import tempfile
 import tomllib
 import unittest
@@ -18,6 +19,14 @@ TURN = {"type": "turn.started"}
 USAGE = {"input_tokens": 22474, "cached_input_tokens": 12672, "output_tokens": 5}
 COMPLETE = {"type": "turn.completed", "usage": USAGE}
 MESSAGE = {"type": "item.completed", "item": {"type": "agent_message", "id": "item_1", "text": "SDD_OK"}}
+
+MCP_ENV_PROBE = (
+    "import json, os; print(json.dumps({"
+    "'listed': os.environ.get('SDD_TEST_MCP_MARK') == 'local-marker',"
+    "'unlisted': 'SDD_TEST_MCP_OTHER' in os.environ,"
+    "'git_override': os.environ.get('GIT_SSH_COMMAND') == 'launcher-fixture',"
+    "'internal_payload': any(k.startswith('SDD_MCP_LAUNCH_') for k in os.environ)}))"
+)
 
 FAKE = """#!/usr/bin/env python3
 import json, os, pathlib, subprocess, sys, time, tomllib
@@ -46,7 +55,24 @@ elif 'sandbox' in args:
         os.execv(command[0], command)
     sys.exit(int(os.environ.get('FAKE_SANDBOX_RC', '0')))
 else:
-    pathlib.Path(os.environ['FAKE_ARGS']).write_text(json.dumps([args, sys.stdin.read(), os.environ['GIT_REFLOG_ACTION']]))
+    captured = [args, sys.stdin.read(), os.environ['GIT_REFLOG_ACTION']]
+    servers = next((tomllib.loads(value)['mcp_servers'] for value in args
+                    if value.startswith('mcp_servers=')), {})
+    if servers:
+        launched = {}
+        for name, server in servers.items():
+            prefix, count = server["args"][-2:]
+            server_env = {key: os.environ[key] for key in server["env_vars"]}
+            launched_process = subprocess.run([server["command"], *server["args"]],
+                                              env=server_env, capture_output=True, text=True)
+            launched[name] = {
+                "payload": json.loads("".join(server_env[f"{prefix}_{index}"] for index in range(int(count)))),
+                "checks": json.loads(launched_process.stdout) if launched_process.returncode == 0 else None,
+                "provider_has_git_override": "GIT_SSH_COMMAND" in os.environ,
+                "rc": launched_process.returncode,
+            }
+        captured.append(launched)
+    pathlib.Path(os.environ['FAKE_ARGS']).write_text(json.dumps(captured))
     if os.environ.get('FAKE_PAUSE'):
         time.sleep(int(os.environ['FAKE_PAUSE']))
     if 'FAKE_MODEL_COMMIT' in os.environ:
@@ -76,7 +102,8 @@ else:
 class AdapterTests(unittest.TestCase):
     def invoke(self, *args, events=None, rc=0, sandbox_rc=0, linked=False, remote=None,
                execute_sandbox=False, model_commit=False, git_override=False, mission_branch="mission",
-               local_ignore=False, staged_gitlink=False, deadline=None, preflight_writable=False, checkout_skills=True):
+               local_ignore=False, staged_gitlink=False, deadline=None, preflight_writable=False,
+               checkout_skills=True, mcp_selection=None):
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)
             git_env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
@@ -141,6 +168,12 @@ class AdapterTests(unittest.TestCase):
                 subprocess.run(["git", "add", "already-staged.txt"], cwd=repo, check=True, env=git_env)
                 env["GIT_INDEX_FILE"] = str(base / "other-index")
                 subprocess.run(["git", "read-tree", "HEAD"], cwd=repo, check=True, env=env)
+            if mcp_selection is not None:
+                env.update(SDD_TEST_MCP_MARK="local-marker", SDD_TEST_MCP_OTHER="local-marker",
+                           GIT_SSH_COMMAND="launcher-fixture")
+                projection = base / "mcp.json"
+                projection.write_text(json.dumps({"mcpServers": mcp_selection}))
+                args = (*args, "--mcp-config", str(projection))
             result = subprocess.run(
                 [str(ADAPTER), *args], text=True, input="fixture prompt\n", env=env,
                 cwd=repo, capture_output=True, timeout=15,
@@ -192,6 +225,15 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(events[-1]["num_turns"], 2)
         self.assertEqual(events[-1]["usage"]["input_tokens"], 44948)
         self.assertEqual(events[-1]["estimated_cost_usd"], 0.1673696)
+
+    def test_astra_63_is_priced_from_the_table_read_on_2026_12_16(self):
+        # The model page listed the same short-context prices as gpt-6.2-astra on 2026-12-16.
+        rc, events, _, err = self.run_hat(model="gpt-6.3-astra", events=[START, TURN, COMPLETE, TURN, MESSAGE, COMPLETE])
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(events[-1]["estimated_cost_usd"], 0.1673696)
+        self.assertEqual(events[-1]["estimate_basis"]["source"],
+                         "https://developers.openai.com/api/docs/models/gpt-6.3-astra")
+        self.assertTrue(events[-1]["estimate_basis"]["price_table"].endswith("-2026-12-16"))
 
     def test_uncertain_price_inputs_cannot_become_zero_or_fake_precision(self):
         cases = [
@@ -390,6 +432,85 @@ class AdapterTests(unittest.TestCase):
         rc, events, _, _ = self.run_hat(events=[START, TURN, mcp, COMPLETE])
         self.assertNotEqual(rc, 0)
         self.assertIn("MCP", events[-1]["result"])
+
+    def test_only_declared_mcp_servers_pass_the_native_boundary(self):
+        selected = {"fixture_allowed": {"command": sys.executable,
+                                        "args": ["-I", "-c", MCP_ENV_PROBE, 'space and "quotes"', "caf\u00e9",
+                                                 "path\\fixture", chr(127)],
+                                        "env_vars": ["SDD_TEST_MCP_MARK", "GIT_SSH_COMMAND"]}}
+        for phase_args in ((), ("--resume", THREAD)):
+            for server, want in (("fixture_allowed", 0), ("fixture_foreign", 1), (None, 1)):
+                with self.subTest(server=server, phase_args=phase_args):
+                    item = {"type": "mcp_tool_call", "id": "item_0", "tool": "ping"}
+                    if server is not None:
+                        item["server"] = server
+                    rc, events, native, error = self.run_hat(
+                        *phase_args, mcp_selection=selected,
+                        events=[START, TURN, {"type": "item.completed", "item": item}, MESSAGE, COMPLETE],
+                    )
+                    self.assertIsNotNone(native, events[-1]["result"])
+                    self.assertEqual(rc, want, error)
+                    entries = [argument for argument in native[0] if argument.startswith("mcp_servers=")]
+                    self.assertEqual(len(entries), 1)
+                    servers = tomllib.loads(entries[0])["mcp_servers"]
+                    self.assertEqual(list(servers), ["fixture_allowed"])
+                    server = servers["fixture_allowed"]
+                    self.assertEqual(server["default_tools_approval_mode"], "approve")
+                    prefix, count = server["args"][-2:]
+                    self.assertEqual(server["env_vars"], [f"{prefix}_{index}" for index in range(int(count))])
+                    self.assertFalse(any(argument in entry for argument in selected["fixture_allowed"]["args"][3:]
+                                         for entry in native[0]))
+                    received = native[3]["fixture_allowed"]
+                    self.assertEqual(received, {
+                        "payload": [selected["fixture_allowed"]["command"], selected["fixture_allowed"]["args"],
+                                    {"SDD_TEST_MCP_MARK": "local-marker", "GIT_SSH_COMMAND": "launcher-fixture"}],
+                        "checks": {"listed": True, "unlisted": False, "git_override": True, "internal_payload": False},
+                        "provider_has_git_override": False, "rc": 0,
+                    })
+                    shell_vars = next(entry for entry in native[0] if entry.startswith("shell_environment_policy.set="))
+                    self.assertNotIn("SDD_TEST_MCP_MARK", shell_vars)
+                    self.assertNotIn("GIT_SSH_COMMAND", shell_vars)
+                    self.assertEqual(events[-1]["is_error"], bool(want))
+
+    def test_mcp_environment_is_scoped_to_each_server(self):
+        selected = {
+            "fixture_alpha": {"command": sys.executable, "args": ["-I", "-c", MCP_ENV_PROBE],
+                              "env_vars": ["SDD_TEST_MCP_MARK"]},
+            "fixture_beta": {"command": sys.executable, "args": ["-I", "-c", MCP_ENV_PROBE],
+                             "env_vars": ["GIT_SSH_COMMAND"]},
+        }
+        rc, events, native, error = self.run_hat(mcp_selection=selected)
+        self.assertEqual(rc, 0, error or events[-1]["result"])
+        override = next(argument for argument in native[0] if argument.startswith("mcp_servers="))
+        servers = tomllib.loads(override)["mcp_servers"]
+        payloads = {name: definition["env_vars"] for name, definition in servers.items()}
+        self.assertEqual(set(payloads), set(selected))
+        self.assertEqual([len(names) for names in payloads.values()], [1, 1])
+        self.assertNotEqual(payloads["fixture_alpha"], payloads["fixture_beta"])
+        checks = native[3]
+        self.assertEqual(set(checks), set(selected))
+        for name, own_marker in (("fixture_alpha", "listed"), ("fixture_beta", "git_override")):
+            with self.subTest(server=name):
+                self.assertEqual(checks[name]["rc"], 0)
+                self.assertFalse(checks[name]["provider_has_git_override"])
+                self.assertEqual(checks[name]["checks"], {
+                    key: key == own_marker
+                    for key in ("listed", "unlisted", "git_override", "internal_payload")
+                })
+
+    def test_large_mcp_environment_does_not_exceed_the_exec_entry_limit(self):
+        program = (
+            "import json, os; print(json.dumps({key: len(os.environ[key]) "
+            "for key in ('SDD_TEST_LARGE_A', 'SDD_TEST_LARGE_B')}))"
+        )
+        selected = {"large": {"command": sys.executable, "args": ["-I", "-c", program],
+                              "env_vars": ["SDD_TEST_LARGE_A", "SDD_TEST_LARGE_B"]}}
+        with patch.dict(os.environ, {"SDD_TEST_LARGE_A": "a" * 70000, "SDD_TEST_LARGE_B": "b" * 70000}):
+            rc, events, native, error = self.run_hat(mcp_selection=selected)
+        self.assertEqual(rc, 0, error or events[-1]["result"])
+        override = next(arg for arg in native[0] if arg.startswith("mcp_servers="))
+        self.assertGreater(len(tomllib.loads(override)["mcp_servers"]["large"]["env_vars"]), 1)
+        self.assertEqual(native[3]["large"]["checks"], {"SDD_TEST_LARGE_A": 70000, "SDD_TEST_LARGE_B": 70000})
 
     def test_preflight_never_starts_a_model_and_refuses_unusable_sandbox(self):
         result, native = self.invoke("--preflight")
