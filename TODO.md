@@ -119,7 +119,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Check inteiro seguia vermelho (faltava o registro): o `--red` prova "not green", não "red for the right reason".
   Direção: a presença do que só o incremento escreve (ID e texto, `^. D18 . .*texto`); mais caro, o `--red`
   avaliar cada termo de um `test … -a …`. Fonte: o `checkpoint.md` do alvo `expiry_guardian`, antes da aprovação
-  — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-25)
+  RESOLVED by 6a1ffbea — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-25)
 
 - [ ] **Ninguém remede as âncoras `arquivo:linha` do `01-plano.md` entre o plano e o `sdd run`** —
   `agents/sdd-planner.md:128` (`Declare the local line evidence`) — o planner exige o comando da âncora, mas só o
@@ -128,7 +128,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   97 e 252 do roadmap que um incremento edita por número tinham ido para 99 e 277 com outro PR (medido com
   `grep -n -F -x` da linha antiga). Direção: a guarda cobre todo caminho que o plano cita como `path:N`, ou um
   `--anchors` para o `01-plano.md` que compara o texto da linha no commit do plano com o HEAD. Fonte: o plano
-  — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-25)
+  RESOLVED by b45de811 — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-25)
 
 ### Contrato e configuração
 
@@ -245,6 +245,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   na mesma linha e a conta deu `2 (recommended) of 2`; com as notas numa linha `Revisão:` embaixo, `10 of 10`. A
   regra anterior do planner (`agents/sdd-planner.md:66`) proibia nota dentro do parêntese, não depois. Direção: o leitor
   conta toda linha `- answer:` da seção e nomeia a que não tem a forma inteira; o planner proíbe texto depois.
+  RESOLVED by 8bc8e42d
   — descoberto pelo relay na missão `20261117-plano-7-b2-o-selo-e-o-combate` do `dotp-remake` (2026-11-18)
 
 - [ ] **O `⛔` que o humano aplica não tem grafia que o `gate_DOCS` aceite, e a DOCS roda de novo** —
@@ -287,6 +288,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   relay cortar um worktree que não precisava. Falha para o lado seguro, mas custa uma pergunta e um worktree.
   Direção: casar o pid com este repo (o `cwd` em `/proc/<pid>/cwd`), ou mostrar a linha ao humano e deixá-lo decidir.
   Fonte: `docs/handoffs/20261120-l2-o-sdd-plan-e-o-planner/40-review-r1.md`
+  RESOLVED by 870c3909
   — descoberto por `sdd-reviewer` na r1 da missão `20261120-l2-o-sdd-plan-e-o-planner` (2026-11-20)
 
 - [ ] **O `sdd approve` com o `branch:` no placeholder commita onde a TICKET não corta** — `bin/sdd:7777`
@@ -304,7 +306,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   scratchpad, que o handoff dele aponta; a retomada pelo id noutra sessão já está medida (3.2c do
   `dotp-remake`). Quem segue o comando expõe o id, e quem segue o harness perde o grill se a sessão cai sem
   handoff. Direção: o relay grava o id em disco (o handoff dele, ou a linha do diário da campanha) e diz ao
-  humano onde está, nunca o id na resposta.
+  humano onde está, nunca o id na resposta. RESOLVED by dca905be
   — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-21)
   RECURRED 2: curso-ddd/relay-do-sdd-plan (2026-11-23); expiry_guardian/20261124 (2026-11-24)
 
@@ -314,6 +316,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   da instalação já mostra `?? .gitignore`, `?? .sdd/` e `?? TODO.md`. A saída da árvore suja manda parar e
   perguntar a base, por caminhos que o kit acabou de criar. Direção: a receita commita a instalação antes do
   `/sdd-plan`, ou o passo 1 reconhece esses três caminhos e diz isso ao humano numa linha.
+  RESOLVED by f08326a2
   — descoberto pelo relay do `/sdd-plan` no primeiro plano do repositório `curso-ddd` (2026-11-23)
 
 - [ ] **O reteste do QA que só roda o sensor dá pass ao que a correção quebrou ao lado** — `config/schema.md:124`
@@ -339,6 +342,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   renderiza e pergunta. Um teste independente (sessão nova, só leitura) achou 5 pontos de adivinhar e 2
   contradições, um deles uma variável sem padrão que gravava o commit do repo errado com rc 0. Direção: o hat
   recusa ✅ em c sem sessão independente, ou o aceite a despacha antes da pergunta YES/NO.
+  RESOLVED by f2988fa4
   — descoberto pelo relay da missão `20261123-curso-ddd-l1-base-e-aulas-1-4` do `curso-ddd` (2026-11-23)
 
 - [ ] **Um fato de outro repositório no "Contexto verificado" é medido pelo topo do ramo, que anda sozinho** —
@@ -347,6 +351,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   a regra do commit do relay (`commands/sdd-plan.md:163`) só cobre o repo alvo. Corrigido no plano por
   `merge-base --is-ancestor fd39d62 main; echo $?` → `0`. Direção: fato de outro repo se mede pelo próprio fato
   (ancestral, `grep` no arquivo), nunca pelo topo de um ramo.
+  RESOLVED by 2ac1bc3d
   — descoberto pelo relay da missão `20261123-curso-ddd-l1-base-e-aulas-1-4` do `curso-ddd` (2026-11-23)
 
 - [ ] **No alvo, o checkout da campanha é o da missão, e uma linha do journal durante o run para a fase** —
