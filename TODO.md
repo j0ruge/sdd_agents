@@ -491,8 +491,9 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `/sdd-worker mudo full — seguir …`, `local mission="$1" pr="$2"` chegou como `mission="full" pr="—"`, o
   `$0` do `awk` de `:446` virou `mudo`, e o `"${4:-}"` de `:683` passou intacto. Copiado como veio, o bloco
   recusa toda entrada ou age sobre o PR errado. Direção: `${1}` nos blocos, `$(0)` no `awk` e um teste que
-  renderize o comando com argumento. Sessão Claude Code da M4 do `expiry_guardian` — found by `Claude` (2026-12-07)
-  RECURRED 2: expiry_guardian/20261215 (2026-12-15); expiry_guardian/20261216-calibracao-historico-e-troca (2026-12-16)
+  renderize o comando com argumento. Em 2.1.332, o carregador preservou `$(0)`.
+  Sessão Claude Code da M4 do `expiry_guardian` — found by `Claude` (2026-12-07)
+  RECURRED 4: dotp-remake/20261203-som-do-dotp-2014 (2026-12-03); expiry_guardian/20261203-m4-interface (2026-12-04); expiry_guardian/20261215 (2026-12-15); expiry_guardian/20261216-calibracao-historico-e-troca (2026-12-16)
 - [ ] **Campanha em Codex acumula cópias de agente defasadas sem aviso** — `bin/sdd:8518` (`PHASE_ENGINE`)
   — o check `agent … stale` do preflight só roda com `PHASE_ENGINE=claude`, e no Codex o runner lê
   `$SDD_HOME/agents/<hat>.md`. No `expiry_guardian`, seis cópias de `.claude/agents/` ficaram atrás do kit
@@ -566,6 +567,22 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   mesmo defeito. Nem o `--check`, nem o `--baseline`, nem o CodeRabbit avisaram, e a duplicata só apareceu ao ler os
   abertos. Direção: o `check-todo` avisar dois itens abertos com âncora no mesmo arquivo, a até 10 linhas, com um
   símbolo contido no outro — found by `Claude` (2026-12-16)
+
+- [ ] **O `/sdd-worker` não diz quem escreve o `campaign.md` de uma campanha nova** — `commands/sdd-worker.md:44`
+  (`campaign.md`) — o passo 1 só manda parar e perguntar qual campanha, e o `templates/campaign.md` diz que o
+  `sdd-planner` o escreve com o dono, mas o `/sdd-plan` planeja uma missão, não a fila. O dono pediu o worker
+  `full` para a M4 do expiry_guardian, sem campanha; a sessão perguntou lotes, grill e tetos e redigiu os dois
+  arquivos até `level assisted — unsigned`. Direção: um passo que diga quem redige, de quais templates, até o
+  `delegate`.
+  — descoberto pela sessão orquestradora na campanha `20261203-m4-interface` do expiry_guardian (2026-12-04)
+
+- [ ] **Campanha `harness: codex` com `plan_model: fable` tem dois caminhos de plano** — `commands/sdd-worker.md:165`
+  (`plan_model:`) — a orientação geral manda `/sdd-plan` com o modelo da campanha. A rota Codex delegada
+  usa `sdd-plan-codex` (linha 175), que lê `CODEX_PLAN_MODEL` da `.sdd/config.sh` (linha 183).
+  Na M4 do expiry_guardian, o dono pediu o plano no Fable e a configuração fixava o Codex.
+  Direção: explicitar qual rota vale para cada harness e como reconciliar `plan_model:` com o modelo efetivo
+  do relay antes de abrir a sessão.
+  — descoberto pela sessão orquestradora na campanha `20261203-m4-interface` do expiry_guardian (2026-12-04)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
