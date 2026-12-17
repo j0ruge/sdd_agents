@@ -328,9 +328,12 @@ class PlannerContractTest(unittest.TestCase):
             plan = folder / "01-plano.md"
             plan.write_text("# Plan\n\nThe first change is described here.\n")
             checkpoint = folder / "checkpoint.md"
-            checkpoint.write_text("| ID | Incremento | Check | Status | Commit |\n"
-                                  "|---|---|---|---|---|\n"
-                                  "| I1 | First | `echo ok` → `ok` | pending | — |\n")
+            checkpoint.write_text(
+                f"---\nmissao: {mission}\natualizado: 2026-12-17 12:30\n---\n\n"
+                "| ID | Incremento | Check | Status | Commit |\n"
+                "|---|---|---|---|---|\n"
+                "| I1 | First | `echo ok` → `ok` | pending | — |\n"
+            )
 
             def phase():
                 result = subprocess.run([str(ROOT / "bin/sdd"), "why", mission, "PLAN"],
@@ -375,6 +378,9 @@ class PlannerContractTest(unittest.TestCase):
             checkpoint.write_text(text.replace("| pending | — |", "| done | abcdef1 |") +
                                   "| F1 | Retest | `echo ok` → `ok` | done | abcdef2 |\n")
             self.assertNotIn("plan readback", phase())
+            with self.subTest("checkpoint timestamp"):
+                checkpoint.write_text(checkpoint.read_text().replace("12:30", "13:00"))
+                self.assertNotIn("plan readback", phase())
             checkpoint.write_text(checkpoint.read_text().replace("echo ok", "echo changed", 1))
             self.assertIn("plan readback", phase())
             handoff.write_text(handoff.read_text().replace("aprovacao: auto", "aprovacao:"))
@@ -383,6 +389,35 @@ class PlannerContractTest(unittest.TestCase):
             self.assertNotEqual(refused.returncode, 0)
             self.assertIn("plan readback", refused.stdout + refused.stderr)
             self.assertIn("aprovacao:", handoff.read_text().splitlines())
+
+            with self.subTest("ticket assigns a placeholder branch"):
+                checkpoint.write_text(text)
+                config = repo / ".sdd/config.sh"
+                config.write_text(config.read_text().replace("JIRA_ENABLED=false", "JIRA_ENABLED=true"))
+                env["PHASE_ENGINE"] = "claude"
+                handoff.write_text(
+                    original_mission.decode().replace("branch: main", "branch: <ticket branch>\nversao: v1")
+                )
+                proof = subprocess.run([str(kit / "bin/sdd-plan-codex"), "readback", mission],
+                                       cwd=repo, env=env, capture_output=True, text=True)
+                self.assertEqual(proof.returncode, 0, proof.stdout + proof.stderr)
+                self.assertNotIn("plan readback", phase())
+                handoff.write_text(handoff.read_text().replace("<ticket branch>", "feat/FIX-123"))
+                self.assertIn("plan readback", phase())
+                ticket = folder / "10-ticket.md"
+                ticket.write_text("---\nstatus: done\nissue: FIX-123\nsprint: active\n"
+                                  "branch: feat/FIX-123\n---\n")
+                self.assertNotIn("plan readback", phase())
+                valid_ticket = ticket.read_text()
+                ticket.write_text(valid_ticket.replace("feat/FIX-123", "feat/FIX-456"))
+                self.assertIn("plan readback", phase())
+                ticket.write_text(valid_ticket)
+                proof = subprocess.run([str(kit / "bin/sdd-plan-codex"), "readback", mission],
+                                       cwd=repo, env=env, capture_output=True, text=True)
+                self.assertEqual(proof.returncode, 0, proof.stdout + proof.stderr)
+                handoff.write_text(handoff.read_text().replace("feat/FIX-123", "feat/FIX-456"))
+                ticket.write_text(valid_ticket.replace("feat/FIX-123", "feat/FIX-456"))
+                self.assertIn("plan readback", phase())
 
     def test_external_fact(self):
         relay = (ROOT / "commands/sdd-plan.md").read_text()

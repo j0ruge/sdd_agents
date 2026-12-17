@@ -20,7 +20,7 @@ def read_plain(path):
     return path.read_text(encoding="utf-8")
 
 
-def normalized_mission(text):
+def normalized_mission(text, *, ticket_assigned=False, legacy=False):
     sections = text.split("---\n", 2)
     if len(sections) != 3 or sections[0]:
         raise ValueError("the mission must begin with frontmatter")
@@ -28,6 +28,13 @@ def normalized_mission(text):
     if re.findall(r"(?m)^[ \t]*plan_readback:[ \t]*(.*)$", frontmatter) != ["v1"]:
         raise ValueError("the mission must declare plan_readback: v1 once")
     frontmatter = re.sub(r"(?m)^[ \t]*aprovacao:[^\n]*\n", "", frontmatter)
+    if not legacy:
+        branches = list(re.finditer(r"(?m)^[ \t]*branch:[ \t]*([^\n]*)$", frontmatter))
+        if len(branches) == 1:
+            branch = branches[0]
+            placeholder = branch[1].strip().strip("'\"").startswith("<")
+            if placeholder or ticket_assigned:
+                frontmatter = frontmatter[:branch.start()] + "branch: <ticket>" + frontmatter[branch.end():]
     before, heading, after = sections[2].partition("## Gate PLAN-AUTO\n")
     if not heading:
         raise ValueError("the mission needs its Gate PLAN-AUTO table")
@@ -38,7 +45,12 @@ def normalized_mission(text):
     return frontmatter + "---\n" + before + heading + table + separator + rest
 
 
-def normalized_checkpoint(text):
+def normalized_checkpoint(text, *, legacy=False):
+    if not legacy:
+        sections = text.split("---\n", 2)
+        if len(sections) == 3 and not sections[0]:
+            frontmatter = re.sub(r"(?m)^[ \t]*atualizado:[^\n]*\n", "", sections[1])
+            text = "---\n" + frontmatter + "---\n" + sections[2]
     lines = []
     for line in text.splitlines(keepends=True):
         if re.match(r"^\|[ \t]*[FR][0-9]+[ \t]*\|", line):
@@ -56,8 +68,12 @@ def read_plan(folder):
     return {name: read_plain(folder / name) for name in FILES}
 
 
-def fingerprint(artifacts):
-    checks = (normalized_mission, lambda text: text, normalized_checkpoint)
+def fingerprint(artifacts, *, ticket_assigned=False, legacy=False):
+    checks = (
+        lambda text: normalized_mission(text, ticket_assigned=ticket_assigned, legacy=legacy),
+        lambda text: text,
+        lambda text: normalized_checkpoint(text, legacy=legacy),
+    )
     digest = hashlib.sha256()
     for name, normalize in zip(FILES, checks):
         value = normalize(artifacts[name]).encode("utf-8")
@@ -90,16 +106,20 @@ def record(folder, expected, assessment):
     verify(folder)
 
 
-def verify(folder):
+def verify(folder, *, ticket_assigned=False):
     artifacts = read_plan(folder)
-    expected = fingerprint(artifacts)
     receipt = folder / RECEIPT
     if not receipt.is_file():
         raise ValueError(f"missing {RECEIPT}; obtain a fresh independent reading of I1")
     text = read_plain(receipt)
-    header = f"# Leitura independente\n\nplan_sha256: {expected}\nverdict: APTO\n\n"
-    if not text.startswith(header) or not text[len(header):].strip():
-        raise ValueError("the receipt does not attest to this version of the plan")
+    expected = [fingerprint(artifacts), fingerprint(artifacts, legacy=True)]
+    if ticket_assigned:
+        expected.append(fingerprint(artifacts, ticket_assigned=True))
+    for digest in expected:
+        header = f"# Leitura independente\n\nplan_sha256: {digest}\nverdict: APTO\n\n"
+        if text.startswith(header) and text[len(header):].strip():
+            return
+    raise ValueError("the receipt does not attest to this version of the plan")
 
 
 
@@ -108,6 +128,7 @@ def main():
     parser.add_argument("mode", choices=("snapshot", "record", "check"))
     parser.add_argument("folder", type=Path)
     parser.add_argument("expected", nargs="?")
+    parser.add_argument("--ticket-assigned", action="store_true")
     args = parser.parse_args()
     if args.mode == "snapshot":
         artifacts = read_plan(args.folder)
@@ -116,7 +137,7 @@ def main():
         record(args.folder, args.expected, sys.stdin.read())
         print(args.folder / RECEIPT)
     else:
-        verify(args.folder)
+        verify(args.folder, ticket_assigned=args.ticket_assigned)
 
 
 if __name__ == "__main__":

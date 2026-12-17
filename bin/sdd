@@ -1474,8 +1474,15 @@ plan_risk_links() {
 
 plan_readback_ready() {
   frontmatter_has "$MISSION_DIR/00-missao.md" plan_readback || return 0
-  local why
-  if ! why="$(python3 -I -S "$SDD_HOME/bin/sdd-plan-readback.py" check "$MISSION_DIR" 2>&1)"; then
+  local why ticket_branch
+  local -a readback_options=()
+  if [ "$JIRA_ENABLED" = true ] && [ "${PHASE_ENGINE:-claude}" != codex ]; then
+    ticket_branch="$(frontmatter "$MISSION_DIR/10-ticket.md" branch)"
+    if [ -n "$ticket_branch" ] && [[ "$ticket_branch" != \<* ]] && (gate_TICKET); then
+      readback_options+=(--ticket-assigned)
+    fi
+  fi
+  if ! why="$(python3 -I -S "$SDD_HOME/bin/sdd-plan-readback.py" check "$MISSION_DIR" "${readback_options[@]}" 2>&1)"; then
     GATE_WHY="plan readback: ${why:-validator failed without a diagnostic}"
     return 1
   fi
