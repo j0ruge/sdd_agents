@@ -76,22 +76,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Fonte: `docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/checkpoint-notas.md`
   — descoberto por `sdd-executor` na missão `20261126-l5c-o-runner-as-notas-e-o-turno` (2026-11-30)
 
-- [ ] **O probe do processo deixado pelo TEST_CMD falha de forma intermitente** —
-  `tests/check-preflight.sh:1700` (`st_warn_at`) — o sensor isolado do I15 não viu o aviso do processo residual,
-  embora a suíte de base e a execução isolada seguinte o tenham visto. Isso pode bloquear o controle de mutação.
-  Direção: verificar a prontidão do filho antes de o fixture devolver o controle ao preflight.
-  Fonte: `docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/checkpoint-notas.md`
-  RESOLVED by cf11fc37
-  — descoberto por `sdd-executor` na missão `20261121-l5-saida-humana-e-contrato-do-runner` (2026-11-25)
-
-- [ ] **O fixture de fast-forward do close esconde falhas na criação do remoto** —
-  `tests/check-gates.sh:7769` (`clone -q -b`) — uma rodada de `--only` parou em `HARNESS-BROKEN` sem o diretório
-  `peer`. O bloco descarta stderr do push e do clone e só acusa a comparação do fast-forward.
-  Direção: validar a preparação do remoto e mostrar qual comando falhou antes de medir o close.
-  Fonte: `docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/checkpoint-notas.md`
-  RESOLVED by f8251c56
-  — descoberto por `sdd-executor` na missão `20261121-l5-saida-humana-e-contrato-do-runner` (2026-11-25)
-
 - [ ] **O LOW de comportamento que a rodada do worker manda ao chore volta como achado do Codex** —
   `commands/sdd-worker.md:660` (`Fix what the round finds`) — sob a régua A (decisão do dono, 2026-11-18) o
   LOW vai ao chore, mas o item `codex` do `pr-ready` pede recibo sem achado aberto. Duas vezes o Codex deu P2
@@ -127,15 +111,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   ou `${1}`; no `awk`, `$(0)`, a medir) e um sensor que o recuse.
   — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-22)
   RECURRED 1: dotp-remake/20261203-som-do-dotp-2014 (2026-12-03)
-
-- [ ] **Dois leitores de "o que mudou" listam com detecção de rename, e um `git mv` esconde o caminho que saiu** —
-  `bin/sdd:15044` (`review_head_ok`) — e `hat_diff_names`, a guarda do chapéu: `git diff --name-only` sem
-  `--no-renames` mostra só o destino de um arquivo movido sem mudança (git 2.43.0: `git mv run.sh d/m/run.sh` dá
-  só o destino; `--no-renames` e `diff-tree -r` dão os dois), e a saída de código de fora do `writes:` passa calada.
-  O `gate_PR` ganhou `--no-renames` em j0ruge/sdd_agents#458 (CodeRabbit 4654284461). Direção: `--no-renames` nos
-  dois, o mundo do `git mv` no `check-gates.sh` e no `check-hat.sh`, um mutante por sítio (censo `diff.*--name-only`).
-  RESOLVED by 8288eccf
-  — descoberto na r3 da REVIEW do worker na missão `20261121-l3-gates-do-fim-da-linha` (2026-11-21)
 
 - [ ] **Um Check por presença de um ID solto fica verde por outra mudança, e o `--red` não vê o termo cego** —
   `agents/sdd-planner.md:212` (`Write a Check by the PRESENCE`) — a regra não avisa que um ID curto (`D13`) pode
@@ -452,22 +427,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `plugin_install_paths`), e avisar só do que não achou.
   — descoberto pela retro do retrofit-watch ao instalar o kit no `expiry_guardian` (2026-11-23)
 
-
-- [ ] **Duas alocações concorrentes de ADR reservam o mesmo número em worktrees distintos** —
-  `bin/sdd:10227` (`adr_next_id`) — duas chamadas reais sincronizadas após a leitura do máximo
-  reservaram 0001 com rc 0 em ambos os worktrees. A exclusividade por caminho não serializa a
-  escolha do número entre checkouts. Direção: desenhar uma reserva compartilhada por ID.
-  Fonte: `docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/40-review-r1.md`
-  RESOLVED by efc6a28d
-  — descoberto por `sdd-reviewer` na missão `20261121-l5-saida-humana-e-contrato-do-runner` (2026-11-26)
-
-- [ ] **O Check I18 do L5 conta resoluções de fora da missão** —
-  `docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/checkpoint.md:68` (`Fecho`) —
-  a contagem global mudou de 17 para 18 com o conserto da ajuda, sem alterar os 17 hashes planejados.
-  Direção: em checagens de fecho, comparar os títulos previstos e os hashes, sem somar resoluções alheias.
-  Fonte: `docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/40-review-r5.md`
-  RESOLVED by 551df60b
-  — descoberto por `sdd-reviewer` na missão `20261121-l5-saida-humana-e-contrato-do-runner` (2026-11-26)
 
 - [ ] **O teste de autocontenção lê "só os três arquivos", e a sessão nova acusa o que o kit já garante** —
   `agents/sdd-planner.md:256` (`reading **only**`) — a fase EXEC abre com `--agent sdd-executor` (`bin/sdd:6147`),
