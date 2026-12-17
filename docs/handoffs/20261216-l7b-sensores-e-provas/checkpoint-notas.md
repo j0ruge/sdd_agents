@@ -62,3 +62,5 @@
 
 - 2026-12-17 02:43 · `I6` · O selftest recusou baixa antes da integração, título aberto sem marca, hash divergente e merges com marca ausente ou trocada. A baixa após o merge que contém o par passou. O Check I6 retornou `0 5` para os cinco títulos da missão. O TODO mediu 72 itens com âncoras e catraca válidas.
 - intervention: sdd note-manual (the phase was recorded from the CLI as done by hand) — EXEC — 2026-12-17 02:43 · written by the runner
+
+- 2026-12-17 03:15 · `I4` · A revisão independente apontou que o sinal da segunda chamada chegava antes de ela tentar a trava. A fixture passou a exigir que uma tentativa sem espera confirme a contenção antes de liberar o primeiro alocador. O controle íntegro passou; o sandbox pegou `ADR_alloc_worktree_lock`, `ADR_alloc_unlocked` e `ADR_no_rollback_on_declare_fail`. O catálogo confirmou 1033 âncoras. A primeira tentativa de iniciar o QA foi interrompida durante o gate anterior à abertura de uma sessão, e o novo pré-voo usa esta revisão do teste.

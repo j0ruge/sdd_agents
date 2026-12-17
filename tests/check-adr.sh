@@ -882,7 +882,16 @@ case "$ADR_RACE_ROLE:$ADR_RACE_MODE:$tool" in
       pause_first || exit 92
       [ "$ADR_RACE_MODE" != abort ] || exit 1
     fi ;;
-  second:*:flock) printf 'waiting\n' > "$ADR_RACE_SYNC/second-lock" ;;
+  second:*:flock)
+    # A separate nonblocking attempt proves the first allocator holds the same lock.
+    rc=0
+    PATH="$ADR_RACE_PATH" flock -n -E 73 "$2" || rc=$?
+    if [ "$rc" -ne 73 ]; then
+      printf 'fixture: expected contention on the second allocator, got rc %s\n' "$rc" >&2
+      exit 93
+    fi
+    printf 'waiting\n' > "$ADR_RACE_SYNC/second-lock"
+    ;;
 esac
 PATH="$ADR_RACE_PATH" exec "$tool" "$@"
 STUB
