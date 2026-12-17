@@ -535,8 +535,9 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `/sdd-worker mudo full — seguir …`, `local mission="$1" pr="$2"` chegou como `mission="full" pr="—"`, o
   `$0` do `awk` de `:446` virou `mudo`, e o `"${4:-}"` de `:683` passou intacto. Copiado como veio, o bloco
   recusa toda entrada ou age sobre o PR errado. Direção: `${1}` nos blocos, `$(0)` no `awk` e um teste que
-  renderize o comando com argumento. Sessão Claude Code da M4 do `expiry_guardian` — found by `Claude` (2026-12-07)
-  RECURRED 2: expiry_guardian/20261215 (2026-12-15); expiry_guardian/20261216-calibracao-historico-e-troca (2026-12-16)
+  renderize o comando com argumento. Em 16/12, o bloco de lançamento do `run` também: o `sdd run "$1"` de `:369`
+  chegou como `sdd run "e"`. Sessão Claude Code da M4 do `expiry_guardian` — found by `Claude` (2026-12-07)
+  RECURRED 3: expiry_guardian/20261215 (2026-12-15); expiry_guardian/20261216-calibracao-historico-e-troca (2026-12-16); expiry_guardian/20261216-controle-de-calibracao-por-ano (2026-12-16)
 - [ ] **Campanha em Codex acumula cópias de agente defasadas sem aviso** — `bin/sdd:8518` (`PHASE_ENGINE`)
   — o check `agent … stale` do preflight só roda com `PHASE_ENGINE=claude`, e no Codex o runner lê
   `$SDD_HOME/agents/<hat>.md`. No `expiry_guardian`, seis cópias de `.claude/agents/` ficaram atrás do kit
@@ -610,6 +611,21 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   mesmo defeito. Nem o `--check`, nem o `--baseline`, nem o CodeRabbit avisaram, e a duplicata só apareceu ao ler os
   abertos. Direção: o `check-todo` avisar dois itens abertos com âncora no mesmo arquivo, a até 10 linhas, com um
   símbolo contido no outro — found by `Claude` (2026-12-16)
+- [ ] **Campanha `harness: claude` com `plan_model` do Codex não tem relay de planejamento assinável** —
+  `bin/sdd-worker:218` (`requires harness: codex`) — o `codex_cost_consent` de `:1133` exige `allow_unknown_cost: true`
+  no `codex-plan`, e a delegação fica ilegível com essa linha fora de `harness: codex`. No L7 da campanha
+  `20261214-calibracao-ajustes` do `expiry_guardian` (`plan_model: gpt-6.3-astra`), o `codex-plan … --lot L7` deu rc 1,
+  `no cost exception — …/delegation.md must sign allow_unknown_cost: true`. O plano saiu pelo `sdd-codex --hat
+  sdd-planner` direto, sem a checagem por turno dos termos e do orçamento. Sem correção verificada. Direção: uma
+  exceção de custo só do planejamento, assinável em campanha Claude, ou o `codex-plan` sem ela
+  — found by `Claude` (2026-12-16)
+- [ ] **O ato `plan` deixa o planner ler um `sdd-planner.md` defasado no worktree do alvo** —
+  `commands/sdd-worker.md:195` (`git worktree add <mission-worktree>`) — o worktree sai da base do alvo, e as cópias
+  de `.claude/agents/` só são conferidas no preflight do `run`. No L7 do `expiry_guardian`, o worktree cortado de
+  `80b2b57` com o kit em `b9a681c0` tinha 5 agentes diferentes, o `sdd-planner.md` entre eles (`cmp`). Resolveu um
+  `sdd install --force` num commit próprio (`c51cbeb`) antes do plano, e o preflight do `run` deu
+  `8 kit agent(s) checked`.
+  Direção: o ato `plan` conferir as cópias e trazê-las num commit antes do planner — found by `Claude` (2026-12-16)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
