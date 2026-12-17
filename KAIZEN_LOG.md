@@ -4,6 +4,114 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-17 — L7b reforça as provas de aceitação
+
+**Missão:** `20261216-l7b-sensores-e-provas`.
+
+| Controle | Antes | Depois |
+|---|---|---|
+| Processo residual #520 | O atraso fez a fixture publicar um PID ainda em Bash. Check `1 0`. | O PID já executa sleep quando a fixture retorna. Check `0 1`. |
+| Remoto de close #522 | Dois erros de preparo sem diagnóstico passaram à chamada de close. Check `1 0 0`. | Push e clone falham na respectiva operação, preservando o erro do Git. Check `0 1 1`. |
+| Renome nas guardas #471 | A origem ficou fora da verificação nos dois controles de entrada. | As duas direções foram medidas, com o controle interno verde. Check `0 1 0 1`. |
+| ADR concorrente #525 | Duas chamadas receberam 0001. Uma falha de gravação também deixou o número reservado. | Os worktrees receberam 0001 e 0002. No rollback, a chamada em espera recebeu 0001. Check `0 1 1`. |
+| Check histórico #526 | A contagem global incluiu uma marca alheia e chegou a 18. | Os 17 pares planejados conferiram pelo título e pelo hash. Check `0 17`. |
+
+A prova de fechamento conferiu os cinco pares antes e depois de um
+merge de fixture, com a baixa prematura e o marcador incorreto em
+vermelho. [Evidências de execução](docs/handoffs/20261216-l7b-sensores-e-provas/checkpoint-notas.md)
+
+## 2026-12-16 — L6j conserva a vez do operador
+
+**Missão:** `20261216-l6j-incremento-longo`. [Issue #376](https://github.com/j0ruge/sdd_agents/issues/376).
+
+| Porta na rodada do operador | Antes | Depois |
+|---|---|---|
+| `sdd run` | 1 abertura do harness de fixture | 0 aberturas, rc 3 |
+| `sdd run --phase EXEC` | 1 abertura do harness de fixture | 0 aberturas, rc 3 |
+| `sdd retry` de EXEC | 1 abertura do harness de fixture | 0 aberturas, rc 3 |
+
+A fixture completa registrou 2 sessões permitidas, I1 e I3. Entre
+elas, I2 aguardou a evidência do operador. Após o commit do registro,
+o runner abriu I3. [Prova](docs/handoffs/20261216-l6j-incremento-longo/20-handoff-exec.md)
+
+## 2026-12-16 — L6i mantém o handoff da QA refutada
+
+**Missão:** `20261216-l6i-preserva-achados-qa`, lote L6i. [Issue #396](https://github.com/j0ruge/sdd_agents/issues/396).
+
+| Controle na fixture | Antes | Depois |
+|---|---|---|
+| Arquivo bloqueado | Zero arquivos de arquivo preservados. | Um blob arquivado com o mesmo ID de Git e todos os achados. |
+| Retomada da QA | QA reabriu e avançou após receber o novo handoff. | QA reabriu em `QA:plan` e avançou a `REVIEW` com o arquivo preservado. |
+| Corpo do PR sem o único marcador | `DONE`. | `PR`, com zero de um marcador. |
+| Corpo completo | O arquivo removido não oferecia o item ao publisher. | Um marcador e duas continuações conferidos pelo comparador. `DONE`. |
+
+A prova exercita o runner, o Git da fixture e o `gh` simulado.
+A remoção de uma continuação mantém a contagem do gate, e a
+comparação de texto detecta a perda. [Prova de execução](docs/handoffs/20261216-l6i-preserva-achados-qa/20-handoff-exec.md)
+
+## 2026-12-16 — L6h autoriza o MCP do chapéu
+
+**Missão:** `20261216-l6h-mcp-do-chapeu`, lote L6h.
+[Issue #359](https://github.com/j0ruge/sdd_agents/issues/359).
+
+| Controle | Antes | Depois |
+|---|---|---|
+| Chapéu com nome autorizado | O runner recusou a fase com rc 1 e zero lançamentos | As CLIs reais abriram uma instância declarada em cada backend |
+| Chamada Codex declarada | O adaptador devolveu rc 1 ao evento MCP de fixture | A chamada do servidor selecionado retornou `pong` |
+| Chapéu vazio ou tentativa alheia | A declaração preenchida já era recusada antes da sessão | Chapéu vazio iniciou zero servidores. A declaração seletiva iniciou um por backend e recusou a chamada alheia |
+
+O reteste em `d75261a1668282c5287dc976ee28f7329b29222c` usou Claude e Codex reais, provedor
+simulado em loopback e dois servidores STDIO inertes.
+[Handoff de QA](docs/handoffs/20261216-l6h-mcp-do-chapeu/30-handoff-qa.md)
+
+## 2026-12-16 — L6g confere o fast-forward externo de documentação
+
+**Missão:** `20261216-l6g-kit-guard-docs`, L6g da campanha
+`20261117-zerar-as-issues`. Achado [#311](https://github.com/j0ruge/sdd_agents/issues/311).
+
+| Medição em fixture | Antes | Depois |
+|---|---|---|
+| Três integrações permitidas, com kit limpo, kit sujo estável e merge de sincronização | Três paradas com KIT-TOUCHED | Três avisos KIT-DOCS-FF e continuação |
+| Leitura de status falha com HEAD estável | O controle abriu duas sessões sem kit-touched | O controle parou na primeira sessão com kit-touched |
+| Descoberta da raiz e status falham no checkout real | O controle abriu duas sessões sem kit-touched | O controle parou na primeira sessão com kit-touched |
+| A integração troca o diretório docs por um arquivo com o mesmo nome | A exclusão por nome autorizava o avanço e registrava KIT-DOCS-FF | O filtro de caminhos dentro de docs registra KIT-TOUCHED |
+
+O sensor executou a matriz final com 27 cenários em `a0f5c76d792206d42825fad2a9fbfd3cd0912521`.
+Uma edição do diário durante um avanço permitido continuou produzindo
+o bloqueio. Os dois históricos reais da issue passaram na parte que
+classifica os commits. A medição de continuação e de parada vem dos
+repositórios do fixture.
+
+[Provas da implementação](docs/handoffs/20261216-l6g-kit-guard-docs/20-handoff-exec.md)
+
+No reteste R1, os cinco controles reproduziram quatro avisos indevidos
+ou tardios e uma perda do par de SHAs com o journal sem escrita. A
+correção `1f3f2742` fez os quatro casos divergentes pararem na
+primeira sessão e preservou as duas pontas no aviso do caso permitido.
+A matriz final mediu 32 cenários. A prova está no handoff EXEC da L6g.
+
+## 2026-12-15 — L6f encaminha a regressão de lógica ao EXEC
+
+**Missão:** `20261215-l6f-qa-sem-interface`, L6f da campanha
+`20261117-zerar-as-issues`. Achado [#354](https://github.com/j0ruge/sdd_agents/issues/354).
+
+| Medição local | Antes | Depois |
+|---|---|---|
+| Asserções da fronteira, da reprodução, do reteste e do boot | 4 falhas com o contrato anterior | 4 verificações verdes |
+| Boot com a mensagem esperada e rc 42 | O sensor deu rc 0 | O sensor deu rc 1 com o rc 42 do boot |
+
+Na ocorrência registrada pelo `magic_tutor`, a QA escreveu o sensor
+em `tests/test_replays.py` e a fronteira parou a sessão com rc 3.
+O contrato agora entrega a reprodução ao EXEC, que pode escrever
+o teste da suíte. O Check preserva o reteste da jornada e a QA
+registra a evidência do terminal no handoff.
+
+A revisão confirmou a leitura do handoff em dois cenários. Em terminal, após F1
+o reteste voltou a QA:close. Com interface simulada e sem BUG registrado, QA:exec
+recebeu a referência do F1 e a projeção aceitou o relatório atualizado.
+
+[Provas da implementação](docs/handoffs/20261215-l6f-qa-sem-interface/20-handoff-exec.md)
+
 ## 2026-12-09 — L5e: a REVIEW reaproveita provas verificáveis
 
 **Missão:** `20261130-sdd-delta-checks`, L5e da campanha `20261117-zerar-as-issues`.
@@ -4104,3 +4212,27 @@ vermelha. Três rodadas seguidas (QA volta 2 e REVIEW r1) usaram a técnica e ac
 problema continua. Enquanto a mutação for manual, a próxima asserção decorativa só aparece por
 sorte. `tests/check-mutation.sh` — o sensor do sensor — é o item de maior alavancagem no
 `TODO.md`. Registrar como "resolvido" seria exatamente o rótulo-sem-artefato que o kit proíbe.
+
+
+## 2026-12-16 · 20261216-l6k-low-sem-efeito-na-nota · Achado LOW com motivo no relatório
+
+A ordem antiga mandava todo MEDIUM/LOW barato ao lote de consertos.
+O chapéu agora registra observações dispensáveis no relatório e agrupa
+os consertos MEDIUM/LOW baratos que a rodada exige.
+
+A prova encontrou a regra antiga em sete instruções. Com os textos
+alinhados, passou no controle e detectou cada restauração independente
+da ordem anterior. Também recusou um espelho defasado. A prova está
+no commit `b8861986bc0b8f9d3e18bf7c032d55bca14088a1`. A missão mede o contrato e a execução do sensor.
+
+
+## 2026-12-16 · 20261216-l7a-prova-worker-codex · Prova da entrega do worker Codex
+
+O piloto registrado no PR #511 comprovou retomada do planner,
+execução das fases nativas e parada no handoff de publicação.
+A regressão Claude permaneceu coberta pelos sensores do runner
+e do worker. O Check confrontou o histórico e os três registros
+com o merge `57bba7d3`.
+
+I1 imprimiu 1 com o item aberto e 0 depois de registrar a prova.
+O resultado permite a baixa da #466 sem repetir o piloto real.

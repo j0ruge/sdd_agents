@@ -252,6 +252,34 @@ assert 'REVIEW stays on Sol xhigh under an EXEC override' grep -Eq 'model: gpt-6
 assert 'EXEC uses its configured model override' env PHASE_ENGINE=codex CODEX_PHASE_MODEL=gpt-6.2-astra \
   "$SDD" run "$MISSION" --phase EXEC --dry-run > "$FIX/model-out" 2>&1
 assert 'EXEC effort remains medium under its model override' grep -Eq 'model: gpt-6\.2-astra .*effort: medium ' "$FIX/model-out"
+# Every Codex phase that opens a session takes its model and effort from the config: the defaults
+# are ADR 0026's, and a key of one phase moves only that phase. Each projection is written to
+# $FIX/out, which a failed assert prints.
+codex_projection() { # codex_projection <phase> <VAR=value...> — the dry-run, its rc in $rc
+  local phase="$1"; shift
+  rc=0; env PHASE_ENGINE=codex APP_URL='http://qa.example.test:8080/' "$@" \
+    "$SDD" run "$MISSION" --phase "$phase" --dry-run > "$FIX/out" 2>&1 || rc=$?
+}
+codex_projection EXEC CODEX_EFFORT_EXEC=low
+assert 'EXEC accepts its configured effort' test "$rc" -eq 0
+assert 'EXEC projects its configured effort' grep -Eq 'model: gpt-6\.2-sol .*effort: low .*agent: sdd-executor' "$FIX/out"
+for phase_key in QA:sdd-qa REVIEW:sdd-reviewer DOCS:sdd-docs; do
+  phase="${phase_key%%:*}"; role="${phase_key#*:}"
+  codex_projection "$phase" "CODEX_MODEL_$phase=gpt-fixture-${phase,,}" "CODEX_EFFORT_$phase=fixture-effort" \
+    CODEX_MODEL_TICKET=gpt-fixture-ticket CODEX_EFFORT_EXEC=low
+  assert "$phase accepts its configured model and effort" test "$rc" -eq 0
+  assert "$phase projects its configured model and effort" \
+    grep -Eq "model: gpt-fixture-${phase,,} .*effort: fixture-effort .*agent: $role" "$FIX/out"
+done
+codex_projection REVIEW CODEX_MODEL_QA=gpt-fixture-qa CODEX_EFFORT_QA=low CODEX_EFFORT_EXEC=low
+assert 'REVIEW keeps its defaults when only other phases are configured' test "$rc" -eq 0
+assert 'REVIEW stays on Sol xhigh when only other phases are configured' \
+  grep -Eq 'model: gpt-6\.2-sol .*effort: xhigh .*agent: sdd-reviewer' "$FIX/out"
+for bad in "CODEX_MODEL_REVIEW=two words" "CODEX_EFFORT_QA=High" "CODEX_EFFORT_EXEC=-medium"; do
+  codex_projection REVIEW "$bad"
+  assert "a Codex phase key that is not a literal id is refused: $bad" test "$rc" -ne 0
+  assert "the refusal names the key: ${bad%%=*}" grep -Fq "${bad%%=*}" "$FIX/out"
+done
 
 assert 'Codex PR projection reaches a local handoff' run --phase PR --dry-run
 assert 'Codex PR projection says publication is a worker handoff' grep -Fq 'PR needs worker publish' "$FIX/out"
@@ -391,10 +419,28 @@ mkdir -p docs/qa/reports
 printf '%s\n' '# Fixture report' '- **Started:** 2026-01-01 · **Status:** closed' > docs/qa/reports/20260101-fixture.md
 git add docs/qa/reports && git commit -qm 'Record the closed interface QA report'
 : > "$FIX/sandbox-hosts"
-APP_URL=https://qa.example.test E2E_CMD='test -f .sdd/config.sh' PHASE_ENGINE=codex \
+CODEX_TEST_LOOPBACK=on APP_URL=https://qa.example.test E2E_CMD='test -f .sdd/config.sh' PHASE_ENGINE=codex \
   "$SDD" why "$MISSION" QA > "$FIX/out" 2>&1
-assert 'Codex separates identical unit and E2E commands by sandbox host' \
+assert 'An inherited loopback setting leaves TEST_CMD offline and E2E on its own host' \
   cmp -s "$FIX/sandbox-hosts" <(printf '%s\n' 'test -f .sdd/config.sh|offline' 'test -f .sdd/config.sh|qa.example.test')
+(
+  printf '%s\n' CODEX_TEST_LOOPBACK=on >> .sdd/config.sh
+  : > "$FIX/sandbox-hosts"
+  APP_URL=https://qa.example.test E2E_CMD='test -f .sdd/config.sh' PHASE_ENGINE=codex \
+    "$SDD" why "$MISSION" QA > "$FIX/out" 2>&1
+  assert 'Codex grants TEST_CMD loopback without changing the E2E host' \
+    cmp -s "$FIX/sandbox-hosts" <(printf '%s\n' 'test -f .sdd/config.sh|127.0.0.1' 'test -f .sdd/config.sh|qa.example.test')
+  : > "$FIX/sandbox-hosts"
+  PHASE_ENGINE=codex "$SDD" preflight > "$FIX/out" 2>&1 || true
+  assert 'Codex preflight checks TEST_CMD with the opted-in loopback profile' \
+    cmp -s "$FIX/sandbox-hosts" <(printf '%s\n' 'test -f .sdd/config.sh|127.0.0.1')
+  assert 'Codex preflight sees the opted-in TEST_CMD succeed' grep -Fq 'TEST_CMD ran green' "$FIX/out"
+  printf '%s\n' CODEX_TEST_LOOPBACK=qa.example.test >> .sdd/config.sh
+  rc=0; PHASE_ENGINE=codex "$SDD" why "$MISSION" QA > "$FIX/out" 2>&1 || rc=$?
+  assert 'Codex rejects a hostname in the loopback switch' test "$rc" -ne 0
+  assert 'Invalid loopback configuration names the setting' grep -Fq 'CODEX_TEST_LOOPBACK must be off or on' "$FIX/out"
+)
+sed -i '/^CODEX_TEST_LOOPBACK=/d' .sdd/config.sh
 assert 'Codex paths never invoke Claude' test ! -e "$FIX/claude.called"
 assert 'Codex census labels unmeasured billing' bash -c '"$1" census "$2" | grep -F "0+unknown" >/dev/null' bash "$SDD" "$MISSION"
 "$SDD" autonomy >"$FIX/autonomy"
@@ -582,13 +628,18 @@ CHECKPOINT
   printf '  ok    review rounds preserve original evidence and exact-head integration\n'
   printf '%s\n' '#!/usr/bin/env bash' 'exec /usr/bin/awk "$@"' > "$FIX/path/awk"
   chmod +x "$FIX/path/awk"
-  local world_head reviewed want_source want_check
+  local qa_tested_head world_head reviewed want_source want_check
   for world in valid missing log mode command head dirty tool failing; do
     git reset -q --hard "$head2"
     if [ "$world" = failing ]; then
       printf 'different\n' > affected
       git add affected && git commit -qm 'Expose an affected Check failure'
     fi
+    # These cases derive the phase. Record QA after preparing the candidate inputs
+    # so the runner reaches the REVIEW suite-reuse check on that tree.
+    qa_tested_head="$(git rev-parse HEAD)"
+    sed -i "/^status: done$/a qa_tested_head: $qa_tested_head" "$MDIR/30-handoff-qa.md"
+    git add "$MDIR/30-handoff-qa.md" && git commit -qm 'Record QA of the review candidate'
     world_head="$(git rev-parse HEAD)"
     : > "$FIX/review-suites"; : > "$FIX/review-witness"; : > "$FIX/prompt"
     : > "$FIX/review-suite-producers"

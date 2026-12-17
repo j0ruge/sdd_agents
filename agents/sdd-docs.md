@@ -105,6 +105,9 @@ Checklist rules:
 - **no `✗` may be left; `⛔` only with its proposed text** — the runner fails the gate when it
   finds a pending item, and a `⛔` whose document the proposed-text section does not name.
 
+When the plan names a protected `.claude/` destination, review the proposal file written by EXEC.
+Use that text in the `⛔` row's proposed-text section below for the authorized person to apply.
+
 **A path the harness refuses is a boundary, never an obstacle.** When a file edit is denied —
 `.claude/rules/` is the usual one, and it is not in your `writes:` either — do not route around it
 through the shell (`python`, `sed`, redirection, `tee`, `cp`): the runner reads the session's diff

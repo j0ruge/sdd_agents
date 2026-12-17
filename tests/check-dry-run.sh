@@ -172,6 +172,12 @@ for ph in EXEC QA:close REVIEW DOCS PR; do
   assert_eq "$ph: the deny list starts with the base no phase ever used" "1" \
     "$(grep -c 'deny=CronCreate, CronDelete' <<< "$b")"
   assert_eq "$ph: MCP is strict when the hat declares none" "1" "$(grep -c 'mcp=<none: --strict-mcp-config>' <<< "$b")"
+  cmd="$(awk -v want="$ph" '
+    /^--- DRY RUN: phase .* ---$/ { ph = $5; next }
+    ph == want && /^command:/ { getline; print; exit }
+  ' <<< "$out")"
+  assert_eq "$ph: the Claude command carries the strict MCP flag" "1" \
+    "$(grep -cF -- ' --strict-mcp-config' <<< "$cmd")"
 done
 assert_eq "REVIEW denies the push the hat never needs" "1" \
   "$(printf '%s\n' "$out" | boundary_of REVIEW | grep -c 'Bash(git push:\*)')"
@@ -431,16 +437,17 @@ $(rx_rules_of "$argv")"
 # STATIC, and that is a limit, not a choice: the world in which the bare form fails — a bash 4.0
 # to 4.3 running the runner over an empty list — was not built, because this machine has bash 5.2
 # only, which expands an empty list to nothing under either spelling; no dry-run here can go red on
-# it. The lists are FOUND, never named: every array a `mapfile -t <list> < <(…_rules)` fills, so a
-# fourth door's list is held with no edit here. Comments are read too, so a comment that spells a
+# it. Discover lists filled by either `mapfile -t` or `readarray -t` so new call sites are picked up
+# automatically. Comments are read too, so a comment that spells a
 # list bare is red, which is the safe side. Loud when the scan reads nothing: fewer than the three
 # lists (run_phase, the template probe, sdd close), or a list of which neither spelling is found,
 # is red by name, never a vacuous green.
 echo "== every read-rule array reaches claude through an expansion that set -u accepts on bash 4.0 too =="
 rule_expansions="$(awk '
   { line[NR] = $0 }
-  match($0, /mapfile -t [A-Za-z_][A-Za-z0-9_]* < <\([a-z_]+_rules\)/) {
-    s = substr($0, RSTART + 11); lists[substr(s, 1, index(s, " ") - 1)] = 1
+  match($0, /(mapfile|readarray) -t [A-Za-z_][A-Za-z0-9_]* < <\([a-z_]+_rules\)/) {
+    split(substr($0, RSTART, RLENGTH), fields, " ")
+    lists[fields[3]] = 1
   }
   END {
     for (n in lists) {
@@ -764,6 +771,12 @@ else
   fail "the retest boot tells the session to retest the fixed bugs" \
        "a QA:exec boot block quoting 'retest the fixed bugs'" "${retest_boot:-no QA:exec boot block}"
 fi
+if grep -qF "retest the affected journey from the matching entry in 30-handoff-qa.md" <<< "$retest_boot"; then
+  pass "the browser retest boot can replay an F increment that points to the QA handoff"
+else
+  fail "the browser retest boot can replay an F increment that points to the QA handoff" \
+       "a QA:exec instruction naming the matching entry in 30-handoff-qa.md" "$retest_boot"
+fi
 # A version from before the fix, restored by an ordinary commit after it: new commit, old bytes.
 git checkout -q "$retest_v1" -- "$RETEST_REPORT"
 git commit -qm "chore: the first version of the report comes back"
@@ -818,6 +831,51 @@ git checkout -q -- "$MDIR/checkpoint.md"
 # Mixed reset to the commit before the world: the working tree keeps the modified config, and the
 # report files the world left behind go with docs/qa below.
 git reset -q "$retest_base"
+
+review_route_fails="$fails"
+review_route_base="$(git rev-parse HEAD)"
+review_route_report=docs/qa/reports/2030-01-01-review.md
+review_route_note="$MDIR/review-qa-fixture.md"
+cp docs/qa/reports/2026-01-01-fixture.md "$review_route_report"
+git add -- "$review_route_report" && git commit -qm 'chore: close the report before review corrections'
+printf 'Review evidence\n' > "$review_route_note"
+git add -- "$review_route_note" && git commit -qm 'docs: update a mission note'
+printf '| R1 | A mission note | `true` → 0 | done | %s |\n' "$(git rev-parse --short HEAD)" >> "$MDIR/checkpoint.md"
+assert_eq 'a handoff-only correction keeps QA at close' 'QA:close=sdd-qa' "$(qa_step)"
+aliased_route="$( "$SDD" run "/$MISSION" --dry-run --phase QA 2>&1 )"
+assert_eq 'a leading slash keeps the handoff-only correction at QA close' 'QA:close=sdd-qa' \
+  "$(projected <<< "$aliased_route")"
+
+git mv -- "$review_route_note" review-route.txt
+git commit -qm 'fix: move a file out of the mission directory'
+assert_eq 'a later source change reopens QA with only the handoff correction recorded' 'QA:exec=<none>' "$(qa_step)"
+printf '| R2 | A path moves beyond the handoff | `true` → 0 | done | %s |\n' \
+  "$(git rev-parse --short HEAD)" >> "$MDIR/checkpoint.md"
+review_route_out="$( "$SDD" run "$MISSION" --dry-run --phase QA 2>&1 )"
+assert_eq 'a path moved out of the mission directory reopens the walk' 'QA:exec=<none>' \
+  "$(projected <<< "$review_route_out")"
+review_route_boot="$(out="$review_route_out" prompt_of QA:exec)"
+assert_eq 'the walk after a review fix retests the affected journeys' '1' \
+  "$(grep -cF 'retest the affected journeys' <<< "$review_route_boot")"
+
+sed -i '/^aprovacao:/a qa: skipped' "$MDIR/00-missao.md"
+assert_eq 'a plan that skips QA rechecks its decision at close' 'QA:close=sdd-qa' "$(qa_step)"
+sed -i '/^qa: skipped$/d' "$MDIR/00-missao.md"
+printf -- '- Review correction retested\n' >> "$review_route_report"
+git add -- "$review_route_report" && git commit -qm 'chore: retest the corrected journey'
+assert_eq 'a retest after the review correction restores QA close' 'QA:close=sdd-qa' "$(qa_step)"
+printf 'A follow-up change after the retest\n' >> review-route.txt
+git add -- review-route.txt && git commit -qm 'fix: change the candidate after the review retest'
+assert_eq 'a new candidate after a completed retest reopens QA' 'QA:exec=<none>' "$(qa_step)"
+git revert --no-edit HEAD >/dev/null
+assert_eq 'restoring the assessed tree keeps the completed retest' 'QA:close=sdd-qa' "$(qa_step)"
+assert_eq 'review corrections reopen the affected QA route' "$review_route_fails" "$fails"
+assert_eq 'review freshness uses the normalized candidate' "$review_route_fails" "$fails"
+assert_eq 'review freshness rechecks the candidate after a retest' "$review_route_fails" "$fails"
+
+git reset -q "$review_route_base"
+git checkout -q -- "$MDIR/checkpoint.md"
+rm -f -- "$review_route_report" review-route.txt
 
 # Mixed reset: the index and HEAD go back, the working tree keeps the modified config.
 git reset -q HEAD~1
@@ -1145,6 +1203,29 @@ assert_eq "sdd run in a linked worktree with no agent mirror names sdd link-agen
 assert_eq "sdd run in a main checkout with no agent mirror still names sdd install --force" \
   "1/0" "$(grep -F -- 'agent sdd-executor is not installed' <<< "$am_main_run" | grep -cF -- "$AM_INST")/$(grep -cF -- "$AM_LINK" <<< "$am_main_run")"
 git -C "$AM" worktree remove --force "$AW" >/dev/null 2>&1; rm -rf "$AM" "$AW"
+
+echo "== the delta REVIEW identifies commits without a completed review increment =="
+# A dependency change and an R1 fix enter the same delta. The checkpoint uses the
+# short SHA of the fix, so the projection must resolve it before comparing full SHAs.
+delta_base="$(git rev-parse HEAD)" || exit 1
+printf -- '---\nreviewed_head: %s\n---\n\n# Review r1\n' "$delta_base" \
+  > "$MDIR/40-review-r1.md" || exit 1
+git add -- "$MDIR/40-review-r1.md" && git commit -qm "fixture: review r1" || exit 1
+printf 'dependency=2\n' > dependency.txt &&
+  git add -- dependency.txt && git commit -qm "fixture: update a dependency" || exit 1
+delta_unlinked="$(git rev-parse HEAD)" || exit 1
+printf 'correction\n' >> file.txt &&
+  git add -- file.txt && git commit -qm "fixture: fix the R1 finding" || exit 1
+delta_fixed="$(git rev-parse HEAD)" || exit 1
+delta_fixed_short="$(git rev-parse --short=7 "$delta_fixed")" || exit 1
+printf '| R1 | review finding | `true` → 0 | done | `%s` |\n' "$delta_fixed_short" \
+  >> "$MDIR/checkpoint.md" || exit 1
+git add -- "$MDIR/checkpoint.md" && git commit -qm "fixture: link the R1 correction" || exit 1
+delta_rc=0
+delta_out="$("$SDD" run "$MISSION" --dry-run --phase REVIEW 2>&1)" || delta_rc=$?
+assert_eq "delta boot lists commits without a recorded review increment" \
+  "rc:0 delta:1 independent:1 linked:0" \
+  "rc:$delta_rc delta:$(grep -cF -- "  │ This is a DELTA round. Invoke /codereview:codereview base=$delta_base" <<< "$delta_out") independent:$(grep -cFx -- "  │ - $delta_unlinked" <<< "$delta_out") linked:$(grep -cFx -- "  │ - $delta_fixed" <<< "$delta_out")"
 
 # --- scope hygiene: no function reads the caller's local --------------------
 # `pstep` is `local` to `run_phase`. Bash dynamic scoping means EVERY function it calls can see

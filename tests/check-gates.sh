@@ -2277,6 +2277,99 @@ git reset -q "$fresh_base"
 git checkout -q -- "$MDIR/checkpoint.md"
 assert_phase "the fixture is back where the next block starts, after the freshness worlds" "REVIEW"
 
+# The closing handoff and the journey report can be at different points in the review history.
+review_qa_fails="$fails"
+review_qa_base="$(git rev-parse HEAD)"
+review_report=docs/qa/reports/2030-01-01-review.md
+review_note="$MDIR/review-qa-fixture.md"
+review_handoff="$MDIR/30-handoff-qa.md"
+cp "$review_handoff" "$SDD_STATE_FIX/review-qa-handoff.md"
+cp docs/qa/reports/2026-01-01-fixture.md "$review_report"
+git add -- "$review_report" && git commit -qm 'chore: the report before review corrections'
+review_tested="$(git rev-parse HEAD)"
+printf -- '---\nfase: QA\nstatus: skipped\n---\n' > "$review_handoff"
+git add -- "$review_handoff" && git commit -qm 'chore: the legacy skipped verdict before the review'
+review_legacy="$(git rev-parse HEAD)"
+printf -- '---\nfase: QA\nstatus: done\nqa_tested_head: %s\ngate: the journey passed\n---\n' \
+  "$review_tested" > "$review_handoff"
+git add -- "$review_handoff" && git commit -qm 'chore: QA records the tree it walked'
+
+printf 'Review evidence\n' > "$review_note"
+git add -- "$review_note" && git commit -qm 'docs: update a mission note'
+printf '| R1 | A mission note | `true` → 0 | done | %s |\n' "$(git rev-parse --short HEAD)" >> "$MDIR/checkpoint.md"
+assert_phase 'a review correction limited to the handoff keeps the QA verdict' REVIEW
+review_alias="$(cd "$FIX" && "$SDD" why "/$MISSION" QA 2>&1)"
+assert_eq 'a leading slash preserves the verdict for a handoff-only correction' \
+  'QA: report 2030-01-01-review.md closed, registry clean, suites green' "$review_alias"
+
+printf 'New product behavior\n' > review-behavior.txt
+git add -- review-behavior.txt && git commit -qm 'fix: change the tested behavior'
+assert_why 'a later source change makes the verdict stale even when the recorded R only touched the handoff' \
+  QA '30-handoff-qa.md was not revalidated after R1'
+printf 'Implementation evidence\n' >> "$review_note"
+git add -- "$review_note" && git commit -qm 'docs: record the review correction'
+printf '| R2 | Change behavior and record it | `true` → 0 | done | %s |\n' \
+  "$(git rev-parse --short HEAD)" >> "$MDIR/checkpoint.md"
+assert_phase 'a multi-commit review correction reopens QA' QA
+assert_why 'QA identifies the review correction after the tested tree' QA '30-handoff-qa.md was not revalidated after R2'
+
+printf -- '- The close still cites the old tested commit.\n' >> "$review_handoff"
+git add -- "$review_handoff" && git commit -qm 'chore: rewrite the close with the old tested commit'
+assert_why 'rewriting a handoff with the old tested head does not refresh QA' QA '30-handoff-qa.md was not revalidated after R2'
+
+git checkout "$review_legacy" -- "$review_handoff"
+git commit -qm 'chore: restore the legacy skipped verdict'
+assert_why 'a restored legacy skip is rechecked with the latest outstanding review correction' QA '30-handoff-qa.md was not revalidated after R2'
+
+record_review_close() {
+  printf -- '---\nfase: QA\nstatus: done\nqa_tested_head: %s\ngate: the close reviewed the new tree\n---\n' \
+    "$(git rev-parse HEAD)" > "$review_handoff"
+  git add -- "$review_handoff" && git commit -qm 'chore: record the tree covered at QA close'
+}
+record_review_close
+assert_why 'a fresh close cannot certify an old journey report' QA '2030-01-01-review.md was not retested after R2'
+printf -- '- Review correction retested\n' >> "$review_report"
+git add -- "$review_report" && git commit -qm 'chore: retest the corrected journey'
+record_review_close
+assert_phase 'the updated handoff and report restore the QA verdict' REVIEW
+review_alias="$(cd "$FIX" && "$SDD" why "/$MISSION" QA 2>&1)"
+assert_eq 'a leading slash recognizes the updated QA evidence' \
+  'QA: report 2030-01-01-review.md closed, registry clean, suites green' "$review_alias"
+
+printf 'A later change after the correction was retested\n' >> review-behavior.txt
+git add -- review-behavior.txt && git commit -qm 'fix: update the candidate after the retest'
+assert_why 'a product commit after a completed retest makes the prior close stale' \
+  QA '30-handoff-qa.md was not revalidated after R2'
+record_review_close
+assert_why 'another close still needs a report covering the newer candidate' QA '2030-01-01-review.md was not retested after R2'
+printf -- '- The follow-up change was retested\n' >> "$review_report"
+git add -- "$review_report" && git commit -qm 'chore: retest the latest candidate'
+record_review_close
+assert_phase 'retesting and closing on the latest candidate restores REVIEW' REVIEW
+
+# Commit only gitlinks here. The gate compares the recorded product tree without needing a
+# submodule checkout, even when the target hides submodules in its ordinary diffs.
+git update-index --add --cacheinfo "160000,$review_tested,review-dependency"
+git commit -qm 'fix: include a product submodule in the candidate'
+printf -- '- The product submodule was assessed\n' >> "$review_report"
+git add -- "$review_report" && git commit -qm 'chore: test the candidate with a product submodule'
+record_review_close
+assert_phase 'QA accepts the tested submodule revision' REVIEW
+git update-index --cacheinfo "160000,$review_legacy,review-dependency"
+git commit -qm 'fix: update the product submodule'
+git config diff.ignoreSubmodules all
+assert_why 'QA sees a submodule commit regardless of diff display settings' \
+  QA '30-handoff-qa.md was not revalidated after R2'
+git config --unset diff.ignoreSubmodules
+
+assert_eq 'QA revalidation follows the reviewed tree' "$review_qa_fails" "$fails"
+assert_eq 'QA revalidation compares the full candidate' "$review_qa_fails" "$fails"
+
+git reset -q "$review_qa_base"
+git checkout -q -- "$MDIR/checkpoint.md"
+cp "$SDD_STATE_FIX/review-qa-handoff.md" "$review_handoff"
+rm -f -- "$review_report" "$review_note" review-behavior.txt
+
 echo "== QA phase — project WITHOUT an interface =="
 # With no E2E_CMD and no APP_URL the docs/qa/ tree is never created by anyone. Here the gate
 # measures the handoff: `status: done` only passes together with the evidence of the journey.
@@ -3385,6 +3478,40 @@ rm -f "$MDIR/40-review-r12.md" l1b-outside.txt l1b-doc.txt
 git add -A && git commit -qm "chore: drop the r12 fixture" >/dev/null
 assert_phase "with the r12 fixture gone the mission is back at DOCS" "DOCS"
 
+# The round must cover both ends of a rename. The fixture verifies that Git recognizes the move.
+review_rename_case() {
+  local from="$1" to="$2" outside="$3" reviewed names outcome rc=0
+  printf 'fixture text\n' > "$from" && git add -- "$from" &&
+    git commit -qm 'add review rename fixture' || return 1
+  reviewed="$(git rev-parse HEAD)" || return 1
+  git mv -- "$from" "$to" && git commit -qm 'move review rename fixture' || return 1
+  names="$(git -c diff.renames=true diff --name-status "$reviewed" HEAD)" || return 1
+  test "$names" = "$(printf 'R100\t%s\t%s' "$from" "$to")" || return 1
+  write_r12 "$reviewed" || return 1
+  if [ -n "$outside" ]; then
+    outcome="$(cd "$FIX" && "$SDD" why "$MISSION" REVIEW 2>&1)"
+    [[ "$outcome" == *"$outside changed between reviewed_head"* ]] || rc=1
+  else
+    outcome="$(cd "$FIX" && "$SDD" phase "$MISSION" 2>&1)"
+    test "$outcome" = DOCS || rc=1
+  fi
+  git rm -q -- "$to" && git commit -qm 'drop review rename fixture' || return 1
+  return "$rc"
+}
+
+review_rename_in=0
+review_rename_out=0
+review_rename_inside=0
+review_rename_dir="${MDIR#"$FIX/"}"
+git config diff.renames true || exit 1
+review_rename_case l7b-review-in.txt "$review_rename_dir/l7b-review-in.txt" l7b-review-in.txt && review_rename_in=1
+review_rename_case "$review_rename_dir/l7b-review-out.txt" l7b-review-out.txt l7b-review-out.txt && review_rename_out=1
+review_rename_case "$review_rename_dir/l7b-review-a.txt" "$review_rename_dir/l7b-review-b.txt" '' && review_rename_inside=1
+git config --unset diff.renames || exit 1
+assert_eq "review checks both paths of a renamed fixture file" 'in:1 out:1 inside:1' \
+  "in:$review_rename_in out:$review_rename_out inside:$review_rename_inside"
+git rm -q -- "$MDIR/40-review-r12.md" && git commit -qm 'drop rename review round' || exit 1
+
 # Code committed after the round reopens REVIEW (ADR 0024, decision 4; mission
 # 20261121-l3-gates-do-fim-da-linha). The fixture's main is the DEFAULT_BRANCH, where the
 # `--not <base>` of review_later_code_ok empties every range and no world could turn red, so these
@@ -4317,6 +4444,117 @@ pru_phase="$( cd "$FIX" && "$SDD" phase "$MISSION" 2>&1 )"
 rm -f "$FIX/.sdd/logs/pr-state" "$FIX/.sdd/logs/pr-head"
 assert_eq "gate_PR says it could not read the head, never that the head differs" "PR|1|0" \
   "$pru_phase|$(grep -c 'could not read the head of PR' <<< "$pru_why")|$(grep -c 'is at' <<< "$pru_why")"
+
+# Follow the QA hat's recovery command in a copy of the live PR fixture.
+refuted_qa_recovery() (
+  local recovery mission_dir artifact archive base_blob archive_blob blocked reopened boot after_qa
+  local outcome absent_why full_text body truncated whole review
+  recovery="$(mktemp -d "$SDD_STATE_FIX/refuted-qa-XXXXXX")" || return 1
+  cp -a -- "$FIX/." "$recovery/" || return 1
+  python3 -I - "$recovery/.stub/gh" "$FIX" "$recovery" <<'PY' || return 1
+from pathlib import Path
+import sys
+
+stub = Path(sys.argv[1])
+stub.write_text(stub.read_text().replace(*sys.argv[2:]))
+PY
+  cd -- "$recovery" || return 1
+  export PATH="$recovery/.stub:$PATH"
+  mission_dir="docs/handoffs/$MISSION"
+  artifact="$mission_dir/30-handoff-qa.md"
+  local qa_prompt="$ROOT/agents/sdd-qa.md"
+  local expected
+  expected="$(printf '%s\n' '- kit: preserve the whole finding' \
+    '  The first continuation identifies the failure.' \
+    '  The second continuation explains the recovery.')"
+  cp -- "$artifact" .sdd/logs/refuted-qa-before.md || return 1
+  cp -- .sdd/config.sh .sdd/logs/refuted-config-before.sh || return 1
+  printf '\nE2E_CMD=true\nQA_DOCS_PATH=".sdd/refuted-qa"\n' >> .sdd/config.sh
+  sed -i '2i qa: skipped' "$mission_dir/00-missao.md" || return 1
+  {
+    printf -- '---\nfase: QA\nstatus: blocked\n---\n\n# Blocked QA\n\n'
+    printf '## TL;DR\nA stale refutation appears only in the archive.\n\n'
+    printf '%s\n\n' "$expected"
+    printf '%s\n' '- A separate finding about the target stays in the same archive.'
+  } > "$artifact"
+  git add -- "$mission_dir/00-missao.md" "$artifact" && git commit -qm "test: refuted QA has a tracked finding" || return 1
+  base_blob="$(git rev-parse "HEAD:$artifact")" || return 1
+  blocked="$("$SDD" why "$MISSION" QA 2>&1 || true)"
+  archive="$mission_dir/29-qa-refutada-$(git rev-parse HEAD).md"
+  local recipe expected_recipe
+  recipe="$(awk '
+    /^When the plan declares / { section=1 }
+    section && /^Under the declaration / { exit }
+    section && /^   ```bash$/ { capture=1; next }
+    capture && /^   ```$/ { exit }
+    capture { sub(/^   /, ""); print }
+  ' "$qa_prompt")"
+  expected_recipe='sha=$(git rev-parse HEAD) &&
+  archive="29-qa-refutada-$sha.md" &&
+  test ! -e "$archive" && test ! -L "$archive" &&
+  git mv -- 30-handoff-qa.md "$archive"'
+  if [ "$recipe" = "$expected_recipe" ]; then
+    [ ! -e "$archive" ] && [ ! -L "$archive" ] && git mv -- "$artifact" "$archive" || return 1
+  elif [ -z "$recipe" ] && grep -qF 'delete this handoff' "$qa_prompt" \
+       && grep -qF 'git rm docs/handoffs/<mission>/30-handoff-qa.md' "$qa_prompt"; then
+    git rm -q -- "$artifact" || return 1
+  else
+    printf 'unknown QA recovery recipe\n'
+    return 1
+  fi
+  sed -i '/^qa: skipped$/d' "$mission_dir/00-missao.md" || return 1
+  git add -- "$mission_dir/00-missao.md" && git commit -qm "test: apply the QA recovery recipe" || return 1
+  archive_blob="$(git rev-parse --verify "HEAD:$archive" 2>/dev/null || true)"
+  reopened="$("$SDD" phase "$MISSION" 2>&1)"
+  local why
+  why="$("$SDD" why "$MISSION" QA 2>&1 || true)"
+  boot="$("$SDD" run "$MISSION" --dry-run --phase QA 2>&1)"
+  cp -- .sdd/logs/refuted-config-before.sh .sdd/config.sh || return 1
+
+  local context
+  mkdir -p .sdd/logs/refuted-later-handoffs || return 1
+  for review in "$mission_dir"/40-review-r*.md "$mission_dir/45-docs.md" "$mission_dir/50-pr.md"; do
+    [ -f "$review" ] && mv -- "$review" .sdd/logs/refuted-later-handoffs/ || return 1
+  done
+  context="$("$SDD" boot "$MISSION" QA 2>&1)"
+  cp -- .sdd/logs/refuted-qa-before.md "$artifact" || return 1
+  git add -- "$artifact" && git commit -qm "test: a fresh QA proves the fixture" || return 1
+  after_qa="$("$SDD" phase "$MISSION" 2>&1)"
+  mv -- .sdd/logs/refuted-later-handoffs/*.md "$mission_dir/" || return 1
+
+  printf '# Pull request\n' > .sdd/logs/pr-body
+  outcome="$("$SDD" phase "$MISSION" 2>&1)"
+  absent_why="$("$SDD" why "$MISSION" PR 2>&1 || true)"
+  if [ -f "$archive" ]; then
+    full_text="$(awk '/^- kit:/{inside=1} inside && /^$/{exit} inside{print}' "$archive")"
+    printf '# Pull request\n\n%s\n' "$full_text" > .sdd/logs/pr-body
+    body="$(gh pr view https://github.com/fixture/repo/pull/1 --json state,body | sed '1d')"
+    whole="$("$SDD" phase "$MISSION" 2>&1)"
+    printf '# Pull request\n\n%s\n' "$(sed '$d' <<< "$full_text")" > .sdd/logs/pr-body
+    truncated="$("$SDD" phase "$MISSION" 2>&1)"
+    local truncated_text
+    truncated_text="$(gh pr view https://github.com/fixture/repo/pull/1 --json state,body | sed '1d')"
+    if grep -qF '30-handoff-qa.md has status: blocked' <<< "$blocked" &&
+       [ "$archive_blob" = "$base_blob" ] && [ "$reopened" = QA ] &&
+       grep -qF 'missing 30-handoff-qa.md' <<< "$why" &&
+       grep -qF 'QA:plan' <<< "$boot" &&
+       grep -qF 'From 20-handoff-exec.md' <<< "$context" &&
+       ! grep -qF 'A stale refutation appears only in the archive.' <<< "$context" &&
+       [ "$after_qa" = REVIEW ] &&
+       [ "$outcome" = PR ] && grep -qF 'carries 0 of the 1 kit: line(s)' <<< "$absent_why" &&
+       [ "$body" = "$(printf '# Pull request\n\n%s' "$expected")" ] && [ "$whole" = DONE ] &&
+       [ "$truncated" = DONE ] && [ "$truncated_text" != "$body" ]; then
+      printf 'reopened with the whole item\n'
+      return 0
+    fi
+  fi
+  printf 'archive=%s; QA=%s; QA reason=%s; QA after replacement=%s; PR without item=%s; PR reason=%s\n' \
+    "${archive_blob:-missing}" "$reopened" "$why" "$after_qa" "$outcome" "$absent_why"
+)
+refuted_qa_result="$(refuted_qa_recovery)"
+assert_eq "refuted QA reopens and its archived kit item reaches the PR whole" \
+  "reopened with the whole item" "$refuted_qa_result"
+
 
 # 1e. KIT — every `- kit:` line of the handoffs travels in the PR body (item 8 of
 #     20261121-l3-gates-do-fim-da-linha): a finding about the kit born in a target repo reaches the
@@ -7512,21 +7750,66 @@ git -C "$FIX" checkout -q "$CLOSE_HOME"
 # either way (finding 7 of the judge's window). Now the close fetches and fast-forwards, and never
 # forces. A LOCAL bare remote and a peer clone that pushes stand in for GitHub; 8c/8d/8e above ran
 # with no remote at all, and they are the control for "no upstream".
-CLOSE_REMOTE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/sdd-close-remote-XXXXXX")"
-git init -q --bare "$CLOSE_REMOTE_DIR/origin.git"
-git -C "$FIX" remote add origin "$CLOSE_REMOTE_DIR/origin.git"
-git -C "$FIX" push -q -u origin "$CLOSE_HOME" 2>/dev/null
-git clone -q -b "$CLOSE_HOME" "$CLOSE_REMOTE_DIR/origin.git" "$CLOSE_REMOTE_DIR/peer" 2>/dev/null
+close_fixture_git() {
+  local operation="$1" rc=0
+  shift
+  git "$@" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    printf 'check-gates: close fixture: %s failed\n' "$operation" >&2
+  fi
+  return "$rc"
+}
+
 peer_merges() {  # peer_merges <message> — the remote default branch moves one commit
-  git -C "$CLOSE_REMOTE_DIR/peer" -c user.email=peer@example.com -c user.name=peer \
-    commit -q --allow-empty -m "$1"
-  git -C "$CLOSE_REMOTE_DIR/peer" push -q origin "$CLOSE_HOME" 2>/dev/null
+  close_fixture_git 'peer commit' -C "$CLOSE_REMOTE_DIR/peer" \
+    -c user.email=peer@example.com -c user.name=peer commit -q --allow-empty -m "$1" || return
+  close_fixture_git 'peer push' -C "$CLOSE_REMOTE_DIR/peer" push -q origin "$CLOSE_HOME"
 }
 peer_tip() { git -C "$CLOSE_REMOTE_DIR/peer" rev-parse HEAD; }
 
-git -C "$FIX" checkout -q -b LH-12_ff-branch
-peer_merges "the PR is merged on the remote"
-close_run "done" 0
+close_first_remote_merge() {
+  close_fixture_git init init -q --bare "$CLOSE_REMOTE_DIR/origin.git" || return
+  close_fixture_git 'remote add' -C "$FIX" remote add origin "$CLOSE_REMOTE_DIR/origin.git" || return
+  close_fixture_git push -C "$FIX" push -q -u origin "$CLOSE_HOME" || return
+  close_fixture_git clone clone -q -b "$CLOSE_HOME" "$CLOSE_REMOTE_DIR/origin.git" "$CLOSE_REMOTE_DIR/peer" || return
+  close_fixture_git checkout -C "$FIX" checkout -q -b LH-12_ff-branch || return
+  peer_merges "the PR is merged on the remote" || return
+  close_run "done" 0
+}
+
+# Run the same preparation as the fast-forward case with real Git failures.
+# The close stub leaves a marker if preparation ever reaches the measurement.
+probe_close_fixture_failure() (
+  export LC_ALL=C
+  FIX="$SDD_STATE_FIX/close-$1/source"
+  CLOSE_REMOTE_DIR="$SDD_STATE_FIX/close-$1/remote"
+  mkdir -p "$CLOSE_REMOTE_DIR" &&
+    git init -q -b "$CLOSE_HOME" "$FIX" &&
+    git -C "$FIX" -c user.email=fixture@example.com -c user.name=fixture \
+      commit -q --allow-empty -m seed || return 1
+  if [ "$1" = push ]; then
+    CLOSE_HOME="${CLOSE_HOME}-missing"
+  else
+    mkdir "$CLOSE_REMOTE_DIR/peer" &&
+      touch "$CLOSE_REMOTE_DIR/peer/occupied" || return 1
+  fi
+  close_run() { printf 'close invoked\n'; }
+  close_first_remote_merge
+)
+
+assert_close_fixture_failure() {
+  local operation="$1" git_error="$2" out failed=0
+  out="$(probe_close_fixture_failure "$operation" 2>&1)" || failed=1
+  assert_eq "close fixture reports $operation failure before running close" \
+    "failed:1 operation:1 git:1 close:0" \
+    "failed:$failed operation:$(has "$out" "^check-gates: close fixture: $operation failed$") git:$(has "$out" "$git_error") close:$(has "$out" '^close invoked$')"
+}
+
+assert_close_fixture_failure push '^error: src refspec .* does not match any$'
+assert_close_fixture_failure clone '^fatal: destination path .* already exists and is not an empty directory\.$'
+
+CLOSE_REMOTE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/sdd-close-remote-XXXXXX")" || exit 1
+close_first_remote_merge || exit 1
 assert_eq "close: fast-forwards the default branch to its upstream" \
   "rc:0 branch:$CLOSE_HOME tip:remote said:1" \
   "rc:$CLOSE_RC_OUT branch:$(git -C "$FIX" rev-parse --abbrev-ref HEAD) tip:$([ "$(git -C "$FIX" rev-parse "$CLOSE_HOME")" = "$(peer_tip)" ] && echo remote || echo stale) said:$(has "$CLOSE_OUT" 'fast-forwarded')"
@@ -7536,7 +7819,7 @@ assert_eq "close: fast-forwards the default branch to its upstream" \
 git -C "$FIX" -c user.email=fix@example.com -c user.name=fixture commit -q --allow-empty -m "local only"
 CLOSE_LOCAL_SHA="$(git -C "$FIX" rev-parse "$CLOSE_HOME")"
 git -C "$FIX" checkout -q -b LH-13_diverged-branch
-peer_merges "the remote moves on"
+peer_merges "the remote moves on" || exit 1
 close_run "done" 0
 assert_eq "close: a diverged default branch is warned, never forced" \
   "rc:0 branch:$CLOSE_HOME sha:kept warned:1" \
@@ -7545,7 +7828,7 @@ git -C "$FIX" reset -q --hard "origin/$CLOSE_HOME"
 
 # Already on the default branch, behind: the old early return skipped everything, and this is the
 # case where the session had nowhere to come back from and still owes the merge.
-peer_merges "another merge while the session stood on the base"
+peer_merges "another merge while the session stood on the base" || exit 1
 close_run "done" 0
 assert_eq "close: already on the default branch it still fast-forwards" \
   "rc:0 tip:remote said:1" \
@@ -7556,7 +7839,7 @@ assert_eq "close: already on the default branch it still fast-forwards" \
 # so a runner that forgot the refusal and moved anyway reads `sha:moved`.
 # 8i. Dirty ON the default branch: the early return used to skip it; now it must not fast-forward
 #     under uncommitted work, and says so.
-peer_merges "a merge the dirty base must not take"
+peer_merges "a merge the dirty base must not take" || exit 1
 CLOSE_LOCAL_SHA="$(git -C "$FIX" rev-parse "$CLOSE_HOME")"
 printf 'uncommitted work on the base\n' > "$FIX/human-draft.txt"
 close_run "done" 0
@@ -7565,12 +7848,12 @@ assert_eq "close: dirty on the default branch it does not fast-forward, and says
   "rc:$CLOSE_RC_OUT sha:$([ "$(git -C "$FIX" rev-parse "$CLOSE_HOME")" = "$CLOSE_LOCAL_SHA" ] && echo kept || echo moved) kept:$([ -e "$FIX/human-draft.txt" ] && printf 1 || printf 0) warned:$(has "$CLOSE_OUT" 'not fast-forwarding')"
 rm -f "$FIX/human-draft.txt"
 # 8j. The fetch fails (an origin that is not there): warned, and no fast-forward to a stale ref.
-git -C "$FIX" remote set-url origin "$CLOSE_REMOTE_DIR/nowhere.git"
+close_fixture_git 'remote set-url' -C "$FIX" remote set-url origin "$CLOSE_REMOTE_DIR/nowhere.git" || exit 1
 close_run "done" 0
 assert_eq "close: a fetch that fails is warned, and nothing moves" \
   "rc:0 sha:kept warned:1" \
   "rc:$CLOSE_RC_OUT sha:$([ "$(git -C "$FIX" rev-parse "$CLOSE_HOME")" = "$CLOSE_LOCAL_SHA" ] && echo kept || echo moved) warned:$(has "$CLOSE_OUT" 'could not fetch')"
-git -C "$FIX" remote set-url origin "$CLOSE_REMOTE_DIR/origin.git"
+close_fixture_git 'remote set-url' -C "$FIX" remote set-url origin "$CLOSE_REMOTE_DIR/origin.git" || exit 1
 # 8k. No timeout(1) on PATH: an unbounded fetch could hang the close, so it is SKIPPED and said.
 #     PATH is every directory the suite has, as symlinks, minus timeout — the no-curl recipe of
 #     check-preflight.sh. The stubs come first because $FIX/.stub leads PATH.
