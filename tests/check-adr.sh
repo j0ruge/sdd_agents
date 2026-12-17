@@ -882,6 +882,13 @@ case "$ADR_RACE_ROLE:$ADR_RACE_MODE:$tool" in
       pause_first || exit 92
       [ "$ADR_RACE_MODE" != abort ] || exit 1
     fi ;;
+  first:published:mv)
+    if [ "$#" -eq 3 ] && [ "$3" = "$ADR_RACE_FIRST/$ADR_RACE_SPEC" ]; then
+      PATH="$ADR_RACE_PATH" "$tool" "$@" || exit 92
+      pause_first || exit 92
+      kill -TERM "$PPID"
+      exit 0
+    fi ;;
   second:*:flock)
     # A separate nonblocking attempt proves the first allocator holds the same lock.
     rc=0
@@ -896,7 +903,7 @@ esac
 PATH="$ADR_RACE_PATH" exec "$tool" "$@"
 STUB
   chmod +x "$shim/adr-race-command" || return 1
-  for command in mkdir mktemp flock; do ln -s adr-race-command "$shim/$command" || return 1; done
+  for command in mkdir mktemp flock mv; do ln -s adr-race-command "$shim/$command" || return 1; done
 
   export ADR_RACE_SYNC="$sync" ADR_RACE_MODE="$mode" ADR_RACE_FIRST="$first"
   export ADR_RACE_SPEC="$first_spec" ADR_RACE_PATH="$PATH"
@@ -929,7 +936,7 @@ STUB
   first_back=no; second_back=no
   if [ -f "$first/$first_link" ] && grep -qF -- "- **Spec**: $first_spec" "$first/$first_link"; then first_back=yes; fi
   if [ -f "$second/$second_link" ] && grep -qF -- "- **Spec**: $second_spec" "$second/$second_link"; then second_back=yes; fi
-  if [ "$mode" != allocate ]; then
+  if [ "$mode" = rollback ] || [ "$mode" = abort ]; then
     test -z "$(find "$first/docs/adr" -maxdepth 1 -type f -print -quit)" || first_back=left-file
     if [ "$mode" = rollback ]; then
       grep -qF 'the id stays free' "$sync/first.log" || first_back=no-rollback-diagnostic
@@ -960,6 +967,15 @@ if [ "$adr_race_rolled_back" = "$adr_race_expected" ] && [ "$adr_race_aborted" =
 else
   fail 'waiting allocator reuses the id after spec rollback' \
     "$adr_race_expected / $adr_race_abort_expected" "$adr_race_rolled_back / $adr_race_aborted"
+fi
+
+
+adr_race_published="$(adr_race_case published)" || adr_race_published='fixture failed'
+adr_race_expected='first:143,docs/adr/0001-first.md,yes second:0,docs/adr/0002-second.md,yes'
+if [ "$adr_race_published" = "$adr_race_expected" ]; then
+  pass 'an interrupted allocator keeps an ADR already linked from its spec'
+else
+  fail 'an interrupted allocator keeps an ADR already linked from its spec' "$adr_race_expected" "$adr_race_published"
 fi
 
 LOCK_DENIED="$(fixture adr-lock-denied ADR_CHECK=off)" || exit 1

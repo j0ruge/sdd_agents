@@ -44,6 +44,17 @@ archived_resolution_pairs() {
   verify_resolution_pairs "$expected" "$archive.md" "$archive.tsv" ''
 }
 
+archived_l7b_resolution_pairs() {
+  local stamp="$1" expected="$2" archive="$3" base
+  for base in 'main@{upstream}' refs/remotes/origin/main refs/heads/main; do
+    if git rev-parse -q --verify "$base^{commit}" >/dev/null &&
+       archived_resolution_pairs "$stamp" "$base" "$expected" "$archive"; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 expected_l7b_titles() {
   cat <<'TITLES'
 I1	O probe do processo deixado pelo TEST_CMD falha de forma intermitente
@@ -71,7 +82,7 @@ check_l7b_resolutions() {
 
   if [ "$missing" -ne 0 ]; then
     stamp="$(increment_commit I6 "$checkpoint")" || return 1
-    archived_resolution_pairs "$stamp" refs/remotes/origin/main "$scratch/expected.tsv" "$scratch/archived" || {
+    archived_l7b_resolution_pairs "$stamp" "$scratch/expected.tsv" "$scratch/archived" || {
       printf 'The L7b resolution commit has no verified integration in the current history\n' >&2
       return 1
     }
@@ -91,7 +102,7 @@ fixture_todo() {
 }
 
 closure_fixture() (
-  local dir="$1" recorded="$2" result="$3" expected current stamp
+  local dir="$1" recorded="$2" result="$3" expected current stamp integrated earlier
   git init -q -b main "$dir" && cd -- "$dir" || return 1
   git config user.name fixture && git config user.email fixture@example.com &&
     git config commit.gpgsign false || return 1
@@ -118,8 +129,16 @@ closure_fixture() (
   fi
 
   git checkout -q main && git merge --no-ff -qm 'integrate resolution fixture' feature || return 1
+  integrated="$(git rev-parse HEAD)" && earlier="$(git rev-parse HEAD^1)" || return 1
+  git checkout -q --detach HEAD &&
+    git config remote.integration.url "$dir" &&
+    git config remote.integration.fetch '+refs/heads/*:refs/remotes/integration/*' &&
+    git config branch.main.remote integration &&
+    git config branch.main.merge refs/heads/project &&
+    git update-ref refs/remotes/integration/project "$integrated" &&
+    git update-ref refs/heads/main "$earlier" || return 1
   fixture_todo missing > TODO.md
-  if archived_resolution_pairs "$stamp" refs/heads/main "$expected" "$dir/.git/archived" 2>/dev/null; then
+  if archived_l7b_resolution_pairs "$stamp" "$expected" "$dir/.git/archived" 2>/dev/null; then
     [ "$result" = pass ] && resolution_pairs TODO.md > "$current" &&
       verify_resolution_pairs "$expected" TODO.md "$current" "$dir/.git/archived.tsv"
   else

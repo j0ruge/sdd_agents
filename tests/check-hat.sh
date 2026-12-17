@@ -1819,7 +1819,7 @@ EOF
 }
 
 hat_rename_case() (
-  local REPO_ROOT="$1" from="$2" to="$3" outside="$4" before names
+  local REPO_ROOT="$1" from="$2" to="$3" outside="$4" mode="${5:-committed}" before names
   # The guard reads these values from its caller.
   # shellcheck disable=SC2034
   local DRY_RUN=0 LAST_PHASE_STEP=REVIEW LAST_PHASE_GIT_LABEL=sdd:REVIEW:0123abcd
@@ -1840,14 +1840,19 @@ hat_rename_case() (
     mkdir -p allowed && printf 'fixture text\n' > "$from" &&
     git add -- "$from" && git commit -qm 'add rename fixture' || return 1
   before="$(git rev-parse HEAD)" || return 1
-  hat_guard_arm
-  git mv -- "$from" "$to" &&
+  if [ "$mode" != pre-existing ]; then hat_guard_arm; fi
+  git mv -- "$from" "$to" || return 1
+  if [ "$mode" = committed ]; then
     GIT_REFLOG_ACTION="$LAST_PHASE_GIT_LABEL" git commit -qm 'move rename fixture' || return 1
-  names="$(git diff --name-status "$before" HEAD)" || return 1
+    names="$(git diff --name-status "$before" HEAD)" || return 1
+  else
+    names="$(git diff --cached --name-status)" || return 1
+  fi
+  if [ "$mode" = pre-existing ]; then hat_guard_arm; fi
   test "$names" = "$(printf 'R100\t%s\t%s' "$from" "$to")" || return 1
 
   hat_guard_check REVIEW "$before"
-  test -n "$HAT_WINDOW_OWN" || return 1
+  if [ "$mode" = committed ]; then test -n "$HAT_WINDOW_OWN" || return 1; fi
   test -z "$FOREIGN_COMMIT_WHY" || return 1
   if [ -n "$outside" ]; then
     [[ "$HAT_CROSSED_WHY" == *"touched 1 path(s) outside its writes: $outside" ]]
@@ -1870,7 +1875,24 @@ hat_rename_probes() {
   fi
 }
 
+hat_staged_rename_probes() {
+  local box
+  box="$(mktemp -d -t sdd-hat-staged-rename-XXXXXX)" || { fail 'staged rename fixture unavailable'; return; }
+  PROBE_BOXES+=("$box")
+  if hat_rename_case "$box/staged" outside.txt allowed/note.txt outside.txt staged; then
+    pass 'hat checks both paths of a staged rename'
+  else
+    fail 'hat checks both paths of a staged rename'
+  fi
+  if hat_rename_case "$box/pre-existing" outside.txt allowed/note.txt '' pre-existing; then
+    pass 'hat separates pre-existing staged renames from session changes'
+  else
+    fail 'hat separates pre-existing staged renames from session changes'
+  fi
+}
+
 hat_rename_probes
+hat_staged_rename_probes
 qa_agent_probes
 hat_promise_probes
 command_approval_probes
