@@ -3412,7 +3412,7 @@ mut_RUN_intervention_claims_unwritten_note() {
 # (#81). Caught by "sdd approve refuses a symlinked 00-missao.md and writes nothing" in
 # check-gates.sh.
 mut_FRONTMATTER_writes_over_link() {
-  sed -i '/^frontmatter_write() {/,/^}/ s@^  if \[ -L "$file" \]; then$@  if false; then@' "$1"
+  sed -i '/^frontmatter_write_target() {/,/^}/ s@^  if \[ -L "$file" \]; then$@  if false; then@' "$1"
 }
 
 # The chmod warning goes back to silence: an artifact left 0600 by the mktemp says nothing again
