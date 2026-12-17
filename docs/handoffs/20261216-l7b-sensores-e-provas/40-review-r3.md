@@ -46,3 +46,7 @@ e I18 mantém os 17 pares históricos.
 | Test Coverage | A | I6 e I18 passaram, assim como os Checks da missão e a suíte do host. |
 | Documentation | A | As cinco baixas correspondem ao plano, ao histórico e ao TODO. |
 | Overall | A | A candidata remove os cinco itens confirmados e projeta 67 achados restantes. |
+
+## Participação do Copilot
+
+O Copilot informou cota insuficiente para revisar o SHA `7d7f81b74bc02c926eefb56aa9d1ac3dbc047d2c`. O aviso registra a indisponibilidade da revisão. [Aviso no GitHub](https://github.com/j0ruge/sdd_agents/pull/603#pullrequestreview-6392468476)
