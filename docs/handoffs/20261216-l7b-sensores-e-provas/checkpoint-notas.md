@@ -51,3 +51,5 @@
 
 
 - 2026-12-17 00:10 · `I1` · O controle com atraso de 1 s registrou `bash` no retorno da fixture (Check `1 0`). Após a espera limitada pelo executável do PID, o Check no host retornou `0 1`. `tests/run-all.sh` retornou rc 0 e repetiu a asserção com sucesso. Os controles de morte antecipada e de timeout retornaram rc 1 com diagnósticos distintos, sem publicar PID nem deixar o filho ativo.
+
+- 2026-12-17 02:04 · `I2` · Os controles de push e clone produziram `1 0 0` antes da correção e `0 1 1` depois. Cada controle identificou a operação, preservou o diagnóstico Git e confirmou que a fixture parou antes de `close`. Fast-forward, divergência, árvore suja e falha de fetch permaneceram verdes. A primeira suíte após a alteração foi interrompida no limite de uma hora do Codex. O operador verificou o mesmo patch e executou `tests/run-all.sh` sob a trava do checkout, com rc 0.
