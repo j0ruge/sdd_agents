@@ -15,6 +15,7 @@ atualizado: 2026-12-17 12:48
 | I6 | Fato externo | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_external_fact >/dev/null 2>&1; echo $?` → `0` | done | 2ac1bc3d |
 | I7 | Check específico | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_specific_check >/dev/null 2>&1; echo $?` → `0` | done | 6a1ffbea |
 | I8 | Deriva de âncora | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | done | b45de811 |
+| R1 | Preservar o rascunho ao registrar a leitura fria | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_cold_read >/dev/null 2>&1; echo $?` → `0` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
