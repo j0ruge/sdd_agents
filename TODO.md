@@ -31,7 +31,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Direção: aceitar `harness: codex`, retomar planner e grill e definir a integração com `sdd run` (hoje `claude -p`).
   Preservar o fluxo Claude e as regras de delegação, orçamento, aprovação e retomada.
   Aceite: campanha de teste no Codex real, sem publicação, e regressão do fluxo Claude.
-  **Preferir o próprio Codex para planejar, implementar e validar a missão**, para medir o harness real.
+  **Preferir o próprio Codex para planejar, implementar e validar**, para medir o harness real. RESOLVED by 57bba7d3
   — registrado a pedido do dono ao planejar a S10 do `ui24_agent` (2026-11-21)
 
 - [ ] **O carimbo é tudo ou nada: uma linha de prosa em `agents/` refaz o catálogo inteiro** — `bin/sdd:2815`

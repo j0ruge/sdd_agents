@@ -4208,3 +4208,15 @@ A prova encontrou a regra antiga em sete instruções. Com os textos
 alinhados, passou no controle e detectou cada restauração independente
 da ordem anterior. Também recusou um espelho defasado. A prova está
 no commit `b8861986bc0b8f9d3e18bf7c032d55bca14088a1`. A missão mede o contrato e a execução do sensor.
+
+
+## 2026-12-16 · 20261216-l7a-prova-worker-codex · Prova da entrega do worker Codex
+
+O piloto registrado no PR #511 comprovou retomada do planner,
+execução das fases nativas e parada no handoff de publicação.
+A regressão Claude permaneceu coberta pelos sensores do runner
+e do worker. O Check confrontou o histórico e os três registros
+com o merge `57bba7d3`.
+
+I1 imprimiu 1 com o item aberto e 0 depois de registrar a prova.
+O resultado permite a baixa da #466 sem repetir o piloto real.
