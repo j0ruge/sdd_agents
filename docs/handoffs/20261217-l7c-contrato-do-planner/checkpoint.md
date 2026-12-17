@@ -11,7 +11,7 @@ atualizado: 2026-12-17 12:48
 | I2 | Dono do checkout | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_checkout_owner >/dev/null 2>&1; echo $?` → `0` | done | 870c3909 |
 | I3 | Retomada privada | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_private_resume >/dev/null 2>&1; echo $?` → `0` | done | dca905be |
 | I4 | Commit da instalação | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_bootstrap_commit >/dev/null 2>&1; echo $?` → `0` | done | f08326a2 |
-| I5 | Leitura independente | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_cold_read >/dev/null 2>&1; echo $?` → `0` | pending | — |
+| I5 | Leitura independente | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_cold_read >/dev/null 2>&1; echo $?` → `0` | done | f2988fa4 |
 | I6 | Fato externo | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_external_fact >/dev/null 2>&1; echo $?` → `0` | pending | — |
 | I7 | Check específico | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_specific_check >/dev/null 2>&1; echo $?` → `0` | pending | — |
 | I8 | Deriva de âncora | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | pending | — |
