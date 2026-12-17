@@ -67,3 +67,17 @@ e rollback. A leitura final dos dois arquivos corrigidos retornou sem achados.
 | Overall | A | A revisão verificou a árvore de implementação e os achados das duas leituras do teste de contenção foram resolvidos. |
 
 Os recibos do Codex e do CI do SHA publicado são gates da publicação.
+
+## Verificação do I6 na estratégia de merge assinada
+
+O ato de merge do worker usa `gh pr merge --merge --match-head-commit`.
+O head publicado `ab7cdbf591c86caa5568ded8ef12d71c568b9603` carregou
+os cinco commits apontados no checkpoint. O I6 retornou 5 com a árvore
+limpa nesse SHA. Um clone descartável reproduziu o merge previsto.
+O I6 retornou 5 no merge e após retirar os cinco itens. O I18 retornou
+17, com 67 achados na catraca simulada. A revisão do Codex descreveu
+o resultado de um squash sintético. [Comentário do Codex](https://github.com/j0ruge/sdd_agents/pull/602#pullrequestreview-6390962634)
+
+## Participação do Copilot
+
+A cota impediu a revisão do Copilot. [Aviso no GitHub](https://github.com/j0ruge/sdd_agents/pull/602#pullrequestreview-6390890935)
