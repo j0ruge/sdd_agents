@@ -1,13 +1,13 @@
 ---
 missao: 20261216-l7b-sensores-e-provas
-atualizado: 2026-12-16 22:22
+atualizado: 2026-12-17 00:10
 ---
 
 # Checkpoint — Sensores e provas de aceitação do L7b
 
 | ID | Incremento | Check (comando → esperado) | Status | Commit |
 |---|---|---|---|---|
-| I1 | Confirmar prontidão do processo residual | `o=$(bash tests/check-preflight.sh 2>&1); r=$?; n=$(grep -cx '^  ok    straggler fixture waits for the child executable before returning$' <<< "$o"); echo "$r $n"` → `0 1` | pending | — |
+| I1 | Confirmar prontidão do processo residual | `o=$(bash tests/check-preflight.sh 2>&1); r=$?; n=$(grep -cx '^  ok    straggler fixture waits for the child executable before returning$' <<< "$o"); echo "$r $n"` → `0 1` | done | cf11fc37 |
 | I2 | Identificar falhas de push e clone no preparo do remoto | `o=$(bash tests/check-gates.sh 2>&1); r=$?; a=$(grep -cx '^  ok    close fixture reports push failure before running close$' <<< "$o"); b=$(grep -cx '^  ok    close fixture reports clone failure before running close$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | pending | — |
 | I3 | Conferir as duas pontas do rename no chapéu e na REVIEW | `h=$(bash tests/check-hat.sh 2>&1); x=$?; g=$(bash tests/check-gates.sh 2>&1); y=$?; a=$(grep -cx '^  ok    hat checks both paths of a renamed fixture file$' <<< "$h"); b=$(grep -cx '^  ok    review checks both paths of a renamed fixture file$' <<< "$g"); echo "$x $a $y $b"` → `0 1 0 1` | pending | — |
 | I4 | Serializar as reservas e concluir o rollback antes de liberar a espera | `o=$(bash tests/check-adr.sh 2>&1); r=$?; a=$(grep -cx '^  ok    concurrent worktrees reserve distinct consecutive ADR ids$' <<< "$o"); b=$(grep -cx '^  ok    waiting allocator reuses the id after spec rollback$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | pending | — |
