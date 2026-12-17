@@ -180,7 +180,9 @@ plan. The queue can be absent from the mission worktree's base.
 Before every turn, the relay runs `sdd-worker codex-plan <campaign-dir> --lot <L>` to verify the
 signed Codex terms, the lot's plan authority, and the campaign's known budget. The worker's
 orchestration and the relay's planning turns are not part of the mission-spend ledger.
-Plan with `gpt-6.2-astra`. Read the pending question with
+The relay plans with `CODEX_PLAN_MODEL` at `CODEX_PLAN_EFFORT` from the mission worktree's
+`.sdd/config.sh` (defaults `gpt-6.3-astra` and `high`). `start` records both, and later turns of the
+mission keep them. Read the pending question with
 `sdd-plan-codex status <mission>` after a relay restart. Give the selected answer verbatim once
 with `sdd-plan-codex answer <mission> <question-id> <answer>`. If the native turn itself was
 interrupted, use `sdd-plan-codex recover <mission>` to recover the question from the same thread.
@@ -210,6 +212,10 @@ lot's identity. Keep the active lot ahead of the new lot, or wait for it to clos
 integrating an insertion ahead of it. After integration, reread the queue, budget and authority.
 
 ### `approve`
+
+Before calling `sdd approve` for a Codex plan with a Docker-dependent acceptance check,
+follow [Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex). Measure from the mission worktree and
+return to planning if the check lacks a verified execution environment.
 
 `sdd-worker allows <campaign-dir> approve --mission <mission-dir>`
 
@@ -279,6 +285,9 @@ If any check fails, keep the draft and report the failed gate. Reenter the norma
 approval. The separate `run` act still needs its own authority, budget and preflight.
 
 ### `run`
+
+For an already-approved Codex plan with a Docker-dependent acceptance check,
+verify the chosen environment before launching the run using [Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex).
 
 `sdd-worker allows <campaign-dir> run --mission <mission-dir>`
 
@@ -507,6 +516,8 @@ evidence and bot participation, leaving out any older grill section. The same re
 all grill answers and their decisions, including ◆ choices and their code blocks, from the committed
 mission. It skips fenced examples outside the choices and refuses duplicate decision sections.
 A list starting at a number other than 1 cannot interrupt a paragraph and hide a decision heading.
+Fill `Escopo da REVIEW` in the PR body using the latest review artifact and the DOCS checklist,
+following the cases in `templates/pr-body.md`.
 Publish with `publish_grill "$mission_dir" "$pr" "$body_file"` so the choices come first, outside earlier quotes or code.
 
 ```bash
@@ -625,7 +636,9 @@ Carry still-valid dispositions into each new round. The command verifies that ea
 is in the PR head's history. For an already resolved worker thread, the inventory lists each
 comment after the original finding and worker reply as a separate `comment` record. Review each bot
 follow-up and record its own disposition. The original reply must still match the current finding
-and its evidence commit. Earlier committed dispositions identify a handled thread even with one
+and its evidence commit. A terminal CodeRabbit confirmation on an already resolved thread
+preserves proof only when the prior fingerprint and the authenticated worker's exact reply
+both verify. Earlier committed dispositions identify a handled thread even with one
 comment left. A known follow-up cannot supply the finding or reply evidence. The newest round supplies
 current evidence. Verify comment positions before any reply or resolution. Leave human and
 ambiguous findings for GitHub action by the
@@ -633,14 +646,22 @@ authorized reviewer. A change request must be withdrawn, superseded by approval 
 same reviewer, or dismissed by an authorized maintainer in GitHub. An ordinary comment or
 a local disposition does not clear it.
 
-Run the suite (`TEST_CMD`) and confirm the checkout is still clean and HEAD still matches the
-selected PR head before opening the round. Otherwise discard the scope and start again through
-the loop. Hand the second line of
+Run `sdd-worker review-suite <mission-dir> <head>` before opening the round.
+It runs the configured full suite and confirms the checkout is clean at the
+selected PR head on both sides of the call. If the command fails, discard the
+scope and start again through the loop. If it succeeds, proceed with the round.
+Pass any evidence block directly to the reviewer in this invocation's trusted
+context. The reviewer runs the full configured suite if the block is absent
+or fails verification. Hand the second line of
 `review_scope` to the subagent: on `base=<sha> — <round> …` it invokes `/codereview:codereview base=<sha>`
 and reads that round for the findings it left open; on `full — <reason>` the round is whole (a merge
-of the base after the last round makes it whole, by the same rule). Use `gpt-6.2-sol` at `xhigh` for the Codex review subagent, and load the installed Codex
-`codereview` skill for that round. The subagent writes the report
-to a file and returns only the grade table, each grade with its one-sentence rationale. Write the round as
+of the base after the last round makes it whole, by the same rule). Use `CODEX_MODEL_REVIEW` at `CODEX_EFFORT_REVIEW` from the mission worktree's `.sdd/config.sh`
+(defaults `gpt-6.2-sol` and `xhigh`) for the Codex review subagent, and load the installed Codex
+`codereview` skill for that round. Give the subagent the installed `sdd-reviewer` role's
+Check and suite measurement procedure. It runs the mission-aware Check replay and verifies the
+producer's suite evidence or executes the full `TEST_CMD`. It preserves both results even when a
+Check fails and copies the Check evidence into
+the report. The subagent returns only the grade table, each grade with its one-sentence rationale. Write the round as
 `<HANDOFF_DIR>/<mission>/40-review-r<N>.md`, one above the newest, with `reviewed_head: <sha>` in
 its frontmatter, the `git rev-parse HEAD` the round read, and the suite's result in `gate:`.
 `pr-ready` refuses a round whose rationale or `gate:` is still a fill-in of `templates/review.md`,
@@ -666,6 +687,10 @@ and wait for its receipt on the new head. Re-read findings if a review arrives d
 The merge act still requires `pr-ready` on the published head with both receipts.
 
 ### `merge`
+
+For a plan that assigns Docker integration checks to the host, verify the same-head evidence
+from [Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex). Return to publication when the evidence
+is absent or belongs to an earlier head.
 
 `sdd-worker allows <campaign-dir> merge --mission <mission-dir>`
 
@@ -746,8 +771,10 @@ of its own, from a branch cut from the updated base, never a push to it. Resume 
    fails, stop with the intent still pending. This closes only that older intent and confirms
    no merge or follow-up. Discard the old consent and start again at step 1 of the loop on the same
    mission and PR, including review evidence, readiness, delegation and any fresh consent.
-   Neither `retry` nor `stale` advances the queue. On any nonzero status, keep the intent pending
-   and stop. Keep the journal and checkout guards.
+   Neither `retry` nor `stale` advances the queue. On any nonzero status, keep the original intent
+   pending and apply the stop procedure with `act=postmerge`, `reason=merge-unconfirmed` and
+   the exit status and diagnostic from `merge_recovery`. Preserve that diagnostic in the lot
+   handoff. Stop before any further remote mutation. Keep the journal and checkout guards.
 
 ```bash
 merge_recovery() {
@@ -881,6 +908,10 @@ conversation:
 
 - One line per event, in `journal.md` and in what you write here: the act, the lot, the outcome.
 - A report, a plan or a review round goes to a file, and the subagent that wrote it returns only its verdict.
+- When `next` says `done - -`, include the final `sdd-worker budget` lines in the campaign
+  report alongside work outside the signed queue and any acts reserved for the owner. For Codex,
+  record the signed `allow_unknown_cost` exception and the billing breakdown. Preserve the
+  known subtotal, the count of unknown sessions and any estimate as separate figures.
 - At every lot closed, merged or stopped, a handoff to a file in the campaign directory (`handoff-<lot>.md`).
 - A new session resumes from `sdd-worker level` and `sdd-worker next`, and the journal's tail, with no memory of this one.
 
@@ -892,3 +923,52 @@ asks for the mutation stamp, so `sdd run` leaves with rc 2 when the pull request
 the stamp is missing. That rc 2 goes to `pr` as an rc 0 does (**The transitions**), by the owner's
 standing rule that a mission's pull request of the kit merges without the stamp: the pull request
 is open, and its body still owes the owner what `pr` writes.
+
+## Headless launch and recovery
+
+From the Linux host, run `sdd-worker headless <campaign-dir>` with the signed Codex campaign in
+the primary checkout. The host's Codex configuration must allow the campaign's worktrees and
+authenticated GitHub commands. Configure `ON_ESCALATION_CMD` with a recipient reachable without
+a desktop and confirm delivery before a live campaign. The launcher checks the delegation,
+including the signed exception for unknown Codex costs, and the campaign budget. The session uses
+the signed `exec_model` and runs the procedure above. It puts the installed kit's `bin/` directory
+first on `PATH` so the procedure's commands resolve to that installation.
+
+A successful launch prints `CHECKOUT-OWNER` with the campaign path, supervisor PID and
+`log=<path>`. The append-only log is `sdd-worker-headless/<campaign-id>/headless.log` under the
+common Git directory. It contains Codex's event stream and launcher diagnostics. Standard input
+comes from `/dev/null` and display variables are cleared. Closing the launching terminal leaves
+the supervisor running. Delegation and budget are checked before lock acquisition. After admission,
+an equivalent path reaches the same lock and a live owner causes `CHECKOUT-BUSY` with rc 75.
+
+Query the live owner with
+`python3 -I -S <kit>/bin/sdd-coordination.py show <canonical-campaign-dir> <log-directory> campaign`.
+After supervisor loss, `CHECKOUT-OWNER` reports the Codex session as `owner=<pid>` and
+`supervisor=unknown` while the session holds the inherited lock. A duplicate launch also reports
+that owner with `CHECKOUT-BUSY`.
+
+Request a stop with
+`python3 -I -S <kit>/bin/sdd-coordination.py stop <canonical-campaign-dir> <log-directory> campaign`.
+Both commands require possession recorded with campaign scope by the headless launcher.
+A campaign started by a helper that predates this record becomes eligible at its next launch.
+The helper rechecks ownership and sends `TERM` through a pidfd. A live supervisor holds the
+campaign lock until it reaps the family and records the stop. After supervisor loss, the signal
+goes to the verified session. If ownership changes during the request, `stop` returns rc 1 and
+asks you to run `show` before retrying. If no verified owner remains, it reports
+`headless stop refused — no verified campaign owner` with rc 1.
+Let surviving work finish if a relaunch still reports `CHECKOUT-BUSY`, then reconcile the last
+act on resume.
+Session failures observed by the supervisor are journaled and paged, and a failed pager remains
+visible in the log. If admission is refused after the lock is acquired, the log and the single
+stop record report the delegation refusal. The launch receipt confirms acquisition of the lock.
+A runner escalation already delivered by `sdd run` follows the procedure in
+[The five stops](#the-five-stops).
+For a campaign of the kit itself, the supervisor records its stop in `headless-stops.md` in
+the campaign's state directory, so the kit checkout can remain guarded by a surviving runner.
+
+To resume, run the same command. The session starts from the journal, handoffs and logs on
+disk. It follows a verified live runner found through `sdd status <mission> --no-gates` and
+reconciles results against the original PR and SHA or relay identity before repeating an act.
+Keep records made while a kit checkout is guarded in the campaign's state directory. Append
+them to the campaign journal once the runner exits and the result is verified. Reconcile
+supervisor stops by their execution IDs.

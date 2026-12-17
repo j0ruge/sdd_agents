@@ -154,6 +154,55 @@ broken() { printf '  SENSOR-BROKEN  %s\n' "$1" >&2; exit 90; }
 # what the run stopped saying, so a digest that dropped those would report the silence as silence.
 digest() { grep -E 'suite (green|red)|blind|gates have a mutation|baseline|provenance|finding count|kit healthy|check\(s\) failed|diverged from the skill|grade table has a criterion|mutation: |survivor|TEST_CMD|stamp' <<< "$1" | tr '\n' ' '; }
 
+# Exercise the same command as checkpoint replay with a nominal findings file and baseline data.
+cat > "$WORK/review-todo.md" <<'TODO' || broken "cannot write the review findings fixture"
+## Open
+<!-- sdd:open -->
+
+- [ ] **First finding** — example.
+- [ ] **Second finding** — example.
+
+## Decided
+<!-- sdd:decided -->
+
+- [ ] **Historical finding** — example.
+TODO
+REVIEW_BASELINE="$WORK/review-baseline.txt"
+REVIEW_CURRENT='todo-findings 2'
+REVIEW_STALE='todo-findings 1'
+REVIEW_VALID='  ok    findings baseline matches the open count'
+REVIEW_INVALID="  FAIL  expected one $REVIEW_CURRENT in $REVIEW_BASELINE"
+
+probe_review_r3() {
+  local expected_rc="$1" expected_output="$2" baseline="$3" rc=0 out
+  printf '%s\n' "$baseline" > "$REVIEW_BASELINE" || broken "cannot write the review baseline fixture"
+  out="$(bash "$ROOT/tests/check-todo.sh" --findings-baseline "$WORK/review-todo.md" "$REVIEW_BASELINE" 2>&1)" || rc=$?
+  [ "$rc" = "$expected_rc" ] && [ "$out" = "$expected_output" ] && return 0
+  printf '         baseline: %q\n         result (rc %s): %s\n' "$baseline" "$rc" "$out" >&2
+  return 1
+}
+
+if probe_review_r3 1 "$REVIEW_INVALID" "$REVIEW_CURRENT"$'\n'"$REVIEW_STALE" &&
+   probe_review_r3 1 "$REVIEW_INVALID" "$REVIEW_STALE" &&
+   probe_review_r3 1 "$REVIEW_INVALID" "$REVIEW_CURRENT"$'\n'"$REVIEW_CURRENT" &&
+   probe_review_r3 1 "$REVIEW_INVALID" '# no live entry'; then
+  pass "review Check rejects conflicting todo-findings entries"
+else
+  fail "review Check rejects conflicting todo-findings entries" \
+       "R3 rejects mixed, obsolete, duplicate and missing entries" "see baseline above"
+fi
+if probe_review_r3 0 "$REVIEW_VALID" "$REVIEW_CURRENT" &&
+   probe_review_r3 0 "$REVIEW_VALID" "$REVIEW_CURRENT   # backlog count" &&
+   probe_review_r3 0 "$REVIEW_VALID" "$REVIEW_CURRENT"$'\t\n'"  # $REVIEW_STALE"; then
+  pass "review Check accepts todo-findings with a trailing comment"
+else
+  fail "review Check accepts todo-findings with a trailing comment" \
+       "R3 accepts the current count with comments or trailing whitespace" "see baseline above"
+fi
+if [ "$fails" = 0 ]; then
+  pass "review Check validates findings baseline from fixture files"
+fi
+
 # ---------------------------------------------------------------------------
 # The fixture
 # ---------------------------------------------------------------------------
@@ -222,15 +271,15 @@ build_fixture() {
   #   tests/check-mutation.sh check 3 (every gate has a mutation)
   #   tests/check-gates.sh    check 7 (fixture provenance)
   cp "$ROOT/config/schema.md" "$FIX/config/schema.md"
-  # A finding the FIXTURE OWNS. calibrate() needs at least two findings against an empty baseline —
+  # Findings the FIXTURE OWNS. calibrate() needs at least two findings against an empty baseline —
   # assertion 1 drops one and the rest of the baseline still has to hold — and until this line those
   # two were whatever debt the KIT happened to be carrying at the time. That is a sensor whose floor
   # is satisfied by the bug it is measuring: paying the debt off (the runner started reading
   # `E2E_DIR`) took the count to 1 and this file reported SENSOR-BROKEN for a kit that had just got
-  # healthier. A key documented here and defaulted nowhere is check 5's `doc-without-key`, planted
-  # on purpose and spelled — like $STALE — so it can never collide with a key the runner grows.
+  # healthier. Two documented-only keys keep calibration independent of the findings-count mutant.
+  # These keys are reserved for the fixture so they cannot collide with normal configuration.
   printf '| `%s` | no | — | Planted by tests/check-health.sh: documented on purpose, implemented nowhere. |\n' \
-    'SDD_FIXTURE_ONLY_KEY' >> "$FIX/config/schema.md"
+    'SDD_FIXTURE_ONLY_KEY' 'SDD_FIXTURE_SECOND_KEY' >> "$FIX/config/schema.md"
   cp "$ROOT/tests/check-mutation.sh" "$ROOT/tests/check-gates.sh" "$FIX/tests/"
 
   #   .sdd/config.sh          the TEST_CMD check — the suite the GATES will run, which is not the
@@ -281,6 +330,7 @@ write_stub_suite() { # write_stub_suite <with-count|no-count> [with-score|no-sco
 # code path bypasses. Written by the stub because the stub is the only witness standing where the
 # argument arrives.
 printf '%s\n' "\$*" > "$FIX/tests/stub-argv.txt"
+printf '%s\n' "\${SDD_MUTATION_REUSE:-unset}" > "$FIX/tests/stub-reuse.txt"
 $score_line
 $count_line
 exit $rc
@@ -380,7 +430,7 @@ health_run() {
   health_run_keep
 }
 health_run_keep() { # health_run_keep [health option...]
-  rm -f "${FIX:?}/tests/stub-argv.txt"
+  rm -f "${FIX:?}/tests/stub-argv.txt" "$FIX/tests/stub-reuse.txt"
   HEALTH_OUT="$( cd "$FIX" && HOME="$FIX/home" NO_COLOR=1 "$FIX/bin/sdd" health "$@" 2>&1 )"
   HEALTH_RC=$?
 }
@@ -414,6 +464,29 @@ calibrate() {
 
 build_fixture
 calibrate
+
+check_mutation_reuse_mode() {
+  local default full alias skip default_rc full_rc alias_rc skip_rc
+  SDD_MUTATION_REUSE='' health_run
+  default="$(cat "$FIX/tests/stub-reuse.txt")"; default_rc="$HEALTH_RC"
+  SDD_MUTATION_REUSE=1 health_run_keep --full
+  full="$(cat "$FIX/tests/stub-reuse.txt")"; full_rc="$HEALTH_RC"
+  rm -rf "${FIX:?}/.git/sdd-mutation/stamps"
+  SDD_MUTATION_REUSE=1 health_run_keep --with-mutation
+  alias="$(cat "$FIX/tests/stub-reuse.txt")"; alias_rc="$HEALTH_RC"
+  SDD_MUTATION_REUSE=1 health_run_keep
+  skip="$(cat "$FIX/tests/stub-reuse.txt")"; skip_rc="$HEALTH_RC"
+  if [ "$default:$full:$alias:$skip:$default_rc:$full_rc:$alias_rc:$skip_rc" = '0:0:1:0:0:0:0:0' ]; then
+    pass 'reuse: health requires an explicit opt-in on a new key and disables reuse for full and stamped runs'
+  else
+    fail 'reuse: unexpected options reaching the suite' '0:0:1:0:0:0:0:0' \
+      "$default:$full:$alias:$skip:$default_rc:$full_rc:$alias_rc:$skip_rc"
+  fi
+}
+check_mutation_reuse_mode
+case "${1:-}" in
+  --mutation-reuse-selftest) [ "$fails" -eq 0 ]; exit $? ;;
+esac
 
 # ---------------------------------------------------------------------------
 # 1 + 2 — the ratchet, in both directions
@@ -1664,7 +1737,8 @@ failfast_run() { # failfast_run <mutant|plain> <red sensor or empty> [first step
   # it is the log the catalogue reads the killing step from.
   FAILFAST_OUT="$log.out"
   if [ "$1" = mutant ]; then
-    env -u SDD_TPL_SELFTEST_CHILD SDD_MUTANT=1 SDD_MUTANT_FIRST="${3:-}" FAILFAST_LOG="$log" FAILFAST_RED="$2" \
+    env -u SDD_TPL_SELFTEST_CHILD SDD_MUTANT=1 SDD_MUTANT_FIRST="${3:-}" \
+      SDD_MUTATION_WITNESS_ROOT="$WORK" FAILFAST_LOG="$log" FAILFAST_RED="$2" \
       "$FAILFAST/tests/run-all.sh" > "$FAILFAST_OUT" 2>&1 || FAILFAST_RC=$?
   else
     env -u SDD_TPL_SELFTEST_CHILD -u SDD_MUTANT SDD_MUTANT_FIRST="${3:-}" FAILFAST_LOG="$log" FAILFAST_RED="$2" \
@@ -1983,7 +2057,7 @@ GITENV_SOURCE='. "$(dirname "${BASH_SOURCE[0]}")/isolate-git.sh"'
 # `GITENV_FLOOR=0` alone survives the sabotage pass — it bites only paired with a narrowed glob, two
 # edits — and a floor a new sensor left behind keeps passing while it describes a smaller suite than
 # the one the census reads. 17 -> 18 with tests/check-worker.sh (ADR 0022).
-GITENV_FLOOR=19
+GITENV_FLOOR=21
 gitenv_census() { # gitenv_census <tests dir> — PUBLISHES GITENV_SEEN (entry points read) and GITENV_MISSING (names not sourcing it before their first git)
   local f at
   GITENV_SEEN=0; GITENV_MISSING=""

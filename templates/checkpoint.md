@@ -39,6 +39,12 @@ atualizado: <YYYY-MM-DD HH:MM>
 > missão (`record-<ID>.md`: o que foi feito, a URL ou o ID que o prova, a data) e commita esse
 > arquivo; o hash dele vai na célula. Palavra na célula é rótulo, e o gate a recusa.
 >
+> **Incremento do operador.** Quando a duração prevista exceder a janela do executor, comece o
+> título com `[operator]` e um espaço. O planner descreve o comando, a duração e o Check rápido
+> no `01-plano.md`. Na vez dessa linha o runner espera pelo operador. Execute o comando e o
+> Check, commite `record-<ID>.md` com o resultado, salve a linha como `done` com o SHA do registro
+> e retome com `sdd run <missão>`.
+>
 > ⚠️ **Passo depois do merge ou numa janela externa não é incremento.** O merge do humano, um
 > yokoten nos repos-alvo, um smoke que exige a mesa livre: na tabela, cada um vira um `pending` que
 > nunca fecha ou um `blocked` que para a linha inteira.
@@ -60,6 +66,29 @@ atualizado: <YYYY-MM-DD HH:MM>
 > ⚠️ Missão começada **antes** de `20260904-a-dieta-de-contexto` mantém as notas dentro do próprio
 > `checkpoint.md`: o runner detecta pela presença do arquivo irmão e não migra nada em voo.
 
+## Insumos dos Checks da REVIEW (opcional)
+
+Declare os insumos fora da tabela. Só declare um Check após inspecionar a célula e confirmar
+um conjunto finito de arquivos diretos e transitivos, configurações e ferramentas efetivas.
+Cada declaração tem um ID, caminhos literais relativos à raiz e ferramentas identificadas por
+`@<nome>`. Uma leitura dinâmica, efeito colateral relevante ou dependência externa cuja identidade
+não pode ser verificada exige execução. Checks que leem logs do runner ou metadados da sessão, como o
+ID de coordenação e o rótulo do reflog, ficam fora do opt-in.
+
+~~~text
+<!-- sdd:review-inputs-v1 -->
+sdd:review-inputs I1 tests/check-example.sh tests/fixtures/example.txt @cat
+<!-- /sdd:review-inputs-v1 -->
+~~~
+
+Na REVIEW, `--green <checkpoint> --review <missão>` consulta a base pelo leitor do kit.
+O revisor passa `--verified-inputs <sha>:<ids>` com os IDs cuja declaração ele conferiu
+contra os insumos completos. O SHA deve ser o HEAD revisado. Sem essa confirmação e uma
+prova compatível, o sensor executa a célula. A chamada `--green <checkpoint>` mede todas
+as linhas concluídas. Guarde os registros `sdd:check-evidence` produzidos pelo sensor no relatório
+da rodada, entre `<!-- sdd:review-evidence-v1 -->` e `<!-- /sdd:review-evidence-v1 -->`.
+A evidência vincula a rodada ao SHA revisado e usa os arquivos inteiros, incluindo o instrumento.
+
 ## Incrementos de fix (QA e REVIEW)
 
 > Duas fases escrevem na tabela acima depois do EXEC, pelo mesmo motivo e pela mesma rota: quem
@@ -70,8 +99,9 @@ atualizado: <YYYY-MM-DD HH:MM>
 > **regression test passa** + **re-walk da jornada impactada verde**. Bug que exige julgamento
 > humano NÃO vira fix — vai para "Decisions for a Human" no handoff de QA.
 >
-> **`R<n>` — `sdd-reviewer`**, um por achado CRITICAL/HIGH da rodada; os MEDIUM/LOW baratos entram
-> num único `R<n>` de lote por rodada (`"achados #4–#7 da r1"`), com um Check por achado dentro da
-> célula. Caro demais vai para o `TODO_FILE`; o que exige julgamento humano vai para as pendências
-> do `40-review-r<N>.md`, sem `R<n>`. O detalhe de cada achado mora na rodada mais recente, e a nota
-> dela é honesta: um `B` com incrementos escritos é a rodada saudável.
+> **`R<n>` — `sdd-reviewer`**, um por conserto CRITICAL/HIGH requerido. Reúna os consertos MEDIUM/LOW baratos requeridos
+> num único lote por rodada, com um Check por achado dentro da célula. Inclua o conserto exigido
+> pelo aceite funcional com nota A.
+> Um LOW dispensável que preserva a nota fica no relatório com critério e motivo. Achado caro,
+> defeito fora de escopo ou problema só de prosa que baixa a nota vai para `TODO_FILE`.
+> Julgamento humano vai para as pendências do `40-review-r<N>.md`.

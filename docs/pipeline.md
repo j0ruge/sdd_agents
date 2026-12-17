@@ -128,8 +128,8 @@ one line, `mutation: catalogue skipped — this content (key <key>) was measured
 refused by name, because `--release` never runs the suite.
 
 **When the line stops, the runner can page you.** Every escalation that ends the run with rc 3 —
-`increment-blocked`, `dirty-tree`, `handoff-blocked`, `app-down`, `session-died`, `budget-exhausted`,
-`no-progress`, `no-work`, `retry-gate-red`, `hat-crossed`, `foreign-commit`, `kit-touched` — runs `ON_ESCALATION_CMD` from `.sdd/config.sh`, when set, with `SDD_REASON`, `SDD_PHASE`,
+`increment-blocked`, `operator-increment`, `dirty-tree`, `handoff-blocked`, `app-down`, `session-died`, `budget-exhausted`,
+`no-progress`, `no-work`, `retry-gate-red`, `adr-check`, `hat-crossed`, `foreign-commit`, `kit-touched` — runs `ON_ESCALATION_CMD` from `.sdd/config.sh`, when set, with `SDD_REASON`, `SDD_PHASE`,
 `SDD_MISSION`, `SDD_PROJECT` and `SDD_GATE_WHY` in its environment (a `notify-send`, an `ntfy`
 curl, whatever reaches you). The ledger write is attempted first, so the hook can read its own
 event when persistence succeeded; a write failure keeps the existing ledger warning and makes no
@@ -201,6 +201,13 @@ PLAN-AUTO and Codex draft materialization use the current template. For a new ap
 branches. That mode checks the marker and links together. If a linked checkpoint row has extra
 columns, the diagnostic identifies the row and calls out the ban on pipes in Check cells, including
 escaped pipes. Plans already approved without the marker retain their legacy format.
+
+Each increment's `Where` field names the writable paths and the responsible phase. For a protected
+destination under `.claude/`, name the path and the person authorized to apply the proposal from
+the PR. Name a file in the mission folder where EXEC can write and check the proposed text. The
+[DOCS phase](#docs--drift-checklist) carries it into `45-docs.md` for publication in the PR. If an
+authorized install updates a copy from a writable kit source, name the source and documented command.
+For another protected destination, confirm an authorized route in the grill before assigning it.
 
 **And that explicit approval is a command, not a hand edit.** `sdd approve <mission>` prints what is
 being approved — the title, the PLAN-AUTO evidence, the increments, the open questions — asks
@@ -311,11 +318,21 @@ The phase is **three sessions**, and the current sub-step is **derived from the 
 |---|---|---|---|
 | `QA:plan` | `/qa-report` skill (no kit agent) | there is no charter in `<QA_DOCS_PATH>/charters/` | charters, personas, journeys |
 | `QA:exec` | `/qa-execution` skill (no kit agent) | there is a charter, but no `closed` report **of this mission** — or the mission's report was not rewritten after a done `F<n>` (the retest) | dated report + bug registry |
-| `QA:close` | `sdd-qa` agent | report **of this mission** `closed` — or a project with no interface, or the plan declares `qa: skipped` | e2e specs, fix increments, `30-handoff-qa.md` |
+| `QA:close` | `sdd-qa` agent | report **of this mission** `closed` — or a project with no interface, or the plan declares `qa: skipped` | browser journey specs, fix increments with reproduction evidence, `30-handoff-qa.md` |
 
 The two skills **own** `docs/qa/`; `sdd-qa` does not rewrite what they produced. A project **with
 no interface** (no `E2E_CMD` and no `APP_URL`) goes straight to `QA:close`: bootstrapping browser
 journeys in a project with no browser is the paperwork `skipped` exists to avoid.
+
+The QA hat writes a failing browser journey spec in `E2E_DIR` when the journey itself is defective.
+For a fixable logic defect, even when found through a browser, QA opens an `F<n>` with a
+reproduction and the executor writes the regression in the `TEST_CMD` suite. The increment names
+the BUG record when one exists, or the matching `F<n>` entry in `30-handoff-qa.md` with the
+command, input, observed result and expected result. A finding without a BUG record can use the
+handoff in either QA route. The Check covers both the regression and the affected journey.
+After the fix, `QA:exec` retests from the named reproduction and updates the browser report.
+The terminal route repeats the journey at `QA:close` and
+records the retest and the tested SHA in the handoff.
 
 **Passes when:** `30-handoff-qa.md` exists and (`status: skipped` **or** `status: done` and all of the
 conditions). `status: blocked` stops the line (`handoff-blocked`); any other value — the template's
@@ -326,8 +343,8 @@ issue #205 it passed as `done`. The conditions:
   `30-handoff-qa.md` was not rewritten — rewritten meaning bytes no version had up to the fix,
   brought by a commit that is not a merge (`qa_fix_ahead_of`, the same reader the retest route
   uses). A handoff from before the fix says the fix is pending, and the DOCS phase and the PR
-  body read it. Only `F<n>` counts: an `R<n>` of the REVIEW, after the QA, does not reopen it
-  (D21 of `20261012-a-rota-da-qa`, in `TODO.md`);
+  body read it. A completed review correction follows the
+  [review revalidation rule](#review-corrections-and-qa-evidence) below;
 
 - **the evidence of the journey walked**, which takes two forms depending on the project:
   - **with an interface** (`E2E_CMD` or `APP_URL` set) — the most recent report **the mission
@@ -435,28 +452,63 @@ Who declares it and who confirms it (ADR 0018 §1): when the grill decides QA do
 project with an interface, `sdd-planner` writes `qa: skipped` in the frontmatter of `00-missao.md`
 and the justification in the grill decisions. Only that literal changes the route: `qa_substep`
 sends the phase straight to `QA:close`, and `sdd-qa` confirms the declaration against the real
-diff — `status: skipped` when nothing reaches the user, `status: blocked` with the files and the
-remedy (remove the key **and** `git rm` the blocked handoff) when something does. Any other
-spelling keeps the route of today.
+diff. A change that reaches the user receives `status: blocked`, the files and the recovery
+instructions. In the target repository, take `<sha>` from `git rev-parse HEAD` and use
+`git mv --` to move `30-handoff-qa.md` to `29-qa-refutada-<sha>.md` in the same mission
+directory. If the destination exists or the move fails, stop before editing the declaration.
+After the move, remove `qa: skipped` from `00-missao.md`, commit both changes together
+and run `sdd run <mission>`. The archive carries the blocked verdict and its findings into
+the PR. Boot and census use the active handoff. The new QA verdict goes in `30-handoff-qa.md`.
+In a checkout with older installed hats, run `sdd install --force` with authorization before
+using the revised QA and publisher instructions. A diff with no user-facing change receives
+`status: skipped`.
+
+#### Review corrections and QA evidence
+
+The QA closer records the assessed commit in `qa_tested_head`. After a done `R<n>`, the runner
+compares the assessed tree with the current candidate. Changes restricted to this mission's handoff
+folder can keep the existing verdict. A change beyond that folder reopens QA when the evidence is stale.
+The comparison also covers later commits made after a successful retest and close.
+A plan that declares `qa: skipped`, or a project without an interface, returns to `QA:close` to
+reassess the verdict. With an active journey, `QA:exec` retests the affected journeys and updates
+the mission's report before `QA:close` records the new verdict. The report supplies its own proof
+of freshness, independently of the closing handoff.
 
 ### REVIEW — Grade A where a sensor exists, B tolerated on prose
 
 **The round finds; the EXEC phase fixes.** Since `20260901-o-revisor-so-acha` `sdd-reviewer` is
-read-only over the code: it reproduces, refutes with evidence, grades honestly, and every finding
-that must be fixed becomes an `R<n>` row in the mission's `checkpoint.md` — one per CRITICAL/HIGH,
-one batch row for the cheap MEDIUM/LOW, `TODO_FILE` for the expensive ones, a pendency for whatever
-needs a human. The session commits **only** the round report, the checkpoint and `TODO_FILE`. In
-`TODO_FILE`, as for every hat that writes there, a finding already open gains an entry on the item's
-`RECURRED` line (`templates/todo.md`), never a new item, and one already decided goes to the human.
+read-only over the code. A dispensable LOW that preserves the criterion grade stays in the round
+report, with the location, criterion and the reason that the grade and disposition hold. A LOW
+of form belongs in `Deferred (form)`. The reviewer grades behavior findings by the Documentation
+criteria and routes prose-only findings below A to `TODO_FILE`.
+
+Put each required CRITICAL/HIGH fix in its own `R<n>` and group required cheap MEDIUM/LOW fixes
+in one batch, with one Check per finding. A functional acceptance criterion can require a fix
+with grade A. Route expensive or real out-of-scope findings to `TODO_FILE` and decisions that
+need a human to the report's decisions section. The session commits the round report, the
+checkpoint and `TODO_FILE` as applicable. A finding already open gains an entry on its `RECURRED`
+line (`templates/todo.md`). An item already decided goes to the human.
 
 Before grading any round, including a delta, the reviewer inspects the mission's checkpoint cells
-and runs the kit's `tests/check-checkpoint.sh --green <checkpoint>` on the head under review.
-It validates the table, then runs only `done` Checks from the checkpoint repository's root. Like
-`--red`, it compares normalized stdout. A mismatch names the increment, expected and observed
+and runs the kit's `tests/check-checkpoint.sh --green <checkpoint> --review <mission>` on the head
+under review. The sensor validates the table and considers only `done` Checks. On a full review
+it executes them all. On a delta it consults `sdd review-base` and reuses a green result only
+when the reviewer has confirmed the complete input set and passed `--verified-inputs <head>:<ids>`
+for that exact head. The declaration supplies the inputs to measure. Every committed passage must still match the
+original execution. An altered input, an incomplete chain or an uncertain identity makes the
+Check run from the checkpoint repository's root. If inspection cannot confirm an opt-in
+declaration, use `--green <checkpoint>` to explicitly run every completed Check. Status, phase
+derivation and static checkpoint scans execute no cells.
+
+The sensor compares normalized stdout. A mismatch names the increment, expected and observed
 output, and command rc. No `done` row means no measurement (rc 93). The reviewer records the
-command, SHA and result and reports drift as a finding. The executor fixes the regression or
-demonstrates in the `R<n>` commit that an updated expectation still proves the original property.
-Status, phase derivation and static checkpoint scans do not execute checkpoint cells.
+command, SHA, decision and reason for each Check, and preserves the sensor's evidence block
+with the original execution identified on reuse. The reviewer records the suite result even
+when a Check diverges. It can reuse a verified full run offered by the producer of the current
+invocation. When proof is missing or fails verification, the reviewer runs the configured suite
+in full. See [suite evidence verification](#review-suite-evidence). The executor fixes reported
+drift or demonstrates in the `R<n>` commit that an updated expectation still proves the original property. The worker
+runs `TEST_CMD` independently for `local/ci` on the published PR head.
 For missions declaring `risk_links: v1`, the reviewer also compares every linked mitigation
 with the assertions in its Check. Report inadequate coverage as a finding even if the link
 passed the structural validator.
@@ -481,6 +533,13 @@ gate or the suite, and without writing the index: it takes no lock, so its `git 
 committed, a round git does not carry, no key, a wrong key or a merge after it makes the round full,
 and the prompt says why. In a delta round, a finding in code the delta did not touch goes to the
 `TODO_FILE`, never to an `R<n>`.
+
+The delta boot also lists the full SHAs in the interval that are absent from the Commit cells of
+completed `R<n>` rows. The runner resolves abbreviated cells through Git. The reviewer checks the
+listed commits for workflow artifacts, intermediate changes in a fix, and changes to the reviewed
+scope. The next round compares root causes, verified fixes, and comparable scope alongside grades.
+A distinct finding can need another round at the same grade. A stop cites the persistent finding,
+a regression reproduced in comparable scope, or the decision that prevents reassessment.
 
 Nothing in the runner had to learn about the prefix. `current_phase()` walks
 `PLAN TICKET EXEC QA REVIEW DOCS PR` and returns the first red gate, so a pending `R<n>` fails
@@ -613,6 +672,9 @@ The owner is `sdd-docs` (`KAIZEN_LOG.md` is in its `writes:`), or an EXEC increm
 
 ### PR — confirmed by `gh`, not by the file
 
+The PR body identifies the latest reviewed SHA and any later DOCS prose outside that review.
+Its review-scope section reports unavailable evidence when the publisher cannot verify the SHA or the diff.
+
 **Passes when:** `50-pr.md` exists with `pr_url:` **and** `gh pr view <url>` confirms the PR
 exists. A file claiming a PR that does not exist fails — and it is good that it does.
 
@@ -673,8 +735,10 @@ the two gates cannot disagree about which documents are `⛔`.
 `- kit:` line of the handoff, and the PR body is where the human who carries it across reads it.
 `mission_kit_lines` counts the lines of `<HANDOFF_DIR>/<mission>/[0-9][0-9]-*.md` — minus
 `00-missao.md`, `01-plano.md` and `50-pr.md` — that open with blanks and `- kit:`, outside any fence;
-the template's example lives in a quote (`> - kit:`) and does not count. The body counts
-`- kit:` and `- [ ] kit:` lines outside any fence, by the same fence rule, so an example in a code
+the template's example lives in a quote (`> - kit:`) and does not count. This includes any
+`29-qa-refutada-*.md` preserved during QA recovery. The publisher copies each item and its
+indented continuation lines. The gate counts only each marker outside fences. The PR body
+counts `- kit:` and `- [ ] kit:` lines by the same rule, so an example in a code
 block of the body pays for no finding; fewer is refused with both numbers and the REST PATCH as
 the way out. A count, never the text. The body is read **once** for the `⛔` rows and the `kit:`
 lines, and not at all when there is neither; a body gh cannot read says that neither was checked.
@@ -1004,8 +1068,9 @@ review — and the autonomy rows of that very run then stamped the sha of the co
 made, recording a kit version that existed only because the run created it.
 
 Around every session that can commit — the two in `sdd run`'s loop, `sdd retry`, and `sdd close` —
-the runner samples the kit's `HEAD` plus its working-tree state before and after. A difference gets
-one `warn` and one `KIT-TOUCHED` line in `.sdd/logs/<mission>/pipeline.log`, naming both stamps.
+the runner samples the kit's `HEAD` plus its working-tree state before and after. A divergence
+outside the documentation exception gets one `warn` and one `KIT-TOUCHED` line in
+`.sdd/logs/<mission>/pipeline.log`, naming both stamps.
 Since #233 the working-tree sample is the dirty tree **by path and content** (`kit_guard_tree`: one
 `XY path` plus the md5 of the file and, since the Codex reviews of PR #237, its executable bit, or a
 symlink's target text — the entry as git stores it — and the path's index entry, mode and blob, so
@@ -1017,7 +1082,16 @@ changed), (mode changed), (index changed), (no longer dirty)>`, appended after t
 the admission and the terminal's `BLOCKED` line carries the whole clause. The price, accepted: a
 human who keeps the kit dirty and saves a file in it while a target's phase runs stops that line.
 
-Since `20260903-a-fronteira-do-chapeu` it **stops the line**: the difference arms `KIT_TOUCHED_WHY`,
+[ADR 0031](adr/0031-kit-guard-external-docs-fast-forward.md) defines the documentation exception.
+The runner checks one external fast-forward entry in the kit's reflog, equal verified dirty trees,
+and changes confined to `docs/`, `TODO.md` and `tests/health-baseline.txt` throughout the new history.
+A side-branch synchronization must match its second parent outside that list when the second parent
+already belonged to the starting history. Before continuation, the runner rechecks the ref and
+working tree. It records the phase and both full SHAs in the `KIT-DOCS-FF` journal line and the
+terminal warning. The terminal retains the pair when the journal append fails. The guard refreshes
+its samples when the advance is verified. A failed dirty-tree read still stops the run.
+
+Since `20260903-a-fronteira-do-chapeu` it **stops the line**: an unproven difference arms `KIT_TOUCHED_WHY`,
 and `hat_crossed_escalation` — the one door it shares with the hat guard below — turns it into rc 3
 and a `kit-touched` ledger row after the session's own row. The cost is named on both sides: a human
 editing the kit in another terminal while a mission runs is a real false positive, and now it
@@ -1081,7 +1155,9 @@ on git 2.43 does); the status half still charges a concurrent writer's *uncommit
 a target-repo hook that reads `GIT_REFLOG_ACTION` to detect a rebase would see one in every session
 git call; and the kit guard does not read the label.
 Trailing slashes are stripped off `HANDOFF_DIR` before that comparison, because the allowlist is a
-glob matched against what `git diff --name-only` prints and the key arrives from your
+glob matched against what `git diff --name-only --no-renames` prints. Both ends of a rename
+are checked against that glob. Both snapshots of the working tree use the same mode so the guard
+can compare staged moves with the pre-existing paths. The key arrives from your
 `.sdd/config.sh` exactly as you typed it — `HANDOFF_DIR="docs/handoffs/"` would otherwise make
 every healthy round warn about its own report. The other side of that same match is git's: the
 diff is taken with `-c core.quotePath=false`, because with git's default a tracked path holding
@@ -1167,7 +1243,7 @@ ledger in one world, so neither writer can be fixed alone.
 What can be computed after the fact is the round's own diff, and that is the evidence to cite:
 
 ```bash
-git -c core.quotePath=false diff --name-only <the head the REVIEW session opened with> HEAD
+git -c core.quotePath=false diff --name-only --no-renames <the head the REVIEW session opened with> HEAD
 ```
 
 Every path there outside `<HANDOFF_DIR>/<mission>/`, `TODO_FILE` and `tests/health-baseline.txt` is
@@ -1211,9 +1287,14 @@ unsatisfiable by construction. `bypassPermissions` is never the kit's default.
 Since the 2026-09-03 spec every phase also gets **the hat's boundary**: `--disallowedTools` with
 `HAT_DENY_BASE` (the tools no phase used in 43 measured sessions — cron, worktree, remote trigger,
 web search…) plus the `disallowedTools:` line of the phase's `agents/<hat>.md` (tool **names**)
-plus its `permissionsDeny:` line (permission **rules**, `Bash(git push:*)`), and
-`--strict-mcp-config` whenever the hat's `mcp:` is empty — which is every hat today. A deny beats
-an allow, so `Bash` stays allowed while `Bash(git push:*)` is denied to every hat but the
+plus its `permissionsDeny:` line (permission **rules**, `Bash(git push:*)`).
+Claude receives `--strict-mcp-config` and the selected STDIO
+definitions when the hat requests authorized names. The Codex adapter
+applies the same selection, and the role prompt allows only those servers.
+Each catalog entry can name exported variables needed by the server.
+[Operator authorization](../config/schema.md#operator-mcp-authorization)
+
+A deny beats an allow, so `Bash` stays allowed while `Bash(git push:*)` is denied to every hat but the
 publisher. `sdd run --dry-run` prints a `boundary:` line per phase with exactly what will be
 passed; `tests/check-dry-run.sh` asserts it.
 
@@ -1609,7 +1690,7 @@ escalation records a refusal before launch.
 | `launch_id` | string | on rows other than a Codex launch or its matching session or planner usage row | Local UUID for a single provider invocation, distinct from the native thread ID even on a retry. |
 | `engine`, `effort`, `session` | strings, with a nullable session ID | `engine` and `effort` are absent on legacy Claude session rows | A Codex session records the selected engine and effort and the native thread ID if observed. |
 | `usage`, `estimated_cost_usd`, `estimate_basis` | object, number, object (nullable) | outside Codex session and planner usage rows | Observed token totals and the reference estimate, with its pricing assumptions or reason for absence. They do not change `cost_usd`. |
-| `kind` | string enum: `increment-blocked` \| `dirty-tree` \| `handoff-blocked` \| `app-down` \| `session-died` \| `budget-exhausted` \| `no-progress` \| `no-work` \| `retry-gate-red` \| `hat-crossed` \| `foreign-commit` \| `kit-touched` \| `review-to-draft` \| `adr-check` \| `codex-delegation` | on rows other than `blocked` and `degraded` | Which escalation path fired. It is an ESCALATION-ONLY column: `autonomy_close_row()` writes no `kind`, and a recorded ticket closure escalates nothing, so the fourth event belongs in this clause rather than carrying a placeholder. `increment-blocked`, `dirty-tree` and `handoff-blocked` are deliberate Jidoka (they can be a *good* sign); `budget-exhausted` and `no-progress` are pure friction. `retry-gate-red` arrived in 2026-09-11 and is the narrowest of them: `sdd retry` is the human's hand on the phase, and when its single session leaves the gate still red the run ends on rc 3 — which it used to do in **silence**, with no row here and no `BLOCKED` line in the journal, so the loudest friction signal the rubric has reached the judge as one quiet session with a failing gate. It is deliberately not `no-progress`: that one claims two sessions moved nothing, and a retry spends one session which may well have moved the disk (`moved` rides on the session row beside it). Since 2026-09-03 `budget-exhausted` also fires from the **mission** ceiling (`BUDGET_MISSION_USD`, before a phase opens, `gate_why` starting with `mission budget:`), not only from the phase ceiling. `dirty-tree` is the oldest of the three and was **missing from this row** until `20260828-o-gate-sabe-que-o-app-caiu` went looking — the row that warns a kind can be added to the code and not to the table is the row that had one, which is exactly the open tail it describes. It fires from `cmd_run`'s EXEC pre-check and always names EXEC: a phase that died mid-way leaves the tree uncommitted, the suite then runs against changes nobody approved and comes back red, every increment still reads `done`, so EXEC is re-derived and another session opens against the same wall — about US$ 25 a lap, with no end condition, and no session may commit or discard on a human's behalf. `handoff-blocked` arrived with `20260826-o-laco-da-qa`: the phase's own handoff declares `status: blocked`, which already meant "the line stopped and a human has to act", so the runner escalates on that declaration instead of charging the phase a second session to prove the same thing. It is written from both doors of `cmd_run`'s loop — the first pass and the inline retry — and names the phase whose handoff declared it. `app-down` is its environment-facing sibling: the e2e came back red **and** a TCP connect to `APP_URL` was refused — or it answered and its page does not carry `APP_EXPECT` (another product on the port, measured in LH-4) — so the line stops with the address named instead of charging QA a second opus session against a machine no session in this pipeline is allowed to start (bringing the environment up is the operator's job — see `config/schema.md`). Same two doors, same deliberate-Jidoka reading. What it never does is fire on doubt: an empty `APP_URL`, a URL the runner cannot parse, a bash built without `/dev/tcp`, an absent `timeout(1)` and an error string it does not recognise all read as *unknown*, and *unknown* escalates nothing — the probe may turn a red into a **named** red, never a green into a red. `session-died` arrived with `20260918-a-sessao-morreu-e-o-gate-levou-a-culpa` and is the only kind in this column whose marker is armed by **`run_phase` itself** rather than by a gate — so it takes precedence over the gate result after a phase returns. It reads `session_error` (see its row above): the harness said why the session ended, and it was not the agent's doing. Before it, such a session reached the ledger as `no-progress` — the runner bought a blind retry that died the same way, and the two fruitless sessions were recorded as the pipeline spinning, so an expired credential was charged to the kit in D12/D16. Measured once, on 2026-09-16 in `sales_quote`: 35 turns and US$ 4,56, plus the retry, plus an operator who read the gate's own refusal as the last word on the screen and spent the afternoon closing five registry bugs that had nothing to do with it. For Claude, an error without a diagnostic was not classified as a session death — the 6 of 11 errored sessions that died with `result: null` carry `null` and escalate nothing, and so does the budget ceiling, which is the kit's **designed** loop. ⚠️ **Declared limit:** both doors in `cmd_run`'s loop read this marker. A Codex `sdd retry` also reads it before accepting the gate. Claude retries still end on `retry-gate-red` when their gate fails. `cmd_close` does not go through `run_phase` and does not arm the marker. `no-work` arrived with `20260922-o-motivo-da-fase` (ADR 0010) and can stop the line **before** a session. In `20260921-amep-backend-0-1-0` the runner opened EXEC sessions over a checkpoint whose every row was `done` but one Commit cell was unreadable (a hash fenced in backticks): each session found no `pending` row, made a no-op commit, the commit moved HEAD, and `state_fingerprint` read that as progress — US$ 1,94 in two sessions before a human killed the third, and no end short of `BUDGET_MISSION_USD`. It fires when the phase is EXEC and the gate that just refused did so over an **unreadable cell** (`done` with no commit, a Commit cell that is not a SHA, a SHA that does not exist or is outside HEAD's history, a status outside the enum) — classified by the gate's marker, never by the text of `gate_why` — and when the same **step** comes back derived with the **same** `gate_why` twice in a row (`phase_step`: QA's sub-step, the phase everywhere else — keyed on the phase, every QA with an interface stopped after `QA:plan`, because `gate_QA` says `missing 30-handoff-qa.md` after the plan and the walk alike), **except** on the lap after a session that ended on its per-session budget (`error_max_budget_usd`, the kit's designed loop): that session may have committed half an increment without reaching the row, and the next one is the one that finishes it. A reason that cites a log is excluded from that second form: a session halfway through fixing a red suite may leave the sentence as it was (today every such log path is unique per execution, so the exclusion has no probe — declared at `gate_why_cites_log`). Three doors: the first pass of `cmd_run` (derived laps only, the last refusal before the session, **below** the Jidoka pre-checks and the ceilings, which keep their own kinds and the draft degradation), its inline retry (before the retry is bought, the unreadable cell only) and `sdd retry` (before its `intervention:` note — no session is opened to attribute it to; the unreadable cell only). It is deliberately not `no-progress`, which claims two sessions left the disk unmoved; here the disk may well have moved, and no session was worth opening. ⚠️ **Declared limit:** `sdd kaizen` keeps its own `no-progress` loop and has no `no-work` door. `foreign-commit` arrived on 2026-09-26 with issue #51 (ADR 0012): a commit WITHOUT the session's git label (`GIT_REFLOG_ACTION`) landed in the reflog window of a hat session and changed a path outside that hat's `writes:`. Before it, the same commit — measured in `lighthouse_project`, a human fixing an ADR from another shell during the TICKET phase — was written as `hat-crossed`, and the judge read a human's commit as friction of the kit version. It stops the line all the same, from the six doors of `hat_crossed_escalation`, so it is friction of the ENVIRONMENT, not of the hat; a session that strips its own label lands here instead of in `hat-crossed`, which is the declared cost of attributing by an artifact the session can touch. ⚠️ This column is a **documented enum with an open tail**: the runtime readers do not validate it (`is_escalation` is defined over `.event` alone and both aggregations `group_by(.kind)` dynamically), so a new kind is admitted, counted and printed rather than filed as `unrecognized` — which means a kind added to the code and not to this row goes unnoticed by every sensor. Adding one is a contract change: code and this table in the same commit. There are TWO `degraded` kinds. `review-to-draft` is the older: `PUBLISH_ON_REVIEW_BLOCKED=draft` and the review out of rounds, so Claude opens its publisher step and Codex returns a draft-only worker handoff (rc 2). **At most one `review-to-draft` row per `run_id`**. Claude redirects to draft PR at most once and keeps the normal PR guards and retry. If it returns to REVIEW with no review rounds left, it records `blocked` / `budget-exhausted` there without redirecting again. For Codex, use `sdd why <mission> PR` to verify the PR after the separately authorized worker act. Before that, the branch was re-entered every lap and wrote a row every lap — both readers agreeing on a wrong number, which is worse than one of them being wrong. `adr-check` is the second, and it arrived with `ADR_CHECK=warn`: the run reached EXEC with the mission's `adr:` unsatisfied, and derived the phase anyway. It is the instrument of a MIGRATION, not of a failure — a repo moving from `off` to `block` sits on `warn` until this row stops appearing — and without it "we are on warn and it is quiet" and "we are on warn and nobody is looking" would be the same sentence. **At most one per `run_id`**, written from `cmd_run`'s EXEC pre-check, on the way past the gate and before any session. ⚠️ Two declared limits, because the row is a count somebody will read: a lap that stops at the `blocked` Jidoka above it never reaches the line, and a run that never derives EXEC never writes one. So the row means "this run reached EXEC under `warn` with an unsatisfied `adr:`" — never "this repo is running `warn`". |
+| `kind` | string enum: `increment-blocked` \| `operator-increment` \| `dirty-tree` \| `handoff-blocked` \| `app-down` \| `session-died` \| `budget-exhausted` \| `no-progress` \| `no-work` \| `retry-gate-red` \| `hat-crossed` \| `foreign-commit` \| `kit-touched` \| `review-to-draft` \| `adr-check` \| `codex-delegation` | on rows other than `blocked` and `degraded` | Which escalation path fired. `operator-increment` records an EXEC stop before opening a session when the first unfinished increment belongs to the operator. It is an ESCALATION-ONLY column: `autonomy_close_row()` writes no `kind`, and a recorded ticket closure escalates nothing, so the fourth event belongs in this clause rather than carrying a placeholder. `increment-blocked`, `dirty-tree` and `handoff-blocked` are deliberate Jidoka (they can be a *good* sign); `budget-exhausted` and `no-progress` are pure friction. `retry-gate-red` arrived in 2026-09-11 and is the narrowest of them: `sdd retry` is the human's hand on the phase, and when its single session leaves the gate still red the run ends on rc 3 — which it used to do in **silence**, with no row here and no `BLOCKED` line in the journal, so the loudest friction signal the rubric has reached the judge as one quiet session with a failing gate. It is deliberately not `no-progress`: that one claims two sessions moved nothing, and a retry spends one session which may well have moved the disk (`moved` rides on the session row beside it). A retry that reaches a validated operator-owned increment records `operator-increment`. Since 2026-09-03 `budget-exhausted` also fires from the **mission** ceiling (`BUDGET_MISSION_USD`, before a phase opens, `gate_why` starting with `mission budget:`), not only from the phase ceiling. `dirty-tree` is the oldest of the three and was **missing from this row** until `20260828-o-gate-sabe-que-o-app-caiu` went looking — the row that warns a kind can be added to the code and not to the table is the row that had one, which is exactly the open tail it describes. It fires from `cmd_run`'s EXEC pre-check and always names EXEC: a phase that died mid-way leaves the tree uncommitted, the suite then runs against changes nobody approved and comes back red, every increment still reads `done`, so EXEC is re-derived and another session opens against the same wall — about US$ 25 a lap, with no end condition, and no session may commit or discard on a human's behalf. `handoff-blocked` arrived with `20260826-o-laco-da-qa`: the phase's own handoff declares `status: blocked`, which already meant "the line stopped and a human has to act", so the runner escalates on that declaration instead of charging the phase a second session to prove the same thing. It is written from both doors of `cmd_run`'s loop — the first pass and the inline retry — and names the phase whose handoff declared it. `app-down` is its environment-facing sibling: the e2e came back red **and** a TCP connect to `APP_URL` was refused — or it answered and its page does not carry `APP_EXPECT` (another product on the port, measured in LH-4) — so the line stops with the address named instead of charging QA a second opus session against a machine no session in this pipeline is allowed to start (bringing the environment up is the operator's job — see `config/schema.md`). Same two doors, same deliberate-Jidoka reading. What it never does is fire on doubt: an empty `APP_URL`, a URL the runner cannot parse, a bash built without `/dev/tcp`, an absent `timeout(1)` and an error string it does not recognise all read as *unknown*, and *unknown* escalates nothing — the probe may turn a red into a **named** red, never a green into a red. `session-died` arrived with `20260918-a-sessao-morreu-e-o-gate-levou-a-culpa` and is the only kind in this column whose marker is armed by **`run_phase` itself** rather than by a gate — so it takes precedence over the gate result after a phase returns. It reads `session_error` (see its row above): the harness said why the session ended, and it was not the agent's doing. Before it, such a session reached the ledger as `no-progress` — the runner bought a blind retry that died the same way, and the two fruitless sessions were recorded as the pipeline spinning, so an expired credential was charged to the kit in D12/D16. Measured once, on 2026-09-16 in `sales_quote`: 35 turns and US$ 4,56, plus the retry, plus an operator who read the gate's own refusal as the last word on the screen and spent the afternoon closing five registry bugs that had nothing to do with it. For Claude, an error without a diagnostic was not classified as a session death — the 6 of 11 errored sessions that died with `result: null` carry `null` and escalate nothing, and so does the budget ceiling, which is the kit's **designed** loop. ⚠️ **Declared limit:** both doors in `cmd_run`'s loop read this marker. A Codex `sdd retry` also reads it before accepting the gate. Claude retries still end on `retry-gate-red` when their gate fails. `cmd_close` does not go through `run_phase` and does not arm the marker. `no-work` arrived with `20260922-o-motivo-da-fase` (ADR 0010) and can stop the line **before** a session. In `20260921-amep-backend-0-1-0` the runner opened EXEC sessions over a checkpoint whose every row was `done` but one Commit cell was unreadable (a hash fenced in backticks): each session found no `pending` row, made a no-op commit, the commit moved HEAD, and `state_fingerprint` read that as progress — US$ 1,94 in two sessions before a human killed the third, and no end short of `BUDGET_MISSION_USD`. It fires when the phase is EXEC and the gate that just refused did so over an **unreadable cell** (`done` with no commit, a Commit cell that is not a SHA, a SHA that does not exist or is outside HEAD's history, a status outside the enum) — classified by the gate's marker, never by the text of `gate_why` — and when the same **step** comes back derived with the **same** `gate_why` twice in a row (`phase_step`: QA's sub-step, the phase everywhere else — keyed on the phase, every QA with an interface stopped after `QA:plan`, because `gate_QA` says `missing 30-handoff-qa.md` after the plan and the walk alike), **except** on the lap after a session that ended on its per-session budget (`error_max_budget_usd`, the kit's designed loop): that session may have committed half an increment without reaching the row, and the next one is the one that finishes it. A reason that cites a log is excluded from that second form: a session halfway through fixing a red suite may leave the sentence as it was (today every such log path is unique per execution, so the exclusion has no probe — declared at `gate_why_cites_log`). Three doors: the first pass of `cmd_run` (derived laps only, the last refusal before the session, **below** the Jidoka pre-checks and the ceilings, which keep their own kinds and the draft degradation), its inline retry (before the retry is bought, the unreadable cell only) and `sdd retry` (before its `intervention:` note — no session is opened to attribute it to; the unreadable cell only). It is deliberately not `no-progress`, which claims two sessions left the disk unmoved; here the disk may well have moved, and no session was worth opening. ⚠️ **Declared limit:** `sdd kaizen` keeps its own `no-progress` loop and has no `no-work` door. `foreign-commit` arrived on 2026-09-26 with issue #51 (ADR 0012): a commit WITHOUT the session's git label (`GIT_REFLOG_ACTION`) landed in the reflog window of a hat session and changed a path outside that hat's `writes:`. Before it, the same commit — measured in `lighthouse_project`, a human fixing an ADR from another shell during the TICKET phase — was written as `hat-crossed`, and the judge read a human's commit as friction of the kit version. It stops the line all the same, from the six doors of `hat_crossed_escalation`, so it is friction of the ENVIRONMENT, not of the hat; a session that strips its own label lands here instead of in `hat-crossed`, which is the declared cost of attributing by an artifact the session can touch. ⚠️ This column is a **documented enum with an open tail**: the runtime readers do not validate it (`is_escalation` is defined over `.event` alone and both aggregations `group_by(.kind)` dynamically), so a new kind is admitted, counted and printed rather than filed as `unrecognized` — which means a kind added to the code and not to this row goes unnoticed by every sensor. Adding one is a contract change: code and this table in the same commit. Forced EXEC with an operator-owned checkpoint records `adr-check` as a blocked event when an ADR refusal prevents the ownership check. There are TWO `degraded` kinds. `review-to-draft` is the older: `PUBLISH_ON_REVIEW_BLOCKED=draft` and the review out of rounds, so Claude opens its publisher step and Codex returns a draft-only worker handoff (rc 2). **At most one `review-to-draft` row per `run_id`**. Claude redirects to draft PR at most once and keeps the normal PR guards and retry. If it returns to REVIEW with no review rounds left, it records `blocked` / `budget-exhausted` there without redirecting again. For Codex, use `sdd why <mission> PR` to verify the PR after the separately authorized worker act. Before that, the branch was re-entered every lap and wrote a row every lap — both readers agreeing on a wrong number, which is worse than one of them being wrong. `adr-check` is the second, and it arrived with `ADR_CHECK=warn`: the run reached EXEC with the mission's `adr:` unsatisfied, and derived the phase anyway. It is the instrument of a MIGRATION, not of a failure — a repo moving from `off` to `block` sits on `warn` until this row stops appearing — and without it "we are on warn and it is quiet" and "we are on warn and nobody is looking" would be the same sentence. **At most one per `run_id`**, written from `cmd_run`'s EXEC pre-check, on the way past the gate and before any session. ⚠️ Two declared limits, because the row is a count somebody will read: a lap that stops at the `blocked` Jidoka above it never reaches the line, and a run that never derives EXEC never writes one. So the row means "this run reached EXEC under `warn` with an unsatisfied `adr:`" — never "this repo is running `warn`". |
 | `run_id` | string (uuid) | on Codex launch receipts | One per `cmd_run`/`cmd_retry` invocation. Groups the rows carrying `run_id` (Codex launch receipts link by `launch_id`) — "this mission needed N runs" is a `run_id` count. |
 | `invocation` | string enum: `run` \| `retry` \| `close` \| `note-manual` | on Codex launch receipts | Which command opened the session: `sdd run`, `sdd retry` or — since 2026-09-11 — `sdd close`; or, on the `manual` row, the command that wrote it without opening one, `sdd note-manual` (since `20261004-lote-4-a-catraca-zera`). Answers "who opened the session", not "was this an in-loop retry" — that is `auto_retry`. ⚠️ **Declared limit: four values for five writers.** `sdd kaizen` also spends a session (phase `KAIZEN`, through `run_phase`) and stamps `invocation: "run"`, so this field cannot separate the judge's own sessions from a pipeline run — what separates them is `phase == "KAIZEN"`, which is exactly how both readers exclude the judge from the axis (`$meta`). Found as r3 finding #7 of the 2026-09-11 judge mission; not fail-open (no reader draws "who wrote it" off this field), so it is written here rather than in `TODO.md`, by the D15 rule. |
 | `kit_sha` | string \| `null` | on Codex launch receipts | `null` when `$SDD_HOME` is not a git checkout. Short SHA of the kit's own HEAD when the row was written — the raw fact, kept as is. It is also what the kit guard (`kit_guard_check`) compares, together with `kit_dirty` and, since #233, the kit's dirty tree by path and content (`kit_guard_tree`, kept by the guard and never written to the ledger): the guard asks "did the kit move at all", and the incident it exists for (`2d28d13`) was a commit of `TODO.md`. On rows without `kit_rev` it is still the judge's axis. |
@@ -1635,7 +1716,7 @@ escalation records a refusal before launch.
 | `dur_s` | integer \| `null` | on escalation rows | Wall-clock seconds the session took. Present on `close` rows too (see below). |
 | `cost_usd` | number \| `null` | on escalation rows | The session's cost in USD, `null` (never the string `"?"`) when the session's JSON log carried no cost field. ⚠️ Present on `event:"close"` rows since 2026-09-11, together with `dur_s`, `turns`, `cache_read` and `harness`: `sdd close` buys a real paid session, and until r1 finding #7 of the 2026-09-11 judge mission the close row said which session was spent and nothing about the money — so D12 (US$ per merged PR) counted every close in the kit's history as free. They arrive as arguments and not through the `LAST_PHASE_*` globals, because `cmd_close` does not go through `run_phase`; empty maps to `null` through `tonumber?` and never to `0`, since unmeasured is not free. |
 | `turns` | integer \| `null` | on rows other than `session` and `close`; `null` when the session's JSON log carried no `num_turns` | How many turns the session spent, from the same distilled `result` object `cost_usd` comes out of. The other half of what a session cost, and the half money alone cannot separate: a phase that got cheaper by spending **fewer turns** and one that got cheaper by luck read the same in dollars, and they ask for opposite next moves. Cache-read grows with turns² (corr 0.94 over the 28 real REVIEW rounds measured on 2026-09-01) and is about 30% of the bill, so the turn count is the lever the money is a shadow of. Added by `20260901-o-revisor-so-acha` to size the sessions of a REVIEW phase that no longer fixes in place; `null` on every row written before it, and no reader guesses it back from prose — unlike `pending_before` and `rounds_before`, the fact was never written anywhere else. No view reads this column — `sdd autonomy` and `sdd kaizen --series` aggregate money and outcome, never turns — so here it is a raw instrument for `jq`. The per-phase turn count a human reads is `sdd census <mission>`, which sums the same `num_turns` straight from the session logs in `.sdd/logs/` (gitignored, one checkout); this column, in `autonomy_log_path`, is the copy that outlives them. |
-| `mcp_seen` | number \| null | on `event:"session"` rows | MCP servers the session could see that its hat did not declare (`mcp:`), read off the stream's `init` line. `null` = no init line (the session died before one). Any value above 0 stops the line (`hat-crossed`). |
+| `mcp_seen` | number \| null | on `event:"session"` rows | Claude counts undeclared servers in the observed `init` inventory. Codex counts unique calls to undeclared or unidentified servers. `null` records an unavailable inventory when there is no observed violation. Any value above 0 stops the line (`hat-crossed`). |
 | `tools_leaked` | number \| null | idem | tools from the deny list still listed in `init` — the harness did not honour `--disallowedTools`. Above 0 stops the line. |
 | `denials` | number \| null | idem | `permission_denials` of the result: how often the session asked for what its hat denies. Not an escalation — a fact about the hat's fit. |
 | `harness` | string \| null | idem | `claude_code_version` of the `init` line — the machine the kit ran on. `null` = no init line. `sdd kaizen --series` lists the versions of each `kit_sha` slice; a bump inside a window is a confounder the judge can now see (2.1.259 → 2.1.263 took `Bash` from every hat on 2026-09-06, and no row said so). |
@@ -2035,8 +2116,14 @@ kanban, and the line disappears once the verdict exists.
 
 ## The worker
 
+For a signed Codex campaign without a terminal, see the
+[headless launch and recovery procedure](../commands/sdd-worker.md#headless-launch-and-recovery).
+Campaign ownership has its own scope in the common Git directory. If a stop request reports
+`CHECKOUT-UNAVAILABLE`, inspect the reported environment or permission failure. When the owner
+changes during the request, consult `show` before retrying.
+
 The runner owns **one** mission: its phases, its gates, its ledger rows. The **campaign worker**
-owns a queue of them — an interactive session that plans, approves, runs, reviews and merges one
+owns a queue of them — a session that plans, approves, runs, reviews and merges one
 mission after another, inside a level of autonomy the owner signed
 ([ADR 0022](adr/0022-the-worker-is-a-session-orchestrator.md), which revises D1, D2 and D5 of the
 worker roadmap of 2026-09-22 and sets its timer-fired tick aside). It is not the Bash worker of
@@ -2077,11 +2164,15 @@ both before approval and reports an unavailable skill according to the target's 
 
 ### Codex campaigns
 
-Set `harness: codex`, `plan_model: gpt-6.2-astra`, and `exec_model: gpt-6.2-sol`.
+Set `harness: codex`, `plan_model: gpt-6.3-astra`, and `exec_model: gpt-6.2-sol`.
+The relay's model and effort are `CODEX_PLAN_MODEL` and `CODEX_PLAN_EFFORT` in `.sdd/config.sh`;
+keep `plan_model:` equal to the model.
 Use the [Codex planner relay](plan-only.md#codex-planner), then run preflight and launch the
 runner from the mission worktree with `PHASE_ENGINE=codex`. The preflight checks that Codex
-can open a command inside its sandbox. EXEC and DOCS use Sol at `medium`. QA and REVIEW
-use Sol at `xhigh`, including the worker's review rounds. The normal gates, checkout owner,
+can open a command inside its sandbox. Each phase reads its model and effort from
+`CODEX_PHASE_MODEL`, `CODEX_MODEL_<PHASE>` and `CODEX_EFFORT_<PHASE>` (ADR 0034). By default
+EXEC and DOCS use Sol at `medium`, and QA and REVIEW use Sol at `xhigh`, including the worker's
+review rounds. The normal gates, checkout owner,
 handoffs, and publisher's merge prerequisites apply.
 
 Before each model session, `sdd-worker codex-run --mission <mission-dir> --phase <phase> [--model <model>]` verifies
@@ -2299,6 +2390,7 @@ stderr and leaves rc 2 for ordinary calls. A Codex guard can refuse an unavailab
 
 | Call | Stdout | rc |
 |---|---|---|
+| `sdd-worker headless <campaign-dir>` | verified campaign supervisor and log path | 0 launched; 1 refused; 2 invalid arguments; 75 campaign lock held |
 | `sdd-worker delegate <campaign-dir>` | the six keys and the lot ceilings, then `signed <file> — commit it: …` or `not signed — <reason>` | 0 signed, or the answer was not `y`; 1 illegible, expired, changed after it was shown (it signs the terms it showed) or while the signature was written, or a write that failed; 66 nothing on stdin |
 | `sdd-worker level <campaign-dir> [--lot L<n>]` | `level <name> — <reason>` | 0; 1 on `assisted — unread: …`, when the checkouts of the campaign do not read or no copy of the terms can be made |
 | `sdd-worker allows <campaign-dir> <act> --mission <mission-dir>`, and `sdd-worker allows <campaign-dir> plan --lot L<n>` | `allowed <act> at <level>`, or `ask <act> needs <floor>, effective <level> — <reason>` | 0 allowed; 1 back to the owner, a mission of another campaign, with no `lot:` or with a lot not covered among them; 2 not an act, no flag or the flag the act does not take, or a folder with no `00-missao.md` (every act is of one lot, and the lot's ceiling is the act's) |
@@ -2307,6 +2399,7 @@ stderr and leaves rc 2 for ordinary calls. A Codex guard can refuse an unavailab
 | `sdd-worker next <campaign-dir>` | `<act> <lot> <mission or -> — <reason>`, and `ahead plan <lot>` when the lot after a run or a review has no mission yet | 0; 1 on a `stop` line (`stop - - — unread: …` when the checkouts or the base do not read); 3 when `gh` did not answer |
 | `sdd-worker pr-grill <mission-dir>` | numbered grill decisions from the committed mission, or no output when there are none | 0 rendered; 1 unreadable mission or choices; 2 invalid arguments |
 | `sdd-worker pr-ready <mission-dir> <pr>` | `ready <full head sha>`, or `not-ready <item>: <reason>` | 0 ready; 1 not ready; 3 when `gh` did not answer |
+| `sdd-worker review-suite <mission-dir> <head>` | admits the checkout, verifies the resolved mission directory, runs the full configured suite and may emit evidence after the final checkout check | 0 suite passed on that checkout; nonzero admission, suite or checkout check failed |
 | `sdd-worker review-ci <mission-dir> <pr>` | suite output and `local/ci <head sha> <result> (TEST_CMD rc <code>)` after publication | 0 suite passed and status published; 1 refused or suite failed; 3 GitHub evidence unreadable or write unverified |
 | `sdd-worker review-findings <mission-dir> <pr> [--resolve]` | review, thread and follow-up comment records as JSON lines, or a reason why findings remain | 0 complete inventory or no findings left after resolution; 1 refused or pending; 3 incomplete GitHub evidence or unverified write |
 
@@ -2474,7 +2567,8 @@ naming the first that fails:
 4. `threads`: every page was read and every review thread is resolved. Both inventory and
    readiness reject malformed comment metadata, even on a resolved thread. Only an already resolved
    thread may omit the comments field. A resolved thread with a disposition in the round still has to
-   match the finding recorded there.
+   match the finding recorded there. A terminal CodeRabbit acknowledgment on a resolved thread
+   can recover the exact prior finding only with the authenticated worker's original reply.
 5. `mergeable`: the pull request is `OPEN` and `MERGEABLE`;
 6. `head`: the local `HEAD` is that sha;
 7. `local/ci`: the newest status on that sha in this context from the authenticated GitHub
@@ -2489,6 +2583,20 @@ naming the first that fails:
    including fences in list items, do not count. A list starting at a number other than 1 cannot
    interrupt a paragraph and hide the following section heading. Two real decision sections
    block publication and merge.
+
+#### Review suite evidence
+
+A REVIEW can reuse the full kit suite only from the runner's current boot or the worker's
+`review-suite` result for that invocation. Evidence production is enabled for `sdd_agents` with
+`TEST_CMD=tests/run-all.sh`. Other configurations run the configured suite without an offer.
+The mission directory argument accepts a trailing
+slash or `/.`. The reviewer verifies the producer's original log
+against the same clean checkout, HEAD, configuration, command and execution environment.
+Verification includes the actual bytes and modes of tracked files. Ignored files outside
+`.sdd/logs` prevent a reusable proof.
+Missing or changed evidence makes the reviewer run the full configured suite. The round's
+`gate:` records the suite's rc and original producer and log when reused, independently of the
+Check verdict. Runner gates revalidate after the phase.
 
 The `review` act supplies this status with `sdd-worker review-ci <mission-dir> <pr>` after pushing
 the finished round. It checks that the open PR head equals the clean local checkout, writes
