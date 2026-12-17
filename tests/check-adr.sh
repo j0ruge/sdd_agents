@@ -885,7 +885,7 @@ case "$ADR_RACE_ROLE:$ADR_RACE_MODE:$tool" in
   second:*:flock)
     # A separate nonblocking attempt proves the first allocator holds the same lock.
     rc=0
-    PATH="$ADR_RACE_PATH" flock -n -E 73 "$2" || rc=$?
+    PATH="$ADR_RACE_PATH" flock -n -E 73 "$@" || rc=$?
     if [ "$rc" -ne 73 ]; then
       printf 'fixture: expected contention on the second allocator, got rc %s\n' "$rc" >&2
       exit 93

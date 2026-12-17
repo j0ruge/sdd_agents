@@ -6781,6 +6781,9 @@ mut_ADR_alloc_unlocked() {
 mut_ADR_alloc_worktree_lock() {
   sed -i '/^adr_new() {/,/^}/ s@>>"\$common/sdd-adr-allocation.lock"@>>"$root/.sdd/adr-allocation.lock"@' "$1"
 }
+mut_ADR_alloc_shared_lock() {
+  sed -i '/^adr_new() {/,/^}/ s@flock -x "\$adr_lock_fd"@flock -s "$adr_lock_fd"@' "$1"
+}
 
 # The preflight exists to answer "will the phases run here?" before a session is paid for. Reading
 # $ADR_CHECK raw instead of through the shared validator, it certifies `ADR_CHECK=bogus` with
@@ -8901,6 +8904,7 @@ CATALOG=(
   ADR_alloc_no_excl
   ADR_alloc_unlocked
   ADR_alloc_worktree_lock
+  ADR_alloc_shared_lock
   ADR_alloc_refs_unread
   ADR_alloc_worktrees_unread
   ADR_alloc_source_unnamed
