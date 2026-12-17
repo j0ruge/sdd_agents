@@ -81,3 +81,9 @@ o resultado de um squash sintético. [Comentário do Codex](https://github.com/j
 ## Participação do Copilot
 
 A cota impediu a revisão do Copilot. [Aviso no GitHub](https://github.com/j0ruge/sdd_agents/pull/602#pullrequestreview-6390890935)
+
+## Disposições
+
+review-disposition review 6390890935 889b4fdc74a37111d2f641b09f6cb8234bf1c83f 9adcb9ee435d8753410c1026a3cc1abc21317aab O aviso registra que a cota impediu a revisão do Copilot.
+review-disposition review 6390962634 4b7e20bf45b43d8df4993c3cc84501b3e3a253b1 9adcb9ee435d8753410c1026a3cc1abc21317aab O corpo aponta ao comentário do I6. O head publicado e o merge previsto no worker devolveram 5, e o controle após a baixa preservou os 17 pares históricos.
+review-disposition thread PRRT_kwDOT4v71c7FjVs8 85eca5539cdceb0f67fc52d1795557be6b5947ca 9adcb9ee435d8753410c1026a3cc1abc21317aab O ato assinado usa merge commit e preserva os cinco ancestrais. O I6 retornou 5 no head publicado, no merge de fixture e após a baixa na fixture.
