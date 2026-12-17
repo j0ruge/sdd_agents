@@ -61,3 +61,4 @@
 - 2026-12-17 02:42 · `I5` · A contagem anterior comparava 20 marcas da revisão com duas da base e devolvia 18. Os 17 pares previstos foram confirmados no commit original, na revisão e no merge. O Check I5 retornou `0 17`. A prova recusou hash trocado, título ausente antes do merge, duplicidade e substituição com a mesma contagem global. Depois da baixa, o par no merge ancestral segue aceito.
 
 - 2026-12-17 02:43 · `I6` · O selftest recusou baixa antes da integração, título aberto sem marca, hash divergente e merges com marca ausente ou trocada. A baixa após o merge que contém o par passou. O Check I6 retornou `0 5` para os cinco títulos da missão. O TODO mediu 72 itens com âncoras e catraca válidas.
+- intervention: sdd note-manual (the phase was recorded from the CLI as done by hand) — EXEC — 2026-12-17 02:43 · written by the runner
