@@ -167,6 +167,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Saída humana e cosmética
 
+- [ ] **O fim da sessão de QA deixa o gate em execução sem aviso** —
+  `bin/sdd:2205` (`gate-qa-test`) — na L7c, `sdd run --max-phases 1` exibiu `session ended` e
+  manteve a posse do checkout enquanto `gate-qa-test` rodou por 25 min. A posse foi liberada ao sair com rc 0.
+  Anunciar o início do gate e mostrar que o runner ainda detém o checkout até a conclusão da rodada.
+  — descoberto pela sessão orquestradora na missão `20261217-l7c-contrato-do-planner` (2026-12-17)
+
 ### Comentário e registro
 
 - [ ] **A contagem da varredura de credenciais da r15 carece do resultado bruto** —
