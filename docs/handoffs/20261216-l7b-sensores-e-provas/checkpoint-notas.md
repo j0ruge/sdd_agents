@@ -67,3 +67,5 @@
 
 - 2026-12-17 03:20 · `I4` · A segunda verificação mostrou que o controle precisava usar o modo de trava solicitado pelo próprio alocador. A tentativa sem espera agora encaminha seus argumentos originais. O controle íntegro ficou verde. Uma trava compartilhada, uma trava isolada por worktree, a falta de trava e a remoção do rollback foram detectadas no sandbox. O catálogo verificou 1034 âncoras.
 - 2026-12-17 04:33 · `F1` · Reprodução em `30-handoff-qa.md` (seção F1). O autocontrole herdou o repositório Git do chamador, retornou 1 e alterou a configuração do repositório descartável.
+
+- 2026-12-17 04:36 · `F1` · O QA nativo reproduziu a herança de GIT_DIR e GIT_WORK_TREE e confirmou a alteração da configuração em um repositório isca. O vermelho ocorreu antes da correção. A fixture agora usa o isolador do kit antes de qualquer operação Git. O controle executado no sandbox com o ambiente herdado conferiu HEAD, refs, configuração e árvore do repositório isca. O autoteste e os cinco pares passaram; Check F1 `0 1`.
