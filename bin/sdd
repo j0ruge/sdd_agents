@@ -67,6 +67,8 @@ _resolve_self() {
 }
 SDD_HOME="$(_resolve_self)"
 readonly SDD_HOME
+# Capture the operator's catalog before sourcing the target's configuration.
+readonly SDD_LAUNCH_MCP_CONFIG="${SDD_MCP_CONFIG:-}"
 
 # ---------------------------------------------------------------------------
 # Output
@@ -146,7 +148,7 @@ load_config() {
     || die "$CONFIG_FILE does not exist. Run 'sdd install' at the root of the target repo."
   bash -n "$CONFIG_FILE" || die "$CONFIG_FILE has a bash syntax error"
   # Only the selected checkout's config may opt its test suite in.
-  CODEX_TEST_LOOPBACK=off
+  unset CODEX_TEST_LOOPBACK
   # shellcheck disable=SC1090
   source "$CONFIG_FILE"
 
@@ -154,7 +156,15 @@ load_config() {
   : "${E2E_CMD:=}"; : "${E2E_DIR:=e2e}"; : "${APP_URL:=}"; : "${APP_EXPECT:=}"
   : "${HANDOFF_DIR:=docs/handoffs}"; : "${QA_DOCS_PATH:=docs/qa}"; : "${TODO_FILE:=TODO.md}"
   : "${PHASE_ENGINE:=claude}"; : "${CODEX_PHASE_MODEL:=gpt-6.2-sol}"
-  export -n PHASE_ENGINE CODEX_PHASE_MODEL
+  : "${CODEX_PLAN_MODEL:=gpt-6.3-astra}"; : "${CODEX_PLAN_EFFORT:=high}"
+  # The other Codex phases that open a session, with ADR 0026's choices as the defaults.
+  : "${CODEX_MODEL_QA:=gpt-6.2-sol}"; : "${CODEX_MODEL_REVIEW:=gpt-6.2-sol}"
+  : "${CODEX_MODEL_DOCS:=gpt-6.2-sol}"; : "${CODEX_MODEL_TICKET:=gpt-6.2-sol}"
+  : "${CODEX_EFFORT_EXEC:=medium}"; : "${CODEX_EFFORT_QA:=xhigh}"; : "${CODEX_EFFORT_REVIEW:=xhigh}"
+  : "${CODEX_EFFORT_DOCS:=medium}"; : "${CODEX_EFFORT_TICKET:=medium}"
+  local -a codex_phase_keys=(CODEX_MODEL_QA CODEX_MODEL_REVIEW CODEX_MODEL_DOCS CODEX_MODEL_TICKET
+    CODEX_EFFORT_EXEC CODEX_EFFORT_QA CODEX_EFFORT_REVIEW CODEX_EFFORT_DOCS CODEX_EFFORT_TICKET)
+  export -n PHASE_ENGINE CODEX_PHASE_MODEL CODEX_PLAN_MODEL CODEX_PLAN_EFFORT "${codex_phase_keys[@]}"
   case "$PHASE_ENGINE" in
     claude|codex) ;;
     *) die "PHASE_ENGINE must be claude or codex, got: '$PHASE_ENGINE'" ;;
@@ -165,10 +175,18 @@ load_config() {
   if [ "$PHASE_ENGINE" = codex ] && [[ ! "$CODEX_PHASE_MODEL" =~ ^[abcdefghijklmnopqrstuvwxyz0123456789][abcdefghijklmnopqrstuvwxyz0123456789._-]*$ ]]; then
     die "CODEX_PHASE_MODEL must be a literal Codex model id"
   fi
-  case "$CODEX_TEST_LOOPBACK" in
+  local codex_phase_key
+  if [ "$PHASE_ENGINE" = codex ]; then
+    for codex_phase_key in "${codex_phase_keys[@]}"; do
+      [[ "${!codex_phase_key}" =~ ^[abcdefghijklmnopqrstuvwxyz0123456789][abcdefghijklmnopqrstuvwxyz0123456789._-]*$ ]] ||
+        die "$codex_phase_key must be a literal Codex id, got: '${!codex_phase_key}'"
+    done
+  fi
+  case "${CODEX_TEST_LOOPBACK-off}" in
     off|on) ;;
     *) die "CODEX_TEST_LOOPBACK must be off or on" ;;
   esac
+  : "${CODEX_TEST_LOOPBACK:=off}"
   : "${MODEL_EXEC:=opus}"; : "${MODEL_QA:=opus}"; : "${MODEL_REVIEW:=opus}"
   : "${MODEL_DOCS:=opus}"; : "${MODEL_PUBLISH:=sonnet}"; : "${MODEL_TICKET:=sonnet}"
   : "${MODEL_KAIZEN:=opus}"
@@ -1170,11 +1188,12 @@ log_dir() {
 # a claim — it is pinned by its own differential fixture in tests/check-gates.sh, next to this
 # one, which goes red the moment either ordering changes under it.
 latest_matching() {
-  local pattern="$1"
+  local pattern="$1" exclude="${2:-^$}"
   # `|| true`: with no match, `ls` fails and `pipefail` would propagate the error into the
   # caller's assignment — inside a gate that would read as a silent failure instead of "absent".
   # shellcheck disable=SC2012,SC2086
-  ls -1d $pattern 2>/dev/null | sort -V | tail -1 || true
+  ls -1d $pattern 2>/dev/null |
+    SDD_LATEST_EXCLUDE="$exclude" awk '$0 !~ ENVIRON["SDD_LATEST_EXCLUDE"]' | sort -V | tail -1 || true
 }
 
 # mission_base_refs — the commits the mission branch is measured against, one per line: the local
@@ -1675,10 +1694,21 @@ GATE_EXEC_TOTAL=""
 # cell site immediately before its `return 1`. Read in the parent shell only (derive_phase and the
 # direct gate calls of cmd_run/cmd_retry) — through `$(current_phase)` it dies with the subshell.
 GATE_EXEC_CELL=0
+GATE_EXEC_OPERATOR=""
+GATE_EXEC_BLOCKED=0
+GATE_EXEC_ADR_DENIED=0
+
+operator_exec_reason() {
+  printf "increment %s is waiting for the operator. Follow %s/01-plano.md, then 'sdd run %s'.\n" \
+    "$1" "$MISSION_DIR" "$MISSION"
+}
 
 gate_EXEC() {
   GATE_EXEC_DIRTY=0
   GATE_EXEC_CELL=0
+  GATE_EXEC_OPERATOR=""
+  GATE_EXEC_BLOCKED=0
+  GATE_EXEC_ADR_DENIED=0
   # Emptied on ENTRY, the same reset GATE_EXEC_DIRTY and GATE_APP_DOWN get one screen up and for
   # the same reason: a gate that refuses below must not hand its caller the numbers of the gate
   # before it.
@@ -1686,7 +1716,10 @@ gate_EXEC() {
   GATE_EXEC_TOTAL=""
   # DRIFT, and only drift: PLAN already refused an undecided `adr:`, so what reaches here is a
   # mission whose ADR was on disk when the human approved the plan. This asks whether it still is.
-  adr_gate_verdict exec || return 1
+  if ! adr_gate_verdict exec; then
+    GATE_EXEC_ADR_DENIED=1
+    return 1
+  fi
   local rows; rows="$(checkpoint_rows)"
   [ -n "$rows" ] || { GATE_WHY="checkpoint.md is empty"; return 1; }
 
@@ -1694,8 +1727,10 @@ gate_EXEC() {
   # below. Two counts of one file is the defect this whole mission is about — the ledger's
   # `pending_after` and the gate's own "N of M" have to be the same reading or the judge is
   # comparing a number against prose that disagrees with it.
-  local id status commit
-  while IFS="$CK_SEP" read -r id _ _ status commit; do
+  local id title status commit operator_row first_open="" operator_id=""
+  while IFS="$CK_SEP" read -r id title _ status commit; do
+    operator_row=0
+    if [[ "$title" == '[operator] '* ]]; then operator_row=1; fi
     case "$status" in
       done)
         if [ -z "$commit" ] || [ "$commit" = "—" ] || [ "$commit" = "-" ]; then
@@ -1727,9 +1762,13 @@ gate_EXEC() {
           return 1
         fi
         ;;
-      # Valid and nothing to check — the arm exists so the enum stays exhaustive and the `*)` below
-      # keeps meaning "not one of the four". Counting them is checkpoint_tally's job, below.
-      pending|doing|blocked) ;;
+      pending|doing)
+        if [ -z "$first_open" ]; then
+          first_open="$id"
+          if [ "$operator_row" = 1 ]; then operator_id="$id"; fi
+        fi
+        ;;
+      blocked) ;;
       # Empty is what a row with fewer than five cells hands over (checkpoint_rows pads it the way
       # GFM renders it, issue #224): `invalid status ''` would name a status nobody wrote.
       '') GATE_EXEC_CELL=1
@@ -1766,10 +1805,19 @@ gate_EXEC() {
   # over a stopped line. Found by sdd-qa on 2026-08-30 with a real `sdd run`; the row it would have
   # spoiled exists in the real ledger. Blocking is not closing, which is also what `sdd autonomy`'s
   # own usage text promises.
-  if [ "$blocked" -gt 0 ]; then GATE_WHY="$blocked increment(s) 'blocked' — Jidoka: the line stops"; return 1; fi
+  if [ "$blocked" -gt 0 ]; then
+    GATE_EXEC_BLOCKED=1
+    GATE_WHY="$blocked increment(s) 'blocked' — Jidoka: the line stops"
+    return 1
+  fi
 
   GATE_EXEC_PENDING="$pending"
   GATE_EXEC_TOTAL="$total"
+  if [ -n "$operator_id" ]; then
+    GATE_EXEC_OPERATOR="$operator_id"
+    GATE_WHY="$(operator_exec_reason "$operator_id")"
+    return 1
+  fi
 
   if [ "$pending" -gt 0 ]; then GATE_WHY="$pending of $total increment(s) still to execute"; return 1; fi
 
@@ -1927,8 +1975,6 @@ gate_QA() {
   handoff_tldr_ok "$h" || return 1
 
   local st; st="$(frontmatter "$h" status)"
-  # The reason says what was read, never a property of the diff the runner did not measure.
-  if [ "$st" = "skipped" ]; then GATE_WHY="30-handoff-qa.md declares status: skipped"; return 0; fi
   # The marker, not the prose, is what cmd_run reads to escalate on the spot — see
   # GATE_HANDOFF_BLOCKED above. `blocked` means the line stopped and a human has to act (:1602);
   # QA is where that costs the most, because no agent in this pipeline may close the bugs that
@@ -1938,13 +1984,13 @@ gate_QA() {
     GATE_HANDOFF_BLOCKED=1
     GATE_WHY="30-handoff-qa.md has status: blocked"; return 1
   fi
-  # The enum, written POSITIVELY (issue #205): past the two arms above, `done` is the only value
-  # that may read as success. Before this line every other spelling fell through as `done` — the
+  # The enum, written POSITIVELY (issue #205): `done` and `skipped` may pass after freshness checks.
+  # Before this guard every other spelling fell through as `done` — the
   # template's literal `<done | blocked | skipped>`, `BLOCKED`, `blocked # waiting`, an empty value
   # and a missing line among them, so a handoff that MEANT to stop the line passed the gate. The
   # artifact has an owner (sdd-qa writes it), so the refusal is satisfiable; a value repeated lap
   # after lap is the same reason on the same step, which no_work_check stops.
-  if [ "$st" != "done" ]; then
+  if [ "$st" != "done" ] && [ "$st" != "skipped" ]; then
     GATE_WHY="30-handoff-qa.md has invalid status '$st' (use done|blocked|skipped)"; return 1
   fi
   # Freshness (ADR 0018 §2): a handoff not rewritten after the last done F<n> still says the fix is
@@ -1952,15 +1998,23 @@ gate_QA() {
   # asks of the report, through the same qa_fix_ahead_of. Read before the interface split, so it
   # holds both paths. Its owner is sdd-qa (§ 6, "Commit everything"), reached by the close that
   # qa_substep answers once the retest committed the report (with an interface), at once without
-  # one. `skipped` and `blocked` returned above and are not asked. Declared limit (D21 of
-  # 20261012-a-rota-da-qa): only F<n> is read, so an R<n> of the REVIEW after the QA neither asks
-  # for the handoff again nor re-checks a `skipped` against the diff it changed (in TODO.md).
+  # one. The F<n> check applies to completed walks. Review corrections also revalidate a skip.
   # MISSION_DIR is "$REPO_ROOT/$HANDOFF_DIR/<mission>" (resolve_mission), so the prefix holds.
-  local ahead; ahead="$(qa_fix_ahead_of "${h#"$REPO_ROOT"/}")"
+  local ahead handoff_path="${h#"$REPO_ROOT"/}"
+  if [ "$st" = "done" ]; then
+    ahead="$(qa_fix_ahead_of "$handoff_path")"
+    if [ -n "$ahead" ]; then
+      GATE_WHY="30-handoff-qa.md was not rewritten after ${ahead%% *} (${ahead#* }) — the sdd-qa close rewrites it once the fix is retested"
+      return 1
+    fi
+  fi
+  ahead="$(qa_review_ahead_of "$handoff_path" "$(frontmatter "$h" qa_tested_head)")"
   if [ -n "$ahead" ]; then
-    GATE_WHY="30-handoff-qa.md was not rewritten after ${ahead%% *} (${ahead#* }) — the sdd-qa close rewrites it once the fix is retested"
+    GATE_WHY="30-handoff-qa.md was not revalidated after ${ahead%% *} (${ahead#* }) — the sdd-qa close records the verdict on the revised tree"
     return 1
   fi
+  # The reason records what the handoff declares.
+  if [ "$st" = "skipped" ]; then GATE_WHY="30-handoff-qa.md declares status: skipped"; return 0; fi
 
   # Project with no interface: the qa-report/qa-execution skills never ran (qa_substep sends it
   # straight to sdd-qa), so the docs/qa/ tree does not exist. Demanding their dated report would
@@ -2001,6 +2055,11 @@ gate_QA() {
     # `closed` in the enum legend, and a `.*closed` would match the `in-progress` line too.
     if ! report_closed "$report"; then
       GATE_WHY="report $(basename "$report") is not 'closed' (the enum belongs to the skill: in-progress|closed, do not translate)"
+      return 1
+    fi
+    ahead="$(qa_review_ahead_of "${report#"$REPO_ROOT"/}")"
+    if [ -n "$ahead" ]; then
+      GATE_WHY="report $(basename "$report") was not retested after ${ahead%% *} (${ahead#* }) — qa-execution retests the affected journeys"
       return 1
     fi
     # Anchor 2: no row of the matrix may still read Pending.
@@ -3230,7 +3289,13 @@ next_pending_phase() {
 # Model configured for the phase.
 phase_model() {
   if [ "$PHASE_ENGINE" = codex ]; then
-    case "$1" in EXEC) printf '%s\n' "$CODEX_PHASE_MODEL" ;; *) printf 'gpt-6.2-sol\n' ;; esac
+    case "$1" in
+      QA)     printf '%s\n' "$CODEX_MODEL_QA" ;;
+      REVIEW) printf '%s\n' "$CODEX_MODEL_REVIEW" ;;
+      DOCS)   printf '%s\n' "$CODEX_MODEL_DOCS" ;;
+      TICKET) printf '%s\n' "$CODEX_MODEL_TICKET" ;;
+      *)      printf '%s\n' "$CODEX_PHASE_MODEL" ;;
+    esac
     return 0
   fi
   case "$1" in
@@ -3249,7 +3314,13 @@ phase_model() {
 # fallthrough as phase_model, on purpose: the PR phase answers to the PUBLISH key in both.
 phase_effort() {
   if [ "$PHASE_ENGINE" = codex ]; then
-    case "$1" in QA|REVIEW) printf 'xhigh\n' ;; *) printf 'medium\n' ;; esac
+    case "$1" in
+      QA)     printf '%s\n' "$CODEX_EFFORT_QA" ;;
+      REVIEW) printf '%s\n' "$CODEX_EFFORT_REVIEW" ;;
+      DOCS)   printf '%s\n' "$CODEX_EFFORT_DOCS" ;;
+      TICKET) printf '%s\n' "$CODEX_EFFORT_TICKET" ;;
+      *)      printf '%s\n' "$CODEX_EFFORT_EXEC" ;;
+    esac
     return 0
   fi
   case "$1" in
@@ -3318,9 +3389,6 @@ report_closed() {
 # the cost is one rev-parse per commit that touched the path up to the fix, plus one per mission
 # commit after it. What a rewrite proves is that the owner wrote after the fix; the RESULT of the
 # retest has its own artifact, the bug's `Status:`, which Anchor 3 of gate_QA already demands.
-# Declared limit (D21 of 20261012-a-rota-da-qa): only F<n> is read. An R<n> of the REVIEW, after the
-# QA, changes the code without reopening it — the kit's behaviour before that mission, in TODO.md.
-#
 # Read by $( ) and as a condition: it sets NO global. A commit that does not resolve is skipped
 # (unreachable in a derived run: gate_EXEC, earlier in the derivation, demands it resolve).
 qa_rewritten_after() {
@@ -3349,6 +3417,47 @@ qa_fix_ahead_of() {
   return 0
 }
 
+# Review corrections need fresh evidence only when they changed the tree outside the current
+# handoff. QA owns the handoff it assessed; qa-execution owns the dated report it retests.
+qa_review_ahead_of() {
+  local tested="${2:-}" id st commit c origin base path handoff_path scope="" pending="" same_candidate=0
+  local -a diff_command=(git -C "$REPO_ROOT" diff --quiet --no-ext-diff --no-renames --ignore-submodules=none)
+  while IFS="$CK_SEP" read -r id _ _ st commit; do
+    [[ "$id" =~ ^R[0-9]+$ ]] || continue
+    [ "$st" = "done" ] && [ -n "$commit" ] || continue
+    c="$(git -C "$REPO_ROOT" rev-parse -q --verify "$commit^{commit}" 2>/dev/null || true)"
+    [ -n "$c" ] || continue
+    if [ -z "$scope" ]; then
+      # The CLI preserves aliases such as /<mission>. Git history uses canonical relative paths.
+      path="$(realpath -ms --relative-to="$REPO_ROOT" -- "$REPO_ROOT/$1" 2>/dev/null || true)"
+      handoff_path="$(realpath -ms --relative-to="$REPO_ROOT" -- "$MISSION_DIR" 2>/dev/null || true)"
+      if [ -z "$path" ] || [ -z "$handoff_path" ]; then
+        printf '%s %s\n' "$id" "$commit"; return 0
+      fi
+      scope=":(top,exclude,literal)$handoff_path"
+      origin="$(git -C "$REPO_ROOT" log -1 --no-show-signature --format=%H HEAD -- "$path" 2>/dev/null || true)"
+      base="${tested:-$origin}"
+      if [[ "$base" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] &&
+         git -C "$REPO_ROOT" merge-base --is-ancestor "$base" "$origin" 2>/dev/null &&
+         "${diff_command[@]}" HEAD -- "$path" &&
+         "${diff_command[@]}" "$base" HEAD -- . "$scope"; then
+        same_candidate=1
+      fi
+    fi
+    if [ "$same_candidate" -eq 1 ]; then
+      if [ "$base" != "$c" ] && git -C "$REPO_ROOT" merge-base --is-ancestor "$base" "$c"; then
+        continue
+      fi
+      if git -C "$REPO_ROOT" merge-base --is-ancestor "$c" "$base" && qa_rewritten_after "$c" "$path"; then
+        continue
+      fi
+    fi
+    pending="$id $commit"
+  done < <(checkpoint_rows)
+  [ -z "$pending" ] || printf '%s\n' "$pending"
+  return 0
+}
+
 qa_substep() {
   local qa="$REPO_ROOT/$QA_DOCS_PATH" report
   # Project with no interface to walk (no E2E_CMD and no APP_URL): the in-persona dogfooding
@@ -3365,9 +3474,10 @@ qa_substep() {
   report="$(mission_qa_report)"
   if ! report_closed "$report"; then printf 'exec\n'; return 0; fi
   # The retest (ADR 0018 §2): a done F<n> after which the MISSION's report was not rewritten sends
-  # the phase back to qa-execution, which retests and moves the bug's Status. The path is the report
+  # the phase back to qa-execution, which retests using the BUG or handoff entry. The path is the report
   # mission_qa_report chose, never reports/: an edit to another mission's report gives no ownership.
   [ -z "$(qa_fix_ahead_of "${report#"$REPO_ROOT"/}")" ] || { printf 'exec\n'; return 0; }
+  [ -z "$(qa_review_ahead_of "${report#"$REPO_ROOT"/}")" ] || { printf 'exec\n'; return 0; }
   printf 'close\n'
 }
 
@@ -3426,7 +3536,7 @@ codex_phase_skill() {
 }
 
 codex_role_context() {
-  local step="$1" hat="$2" skill path role
+  local step="$1" hat="$2" mcp="${3:-}" skill path role
   skill="$(codex_phase_skill "$step")"
   if [ -n "$skill" ]; then
     if path="$(codex_skill_file "$skill")"; then
@@ -3450,7 +3560,11 @@ codex_role_context() {
   printf '\nPhase boundary (%s), in addition to the Codex sandbox:\n' "$hat"
   printf 'Denied capabilities and commands: %s\n' "$(hat_disallowed "$step")"
   printf 'Allowed write paths: %s\n' "$(hat_writes "$step" | sed '/^$/d')"
-  printf 'Do not use MCP servers. Never read or write another mission worktree.\n'
+  if [ -n "$mcp" ]; then
+    printf 'Use only the authorized MCP servers %s when the task needs them. Never read or write another mission worktree.\n' "$mcp"
+  else
+    printf 'Do not use MCP servers. Never read or write another mission worktree.\n'
+  fi
 }
 
 # A provider with GitHub credentials cannot be limited to the worker's pr act by a prompt.
@@ -3472,9 +3586,49 @@ codex_worker_check() {
       SDD_EXPECTED_RUN_GRANT="${delegated_grant:-}" "$SDD_HOME/bin/sdd-worker" codex-run --mission "$MISSION_DIR" --phase "$phase" --model "$model" )
 }
 
-# Each call that can spend enforces the signed receipt in the actual target checkout.
-codex_admit_session() {
+exec_blocked_stop() {
+  info ""
+  bad "BLOCKED in EXEC — $GATE_WHY"
+  dim "  The line stopped on purpose: an increment was marked 'blocked' by the executor."
+  dim "  Read the execution-notes section of checkpoint.md — the reason is written there."
+  dim "  Once the impediment is cleared, set the increment back to 'pending' and 'sdd run'."
+  pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  increment marked blocked by the executor"
+  autonomy_blocked_row "increment-blocked" "EXEC" "$GATE_WHY" best-effort
+}
+
+checkpoint_has_operator() {
+  checkpoint_rows | awk -F "$CK_SEP" '$2 ~ /^\[operator\] / { found = 1 } END { exit !found }'
+}
+
+exec_operator_wait() {
+  [ "$1" = EXEC ] && [ "$DRY_RUN" != 1 ] || return 1
+  if [ "$GATE_EXEC_ADR_DENIED" = 1 ] && checkpoint_has_operator; then
+    bad "BLOCKED in EXEC — $GATE_WHY"
+    pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  $GATE_WHY"
+    autonomy_blocked_row "adr-check" EXEC "$GATE_WHY" best-effort
+    return 0
+  fi
+  [ -n "$GATE_EXEC_OPERATOR" ] || return 1
+  local why
+  why="$(operator_exec_reason "$GATE_EXEC_OPERATOR")"
+  bad "WAITING in EXEC — $why"
+  pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  $why"
+  autonomy_blocked_row "operator-increment" EXEC "$why" best-effort
+}
+
+# The EXEC gate was evaluated in this lap, including the forced and retry paths.
+phase_admit_session() {
   local phase="$1" ledger repo
+  if [ "$phase" = EXEC ] && [ "$DRY_RUN" != 1 ]; then
+    if { [ "$GATE_EXEC_CELL" = 1 ] || [ "$GATE_EXEC_BLOCKED" = 1 ]; } && checkpoint_has_operator; then
+      if [ "$GATE_EXEC_BLOCKED" = 1 ]; then
+        exec_blocked_stop
+        return 3
+      fi
+      no_work_check "$phase" ""
+      if no_work_escalation "$phase"; then return 3; fi
+    fi
+  fi
   [ "$PHASE_ENGINE" = codex ] || return 0
   if [ "$phase" = PR ]; then codex_pr_handoff "${2:-0}"; return 2; fi
   [ "$DRY_RUN" != 1 ] || return 0
@@ -3557,6 +3711,36 @@ hat_mcp() {   # hat_mcp <step> — the MCP servers the hat may see; "" ⇒ --str
   local hat
   hat="$(phase_hat "$1")"
   if [ -n "$hat" ]; then hat_field "$hat" mcp; else printf '\n'; fi
+}
+
+hat_mcp_selection() {
+  [ -n "$1" ] || return 0
+  python3 -I -S "$SDD_HOME/bin/sdd-mcp-config.py" "$REPO_ROOT" "$SDD_LAUNCH_MCP_CONFIG" "$@"
+}
+
+hat_mcp_tools() {
+  [ -n "$1" ] || return 0
+  jq -r '.mcpServers | keys[] | "mcp__\(.)__*"' <<< "$1"
+}
+
+launch_with_mcp() {
+  local selected="$1" mcp_file mcp_path
+  shift
+  if [ -z "$selected" ]; then
+    "$@"
+    return
+  fi
+  (
+    mcp_file="$(mktemp /tmp/sdd-mcp-XXXXXX)" || return 1
+    trap 'rm -f -- "$mcp_file"' EXIT
+    mcp_path="$(realpath -e -- "$mcp_file")" || return 1
+    if [[ "$mcp_path" == "$REPO_ROOT/"* ]]; then
+      bad "could not create an MCP projection outside the target checkout"
+      return 1
+    fi
+    printf '%s\n' "$selected" > "$mcp_file" || return 1
+    "$@" --mcp-config "$mcp_path"
+  )
 }
 
 hat_expand() {   # hat_expand <globs> — $HANDOFF_DIR $MISSION $TODO_FILE $QA_DOCS_PATH $E2E_DIR $ADR_DIR
@@ -3728,8 +3912,8 @@ phase_task() {
   case "$1" in
     EXEC)     printf '%s\n' "execute the NEXT pending increment of the checkpoint, in TDD, and commit" ;;
     QA:plan)  printf '%s\n' "plan the QA cycle for this mission: personas, journeys, scenarios and charters" ;;
-    QA:exec)  printf '%s\n' "walk the journeys in persona and write the dated report + the bug registry; after a fix increment, retest the fixed bugs and move their Status" ;;
-    QA:close|QA) printf '%s\n' "close the QA cycle: a confirmed finding becomes an e2e spec, a fixable bug becomes a fix increment, and write 30-handoff-qa.md" ;;
+    QA:exec)  printf '%s\n' "walk the journeys in persona and write the dated report + the bug registry. After a fix increment, retest the fixed bugs and move their Status. For an F<n> that points to the handoff, retest the affected journey from the matching entry in 30-handoff-qa.md and update the mission report. After a review correction, retest the affected journeys and update the mission report." ;;
+    QA:close|QA) printf '%s\n' "close the QA cycle: commit e2e specs for browser journey defects, give a fixable logic defect to the executor as an F<n> with its reproduction, and write 30-handoff-qa.md" ;;
     REVIEW)   printf '%s\n' "review, reproduce and grade honestly; every finding that must be fixed becomes an R<n> increment in the checkpoint — you do NOT fix the code" ;;
     DOCS)     printf '%s\n' "sync the repo's living documentation with what this mission changed" ;;
     PR)       printf '%s\n' "push and open the PR carrying the evidence from the earlier phases" ;;
@@ -3752,9 +3936,9 @@ context of its own. This session commits ONLY 40-review-r<N>.md, checkpoint.md a
 file — a source file in your diff means the hat slipped. Write the REAL grade; a B on r1 with
 increments written is the normal, healthy round, and the next round re-grades independently. A
 grade inflated to pass the gate switches off the mission's only quality sensor. The gate requires
-Grade A on every criterion and tolerates B on the ones graded on prose (REVIEW_PROSE_CRITERIA:
-Documentation, Overall): a finding that is prose alone goes to the TODO_FILE, never to an R<n> —
-a prose fix writes new prose for the next round to grade, and that loop does not converge.
+Grade A on every criterion and applies the configured prose tolerance (REVIEW_PROSE_CRITERIA:
+Documentation, Overall). A Documentation LOW of form stays in the round report under Deferred
+(form), with its location and the reason. A prose-only finding that lowers Documentation goes to TODO_FILE.
 EOF
     review_delta_prompt ;;
     QA:plan|QA:exec) cat <<'EOF'
@@ -3825,7 +4009,8 @@ handoff_tldr_ok() {   # handoff_tldr_ok <file> — sets GATE_WHY and returns 1 w
 # 2 of the reading order, never item 4. `latest_matching` sorts by version, so a mission that
 # reached 40-review-r10.md does not answer 40-review-r2.md.
 mission_latest_handoff() {   # mission_latest_handoff [<mission dir>]
-  latest_matching "${1:-$MISSION_DIR}/[1-9][0-9]-*.md"
+  # The QA archive travels to the publisher. Boot and census use the active handoff.
+  latest_matching "${1:-$MISSION_DIR}/[1-9][0-9]-*.md" '/29-qa-refutada-[^/]*[.]md$'
 }
 
 # The two sections of a handoff the next phase actually boots on: what happened (`## TL;DR`) and
@@ -4249,9 +4434,9 @@ readonly AUTONOMY_RUNNER_SHA
 
 autonomy_log_path() { printf '%s/autonomy-log.jsonl' "${SDD_STATE_DIR:-$HOME/.sdd}"; }
 
-# The ABSOLUTE git common directory of <dir>, or NOTHING and rc 1 outside a git repository. ONE
-# resolution for its two readers — ledger_repo_root (the identity) and mutation_stamp_dir (the place
-# of the stamps, ADR 0021) — so a repair here reaches both: the four defects below lived here first.
+# The ABSOLUTE git common directory of <dir>, or NOTHING and rc 1 outside a git repository.
+# Ledger identity, mutation stamp placement and ADR allocation share this resolution.
+# The fallbacks below preserve their checkout identity on older Git versions.
 git_common_dir_abs() { # git_common_dir_abs <dir>
   local start="$1" gitdir common
   gitdir="$( git -C "$start" rev-parse --path-format=absolute --git-common-dir 2>/dev/null )" || return 1
@@ -4844,6 +5029,12 @@ KIT_GUARD_BEFORE=""
 # edited again — the case "editado de novo" names.
 KIT_GUARD_TREE_BEFORE=""
 KIT_GUARD_TREE=""
+KIT_GUARD_TREE_BEFORE_STATE=unreadable
+KIT_GUARD_TREE_STATE=unreadable
+KIT_GUARD_HEAD_BEFORE=""
+KIT_GUARD_REFLOG_BEFORE=""
+KIT_GUARD_HEAD=""
+KIT_GUARD_REFLOG=""
 KIT_GUARD_CHANGES=""
 
 # The kit's dirty tree, PUBLISHED in KIT_GUARD_TREE: one `XY <name><TAB><digest>` line per entry of
@@ -4864,27 +5055,61 @@ KIT_GUARD_CHANGES=""
 # `ls-files` for the whole index (406 entries in the kit today), never one per path. `md5sum --`
 # (5th Codex review of PR #237): a dirty name that begins with `-` reached the one md5sum as an
 # option, and md5sum refused the WHOLE batch — every dirty path read `-` and no edit was seen.
-# Called, never `$( )`-captured: the result is a global.
+# Called, never `$( )`-captured: the result is a global. KIT_GUARD_TREE_STATE
+# records whether the snapshot can authorize a documentation fast-forward.
 # ⚠️ DECLARED LIMITS: the content of every dirty path is READ at each arm and each check, so a large
 # untracked file in the kit costs its read twice per phase (ignored paths are never read); a gitlink (a
 # submodule) reads as `-` in the worktree, so the commit checked out under an already-dirty entry is
 # not seen — the kit has no submodule; the stages of a CONFLICTED path are joined, and no probe
 # builds a conflict in the kit, so dropping all but one of them is a mutant nothing would catch.
 kit_guard_tree() {
-  local sums e
-  local -a st=()
+  local sums e path digest
+  local -a st=() index_entries=() links=() executables=()
   KIT_GUARD_TREE=""
+  KIT_GUARD_TREE_STATE=complete
   # GIT_OPTIONAL_LOCKS=0: a read, never a write — `git status` would otherwise refresh and rewrite
   # the index of a kit someone may be committing in at that very moment (measured on git 2.43: the
   # default rewrote a scratch repo's index after a `touch`, this did not). No probe reads the kit's
   # index, so dropping the variable is a mutant nothing would catch — DECLARED.
   # Read ONCE, into an array: a bash variable cannot hold a NUL, and `$( … -z … )` drops them in
   # silence, which put the newline residue back (#240).
-  mapfile -d '' st < <( GIT_OPTIONAL_LOCKS=0 hat_status_lines -z "$SDD_HOME" )
+  # The final empty record attests that the producer completed. A failed
+  # read can still supply diagnostic paths but cannot allow an integration.
+  mapfile -d '' st < <(if GIT_OPTIONAL_LOCKS=0 hat_status_lines -z "$SDD_HOME" --checked; then printf '\0'; fi)
+  if [ "${#st[@]}" -gt 0 ] && [ -z "${st[${#st[@]}-1]}" ]; then
+    unset "st[${#st[@]}-1]"
+  else
+    KIT_GUARD_TREE_STATE=unreadable
+  fi
   [ "${#st[@]}" -gt 0 ] || return 0
   sums="$( CDPATH='' cd "$SDD_HOME" 2>/dev/null \
-           && for e in "${st[@]}"; do [ -f "${e:3}" ] && [ ! -L "${e:3}" ] && printf '%s\0' "${e:3}"; done \
-              | xargs -0 -r md5sum -- 2>/dev/null )" || true
+           && for e in "${st[@]}"; do
+                if [ -f "${e:3}" ] && [ ! -L "${e:3}" ]; then printf '%s\0' "${e:3}"; fi
+              done | xargs -0 -r md5sum -- 2>/dev/null )" || KIT_GUARD_TREE_STATE=unreadable
+  mapfile -d '' index_entries < <(if git -C "$SDD_HOME" ls-files -s -z 2>/dev/null; then printf '\0'; fi)
+  if [ "${#index_entries[@]}" -gt 0 ] && [ -z "${index_entries[${#index_entries[@]}-1]}" ]; then
+    unset "index_entries[${#index_entries[@]}-1]"
+  else
+    KIT_GUARD_TREE_STATE=unreadable
+  fi
+  for e in "${st[@]}"; do
+    path="${e:3}"
+    if [ -L "$SDD_HOME/$path" ]; then
+      if digest="$(readlink -- "$SDD_HOME/$path" | md5sum | cut -c1-32)"; then
+        links+=("$digest  $path")
+      else
+        KIT_GUARD_TREE_STATE=unreadable
+      fi
+    elif [ -f "$SDD_HOME/$path" ]; then
+      if [ -x "$SDD_HOME/$path" ]; then executables+=("$path"); fi
+    elif [ -e "$SDD_HOME/$path" ]; then
+      # Legacy snapshots describe these types without a content digest.
+      # They cannot justify a documentation-only fast-forward.
+      if [ "$KIT_GUARD_TREE_STATE" = complete ]; then KIT_GUARD_TREE_STATE=unsupported; fi
+    elif [[ "${e:0:2}" != *D* ]]; then
+      KIT_GUARD_TREE_STATE=unreadable
+    fi
+  done
   # FILES, never the environment nor `-v` (#240): awk expands backslash escapes in a -v value, which
   # would rewrite a name, and one environment variable holds at most 131 063 bytes of value — past
   # that awk failed to exec, and under `set -e` the target's `sdd run` died before its session
@@ -4928,13 +5153,11 @@ kit_guard_tree() {
     FILENAME == ARGV[6] { if (length($0) > 34) h[substr($0, 35)] = "l" substr($0, 1, 32); next }
     FILENAME == ARGV[7] { if ($0 != "") ex[$0] = 1; next }
     { p = substr($0, 4); print substr($0, 1, 3) enc(p) "\t" ((p in h) ? h[p] : "-") ((p in ex) ? "+x" : "") ((p in ix) ? "@" ix[p] : "") }' \
-    RS='\0' <( git -C "$SDD_HOME" ls-files -s -z 2>/dev/null ) \
+    RS='\0' <( printf '%s\0' "${index_entries[@]}" ) \
     RS='\n' <( printf '%s' "$sums" ) \
-    RS='\0' <( CDPATH='' cd "$SDD_HOME" 2>/dev/null \
-               && for e in "${st[@]}"; do [ -L "${e:3}" ] && printf '%s  %s\0' "$(readlink -- "${e:3}" | md5sum | cut -c1-32)" "${e:3}"; done ) \
-    <( CDPATH='' cd "$SDD_HOME" 2>/dev/null \
-       && for e in "${st[@]}"; do [ -f "${e:3}" ] && [ ! -L "${e:3}" ] && [ -x "${e:3}" ] && printf '%s\0' "${e:3}"; done ) \
-    <( printf '%s\0' "${st[@]}" ) )"
+    RS='\0' <( printf '%s\0' "${links[@]}" ) \
+    <( printf '%s\0' "${executables[@]}" ) \
+    <( printf '%s\0' "${st[@]}" ) )" || KIT_GUARD_TREE_STATE=unreadable
 }
 
 # What moved between two kit trees, PUBLISHED in KIT_GUARD_CHANGES as one comma-separated clause:
@@ -4999,11 +5222,102 @@ kit_guard_arm() {
   KIT_GUARD_BEFORE="$AUTONOMY_KIT_STAMP"
   kit_guard_tree
   KIT_GUARD_TREE_BEFORE="$KIT_GUARD_TREE"
+  KIT_GUARD_TREE_BEFORE_STATE="$KIT_GUARD_TREE_STATE"
+  kit_guard_read_ref "$KIT_GUARD_BEFORE"
+  KIT_GUARD_HEAD_BEFORE="$KIT_GUARD_HEAD"
+  KIT_GUARD_REFLOG_BEFORE="$KIT_GUARD_REFLOG"
+}
+
+# The full HEAD and the reflog must agree with the raw stamp of this sample.
+# An unreadable or inconsistent reflog does not certify an external move.
+kit_guard_read_ref() {
+  local short="${1%%|*}" head entries first fields
+  KIT_GUARD_HEAD=""; KIT_GUARD_REFLOG=""
+  [ -n "$short" ] || return 0
+  head="$(git -C "$SDD_HOME" --no-replace-objects rev-parse --verify HEAD 2>/dev/null)" || return 0
+  [[ "$head" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ && "$head" == "$short"* ]] || return 0
+  entries="$(hat_reflog_lines "$SDD_HOME" --checked)" || return 0
+  first="${entries%%$'\n'*}"
+  [[ "$first" == *$'\t'*$'\t'* ]] || return 0
+  fields="${first#*$'\t'}"
+  [ "${fields%%$'\t'*}" = "$head" ] || return 0
+  KIT_GUARD_HEAD="$head"
+  KIT_GUARD_REFLOG="$entries"
+}
+
+kit_guard_docs_diff() {
+  local path
+  local -a paths=()
+  # The empty record attests successful completion. Git paths are never empty.
+  mapfile -d '' paths < <(
+    if git -C "$SDD_HOME" --no-replace-objects diff --name-only -z --no-ext-diff \
+       --no-renames --no-relative --ignore-submodules=none "$1" "$2" --; then
+      printf '\0'
+    fi
+  )
+  [ "${#paths[@]}" -gt 0 ] && [ -z "${paths[${#paths[@]}-1]}" ] || return 2
+  unset "paths[${#paths[@]}-1]"
+  for path in "${paths[@]}"; do
+    case "$path" in
+      docs/*|TODO.md|tests/health-baseline.txt) ;;
+      *) return 1 ;;
+    esac
+  done
+}
+
+# Check every newly reachable commit. A side-branch merge can import an
+# ancestor of the starting HEAD. Its second parent then supplies the proof
+# that the merge adds only documentation, as in PRs #246 and #254.
+kit_guard_docs_history() {
+  local before="$1" after="$2" lineage history commit first second rest rc reached=0
+  local -A mainline=()
+  git -C "$SDD_HOME" --no-replace-objects diff --quiet --no-ext-diff --ignore-submodules=none \
+    "$before" "$after" -- "${KIT_BEHAVIOR_PATHS[@]}" || return 1
+  lineage="$(git -C "$SDD_HOME" --no-replace-objects rev-list --first-parent "$before..$after" 2>/dev/null)" || return 1
+  history="$(git -C "$SDD_HOME" --no-replace-objects rev-list --parents "$before..$after" 2>/dev/null)" || return 1
+  [ -n "$lineage" ] && [ -n "$history" ] || return 1
+  while IFS= read -r commit; do mainline["$commit"]=1; done <<< "$lineage"
+  while read -r commit first second rest; do
+    [ -n "$commit" ] && [ -n "$first" ] || return 1
+    if [ -n "${mainline[$commit]:-}" ] && [ "$first" = "$before" ]; then reached=1; fi
+    rc=0
+    kit_guard_docs_diff "$first" "$commit" || rc=$?
+    [ "$rc" -ne 0 ] || continue
+    [ "$rc" = 1 ] && [ -z "${mainline[$commit]:-}" ] && [ -n "$second" ] && [ -z "$rest" ] || return 1
+    git -C "$SDD_HOME" --no-replace-objects merge-base --is-ancestor "$second" "$before" 2>/dev/null || return 1
+    kit_guard_docs_diff "$second" "$commit" || return 1
+  done <<< "$history"
+  [ "$reached" = 1 ]
+}
+
+kit_guard_external_docs_ff() {   # kit_guard_external_docs_ff <raw stamp>
+  local entry fields subject fast_forward='^merge [^[:space:]:]+: Fast-forward$'
+  local head="$KIT_GUARD_HEAD" reflog="$KIT_GUARD_REFLOG" head_after
+  [ -n "$KIT_GUARD_HEAD_BEFORE" ] && [ -n "$KIT_GUARD_HEAD" ] && [ -n "$LAST_PHASE_GIT_LABEL" ] || return 1
+  [ "$KIT_GUARD_HEAD_BEFORE" != "$KIT_GUARD_HEAD" ] || return 1
+  [[ "$KIT_GUARD_REFLOG" == *$'\n'* ]] && [ "${KIT_GUARD_REFLOG#*$'\n'}" = "$KIT_GUARD_REFLOG_BEFORE" ] || return 1
+  entry="${KIT_GUARD_REFLOG%%$'\n'*}"
+  fields="${entry#*$'\t'}"
+  subject="${fields#*$'\t'}"
+  [[ "$subject" != "$LAST_PHASE_GIT_LABEL" && "$subject" != "$LAST_PHASE_GIT_LABEL:"* &&
+     "$subject" != "$LAST_PHASE_GIT_LABEL ("* && "$subject" =~ $fast_forward ]] || return 1
+  git -C "$SDD_HOME" --no-replace-objects merge-base --is-ancestor \
+    "$KIT_GUARD_HEAD_BEFORE" "$KIT_GUARD_HEAD" 2>/dev/null || return 1
+  kit_guard_docs_history "$KIT_GUARD_HEAD_BEFORE" "$head" || return 1
+
+  # History reads can take time. Verify the same ref again, then confirm
+  # the working tree and bracket that final read with the verified HEAD.
+  kit_guard_read_ref "$1"
+  [ "$KIT_GUARD_HEAD" = "$head" ] && [ "$KIT_GUARD_REFLOG" = "$reflog" ] || return 1
+  kit_guard_tree
+  [ "$KIT_GUARD_TREE_STATE" = complete ] && [ "$KIT_GUARD_TREE" = "$KIT_GUARD_TREE_BEFORE" ] || return 1
+  head_after="$(git -C "$SDD_HOME" --no-replace-objects rev-parse --verify HEAD 2>/dev/null)" || return 1
+  [ "$head_after" = "$head" ]
 }
 
 # kit_guard_check <phase> — one warn and one journal line per DIVERGENCE, never per session.
 kit_guard_check() {
-  local phase="${1:-}" kit_root kit_after tree_after sha_before sha_after commits="" what=""
+  local phase="${1:-}" kit_root kit_after tree_after sha_before sha_after commits="" what="" unreadable=0
   KIT_TOUCHED_WHY=""
   # DISARMED, and it is the projection that gets here that way — kit_guard_arm clears the baseline
   # under DRY_RUN and this is the line that reads the clearing. It is also the honest answer for an
@@ -5016,45 +5330,68 @@ kit_guard_check() {
   # and the incident regime goes red; without it, the same scar accuses every clean session and the
   # control regime goes red instead. Silence is the one that does not train a reader to ignore warns.
   [ -n "$KIT_GUARD_BEFORE" ] || return 0
-  # No `[ -n "$kit_root" ] || return 0` here either, and again the absence was measured. A kit
-  # installed as a plain copy rather than a checkout has no shas to compare — but autonomy_kit_stamp
-  # answers the constant "|" for it, so both samples are equal and the guard is already silent by
-  # the comparison below. Deleting the guarded branch was the honest move: no sabotage of it could
-  # turn a probe red, which is this repo's definition of a rule that is decoration.
+  # A plain copy has no Git stamp. An empty root for a known Git checkout
+  # is a failed observation and follows the same rule as an unreadable tree.
   kit_root="$( git -C "$SDD_HOME" rev-parse --show-toplevel 2>/dev/null || true )"
   # A mission whose target IS the kit edits the kit for a living. Warning there would fire on every
   # phase of every kit mission and train the only reader it has to scroll past it — so that when it
   # finally fires on the run that matters, nobody is reading.
   [ "$kit_root" = "$REPO_ROOT" ] && return 0
+  if [ -z "$kit_root" ] && [ "$SDD_HOME" = "$REPO_ROOT" ]; then return 0; fi
   autonomy_kit_stamp; kit_after="$AUTONOMY_KIT_STAMP"
   kit_guard_tree; tree_after="$KIT_GUARD_TREE"
-  # The TREE first and the stamp last, one line: the stamp alone is blind to a kit that was dirty
-  # before and was edited again (#233) — see KIT_GUARD_TREE_BEFORE.
-  [ "$tree_after" = "$KIT_GUARD_TREE_BEFORE" ] && [ "$kit_after" = "$KIT_GUARD_BEFORE" ] && return 0
-  # WHAT moved, said in the reason (#233): the stamps alone told the sales_quote's human only that
-  # the kit was dirty, and finding the writer took a `git status` in the kit. The commits the kit
-  # gained (`log before..after`, five at most) and the paths whose dirt moved. Guarded captures:
-  # an unreachable `before` (a reset, a gc) answers nothing, never kills the run.
-  sha_before="${KIT_GUARD_BEFORE%%|*}"; sha_after="${kit_after%%|*}"
-  if [ -n "$sha_before" ] && [ "$sha_before" != "$sha_after" ]; then
-    commits="$( git -C "$SDD_HOME" log --format='%h %s' --max-count=5 "$sha_before..$sha_after" 2>/dev/null )" || commits=""
-    commits="${commits//$'\n'/; }"
+  if [ -n "$kit_root" ]; then
+    if [ "$KIT_GUARD_TREE_BEFORE_STATE" = unreadable ] || [ "$KIT_GUARD_TREE_STATE" = unreadable ]; then
+      unreadable=1
+    fi
+  elif [ -n "${KIT_GUARD_BEFORE%%|*}" ] || [ -n "${kit_after%%|*}" ] ||
+       [ -e "$SDD_HOME/.git" ] || [ -L "$SDD_HOME/.git" ]; then
+    kit_root="$SDD_HOME"
+    unreadable=1
   fi
-  kit_guard_changes "$KIT_GUARD_TREE_BEFORE" "$tree_after"
-  [ -n "$commits" ] && what="commits: $commits"
-  [ -n "$KIT_GUARD_CHANGES" ] && what="${what:+$what; }paths: $KIT_GUARD_CHANGES"
-  warn "the kit at $kit_root changed during $phase, and this mission's repo is $REPO_ROOT — the runner does not know who changed it: a session of this mission editing outside its repo, or someone working on the kit in another terminal"
-  pipeline_log_line "$(date -Iseconds)  KIT-TOUCHED  $phase  kit_before=$KIT_GUARD_BEFORE  kit_after=$kit_after"
-  KIT_TOUCHED_WHY="the kit at $kit_root was edited while $phase ran (kit_before=$KIT_GUARD_BEFORE kit_after=$kit_after) — who edited it was not measured: a session of this mission, or someone working on the kit in parallel"
-  # AFTER the sentence and only onto a sentence that exists: the ledger caps gate_why at 200
-  # characters, and what the human acts on (the admission, regime 1's `unmeasured` term) has to stay
-  # inside the cap; the terminal and the journal's BLOCKED line carry the whole clause.
-  KIT_TOUCHED_WHY="${KIT_TOUCHED_WHY:+$KIT_TOUCHED_WHY${what:+ — what changed: $what}}"
+  # Equal values only establish a stable sample when both reads succeeded.
+  # The tree detects edits to paths that were already dirty at the start.
+  [ "$tree_after" = "$KIT_GUARD_TREE_BEFORE" ] && [ "$kit_after" = "$KIT_GUARD_BEFORE" ] && [ "$unreadable" = 0 ] && return 0
+  kit_guard_read_ref "$kit_after"
+  if [ "$unreadable" = 1 ]; then
+    KIT_TOUCHED_WHY="the kit working tree at $kit_root could not be verified during $phase"
+    warn "$KIT_TOUCHED_WHY"
+    pipeline_log_line "$(date -Iseconds)  KIT-TOUCHED  $phase  kit_before=$KIT_GUARD_BEFORE  kit_after=$kit_after"
+  elif [ "$KIT_GUARD_TREE_BEFORE_STATE" = complete ] && [ "$KIT_GUARD_TREE_STATE" = complete ] \
+     && [ "$tree_after" = "$KIT_GUARD_TREE_BEFORE" ] \
+     && [ "${kit_after#*|}" = "${KIT_GUARD_BEFORE#*|}" ] && kit_guard_external_docs_ff "$kit_after"; then
+    warn "the kit at $kit_root received an external documentation fast-forward during $phase (kit_before=$KIT_GUARD_HEAD_BEFORE kit_after=$KIT_GUARD_HEAD)"
+    pipeline_log_line "$(date -Iseconds)  KIT-DOCS-FF  $phase  kit_before=$KIT_GUARD_HEAD_BEFORE kit_after=$KIT_GUARD_HEAD"
+  else
+    tree_after="$KIT_GUARD_TREE"
+    # WHAT moved, said in the reason (#233): the stamps alone told the sales_quote's human only that
+    # the kit was dirty, and finding the writer took a `git status` in the kit. The commits the kit
+    # gained (`log before..after`, five at most) and the paths whose dirt moved. Guarded captures:
+    # an unreachable `before` (a reset, a gc) answers nothing, never kills the run.
+    sha_before="${KIT_GUARD_BEFORE%%|*}"; sha_after="${kit_after%%|*}"
+    if [ -n "$sha_before" ] && [ "$sha_before" != "$sha_after" ]; then
+      commits="$( git -C "$SDD_HOME" log --format='%h %s' --max-count=5 "$sha_before..$sha_after" 2>/dev/null )" || commits=""
+      commits="${commits//$'\n'/; }"
+    fi
+    kit_guard_changes "$KIT_GUARD_TREE_BEFORE" "$tree_after"
+    [ -n "$commits" ] && what="commits: $commits"
+    [ -n "$KIT_GUARD_CHANGES" ] && what="${what:+$what; }paths: $KIT_GUARD_CHANGES"
+    warn "the kit at $kit_root changed during $phase, and this mission's repo is $REPO_ROOT — the runner does not know who changed it: a session of this mission editing outside its repo, or someone working on the kit in another terminal"
+    pipeline_log_line "$(date -Iseconds)  KIT-TOUCHED  $phase  kit_before=$KIT_GUARD_BEFORE  kit_after=$kit_after"
+    KIT_TOUCHED_WHY="the kit at $kit_root was edited while $phase ran (kit_before=$KIT_GUARD_BEFORE kit_after=$kit_after) — who edited it was not measured: a session of this mission, or someone working on the kit in parallel"
+    # AFTER the sentence and only onto a sentence that exists: the ledger caps gate_why at 200
+    # characters, and what the human acts on (the admission, regime 1's `unmeasured` term) has to stay
+    # inside the cap; the terminal and the journal's BLOCKED line carry the whole clause.
+    KIT_TOUCHED_WHY="${KIT_TOUCHED_WHY:+$KIT_TOUCHED_WHY${what:+ — what changed: $what}}"
+  fi
   # Re-armed on the new value, so one divergence is reported ONCE. Left un-rearmed, every later
   # phase of the run would compare against the original baseline and repeat the same warning to
   # the end of the pipeline.
   KIT_GUARD_BEFORE="$kit_after"
   KIT_GUARD_TREE_BEFORE="$tree_after"
+  KIT_GUARD_TREE_BEFORE_STATE="$KIT_GUARD_TREE_STATE"
+  KIT_GUARD_HEAD_BEFORE="$KIT_GUARD_HEAD"
+  KIT_GUARD_REFLOG_BEFORE="$KIT_GUARD_REFLOG"
 }
 
 # --- the hat crossed its boundary --------------------------------------------------------------
@@ -5166,7 +5503,7 @@ HAT_REFLOG_COUNT=0
 hat_guard_arm() {
   HAT_STATUS_BEFORE=""; HAT_REFLOG_TOP=""; HAT_REFLOG_COUNT=0
   [ "$DRY_RUN" = "1" ] && return 0
-  HAT_STATUS_BEFORE="$(hat_status_lines)"
+  HAT_STATUS_BEFORE="$(hat_status_lines "$REPO_ROOT" --no-renames)"
   local lines; lines="$(hat_reflog_lines)"
   if [ -n "$lines" ]; then
     HAT_REFLOG_TOP="${lines%%$'\n'*}"
@@ -5178,14 +5515,18 @@ hat_guard_arm() {
 # same second share the selector, so an entry is identified by the WHOLE line. `|| true`: no reflog
 # at all is an answer (empty), not a failure.
 hat_reflog_lines() {
-  git -C "$REPO_ROOT" reflog show --date=unix --format='%gd%x09%H%x09%gs' HEAD 2>/dev/null || true
+  local rc=0
+  git -C "${1:-$REPO_ROOT}" --no-replace-objects -c log.showSignature=false \
+    reflog show --date=unix --format='%gd%x09%H%x09%gs' HEAD 2>/dev/null || rc=$?
+  if [ "${2:-}" = --checked ]; then return "$rc"; fi
+  return 0
 }
 
 # The paths between two commits, as the guard reads them — ONE definition for the reflog window and
 # for the range-diff fallback, so the flag below cannot be right in one half and gone in the other.
 # `core.quotePath=false`: see the DECLARED LIMITS above.
 hat_diff_names() {   # hat_diff_names <old sha> <new sha>
-  git -C "$REPO_ROOT" -c core.quotePath=false diff --name-only "$1" "$2" 2>/dev/null || true
+  git -C "$REPO_ROOT" -c core.quotePath=false diff --name-only --no-renames "$1" "$2" 2>/dev/null || true
 }
 
 # hat_reflog_window <HEAD before> <HEAD now> <expanded globs> — rc 0 when the reflog accounts for the move, rc 1
@@ -5258,19 +5599,25 @@ hat_reflog_window() {
 # `git status --porcelain -z`, one `XY path` line per entry with the NAME LITERAL — the line-mode
 # porcelain C-quotes a path holding a space (measured: `?? "docs/handoffs/m/a b.md"`) while `git
 # diff --name-only` prints it bare, and the two halves of the guard disagreed on one name. The
-# ORIG_PATH entry that follows a rename/copy is folded away. The kit guard reads the KIT's tree
-# through the same parser (kit_guard_tree), in the `-z` mode, which ends each entry with a NUL and
-# keeps a name holding a newline whole (#240). The hat's callers stay in the `\n` mode and pass no
+# ORIG_PATH entry that follows a rename/copy is folded away for the hat. The kit guard reads the
+# KIT's tree in checked mode with rename detection disabled. A rename then supplies both paths as
+# separate entries. The `-z` mode ends each entry with a NUL and keeps a newline whole (#240).
+# The hat's callers stay in the `\n` mode and pass no
 # root, so for them a newline inside a name is the one residue left (declared in the header above,
 # decision 5 of #240).
-hat_status_lines() {   # hat_status_lines [-z] [root] — default REPO_ROOT; -z ends each entry with a NUL
-  local entry skip=0 z=0
+hat_status_lines() {   # hat_status_lines [-z] [root] [--checked|--no-renames] — default REPO_ROOT; -z writes NUL records
+  local entry skip=0 z=0 rc=0
+  local -a options=()
   if [ "${1:-}" = -z ]; then z=1; shift; fi
-  while IFS= read -r -d '' entry; do
-    if [ "$skip" = 1 ]; then skip=0; continue; fi
-    case "${entry:0:2}" in R?|C?|?R|?C) skip=1 ;; esac
-    if [ "$z" = 1 ]; then printf '%s\0' "$entry"; else printf '%s\n' "$entry"; fi
-  done < <( git -C "${1:-$REPO_ROOT}" status --porcelain -z --untracked-files=all 2>/dev/null || true )
+  if [ "${2:-}" = --checked ] || [ "${2:-}" = --no-renames ]; then options+=(--no-renames); fi
+  git -C "${1:-$REPO_ROOT}" status --porcelain -z --untracked-files=all "${options[@]}" 2>/dev/null |
+    while IFS= read -r -d '' entry; do
+      if [ "$skip" = 1 ]; then skip=0; continue; fi
+      case "${entry:0:2}" in R?|C?|?R|?C) skip=1 ;; esac
+      if [ "$z" = 1 ]; then printf '%s\0' "$entry"; else printf '%s\n' "$entry"; fi
+    done || rc=$?
+  if [ "${2:-}" = --checked ]; then return "$rc"; fi
+  return 0
 }
 
 hat_path_allowed() {   # hat_path_allowed <path> <expanded globs, comma-separated> — rc 0 = inside
@@ -5316,7 +5663,7 @@ hat_guard_check() {   # hat_guard_check <phase> <HEAD before the session> — ar
       changed="$(hat_diff_names "$before" "$head_now")"
     fi
   fi
-  status="$(hat_status_lines)"
+  status="$(hat_status_lines "$REPO_ROOT" --no-renames)"
   if [ -n "$HAT_STATUS_BEFORE" ]; then
     status="$( grep -vxF -f <(printf '%s\n' "$HAT_STATUS_BEFORE") <<< "$status" || true )"
   fi
@@ -5423,7 +5770,8 @@ ledger_repo_is_temp() {   # ledger_repo_is_temp <path> — 0 when it sits under 
 # EVERY row goes through here, so every guard holds for every caller. The guards do NOT live in
 # the callers: the journal already paid that lesson — there are three escalation paths, and a
 # fourth added tomorrow would be born with the defect.
-autonomy_append() {   # autonomy_append <one json object, already built>
+autonomy_append() {   # autonomy_append <one json object, already built> [best-effort]
+  local receipt_mode="${2:-strict}"
   # The projection must not write. Worse here than in the journal: a projected row does not just
   # lie in an audit trail, it enters the judge's arithmetic and shifts the metric forever.
   # NOTE: written as an `if` on purpose, not the journal's `&&`-form guard. The journal's exact
@@ -5436,8 +5784,9 @@ autonomy_append() {   # autonomy_append <one json object, already built>
   # ledger that JSONL gives no way to detect afterwards — the mission goes on, same as the
   # unwritable-file guard right below, so it gets the same warn.
   [ -n "${1:-}" ] || {
-    [ "${PHASE_ENGINE:-claude}" != codex ] || die "Codex budget requires a valid autonomy ledger row"
-    warn "autonomy ledger row came out empty (jq failed to build it?) — the mission goes on, the row is lost"; return 0
+    [ "${PHASE_ENGINE:-claude}" != codex ] || [ "$receipt_mode" = best-effort ] ||
+      die "Codex budget requires a valid autonomy ledger row"
+    warn "autonomy ledger row came out empty (jq failed to build it?) — the row is lost"; return 0
   }
   # `runner_sha` (#129) is added HERE, at the door every row goes through, and not in the four
   # builders: a writer added tomorrow is born carrying it. It is the HEAD the process was LAUNCHED
@@ -5488,8 +5837,9 @@ autonomy_append() {   # autonomy_append <one json object, already built>
   # curated warning below. Both writers were aligned on purpose (R8), and are corrected together
   # (r3 finding #1) so they do not drift apart a third time.
   printf '%s\n' "$row" 2>/dev/null >> "$file" || {
-    [ "${PHASE_ENGINE:-claude}" != codex ] || die "Codex budget requires recording the session in $file"
-    warn "could not write the autonomy ledger at $file — the mission goes on, the row is lost"
+    [ "${PHASE_ENGINE:-claude}" != codex ] || [ "$receipt_mode" = best-effort ] ||
+      die "Codex budget requires recording the session in $file"
+    warn "could not write the autonomy ledger at $file — the row is lost"
     return 0
   }
 }
@@ -5522,7 +5872,7 @@ autonomy_have_jq() {
 # aggregation with no jq to touch — but it would record "stopped" for a run that went on, and the
 # ledger exists to record fact. Everything ELSE about the two rows is one decision (the kit stamp,
 # the gate_why cap, the absent session fields), so it lives here once and cannot drift apart.
-autonomy_escalation_row() {   # autonomy_escalation_row <event> <kind> <phase> <gate_why>
+autonomy_escalation_row() {   # autonomy_escalation_row <event> <kind> <phase> <gate_why> [receipt mode]
   autonomy_have_jq || return 0
   # Called, never substituted: `$(autonomy_kit_stamp)` would reset its one-shot warning flag.
   autonomy_kit_stamp; local stamp="$AUTONOMY_KIT_STAMP" krev="$AUTONOMY_KIT_REV"
@@ -5558,7 +5908,7 @@ autonomy_escalation_row() {   # autonomy_escalation_row <event> <kind> <phase> <
       kit_rev: (if $rev == "" then null else $rev end),
       kit_rev_dirty: (if $rdirty == "" then null else ($rdirty == "true") end),
       project: $project, repo: $repo, mission: $mission, phase: $phase,
-      gate_why: $why}' )"
+      gate_why: $why}' )" "${5:-strict}"
 }
 
 # Called, never substituted, for the same reason the body above says: the kit stamp's one-shot
@@ -5588,8 +5938,8 @@ escalation_hook() {   # escalation_hook <kind> <phase> <gate_why> — never fail
     warn "ON_ESCALATION_CMD exited non-zero or timed out — the escalation still stops the run"
   fi
 }
-autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3"; escalation_hook "$1" "$2" "$3"; }
-autonomy_degraded_row() { autonomy_escalation_row "degraded" "$1" "$2" "$3"; }
+autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3" "${4:-strict}"; escalation_hook "$1" "$2" "$3"; }
+autonomy_degraded_row() { autonomy_escalation_row "degraded" "$1" "$2" "$3" "${4:-strict}"; }
 
 # The FACT that a phase closed without buying a session. Not an escalation — nothing went wrong,
 # the pipeline moved forward — and not a session, because none was spent; a third event, and the
@@ -5854,8 +6204,12 @@ hat_init_facts() {   # hat_init_facts <stream> <result json> <deny list> <declar
   # and leave the configured inventory out of the legacy "tools seen" telemetry.
   if jq -e '.provider == "codex" and .tool_inventory == "configured"' <<< "$init" >/dev/null; then
     local codex_mcp
-    codex_mcp="$(jq -sc '
-      [ .[] | .native_event.item? | select(.type == "mcp_tool_call") | .id ] | unique | length
+    codex_mcp="$(jq -sc --arg declared "$declared" '
+      ($declared | split(",") | map(gsub("^\\s+|\\s+$"; "") | select(length > 0))) as $allowed
+      | [ .[] | .native_event.item? | select(.type == "mcp_tool_call")
+          | select(.server as $server | ($server | type) != "string" or ($allowed | index($server)) == null)
+          | .id ]
+      | unique | length
     ' "$stream" 2>/dev/null)" || codex_mcp=""
     if [ "${codex_mcp:-0}" -gt 0 ]; then
       LAST_PHASE_MCP_SEEN="$codex_mcp"
@@ -5966,9 +6320,10 @@ stream_watch() { # stream_watch <stream.jsonl> — background; killed by run_pha
 # session: CLAUDE_EFFORT read `medium`, then `xhigh` right after the human changed the session's
 # effort. CLAUDE_CODE_EFFORT_LEVEL is the documented one and outranks the settings. With both gone a
 # phase runs at EFFORT_<PHASE> when it is set, and at the human's settings otherwise.
+HARNESS_EFFORT_UNSET=(-u CLAUDE_CODE_EFFORT_LEVEL -u CLAUDE_EFFORT)
 HARNESS_ENV_UNSET=(-u CLAUDECODE -u CLAUDE_CODE_CHILD_SESSION -u CLAUDE_CODE_MESSAGING_SOCKET
   -u CLAUDE_CODE_MESSAGING_TOKEN -u CLAUDE_PID -u CLAUDE_CODE_SESSION_ID -u CLAUDE_CODE_BRIDGE_SESSION_ID
-  -u CLAUDE_CODE_EFFORT_LEVEL -u CLAUDE_EFFORT)
+  "${HARNESS_EFFORT_UNSET[@]}")
 
 # kit_read_rules — the read-only permission rules every session the runner opens receives, one per
 # line (ADR 0019 §1): the templates' rules (kit_template_rules), then one rule per READ_EXTRA entry,
@@ -6145,12 +6500,7 @@ run_phase() {
   if [ "$pstep" = REVIEW ] && [ "$DRY_RUN" != 1 ] && [ -z "$resume_sid" ]; then
     prompt+="$(review_suite_offer runner)"
   fi
-  # Three preconditions that fail LOUD, outside any capture (a die inside `$( )` ends the subshell
-  # and the parent goes on): the hat's source file exists (absent, hat_writes reads "anywhere"),
-  # its mirror is installed in the target (the harness loads the copy and refuses an unknown
-  # --agent at startup — a kit that gains a hat needs `sdd install --force` in every target), and
-  # it declares no MCP server (a --mcp-config carved from the human's is not built yet; under the
-  # whole set every undeclared server would stop the line).
+  # Source, mirror and operator authorization all have to pass before a launch.
   local hat; hat="$(phase_hat "$pstep")"
   if [ -n "$hat" ] && [ ! -f "$SDD_HOME/agents/$hat.md" ]; then
     die "hat $hat has no agents/$hat.md under $SDD_HOME — a missing hat would write anywhere"
@@ -6169,12 +6519,10 @@ run_phase() {
       die "agent $agent is not installed in $REPO_ROOT/.claude/agents/ — the harness loads the copy and refuses an unknown --agent; $remedy."
     fi
   fi
-  local disallowed mcp writes
+  local disallowed mcp selected_mcp writes
   disallowed="$(hat_disallowed "$pstep")"
   mcp="$(hat_mcp "$pstep")"
-  if [ -n "$mcp" ]; then
-    die "hat $hat declares mcp: '$mcp' — carving those servers into a --mcp-config is not implemented; leave mcp: empty (every phase runs under --strict-mcp-config)"
-  fi
+  selected_mcp="$(hat_mcp_selection "$mcp" "$PHASE_ENGINE" "${HARNESS_ENV_UNSET[@]}")" || die "MCP authorization refused for hat $hat"
   writes="$(hat_writes "$pstep")"
   if [ -n "$resume_sid" ]; then
     prompt="The gate for phase $phase failed: ${GATE_WHY}
@@ -6184,8 +6532,9 @@ missing and write the artifacts. The gate will be re-evaluated."
   fi
 
   # The kit's read-only rules ride as arguments of their own after the --allowedTools value.
-  local -a read_rules=()
+  local -a read_rules=() mcp_tools=()
   mapfile -t read_rules < <(kit_read_rules)
+  mapfile -t mcp_tools < <(hat_mcp_tools "$selected_mcp")
   # The label rides between the last `-u` and claude: `env` takes assignments only AFTER its
   # options, and `env NAME=v -u X cmd` would run `-u` as the command.
   local -a cmd=(env "${HARNESS_ENV_UNSET[@]}" "GIT_REFLOG_ACTION=$LAST_PHASE_GIT_LABEL" claude -p "$prompt"
@@ -6194,15 +6543,12 @@ missing and write the artifacts. The gate will be re-evaluated."
     --output-format stream-json --verbose
     --setting-sources "user,project,local"
     --allowedTools "$ALLOWED_TOOLS" ${read_rules[@]+"${read_rules[@]}"}
-    --disallowedTools "$disallowed"
+    ${mcp_tools[@]+"${mcp_tools[@]}"}
+    --disallowedTools "$disallowed" --strict-mcp-config
     --max-budget-usd "$(phase_budget_usd "$phase")")
   if [ -n "$agent" ]; then cmd+=(--agent "$agent"); fi
   if [ -n "$effort" ]; then cmd+=(--effort "$effort"); fi
-  # Empty mcp: ⇒ the session sees no MCP server at all — and empty is the only value run_phase
-  # accepts today (see the precondition above); hat_init_facts still compares against the list so
-  # the day a --mcp-config is carved the sensor is already there.
-  local mcp_mode="$mcp"
-  if [ -z "$mcp" ]; then cmd+=(--strict-mcp-config); mcp_mode="<none: --strict-mcp-config>"; fi
+  local mcp_mode="${mcp:-<none: --strict-mcp-config>}"
   if [ -n "$resume_sid" ]; then cmd+=(--resume "$resume_sid" --fork-session)
   else cmd+=(--session-id "$sid"); fi
   local role_context app_hostport
@@ -6210,13 +6556,13 @@ missing and write the artifacts. The gate will be re-evaluated."
     case "$phase" in PR|KAIZEN) die "$phase does not open a Codex campaign session" ;; esac
     [ -n "$hat" ] || die "$phase is not a Codex campaign phase"
     [ -x "$SDD_HOME/bin/sdd-codex" ] || die "Codex adapter not installed at $SDD_HOME/bin/sdd-codex"
-    role_context="$(codex_role_context "$pstep" "$hat")" \
+    role_context="$(codex_role_context "$pstep" "$hat" "$mcp")" \
       || die "required Codex skill $(codex_phase_skill "$pstep") is not installed — run 'sdd preflight'"
     prompt="$prompt
 
 $role_context"
     agent="$hat"
-    mcp_mode="<none: Codex adapter>"
+    mcp_mode="${mcp:-<none: Codex adapter>}"
     cmd=(env "${HARNESS_ENV_UNSET[@]}" "GIT_REFLOG_ACTION=$LAST_PHASE_GIT_LABEL"
       "$SDD_HOME/bin/sdd-codex" --model "$model" --effort "$effort" --hat "$hat")
     if [ "$hat" = sdd-qa ] && [ -n "$APP_URL" ]; then
@@ -6292,9 +6638,9 @@ $role_context"
   local watcher=""
   if progress_wanted; then stream_watch "$streamfile" & watcher=$!; fi
   if [ "$PHASE_ENGINE" = codex ]; then
-    ( cd "$REPO_ROOT" && "${cmd[@]}" ) > "$streamfile" 2>"${logfile%.json}.err" <<< "$prompt" || rc=$?
+    ( cd "$REPO_ROOT" && launch_with_mcp "$selected_mcp" "${cmd[@]}" ) > "$streamfile" 2>"${logfile%.json}.err" <<< "$prompt" || rc=$?
   else
-    ( cd "$REPO_ROOT" && "${cmd[@]}" ) > "$streamfile" 2>"${logfile%.json}.err" || rc=$?
+    ( cd "$REPO_ROOT" && launch_with_mcp "$selected_mcp" "${cmd[@]}" ) > "$streamfile" 2>"${logfile%.json}.err" || rc=$?
   fi
   # Before `ended`, so the watcher cannot print over the phase's own closing lines. `wait` is what
   # makes that a guarantee instead of a hope, and both are silenced: the watcher is killed by
@@ -7585,6 +7931,13 @@ cmd_preflight() {
     done
   elif command -v claude >/dev/null 2>&1; then ok "claude $(claude --version 2>&1 | head -1)"
   else _fail "claude CLI not found in PATH"; fi
+  # bin/sdd-plan-codex plans on these two keys under either engine: a Claude campaign may plan on Codex.
+  local codex_id='^[abcdefghijklmnopqrstuvwxyz0123456789][abcdefghijklmnopqrstuvwxyz0123456789._-]*$'
+  if [[ "$CODEX_PLAN_MODEL" =~ $codex_id && "$CODEX_PLAN_EFFORT" =~ $codex_id ]]; then
+    dim "  ---  Codex planner relay: $CODEX_PLAN_MODEL at $CODEX_PLAN_EFFORT effort (CODEX_PLAN_MODEL, CODEX_PLAN_EFFORT)"
+  else
+    _fail "CODEX_PLAN_MODEL and CODEX_PLAN_EFFORT must be literal Codex ids"
+  fi
 
   local t
   for t in git gh jq uuidgen; do
@@ -8624,7 +8977,12 @@ cmd_health() {
   # Nothing was loosened: all the assertions are still demanded, here, once, by the command whose
   # whole job is asking whether the kit still measures what it claims to — and the skip asks for
   # the suite through this SAME line, the flag in a variable, so the two paths can never drift.
-  out="$( cd "$kit" && tests/run-all.sh ${suite_flag:+"$suite_flag"} 2>&1 )" || rc=$?
+  local reuse=0
+  # Reuse stays opt-in until the paired pilot demonstrates a wall-time gain.
+  # A forced run or a stamped key keeps reuse disabled even for pilot callers.
+  if [ "$full" = 0 ] && [ "$skip" = 0 ] && [ "${SDD_MUTATION_REUSE:-0}" = 1 ]; then reuse=1; fi
+  out="$( cd "$kit" && export SDD_MUTATION_REUSE="$reuse" \
+          && tests/run-all.sh ${suite_flag:+"$suite_flag"} 2>&1 )" || rc=$?
   if [ "$rc" -eq 0 ]; then ok "suite green"; else
     # The flag is IN the reproduction line. Without it the operator runs the fast suite, sees green
     # over a red the catalogue found, and concludes health is lying — the one thing this command
@@ -10061,11 +10419,31 @@ adr_accept() {
 # wins. It is not a finding by the D15 rule: no sensor claims to measure what it does not, and in
 # a target repo, where docs/adr is scanned by nothing, OUTPUT_LANG is the right answer. A kit
 # writing its own ADRs reads tests/check-lang.sh, which is the sensor that actually decides.
+# A link already written by adr_declare keeps the reservation on exit.
+adr_allocation_rollback() {
+  local path="$1" spec="$2" rel="$3"
+  if [ -n "$spec" ]; then
+    [ -r "$spec" ] || return 0
+    if adr_spec_link "$spec" && [ "$ADR_LINK_VALUE" = "$rel" ]; then return 0; fi
+  fi
+  rm -f -- "$path"
+}
+
 adr_new() {
   local root="$1" slug="$2" ticket="$3" spec="$4" dry="$5"
   grep -qE '^[a-z0-9-]+$' <<< "$slug" \
     || die "sdd adr new: --slug '$slug' is not lower-case letters, digits and hyphens"
-  local dir="$root/${ADR_DIR%/}" rel id path
+  local dir="$root/${ADR_DIR%/}" rel id path common adr_lock_fd
+  if [ "$dry" != 1 ]; then
+    if common="$(git_common_dir_abs "$root")"; then
+      exec {adr_lock_fd}>>"$common/sdd-adr-allocation.lock" \
+        || die "sdd adr new: could not open the allocation lock in $common"
+      flock -x "$adr_lock_fd" \
+        || die "sdd adr new: could not acquire the allocation lock in $common"
+    elif [ -e "$root/.git" ] || [ -L "$root/.git" ]; then
+      die "sdd adr new: could not resolve the Git common directory of $root"
+    fi
+  fi
   adr_next_id "$root"
   id="$ADR_NEXT_ID"
   rel="${ADR_DIR%/}/$id-$slug.md"
@@ -10105,6 +10483,11 @@ adr_new() {
   mkdir -p "$dir"
   adr_reserve "$path" \
     || die "sdd adr new: $rel already exists — nothing was written (the id is reserved with O_EXCL, never overwritten)"
+  # cmd_adr runs the allocation in a subshell. Keep the lock through any rollback,
+  # including an exit from the spec writer before it can return a status.
+  local adr_rollback_path="$path" adr_rollback_spec="" adr_rollback_link="$rel"
+  if [ -n "$spec_rel" ]; then adr_rollback_spec="$root/$spec_rel"; fi
+  trap 'adr_allocation_rollback "$adr_rollback_path" "$adr_rollback_spec" "$adr_rollback_link"' EXIT
 
   {
     printf '# ADR %s — %s\n\n' "$id" "$slug"
@@ -10126,9 +10509,9 @@ adr_new() {
   # disk and a read-only tree reach the same line. adr_declare publishes ADR_DECLARE_WHY and is
   # CALLED, never `$( )`, so the reason survives the rollback.
   if [ -n "$spec_rel" ] && ! adr_declare "$root/$spec_rel" "$rel"; then
-    rm -f "$path"
     die "sdd adr new: ${ADR_DECLARE_WHY:-could not write the spec side of the link} — $rel was NOT reserved, so the id stays free"
   fi
+  trap - EXIT
   ok "$rel reserved${spec_rel:+, and $spec_rel now declares it}"
 }
 
@@ -10337,7 +10720,7 @@ cmd_adr() {
   case "$verb" in
     new)
       [ -n "$slug" ] || die "sdd adr new: --slug is required (see 'sdd help')"
-      adr_new "$COORDINATION_ROOT" "$slug" "$ticket" "$spec" "$dry"
+      ( adr_new "$COORDINATION_ROOT" "$slug" "$ticket" "$spec" "$dry" )
       ;;
     check)
       local root="${repo:-$REPO_ROOT}"
@@ -11152,15 +11535,7 @@ cmd_run() {
     local ckstatus; ckstatus="$(checkpoint_rows | cut -d "$CK_SEP" -f4)"
     if [ "$phase" = "EXEC" ] && grep -qx "blocked" <<< "$ckstatus"; then
       gate_EXEC || true
-      info ""
-      bad "BLOCKED in EXEC — $GATE_WHY"
-      dim "  The line stopped on purpose: an increment was marked 'blocked' by the executor."
-      # Names the section by what it IS, not by its literal title: the heading is artifact
-      # content in OUTPUT_LANG, so hardcoding it here would leak one language into the runner.
-      dim "  Read the execution-notes section of checkpoint.md — the reason is written there."
-      dim "  Once the impediment is cleared, set the increment back to 'pending' and 'sdd run'."
-      pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  increment marked blocked by the executor"
-      autonomy_blocked_row "increment-blocked" "EXEC" "$GATE_WHY"
+      exec_blocked_stop
       return 3
     fi
 
@@ -11193,7 +11568,7 @@ cmd_run() {
         warn "ADR_CHECK=warn — $GATE_ADR_WARN_WHY"
         pipeline_log_line "$(date -Iseconds)  DEGRADED  EXEC  ADR_CHECK=warn — $GATE_ADR_WARN_WHY"
         # CALLED, never substituted: it writes the ledger and publishes nothing worth capturing.
-        autonomy_degraded_row "adr-check" "EXEC" "$GATE_ADR_WARN_WHY"
+        autonomy_degraded_row "adr-check" "EXEC" "$GATE_ADR_WARN_WHY" "${GATE_EXEC_OPERATOR:+best-effort}"
       fi
       if [ "$GATE_EXEC_DIRTY" = "1" ]; then
         info ""
@@ -11205,6 +11580,7 @@ cmd_run() {
         autonomy_blocked_row "dirty-tree" "EXEC" "$GATE_WHY"
         return 3
       fi
+      if exec_operator_wait "$phase"; then return 3; fi
     fi
 
     # L2: the mission ceiling comes before the phase ceiling — money already spent, before a session.
@@ -11342,7 +11718,7 @@ cmd_run() {
     # with no session label (hat_guard_arm records the reflog's top). The inline retry is the same
     # lap and writes nothing more; `sdd retry` is its own door and keeps its own note.
     local admission_rc=0
-    codex_admit_session "$phase" "$degraded_logged" || admission_rc=$?
+    phase_admit_session "$phase" "$degraded_logged" || admission_rc=$?
     if [ "$admission_rc" -ne 0 ]; then
       if [ "$DRY_RUN" = 1 ] && [ "$admission_rc" = 2 ]; then return 0; fi
       return "$admission_rc"
@@ -11469,6 +11845,7 @@ cmd_run() {
     # `--max-phases` ceiling — a phase no session can satisfy must not answer a paced run with 0.
     if app_down_escalation "$phase"; then return 3; fi
     if hat_crossed_escalation "$phase"; then return 3; fi
+    if exec_operator_wait "$phase"; then return 3; fi
 
     phases_run=$((phases_run + 1))
     if [ "$max_phases" -gt 0 ] && [ "$phases_run" -ge "$max_phases" ]; then
@@ -11509,7 +11886,7 @@ cmd_run() {
       delegated_claude_reload_cap "$delegated_cap"
       if mission_budget_blown "$phase"; then return 3; fi
     fi
-    codex_admit_session "$phase" || return $?
+    phase_admit_session "$phase" || return $?
     run_phase "$phase" "$LAST_PHASE_SID"
     # The retry gets its own pair of fingerprints. Until now it ran with no measurement at all,
     # and `moved/total` is precisely the metric that needs it.
@@ -11776,6 +12153,7 @@ cmd_retry() {
   # there is nothing to attribute the note to, and nothing is committed on the human's behalf.
   no_work_check "$phase" ""
   if no_work_escalation "$phase"; then return 3; fi
+  if exec_operator_wait "$phase"; then return 3; fi
   # L2: the second door of the mission ceiling — a retry is a session too.
   delegated_claude_reload_cap "$delegated_cap"
   if mission_budget_blown "$phase"; then return 3; fi
@@ -11783,7 +12161,7 @@ cmd_retry() {
   # BELOW the ceiling since decision 11a (#227's neighbour): written above it, a retry the ceiling
   # refused committed a note into a mission whose run bought nothing. Then the override's note, if
   # mission_budget_blown published one — both above `before=` and the two arms, never below.
-  codex_admit_session "$phase" || return $?
+  phase_admit_session "$phase" || return $?
   checkpoint_note_intervention "sdd retry (the phase was relaunched from the CLI with a fresh session)" "$phase"
   budget_override_note_write "$phase"
   step "retrying $phase with a FRESH session"
@@ -11827,6 +12205,7 @@ cmd_retry() {
     "$review_before" "$review_after" "$review_max" "$step_after"
   if hat_crossed_escalation "$phase"; then return 3; fi
   if [ "$PHASE_ENGINE" = codex ] && session_died_escalation "$phase"; then return 3; fi
+  if exec_operator_wait "$phase"; then return 3; fi
   if [ "$gate_rc" -eq 0 ]; then ok "gate $phase: $GATE_WHY"; return 0; fi
   # AN rc 3 IS AN ESCALATION, and this door used to be the only one that returned 3 in silence: no
   # BLOCKED line in the journal, no row in the ledger. `docs/pipeline.md` promises one JSON line per
@@ -12013,10 +12392,12 @@ cmd_boot() {
   if [ "$PHASE_ENGINE" = codex ] && [ "$phase" = PR ]; then
     codex_pr_handoff
   elif [ "$PHASE_ENGINE" = codex ] && [ "$phase" != PLAN ]; then
-    local step_id hat context DRY_RUN=1
+    local step_id hat context mcp DRY_RUN=1
     step_id="$(phase_step "$phase")"
     hat="$(phase_hat "$step_id")"
-    context="$(codex_role_context "$step_id" "$hat")"
+    mcp="$(hat_mcp "$step_id")"
+    hat_mcp_selection "$mcp" codex "${HARNESS_ENV_UNSET[@]}" >/dev/null || die "MCP authorization refused for hat $hat"
+    context="$(codex_role_context "$step_id" "$hat" "$mcp")"
     boot_prompt "$step_id"
     printf '\n%s\n' "$context"
   else
@@ -14459,19 +14840,24 @@ blocks the transition, say what it is and stop — but do not stop to request pe
   # nested-session teardown of a long phase, and widening it for this call is a separate decision.
   # The kit's read-only rules are threaded by hand for the same reason (ADR 0019 §1): read from the
   # one definition run_phase reads, never copied, as arguments of their own after the value.
-  local -a close_effort=() close_read_rules=()
+  local -a close_effort=() close_read_rules=() close_mcp_tools=()
+  local close_mcp selected_mcp
+  close_mcp="$(hat_mcp "$phase")"
+  selected_mcp="$(hat_mcp_selection "$close_mcp" claude "${HARNESS_EFFORT_UNSET[@]}")" || die "MCP authorization refused for hat $(phase_hat "$phase")"
   if [ -n "$EFFORT_TICKET" ]; then close_effort=(--effort "$EFFORT_TICKET"); fi
   mapfile -t close_read_rules < <(kit_read_rules)
+  mapfile -t close_mcp_tools < <(hat_mcp_tools "$selected_mcp")
   LAST_PHASE_CAMPAIGN="$(mission_campaign)"
-  ( cd "$REPO_ROOT" && env -u CLAUDE_CODE_EFFORT_LEVEL -u CLAUDE_EFFORT "GIT_REFLOG_ACTION=$LAST_PHASE_GIT_LABEL" claude -p "$close_prompt" \
+  ( cd "$REPO_ROOT" && launch_with_mcp "$selected_mcp" env "${HARNESS_EFFORT_UNSET[@]}" "GIT_REFLOG_ACTION=$LAST_PHASE_GIT_LABEL" claude -p "$close_prompt" \
       --model "$MODEL_TICKET" ${close_effort[@]+"${close_effort[@]}"} --permission-mode "$PERMISSION_MODE" \
       --output-format stream-json --verbose \
       --setting-sources "user,project,local" --allowedTools "$ALLOWED_TOOLS" ${close_read_rules[@]+"${close_read_rules[@]}"} \
+      ${close_mcp_tools[@]+"${close_mcp_tools[@]}"} \
       --disallowedTools "$(hat_disallowed "$phase")" --strict-mcp-config \
       --session-id "$sid" --max-budget-usd "$BUDGET_PER_PHASE_USD" ) > "$streamfile" 2>"$errfile" || rc=$?
   ended=$(date +%s)
   stream_summary "$streamfile" > "$logfile"
-  hat_init_facts "$streamfile" "$logfile" "$(hat_disallowed "$phase")" "$(hat_mcp "$phase")"
+  hat_init_facts "$streamfile" "$logfile" "$(hat_disallowed "$phase")" "$close_mcp"
   journal_denials "$phase" "$logfile"
   # Same `|| echo` guard and same `// ""` as run_phase, for the two reasons written there: the jq
   # that FAILS, and the jq that succeeds over an empty summary having printed nothing.
@@ -14597,12 +14983,32 @@ cmd_review_base() {
   review_base_line
 }
 
+# A completed R<n> records one closing commit, which the checkpoint may abbreviate.
+# List the other commits in the interval the reviewer will read, in chronological order.
+review_commits_without_increment() {
+  local base="$1" commits rows id _title _check status commit sha
+  local -A recorded=()
+  commits="$(git -C "$REPO_ROOT" rev-list --reverse "$base..HEAD" 2>/dev/null)" || return 1
+  rows="$(checkpoint_rows 2>/dev/null)" || return 1
+  while IFS="$CK_SEP" read -r id _title _check status commit; do
+    [[ "$id" =~ ^R[0-9]+$ && "$status" == "done" && "$commit" =~ ^[0-9a-fA-F]{7,64}$ ]] || continue
+    if sha="$(git -C "$REPO_ROOT" rev-parse -q --verify "$commit^{commit}" 2>/dev/null)"; then
+      recorded["$sha"]=1
+    fi
+  done <<< "$rows"
+  while IFS= read -r sha; do
+    if [ -n "$sha" ] && [ -z "${recorded[$sha]:-}" ]; then
+      printf -- '- %s\n' "$sha"
+    fi
+  done <<< "$commits"
+}
+
 # review_delta_prompt — the delta line of the REVIEW boot prompt (ADR 0023), read off the ONE
 # judgement review_base_line. Called by phase_extra REVIEW, inside the `$( )` of boot_prompt, so it
 # only prints. The two literals the probes read (`/codereview:codereview base=<sha>` and
 # `read <round> for the findings it left open`; `FULL round (<why>)`) each stay on one line.
 review_delta_prompt() {
-  local line sha round
+  local line sha round unlinked
   line="$(review_base_line)"
   case "${line%% *}" in
     base=*)
@@ -14612,6 +15018,11 @@ review_delta_prompt() {
       printf 'sentence, limits the skill to the delta — and read %s for the findings it left open.\n' "$round"
       printf 'A finding in code the delta did not touch goes to the TODO_FILE, never to an R<n>; the one\n'
       printf 'read outside the delta is a grep for the old spelling of an interface the delta changed.\n'
+      if ! unlinked="$(review_commits_without_increment "$sha")"; then
+        printf 'Unable to compare commits in the delta with completed R<n> increments.\n'
+      elif [ -n "$unlinked" ]; then
+        printf 'Commits in this delta without a recorded completed R<n> increment:\n%s\n' "$unlinked"
+      fi
       ;;
     *)
       printf '\nThis is a FULL round (%s): invoke /codereview:codereview over the mission diff.\n' "${line#full — }"
@@ -14660,7 +15071,7 @@ review_head_ok() {
   fi
   rc_commit="$(git -C "$REPO_ROOT" -c log.showSignature=false log -1 --diff-filter=A --format=%H -- "$round" 2>/dev/null || true)"
   [ -n "$rc_commit" ] || return 0
-  if ! changed="$(git -C "$REPO_ROOT" -c core.quotePath=false diff --name-only "$sha" "$rc_commit" 2>/dev/null)"; then
+  if ! changed="$(git -C "$REPO_ROOT" -c core.quotePath=false diff --name-only --no-renames "$sha" "$rc_commit" 2>/dev/null)"; then
     GATE_WHY="$name: git diff cannot list what changed between reviewed_head $short and the round's commit — the gate does not pass a round it cannot read"
     return 1
   fi

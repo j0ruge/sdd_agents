@@ -25,6 +25,7 @@ RUNNER = ROOT / "bin/sdd"
 MISSION = "20261201-fixture"
 SLUG = "20261201-headless"
 PAGER_FIELDS = ("SDD_PROJECT", "SDD_MISSION", "SDD_PHASE", "SDD_REASON", "SDD_GATE_WHY")
+COMMAND_TIMEOUT = 15
 
 
 def wait_for(probe, label, timeout=10):
@@ -49,8 +50,8 @@ def require_headless():
         raise AssertionError("the process still has a controlling terminal")
 
 
-def call(*args, check=True, **kwargs):
-    return subprocess.run(args, check=check, text=True, capture_output=True, timeout=15, **kwargs)
+def call(*args, check=True, timeout=COMMAND_TIMEOUT, **kwargs):
+    return subprocess.run(args, check=check, text=True, capture_output=True, timeout=timeout, **kwargs)
 
 
 def stop_probe(args):
@@ -567,7 +568,7 @@ fi
 
 
 FULL_MODEL = "gpt-6.2-sol"
-PLAN_MODEL = "gpt-6.2-astra"
+PLAN_MODEL = "gpt-6.3-astra"
 CHOICE = "Use the local integration route"
 CHECKPOINT = """| ID | Increment | Check | Status | Commit |
 |---|---|---|---|---|
@@ -883,11 +884,11 @@ def full_session(box, args):
         return result
 
     # Exercise the published commands without duplicating their gate or merge logic.
-    def section(marker, script="", cwd=repo, check=True, **values):
+    def section(marker, script="", cwd=repo, check=True, timeout=COMMAND_TIMEOUT, **values):
         block, = [text for text in commands if marker in text]
         setting = dict(os.environ, kit=str(kit), base="main", campaign_dir=str(campaign), engine="codex",
                        resume_handoff=str(box / "resume"), **{key: str(value) for key, value in values.items()})
-        return run("bash", "-c", block + "\n" + script, env=setting, cwd=cwd, check=check)
+        return run("bash", "-c", block + "\n" + script, env=setting, cwd=cwd, check=check, timeout=timeout)
 
     def log(lot, act, result):
         assert "\n" not in result
@@ -1053,7 +1054,8 @@ def full_session(box, args):
             assert next_worktree != worktree and successor["lot"] == "L2"
             successor["question"] = answer(next_worktree, successor["mission"])
             (box / "draft-ready").touch()
-        section("# Lookahead: wait for the original launch", pid=pid)
+        # This block waits for an entire runner, which exceeded 15 seconds under catalogue load.
+        section("# Lookahead: wait for the original launch", pid=pid, timeout=60)
         runner_result = runner_log.read_text()
         emit_event(box, "exec-return", lot=lot, child=pid)
         assert "PR needs worker publish" in runner_result and runner_result.endswith("sdd run rc=2\n"), runner_result

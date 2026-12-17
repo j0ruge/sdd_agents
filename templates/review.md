@@ -93,6 +93,11 @@ inclusive o campo escrito e deixado em branco.
 > aparece de novo na seção seguinte, como incremento `R<n>` — nunca com hash: quem conserta é o
 > executor, na sessão de depois. O que foi refutado vai para `## O que foi refutado`, com evidência.
 
+Compare os achados em aberto pela causa e pelo escopo avaliados na rodada anterior.
+Registre o commit e o Check que comprovam cada correção. Identifique o achado que persiste
+pela mesma causa e os achados que surgiram com outra causa ou com uma mudança de escopo.
+Quando a nota se repetir, cite a evidência que justifica continuar ou parar a revisão.
+
 | # | Severidade | Achado | Onde |
 |---|---|---|---|
 | 1 | <CRITICAL \| HIGH \| MEDIUM \| LOW> | <o quê> | `<arquivo:linha>` |
@@ -101,10 +106,12 @@ inclusive o campo escrito e deixado em branco.
 
 > **Esta rodada não conserta.** Cada achado que precisa de conserto vira uma linha `R<n>` na tabela
 > de incrementos do `checkpoint.md`, e o `sdd-executor` a fecha em TDD, numa sessão de contexto
-> próprio; a rodada seguinte re-avalia sem ter escrito o conserto. CRITICAL/HIGH → um `R<n>` cada;
-> MEDIUM/LOW baratos → **um** `R<n>` de lote na rodada; caros → `TODO_FILE`; o que exige julgamento
-> humano → seção de pendências, nunca `R<n>`; achado **só de prosa** (`Documentation` abaixo de A)
-> → `TODO_FILE`, nunca `R<n>` — o gate tolera B ali, e foi esse laço que custou quatro rodadas.
+> próprio. Dê um `R<n>` a cada conserto CRITICAL/HIGH. Reúna os consertos MEDIUM/LOW baratos requeridos
+> em um único lote com um Check por achado. Um aceite funcional pode exigir o conserto com nota A.
+>
+> Um LOW dispensável que preserva a nota fica no relatório, com localização, critério e motivo.
+> Registre LOW de forma em `Deferred (form)`. Encaminhe a `TODO_FILE` o defeito caro ou fora de escopo
+> e o achado só de prosa que baixa `Documentation`. Registre as decisões humanas nas pendências.
 >
 > ⚠️ Nada de `|` cru na célula do Check — a tabela é lida com `awk -F'|'`. Herestring, como abaixo.
 
