@@ -279,9 +279,7 @@ def record_grill(mission_text, answers):
     return mission_text.rstrip() + "\n\n" + rendered if answers else mission_text
 
 
-def materialize(root, mission, state):
-    if state["stage"] != "draft":
-        raise ValueError("the planner has not returned a complete draft")
+def mission_base(root):
     config = root / ".sdd/config.sh"
     handoffs = subprocess.check_output(
         ["bash", "-ec", '. "$1"\nprintf "%s" "${HANDOFF_DIR:-docs/handoffs}"', "sdd-plan-codex", str(config)],
@@ -290,6 +288,49 @@ def materialize(root, mission, state):
     base = (root / handoffs).resolve()
     if not base.is_relative_to(root) or base == root or base.is_relative_to(root / ".git"):
         raise ValueError("HANDOFF_DIR must name a directory inside the worktree")
+    return base
+
+
+def independent_readback(root, mission, state):
+    check_delegated_plan(state)
+    dest = mission_base(root) / mission
+    if not dest.is_dir() or dest.is_symlink():
+        raise ValueError("materialize the plan before its independent reading")
+    helper = [sys.executable, "-I", str(KIT / "bin/sdd-plan-readback.py")]
+    snapshot = json.loads(subprocess.check_output([*helper, "snapshot", str(dest)], text=True))
+    prompt = (
+        "Read these three plan artifacts as an independent reviewer. "
+        "Begin your response with APTO or LACUNA on a separate line. "
+        "Identify where to start I1, the change to make, its Check and expected output. "
+        "Say LACUNA if the plan does not provide any of those facts. "
+        "Do not edit files or rely on the planner's prior conversation.\n\n"
+    ) + "\n\n".join(f"--- {name} ---\n{snapshot['artifacts'][name]}" for name in TEMPLATES)
+    command = [str(KIT / "bin/sdd-codex"), "--hat", "sdd-planner", "--read-only",
+               "--model", state.get("model", LEGACY_MODEL),
+               "--effort", state.get("effort", DEFAULT_EFFORT)]
+    launch = str(uuid.uuid4())
+    record_campaign_turn(state, launch)
+    completed = subprocess.run(command, input=prompt, capture_output=True, text=True)
+    events = (json.loads(line) for line in completed.stdout.splitlines() if line.strip())
+    result = next((event for event in events if event.get("type") == "result"), None)
+    if result is not None:
+        record_campaign_turn(state, launch, result)
+    if completed.returncode or not result or result.get("is_error"):
+        raise ValueError("the independent plan reading did not complete")
+    assessment = result.get("result")
+    if not isinstance(assessment, str):
+        raise ValueError("the independent plan reading returned no assessment")
+    session = result.get("session_id")
+    if isinstance(session, str) and SESSION.fullmatch(session):
+        assessment = assessment.replace(session, "[planner session]")
+    subprocess.run([*helper, "record", str(dest), snapshot["fingerprint"]], input=assessment,
+                   text=True, check=True)
+
+
+def materialize(root, mission, state):
+    if state["stage"] != "draft":
+        raise ValueError("the planner has not returned a complete draft")
+    base = mission_base(root)
     dest = base / mission
     if dest.exists() or dest.is_symlink():
         raise ValueError(f"mission already exists at {dest}")
@@ -310,6 +351,12 @@ def materialize(root, mission, state):
         raise ValueError("mission draft must name this mission and branch once, with one blank approval")
     if fields.get("risk_links") != ["v1"]:
         raise ValueError("00-missao.md: risk_links must be declared once as v1")
+    if state.get("readback_protocol") == 1:
+        protocol = fields.get("plan_readback")
+        if protocol is None:
+            mission_text = "---\nplan_readback: v1\n" + frontmatter[1] + "---\n" + frontmatter[2]
+        elif protocol != ["v1"]:
+            raise ValueError("00-missao.md: plan_readback must be declared once as v1")
     draft = {**draft, "00-missao.md": record_grill(mission_text, state["answers"])}
     base.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=base, prefix=".sdd-plan-") as temp:
@@ -336,7 +383,7 @@ def main():
             del os.environ[key]
     parser = argparse.ArgumentParser(description=__doc__)
     cmds = parser.add_subparsers(dest="act", required=True)
-    for act in ("start", "status", "answer", "recover", "finish"):
+    for act in ("start", "status", "answer", "recover", "finish", "readback"):
         option = cmds.add_parser(act)
         option.add_argument("mission")
         if act == "start":
@@ -356,7 +403,7 @@ def main():
         raise ValueError("use a separate linked worktree for a kit mission")
     if not (root / ".sdd/config.sh").is_file():
         raise ValueError("install the SDD kit in this repository first")
-    if args.act == "finish":
+    if args.act in ("finish", "readback"):
         helper = [sys.executable, "-I", str(KIT / "bin/sdd-coordination.py")]
         scope = [str(root), str(meta), "auxiliary"]
         if subprocess.run([*helper, "check", *scope]).returncode:
@@ -370,7 +417,8 @@ def main():
             if path.exists():
                 raise ValueError("planner already exists. Use status")
             model, effort = planner_settings(root)
-            state = {"stage": "starting", "session": None, "answers": [], "model": model, "effort": effort}
+            state = {"stage": "starting", "session": None, "answers": [], "model": model,
+                     "effort": effort, "readback_protocol": 1}
             if args.campaign or args.lot:
                 if not args.campaign or not re.fullmatch(r"L[0-9]+[a-z]?", args.lot or ""):
                     raise ValueError("--campaign and --lot are required together for delegated planning")
@@ -415,6 +463,9 @@ def main():
                                    "already in this thread, or ANSWER_NOT_RECEIVED if it is absent. Then on the next "
                                    "line give your result. Count the human's answer only if it reached you.")
                     turn(path, state, prompt, lock, recovering=True)
+            elif args.act == "readback":
+                independent_readback(root, args.mission, state)
+                return
             elif args.act == "finish":
                 try:
                     materialize(root, args.mission, state)

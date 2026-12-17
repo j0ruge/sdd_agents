@@ -259,7 +259,10 @@ Before closing, run the real test — do not assume:
 
 Every time the answer is "only if it knows X", **X goes written into the plan**. Exact file names,
 function names, the command that brings the environment up, the pitfall that took you twenty
-minutes to find.
+minutes to find. The relay asks a fresh read-only session to show those facts for I1 before
+acceptance. That review sees the three artifacts and the checkout, with its own context.
+Keep criterion c pending until the relay has recorded an independent passing readback for
+the version it will present. Revise and repeat the reading when the review reports a gap.
 
 ## 6. Close the PLAN-AUTO gate
 

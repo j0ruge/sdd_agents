@@ -276,6 +276,16 @@ For a Codex plan with a Docker-dependent acceptance check, follow
 [Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex) before accepting the plan, including under
 `auto`. Return to planning if there is no verified execution environment.
 
+For a plan that declares `plan_readback: v1`, obtain the independent review after the draft
+is complete and before presenting it for acceptance. In Codex, run
+`sdd-plan-codex readback <mission>` in the mission worktree. In Claude, save a snapshot locally with
+`python3 <kit>/bin/sdd-plan-readback.py snapshot <mission-directory>`. Give a new read-only session
+the three artifacts from that snapshot and the checkout with no grill history. Ask for `APTO`
+or `LACUNA` on the first line, followed by the starting point, change and Check for I1.
+After `APTO`, pass the assessment on stdin to
+`python3 <kit>/bin/sdd-plan-readback.py record <mission-directory> <fingerprint>`.
+A gap or a stale fingerprint sends the draft back for correction and another reading.
+
 Run the D22 reader before accepting the plan, including under `auto`. On a nonzero result,
 send the invalid lines and reasons to the planner and measure again before proceeding.
 

@@ -305,5 +305,82 @@ class PlannerContractTest(unittest.TestCase):
             self.assertEqual(git("diff", "--cached"), staged_operator)
             self.assertEqual(ignore.read_bytes(), before)
 
+    def test_cold_read(self):
+        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        mission = "20261217-readback-fixture"
+        with tempfile.TemporaryDirectory() as scratch:
+            parent = Path(scratch)
+            repo, kit = parent / "target", parent / "kit"
+            subprocess.run(["git", "init", "-q", "--initial-branch=main", str(repo)],
+                           env=env, check=True)
+            (repo / ".sdd").mkdir()
+            (repo / ".sdd/config.sh").write_text(
+                "PROJECT_NAME=fixture\nDEFAULT_BRANCH=main\nHANDOFF_DIR=docs/handoffs\n"
+                "JIRA_ENABLED=false\nADR_CHECK=off\nTEST_CMD=true\n"
+            )
+            folder = repo / "docs/handoffs" / mission
+            folder.mkdir(parents=True)
+            handoff = folder / "00-missao.md"
+            handoff.write_text(
+                f"---\nmissao: {mission}\nbranch: main\naprovacao: auto\nplan_readback: v1\n---\n"
+                "# Mission\n\n## Gate PLAN-AUTO\n\n| c | Autocontenção | ✗ | Waiting. |\n"
+            )
+            plan = folder / "01-plano.md"
+            plan.write_text("# Plan\n\nThe first change is described here.\n")
+            checkpoint = folder / "checkpoint.md"
+            checkpoint.write_text("| ID | Incremento | Check | Status | Commit |\n"
+                                  "|---|---|---|---|---|\n"
+                                  "| I1 | First | `echo ok` → `ok` | pending | — |\n")
+
+            def phase():
+                result = subprocess.run([str(ROOT / "bin/sdd"), "why", mission, "PLAN"],
+                                        cwd=repo, env=env, capture_output=True, text=True)
+                return result.stdout + result.stderr
+
+            self.assertIn("plan readback", phase())
+            (kit / "bin").mkdir(parents=True)
+            for name in ("sdd-plan-codex", "sdd-plan-readback.py", "sdd-coordination.py"):
+                shutil.copy2(ROOT / "bin" / name, kit / "bin" / name)
+            verifier = kit / "bin/sdd-codex"
+            verifier.write_text(
+                "#!/usr/bin/env python3\n"
+                "import json, sys\n"
+                "from pathlib import Path\n"
+                "Path('verifier-calls.json').write_text(json.dumps([sys.argv[1:], sys.stdin.read()]))\n"
+                "print(json.dumps({'type':'result','is_error':False,"
+                "'result':'APTO\\nI1, its harness and the expected Check are specified.'}))\n"
+            )
+            verifier.chmod(0o755)
+            records = repo / ".git/sdd-codex-planner"
+            records.mkdir()
+            (records / f"{mission}.json").write_text(json.dumps({
+                "stage":"draft","session":"other-planner-thread","answers":[
+                    {"question_id":"private-transcript","answer":"Do not send this history"}
+                ],
+            }))
+            proof = subprocess.run([str(kit / "bin/sdd-plan-codex"), "readback", mission],
+                                   cwd=repo, env=env, capture_output=True, text=True)
+            self.assertEqual(proof.returncode, 0, proof.stdout + proof.stderr)
+            args, prompt = json.loads((repo / "verifier-calls.json").read_text())
+            self.assertIn("--read-only", args)
+            self.assertNotIn("--resume", args)
+            self.assertNotIn("private-transcript", prompt)
+            self.assertIn("The first change is described here.", prompt)
+            self.assertIn("| c | Autocontenção | ✅ |", handoff.read_text())
+            self.assertNotIn("plan readback", phase())
+
+            text = checkpoint.read_text()
+            checkpoint.write_text(text.replace("| pending | — |", "| done | abcdef1 |") +
+                                  "| F1 | Retest | `echo ok` → `ok` | done | abcdef2 |\n")
+            self.assertNotIn("plan readback", phase())
+            checkpoint.write_text(checkpoint.read_text().replace("echo ok", "echo changed", 1))
+            self.assertIn("plan readback", phase())
+            handoff.write_text(handoff.read_text().replace("aprovacao: auto", "aprovacao:"))
+            refused = subprocess.run([str(ROOT / "bin/sdd"), "approve", mission],
+                                     cwd=repo, env=env, input="y" + chr(10), capture_output=True, text=True)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("plan readback", refused.stdout + refused.stderr)
+            self.assertIn("aprovacao:", handoff.read_text().splitlines())
+
 if __name__ == "__main__":
     unittest.main()
