@@ -21,3 +21,5 @@ A prova da entrega do worker Codex usa o piloto registrado no PR
 | Aprendizado | `KAIZEN_LOG.md` | ✅ | A comparação e o Check I1 constam no registro. |
 
 [Revisão](40-review-r1.md)
+
+A R2 conferiu a atualização de F6 no índice do kit. [Revisão](40-review-r2.md)
