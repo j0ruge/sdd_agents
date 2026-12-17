@@ -49,3 +49,7 @@ remoção. A projeção confirma o par entre a base
 O Codex concluiu a revisão da candidata no SHA `4580704492fd2c5fad985d122fc7bfcc6715a938`.
 
 O Copilot informou cota insuficiente no [review 6383010294](https://github.com/j0ruge/sdd_agents/pull/600#pullrequestreview-6383010294).
+
+## Disposições
+
+review-disposition review 6383010294 f3c40d5bdf91180b746a4eb84350dc7e1b5e355d f60e595659002bab94703cd9a6f8b9cab0c62fb2 O aviso informa que a cota impediu a revisão. A rodada registra o link do aviso e o SHA da candidata.
