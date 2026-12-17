@@ -81,12 +81,19 @@ def planner_settings(root):
     return model, effort
 
 
-def status(state):
+def public_text(state, text):
+    session = state.get("session")
+    return text.replace(session, "[planner session]") if session else text
+
+
+def status(state, mission):
     if state["stage"] == "question":
         print("question", state["question_id"])
-        print(state["result"])
+        print(public_text(state, state["result"]))
     else:
-        print(state["stage"], state.get("session") or "session not recorded")
+        print(state["stage"], mission)
+        if state["stage"] == "interrupted":
+            print(f"Continue in this worktree with: sdd-plan-codex recover {mission}")
 
 
 def check_delegated_plan(state):
@@ -158,11 +165,12 @@ def turn(path, state, prompt, lock, recovering=False):
     launch = str(uuid.uuid4())
     record_campaign_turn(state, launch)
     # The inherited lock prevents another relay from starting while the orphaned adapter is alive.
-    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as given:
+    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as given, \
+            tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as diagnostics:
         given.write(prompt)
         given.seek(0)
-        with subprocess.Popen(cmd, stdin=given, stdout=subprocess.PIPE, text=True,
-                              pass_fds=(lock.fileno(),)) as process:
+        with subprocess.Popen(cmd, stdin=given, stdout=subprocess.PIPE, stderr=diagnostics,
+                              text=True, pass_fds=(lock.fileno(),)) as process:
             assert process.stdout is not None
             for line in process.stdout:
                 event = json.loads(line)
@@ -175,11 +183,14 @@ def turn(path, state, prompt, lock, recovering=False):
                 if event.get("type") == "result":
                     result = event
             rc = process.wait()
+        diagnostics.seek(0)
+        for line in diagnostics:
+            sys.stderr.write(SESSION.sub("[planner session]", line))
     if result is not None:
         record_campaign_turn(state, launch, result)
     if rc or not state.get("session") or not result or result.get("is_error") or not isinstance(result.get("result"), str):
-        raise ValueError("planner turn did not finish. Use status, then recover if a session ID was recorded")
-    answer = result["result"].strip()
+        raise ValueError("planner turn did not finish. Use status, then recover in this worktree")
+    answer = public_text(state, result["result"].strip())
     if not answer:
         raise ValueError("planner returned an empty response")
     pending_answer = state.get("pending_answer")
@@ -305,7 +316,7 @@ def materialize(root, mission, state):
         staging = Path(temp) / mission
         staging.mkdir()
         for filename, content in draft.items():
-            (staging / filename).write_text(content.rstrip() + "\n", encoding="utf-8")
+            (staging / filename).write_text(public_text(state, content.rstrip()) + "\n", encoding="utf-8")
         subprocess.run([str(KIT / "tests/check-checkpoint.sh"), "--check", str(staging / "checkpoint.md")], check=True)
         risks = subprocess.run(
             [str(KIT / "tests/check-checkpoint.sh"), "--risks", str(staging)],
@@ -413,7 +424,7 @@ def main():
                         save(path, state)
                     raise
                 return
-        status(state)
+        status(state, args.mission)
 
 
 if __name__ == "__main__":

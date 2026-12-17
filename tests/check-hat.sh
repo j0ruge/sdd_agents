@@ -1074,7 +1074,10 @@ command_grill_probes() {
   s1="$(awk '/^## 1\. /{s=1; next} s && /^## /{s=0} s' "$agent")"
   if grep -qF 'its outcome is unknown' <<< "$relay" \
      && grep -qF 'ask the human the pending question again' <<< "$relay" \
-     && grep -qF 'resume the same planner by its id' <<< "$relay"; then
+     && grep -qF 'resume the same planner by its id' <<< "$relay" \
+     && grep -qF 'sdd-claude-planner/<mission>.id' <<< "$relay" \
+     && grep -qF 'sdd-plan-codex recover <mission>' <<< "$relay" \
+     && ! grep -qF 'tell the human in one line the id' <<< "$relay"; then
     pass "command: /sdd-plan resumes the same planner by id after the session of the relay died, and asks the pending question again"
   else
     fail "command: /sdd-plan no longer resumes the same planner by its id after the session of the relay died, or reads a call whose outcome is unknown as answered"

@@ -195,9 +195,14 @@ and it never paraphrases either side.
   agent (`SendMessage` to its id, for instance; a new `Agent` call starts from zero and loses the
   grill). Name the chosen option by the option's text, never by its position: a question asked twice
   can come back reordered. Relay anything else the human says mid-grill the same way.
-- **The session of the relay died mid-grill.** When you delegate, tell the human in one line the id
-  of the planner agent, so that a later session can reach it. A session that opens after the relay's
-  session died never starts a new planner: it must resume the same planner by its id (`SendMessage`), which keeps the grill.
+- **The session of the relay died mid-grill.** At delegation, save the planner agent's id in the
+  private relay record `<absolute-git-dir>/sdd-claude-planner/<mission>.id` of this worktree.
+  Resolve the directory with `git rev-parse --absolute-git-dir` at the checkout. Create the record
+  with owner-only access. Show the human the mission, grill state and recovery steps. A later relay
+  reads the private record in this worktree to resume the same planner by its id (`SendMessage`), which keeps the grill.
+  For Codex, use `sdd-plan-codex status <mission>` and `sdd-plan-codex recover <mission>` in
+  this worktree. If the private record is missing or the harness cannot recover the thread, report
+  the mission and pending question, and preserve the answers already received.
   A call that came back saying the session ended before its result was recorded, so its outcome is unknown, counts as **not answered**:
   ask the human the pending question again before you send the planner any answer. Measured in
   `dotp-remake` 3.2c: the session died with a question pending, and in the new session a

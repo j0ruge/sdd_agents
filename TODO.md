@@ -299,7 +299,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto pela r5 da REVIEW do worker na missão `20261120-l2-o-sdd-plan-e-o-planner` (2026-11-21)
 
 - [ ] **O `/sdd-plan` manda dizer ao humano o id do planner, e o harness proíbe citá-lo na resposta** —
-  `commands/sdd-plan.md:195` (`planner agent`) — o resultado do `Agent` no Claude Code manda não citar o id
+  `commands/sdd-plan.md:198` (`planner agent`) — o resultado do `Agent` no Claude Code manda não citar o id
   numa resposta ao usuário. O relay do L5 (2026-11-21 18:11) seguiu o harness e gravou o id num arquivo do
   scratchpad, que o handoff dele aponta; a retomada pelo id noutra sessão já está medida (3.2c do
   `dotp-remake`). Quem segue o comando expõe o id, e quem segue o harness perde o grill se a sessão cai sem
@@ -530,8 +530,8 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   rc foi lido com `tail`. No L2 da M4 (2026-12-08), `set -- $p`, `PIPESTATUS`, `${!v}` e um glob vazio
   também falharam no zsh e funcionaram com Bash. Direção: declarar Bash para os blocos e testar a chamada
   a partir de zsh — found by `Claude` (2026-12-15)
-- [ ] **O kit não diz onde guardar o id de um subagente para outra sessão** — `commands/sdd-plan.md:196`
-  (`tell the human in one line the id`) — no `expiry_guardian` os ids do planner, do revisor e do executor ficaram
+- [ ] **O kit não diz onde guardar o id de um subagente para outra sessão** — `commands/sdd-plan.md:199`
+  (`private relay record`) — no `expiry_guardian` os ids do planner, do revisor e do executor ficaram
   no scratchpad em `/tmp`, e um reinício os apagou. Voltaram por `~/.claude/projects/<projeto>/<sessão>/subagents/
   agent-*.meta.json`, e o `SendMessage` retomou o executor na conversa retomada. Depois de um `/clear`, o id só
   serve a quem ainda roda: o revisor vivo recebeu a mensagem e notificou a conversa nova, e o planner terminado deu

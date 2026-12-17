@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -188,6 +189,72 @@ class PlannerContractTest(unittest.TestCase):
             self.assertEqual(released.returncode, 0, released.stderr)
             self.assertIn(f"CHECKOUT-FREE checkout={repo}", released.stdout)
 
+
+    def test_private_resume(self):
+        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        identifier = "11111111-2222-4333-8444-555555555555"
+        mission = "20261217-resume-fixture"
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            repo, kit = root / "target", root / "kit"
+            subprocess.run(["git", "init", "-q", str(repo)], env=env, check=True)
+            (repo / ".sdd").mkdir()
+            (repo / ".sdd/config.sh").write_text("HANDOFF_DIR=docs/handoffs\n")
+            (kit / "bin").mkdir(parents=True)
+            planner = kit / "bin/sdd-plan-codex"
+            shutil.copy2(ROOT / "bin/sdd-plan-codex", planner)
+            adapter = kit / "bin/sdd-codex"
+            adapter.write_text(
+                "#!/usr/bin/env python3\n"
+                "import json, os, sys\n"
+                "from pathlib import Path\n"
+                f"session = {identifier!r}\n"
+                "Path('adapter-args.json').write_text(json.dumps(sys.argv[1:]))\n"
+                "print('adapter diagnostic for ' + session, file=sys.stderr)\n"
+                "print(json.dumps({'type':'system','session_id':session}))\n"
+                "error = os.environ.get('PLANNER_PROBE_FAIL') == '1'\n"
+                "print(json.dumps({'type':'result','is_error':error,"
+                "'result':'ANSWER_RECEIVED\\nNext question?'}))\n"
+            )
+            adapter.chmod(0o755)
+            records = repo / ".git/sdd-codex-planner"
+            records.mkdir()
+            record = records / f"{mission}.json"
+            receipt = {"question_id": "public-id", "question": "First question?", "answer": "A"}
+            interrupted = {"stage": "interrupted", "session": identifier, "answers": [],
+                           "result": "First question?", "pending_answer": receipt}
+
+            def call(verb, variables=env):
+                return subprocess.run([str(planner), verb, mission], cwd=repo, env=variables,
+                                      text=True, capture_output=True)
+
+            record.write_text(json.dumps(interrupted))
+            status = call("status")
+            self.assertEqual(status.returncode, 0, status.stderr)
+            self.assertIn(mission, status.stdout)
+            self.assertNotIn(identifier, status.stdout + status.stderr)
+
+            failed = call("recover", {**env, "PLANNER_PROBE_FAIL": "1"})
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertNotIn(identifier, failed.stdout + failed.stderr)
+            self.assertIn("recover", failed.stderr)
+
+            resumed = call("recover")
+            self.assertEqual(resumed.returncode, 0, resumed.stderr)
+            self.assertIn("Next question?", resumed.stdout)
+            self.assertNotIn(identifier, resumed.stdout + resumed.stderr)
+            self.assertEqual(json.loads((repo / "adapter-args.json").read_text())[-2:],
+                             ["--resume", identifier])
+            state = json.loads(record.read_text())
+            self.assertEqual(state["session"], identifier)
+            self.assertEqual(state["answers"], [receipt])
+
+            state["stage"] = "draft"
+            record.write_text(json.dumps(state))
+            draft = call("status")
+            self.assertEqual(draft.returncode, 0, draft.stderr)
+            self.assertIn(f"draft {mission}", draft.stdout)
+            self.assertNotIn(identifier, draft.stdout + draft.stderr)
 
 if __name__ == "__main__":
     unittest.main()
