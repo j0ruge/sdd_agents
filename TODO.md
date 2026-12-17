@@ -584,6 +584,15 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   do relay antes de abrir a sessão.
   — descoberto pela sessão orquestradora na campanha `20261203-m4-interface` do expiry_guardian (2026-12-04)
 
+- [ ] **O `sdd preflight` trava o relançamento de uma missão que já rodou fases** — `bin/sdd:8637` (`_pf_dirty_msg`)
+  e `commands/sdd-worker.md:319` (`A failed preflight`) — o relançamento repete o preflight do começo da missão. No L3
+  do som, o sensor do F1 da QA estava vermelho por desenho, e o preflight recusou a suíte; o dono relançou sem ele. No
+  L1 das animações, depois de um I<n> `blocked`, as fumaças do Godot tinham gerado 36 `*.cs.uid` sem rastreio, e deu
+  `working tree dirty`; o preflight inicial passou com o worktree novo. Direção: um gate de retomada que reconheça
+  a falha esperada de F<n> ou R<n> e a origem comprovada dos artefatos gerados pela própria fase.
+  — descoberto pela sessão orquestradora nas campanhas `20261203-som-do-dotp-2014` e
+  `20261205-animacoes-do-dotp-2014` do dotp-remake (2026-12-05)
+
 ## Decidido — não reabrir
 <!-- sdd:decided -->
 - **O laço de melhoria da sessão interativa não enxergaria o kit** — resolvido fora do kit, sem commit deste repo: `retrofit-watch` 0.2.0 (`j0ruge/skills@960e47b`) reconhece `/sdd-*`, subagente `sdd-*` e o CLI `sdd` (2026-10-01)
