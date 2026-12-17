@@ -3,9 +3,9 @@ missao: 20261216-l7b-sensores-e-provas
 fase: QA
 status: done
 sessao: 01a282d4-74d4-7040-b9af-c1e7855dafc6
-data: 2026-12-17 09:04
-gate: Reteste em 585feeaadf2dcde6ce47cae1648ae6dffb698a55. tests/run-all.sh retornou 0 no sandbox Codex. check-resolutions.sh --selftest-git-routing conferiu HEAD, refs, configuração, índice e árvore do Git isca. O autoteste de integração passou, I6 retornou 5 e I18 retornou 17.
-qa_tested_head: 585feeaadf2dcde6ce47cae1648ae6dffb698a55
+data: 2026-12-17 09:52
+gate: Reteste após R1 em 0362728eec41a4aa6c269103988e0958cc9a7769. tests/run-all.sh passou no sandbox Codex. Os controles verificaram as duas pontas do renome no índice, o ADR já vinculado após interrupção e a resolução no upstream configurado. F1 ficou verde, I6 retornou 5 e I18 retornou 17.
+qa_tested_head: 0362728eec41a4aa6c269103988e0958cc9a7769
 ---
 
 # Handoff — QA — Sensores e provas de aceitação do L7b
@@ -23,7 +23,8 @@ Zero specs de navegador e zero decisões para o humano.
 
 - **Branch** `codex/l7b-sensores-e-provas`
 - **QA inicial** `ea18e2a0eb42257eff11761b057b258c9ba6446a`.
-- **Reteste no sandbox Codex** `585feeaadf2dcde6ce47cae1648ae6dffb698a55`.
+- **Reteste de F1 no sandbox Codex** `585feeaadf2dcde6ce47cae1648ae6dffb698a55`.
+- **Reteste de R1 no sandbox Codex** `0362728eec41a4aa6c269103988e0958cc9a7769`.
 - **Árvore de trabalho** limpa ao executar os Checks
 - **Suíte** `tests/run-all.sh` → rc 0 em 23 etapas, com saída final `suite green`
 - **E2E** projeto CLI com `E2E_CMD` vazio e `APP_URL` ausente
@@ -90,9 +91,19 @@ do Git isca. O histórico I18 devolveu 17, e o Check nominal devolveu 5.
 Uma execução a partir de um diretório com helpers de teste de controle
 também usou o isolador do checkout original.
 
+## Reteste das correções da revisão
+
+Em `0362728eec41a4aa6c269103988e0958cc9a7769`, a suíte completa no sandbox confirmou os renomes
+preparados no índice, incluindo o estado anterior à sessão, e
+preservou um ADR cujo vínculo com a spec já tinha sido gravado
+quando o alocador recebeu a interrupção. O autoteste executou
+a prova do I6 pelo upstream configurado.
+
+Os controles de isolamento Git, I6 e I18 passaram no mesmo SHA.
+
 ## Boot da próxima fase
 
-REVIEW usa `585feeaadf2dcde6ce47cae1648ae6dffb698a55` para conferir os Checks concluídos e a suíte do host. A reprodução de F1 e seu reteste estão em **Artefatos**.
+REVIEW usa `0362728eec41a4aa6c269103988e0958cc9a7769` para conferir os oito Checks e a suíte do host.
 
 ## Pendências / Decisions for a Human
 
