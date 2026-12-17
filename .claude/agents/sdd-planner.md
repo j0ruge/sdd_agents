@@ -169,6 +169,18 @@ why the original split already fits. A note saying only that Ponytail was applie
 
 Every increment needs:
 
+- **paths and owners:** in `Where`, list the writable files and the phase responsible for each.
+  Check the active harness and the write scope (`writes:`) of the phase before assigning a destination.
+  For a protected `.claude/` destination, name the path and who can apply the proposal from the PR.
+  Name a proposal file in the mission folder for EXEC to write the exact text and point the Check there.
+  DOCS takes the proposal into `45-docs.md` for publication in the PR.
+  An authorized install from a writable kit source uses that source and the documented install command.
+  For another protected destination, confirm an authorized route in the grill before assigning the increment.
+- **operator-owned work:** when an increment's expected duration exceeds the executor's command
+  window, start its checkpoint title with `[operator]` and a space. Keep its status as
+  `pending`. In `01-plano.md`, record the command, expected duration, applicable window and a
+  fast Check for the result. The operator records the result in `record-<ID>.md`, commits it
+  and saves `done` with its SHA before resuming.
 - **an executable Check**: command → expected result. "Verify that it works" is not a Check.
   ⚠️ When a Check merges stderr into stdout (`2>&1` or any other spelling), each `grep` that
   reads the merged output anchors on `^  ok    ` — four spaces, caret included. If the sensor
@@ -249,6 +261,12 @@ function names, the command that brings the environment up, the pitfall that too
 minutes to find.
 
 ## 6. Close the PLAN-AUTO gate
+
+For a Codex plan with a Docker-dependent acceptance check, name the integration test and its
+execution environment using the kit's [Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex).
+Resolve the guide from the kit root that contains the templates named in the boot prompt. If the
+read-only planner cannot probe the host, leave approval empty and ask the relay or operator to
+measure and record the results before approval.
 
 Keep `risk_links: v1` from the mission template. In the plan's risk section, write one exact
 checkpoint ID per mitigation, or defer it with `adiado → YYYYMMDD-slug` naming the destination

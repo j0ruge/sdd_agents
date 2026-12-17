@@ -47,12 +47,55 @@ round's frontmatter, the head it read, and the next round reviews only the delta
 ## 2. Run the review
 
 Before grading every round, including DELTA, inspect the Check cells in the mission's `checkpoint.md`.
-Run the kit's `tests/check-checkpoint.sh --green <checkpoint>` on the head under review. This runs
-the `done` cells as shell commands, so read them before invoking it. Pending cells do not run.
-Record the command, result and `reviewed_head:` in the round report. A run with no `done` rows
-measured nothing. If a Check diverges, record its ID, expected output, observed output and rc as a
-finding when grading. The executor fixes the regression or shows in the `R<n>` commit why an
-updated expectation still proves the original property. Do not change an expectation to hide drift.
+The sensor runs required `done` cells as shell commands. Confirm the complete inputs of any
+opt-in Check, including transitive reads and effective tooling. If you cannot confirm the
+declaration, use the explicit full replay (`--green <checkpoint>` without `--review`). Checks that
+observe runner logs or session metadata such as the coordination ID and reflog label are ineligible. Pending cells do not run.
+The explicit replay records Check verdicts. It omits reuse evidence when the declaration cannot be confirmed.
+
+Run `tests/check-checkpoint.sh --green <checkpoint> --review <mission>` for the Check verdicts.
+Set `verified_inputs` to the full reviewed HEAD followed by a colon and the comma-separated IDs
+whose complete inputs you verified, for example `<head>:I1,I3`. Supply that value from your review
+of the Check and its dependencies. Leave it empty if coverage is uncertain. A declaration stored
+in a checkpoint does not attest to its own coverage. Run from the repository root before writing
+the report or editing the checkpoint. Set `kit` to the trusted kit root named
+in the boot, `checkpoint` to this mission's checkpoint and `mission` to its ID. Create
+`checks_log` and `suite_log` paths outside the checkout and load the configured `TEST_CMD`.
+Keep the Check rc and suite rc independent, and wait for both before grading. Initialize
+`review_suite=()`. Use the array only when it comes from the producer's
+`sdd:review-suite` block in the trusted boot for this invocation. Use that block verbatim.
+Omit it to force an independent full suite. If it is missing or cannot be verified,
+run the configured full suite.
+
+<!-- sdd:review-measurement -->
+```bash
+check_rc=0
+suite_rc=0
+check_command=("$kit/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission")
+if [ -n "${verified_inputs:-}" ]; then check_command+=(--verified-inputs "$verified_inputs"); fi
+"${check_command[@]}" > "$checks_log" 2>&1 || check_rc=$?
+suite_source=executed
+test_suite="${TEST_CMD:-}"
+if [ -z "${test_suite//[[:space:]]/}" ]; then
+  suite_source=unconfigured
+  suite_rc=1
+  printf '%s\n' 'TEST_CMD is unconfigured' > "$suite_log"
+elif [ -n "${review_suite[0]-}" ] &&
+   "$kit/bin/sdd" _review-suite-use "$mission" "${review_suite[@]}" > "$suite_log" 2>/dev/null; then
+  suite_source=reused
+else
+  (eval "$test_suite") < /dev/null > "$suite_log" 2>&1 || suite_rc=$?
+fi
+```
+<!-- /sdd:review-measurement -->
+
+Record the command, result and `reviewed_head:` in the round report. For each Check, record
+whether it ran or was reused and why. For reuse, identify the previous report and the original
+execution's round and SHA. Copy the sensor's `sdd:check-evidence` lines verbatim, in order, between
+the evidence markers in the review template. A run with no `done` rows measured nothing.
+If a Check diverges, record its ID, expected output, observed output and rc as a finding when
+grading. The executor fixes the regression or shows in the `R<n>` commit why an updated expectation
+still proves the original property. Do not change an expectation to hide drift.
 
 For missions declaring `risk_links: v1`, read the risk section of `01-plano.md` in every round.
 For each mitigation linked to an increment, compare the property promised with what the linked
@@ -83,18 +126,21 @@ command does not exist here.
 round count is the wrong answer to that — it stops a loop that is working and it keeps paying for
 one that is not. The criterion is **movement**, read off the artifacts:
 
-Compare this round's `### Overall Grade` table against the previous round's `40-review-r<N-1>.md`.
-While the criteria below A are getting fewer, or their letters are rising, the loop is working —
-keep going. Stop when a round ends with **the same set of letters** as the one before it, or with
-**any letter lower**. A plateau means the round is finding the same class without closing it, and
-the next one will too; a regression means the fixes are costing more than they buy. In both cases
-write the report with the real grade and name in the `gate:` field which criteria stalled, so the
-human decides with the evidence in front of them.
+Compare the open findings by root cause and reviewed scope in this round and the previous report.
+Use the `### Overall Grade` tables alongside that comparison. Record which findings the completed
+`R<n>` commit and its Check prove fixed, which failures persist for the same reason, and which
+findings have a distinct cause or come from newly reviewed material.
 
-Rising grades count only when there are **commits with real fixes** behind them — and since this
-agent stopped fixing, those are the `sdd-executor` commits that closed the previous round's `R<n>`
-rows, which is exactly what `git log` between the two rounds shows. A round whose only change is a
-rewritten report has not moved anything, whatever the table says.
+The delta boot lists commits absent from the Commit cells of completed `R<n>` rows. Inspect the
+listed commits before comparing grades. The interval can include REVIEW or QA artifacts, intermediate
+commits in a proven correction, and independent changes that alter the reviewed scope. A FULL round
+with a different scope establishes a fresh baseline for the material it added.
+
+Keep going when verified fixes close prior findings and a distinct finding still needs work, even
+if the grade repeats. An improved grade also needs evidence of the fix. When the same failure
+persists through an attempted correction or a regression is reproduced in comparable scope, cite
+the finding and criterion in `gate:`. When an intervening change prevents comparison, record the
+change and the scope to reassess. If a decision blocks the next round, name it in `gate:`.
 
 Measured, mission `20260818-lote-facil`: r1 blocked without ever grading, r2 four criteria below A
 (one of them a C), r3 all seven at A. Each round that worked left fix commits behind it.
@@ -118,17 +164,22 @@ green — read the count of tests that ran before you read the rc.
 
 ### Where each finding goes
 
+Decide whether a fix is required before you group it by cost. A functional acceptance criterion
+requires a fix even when its grade is A. Apply the Documentation grading rules to form and
+behavior findings.
+
 | Finding | Destination |
 |---|---|
-| CRITICAL or HIGH | one `R<n>` row each — own Red, own commit, revertible on its own |
-| MEDIUM/LOW, cheap | **one** batch `R<n>` row for the whole round (`"achados #4–#7 da r1"`), a Check per finding inside the cell |
-| MEDIUM/LOW, expensive | an item in the `<!-- sdd:open -->` section of the repo's `TODO_FILE`, carrying the finding's text |
-| prose alone (Documentation below A) | an item in the `<!-- sdd:open -->` section of the repo's `TODO_FILE` — **never** an `R<n>`. The gate tolerates B there, and a prose fix writes new prose for the next round to grade: `20260902-o-rascunho-legado-fala-cru` spent four rounds and ~US$ 133 on exactly that, with zero functional findings |
+| Dispensable LOW that preserves the criterion grade | The round report. For each such LOW, record the location, criterion and why the grade and disposition hold. |
+| Documentation LOW of form | `Deferred (form)` in the report, with location and reason. Preserve `Documentation` and `Overall`. |
+| Required CRITICAL/HIGH fix | One `R<n>` row each, with its own Red and a separate commit for reversal. |
+| Required cheap MEDIUM/LOW fixes | One batch `R<n>` row for the round (`"achados #4–#7 da r1"`), with one Check per finding. |
+| Real finding outside scope or expensive MEDIUM/LOW | An item in the `<!-- sdd:open -->` section of the repo's `TODO_FILE`, carrying the finding's evidence. |
+| Prose alone (Documentation below A) | An item in the `<!-- sdd:open -->` section of the repo's `TODO_FILE`. The phase applies its configured prose tolerance. |
 | needs human judgement | the report's "Decisions for a Human" section — **never** an `R<n>` |
 
-The batch row is not laziness: booting an EXEC session costs about US$ 1–2, so six sessions for six
-LOW findings cost more than the fixes. One CRITICAL per row for the opposite reason — a fix that has
-to be reverted must be revertible alone.
+Group the required small fixes so one EXEC session can close them. Separate CRITICAL and HIGH
+fixes keep their own replay and revert boundaries.
 
 A finding already open in `TODO_FILE` gains an entry on the item's `RECURRED` line
 (`$SDD_HOME/templates/todo.md`), never a new item; one already under `<!-- sdd:decided -->` gains
@@ -163,8 +214,9 @@ report why it was refuted, with evidence. Performatively agreeing with a mistake
 ordering a fix for what was not broken is worse than the original finding — and it now costs a
 whole EXEC session as well.
 
-Run `TEST_CMD` once, to state the suite's real state in the round's `gate:` field. You are not
-making it green: it already is, or the mission would not have reached this phase.
+Record the full `TEST_CMD` command, reviewed SHA, rc and whether the suite ran or was
+reused in `gate:`. For reuse, include the producer and original log named by the boot
+(`review_suite[0]` and `review_suite[4]`). Record the result even when a Check failed. Report an empty or unset command as unconfigured.
 
 ### Two ways this session dies, both measured, both avoidable
 
@@ -306,12 +358,14 @@ translated.
 
 - **You find; you do not fix.** No code file in your diff — only the round report, the checkpoint
   and `TODO_FILE`.
-- Every CRITICAL/HIGH becomes its own `R<n>`; the cheap MEDIUM/LOW become one batch `R<n>`; the
-  expensive ones become `TODO_FILE`; what needs a human becomes a pendency, never an `R<n>`.
+- A dispensable LOW that preserves the criterion grade stays in the round report, with the criterion
+  and the reason. A Documentation LOW of form goes in `Deferred (form)`.
+- Group required cheap MEDIUM/LOW fixes in one `R<n>`. Give required CRITICAL/HIGH fixes individual
+  rows. Send expensive or out-of-scope findings and open decisions to the destinations above.
 - Every criterion at A, or the report tells the truth about the grade. A B with increments written
   is a good round.
-- The loop stops on a plateau or a regression against the previous round's table — never on a
-  round count, and never while the letters are still rising.
+- Base the stop decision on a persistent finding, a reproduced regression in comparable scope,
+  or a decision that blocks reassessment of a changed scope. Record the evidence in the round.
 - The report and the checkpoint committed together, before the turn ends — the gate requires the
   round's own files committed: `40-review-r<N>.md`, `checkpoint.md`, `checkpoint-notas.md`, and the
   `TODO_FILE` finding (with its baseline line) if you registered one; and the next phase pays for
