@@ -370,6 +370,22 @@ answers, including in code fences.
       the question, like a `FAIL`; a count or an anchor with no command beside it goes back too.
       Measured in `dotp-remake` 3.3a: "22 `MutableEvents.Add` in 12 files" were 10 files, and only
       the relay's own `grep -rc` caught it, because `--check` and `--red` never read a fact.
+      For an external repository, use its checkout in `evidence_repo` and the recorded full
+      Git object ID in `evidence_commit`. Recheck the predicate that proved the fact. For a
+      merge into the named `evidence_ref`, the expected result is exit status zero:
+
+      ```bash
+      git -C "$evidence_repo" merge-base --is-ancestor "$evidence_commit" "$evidence_ref"
+      ```
+
+      For historical content, use its repository-relative `evidence_path` and the recorded
+      `evidence_line`:
+
+      ```bash
+      evidence_content="$(git -C "$evidence_repo" show "$evidence_commit:$evidence_path")" &&
+        grep -Fx -- "$evidence_line" <<< "$evidence_content"
+      ```
+
    2. **Render the plan** on the screen, shaped like a `superpowers:writing-plans` plan — they read
       the plan, not your summary of it: a header with **Goal**, **Architecture** and
       **Tech Stack**; the global constraints (scope, out of scope, the grill decisions); each increment

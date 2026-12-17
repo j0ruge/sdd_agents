@@ -18,6 +18,9 @@ amostra deles, e fato sem comando não se reconfere.>
 
 - <fato> — `<comando que mediu>` → `<o que ele imprimiu>`, ao lado de toda contagem e de toda âncora
   `arquivo:linha` (a âncora sem o comando volta ao planner no aceite)
+- <fato externo> — <checkout>, <SHA de commit>, <predicado>, `<comando>` → `<resultado>`.
+  Para um merge, comprove ancestralidade na ref de destino. Para conteúdo, leia o caminho no
+  commit registrado e compare o trecho que sustenta o fato.
 
 ## Arquitetura da mudança
 

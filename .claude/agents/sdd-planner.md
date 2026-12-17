@@ -119,6 +119,12 @@ Write, beside every count and every anchor, the command that measured it and wha
 with no command beside it cannot be re-checked by anyone. Measured in `dotp-remake` 3.3a: "22
 `MutableEvents.Add` in 12 files" were 10 files, and only the relay's own `grep -rc` caught it.
 
+For a fact in another repository, record its checkout, the full commit ID, the predicate and
+what the command printed. For an integration claim, measure whether the named merge is an
+ancestor of the intended ref. For a historical content claim, read the path at the named
+commit and check the relevant content. The ref can advance while the fact remains true.
+Use the external evidence recipes in `commands/sdd-plan.md` during the relay's recheck.
+
 A mitigation that names a sensor ("the compiler lists them", "the suite catches it") goes into the table of risks only after you run that sensor here, at PLAN, against what it protects,
 and the mitigation carries the command and what it printed — the proof `--red` already gives a
 Check (§ 4). A sensor named and never run is a label: in `lighthouse_project` LH-5 a plan mitigated

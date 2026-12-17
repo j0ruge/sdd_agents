@@ -382,5 +382,58 @@ class PlannerContractTest(unittest.TestCase):
             self.assertIn("plan readback", refused.stdout + refused.stderr)
             self.assertIn("aprovacao:", handoff.read_text().splitlines())
 
+    def test_external_fact(self):
+        relay = (ROOT / "commands/sdd-plan.md").read_text()
+        recipes = re.findall(r"```bash\n(.*?)```", relay, re.S)
+        integration = next((p for p in recipes if "merge-base --is-ancestor" in p
+                            and "$evidence_commit" in p), None)
+        content = next((p for p in recipes if "$evidence_commit:$evidence_path" in p), None)
+        self.assertIsNotNone(integration, "the plan needs a stable integration predicate")
+        self.assertIsNotNone(content, "the plan needs an immutable content predicate")
+        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            target, external = root / "target", root / "external"
+            for folder in (target, external):
+                folder.mkdir()
+                subprocess.run(["git", "init", "-q", "--initial-branch=main", str(folder)],
+                               env=env, check=True)
+
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-C", str(external), *args], env=env, text=True
+                ).strip()
+
+            def commit(message):
+                git("-c", "user.email=fixture@example.test", "-c", "user.name=Fixture",
+                    "-c", "commit.gpgsign=false", "commit", "-qam", message, "--allow-empty")
+
+            commit("Initial")
+            git("branch", "before-observation")
+            artifact = external / "evidence.md"
+            artifact.write_text("Expected line\n")
+            git("add", "evidence.md")
+            commit("Prove the fact")
+            observed = git("rev-parse", "HEAD")
+            config = dict(env, evidence_repo=str(external), evidence_commit=observed,
+                          evidence_ref="refs/heads/main", evidence_path="evidence.md",
+                          evidence_line="Expected line")
+
+            def check(recipe, **variables):
+                return subprocess.run(["bash", "-c", recipe], cwd=target,
+                                      env={**config, **variables}, text=True, capture_output=True)
+
+            self.assertEqual(check(integration).returncode, 0)
+            self.assertEqual(check(content).stdout.strip(), "Expected line")
+            artifact.write_text("Unrelated newer content\n")
+            commit("Advance the external topic")
+            self.assertNotEqual(git("rev-parse", "HEAD"), observed)
+            self.assertEqual(check(integration).returncode, 0)
+            self.assertEqual(check(content).stdout.strip(), "Expected line")
+            self.assertNotEqual(check(integration, evidence_ref="refs/heads/before-observation").returncode, 0)
+            self.assertNotEqual(check(content, evidence_line="Unrelated newer content").returncode, 0)
+            self.assertNotEqual(check(content, evidence_commit="0" * 40).returncode, 0)
+
 if __name__ == "__main__":
     unittest.main()
