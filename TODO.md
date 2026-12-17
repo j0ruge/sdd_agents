@@ -468,7 +468,9 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   delta da r3 ao head, 35 e 1520. O código da base já passou pela revisão do PR dele, e o `pr-ready` não exige a
   rodada inteira; o worker escolheu o delta contra o verbo, sem rastro no artefato. Direção: dar
   `base=<reviewed_head>` com a junção como foco (`git show --remerge-diff <merge>`), ou registrar a escolha na rodada.
+  Em JRC-Brasil/expiry_guardian#65, o merge `0cc9a0c` também pediu rodada inteira.
   — descoberto pela sessão orquestradora na campanha `20261203-som-do-dotp-2014` do dotp-remake (2026-12-03)
+  RECURRED 1: expiry_guardian/20261215-colaboradores-reativar-e-motivo (2026-12-17)
 
 - [ ] **O `review-findings` lê o "sem cota" do Copilot como achado, e o `pr-ready` espera uma disposição** —
   `bin/sdd-worker:1728` (`no findings`) — só o corpo vazio, `lgtm`, `looks good`, `thanks`, `no findings`,
@@ -477,6 +479,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   rodada precisou de uma linha `review-disposition` para ele. Sem cota, isso volta em todo PR da conta. Direção:
   reconhecer o aviso de bot que não revisou (cota, plano, limite) como informativo, com a mensagem exata num teste.
   — descoberto pela sessão orquestradora na campanha `20261203-som-do-dotp-2014` do dotp-remake (2026-12-03)
+  RECURRED 1: expiry_guardian/20261216-controle-de-calibracao-por-ano (2026-12-17)
 
 - [ ] **O `pr-ready` responde `ready` com linhas `⛔` do `45-docs.md` ainda sem aplicar** — `bin/sdd-worker:2259`
   (`cmd_pr_ready`) — a DOCS deixa o texto proposto para o humano aplicar no PR (`agents/sdd-docs.md:114`), e o
@@ -498,9 +501,10 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `/sdd-worker mudo full — seguir …`, `local mission="$1" pr="$2"` chegou como `mission="full" pr="—"`, o
   `$0` do `awk` de `:446` virou `mudo`, e o `"${4:-}"` de `:683` passou intacto. Copiado como veio, o bloco
   recusa toda entrada ou age sobre o PR errado. Direção: `${1}` nos blocos, `$(0)` no `awk` e um teste que
-  renderize o comando com argumento. Em 2.1.332, o carregador preservou `$(0)`.
+  renderize o comando com argumento. Em 16/12, `sdd run "$1"` chegou como `sdd run "e"`; em 17/12,
+  `$0` do awk virou o caminho da campanha. Em 2.1.332, `$(0)` passou intacto.
   Sessão Claude Code da M4 do `expiry_guardian` — found by `Claude` (2026-12-07)
-  RECURRED 4: dotp-remake/20261203-som-do-dotp-2014 (2026-12-03); expiry_guardian/20261203-m4-interface (2026-12-04); expiry_guardian/20261215 (2026-12-15); expiry_guardian/20261216-calibracao-historico-e-troca (2026-12-16)
+  RECURRED 6: dotp-remake/20261203-som-do-dotp-2014 (2026-12-03); expiry_guardian/20261203-m4-interface (2026-12-04); expiry_guardian/20261215 (2026-12-15); expiry_guardian/20261216-calibracao-historico-e-troca (2026-12-16); expiry_guardian/20261216-controle-de-calibracao-por-ano (2026-12-16); expiry_guardian/20261215-colaboradores-reativar-e-motivo (2026-12-17)
 - [ ] **Campanha em Codex acumula cópias de agente defasadas sem aviso** — `bin/sdd:8529` (`PHASE_ENGINE`)
   — o check `agent … stale` do preflight só roda com `PHASE_ENGINE=claude`, e no Codex o runner lê
   `$SDD_HOME/agents/<hat>.md`. No `expiry_guardian`, seis cópias de `.claude/agents/` ficaram atrás do kit
@@ -558,6 +562,14 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   daquela missão, e o I7 do L4, que virou o R2 do JRC-Brasil/expiry_guardian#59 (`35e76c9`). Direção: o planner
   escrever esse Check aceitando o item ausente quando o hash do conserto é ancestral do HEAD
   — found by `Claude` (2026-12-16)
+  RECURRED 1: expiry_guardian/20261216-controle-de-calibracao-por-ano (2026-12-17)
+- [ ] **O `sdd approve` aceita só o ADR do `adr:`, e um plano com dois ADRs precisa de três commits à mão** —
+  `bin/sdd:10776` (`approval_check_changes`) — a aprovação recusa mudança fora da pasta da missão e do arquivo do
+  `adr:`, e só esse ADR vira `accepted`. No L8 do `expiry_guardian`, com o ADR 0015 no `adr:` e o 0018 ligado pelo
+  `sdd adr new --spec`, o relay pôs o 0018 `proposed` num commit (`e68a19e`), rodou o `sdd approve` (`7727556`, só o
+  0015) e passou o 0018 a `accepted` em outro (`33916cf`). O roteiro saiu do plano, e nada confere o segundo ADR
+  antes do EXEC. Sem correção verificada. Direção: o `adr:` listar os arquivos que o dono revisa no mesmo
+  aceite, com a guarda de escopo aplicada a todos os caminhos — found by `Claude` (2026-12-17)
 - [ ] **Num worktree sem dependências, o `review-suite` sai com rc 127 em vez de dizer o que falta** —
   `bin/sdd:15308` (`TEST_CMD`) — no worktree recém-cortado do pós-merge do L4 do `expiry_guardian`, sem
   `node_modules`, o `TEST_CMD` parou em `tsc: not found`, e o verbo devolveu só o rc 127. A causa só apareceu no
@@ -644,6 +656,37 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   chama `resolve_mission` antes de buscar a base. Depois de j0ruge/dotp-remake#83, a lista só saiu quando o
   operador atualizou o checkout principal. Direção: usar a referência remota verificada para a consulta
   de resoluções e da missão, preservando o checkout que já detém a base — found by `Claude` (2026-12-15)
+
+- [ ] **Campanha `harness: claude` com `plan_model` do Codex não tem relay de planejamento assinável** —
+  `bin/sdd-worker:218` (`requires harness: codex`) — o `codex_cost_consent` de `:1133` exige `allow_unknown_cost: true`
+  no `codex-plan`, e a delegação fica ilegível com essa linha fora de `harness: codex`. No L7 da campanha
+  `20261214-calibracao-ajustes` do `expiry_guardian` (`plan_model: gpt-6.3-astra`), o `codex-plan … --lot L7` deu rc 1,
+  `no cost exception — …/delegation.md must sign allow_unknown_cost: true`. O plano saiu pelo `sdd-codex --hat
+  sdd-planner` direto, sem a checagem por turno dos termos e do orçamento. Sem correção verificada. Direção: uma
+  exceção assinada só para o planejamento Codex, com a checagem de orçamento em cada turno
+  — found by `Claude` (2026-12-16)
+- [ ] **O ato `plan` deixa o planner ler um `sdd-planner.md` defasado no worktree do alvo** —
+  `commands/sdd-worker.md:195` (`git worktree add <mission-worktree>`) — o worktree sai da base do alvo, e as cópias
+  de `.claude/agents/` só são conferidas no preflight do `run`. No L7 do `expiry_guardian`, o worktree cortado de
+  `80b2b57` com o kit em `b9a681c0` tinha 5 agentes diferentes, o `sdd-planner.md` entre eles (`cmp`). Resolveu um
+  `sdd install --force` num commit próprio (`c51cbeb`) antes do plano, e o preflight do `run` deu
+  `8 kit agent(s) checked`.
+  Direção: o ato `plan` conferir as cópias e trazê-las num commit antes do planner — found by `Claude` (2026-12-16)
+- [ ] **O worker não tem como esperar o recibo do Codex, e cada sessão reescreve a espera** —
+  `commands/sdd-worker.md:686` (`wait for its receipt`) — o ato `review` manda pedir o `@codex review` e esperar o
+  recibo no head, com a parada `no-receipt` aos 60 minutos, mas nem o comando nem o `bin/sdd-worker` trazem o laço.
+  No L8 do `expiry_guardian`, o handoff apontava o laço do #63 "no transcript desta sessão", perdido no `/clear`, e a
+  espera foi reescrita à mão. O `codex-review-state:v1` é editado no lugar: no JRC-Brasil/expiry_guardian#64, o
+  comentário `7805099495` nasceu às 11:55:03 e mudou às 12:01:46, então quem espera um comentário novo não vê o
+  recibo, e quem casa pela hora repete a M13. Sem correção verificada. Direção: um verbo `sdd-worker codex-wait
+  <mission-dir> <pr>` que relê o corpo e devolve `receipt <sha>` ou `no-receipt` — found by `Claude` (2026-12-17)
+- [ ] **A revalidação do plano feito à frente espera o pós-merge do antecessor, mesmo só de documentação** —
+  `commands/sdd-worker.md:235` (`wait for the predecessor's verified merge`) — o ato `approve` manda esperar o merge do
+  antecessor e o pós-merge dele antes de revalidar. No L5 do `expiry_guardian`, o turno 3 do planner revalidou contra o
+  merge `0cc9a0c` com o #65 ainda em revisão, e o relay mediu o delta até `49372c8` antes do approve: só as linhas 5
+  e 6 do roadmap e a pasta do L8. Isso poupou ~15 minutos sem perder a prova. Sem correção verificada. Direção:
+  revalidar a partir do merge da missão e exigir a medida do delta até a base final no bloco do approve
+  — found by `Claude` (2026-12-17)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
