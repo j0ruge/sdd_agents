@@ -265,6 +265,15 @@ field existed.
 
 ### EXEC — one session per increment
 
+Plans marked `plan_anchors: v1` carry a committed anchor receipt from approval.
+Before opening the first EXEC session, the runner compares each approved line against the
+current checkout, including local edits. A missing or changed line stops the session before
+launch. The diagnostic shows the approved line number, content fingerprints and a new line
+number when the original appears exactly once elsewhere in the file. Reopen the approval to
+record a repaired reference. After the first session starts, later increments can change the
+files that the plan authorized. Plans approved under the previous contract retain their route.
+
+
 **Passes when:** every row of `checkpoint.md` is `done`; each `done` has a hash that really exists
 in the `git log` and is reachable from HEAD; `TEST_CMD` exits 0; and `20-handoff-exec.md` exists.
 With `ADR_CHECK=block` it re-reads the mission's `adr:`, and what it asks for is **drift**: PLAN

@@ -22,6 +22,13 @@ amostra deles, e fato sem comando não se reconfere.>
   Para um merge, comprove ancestralidade na ref de destino. Para conteúdo, leia o caminho no
   commit registrado e compare o trecho que sustenta o fato.
 
+Declare as âncoras locais que o aceite deve conferir. Use uma linha
+`sdd:plan-anchor caminho/arquivo:123` por referência no bloco. Quando o contexto não tiver
+referência local por linha, deixe o bloco vazio. Fatos externos ficam fora dele.
+
+<!-- sdd:plan-anchors-v1 -->
+<!-- /sdd:plan-anchors-v1 -->
+
 ## Arquitetura da mudança
 
 <Como a solução se encaixa no que já existe: arquivos tocados, contratos, fluxo de dados.

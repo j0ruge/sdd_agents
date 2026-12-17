@@ -125,6 +125,12 @@ ancestor of the intended ref. For a historical content claim, read the path at t
 commit and check the relevant content. The ref can advance while the fact remains true.
 Use the external evidence recipes in `commands/sdd-plan.md` during the relay's recheck.
 
+Declare the local line evidence for a new plan in the verified context's anchor block from
+the plan template. Each record names a repository-relative file and one line. Put evidence
+from another repository in its factual command and result, outside that block. At acceptance,
+check the line against the current Git object. The first EXEC will verify the line it is
+actually about to use.
+
 A mitigation that names a sensor ("the compiler lists them", "the suite catches it") goes into the table of risks only after you run that sensor here, at PLAN, against what it protects,
 and the mitigation carries the command and what it printed — the proof `--red` already gives a
 Check (§ 4). A sensor named and never run is a label: in `lighthouse_project` LH-5 a plan mitigated

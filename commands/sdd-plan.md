@@ -286,6 +286,12 @@ After `APTO`, pass the assessment on stdin to
 `python3 <kit>/bin/sdd-plan-readback.py record <mission-directory> <fingerprint>`.
 A gap or a stale fingerprint sends the draft back for correction and another reading.
 
+For a draft with `plan_anchors: v1`, review the local anchor block with the plan. A manual
+`sdd approve` records the Git commit used to verify the anchors in the approval commit.
+When the grill authorizes `auto`, run `sdd plan-anchors <mission>` and commit the receipt
+with the mission artifacts before starting EXEC. Reopen the approval if the runner reports
+an anchor that has moved or changed.
+
 Run the D22 reader before accepting the plan, including under `auto`. On a nonzero result,
 send the invalid lines and reasons to the planner and measure again before proceeding.
 

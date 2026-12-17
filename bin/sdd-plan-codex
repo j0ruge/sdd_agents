@@ -144,6 +144,7 @@ the three target filenames above as keys and the COMPLETE Markdown drafts as str
 In the mission frontmatter set missao to {args.mission}, branch to the current branch, and aprovacao to a blank value.
 {campaign} The relay materializes the draft and the regular SDD gate handles approval.
 If an ADR is required, include the proposed decision in the plan and use adr: TBD until it is allocated.
+Use the verified-context block in the plan template for local line anchors. Keep external evidence outside it.
 The sandbox is read-only. Do not implement, edit, publish, or run checks that write to this checkout.
 Topic:
 {args.topic}"""
@@ -357,6 +358,13 @@ def materialize(root, mission, state):
             mission_text = "---\nplan_readback: v1\n" + frontmatter[1] + "---\n" + frontmatter[2]
         elif protocol != ["v1"]:
             raise ValueError("00-missao.md: plan_readback must be declared once as v1")
+    if state.get("anchor_protocol") == 1:
+        protocol = fields.get("plan_anchors")
+        if protocol is None:
+            head, yaml, body = mission_text.split("---\n", 2)
+            mission_text = head + "---\nplan_anchors: v1\n" + yaml + "---\n" + body
+        elif protocol != ["v1"]:
+            raise ValueError("00-missao.md: plan_anchors must be declared once as v1")
     draft = {**draft, "00-missao.md": record_grill(mission_text, state["answers"])}
     base.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=base, prefix=".sdd-plan-") as temp:
@@ -418,7 +426,7 @@ def main():
                 raise ValueError("planner already exists. Use status")
             model, effort = planner_settings(root)
             state = {"stage": "starting", "session": None, "answers": [], "model": model,
-                     "effort": effort, "readback_protocol": 1}
+                     "effort": effort, "readback_protocol": 1, "anchor_protocol": 1}
             if args.campaign or args.lot:
                 if not args.campaign or not re.fullmatch(r"L[0-9]+[a-z]?", args.lot or ""):
                     raise ValueError("--campaign and --lot are required together for delegated planning")

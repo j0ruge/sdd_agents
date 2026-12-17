@@ -543,6 +543,16 @@ fi
 # prefix is where to look when a mutant survives, and "not a gate" is not a place.
 # ---------------------------------------------------------------------------
 
+# An approval from a different draft cannot certify this plan. A missing proof must hold PLAN.
+mut_PLAN_readback_ignored() {
+  sed -i '/^gate_PLAN() {/,/^}/ s@^  plan_readback_ready || return 1$@  :@' "$1"
+}
+
+# Approval still records the local anchors, but the launch stops consulting them.
+mut_EXEC_plan_anchor_drift_ignored() {
+  sed -i '/^plan_anchor_action() {$/a\  [ "$1" = record ] || return 0' "$1"
+}
+
 mut_PLAN_empty_approval() {   # accepts an empty `aprovacao:` — an unapproved plan becomes runnable
   sed -i 's/^    auto)          : ;;/    auto)          : ;;\n    "")            : ;;/' "$1"
 }
@@ -6876,7 +6886,7 @@ mut_COORD_busy_no_gates_unnamed() {
 }
 
 mut_COORD_linker_unlocked() {
-  sed -i 's@install|preflight|health|approve|phase|why|link-agents)@install|preflight|health|approve|phase|why)@' "$1"
+  sed -i '/^coordination_enter() {/,/^}/ s@|link-agents|plan-anchors)@|plan-anchors)@' "$1"
 }
 
 mut_COORD_health_wrong_tree() {
@@ -8114,6 +8124,8 @@ CATALOG=(
   AUTONOMY_shape_not_asked
   AUTONOMY_close_remainder_silent
   AUTONOMY_close_key_subsequence
+  PLAN_readback_ignored
+  EXEC_plan_anchor_drift_ignored
   PLAN_empty_approval
   PLAN_kaizen_born_blind
   PLAN_remedy_unnamed

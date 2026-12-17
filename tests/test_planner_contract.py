@@ -464,5 +464,126 @@ class PlannerContractTest(unittest.TestCase):
             decision.write_text(expected + "\n")
             self.assertEqual(result(), "0")
 
+    def test_anchor_drift(self):
+        env = {key: value for key, value in os.environ.items()
+               if not key.startswith(("GIT_", "SDD_", "CODEX_"))}
+        mission = "20261217-anchors-fixture"
+        with tempfile.TemporaryDirectory() as scratch:
+            parent = Path(scratch)
+            repo, stubs = parent / "target", parent / "bin"
+            repo.mkdir()
+            stubs.mkdir()
+            marker = parent / "provider.log"
+            env.update(HOME=str(parent / "home"), SDD_SKILLS_ROOT=str(parent / "skills"),
+                       SDD_STATE_DIR=str(parent / "state"), PATH=f"{stubs}:/usr/bin:/bin",
+                       NO_COLOR="1", PHASE_ENGINE="claude", PROVIDER_MARKER=str(marker))
+            fake = stubs / "claude"
+            fake.write_text(
+                '#!/bin/bash\nprintf "opened\\n" >> "$PROVIDER_MARKER"\n'
+                "printf '%s\\n' "
+                "'{\"type\":\"system\",\"subtype\":\"init\",\"tools\":[\"Bash\"]}' "
+                "'{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"total_cost_usd\":0,\"num_turns\":1}'\n"
+            )
+            fake.chmod(0o755)
+
+            def run(*args, input=None):
+                return subprocess.run(args, cwd=repo, env=env, text=True, input=input,
+                                      capture_output=True, timeout=30)
+
+            def git(*args):
+                completed = run("git", *args)
+                self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+                return completed.stdout.strip()
+
+            git("init", "-q", "--initial-branch=work")
+            git("config", "user.name", "Fixture")
+            git("config", "user.email", "fixture@example.test")
+            git("config", "commit.gpgsign", "false")
+            (repo / ".sdd").mkdir()
+            (repo / ".sdd/config.sh").write_text(
+                'PROJECT_NAME=fixture\nDEFAULT_BRANCH=main\nHANDOFF_DIR=docs/handoffs\n'
+                'JIRA_ENABLED=false\nADR_CHECK=off\nTEST_CMD="test -f README.md"\n'
+            )
+            (repo / ".gitignore").write_text(".sdd/logs/\n")
+            installed = repo / ".claude/agents"
+            installed.mkdir(parents=True)
+            shutil.copy2(ROOT / "agents/sdd-executor.md", installed / "sdd-executor.md")
+            (repo / "README.md").write_text("# Fixture\n")
+            anchor = repo / "anchor.txt"
+            original = "first\napproved evidence\nlast\n"
+            anchor.write_text(original)
+            git("add", ".")
+            git("commit", "-qm", "Fixture baseline")
+            base = git("rev-parse", "HEAD")
+            folder = repo / "docs/handoffs" / mission
+            folder.mkdir(parents=True)
+            (folder / "00-missao.md").write_text(
+                f"---\nmissao: {mission}\nbranch: work\naprovacao:\n"
+                "risk_links: v1\nplan_anchors: v1\nadr: none\n---\n# Mission\n"
+            )
+            (folder / "01-plano.md").write_text(
+                "# Plan\n\n## Contexto verificado (não re-descobrir)\n\n"
+                "<!-- sdd:plan-anchors-v1 -->\nsdd:plan-anchor anchor.txt:2\n"
+                "<!-- /sdd:plan-anchors-v1 -->\n\n## Riscos e não-feitos\n\nSem riscos.\n"
+            )
+            (folder / "checkpoint.md").write_text(
+                "| ID | Incremento | Check | Status | Commit |\n|---|---|---|---|---|\n"
+                "| I1 | First | `echo ok` → `ok` | pending | — |\n"
+            )
+            approval = run(str(ROOT / "bin/sdd"), "approve", mission, input="y\n")
+            self.assertEqual(approval.returncode, 0, approval.stdout + approval.stderr)
+            receipt = folder / "04-ancoras-aprovadas.json"
+            self.assertTrue(receipt.is_file(), "approve must record the measured Git base")
+            saved = receipt.read_text()
+            self.assertEqual(json.loads(saved)["head"], base)
+
+            def execute(command="run"):
+                args = [str(ROOT / "bin/sdd"), command, mission]
+                if command == "run":
+                    args.extend(("--phase", "EXEC", "--max-phases", "1"))
+                return run(*args)
+
+            for replacement in ("new\n" + original, "first\nchanged\nlast\n", None):
+                if replacement is None:
+                    anchor.unlink()
+                else:
+                    anchor.write_text(replacement)
+                refused = execute()
+                self.assertNotEqual(refused.returncode, 0)
+                self.assertIn("plan anchors:", refused.stdout + refused.stderr)
+                self.assertFalse(marker.exists())
+            anchor.write_text("new\n" + original)
+            git("add", "anchor.txt")
+            git("commit", "-qm", "Move the anchor after approval")
+            committed_drift = execute()
+            self.assertNotEqual(committed_drift.returncode, 0)
+            self.assertIn("expected line now appears at line 3", committed_drift.stdout + committed_drift.stderr)
+            self.assertFalse(marker.exists())
+            git("revert", "--no-edit", "HEAD")
+            receipt.unlink()
+            missing = execute()
+            self.assertIn("plan anchors:", missing.stdout + missing.stderr)
+            self.assertFalse(marker.exists())
+            receipt.write_text(saved)
+
+            anchor.write_text(original + "unrelated edit\n")
+            launched = execute()
+            self.assertTrue(marker.is_file(), launched.stdout + launched.stderr)
+            anchor.write_text("new\n" + original)
+            execute("retry")
+            self.assertGreaterEqual(len(marker.read_text().splitlines()), 2)
+
+            legacy = "20261216-anchors-legacy"
+            legacy_path = folder.with_name(legacy)
+            legacy_path.mkdir()
+            for name in ("00-missao.md", "01-plano.md", "checkpoint.md"):
+                content = (folder / name).read_text()
+                (legacy_path / name).write_text(
+                    content.replace(mission, legacy).replace("plan_anchors: v1\n", "")
+                )
+            before = len(marker.read_text().splitlines())
+            run(str(ROOT / "bin/sdd"), "run", legacy, "--phase", "EXEC", "--max-phases", "1")
+            self.assertGreater(len(marker.read_text().splitlines()), before)
+
 if __name__ == "__main__":
     unittest.main()
