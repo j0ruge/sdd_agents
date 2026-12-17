@@ -20,3 +20,5 @@ gate: "Documentos e registro de aprendizado conferidos contra a revisão de 585f
 | Interface | Browser e jornada externa | n/a | A missão opera com fixtures de Bash e Git locais. |
 
 [QA](30-handoff-qa.md) · [Revisão](40-review-r1.md)
+
+A R2 conferiu o comando de evidência dos renomes e a descrição da trava de ADR na regra de anatomia. [Revisão](40-review-r2.md)
