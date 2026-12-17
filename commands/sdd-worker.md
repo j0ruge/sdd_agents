@@ -213,11 +213,11 @@ integrating an insertion ahead of it. After integration, reread the queue, budge
 
 ### `approve`
 
+`sdd-worker allows <campaign-dir> approve --mission <mission-dir>`
+
 Before calling `sdd approve` for a Codex plan with a Docker-dependent acceptance check,
 follow [Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex). Measure from the mission worktree and
 return to planning if the check lacks a verified execution environment.
-
-`sdd-worker allows <campaign-dir> approve --mission <mission-dir>`
 
 Read the sizing note in `01-plano.md` against the increments in `checkpoint.md`. Return a plan
 without the note or with unaddressed sizing problems to `plan`. If the original Ponytail is
@@ -286,10 +286,10 @@ approval. The separate `run` act still needs its own authority, budget and prefl
 
 ### `run`
 
+`sdd-worker allows <campaign-dir> run --mission <mission-dir>`
+
 For an already-approved Codex plan with a Docker-dependent acceptance check,
 verify the chosen environment before launching the run using [Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex).
-
-`sdd-worker allows <campaign-dir> run --mission <mission-dir>`
 
 Launch `sdd run` in the mission's worktree, detached from this session, with the admitted mission
 cap, and keep the PID it echoes. The runner sources the `.sdd/config.sh` of the
@@ -688,11 +688,11 @@ The merge act still requires `pr-ready` on the published head with both receipts
 
 ### `merge`
 
+`sdd-worker allows <campaign-dir> merge --mission <mission-dir>`
+
 For a plan that assigns Docker integration checks to the host, verify the same-head evidence
 from [Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex). Return to publication when the evidence
 is absent or belongs to an earlier head.
-
-`sdd-worker allows <campaign-dir> merge --mission <mission-dir>`
 
 Use the block below as `merge_checked "$campaign_dir" "$mission_dir" "$pr"` on the mission and PR
 selected by the loop. If the assisted path prints a request, show the complete line to the owner.
