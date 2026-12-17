@@ -31,7 +31,9 @@ check. Once EXEC has started under that approval, later increments can change
 the files they were approved to edit.
 
 The diagnostic identifies the path and line, and reports a replacement
-position only when the expected line has one occurrence. The relay repairs the
+position only when the expected line has one occurrence. It displays approved, printable
+text suitable for logs and uses fingerprints for new or sensitive content. It reports the
+end of a file separately from a blank line. The relay repairs the
 reference and has the revised plan approved. The executor receives the same
 references that passed the gate.
 

@@ -73,6 +73,25 @@ def declarations(plan):
     return anchors
 
 
+def file_lines(content):
+    lines = content.split(b"\n")
+    if lines[-1] == b"":
+        lines.pop()
+    return lines
+
+
+def diagnostic_line(line, approved):
+    if line is None:
+        return "end of file"
+    excerpt = line.decode("utf-8", errors="replace")
+    secret_hint = r"(?i)secret|token|senha|password|credential|authorization|api[_ -]?key|bearer|cookie|private key"
+    if (line in approved and 0 < len(line) <= 120 and excerpt.isprintable()
+            and "\ufffd" not in excerpt and not re.search(secret_hint, excerpt)
+            and not re.search(r"[A-Za-z0-9_+/=-]{24,}", excerpt)):
+        return repr(excerpt)
+    return f"sha256 {digest(line)}"
+
+
 def check_lines(root, receipt):
     head = receipt["head"]
     sources = {}
@@ -81,8 +100,8 @@ def check_lines(root, receipt):
         if path.resolve() != path or not path.is_file():
             raise ValueError(f"{name}:{number}: the local anchor file is missing or redirected")
         if name not in sources:
-            expected = git(root, "show", f"{head}:{name}").split(b"\n")
-            found = path.read_bytes().split(b"\n")
+            expected = file_lines(git(root, "show", f"{head}:{name}"))
+            found = file_lines(path.read_bytes())
             sources[name] = expected, found
         expected, found = sources[name]
         if number > len(expected) or not expected[number - 1].strip():
@@ -93,8 +112,9 @@ def check_lines(root, receipt):
             continue
         positions = [index for index, value in enumerate(found, 1) if value == line]
         hint = f"; the expected line now appears at line {positions[0]}" if len(positions) == 1 else ""
-        observed = f"sha256 {digest(actual)}" if actual is not None else "end of file"
-        raise ValueError(f"{name}:{number}: expected sha256 {digest(line)}, found {observed}{hint}")
+        predicted = diagnostic_line(line, expected)
+        observed = diagnostic_line(actual, expected)
+        raise ValueError(f"{name}:{number}: expected {predicted}, found {observed}{hint}")
 
 
 def previous_launch(marker, root, mission):
