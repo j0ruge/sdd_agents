@@ -3,9 +3,9 @@ missao: 20261216-l7b-sensores-e-provas
 fase: QA
 status: done
 sessao: 01a282d4-74d4-7040-b9af-c1e7855dafc6
-data: 2026-12-17 04:33
-gate: Em `ea18e2a0eb42257eff11761b057b258c9ba6446a`, `tests/run-all.sh` retornou 0 em 23 etapas (`suite green`). `tests/check-preflight.sh` confirmou que o filho já executava sleep no retorno da fixture. `tests/check-gates.sh` identificou as falhas de push e clone antes de close e conferiu as duas pontas do rename na REVIEW. `tests/check-hat.sh` conferiu origem e destino nos dois sentidos e aceitou o controle inteiramente permitido. `tests/check-adr.sh` confirmou dois IDs distintos e a reutilização do ID após rollback. `bash docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/check-i18.sh` retornou 17. `bash docs/handoffs/20261216-l7b-sensores-e-provas/check-resolutions.sh` retornou 5. `bash docs/handoffs/20261216-l7b-sensores-e-provas/check-resolutions.sh --selftest` retornou 1 com o Git herdado e 0 sem as duas variáveis. A reprodução descartável segue em F1.
-qa_tested_head: ea18e2a0eb42257eff11761b057b258c9ba6446a
+data: 2026-12-17 09:04
+gate: Reteste em 585feeaadf2dcde6ce47cae1648ae6dffb698a55. tests/run-all.sh retornou 0 no sandbox Codex. check-resolutions.sh --selftest-git-routing conferiu HEAD, refs, configuração, índice e árvore do Git isca. O autoteste de integração passou, I6 retornou 5 e I18 retornou 17.
+qa_tested_head: 585feeaadf2dcde6ce47cae1648ae6dffb698a55
 ---
 
 # Handoff — QA — Sensores e provas de aceitação do L7b
@@ -15,14 +15,15 @@ qa_tested_head: ea18e2a0eb42257eff11761b057b258c9ba6446a
 
 ## TL;DR
 
-Verifiquei seis jornadas de terminal. Um achado virou o incremento `F1`, agora `pending` para EXEC.
+O QA verificou seis jornadas de terminal. O reteste de `F1` confirmou que o Git dos repositórios descartáveis fica isolado do roteamento do chamador.
 A suíte terminou verde. O I18 retornou 17 pares e a conferência nominal da L7b retornou 5.
 Zero specs de navegador e zero decisões para o humano.
 
 ## Estado do repo
 
 - **Branch** `codex/l7b-sensores-e-provas`
-- **Commit avaliado** `ea18e2a0eb42257eff11761b057b258c9ba6446a` `docs(l7b): registra a medição das provas de aceitação`
+- **QA inicial** `ea18e2a0eb42257eff11761b057b258c9ba6446a`.
+- **Reteste no sandbox Codex** `585feeaadf2dcde6ce47cae1648ae6dffb698a55`.
 - **Árvore de trabalho** limpa ao executar os Checks
 - **Suíte** `tests/run-all.sh` → rc 0 em 23 etapas, com saída final `suite green`
 - **E2E** projeto CLI com `E2E_CMD` vazio e `APP_URL` ausente
@@ -77,22 +78,21 @@ integração em repositórios próprios e preservar a configuração do reposit�
 descartável.
 
 **Causa e reteste.** Em `check-resolutions.sh:93-103`, `closure_fixture` chama
-`git init`, `git config` e `git add` com o ambiente Git do chamador. Em EXEC,
-isolar as variáveis Git locais antes do primeiro comando Git do autocontrole.
-O modo nominal consulta o histórico do checkout avaliado. Usar o mecanismo
-existente em `tests/isolate-git.sh` como referência. Na suíte, reproduzir com
-o repositório descartável e conferir tanto o rc como a preservação de
-`user.name`. O Check de `F1` exige a asserção
-`  ok    resolution selftest preserves the caller Git repository` em
-`tests/check-todo.sh --selftest`, o autocontrole com
-`GIT_DIR=/dev/null GIT_WORK_TREE=/dev/null` e a saída nominal `5`.
+`git init`, `git config` e `git add` com o ambiente Git do chamador. A fixture
+carrega `tests/isolate-git.sh` do checkout que contém o script antes do primeiro
+comando Git. O modo nominal consulta o histórico do checkout avaliado.
+O Check usa `check-resolutions.sh --selftest-git-routing` para testar
+o ambiente herdado com um repositório descartável.
 
-**Reteste.** Aguarda o commit de `F1`.
+**Reteste.** Em `585feeaadf2dcde6ce47cae1648ae6dffb698a55`, a suíte completa e o autocontrole rodaram
+no sandbox Codex. O probe conferiu configuração, índice, HEAD, refs e árvore
+do Git isca. O histórico I18 devolveu 17, e o Check nominal devolveu 5.
+Uma execução a partir de um diretório com helpers de teste de controle
+também usou o isolador do checkout original.
 
 ## Boot da próxima fase
 
-EXEC começa pela entrada `F1` em **Artefatos**. Observar a regressão vermelha antes da correção e registrar o Check verde no checkpoint.
-Na volta a QA, repetir a reprodução descartável e o Check I6, conferir a configuração do repositório descartável e regravar este handoff com o SHA testado. REVIEW usa esse SHA para reexecutar os Checks concluídos e a suíte.
+REVIEW usa `585feeaadf2dcde6ce47cae1648ae6dffb698a55` para conferir os Checks concluídos e a suíte do host. A reprodução de F1 e seu reteste estão em **Artefatos**.
 
 ## Pendências / Decisions for a Human
 
@@ -100,7 +100,7 @@ Nenhuma.
 
 ## Riscos e não-feitos
 
-- A suíte atual passou sem exercitar o ambiente Git herdado do `--selftest` da L7b. O sensor de `F1` deve cobrir essa condição.
+- O controle de isolamento executa o autocontrole com roteamento Git herdado por meio de um repositório descartável.
 - Os recibos de revisão Codex e CI independente são medidos no SHA publicado, conforme o plano.
 
 ## Achados fora de escopo
