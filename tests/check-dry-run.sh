@@ -683,6 +683,13 @@ out3="$( "$SDD" run "$MISSION" --dry-run --phase QA 2>&1 )"
 assert_eq "with a charter and a closed report the sub-step is close (no re-execution)" \
   "QA:close=sdd-qa" "$(printf '%s\n' "$out3" | projected)"
 
+# S11 had a legacy bug registry but no browser config. QA:close retested a done fix,
+# while only QA:exec was allowed to record the result. The two routes reach the same hat
+# for closing, so the prompt must grant the offline responsibility only on that route.
+offline_retest_instruction='Record a passing offline retest as verified in the linked bug'
+assert_eq "only the offline QA close prompt assigns the registry retest to sdd-qa" "1 0" \
+  "$(out="$out1" prompt_of QA:close | grep -cF "$offline_retest_instruction") $(out="$out3" prompt_of QA:close | grep -cF "$offline_retest_instruction")"
+
 # And a report that is still OPEN has to order execution again — otherwise the assertion above
 # would pass by vacuity, approving anything.
 sed -i 's/\*\*Status:\*\* closed/**Status:** in-progress/' docs/qa/reports/2026-01-01-fixture.md
@@ -700,6 +707,11 @@ sed -i 's/^aprovacao: auto$/&\nqa: skipped/' "$MDIR/00-missao.md"
 out4s="$( "$SDD" run "$MISSION" --dry-run --phase QA 2>&1 )"
 assert_eq "a plan that declares qa: skipped goes straight to QA:close with an interface" \
   "QA:close=sdd-qa" "$(printf '%s\n' "$out4s" | projected)"
+sed -i 's|^E2E_CMD="true"|E2E_CMD=""|' .sdd/config.sh
+out4s_offline="$( "$SDD" run "$MISSION" --dry-run --phase QA 2>&1 )"
+assert_eq "an offline QA skip carries no registry retest instruction" \
+  "0" "$(out="$out4s_offline" prompt_of QA:close | grep -cF "$offline_retest_instruction")"
+sed -i 's|^E2E_CMD=""|E2E_CMD="true"|' .sdd/config.sh
 sed -i 's/^qa: skipped$/qa: Skipped/' "$MDIR/00-missao.md"
 out4m="$( "$SDD" run "$MISSION" --dry-run --phase QA 2>&1 )"
 assert_eq "a misspelt qa: Skipped keeps the route of today" \
