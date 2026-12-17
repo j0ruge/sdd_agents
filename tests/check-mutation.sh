@@ -548,6 +548,11 @@ mut_PLAN_readback_ignored() {
   sed -i '/^gate_PLAN() {/,/^}/ s@^  plan_readback_ready || return 1$@  :@' "$1"
 }
 
+# A new approval with no frontmatter marker skips the anchor receipt.
+mut_APPROVE_plan_anchor_marker_opt_out() {
+  sed -i '/^plan_anchor_action() {$/a\  if [ "$1" = record ] \&\& ! frontmatter_has "$MISSION_DIR/00-missao.md" plan_anchors; then return 0; fi' "$1"
+}
+
 # Approval still records the local anchors, but the launch stops consulting them.
 mut_EXEC_plan_anchor_drift_ignored() {
   sed -i '/^plan_anchor_action() {$/a\  [ "$1" = record ] || return 0' "$1"
@@ -3407,7 +3412,7 @@ mut_RUN_intervention_claims_unwritten_note() {
 # (#81). Caught by "sdd approve refuses a symlinked 00-missao.md and writes nothing" in
 # check-gates.sh.
 mut_FRONTMATTER_writes_over_link() {
-  sed -i '/^frontmatter_write() {/,/^}/ s@^  if \[ -L "$file" \]; then$@  if false; then@' "$1"
+  sed -i '/^frontmatter_write_target() {/,/^}/ s@^  if \[ -L "$file" \]; then$@  if false; then@' "$1"
 }
 
 # The chmod warning goes back to silence: an artifact left 0600 by the mktemp says nothing again
@@ -8125,6 +8130,7 @@ CATALOG=(
   AUTONOMY_close_remainder_silent
   AUTONOMY_close_key_subsequence
   PLAN_readback_ignored
+  APPROVE_plan_anchor_marker_opt_out
   EXEC_plan_anchor_drift_ignored
   PLAN_empty_approval
   PLAN_kaizen_born_blind

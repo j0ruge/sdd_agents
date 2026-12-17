@@ -471,8 +471,8 @@ frontmatter_has() {
 # Only the FIRST occurrence of the key is rewritten, and an absent key is left absent — the caller
 # verifies with frontmatter() and decides. Writing through a temporary and moving it into place
 # keeps a failed awk from truncating an artifact that is already committed.
-frontmatter_write() {
-  local file="$1" key="$2" value="$3" tmp
+frontmatter_write_target() {
+  local file="$1"
   [ -f "$file" ] || die "frontmatter_write: $file does not exist"
   # A symlink is refused, never followed and never replaced (#81). Writing THROUGH it lands the
   # value in a file the caller's `git add -- <path>` does not carry; `mv -f` over it — what this
@@ -481,6 +481,11 @@ frontmatter_write() {
   if [ -L "$file" ]; then
     die "frontmatter_write: $file is a symbolic link — writing through it would land outside the commit, and replacing it would undo the link; point the mission at a regular file"
   fi
+}
+
+frontmatter_write() {
+  local file="$1" key="$2" value="$3" tmp
+  frontmatter_write_target "$file"
   # `|| die`: a mission directory the human cannot write to (a root-owned checkout, a 555 dir) makes
   # mktemp fail, and under `set -e` the script would exit through mktemp's own message — no `error:`
   # prefix, no mention of sdd or the artifact. Same family as the cmd_health item in TODO.md.
@@ -10838,15 +10843,18 @@ approval_check_changes() {
 # everywhere else.
 plan_anchor_action() {
   local m="$MISSION_DIR/00-missao.md" receipt="$MISSION_DIR/04-ancoras-aprovadas.json"
-  if ! frontmatter_has "$m" plan_anchors && [ ! -e "$receipt" ] \
+  local block=optional
+  if frontmatter_has "$m" plan_anchors; then
+    if [ "$(frontmatter "$m" plan_anchors)" != v1 ]; then
+      printf '%s\n' 'plan anchors: expected plan_anchors: v1 in the mission frontmatter' >&2
+      return 1
+    fi
+    block=required
+  elif [ "$1" != record ] && [ ! -e "$receipt" ] \
       && [ -z "$(git -C "$REPO_ROOT" log -1 --format=%H -- "${receipt#"$REPO_ROOT"/}")" ]; then
     return 0
   fi
-  if [ "$(frontmatter "$m" plan_anchors)" != v1 ]; then
-    printf '%s\n' 'plan anchors: expected plan_anchors: v1 in the mission frontmatter' >&2
-    return 1
-  fi
-  python3 -I -S "$SDD_HOME/bin/sdd-plan-anchors.py" "$1" "$REPO_ROOT" "$MISSION_DIR" "${@:2}"
+  python3 -I -S "$SDD_HOME/bin/sdd-plan-anchors.py" "$1" "$REPO_ROOT" "$MISSION_DIR" "$block" "${@:2}"
 }
 
 cmd_plan_anchors() {
@@ -10996,6 +11004,8 @@ cmd_approve() {
   plan_readback_ready || die "$GATE_WHY"
   adr_value="$(approval_adr_path "$m" report)"
   approval_check_changes "$mission_rel" "$adr_value"
+  frontmatter_write_target "$m"
+  frontmatter_has "$m" aprovacao || die "'aprovacao:' is missing from the frontmatter of $m"
   local anchor_why
   if ! anchor_why="$(plan_anchor_action record 2>&1)"; then die "$anchor_why"; fi
 

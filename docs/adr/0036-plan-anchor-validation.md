@@ -19,8 +19,11 @@ the runner opens a provider session. Both can reuse those boundaries.
 For a new approval, record the Git commit used for the review of the local
 anchors and bind the record to the accepted plan. Measure the declared anchors
 against that commit and the checkout presented for approval. Reject an
-unreadable or invalid reference and a path outside the checkout. An approval
-made under the previous contract retains its existing behavior.
+unreadable or invalid reference and a path outside the checkout. Every new
+human approval records a receipt, including drafts without the frontmatter
+marker. A draft that cites local file lines must declare its anchors. A draft
+with no local line references can record an empty receipt. An approval made
+under the previous contract retains its existing behavior.
 
 Before starting the first EXEC session, read the expected line from the
 approved Git object and compare it with the line in the execution checkout.
@@ -31,7 +34,9 @@ check. Once EXEC has started under that approval, later increments can change
 the files they were approved to edit.
 
 The diagnostic identifies the path and line, and reports a replacement
-position only when the expected line has one occurrence. The relay repairs the
+position only when the expected line has one occurrence. It displays approved, printable
+text suitable for logs and uses fingerprints for new or sensitive content. It reports the
+end of a file separately from a blank line. The relay repairs the
 reference and has the revised plan approved. The executor receives the same
 references that passed the gate.
 
