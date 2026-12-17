@@ -58,7 +58,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-executor` na missão `20261130-sdd-delta-checks` (2026-12-07)
 
 - [ ] **O fixture de READ_EXTRA deixa o npm real alterar o veredito do preflight** —
-  `tests/check-preflight.sh:1917` (`out_rx_none`) — em cópia sob os tetos do catálogo, a primeira
+  `tests/check-preflight.sh:1948` (`out_rx_none`) — em cópia sob os tetos do catálogo, a primeira
   chamada com HOME vazio falhou sem evidência de package.json e a segunda avisou da ausência do manifesto.
   A diferença derrubou o controle de mutação sem relação com READ_EXTRA. Direção: usar um comando de teste estável.
   Fonte: `docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/checkpoint-notas.md`
@@ -77,7 +77,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-executor` na missão `20261126-l5c-o-runner-as-notas-e-o-turno` (2026-11-30)
 
 - [ ] **O probe do processo deixado pelo TEST_CMD falha de forma intermitente** —
-  `tests/check-preflight.sh:1669` (`st_warn_at`) — o sensor isolado do I15 não viu o aviso do processo residual,
+  `tests/check-preflight.sh:1700` (`st_warn_at`) — o sensor isolado do I15 não viu o aviso do processo residual,
   embora a suíte de base e a execução isolada seguinte o tenham visto. Isso pode bloquear o controle de mutação.
   Direção: verificar a prontidão do filho antes de o fixture devolver o controle ao preflight.
   Fonte: `docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/checkpoint-notas.md`
