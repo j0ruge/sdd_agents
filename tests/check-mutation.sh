@@ -2693,16 +2693,10 @@ mut_STATUS_complete_close_unnamed() {
   sed -i '/^cmd_status() {/,/^}/ s/^    post_merge_hint$/    :/' "$1"
 }
 
-# The hat's boundary (2026-09-03 spec). Two flags, one mutant each: dropping either one leaves the
-# session with the human's whole harness — 9 MCP servers including Gmail and Jira, 104 tools —
-# which is the measured "before". The projection prints what run_phase passes FROM THE SAME
-# VARIABLES that go into the command, and check-dry-run.sh reads that `boundary:` line, so each
-# of these dies there. The projection's `mcp=` field is the DECISION (mcp_mode is set on the same
-# line that appends the flag), so one `if false` drops the flag and the label together; the
-# second one swaps the deny list for the allow list rather than deleting the line, because
-# `boundary:` is printed from $disallowed and not from the array.
+# The dry-run sensor checks both the boundary description and the actual Claude argv.
+# The operator's MCP projection still requires the strict flag to suppress ambient servers.
 mut_RUN_strict_mcp_dropped() {
-  sed -i 's|^  if \[ -z "\$mcp" \]; then cmd+=(--strict-mcp-config); mcp_mode="<none: --strict-mcp-config>"; fi$|  if false; then cmd+=(--strict-mcp-config); mcp_mode="<none: --strict-mcp-config>"; fi|' "$1"
+  sed -i '/^run_phase() {/,/^}/ s/ --strict-mcp-config$//' "$1"
 }
 mut_RUN_disallowed_dropped() {
   sed -i '/^run_phase() {/,/^}/ s|^  disallowed="\$(hat_disallowed "\$pstep")"$|  disallowed="$ALLOWED_TOOLS"|' "$1"
@@ -2861,7 +2855,7 @@ mut_RUN_hat_extra_path_unnamed() {
   sed -i "s|HAT_WRITES_EXTRA path '\$_hwx_path' (hat \$_hwx_hat)|HAT_WRITES_EXTRA path (hat \$_hwx_hat)|" "$1"
 }
 mut_RUN_kit_touched_silent() {
-  sed -i '/^kit_guard_check() {/,/^}/ s|^  KIT_TOUCHED_WHY="the kit at |  : "the kit at |' "$1"
+  sed -i '/^kit_guard_check() {/,/^}/ s|^    KIT_TOUCHED_WHY="the kit at |    : "the kit at |' "$1"
 }
 # Issue #139: the runner measures that the kit moved, never who moved it. One mutant puts the old
 # accusation back in the row; the other sends every reading to the hat remedy, which tells a human
@@ -3489,7 +3483,7 @@ mut_HEALTH_release_line3_blind() {
 # first REVIEW of a mission stops on a file the reviewer never touched. Dies on "a file the human
 # left untracked BEFORE the session is not the hat's crossing".
 mut_RUN_hat_guard_ignores_prior_dirt() {
-  sed -i '/^hat_guard_arm() {/,/^}/ s|^  HAT_STATUS_BEFORE="\$(hat_status_lines)"$|  HAT_STATUS_BEFORE=""|' "$1"
+  sed -i '/^hat_guard_arm() {/,/^}/ s|^  HAT_STATUS_BEFORE="\$(hat_status_lines "\$REPO_ROOT" --no-renames)"$|  HAT_STATUS_BEFORE=""|' "$1"
 }
 # The habit is refused again: `sdd health --with-mutation` dies as an unknown option. Dies on
 # check-hat.sh's "--with-mutation is accepted as a synonym".
@@ -3729,7 +3723,7 @@ mut_RUN_intervention_written_on_dry_run() {
 # blocked row takes (autonomy_blocked_row), after the durable write, with a bounded lifetime and
 # never on a projection. Each mutant changes one part of that boundary.
 mut_RUN_escalation_hook_silent() {
-  sed -i 's|^autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3"; escalation_hook "$1" "$2" "$3"; }$|autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3"; }|' "$1"
+  sed -i 's|^\(autonomy_blocked_row()  { autonomy_escalation_row .*;\) escalation_hook "$1" "$2" "$3"; }$|\1 }|' "$1"
 }
 mut_RUN_escalation_hook_on_dry_run() {
   sed -i '/^escalation_hook() {/,/^}/ s|^  \[ "$DRY_RUN" = "1" \] && return 0$|  :|' "$1"
@@ -3742,7 +3736,7 @@ mut_RUN_gate_log_in_tree() {
   sed -i '/^run_check_cmd() {/,/^}/ s|logfile="$(mktemp "$(log_dir)/${label}-|logfile="$(mktemp "$REPO_ROOT/${label}-|' "$1"
 }
 mut_RUN_escalation_hook_before_ledger() {
-  sed -i 's|^autonomy_blocked_row()  { autonomy_escalation_row "blocked" "$1" "$2" "$3"; escalation_hook "$1" "$2" "$3"; }$|autonomy_blocked_row()  { escalation_hook "$1" "$2" "$3"; autonomy_escalation_row "blocked" "$1" "$2" "$3"; }|' "$1"
+  sed -i 's|^\(autonomy_blocked_row()  { \)\(autonomy_escalation_row .*;\) \(escalation_hook .*;\) }$|\1\3 \2 }|' "$1"
 }
 mut_RUN_escalation_hook_timeout_short() {
   sed -i '/^escalation_hook() {/,/^}/ s|sdd-coordination.py" hook 5 1|sdd-coordination.py" hook 1 1|' "$1"
@@ -3869,10 +3863,15 @@ mut_RUN_degraded_label_blind() {
 # already all-A when it was approved, so the gate PASSES and the mission walks past a report
 # nobody read. It is the sabotage that fails OPEN, and the one a fixture of three rounds cannot
 # see: with REVIEW_MAX_ITER at 3 the two orders agree, which is exactly why check-gates.sh has to
-# spend a fourth fixture on `r10`. The `sort -V` of health_skills (bin/sdd:1339) is left ALONE —
-# the sed anchors on `ls -1d $pattern` — so what dies is the picker and nothing else.
+# spend a fourth fixture on `r10`. Reuse the mutation scoped to the handoff picker, which
+# keeps the version sort in health_skills intact.
+# An overdue operator increment reaches the model when admission ignores its owner.
+mut_RUN_operator_turn_bypass() {
+  sed -i '/^exec_operator_wait() {/,/^}/ s@^  \[ -n "\$GATE_EXEC_OPERATOR" \] || return 1$@  return 1@' "$1"
+}
+
 mut_RUN_sort_lexi() {
-  sed -i 's@ls -1d $pattern 2>/dev/null | sort -V@ls -1d $pattern 2>/dev/null | sort@' "$1"
+  mut_CENSUS_boot_bill_lexicographic "$1"
 }
 
 # Turns the existence guard into a tautology, so `sdd install` walks into the sed again with a
@@ -5107,7 +5106,7 @@ mut_KAIZEN_guard_floor_unpublished() {
 # incident, the inline retry and `sdd retry`. It survives the two control regimes on purpose —
 # a guard that has gone quiet is invisible to any world where nothing should have been said.
 mut_RUN_kit_touched_blind() {
-  sed -i 's@\[ "$kit_after" = "$KIT_GUARD_BEFORE" \] && return 0@[ true ] \&\& return 0@' "$1"
+  sed -i '/^kit_guard_check() {/,/^}/ s@\[ "$kit_after" = "$KIT_GUARD_BEFORE" \] && \[ "$unreadable" = 0 \] && return 0@[ true ] \&\& [ "$unreadable" = 0 ] \&\& return 0@' "$1"
 }
 
 # The guard stops excluding the kit's OWN missions and starts warning on every phase of every kit
@@ -5217,7 +5216,7 @@ mut_RUN_kit_guard_tree_unarmed() {
 # kit (#233, sales_quote). Caught by `kit-guard: the BLOCKED line names the commit the kit gained …`
 # and the `named` term of the already-dirty assertion.
 mut_RUN_kit_touched_says_nothing_changed() {
-  sed -i '/^kit_guard_check() {/,/^}/ { /^  KIT_TOUCHED_WHY="${KIT_TOUCHED_WHY:+/d; }' "$1"
+  sed -i '/^kit_guard_check() {/,/^}/ { /^    KIT_TOUCHED_WHY="${KIT_TOUCHED_WHY:+/d; }' "$1"
 }
 # The three rules of kit_guard_changes that only the reason shows (final review of
 # 20261006-lote-5-o-que-o-lote-4-deixou, findings 6 and 8): a path dirty before the phase and clean
@@ -5298,10 +5297,10 @@ mut_RUN_hat_status_z_newline() {
 # retargeted to an identical file compares equal. Both silent; both caught by `kit-guard: an
 # already-dirty symlink retargeted to an identical file stops the line …` in check-autonomy.sh.
 mut_RUN_kit_guard_link_unhashed() {
-  sed -i '/^kit_guard_tree() {/,/^}/ s|do \[ -L "${e:3}" \] \&\& printf|do false \&\& printf|' "$1"
+  sed -i '/^kit_guard_tree() {/,/^}/ s|if \[ -L "\$SDD_HOME/\$path" \]; then|if false; then|' "$1"
 }
 mut_RUN_kit_guard_link_followed() {
-  sed -i '/^kit_guard_tree() {/,/^}/ s|$(readlink -- "${e:3}" \| md5sum|$(cat -- "${e:3}" \| md5sum|' "$1"
+  sed -i '/^kit_guard_tree() {/,/^}/ s|$(readlink -- "\$SDD_HOME/\$path" \| md5sum|$(cat -- "\$SDD_HOME/\$path" \| md5sum|' "$1"
 }
 
 # ---------------------------------------------------------------------------
@@ -5628,7 +5627,7 @@ mut_LEDGER_progress_leaks_across_phases() {
 # else, the witness `and the refusal that produced it is the Jidoka one` staying green beside it to
 # prove the fixture still reaches the Jidoka arm rather than some other refusal.
 mut_EXEC_blocked_publishes_count() {
-  sed -i 's@^  if \[ "\$blocked" -gt 0 \]; then GATE_WHY=@  if [ "$blocked" -gt 0 ]; then GATE_EXEC_PENDING="$pending"; GATE_EXEC_TOTAL="$total"; GATE_WHY=@' "$1"
+  sed -i '/^gate_EXEC() {/,/^}/ s@^    GATE_WHY="\$blocked increment@    GATE_EXEC_PENDING="$pending"; GATE_EXEC_TOTAL="$total"; GATE_WHY="$blocked increment@' "$1"
 }
 
 # The inline retry goes back to seeding its `pending_before` from `exec_after` ALONE — the spelling
@@ -6559,6 +6558,17 @@ mut_RUN_review_scope_quotepath_default() {   # since the hat's boundary: the dif
   sed -i '/^hat_diff_names() {/,/^}/ s@ -c core\.quotePath=false diff --name-only @ diff --name-only @' "$1"
 }
 
+mut_RUN_hat_rename_detection() {
+  sed -i '/^hat_diff_names() {/,/^}/ s|diff --name-only --no-renames|diff --name-only|' "$1"
+}
+mut_RUN_hat_staged_rename_before() {
+  sed -i '/^hat_guard_arm() {/,/^}/ s@hat_status_lines "\$REPO_ROOT" --no-renames@hat_status_lines@' "$1"
+}
+
+mut_RUN_hat_staged_rename_after() {
+  sed -i '/^hat_guard_check() {/,/^}/ s@hat_status_lines "\$REPO_ROOT" --no-renames@hat_status_lines@' "$1"
+}
+
 # The guard above, firing correctly — and taking the runner down with it. `pipeline_log_line` ends
 # in a redirection, and under `set -e` a redirection that fails kills the shell where it happens:
 # with `.sdd/logs/<mission>/pipeline.log` unwritable (a chmod, a read-only mount, a full disk), the
@@ -6715,7 +6725,7 @@ mut_PLAN_adr_tbd_accepted() {
 # not on disk now. Blind, an ADR deleted or renamed after approval leaves the pipeline running
 # against a decision that no longer exists, and nothing anywhere reads it again.
 mut_EXEC_adr_drift_blind() {
-  sed -i '/^gate_EXEC() {/,/^}/ s@^  adr_gate_verdict exec || return 1$@  :@' "$1"
+  sed -i '/^gate_EXEC() {/,/^}/ s@^  if ! adr_gate_verdict exec; then$@  if false; then@' "$1"
 }
 
 # `warn` that says nothing is `off` with a config key that reads as set — the label without the
@@ -6723,7 +6733,7 @@ mut_EXEC_adr_drift_blind() {
 # migration countable: without it, "we are on warn and it is quiet" and "we are on warn and nobody
 # is looking" are the same sentence.
 mut_RUN_adr_warn_silent() {
-  sed -i '/^cmd_run() {/,/^}/ s@^        autonomy_degraded_row "adr-check" "EXEC" "$GATE_ADR_WARN_WHY"$@        :@' "$1"
+  sed -i '/^cmd_run() {/,/^}/ s@^        autonomy_degraded_row "adr-check" "EXEC" .*@        :@' "$1"
 }
 
 # adr_declare picks the dialect from what is on DISK and adr_spec_link is the reader of the same
@@ -6769,7 +6779,21 @@ mut_ADR_link_outside_namespace() {
 # undo it. Without the rollback the ADR stays on disk pointing one way and the retry advances the
 # id — every attempt burning a number adr_next_id will never hand out again.
 mut_ADR_no_rollback_on_declare_fail() {
-  sed -i '/^adr_new() {/,/^}/ s@^    rm -f "$path"$@    :@' "$1"
+  sed -i '/^adr_new() {/,/^}/ s@^  trap .adr_allocation_rollback .* EXIT$@  :@' "$1"
+}
+
+mut_ADR_rollback_removes_published() {
+  sed -i '/^adr_allocation_rollback() {/,/^}/ s@^    if adr_spec_link "\$spec".*return 0; fi$@    :@' "$1"
+}
+
+mut_ADR_alloc_unlocked() {
+  sed -i '/^adr_new() {/,/^}/ s@flock -x "\$adr_lock_fd"@true@' "$1"
+}
+mut_ADR_alloc_worktree_lock() {
+  sed -i '/^adr_new() {/,/^}/ s@>>"\$common/sdd-adr-allocation.lock"@>>"$root/.sdd/adr-allocation.lock"@' "$1"
+}
+mut_ADR_alloc_shared_lock() {
+  sed -i '/^adr_new() {/,/^}/ s@flock -x "\$adr_lock_fd"@flock -s "$adr_lock_fd"@' "$1"
 }
 
 # The preflight exists to answer "will the phases run here?" before a session is paid for. Reading
@@ -7991,7 +8015,10 @@ mut_REVIEW_head_diff_failure_passes() {
 # writes: in the range passes" (check-gates.sh), and by the range-diff stub, which fails the spelling
 # with the option only.
 mut_REVIEW_head_range_quoted() {
-  sed -i '/^review_head_ok()/,/^}/ s| -c core.quotePath=false diff --name-only "$sha" "$rc_commit"| diff --name-only "$sha" "$rc_commit"|' "$1"
+  sed -i '/^review_head_ok()/,/^}/ s| -c core.quotePath=false diff --name-only --no-renames "$sha" "$rc_commit"| diff --name-only --no-renames "$sha" "$rc_commit"|' "$1"
+}
+mut_REVIEW_head_rename_detection() {
+  sed -i '/^review_head_ok()/,/^}/ s|diff --name-only --no-renames|diff --name-only|' "$1"
 }
 # The gate's shape is capped at 40 hex again: a SHA-256 repository's round is refused as no commit.
 # Caught by "gate_REVIEW: a 64-hex reviewed_head of a SHA-256 repository reaches the range rule".
@@ -8009,6 +8036,7 @@ CATALOG=(
   REVIEW_head_signature_shown
   REVIEW_head_diff_failure_passes
   REVIEW_head_range_quoted
+  REVIEW_head_rename_detection
   COORD_review_base_locked
   RUN_review_base_absent_as_base
   RUN_review_base_commit_unchecked
@@ -8563,6 +8591,7 @@ CATALOG=(
   RUN_escalations_no_axis
   RUN_degraded_label_blind
   RUN_sort_lexi
+  RUN_operator_turn_bypass
   RUN_install_no_guard
   RUN_install_writes_through_link
   RUN_on_axis_forked
@@ -8867,6 +8896,9 @@ CATALOG=(
   RUN_config_path_keys_raw
   RUN_config_path_keys_unvalidated
   RUN_review_scope_quotepath_default
+  RUN_hat_rename_detection
+  RUN_hat_staged_rename_before
+  RUN_hat_staged_rename_after
   RUN_journal_write_stops_the_line
   RUN_journal_raw_redirection_error
   RUN_ledger_raw_redirection_error
@@ -8877,12 +8909,16 @@ CATALOG=(
   ADR_dir_escapes_repo
   ADR_link_outside_namespace
   ADR_no_rollback_on_declare_fail
+  ADR_rollback_removes_published
   ADR_preflight_skips_validation
   ADR_dir_glob_chars
   ADR_dir_symlink_escape
   ADR_number_mismatch_blind
   ADR_bare_number_blind
   ADR_alloc_no_excl
+  ADR_alloc_unlocked
+  ADR_alloc_worktree_lock
+  ADR_alloc_shared_lock
   ADR_alloc_refs_unread
   ADR_alloc_worktrees_unread
   ADR_alloc_source_unnamed

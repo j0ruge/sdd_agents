@@ -172,6 +172,12 @@ for ph in EXEC QA:close REVIEW DOCS PR; do
   assert_eq "$ph: the deny list starts with the base no phase ever used" "1" \
     "$(grep -c 'deny=CronCreate, CronDelete' <<< "$b")"
   assert_eq "$ph: MCP is strict when the hat declares none" "1" "$(grep -c 'mcp=<none: --strict-mcp-config>' <<< "$b")"
+  cmd="$(awk -v want="$ph" '
+    /^--- DRY RUN: phase .* ---$/ { ph = $5; next }
+    ph == want && /^command:/ { getline; print; exit }
+  ' <<< "$out")"
+  assert_eq "$ph: the Claude command carries the strict MCP flag" "1" \
+    "$(grep -cF -- ' --strict-mcp-config' <<< "$cmd")"
 done
 assert_eq "REVIEW denies the push the hat never needs" "1" \
   "$(printf '%s\n' "$out" | boundary_of REVIEW | grep -c 'Bash(git push:\*)')"
@@ -677,6 +683,13 @@ out3="$( "$SDD" run "$MISSION" --dry-run --phase QA 2>&1 )"
 assert_eq "with a charter and a closed report the sub-step is close (no re-execution)" \
   "QA:close=sdd-qa" "$(printf '%s\n' "$out3" | projected)"
 
+# S11 had a legacy bug registry but no browser config. QA:close retested a done fix,
+# while only QA:exec was allowed to record the result. The two routes reach the same hat
+# for closing, so the prompt must grant the offline responsibility only on that route.
+offline_retest_instruction='Record a passing offline retest as verified in the linked bug'
+assert_eq "only the offline QA close prompt assigns the registry retest to sdd-qa" "1 0" \
+  "$(out="$out1" prompt_of QA:close | grep -cF "$offline_retest_instruction") $(out="$out3" prompt_of QA:close | grep -cF "$offline_retest_instruction")"
+
 # And a report that is still OPEN has to order execution again — otherwise the assertion above
 # would pass by vacuity, approving anything.
 sed -i 's/\*\*Status:\*\* closed/**Status:** in-progress/' docs/qa/reports/2026-01-01-fixture.md
@@ -694,6 +707,11 @@ sed -i 's/^aprovacao: auto$/&\nqa: skipped/' "$MDIR/00-missao.md"
 out4s="$( "$SDD" run "$MISSION" --dry-run --phase QA 2>&1 )"
 assert_eq "a plan that declares qa: skipped goes straight to QA:close with an interface" \
   "QA:close=sdd-qa" "$(printf '%s\n' "$out4s" | projected)"
+sed -i 's|^E2E_CMD="true"|E2E_CMD=""|' .sdd/config.sh
+out4s_offline="$( "$SDD" run "$MISSION" --dry-run --phase QA 2>&1 )"
+assert_eq "an offline QA skip carries no registry retest instruction" \
+  "0" "$(out="$out4s_offline" prompt_of QA:close | grep -cF "$offline_retest_instruction")"
+sed -i 's|^E2E_CMD=""|E2E_CMD="true"|' .sdd/config.sh
 sed -i 's/^qa: skipped$/qa: Skipped/' "$MDIR/00-missao.md"
 out4m="$( "$SDD" run "$MISSION" --dry-run --phase QA 2>&1 )"
 assert_eq "a misspelt qa: Skipped keeps the route of today" \
@@ -752,6 +770,12 @@ if [ -n "$retest_boot" ] && grep -qF 'retest the fixed bugs' <<< "$retest_boot";
 else
   fail "the retest boot tells the session to retest the fixed bugs" \
        "a QA:exec boot block quoting 'retest the fixed bugs'" "${retest_boot:-no QA:exec boot block}"
+fi
+if grep -qF "retest the affected journey from the matching entry in 30-handoff-qa.md" <<< "$retest_boot"; then
+  pass "the browser retest boot can replay an F increment that points to the QA handoff"
+else
+  fail "the browser retest boot can replay an F increment that points to the QA handoff" \
+       "a QA:exec instruction naming the matching entry in 30-handoff-qa.md" "$retest_boot"
 fi
 # A version from before the fix, restored by an ordinary commit after it: new commit, old bytes.
 git checkout -q "$retest_v1" -- "$RETEST_REPORT"

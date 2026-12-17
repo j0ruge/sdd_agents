@@ -169,6 +169,30 @@ suite; you would only lose the next session.
 
 ---
 
+## An increment is waiting for the operator
+
+`sdd run`, forced EXEC or an EXEC retry exits with code 3 and
+names the operator's increment. The runner opens zero EXEC sessions.
+
+The first unfinished checkpoint row starts with `[operator]` and a space.
+The handoff takes precedence over the session budget and is reported
+even when the previous session reaches `--max-phases`. When the ledger
+append fails, the runner warns and still attempts the operator pager.
+Forced EXEC stops at an ADR refusal that prevents the ownership check.
+An ADR warning still leaves the validated operator wait in effect when
+the warning receipt cannot be written. A retry that completes a regular
+increment reports the operator handoff when the next row belongs to the
+operator.
+
+The planner uses the marker for work that exceeds the executor's command
+window.
+
+Run the command and Check in `01-plano.md`. Commit `record-<ID>.md` with
+the result, save the row as `done` with that commit's SHA, and run
+`sdd run <mission>`. The normal Check should read the saved result.
+
+---
+
 ## PLAN will not pass: `adr:` under `ADR_CHECK=block`
 
 **Symptom:** `sdd phase <mission>` keeps answering `PLAN`, and `sdd why <mission> PLAN` says
@@ -590,13 +614,18 @@ existed, a dead app arrived here, where the advice is to replan the mission.
 
 **First, check the genre of the bugs that are holding it.** Since `20260826-o-laco-da-qa` the gate
 does not ask for an empty registry — it asks that no `open` bug be one **an agent could close**. A
-bug whose fix is a product decision belongs to nobody in this pipeline (no agent may write the
-`Status:` line), so it must carry `- **Closable by:** human` or it holds the phase for ever. The
+bug waiting on a product decision stays open and needs `- **Closable by:** human` to release
+the phase. The
 count in the refusal includes every **unmarked** bug, which is exactly the bug whose genre nobody
 has decided yet. Left unmarked, this is not a convergence problem at all: it is the loop that cost
 7 of the 12 QA sessions of `20260825-frete-cif-fob`, US$ 73,32 of that mission's US$ 144,88, before
 the field existed. The runner names the escape hatch in its own refusal;
 [ADR 0006](adr/0006-qa-anchor-reads-genre-blocked-handoff-stops-the-line.md) has the reasoning.
+
+When a done fix points to an open technical bug, check who recorded its retest. With a browser
+interface, `QA:exec` updates the registry. With neither `E2E_CMD` nor `APP_URL`, `QA:close`
+records the passing regression Check and terminal journey in the linked bug and marks it `verified`.
+The closing handoff assesses the commit that includes that registry update.
 
 **If the bug is one an agent CAN close and this mission simply will not pay for it, the genre is
 `deferred`, not `human`.** Since [ADR 0009](adr/0009-the-genre-gains-deferred-and-hats-gain-project-exceptions.md)
@@ -709,6 +738,14 @@ prints it (`\\`, `\n`, `\r`), so `notes<newline>draft.md` reads `notes\ndraft.md
 by content, so saving a file in a dirty kit stops the line as well. The runner does not know who did
 it: a session of this mission writing outside its repo, or you working on the kit in another terminal.
 
+A verified external fast-forward confined to documentation and the backlog files emits
+`KIT-DOCS-FF` with the full SHAs, and the run continues. The exception requires a single
+verified reflog entry and equal dirty-tree samples. The runner checks those readings again
+after examining the new history. A local edit to the kit's journal still triggers the stop.
+If the target's pipeline journal cannot be appended, the terminal warning carries the full
+SHA pair. A failed read of the kit's working tree stops the run. Restore access before retrying.
+[ADR 0031](adr/0031-kit-guard-external-docs-fast-forward.md)
+
 **What you do:** read the `what changed` clause. If it is your own work on the kit, do kit work in a
 linked worktree (ADR 0016 §2; the `/sdd-plan` does it for a kit mission) and keep the checkout the PATH
 runs from on `main` and clean; then `sdd run` again. If it is the session's, the finding belongs in
@@ -767,7 +804,7 @@ Three shapes and three different diagnoses:
   functions as it reads the file, so a `sdd run` process that predates this guard carries the
   `bin/sdd` it parsed at startup and never calls it — which is how `20260901-o-revisor-so-acha`,
   the mission that added the guard, measured itself. The evidence that survives that window is the
-  round's own `git diff --name-only <head the session opened with> HEAD`; `docs/pipeline.md § The
+  round's own `git diff --name-only --no-renames <head the session opened with> HEAD`; `docs/pipeline.md § The
   review scope guard` spells it out.
 
 **What you do:** read the last `40-review-r<N>.md` — the real grade is there. If the findings are

@@ -2057,7 +2057,7 @@ GITENV_SOURCE='. "$(dirname "${BASH_SOURCE[0]}")/isolate-git.sh"'
 # `GITENV_FLOOR=0` alone survives the sabotage pass — it bites only paired with a narrowed glob, two
 # edits — and a floor a new sensor left behind keeps passing while it describes a smaller suite than
 # the one the census reads. 17 -> 18 with tests/check-worker.sh (ADR 0022).
-GITENV_FLOOR=19
+GITENV_FLOOR=21
 gitenv_census() { # gitenv_census <tests dir> — PUBLISHES GITENV_SEEN (entry points read) and GITENV_MISSING (names not sourcing it before their first git)
   local f at
   GITENV_SEEN=0; GITENV_MISSING=""

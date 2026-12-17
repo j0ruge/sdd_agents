@@ -3,6 +3,7 @@
 - **Status**: accepted (2026-11-24)
 - **Spec**: docs/handoffs/20261124-worker-codex/00-missao.md
 - **Amends**: 0022, decisions 6 to 8, for campaigns declaring the Codex harness.
+- **Amended by**: 0034 (the model and effort of each Codex phase come from `.sdd/config.sh`; this ADR's choices are the defaults)
 
 ## Context
 
