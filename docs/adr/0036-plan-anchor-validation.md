@@ -31,11 +31,11 @@ The comparison also covers working-tree edits. Reject a missing or changed
 line before opening a provider session. Use the worktree and the path actually
 selected by the runner. A retry that would open the first EXEC applies the same
 check. Once EXEC has started under that approval, later increments can change
-the files they were approved to edit. A returned executor with an observed
-initialization event leaves a receipt in the Git common directory. The runner
-can verify a first session interrupted before that receipt from its original
-stream. An anchor on a proposed ADR status line must move to a stable line
-before approval changes the ADR status.
+the files they were approved to edit. The first initialization event is
+recorded in the Git common directory before the runner writes that event to
+the stream. Later increments can use that receipt after the stream moves.
+An anchor on a proposed ADR status line must move to a stable line before
+approval changes the ADR status.
 
 The diagnostic identifies the path and line, and reports a replacement
 position only when the expected line has one occurrence. It displays approved, printable

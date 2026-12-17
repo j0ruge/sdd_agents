@@ -39,14 +39,23 @@ def read_regular(path):
 
 
 def write_json(path, value):
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as out:
-        tmp = Path(out.name)
-        json.dump(value, out, ensure_ascii=False, sort_keys=True)
-        out.write("\n")
+    tmp = None
     try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as out:
+            tmp = Path(out.name)
+            json.dump(value, out, ensure_ascii=False, sort_keys=True)
+            out.write("\n")
+            out.flush()
+            os.fsync(out.fileno())
         tmp.replace(path)
+        parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(parent)
+        finally:
+            os.close(parent)
     finally:
-        tmp.unlink(missing_ok=True)
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
 
 
 def declarations(plan, require_block):
@@ -147,9 +156,24 @@ def previous_launch(marker, root, mission):
     return False
 
 
+def relay_launch(marker):
+    observed = False
+    for line in sys.stdin.buffer:
+        if not observed:
+            try:
+                event = json.loads(line)
+            except ValueError:
+                event = {}
+            if isinstance(event, dict) and event.get("type") == "system" and event.get("subtype") == "init":
+                write_json(marker, {"started": True})
+                observed = True
+        sys.stdout.buffer.write(line)
+        sys.stdout.buffer.flush()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("record", "check", "start", "confirm"))
+    parser.add_argument("action", choices=("record", "check", "start", "relay"))
     parser.add_argument("root", type=Path)
     parser.add_argument("mission", type=Path)
     parser.add_argument("block", choices=("required", "optional"))
@@ -194,14 +218,15 @@ def main():
     marker = common / "sdd-plan-anchor-starts" / f"{digest(raw)}.json"
     if marker.parent.is_symlink():
         raise ValueError("the checkout anchor proof directory is redirected")
-    launched = previous_launch(marker, root, mission)
-    if args.action == "confirm":
-        if launched and args.stream is not None:
-            attempted = json.loads(read_regular(marker))
-            if attempted.get("stream") == str(args.stream.relative_to(root)):
-                write_json(marker, {"started": True})
+    if args.action == "relay":
+        if args.stream is None:
+            raise ValueError("cannot identify the first EXEC stream")
+        pending = json.loads(read_regular(marker))
+        if pending.get("stream") != str(args.stream.relative_to(root)):
+            raise ValueError("the first EXEC stream does not match its pending receipt")
+        relay_launch(marker)
         return
-    if launched:
+    if previous_launch(marker, root, mission):
         return
     check_lines(root, receipt)
     if args.action == "start":
@@ -209,6 +234,7 @@ def main():
             raise ValueError("cannot identify the first EXEC stream")
         marker.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         write_json(marker, {"stream": str(args.stream.relative_to(root))})
+        print("relay")
 
 
 if __name__ == "__main__":

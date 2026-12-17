@@ -4,8 +4,10 @@ import json
 import os
 from pathlib import Path
 import re
+import select
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -691,6 +693,42 @@ class PlannerContractTest(unittest.TestCase):
             before = len(marker.read_text().splitlines())
             run(str(ROOT / "bin/sdd"), "run", legacy, "--phase", "EXEC", "--max-phases", "1")
             self.assertGreater(len(marker.read_text().splitlines()), before)
+
+            interrupted = "20261217-anchors-interrupted"
+            interrupted_dir = folder.with_name(interrupted)
+            interrupted_dir.mkdir()
+            (interrupted_dir / "01-plano.md").write_text(declared + "\nIndependent approval.\n")
+            anchor.write_text(original)
+            helper = [sys.executable, "-I", str(ROOT / "bin/sdd-plan-anchors.py")]
+
+            def anchor_helper(action, stream=None):
+                args = [*helper, action, str(repo), str(interrupted_dir), "required"]
+                if stream is not None:
+                    args.append(str(stream))
+                return args
+
+            receipt = run(*anchor_helper("record"))
+            self.assertEqual(receipt.returncode, 0, receipt.stdout + receipt.stderr)
+            git("add", str(interrupted_dir))
+            git("commit", "-qm", "Approve the interrupted-session fixture")
+            stream = repo / ".sdd/logs" / interrupted / "EXEC-fixture.stream.jsonl"
+            stream.parent.mkdir(parents=True)
+            started = run(*anchor_helper("start", stream))
+            self.assertEqual(started.stdout.strip(), "relay", started.stderr)
+            with subprocess.Popen(anchor_helper("relay", stream), cwd=repo, env=env, text=True,
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as relay:
+                init = '{"type":"system","subtype":"init","tools":["Bash"]}\n'
+                relay.stdin.write(init)
+                relay.stdin.flush()
+                self.assertTrue(select.select([relay.stdout], [], [], 5)[0])
+                self.assertEqual(relay.stdout.readline(), init)
+                stream.write_text(init)
+                stream.rename(parent / "retired-before-result.stream.jsonl")
+                anchor.write_text("new\n" + original)
+                resume = run(*anchor_helper("check"))
+                self.assertEqual(resume.returncode, 0, resume.stdout + resume.stderr)
+                relay.stdin.close()
+                self.assertEqual(relay.wait(timeout=5), 0, relay.stderr.read())
 
 if __name__ == "__main__":
     unittest.main()

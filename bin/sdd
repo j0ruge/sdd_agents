@@ -6502,6 +6502,16 @@ mission_campaign() {
   esac
 }
 
+launch_phase_provider() {
+  local prompt="$1" selected_mcp="$2"
+  shift 2
+  if [ "$PHASE_ENGINE" = codex ]; then
+    ( cd "$REPO_ROOT" && launch_with_mcp "$selected_mcp" "$@" ) <<< "$prompt"
+  else
+    ( cd "$REPO_ROOT" && launch_with_mcp "$selected_mcp" "$@" )
+  fi
+}
+
 run_phase() {
   local phase="$1" resume_sid="${2:-}"
   # ZEROED ON ENTRY, above every other statement of this function — above the `die`
@@ -6653,12 +6663,10 @@ $role_context"
   # variable, so the pointer follows the file by construction rather than by a second edit.
   logfile="$(log_dir)/${phase}-$(date +%Y%m%d-%H%M%S)-${sid:0:8}.json"
   streamfile="${logfile%.json}.stream.jsonl"
-  if [ "$phase" = EXEC ]; then
-    local anchor_why
-    if ! anchor_why="$(plan_anchor_action start "$streamfile" 2>&1)"; then
-      anchor_exec_blocked "$anchor_why"
-      exit 3
-    fi
+  local anchor_start=""
+  if [ "$phase" = EXEC ] && ! anchor_start="$(plan_anchor_action start "$streamfile" 2>&1)"; then
+    anchor_exec_blocked "$anchor_start"
+    exit 3
   fi
   mkdir -p "$(dirname "$logfile")"
   started="$(date +%s)"
@@ -6678,22 +6686,30 @@ $role_context"
   # for the ten minutes a phase takes, so a run in flight was unobservable and a session killed
   # halfway left nothing behind saying how far it got. `tail -f` on the stream now answers both.
   #
-  # A plain redirect, not the `tee` the plan sketched: the redirect already gives the live file,
-  # and a pipeline would put `tee`'s exit status where claude's has to be — recoverable only via
-  # PIPESTATUS, for no second consumer to feed.
-  local watcher=""
+  # The relay for the first anchored EXEC stores its initialization receipt before
+  # exposing that event in the stream. Other launches keep their direct redirect.
+  local watcher="" relay_rc=0
   if progress_wanted; then stream_watch "$streamfile" & watcher=$!; fi
-  if [ "$PHASE_ENGINE" = codex ]; then
-    ( cd "$REPO_ROOT" && launch_with_mcp "$selected_mcp" "${cmd[@]}" ) > "$streamfile" 2>"${logfile%.json}.err" <<< "$prompt" || rc=$?
+  if [ "$anchor_start" = relay ]; then
+    local -a launch_status=()
+    if launch_phase_provider "$prompt" "$selected_mcp" "${cmd[@]}" 2>"${logfile%.json}.err" |
+        plan_anchor_action relay "$streamfile" > "$streamfile"; then
+      launch_status=("${PIPESTATUS[@]}")
+    else
+      launch_status=("${PIPESTATUS[@]}")
+    fi
+    rc="${launch_status[0]}"
+    relay_rc="${launch_status[1]}"
   else
-    ( cd "$REPO_ROOT" && launch_with_mcp "$selected_mcp" "${cmd[@]}" ) > "$streamfile" 2>"${logfile%.json}.err" || rc=$?
+    launch_phase_provider "$prompt" "$selected_mcp" "${cmd[@]}" > "$streamfile" 2>"${logfile%.json}.err" || rc=$?
   fi
   # Before `ended`, so the watcher cannot print over the phase's own closing lines. `wait` is what
   # makes that a guarantee instead of a hope, and both are silenced: the watcher is killed by
   # design, so its death is not news.
   if [ -n "$watcher" ]; then kill "$watcher" 2>/dev/null || true; wait "$watcher" 2>/dev/null || true; fi
-  if [ "$phase" = EXEC ] && ! anchor_why="$(plan_anchor_action confirm "$streamfile" 2>&1)"; then
-    warn "plan anchors: could not retain the first EXEC launch witness — $anchor_why"
+  if [ "$relay_rc" -ne 0 ]; then
+    anchor_exec_blocked "plan anchors: could not preserve the first EXEC launch receipt"
+    exit 3
   fi
   ended="$(date +%s)"
 
