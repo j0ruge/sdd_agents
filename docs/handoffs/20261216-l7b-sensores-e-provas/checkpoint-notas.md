@@ -59,3 +59,5 @@
 - 2026-12-17 02:41 · `I4` · O teste sincronizado reproduziu dois ids 0001 no código inicial. Com a trava, os worktrees receberam 0001 e 0002. Depois de erro na declaração da spec e de falha do mktemp, a segunda chamada recuperou 0001. A aquisição recusada deixou o diretório de ADR sem criação. Check I4 `0 1 1`. O sandbox Codex capturou `ADR_alloc_unlocked` e `ADR_no_rollback_on_declare_fail` com controles íntegros verdes. As 1032 âncoras passaram.
 
 - 2026-12-17 02:42 · `I5` · A contagem anterior comparava 20 marcas da revisão com duas da base e devolvia 18. Os 17 pares previstos foram confirmados no commit original, na revisão e no merge. O Check I5 retornou `0 17`. A prova recusou hash trocado, título ausente antes do merge, duplicidade e substituição com a mesma contagem global. Depois da baixa, o par no merge ancestral segue aceito.
+
+- 2026-12-17 02:43 · `I6` · O selftest recusou baixa antes da integração, título aberto sem marca, hash divergente e merges com marca ausente ou trocada. A baixa após o merge que contém o par passou. O Check I6 retornou `0 5` para os cinco títulos da missão. O TODO mediu 72 itens com âncoras e catraca válidas.
