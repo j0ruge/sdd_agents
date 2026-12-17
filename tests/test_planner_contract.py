@@ -256,5 +256,54 @@ class PlannerContractTest(unittest.TestCase):
             self.assertIn(f"draft {mission}", draft.stdout)
             self.assertNotIn(identifier, draft.stdout + draft.stderr)
 
+    def test_bootstrap_commit(self):
+        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        guide = (ROOT / "docs/plan-only.md").read_text()
+        recipe = next((block for block in re.findall(r"```bash\n(.*?)```", guide, re.S)
+                       if "git diff --cached --quiet" in block and "git add -- .sdd/config.sh .gitignore" in block),
+                      None)
+        self.assertIsNotNone(recipe, "the setup needs a separate reviewed installation commit")
+
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+
+            def run(*args):
+                return subprocess.run(args, cwd=root, env=env, text=True, capture_output=True, timeout=30)
+
+            def git(*args):
+                result = run("git", *args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                return result.stdout
+
+            git("init", "-q", "--initial-branch=main")
+            git("config", "user.email", "fixture@example.test")
+            git("config", "user.name", "Planner fixture")
+            git("config", "commit.gpgsign", "false")
+            git("commit", "-qm", "Initial", "--allow-empty")
+            self.assertEqual(git("status", "--porcelain"), "")
+            for action in ("install", "link-agents"):
+                result = run(str(ROOT / "bin/sdd"), action)
+                self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            staged = run("bash", "-c", recipe)
+            self.assertEqual(staged.returncode, 0, staged.stdout + staged.stderr)
+            self.assertEqual(set(git("diff", "--cached", "--name-only").splitlines()),
+                             {".sdd/config.sh", ".gitignore", "TODO.md"})
+            git("commit", "-qm", "Install the SDD kit")
+            self.assertEqual(git("status", "--porcelain"), "")
+            for parent in (".claude/agents", ".claude/commands"):
+                self.assertTrue(any(path.is_symlink() for path in (root / parent).glob("sdd-*.md")))
+                self.assertEqual(git("ls-files", "--", parent), "")
+
+            (root / "operator.txt").write_text("staged work\n")
+            git("add", "operator.txt")
+            ignore = root / ".gitignore"
+            before = ignore.read_bytes() + b"\n# operator note\n"
+            ignore.write_bytes(before)
+            staged_operator = git("diff", "--cached")
+            refused = run("bash", "-c", recipe)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertEqual(git("diff", "--cached"), staged_operator)
+            self.assertEqual(ignore.read_bytes(), before)
+
 if __name__ == "__main__":
     unittest.main()

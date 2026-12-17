@@ -14290,7 +14290,8 @@ cmd_link_agents() {
   done
 
   info ""
-  dim "Next: $ /sdd-plan   (see $SDD_HOME/docs/plan-only.md)"
+  dim "Next: review and commit the installation changes, then run /sdd-plan"
+  dim "  See $SDD_HOME/docs/plan-only.md for the first-project setup."
 }
 
 # Admission precedes config sourcing: even a gate or dry-run can execute project commands.

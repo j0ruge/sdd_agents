@@ -21,6 +21,9 @@ writes the artifacts from memory, and their headings are the contract the gates 
 
    Do not invent a `HANDOFF_DIR`, and do not create the config yourself: `sdd install` derives
    `DEFAULT_BRANCH` and `TEST_CMD` from the repo, and a hand-written stub would carry neither.
+   After a first installation, ask the operator to review and commit the installation changes
+   separately using [the setup procedure](../docs/plan-only.md#setting-up-a-new-project).
+   Resume when the operator has confirmed the checkout and the setup commit.
 
    **Then read the checkout, before anything is written or delegated.** Read `HANDOFF_DIR` and
    `DEFAULT_BRANCH` from that config here (step 3 still reports them, later), and run, at the root,
