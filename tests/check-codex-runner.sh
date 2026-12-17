@@ -419,10 +419,28 @@ mkdir -p docs/qa/reports
 printf '%s\n' '# Fixture report' '- **Started:** 2026-01-01 · **Status:** closed' > docs/qa/reports/20260101-fixture.md
 git add docs/qa/reports && git commit -qm 'Record the closed interface QA report'
 : > "$FIX/sandbox-hosts"
-APP_URL=https://qa.example.test E2E_CMD='test -f .sdd/config.sh' PHASE_ENGINE=codex \
+CODEX_TEST_LOOPBACK=on APP_URL=https://qa.example.test E2E_CMD='test -f .sdd/config.sh' PHASE_ENGINE=codex \
   "$SDD" why "$MISSION" QA > "$FIX/out" 2>&1
-assert 'Codex separates identical unit and E2E commands by sandbox host' \
+assert 'An inherited loopback setting leaves TEST_CMD offline and E2E on its own host' \
   cmp -s "$FIX/sandbox-hosts" <(printf '%s\n' 'test -f .sdd/config.sh|offline' 'test -f .sdd/config.sh|qa.example.test')
+(
+  printf '%s\n' CODEX_TEST_LOOPBACK=on >> .sdd/config.sh
+  : > "$FIX/sandbox-hosts"
+  APP_URL=https://qa.example.test E2E_CMD='test -f .sdd/config.sh' PHASE_ENGINE=codex \
+    "$SDD" why "$MISSION" QA > "$FIX/out" 2>&1
+  assert 'Codex grants TEST_CMD loopback without changing the E2E host' \
+    cmp -s "$FIX/sandbox-hosts" <(printf '%s\n' 'test -f .sdd/config.sh|127.0.0.1' 'test -f .sdd/config.sh|qa.example.test')
+  : > "$FIX/sandbox-hosts"
+  PHASE_ENGINE=codex "$SDD" preflight > "$FIX/out" 2>&1 || true
+  assert 'Codex preflight checks TEST_CMD with the opted-in loopback profile' \
+    cmp -s "$FIX/sandbox-hosts" <(printf '%s\n' 'test -f .sdd/config.sh|127.0.0.1')
+  assert 'Codex preflight sees the opted-in TEST_CMD succeed' grep -Fq 'TEST_CMD ran green' "$FIX/out"
+  printf '%s\n' CODEX_TEST_LOOPBACK=qa.example.test >> .sdd/config.sh
+  rc=0; PHASE_ENGINE=codex "$SDD" why "$MISSION" QA > "$FIX/out" 2>&1 || rc=$?
+  assert 'Codex rejects a hostname in the loopback switch' test "$rc" -ne 0
+  assert 'Invalid loopback configuration names the setting' grep -Fq 'CODEX_TEST_LOOPBACK must be off or on' "$FIX/out"
+)
+sed -i '/^CODEX_TEST_LOOPBACK=/d' .sdd/config.sh
 assert 'Codex paths never invoke Claude' test ! -e "$FIX/claude.called"
 assert 'Codex census labels unmeasured billing' bash -c '"$1" census "$2" | grep -F "0+unknown" >/dev/null' bash "$SDD" "$MISSION"
 "$SDD" autonomy >"$FIX/autonomy"

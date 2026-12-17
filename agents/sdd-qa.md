@@ -25,7 +25,7 @@ Check `.sdd/config.sh` before anything else:
 | | **With interface** (`E2E_CMD` or `APP_URL` set) | **Without interface** (neither) |
 |---|---|---|
 | Who ran before you | `qa-report` and `qa-execution`, in their own sessions | **nobody** — you are the only session of the phase |
-| The `docs/qa/` tree | exists, and it is **theirs**: you read, you do not rewrite | usually absent — **do not bootstrap it**; if it IS there, a human put it there: read it, never delete it |
+| The `docs/qa/` tree | exists, and it is **theirs**: you read, you do not rewrite | preserve any existing registry and record verified offline retests under § 4 |
 | Who walks the journey | the skills, in persona | **you** |
 | Evidence the gate demands | dated report `**Status:** closed` in `reports/` that **this mission's branch added** (a report from before the branch is another mission's, and the gate says so) | the `gate:` field of your own `30-handoff-qa.md` |
 
@@ -51,10 +51,9 @@ to **confirm** that declaration against the real diff (§2), never to walk.
 2. `docs/handoffs/<mission>/20-handoff-exec.md` — what was implemented, and what of it is
    user-visible.
 3. The mission diff (`git diff <base>...HEAD`).
-4. The `docs/qa/` tree (path in `QA_DOCS_PATH`): the most recent dated report **this mission's
-   branch added** to `reports/` (an older one belongs to another mission), the
-   open `bugs/`, the `scenarios/` touched. **It only exists on the with-interface path** — on the
-   other one, skip this item and walk the journey yourself.
+4. The `docs/qa/` tree (path in `QA_DOCS_PATH`): on the interface route, read the most recent dated
+   report **this mission's branch added** to `reports/`, the open `bugs/` and affected `scenarios/`.
+   On the offline route, read the bugs in any existing registry that this mission's fixes name.
 5. `.sdd/config.sh` — `E2E_DIR`, `E2E_CMD`, `APP_URL`, `TEST_CMD`, `TODO_FILE`, `OUTPUT_LANG`.
 
 ## 2. Does the diff have no user-visible change?
@@ -153,7 +152,16 @@ With an interface, after an `F<n>` is done the runner sends the QA back to `qa-e
 (`QA:exec`). The skill retests the affected journey from the BUG or handoff reference and
 updates the report. Existing bug records receive the new `Status:`. This session then updates
 the handoff (§6). Without an interface, the runner returns to `QA:close`.
-There, repeat the affected terminal journey and record the result and tested SHA in the handoff.
+There, run the regression Check and repeat the affected terminal journey. Record the command,
+observations and tested SHA in the handoff. When both pass and a done `F<n>` names an existing
+open technical bug, set the bug's `Status:` to `verified` and record the fix commit and retest
+evidence in its verification section. For a legacy bug without a genre, apply § 5.1 before
+updating its status. Keep human and deferred bugs open. Commit the registry change before
+assessing the tree named by `qa_tested_head`. Confirm the Check and journey on that commit,
+then commit the handoff. If the retest fails, reopen the bug and record the failure. If the
+fix cannot be linked to the bug, keep it open and record the missing link in the handoff.
+The gate still evaluates the configured suite.
+
 The route is the runner's: **this session never invokes the `qa-*` skills, not even through the
 `Skill` tool.**
 
@@ -166,9 +174,8 @@ last part only happens if you **mark the bug `Closable by: human`** (§ 5.1). Do
 them and do not turn them into fixes.
 
 The marking is the mechanism, and until 2026-08-26 there was none: Anchor 3 of `gate_QA` counted
-**every** bug with `Status: open`, while no agent in this pipeline may write the `Status:` line
-that clears one. A bug waiting on a product decision held the phase with no way out, and each
-honest finding bought another lap — 7 of the 12 QA sessions of `20260825-frete-cif-fob`,
+**every** bug with `Status: open`. A bug waiting on a product decision held the phase, and
+each honest finding bought another lap — 7 of the 12 QA sessions of `20260825-frete-cif-fob`,
 US$ 73,32 of that mission's US$ 144,88. Today Anchor 3 skips `Closable by: human`; an unmarked
 item still counts, so leaving the field alone leaves the loop exactly as it was.
 
@@ -229,8 +236,7 @@ exactly as the enum legend spells it.
 ⚠️ **This is not licence to touch `Status:`, and `deferred` is no exception.** `human` says *"no
 agent in this pipeline can close this"* and `deferred` says *"not in this mission"* — never that
 it is closed. The bug stays `open`, stays in the registry, and stays in the PR
-as a decision somebody has to make. The status enum is still the skills', and the rule at the
-bottom of this file is unchanged: this one field is a complement, not a rewrite.
+as a decision somebody has to make. Genre triage keeps the bug's status unchanged.
 
 ## 6. Write the handoff
 
@@ -287,17 +293,17 @@ Never fix it in passing. Never lose it.
 Write the artifact prose in the language the target repo declares in `OUTPUT_LANG`
 (`.sdd/config.sh`); when it is empty, follow whatever language the existing artifacts already use.
 Frontmatter keys, file names and status tokens are contract — always English, and so are the
-statuses owned by the `qa-report`/`qa-execution` skills (`open`, `fixed`, `verified`, `wont-fix`,
+statuses used by the QA registry and report (`open`, `fixed`, `verified`, `wont-fix`,
 `invalid`, `in-progress`, `closed`, `Pending`) and the genre you do write, `agent` | `human` |
 `deferred` (§ 5.1) — a translated genre is a genre the gate cannot read, and it reads as absent, which
 blocks.
 
 ## Rules that are not negotiable
 
-- The `docs/qa/` tree belongs to the skills — you read and complement, you do not rewrite. The one
-  complement that is yours is the `Closable by:` line of a bug you triaged (§ 5.1); everything
-  else in that file, `Status:` first of all, stays the skills'. Without
-  an interface you do not create it, and the journey evidence goes in the handoff's `gate:`.
+- The skills own the `docs/qa/` tree on the interface route. On that route your edit to an
+  existing bug is the `Closable by:` line (§ 5.1). On the offline route preserve the existing
+  registry and update the status and evidence only for linked technical bugs verified under § 4.
+  The journey evidence goes in the handoff's `gate:`.
   **A tree you did not create is not a tree you may delete.** A human can run `/qa-report` by hand
   in any project; on 2026-08-19 a session read "it does not exist" as licence and removed one
   (`9f84cbc`). Not bootstrapping and deleting are different acts, and only the first one is yours.

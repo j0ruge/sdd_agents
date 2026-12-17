@@ -614,13 +614,18 @@ existed, a dead app arrived here, where the advice is to replan the mission.
 
 **First, check the genre of the bugs that are holding it.** Since `20260826-o-laco-da-qa` the gate
 does not ask for an empty registry — it asks that no `open` bug be one **an agent could close**. A
-bug whose fix is a product decision belongs to nobody in this pipeline (no agent may write the
-`Status:` line), so it must carry `- **Closable by:** human` or it holds the phase for ever. The
+bug waiting on a product decision stays open and needs `- **Closable by:** human` to release
+the phase. The
 count in the refusal includes every **unmarked** bug, which is exactly the bug whose genre nobody
 has decided yet. Left unmarked, this is not a convergence problem at all: it is the loop that cost
 7 of the 12 QA sessions of `20260825-frete-cif-fob`, US$ 73,32 of that mission's US$ 144,88, before
 the field existed. The runner names the escape hatch in its own refusal;
 [ADR 0006](adr/0006-qa-anchor-reads-genre-blocked-handoff-stops-the-line.md) has the reasoning.
+
+When a done fix points to an open technical bug, check who recorded its retest. With a browser
+interface, `QA:exec` updates the registry. With neither `E2E_CMD` nor `APP_URL`, `QA:close`
+records the passing regression Check and terminal journey in the linked bug and marks it `verified`.
+The closing handoff assesses the commit that includes that registry update.
 
 **If the bug is one an agent CAN close and this mission simply will not pay for it, the genre is
 `deferred`, not `human`.** Since [ADR 0009](adr/0009-the-genre-gains-deferred-and-hats-gain-project-exceptions.md)
@@ -799,7 +804,7 @@ Three shapes and three different diagnoses:
   functions as it reads the file, so a `sdd run` process that predates this guard carries the
   `bin/sdd` it parsed at startup and never calls it — which is how `20260901-o-revisor-so-acha`,
   the mission that added the guard, measured itself. The evidence that survives that window is the
-  round's own `git diff --name-only <head the session opened with> HEAD`; `docs/pipeline.md § The
+  round's own `git diff --name-only --no-renames <head the session opened with> HEAD`; `docs/pipeline.md § The
   review scope guard` spells it out.
 
 **What you do:** read the last `40-review-r<N>.md` — the real grade is there. If the findings are

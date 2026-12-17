@@ -35,6 +35,12 @@ Plus `.sdd/config.sh` (`DEFAULT_BRANCH`, `TODO_FILE`) and the mission's `git log
 
 Any of them failing: **stop** and write down the reason. Do not fix it — it is not your phase.
 
+When a Codex plan assigns Docker integration checks to the host, use the kit's
+[Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex). Resolve the guide from the
+kit root that contains the templates named in the boot prompt. Run both checks on the commit you
+are about to publish. Record the host integration run and the sandbox gate on the same SHA before
+declaring the PR ready or publishing a successful `local/ci`. Recheck both when the head changes.
+
 **The mutation stamp is not on that list, and it is not yours** (ADR 0015 §1 of the sdd kit). In a
 repo that owns `tests/check-mutation.sh` the PR gate also demands a stamp that only `sdd health`
 writes, and you never start it: it takes twenty to fifty minutes, a headless session that ends its turn waiting on

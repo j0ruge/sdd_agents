@@ -262,6 +262,12 @@ minutes to find.
 
 ## 6. Close the PLAN-AUTO gate
 
+For a Codex plan with a Docker-dependent acceptance check, name the integration test and its
+execution environment using the kit's [Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex).
+Resolve the guide from the kit root that contains the templates named in the boot prompt. If the
+read-only planner cannot probe the host, leave approval empty and ask the relay or operator to
+measure and record the results before approval.
+
 Keep `risk_links: v1` from the mission template. In the plan's risk section, write one exact
 checkpoint ID per mitigation, or defer it with `adiado → YYYYMMDD-slug` naming the destination
 mission. If there are no risks, use the template's no-risks declaration instead of a table. Use

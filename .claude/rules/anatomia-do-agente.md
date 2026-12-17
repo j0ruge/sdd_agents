@@ -390,9 +390,11 @@ toda outra fase. Limite declarado: missão feita inteira à mão nesta máquina 
 O `docs/adr/` deixou de ser memória **sem rota**. `sdd adr new` escolhe o número seguinte ao
 maior arquivo regular de ADR visível no checkout, nos refs locais e de rastreamento remoto e no
 disco dos demais worktrees. A saída indica a origem do máximo quando ela fica fora do checkout.
-A criação exclusiva protege o arquivo de destino, não serializa alocações entre worktrees e
-não enxerga branches que só existem em outra máquina. Com `--spec`, o comando escreve os dois
-lados do vínculo. `sdd adr check` lê de volta em dois escopos.
+A trava exclusiva do diretório Git comum serializa as alocações entre worktrees, da leitura
+do maior número até a declaração da spec ou a reversão da reserva. A criação exclusiva protege
+o arquivo de destino. Com `--spec`, o comando escreve os dois lados do vínculo e preserva a
+reserva se o vínculo já foi escrito quando o processo encerra. `sdd adr check` lê de volta
+em dois escopos.
 A rota do ADR é o `sdd-planner` com o humano, e o gate de PLAN é quem cobra. Desde
 `20261004-lote-4-a-catraca-zera`
 o próprio kit roda sob `ADR_CHECK=block`: as 14 missões anteriores ao mecanismo declaram `adr:`
@@ -577,7 +579,8 @@ O runner escolhe o harness uma vez por execução. O Codex recebe o prompt de bo
 chapéu e os caminhos das skills resolvidas para a fase. O adaptador isola a configuração de usuário
 e desativa MCP, conectores e hooks. A sessão usa o sandbox nativo e a guarda do runner mede as
 escritas e os commits do mesmo checkout ao fim da fase. O preflight testa um comando dentro desse
-sandbox. Uma falha ali impede o aceite da campanha naquele ambiente.
+sandbox. Uma falha ali impede o aceite da campanha naquele ambiente. A configuração
+`CODEX_TEST_LOOPBACK=on` usa o perfil de `127.0.0.1` para `TEST_CMD` nos gates e no preflight.
 
 O retry usa o ID nativo que veio no stream. O grill usa outro registro, por missão e worktree,
 na área de metadados do Git. Cada resposta referencia a pergunta pendente. O ledger guarda o uso,
