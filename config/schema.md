@@ -252,7 +252,11 @@ namespaces or declaring the local one out of scope is that repo's decision; the 
 | Key | Default | What it is |
 |---|---|---|
 | `PHASE_ENGINE` | `claude` | `claude` or `codex`. The starter accepts an environment override such as `PHASE_ENGINE=codex sdd run <mission>`. A Codex run keeps the configuration it loaded at launch. If `.sdd/config.sh` changes, the next lap or inline retry stops and asks for a fresh invocation. |
-| `CODEX_PHASE_MODEL` | `gpt-6.2-sol` | Codex EXEC model id. It must match the campaign's `exec_model`. EXEC uses `medium`. DOCS and TICKET use Sol `medium`, and QA and REVIEW use Sol `xhigh`, regardless of this override. No Claude model or effort key is reused. |
+| `CODEX_PHASE_MODEL` | `gpt-6.2-sol` | Codex EXEC model id. It must match the campaign's `exec_model`. A Codex phase without its own key below, such as PR, also uses it. No Claude model or effort key is reused. |
+| `CODEX_MODEL_QA`, `CODEX_MODEL_REVIEW`, `CODEX_MODEL_DOCS`, `CODEX_MODEL_TICKET` | `gpt-6.2-sol` | Codex model id of that phase (ADR 0034). The signed delegation binds only the EXEC model, so these are not part of the signed terms. The worker's own Codex review rounds use `CODEX_MODEL_REVIEW`. |
+| `CODEX_EFFORT_EXEC`, `CODEX_EFFORT_QA`, `CODEX_EFFORT_REVIEW`, `CODEX_EFFORT_DOCS`, `CODEX_EFFORT_TICKET` | `medium`; `xhigh` for QA and REVIEW | Codex reasoning effort of that phase, passed to `sdd-codex --effort`. Under `PHASE_ENGINE=codex` the runner refuses any `CODEX_MODEL_*` or `CODEX_EFFORT_*` value that is not a literal Codex id before a session opens. |
+| `CODEX_PLAN_MODEL` | `gpt-6.3-astra` | Codex planner model id for `sdd-plan-codex`. `start` reads it from the mission worktree's config, or from the environment when the config leaves it unset, and records it; every later turn of that mission resumes on the recorded model. A record from before this key resumes on `gpt-6.2-astra`, the model it started with. |
+| `CODEX_PLAN_EFFORT` | `high` | Reasoning effort of the Codex planner, passed to `sdd-codex --effort`. Read and recorded with `CODEX_PLAN_MODEL`. `sdd preflight` shows both and fails on a value that is not a literal Codex id, under either `PHASE_ENGINE`. |
 
 A paid Codex run or retry must be in the actual mission worktree of a `harness: codex` campaign
 under effective worker delegation for the phase, with signed `allow_unknown_cost: true`. The
@@ -268,11 +272,51 @@ verifies the result. Dry-run shows the same handoff without opening a session.
 applicable skill files without opening a model session. Skills are looked up as `<name>/SKILL.md`
 in the target's `.agents/skills/`, then the user's `~/.agents/skills/`, then the `skills/` directory
 of `CODEX_HOME` (default `~/.codex`). Claude-specific permission flags apply only to Claude. Codex
-uses the adapter's sandbox without MCP, plus the existing artifact gates and hat write checks.
+uses the adapter's sandbox and applies the MCP selection described below, with the existing
+artifact gates and hat write checks.
 QA with `APP_URL` configured gives the adapter only the HTTP(S) hostname for scoped proxy access.
 Preflight does not verify that a browser in the Codex sandbox reaches that host. Codex `TEST_CMD` and
 `E2E_CMD` run in the sandbox, with read-only Git metadata, a temporary home and a minimal environment. An E2E check can use the
 same eligible app host. The adapter limits TICKET network access to Atlassian Cloud.
+
+## Operator MCP authorization
+
+Set `SDD_MCP_CONFIG` in the environment that launches `sdd`.
+It points to an absolute JSON file outside the target checkout.
+A hat requests server names in its `mcp:` field, separated by commas,
+in the installed kit's `agents/<hat>.md`. Use letters, digits,
+underscores and dashes for names. An empty declaration launches with
+zero MCP servers and requires no catalog.
+
+The catalog uses a `mcpServers` object. Each selected STDIO entry
+has an absolute executable `command` and optional arrays `args` and
+`env_vars`. The `args` array contains strings. The `env_vars` array
+contains distinct exported variable names such as `SERVICE_API_KEY`,
+using letters, digits and underscores and starting with a letter or
+underscore. Put credential values in the launch environment. A missing
+variable stops the launch and names the server. This inert fixture
+needs no additional environment variables.
+
+```json
+{"mcpServers":{"fixture_ping":{"command":"/opt/fixtures/stdio-ping","args":[]}}}
+```
+
+For an installation using REA, name the operator's configured `rea`
+entry in that installation's executor hat. Claude receives the
+projection under `--strict-mcp-config`. Codex applies the same
+selection with tool approval scoped to the selected servers and
+`approval_policy = "never"` for the phase. Claude resolves listed
+environment variables in the server configuration. The list supplies
+additional variables alongside the harness environment, which can
+include defaults such as `PATH`. The Codex adapter passes named Git
+overrides to the selected server while keeping the provider and model
+shell under their existing environment restrictions. Names removed by
+the phase launcher, such as `CLAUDE_EFFORT`, are reserved. Use the
+environment for credentials. The STDIO process runs with the
+configured command arguments. A missing server,
+malformed definition or unsupported transport stops a launch before the
+session. The runner evaluates the selection again on retry and when a
+Claude close opens a session.
 
 ## Models per phase
 
@@ -332,7 +376,7 @@ carry it.
 | `ON_ESCALATION_CMD` | *(empty)* | The pager. After attempting the durable ledger write, the runner executes this shell command — `bash -c`, stdin closed, output to stderr — on **every escalation that ends the run with rc 3**: `increment-blocked`, `dirty-tree`, `handoff-blocked`, `app-down`, `session-died`, `budget-exhausted`, `no-progress`, `no-work`, `retry-gate-red`, `hat-crossed`, `foreign-commit`, `kit-touched`. A hook can therefore read its corresponding row when persistence succeeded; the existing ledger warning remains authoritative when it did not. Its environment carries `SDD_REASON` (the ledger `kind`), `SDD_PHASE`, `SDD_MISSION`, `SDD_PROJECT` and `SDD_GATE_WHY` (the gate's sentence). Empty ⇒ the line stops in silence, as it did before L6 of the 2026-09-03 audit — which measured zero notification sites in the runner and a human learning the line had stopped by watching `tail -F`. The projection (`--dry-run`) never runs it. The entire hook family gets five seconds, then TERM, then KILL after one more second; a local subreaper adopts and cancels background children even after `setsid`, and checkout ownership remains held until they are reaped; failure or timeout warns without replacing the escalation's rc. If `timeout(1)` is unavailable, the runner warns and skips the hook instead of running it without a bound. `review-to-draft` is a `degraded` row, not an rc 3, and gets no pager. Example: `ON_ESCALATION_CMD='notify-send "sdd $SDD_MISSION" "$SDD_PHASE stopped: $SDD_REASON"'`. The campaign worker reads this key too, from the `.sdd/config.sh` of the campaign's checkout and of each linked worktree that holds a mission of the campaign — the campaign's first, since `sdd run` runs a mission in its worktree and pages from that checkout's file; a worktree with no mission of the campaign is never read: empty in any of them, or no config at all, and `sdd-worker level` lowers every signed delegation above `assisted` to `assisted — no pager`, naming that file, because a night with nobody watching needs a warning that arrives (a pager kept out of the commit is written in each mission's worktree too); the worker's own stops call it as well, with the same five fields ([`commands/sdd-worker.md`](../commands/sdd-worker.md#the-five-stops); the rest in [`docs/pipeline.md`](../docs/pipeline.md#the-worker)). |
 | `RELEASE_FORBIDDEN_WORDS` | *(empty)* | Space-separated words that must not appear on the kit's surface (`bin agents docs/adr docs/pipeline.md docs/failure-modes.md README.md config templates tests`) — client and target identifiers. Read by `sdd health --release` line 5 (ADR 0007). Empty ⇒ line 5 checks only `LICENSE`. Set it in the **kit's** `.sdd/config.sh`; a target repo never needs it. |
 | `PERMISSION_MODE` | `acceptEdits` | The ceiling. `bypassPermissions` is **never** the kit's default. |
-| `ALLOWED_TOOLS` | `Bash` | Goes into `--allowedTools`, as a **single argument**. **Required in practice**: `acceptEdits` auto-approves file edits, but **not** `Bash` — without this key the phase session cannot run the suite nor commit, and the EXEC phase becomes unsatisfiable. Verified in the fixture mission `20260814-dry-run-completo`. The kit has only exercised the default; if you need more than one tool, check the format your `claude` accepts before trusting the gate. Since 2026-09-03 the runner also passes `--disallowedTools` (the hat's `disallowedTools:` line plus `HAT_DENY_BASE`) and `--strict-mcp-config` (unless the hat's `mcp:` names servers); a deny beats this allow, so `Bash` stays on while `Bash(git push:*)` is off for every hat but the publisher. The `writes:` globs accept `$HANDOFF_DIR`, `$MISSION`, `$TODO_FILE`, `$QA_DOCS_PATH` and `$E2E_DIR`, expanded from this file. Since ADR 0019 the runner appends, right after this value and as arguments of their own, the read-only rules of `kit_read_rules` — `Read(/$SDD_HOME/templates/**)`, then one per `READ_EXTRA` entry — so a phase may read the kit templates its boot prompt names and still may not write them; `--add-dir` is not used, because it grants writing too. The `sdd close` session, which does not go through `run_phase`, gets the same lines from the same function. The template probe of `sdd preflight` gets the templates' rule **alone** (`kit_template_rules`), never this value nor the `READ_EXTRA` rules — a broad `Read` here, or an entry that covers the kit, would read the template by itself and turn the probe green over an empty or broken rule —, runs with no settings, and fails when the harness still denies the read or the read comes back with an error. |
+| `ALLOWED_TOOLS` | `Bash` | Goes into `--allowedTools`, as a **single argument**. **Required in practice**: `acceptEdits` auto-approves file edits, but **not** `Bash` — without this key the phase session cannot run the suite nor commit, and the EXEC phase becomes unsatisfiable. Verified in the fixture mission `20260814-dry-run-completo`. The kit has only exercised the default; if you need more than one tool, check the format your `claude` accepts before trusting the gate. Since 2026-09-03 the runner also passes `--disallowedTools` (the hat's `disallowedTools:` line plus `HAT_DENY_BASE`) and `--strict-mcp-config`. The operator-owned catalog supplies the selected MCP definitions; a deny beats this allow, so `Bash` stays on while `Bash(git push:*)` is off for every hat but the publisher. The `writes:` globs accept `$HANDOFF_DIR`, `$MISSION`, `$TODO_FILE`, `$QA_DOCS_PATH` and `$E2E_DIR`, expanded from this file. Since ADR 0019 the runner appends, right after this value and as arguments of their own, the read-only rules of `kit_read_rules` — `Read(/$SDD_HOME/templates/**)`, then one per `READ_EXTRA` entry — so a phase may read the kit templates its boot prompt names and still may not write them; `--add-dir` is not used, because it grants writing too. The `sdd close` session, which does not go through `run_phase`, gets the same lines from the same function. The template probe of `sdd preflight` gets the templates' rule **alone** (`kit_template_rules`), never this value nor the `READ_EXTRA` rules — a broad `Read` here, or an entry that covers the kit, would read the template by itself and turn the probe green over an empty or broken rule —, runs with no settings, and fails when the harness still denies the read or the read comes back with an error. |
 
 The worker's launch sets `SDD_DELEGATED_MISSION_CAP_USD` to the signed mission limit as well as
 passing the `BUDGET_MISSION_USD` default. Standalone Claude runs keep their existing precedence.

@@ -13,6 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SESSION = "c0de1234-1234-4234-8234-123456789abc"
 
 
+def planner_flags(args):
+    return args[args.index("--model") + 1], args[args.index("--effort") + 1]
+
+
 class PlannerTest(unittest.TestCase):
     def test_draft_rejects_shadowed_approval_and_branch(self):
         module = runpy.run_path(str(ROOT / "bin/sdd-plan-codex"))
@@ -90,7 +94,8 @@ class PlannerTest(unittest.TestCase):
     def test_pending_question_survives_relay_and_resume_uses_exact_id(self):
         with tempfile.TemporaryDirectory() as scratch:
             temp = Path(scratch)
-            env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+            env = {key: value for key, value in os.environ.items()
+                   if not key.startswith(("GIT_", "CODEX_PLAN_"))}
             state_dir = temp / "state"
             env["SDD_STATE_DIR"] = str(state_dir)
             kit = temp / "kit"
@@ -138,7 +143,7 @@ class PlannerTest(unittest.TestCase):
             mission = "20261124-test"
             relay = kit / "bin/sdd-plan-codex"
 
-            def call(*args, good=True, routing_override=False, older_git=False):
+            def call(*args, good=True, routing_override=False, older_git=False, stream="stdout"):
                 override = {"GIT_DIR": str(decoy / ".git"), "GIT_WORK_TREE": str(decoy)} if routing_override else {}
                 if older_git:
                     override["PATH"] = str(legacy_bin) + os.pathsep + env["PATH"]
@@ -148,7 +153,7 @@ class PlannerTest(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
                 else:
                     self.assertNotEqual(result.returncode, 0, result.stdout)
-                return result.stdout
+                return getattr(result, stream)
 
             started = call("start", mission, "A change", routing_override=True)
             self.assertIn("Question one?", started)
@@ -161,7 +166,7 @@ class PlannerTest(unittest.TestCase):
             self.assertIn("Question two?", call("status", mission))
             calls = [json.loads(line) for line in (repo / "calls").read_text().splitlines()]
             self.assertEqual(len(calls), 2)
-            self.assertIn("gpt-6.2-astra", calls[0][0])
+            self.assertEqual(planner_flags(calls[0][0]), ("gpt-6.3-astra", "high"))
             self.assertIn("--read-only", calls[0][0])
             self.assertEqual(calls[1][0][-2:], ["--resume", SESSION])
             self.assertEqual(calls[1][1], "Use A")
@@ -247,6 +252,35 @@ class PlannerTest(unittest.TestCase):
                     self.assertEqual(state["answers"], [receipt] if received else [])
                     calls = [json.loads(row) for row in (repo / "calls").read_text().splitlines()]
                     self.assertEqual(calls[-1][0][-2:], ["--resume", SESSION])
+
+            # The model and effort come from the config at start, and the thread keeps them.
+            config = repo / ".sdd/config.sh"
+            seen = len((repo / "calls").read_text().splitlines())
+            config.write_text("HANDOFF_DIR=docs/handoffs\nCODEX_PLAN_MODEL=gpt-fixture-plan\n"
+                              "CODEX_PLAN_EFFORT=xhigh\n")
+            configured = f"{mission}-configured"
+            qid = call("start", configured, "Use the configured planner").splitlines()[0].split()[-1]
+            config.write_text("HANDOFF_DIR=docs/handoffs\nCODEX_PLAN_MODEL=gpt-other-plan\n")
+            call("answer", configured, qid, "Use A")
+            for bad in ("CODEX_PLAN_MODEL='two words'", "CODEX_PLAN_EFFORT=High", "CODEX_PLAN_MODEL=$'a\\nb'"):
+                with self.subTest(bad=bad):
+                    config.write_text(f"HANDOFF_DIR=docs/handoffs\n{bad}\n")
+                    self.assertIn("CODEX_PLAN_", call("start", f"{mission}-invalid", "Refuse", good=False,
+                                                      stream="stderr"))
+            config.write_text("HANDOFF_DIR=docs/handoffs\n")
+            legacy = f"{mission}-legacy-model"
+            qid = call("start", legacy, "A record from before the key").splitlines()[0].split()[-1]
+            state_file = repo / ".git/sdd-codex-planner" / f"{legacy}.json"
+            state = json.loads(state_file.read_text())
+            del state["model"], state["effort"]
+            state_file.write_text(json.dumps(state))
+            call("answer", legacy, qid, "Use A")
+            calls = [json.loads(row)[0] for row in (repo / "calls").read_text().splitlines()][seen:]
+            self.assertEqual([planner_flags(args) for args in calls], [
+                ("gpt-fixture-plan", "xhigh"), ("gpt-fixture-plan", "xhigh"),
+                ("gpt-6.3-astra", "high"), ("gpt-6.2-astra", "high"),
+            ])
+            self.assertFalse((repo / ".git/sdd-codex-planner" / f"{mission}-invalid.json").exists())
 
             worker = kit / "bin/sdd-worker"
             worker.write_text(
