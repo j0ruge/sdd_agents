@@ -4,6 +4,22 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-17 — L7b reforça as provas de aceitação
+
+**Missão:** `20261216-l7b-sensores-e-provas`.
+
+| Controle | Antes | Depois |
+|---|---|---|
+| Processo residual #520 | O atraso fez a fixture publicar um PID ainda em Bash. Check `1 0`. | O PID já executa sleep quando a fixture retorna. Check `0 1`. |
+| Remoto de close #522 | Dois erros de preparo sem diagnóstico passaram à chamada de close. Check `1 0 0`. | Push e clone falham na respectiva operação, preservando o erro do Git. Check `0 1 1`. |
+| Renome nas guardas #471 | A origem ficou fora da verificação nos dois controles de entrada. | As duas direções foram medidas, com o controle interno verde. Check `0 1 0 1`. |
+| ADR concorrente #525 | Duas chamadas receberam 0001. Uma falha de gravação também deixou o número reservado. | Os worktrees receberam 0001 e 0002. No rollback, a chamada em espera recebeu 0001. Check `0 1 1`. |
+| Check histórico #526 | A contagem global incluiu uma marca alheia e chegou a 18. | Os 17 pares planejados conferiram pelo título e pelo hash. Check `0 17`. |
+
+A prova de fechamento conferiu os cinco pares antes e depois de um
+merge de fixture, com a baixa prematura e o marcador incorreto em
+vermelho. [Evidências de execução](docs/handoffs/20261216-l7b-sensores-e-provas/checkpoint-notas.md)
+
 ## 2026-12-16 — L6j conserva a vez do operador
 
 **Missão:** `20261216-l6j-incremento-longo`. [Issue #376](https://github.com/j0ruge/sdd_agents/issues/376).
