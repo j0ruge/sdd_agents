@@ -76,3 +76,4 @@
 - intervention: sdd note-manual (the phase was recorded from the CLI as done by hand) — DOCS — 2026-12-17 09:05 · written by the runner
 
 - 2026-12-17 09:28 · `R1` · A guarda reproduziu a ausência da origem no renome da fixture preparado no índice. Os dois snapshots passaram a listar origem e destino, com controle para mudança anterior à sessão. A interrupção logo após publicar o vínculo da spec deixou um ADR ausente no controle vermelho. Após a correção, o arquivo vinculado ficou presente e a segunda reserva recebeu 0002. O I6 reprovou em um clone com upstream de outro nome e passou com a leitura do upstream configurado. Check `0 1 1 0 1 0`. As âncoras descreveram 1037 mutantes, e as mutações focais dos snapshots, da trava e do rollback foram detectadas no sandbox Codex.
+- intervention: sdd note-manual (the phase was recorded from the CLI as done by hand) — QA — 2026-12-17 09:52 · written by the runner
