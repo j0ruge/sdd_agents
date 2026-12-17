@@ -113,7 +113,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   RECURRED 2: dotp-remake/20261203-som-do-dotp-2014 (2026-12-03); dotp-remake/20261206-a-vitrine-e-o-revelar (2026-12-15)
 
 - [ ] **Um Check por presença de um ID solto fica verde por outra mudança, e o `--red` não vê o termo cego** —
-  `agents/sdd-planner.md:212` (`Write a Check by the PRESENCE`) — a regra não avisa que um ID curto (`D13`) pode
+  `agents/sdd-planner.md:223` (`artifact and exact record`) — a regra não avisa que um ID curto (`D13`) pode
   nascer de outro PR entre o plano e o EXEC: num alvo, o `a=$(grep -c 'D13' …)` de um `test "$a" -ge 1 -a …`
   ficou sempre verdadeiro quando outro PR deu à D13 outro assunto, e o `--check` disse `none blind`, porque o
   Check inteiro seguia vermelho (faltava o registro): o `--red` prova "not green", não "red for the right reason".
@@ -334,7 +334,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto no QA do guia de estudo do `PROJETO_FINAL` (2026-11-22)
 
 - [ ] **O planner marca o critério c com ✅ pela própria releitura e o deixa para um aceite que não o refaz** —
-  `agents/sdd-planner.md:252` (`Self-containment test`) — o planner que leu a conversa inteira não é sessão nova.
+  `agents/sdd-planner.md:272` (`Self-containment test`) — o planner que leu a conversa inteira não é sessão nova.
   A evidência de c dizia "o aceite do `/sdd-plan` o refaz", e o aceite (`commands/sdd-plan.md:259`) só mede,
   renderiza e pergunta. Um teste independente (sessão nova, só leitura) achou 5 pontos de adivinhar e 2
   contradições, um deles uma variável sem padrão que gravava o commit do repo errado com rc 0. Direção: o hat
@@ -436,7 +436,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 
 - [ ] **O teste de autocontenção lê "só os três arquivos", e a sessão nova acusa o que o kit já garante** —
-  `agents/sdd-planner.md:256` (`reading **only**`) — a fase EXEC abre com `--agent sdd-executor` (`bin/sdd:6147`),
+  `agents/sdd-planner.md:276` (`reading **only**`) — a fase EXEC abre com `--agent sdd-executor` (`bin/sdd:6147`),
   e o fluxo `approve` → TICKET commita a missão e cria a branch. A primeira rodada, só com os três arquivos, deu
   três bloqueantes que não eram: a branch e a pasta da missão fora do git, a permissão de escrever no
   `.sdd/config.sh` (`writes: ""` é escrever em qualquer lugar) e o formato da nota (`agents/sdd-executor.md:217`).
@@ -556,7 +556,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `expiry_guardian`, as rodadas r3 a r6 rodaram o gate duas vezes cada, uns 3 min a mais por rodada, e os logs do
   verbo não têm `sdd:review-suite`. Direção: oferecer o bloco também no alvo, ou o verbo dizer que o revisor
   vai repetir a suíte — found by `Claude` (2026-12-16)
-- [ ] **Um Check que lê um item do `TODO.md` fica vermelho depois do pós-merge** — `agents/sdd-planner.md:216`
+- [ ] **Um Check que lê um item do `TODO.md` fica vermelho depois do pós-merge** — `agents/sdd-planner.md:236`
   (`TODO_FILE`) — o Check prova o fechamento pelo `RESOLVED by` do item, e o chore pós-merge apaga o item, como
   manda o ciclo de vida. Aconteceu duas vezes no `expiry_guardian`: o I10 do L1 da M5, refutado como defeito na r7
   daquela missão, e o I7 do L4, que virou o R2 do JRC-Brasil/expiry_guardian#59 (`35e76c9`). Direção: o planner

@@ -435,5 +435,34 @@ class PlannerContractTest(unittest.TestCase):
             self.assertNotEqual(check(content, evidence_line="Unrelated newer content").returncode, 0)
             self.assertNotEqual(check(content, evidence_commit="0" * 40).returncode, 0)
 
+    def test_specific_check(self):
+        guide = (ROOT / "agents/sdd-planner.md").read_text()
+        recipes = re.findall(r"```bash\n(.*?)```", guide, re.S)
+        recipe = next((block for block in recipes if "$expected_record" in block
+                       and "$decision_file" in block), None)
+        self.assertIsNotNone(recipe, "the planner needs a record-specific Check example")
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            release = root / "release.state"
+            decision = root / "grill-records.txt"
+            unrelated = root / "unrelated.txt"
+            expected = "D13: approve the documented route"
+            release.write_text("ready\n")
+            unrelated.write_text(expected + "\n")
+            env = dict(os.environ, release_state=str(release), decision_file=str(decision),
+                       expected_record=expected)
+
+            def result():
+                return subprocess.run(["bash", "-c", recipe], cwd=root, env=env,
+                                      text=True, capture_output=True, check=True).stdout.strip()
+
+            decision.write_text("D12: choose the scope\n")
+            self.assertEqual(result(), "1")
+            decision.write_text("D13: leave the decision open\n")
+            self.assertEqual(result(), "1")
+            self.assertEqual(subprocess.run(["grep", "-qF", "D13", str(decision)]).returncode, 0)
+            decision.write_text(expected + "\n")
+            self.assertEqual(result(), "0")
+
 if __name__ == "__main__":
     unittest.main()

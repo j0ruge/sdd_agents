@@ -220,6 +220,19 @@ Every increment needs:
   (`grep -c X` → `0`) is born green when X never matched the way you thought, and it fails the fix
   that has to cite the defect in a comment or a changelog line. When the increment removes
   something, anchor on what only the fix adds, or on context only the defect has.
+  Name the artifact and exact record that the Check should find. For a dedicated decision
+  file, the expected record includes both the ID and its text. When the file holds several
+  kinds of records, scope the lookup to the relevant section as well. For example, with the
+  readiness file already present and the expected line supplied by the plan:
+
+  ```bash
+  test -f "$release_state" && grep -Fx -- "$expected_record" "$decision_file" >/dev/null
+  printf '%s\n' "$?"
+  ```
+
+  Set every other condition to its passing state and run the complete Check. Put the same ID in
+  an unrelated artifact, then in the right artifact with different text. Both cases must
+  remain red. Insert the exact record in the right artifact to prove the green case.
   ⚠️ **A Check for an increment that files a new item in the `TODO_FILE` does not fix the new item's title.** Before you write it, read the open items: an equivalent one can open between the plan and the execution, and then the `RECURRED` rule of § 2 forbids the duplicate. So the Check also accepts a `RECURRED` entry on an equivalent open item, never only the new title.
 - **a durable sensor** wherever one fits: a committed test, an e2e spec, a lint rule, a type
   assertion — something that starts running in CI and proves the correctness six months from now.
