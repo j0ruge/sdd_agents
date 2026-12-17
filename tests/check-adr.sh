@@ -677,7 +677,8 @@ assert_adr 'an empty ADR_DIR allocates 0001' "$N" 0 '^docs/adr/0001-first\.md$' 
 # ...and the dry run touched NOTHING. Both terms, and neither alone is the assertion: "prints the
 # path" passes on a projection that also creates the file, and "creates nothing" passes on one
 # that prints nothing at all.
-if [ -e "$N/docs/adr" ]; then fail '--dry-run prints the path and creates nothing' 'no docs/adr' 'the directory exists'
+if [ -e "$N/docs/adr" ] || [ -e "$N/.git/sdd-adr-allocation.lock" ]; then
+  fail '--dry-run prints the path and creates nothing' 'no docs/adr or allocation lock' 'the directory or lock exists'
 else pass '--dry-run prints the path and creates nothing'; fi
 
 mkdir -p "$N/docs/adr"; : > "$N/docs/adr/0001-a.md"; : > "$N/docs/adr/0003-c.md"
@@ -831,6 +832,137 @@ if [ "$ADR_RC" = 0 ] && grep -qE 'docs/adr/[0-9]{4}-recovered\.md reserved' <<< 
 else
   fail '...and the next allocation is not pushed past the id the failure would have burned' \
     'rc 0 and a reserved NNNN-recovered.md' "rc $ADR_RC — $ADR_OUT"
+fi
+
+adr_race_wait() {
+  local attempt mark
+  for ((attempt = 0; attempt < 300; attempt++)); do
+    for mark in "$@"; do
+      [ ! -s "$mark" ] || return 0
+    done
+    sleep 0.02
+  done
+  return 1
+}
+
+adr_race_case() (
+  local mode="$1" first second sync shim gate first_pid second_pid
+  local first_spec=docs/handoffs/20260103-first/00-missao.md
+  local second_spec=docs/handoffs/20260104-second/00-missao.md
+  first="$(fixture "adr-race-$mode" ADR_CHECK=off)" || return 1
+  second="$BOX/adr-race-$mode-linked"
+  sync="$BOX/adr-race-$mode-sync"
+  shim="$sync/bin"
+  git -C "$first" worktree add -q --detach "$second" HEAD &&
+    mkdir -p "$second/.sdd" "$shim" &&
+    cp "$first/.sdd/config.sh" "$second/.sdd/config.sh" || return 1
+  mission "$first" 20260103-first '@none@'
+  mission "$second" 20260104-second '@none@'
+  if [ "$mode" = rollback ]; then
+    printf -- '---\nmissao: 20260103-first\n' > "$first/$first_spec"
+  elif [ "$mode" = abort ]; then
+    mission "$first" 20260103-first TBD
+  fi
+
+  mkfifo "$sync/release" || return 1
+  exec {gate}<>"$sync/release" || return 1
+  cat > "$shim/adr-race-command" <<'STUB'
+#!/usr/bin/env bash
+tool="${0##*/}"
+pause_first() {
+  printf 'ready\n' > "$ADR_RACE_SYNC/first-ready"
+  local release
+  read -rt 15 release <> "$ADR_RACE_SYNC/release" && [ "$release" = continue ]
+}
+case "$ADR_RACE_ROLE:$ADR_RACE_MODE:$tool" in
+  first:allocate:mkdir)
+    if [ "$*" = "-p $ADR_RACE_FIRST/docs/adr" ]; then pause_first || exit 92; fi ;;
+  first:rollback:mktemp|first:abort:mktemp)
+    if [ "$*" = "$ADR_RACE_FIRST/$ADR_RACE_SPEC.XXXXXX" ]; then
+      pause_first || exit 92
+      [ "$ADR_RACE_MODE" != abort ] || exit 1
+    fi ;;
+  second:*:flock) printf 'waiting\n' > "$ADR_RACE_SYNC/second-lock" ;;
+esac
+PATH="$ADR_RACE_PATH" exec "$tool" "$@"
+STUB
+  chmod +x "$shim/adr-race-command" || return 1
+  for command in mkdir mktemp flock; do ln -s adr-race-command "$shim/$command" || return 1; done
+
+  export ADR_RACE_SYNC="$sync" ADR_RACE_MODE="$mode" ADR_RACE_FIRST="$first"
+  export ADR_RACE_SPEC="$first_spec" ADR_RACE_PATH="$PATH"
+  (cd -- "$first" && ADR_RACE_ROLE=first PATH="$shim:$PATH" timeout -k 2 25 \
+    "$SDD" adr new --slug first --spec "$first_spec" > "$sync/first.log" 2>&1
+    printf '%s\n' "$?" > "$sync/first.rc") &
+  first_pid=$!
+  if ! adr_race_wait "$sync/first-ready" "$sync/first.rc" ||
+     [ ! -s "$sync/first-ready" ]; then
+    wait "$first_pid"
+    cat "$sync/first.log" >&2
+    return 1
+  fi
+  (cd -- "$second" && ADR_RACE_ROLE=second PATH="$shim:$PATH" timeout -k 2 25 \
+    "$SDD" adr new --slug second --spec "$second_spec" > "$sync/second.log" 2>&1
+    printf '%s\n' "$?" > "$sync/second.rc") &
+  second_pid=$!
+  if ! adr_race_wait "$sync/second-lock" "$sync/second.rc" "$sync/first.rc"; then
+    printf 'continue\n' >&"$gate"
+    wait "$first_pid" "$second_pid"
+    return 1
+  fi
+  printf 'continue\n' >&"$gate"
+  wait "$first_pid" "$second_pid"
+
+  local first_rc second_rc first_link second_link first_back second_back
+  first_rc="$(cat "$sync/first.rc")"; second_rc="$(cat "$sync/second.rc")"
+  first_link="$(sed -n 's/^adr: //p' "$first/$first_spec")"
+  second_link="$(sed -n 's/^adr: //p' "$second/$second_spec")"
+  first_back=no; second_back=no
+  if [ -f "$first/$first_link" ] && grep -qF -- "- **Spec**: $first_spec" "$first/$first_link"; then first_back=yes; fi
+  if [ -f "$second/$second_link" ] && grep -qF -- "- **Spec**: $second_spec" "$second/$second_link"; then second_back=yes; fi
+  if [ "$mode" != allocate ]; then
+    test -z "$(find "$first/docs/adr" -maxdepth 1 -type f -print -quit)" || first_back=left-file
+    if [ "$mode" = rollback ]; then
+      grep -qF 'the id stays free' "$sync/first.log" || first_back=no-rollback-diagnostic
+    else
+      grep -qF 'frontmatter_write: could not create a temporary beside' "$sync/first.log" ||
+        first_back=no-rollback-diagnostic
+    fi
+  fi
+  printf 'first:%s,%s,%s second:%s,%s,%s\n' \
+    "$first_rc" "$first_link" "$first_back" "$second_rc" "$second_link" "$second_back"
+)
+
+
+adr_race_allocated="$(adr_race_case allocate)" || adr_race_allocated='fixture failed'
+adr_race_expected='first:0,docs/adr/0001-first.md,yes second:0,docs/adr/0002-second.md,yes'
+if [ "$adr_race_allocated" = "$adr_race_expected" ]; then
+  pass 'concurrent worktrees reserve distinct consecutive ADR ids'
+else
+  fail 'concurrent worktrees reserve distinct consecutive ADR ids' "$adr_race_expected" "$adr_race_allocated"
+fi
+
+adr_race_rolled_back="$(adr_race_case rollback)" || adr_race_rolled_back='fixture failed'
+adr_race_aborted="$(adr_race_case abort)" || adr_race_aborted='fixture failed'
+adr_race_expected='first:1,,no second:0,docs/adr/0001-second.md,yes'
+adr_race_abort_expected='first:1,TBD,no second:0,docs/adr/0001-second.md,yes'
+if [ "$adr_race_rolled_back" = "$adr_race_expected" ] && [ "$adr_race_aborted" = "$adr_race_abort_expected" ]; then
+  pass 'waiting allocator reuses the id after spec rollback'
+else
+  fail 'waiting allocator reuses the id after spec rollback' \
+    "$adr_race_expected / $adr_race_abort_expected" "$adr_race_rolled_back / $adr_race_aborted"
+fi
+
+LOCK_DENIED="$(fixture adr-lock-denied ADR_CHECK=off)" || exit 1
+printf '#!/bin/sh\nexit 1\n' > "$LOCK_DENIED/.stub/flock"
+chmod +x "$LOCK_DENIED/.stub/flock" || exit 1
+run_adr "$LOCK_DENIED" new --slug refused
+if [ "$ADR_RC" -eq 1 ] && [[ "$ADR_OUT" == *'could not acquire the allocation lock'* ]] &&
+   [ ! -e "$LOCK_DENIED/docs/adr" ]; then
+  pass 'a lock acquisition failure stops before writing an ADR'
+else
+  fail 'a lock acquisition failure stops before writing an ADR' 'rc 1, lock diagnostic, no ADR directory' \
+    "rc $ADR_RC, $ADR_OUT"
 fi
 
 # The SpecKit layout: no frontmatter, so the link is a `**ADR**:` line.

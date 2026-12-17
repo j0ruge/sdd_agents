@@ -6772,7 +6772,11 @@ mut_ADR_link_outside_namespace() {
 # undo it. Without the rollback the ADR stays on disk pointing one way and the retry advances the
 # id — every attempt burning a number adr_next_id will never hand out again.
 mut_ADR_no_rollback_on_declare_fail() {
-  sed -i '/^adr_new() {/,/^}/ s@^    rm -f "$path"$@    :@' "$1"
+  sed -i '/^adr_new() {/,/^}/ s@^  trap .rm -f -- "\$adr_rollback_path". EXIT$@  :@' "$1"
+}
+
+mut_ADR_alloc_unlocked() {
+  sed -i '/^adr_new() {/,/^}/ s@flock -x "\$adr_lock_fd"@true@' "$1"
 }
 
 # The preflight exists to answer "will the phases run here?" before a session is paid for. Reading
@@ -8892,6 +8896,7 @@ CATALOG=(
   ADR_number_mismatch_blind
   ADR_bare_number_blind
   ADR_alloc_no_excl
+  ADR_alloc_unlocked
   ADR_alloc_refs_unread
   ADR_alloc_worktrees_unread
   ADR_alloc_source_unnamed
