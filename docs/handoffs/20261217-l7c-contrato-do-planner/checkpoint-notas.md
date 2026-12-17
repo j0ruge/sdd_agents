@@ -14,3 +14,4 @@
 - 2026-12-17 17:50 · QA · F2 (dc084f44): nova aprovação registra a âncora sem o campo, recusa a citação sem declaração e impede a primeira EXEC após a deriva. O plano previamente aprovado preservou a rota.
 - intervention: sdd note-manual (the phase was recorded from the CLI as done by hand) — QA — 2026-12-17 17:50 · written by the runner
 - intervention: sdd note-manual (the phase was recorded from the CLI as done by hand) — REVIEW — 2026-12-17 17:50 · written by the runner
+- intervention: sdd note-manual (the phase was recorded from the CLI as done by hand) — DOCS — 2026-12-17 17:50 · written by the runner
