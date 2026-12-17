@@ -71,3 +71,4 @@
 - 2026-12-17 04:36 · `F1` · O QA nativo reproduziu a herança de GIT_DIR e GIT_WORK_TREE e confirmou a alteração da configuração em um repositório isca. O vermelho ocorreu antes da correção. A fixture agora usa o isolador do kit antes de qualquer operação Git. O controle executado no sandbox com o ambiente herdado conferiu HEAD, refs, configuração e árvore do repositório isca. O autoteste e os cinco pares passaram; Check F1 `0 1`.
 
 - 2026-12-17 08:40 · `F1` · O autoteste passou a carregar os helpers do checkout que contém o script. A prova com outro diretório de trabalho usou a cópia correta. O controle no sandbox conferiu HEAD, referências, configuração, índice e árvore do Git isca após a execução.
+- intervention: sdd note-manual (the phase was recorded from the CLI as done by hand) — QA — 2026-12-17 09:04 · written by the runner
