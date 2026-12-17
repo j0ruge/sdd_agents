@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# The historic I18 check and this close use the same nominal comparison.
+# shellcheck disable=SC1091
+source "$script_dir/../20261121-l5-saida-humana-e-contrato-do-runner/check-i18.sh"
+
+increment_commit() {
+  local id="$1" checkpoint="$2" hash
+  hash="$(awk -F '\174' -v id="$id" '
+    $2 == " " id " " && $5 == " done " {
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", $6)
+      print $6
+    }
+  ' "$checkpoint")" || return 1
+  [[ "$hash" =~ ^[0-9a-f]{7,64}$ ]] || return 1
+  git rev-parse --verify "$hash^{commit}" >/dev/null || return 1
+  git merge-base --is-ancestor "$hash" HEAD || return 1
+  printf '%s\n' "$hash"
+}
+
+resolution_merge() {
+  local stamp="$1" base="$2" candidates merge first_parent
+  candidates="$(git rev-list --first-parent --merges "$base" "^$stamp")" || return 1
+  while IFS= read -r merge; do
+    [ -n "$merge" ] || continue
+    first_parent="$(git rev-parse "$merge^1")" || return 1
+    if git merge-base --is-ancestor "$stamp" "$merge" &&
+       ! git merge-base --is-ancestor "$stamp" "$first_parent"; then
+      git merge-base --is-ancestor "$merge" HEAD || return 1
+      printf '%s\n' "$merge"
+      return 0
+    fi
+  done <<< "$candidates"
+  return 1
+}
+
+archived_resolution_pairs() {
+  local stamp="$1" base="$2" expected="$3" archive="$4" merge
+  merge="$(resolution_merge "$stamp" "$base")" || return 1
+  git show "$merge:TODO.md" > "$archive.md" || return 1
+  resolution_pairs "$archive.md" > "$archive.tsv" || return 1
+  verify_resolution_pairs "$expected" "$archive.md" "$archive.tsv" ''
+}
+
+expected_l7b_titles() {
+  cat <<'TITLES'
+I1	O probe do processo deixado pelo TEST_CMD falha de forma intermitente
+I2	O fixture de fast-forward do close esconde falhas na criação do remoto
+I3	Dois leitores de "o que mudou" listam com detecção de rename, e um `git mv` esconde o caminho que saiu
+I4	Duas alocações concorrentes de ADR reservam o mesmo número em worktrees distintos
+I5	O Check I18 do L5 conta resoluções de fora da missão
+TITLES
+}
+
+check_l7b_resolutions() {
+  local checkpoint="$script_dir/checkpoint.md" id title hash stamp archive='' missing=0
+  scratch="$(mktemp -d -t sdd-l7b-resolutions-XXXXXX)"
+  trap 'rm -rf -- "$scratch"' EXIT
+  # Keep the temporary visible to the EXIT trap after this function returns.
+  resolution_pairs TODO.md > "$scratch/current.tsv"
+  while IFS=$'\t' read -r id title; do
+    hash="$(increment_commit "$id" "$checkpoint")" || {
+      printf 'Missing verified commit for %s\n' "$id" >&2
+      return 1
+    }
+    printf '%s\t%s\n' "$hash" "$title"
+    if [ "$(open_resolution_title_count "$title" TODO.md)" -eq 0 ]; then missing=1; fi
+  done < <(expected_l7b_titles) > "$scratch/expected.tsv"
+
+  if [ "$missing" -ne 0 ]; then
+    stamp="$(increment_commit I6 "$checkpoint")" || return 1
+    archived_resolution_pairs "$stamp" refs/remotes/origin/main "$scratch/expected.tsv" "$scratch/archived" || {
+      printf 'The L7b resolution commit has no verified integration in the current history\n' >&2
+      return 1
+    }
+    archive="$scratch/archived.tsv"
+  fi
+  verify_resolution_pairs "$scratch/expected.tsv" TODO.md "$scratch/current.tsv" "$archive"
+  wc -l < "$scratch/expected.tsv"
+}
+
+fixture_todo() {
+  printf '## Open\n<!-- sdd:open -->\n\n'
+  if [ "$1" != missing ]; then
+    printf -- '- [ ] **Rename fixture** — test body\n'
+    if [ -n "$1" ]; then printf '  RESOLVED by %s\n' "$1"; fi
+  fi
+  printf '\n## Decided\n<!-- sdd:decided -->\n'
+}
+
+closure_fixture() (
+  local dir="$1" recorded="$2" result="$3" expected current stamp
+  git init -q -b main "$dir" && cd -- "$dir" || return 1
+  git config user.name fixture && git config user.email fixture@example.com &&
+    git config commit.gpgsign false || return 1
+  expected="$dir/.git/expected.tsv"
+  current="$dir/.git/current.tsv"
+  printf '0123456\tRename fixture\n' > "$expected"
+  fixture_todo missing > TODO.md
+  git add TODO.md && git commit -qm 'seed resolution fixture' &&
+    git checkout -qb feature || return 1
+
+  fixture_todo "$recorded" > TODO.md
+  git add TODO.md && git commit -qm 'mark resolution fixture' || return 1
+  stamp="$(git rev-parse HEAD)" || return 1
+  if resolution_merge "$stamp" refs/heads/main >/dev/null 2>&1; then return 1; fi
+  if [ "$result" = pass ]; then
+    resolution_pairs TODO.md > "$current" && verify_resolution_pairs "$expected" TODO.md "$current" '' || return 1
+    local wrong
+    for wrong in '' deadbeef missing; do
+      fixture_todo "$wrong" > TODO.md
+      resolution_pairs TODO.md > "$current" || return 1
+      if verify_resolution_pairs "$expected" TODO.md "$current" '' 2>/dev/null; then return 1; fi
+    done
+    fixture_todo "$recorded" > TODO.md
+  fi
+
+  git checkout -q main && git merge --no-ff -qm 'integrate resolution fixture' feature || return 1
+  fixture_todo missing > TODO.md
+  if archived_resolution_pairs "$stamp" refs/heads/main "$expected" "$dir/.git/archived" 2>/dev/null; then
+    [ "$result" = pass ] && resolution_pairs TODO.md > "$current" &&
+      verify_resolution_pairs "$expected" TODO.md "$current" "$dir/.git/archived.tsv"
+  else
+    [ "$result" = fail ]
+  fi
+)
+
+closure_selftest() (
+  local fixture
+  fixture="$(mktemp -d -t sdd-l7b-resolution-test-XXXXXX)"
+  trap 'rm -rf -- "$fixture"' EXIT
+  closure_fixture "$fixture/valid" 0123456 pass &&
+    closure_fixture "$fixture/wrong" deadbeef fail &&
+    closure_fixture "$fixture/unmarked" '' fail
+)
+
+case "${1:-}" in
+  '') ( check_l7b_resolutions ) ;;
+  --selftest) closure_selftest ;;
+  *) exit 2 ;;
+esac
