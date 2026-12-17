@@ -5515,7 +5515,7 @@ hat_reflog_lines() {
 # for the range-diff fallback, so the flag below cannot be right in one half and gone in the other.
 # `core.quotePath=false`: see the DECLARED LIMITS above.
 hat_diff_names() {   # hat_diff_names <old sha> <new sha>
-  git -C "$REPO_ROOT" -c core.quotePath=false diff --name-only "$1" "$2" 2>/dev/null || true
+  git -C "$REPO_ROOT" -c core.quotePath=false diff --name-only --no-renames "$1" "$2" 2>/dev/null || true
 }
 
 # hat_reflog_window <HEAD before> <HEAD now> <expanded globs> — rc 0 when the reflog accounts for the move, rc 1
@@ -15035,7 +15035,7 @@ review_head_ok() {
   fi
   rc_commit="$(git -C "$REPO_ROOT" -c log.showSignature=false log -1 --diff-filter=A --format=%H -- "$round" 2>/dev/null || true)"
   [ -n "$rc_commit" ] || return 0
-  if ! changed="$(git -C "$REPO_ROOT" -c core.quotePath=false diff --name-only "$sha" "$rc_commit" 2>/dev/null)"; then
+  if ! changed="$(git -C "$REPO_ROOT" -c core.quotePath=false diff --name-only --no-renames "$sha" "$rc_commit" 2>/dev/null)"; then
     GATE_WHY="$name: git diff cannot list what changed between reviewed_head $short and the round's commit — the gate does not pass a round it cannot read"
     return 1
   fi

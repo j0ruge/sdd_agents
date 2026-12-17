@@ -6558,6 +6558,10 @@ mut_RUN_review_scope_quotepath_default() {   # since the hat's boundary: the dif
   sed -i '/^hat_diff_names() {/,/^}/ s@ -c core\.quotePath=false diff --name-only @ diff --name-only @' "$1"
 }
 
+mut_RUN_hat_rename_detection() {
+  sed -i '/^hat_diff_names() {/,/^}/ s|diff --name-only --no-renames|diff --name-only|' "$1"
+}
+
 # The guard above, firing correctly — and taking the runner down with it. `pipeline_log_line` ends
 # in a redirection, and under `set -e` a redirection that fails kills the shell where it happens:
 # with `.sdd/logs/<mission>/pipeline.log` unwritable (a chmod, a read-only mount, a full disk), the
@@ -7990,7 +7994,10 @@ mut_REVIEW_head_diff_failure_passes() {
 # writes: in the range passes" (check-gates.sh), and by the range-diff stub, which fails the spelling
 # with the option only.
 mut_REVIEW_head_range_quoted() {
-  sed -i '/^review_head_ok()/,/^}/ s| -c core.quotePath=false diff --name-only "$sha" "$rc_commit"| diff --name-only "$sha" "$rc_commit"|' "$1"
+  sed -i '/^review_head_ok()/,/^}/ s| -c core.quotePath=false diff --name-only --no-renames "$sha" "$rc_commit"| diff --name-only --no-renames "$sha" "$rc_commit"|' "$1"
+}
+mut_REVIEW_head_rename_detection() {
+  sed -i '/^review_head_ok()/,/^}/ s|diff --name-only --no-renames|diff --name-only|' "$1"
 }
 # The gate's shape is capped at 40 hex again: a SHA-256 repository's round is refused as no commit.
 # Caught by "gate_REVIEW: a 64-hex reviewed_head of a SHA-256 repository reaches the range rule".
@@ -8008,6 +8015,7 @@ CATALOG=(
   REVIEW_head_signature_shown
   REVIEW_head_diff_failure_passes
   REVIEW_head_range_quoted
+  REVIEW_head_rename_detection
   COORD_review_base_locked
   RUN_review_base_absent_as_base
   RUN_review_base_commit_unchecked
@@ -8867,6 +8875,7 @@ CATALOG=(
   RUN_config_path_keys_raw
   RUN_config_path_keys_unvalidated
   RUN_review_scope_quotepath_default
+  RUN_hat_rename_detection
   RUN_journal_write_stops_the_line
   RUN_journal_raw_redirection_error
   RUN_ledger_raw_redirection_error

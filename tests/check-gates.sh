@@ -3473,6 +3473,40 @@ rm -f "$MDIR/40-review-r12.md" l1b-outside.txt l1b-doc.txt
 git add -A && git commit -qm "chore: drop the r12 fixture" >/dev/null
 assert_phase "with the r12 fixture gone the mission is back at DOCS" "DOCS"
 
+# The round must cover both ends of a rename. The fixture verifies that Git recognizes the move.
+review_rename_case() {
+  local from="$1" to="$2" outside="$3" reviewed names outcome rc=0
+  printf 'fixture text\n' > "$from" && git add -- "$from" &&
+    git commit -qm 'add review rename fixture' || return 1
+  reviewed="$(git rev-parse HEAD)" || return 1
+  git mv -- "$from" "$to" && git commit -qm 'move review rename fixture' || return 1
+  names="$(git -c diff.renames=true diff --name-status "$reviewed" HEAD)" || return 1
+  test "$names" = "$(printf 'R100\t%s\t%s' "$from" "$to")" || return 1
+  write_r12 "$reviewed" || return 1
+  if [ -n "$outside" ]; then
+    outcome="$(cd "$FIX" && "$SDD" why "$MISSION" REVIEW 2>&1)"
+    [[ "$outcome" == *"$outside changed between reviewed_head"* ]] || rc=1
+  else
+    outcome="$(cd "$FIX" && "$SDD" phase "$MISSION" 2>&1)"
+    test "$outcome" = DOCS || rc=1
+  fi
+  git rm -q -- "$to" && git commit -qm 'drop review rename fixture' || return 1
+  return "$rc"
+}
+
+review_rename_in=0
+review_rename_out=0
+review_rename_inside=0
+review_rename_dir="${MDIR#"$FIX/"}"
+git config diff.renames true || exit 1
+review_rename_case l7b-review-in.txt "$review_rename_dir/l7b-review-in.txt" l7b-review-in.txt && review_rename_in=1
+review_rename_case "$review_rename_dir/l7b-review-out.txt" l7b-review-out.txt l7b-review-out.txt && review_rename_out=1
+review_rename_case "$review_rename_dir/l7b-review-a.txt" "$review_rename_dir/l7b-review-b.txt" '' && review_rename_inside=1
+git config --unset diff.renames || exit 1
+assert_eq "review checks both paths of a renamed fixture file" 'in:1 out:1 inside:1' \
+  "in:$review_rename_in out:$review_rename_out inside:$review_rename_inside"
+git rm -q -- "$MDIR/40-review-r12.md" && git commit -qm 'drop rename review round' || exit 1
+
 # Code committed after the round reopens REVIEW (ADR 0024, decision 4; mission
 # 20261121-l3-gates-do-fim-da-linha). The fixture's main is the DEFAULT_BRANCH, where the
 # `--not <base>` of review_later_code_ok empties every range and no world could turn red, so these
