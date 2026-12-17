@@ -128,6 +128,9 @@ closure_fixture() (
 )
 
 closure_selftest() (
+  # The native adapter exports Git routing for the real checkout.
+  # shellcheck disable=SC1091
+  source "$(dirname -- "$RESOLUTION_TODO_SENSOR")/isolate-git.sh"
   local fixture
   fixture="$(mktemp -d -t sdd-l7b-resolution-test-XXXXXX)"
   trap 'rm -rf -- "$fixture"' EXIT
@@ -136,8 +139,35 @@ closure_selftest() (
     closure_fixture "$fixture/unmarked" '' fail
 )
 
+closure_git_routing_selftest() (
+  # Build a separate repository that must retain its HEAD, config and refs.
+  # shellcheck disable=SC1091
+  source "$(dirname -- "$RESOLUTION_TODO_SENSOR")/isolate-git.sh"
+  local fixture bait before_sha
+  fixture="$(mktemp -d -t sdd-l7b-git-routing-XXXXXX)"
+  trap 'rm -rf -- "$fixture"' EXIT
+  bait="$fixture/bait"
+  git init -q -b main "$bait"
+  git -C "$bait" -c user.name=fixture -c user.email=fixture@example.com \
+    -c commit.gpgsign=false commit -qm 'seed routing fixture' --allow-empty
+  before_sha="$(git -C "$bait" rev-parse HEAD)"
+  git -C "$bait" for-each-ref > "$fixture/before.refs"
+  cp "$bait/.git/config" "$fixture/before.config"
+
+  GIT_DIR="$bait/.git" GIT_COMMON_DIR="$bait/.git" GIT_WORK_TREE="$bait" \
+    GIT_INDEX_FILE="$bait/.git/index" closure_selftest
+
+  test "$(git -C "$bait" rev-parse HEAD)" = "$before_sha"
+  git -C "$bait" for-each-ref > "$fixture/after.refs"
+  cmp -s "$fixture/before.refs" "$fixture/after.refs"
+  cmp -s "$fixture/before.config" "$bait/.git/config"
+  test -z "$(git -C "$bait" status --porcelain)"
+  printf '  ok    resolution selftest isolates inherited Git routing\n'
+)
+
 case "${1:-}" in
   '') ( check_l7b_resolutions ) ;;
   --selftest) closure_selftest ;;
+  --selftest-git-routing) closure_git_routing_selftest ;;
   *) exit 2 ;;
 esac
