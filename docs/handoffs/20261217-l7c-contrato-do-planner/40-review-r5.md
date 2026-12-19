@@ -67,6 +67,7 @@ review-disposition thread PRRT_kwDOT4v71c7Gj7Pm 5c9fd773d40a6e1cd890824e7a4284f8
 review-disposition thread PRRT_kwDOT4v71c7Gj-RI 13e34ced90c5c26651243107cca972c7805ef341 88f8fbc5cd040e5fb3bd3e22615d0c0e5f330b57 R16 mantém a citação com grafia de arquivo mesmo quando a fonte não existe. Horários e localhost sem sufixo continuam fora. Use URI explícita para endpoints externos com nome pontuado.
 review-disposition thread PRRT_kwDOT4v71c7Gj-RM 024d4fc583633296f5ebab68ac0c3cc16a5047b5 88f8fbc5cd040e5fb3bd3e22615d0c0e5f330b57 R16 confere plano e recibo numa worktree limpa em CRLF e recusa a alteração de um campo do recibo.
 review-disposition thread PRRT_kwDOT4v71c7Gj-RQ 0704b48b0ef805b0d5ad76367093a2187cf6483e 88f8fbc5cd040e5fb3bd3e22615d0c0e5f330b57 R17 confirma que uma gravação tardia por descritor aberto fica no arquivo deslocado retido, e a revisão permanece no caminho ativo.
+review-disposition comment PRRC_kwDOT4v71c8AAAABKW4LUA 022cc0999d303bd61597e49f16d7cce79a3eb888 b01a380624172000ebccee1e4da4757f60afd2fd O CodeRabbit confirmou a retenção da citação local sem arquivo e marcou a conversa como resolvida. R16 comprova a recusa.
 
 <!-- sdd:review-evidence-v1 -->
 <!-- sdd:check-evidence {"v":1,"mission":"20261217-l7c-contrato-do-planner","id":"I1","head":"88f8fbc5cd040e5fb3bd3e22615d0c0e5f330b57","round":5,"decision":"executed","reason":"input coverage not verified by reviewer","identity":"","inputs":"","want":"0","got":"0","rc":0} -->
