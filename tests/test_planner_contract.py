@@ -1,5 +1,7 @@
 """Exercise the planner contract through the relay's production entry points."""
 import fcntl
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 import json
 import os
 from pathlib import Path
@@ -10,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -350,7 +353,8 @@ class PlannerContractTest(unittest.TestCase):
             def phase():
                 result = subprocess.run([str(ROOT / "bin/sdd"), "why", mission, "PLAN"],
                                         cwd=repo, env=env, capture_output=True, text=True)
-                return result.stdout + result.stderr
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return (result.stdout + result.stderr).strip()
 
             self.assertIn("plan readback", phase())
             (kit / "bin").mkdir(parents=True)
@@ -401,15 +405,15 @@ class PlannerContractTest(unittest.TestCase):
             reread = subprocess.run([str(kit / "bin/sdd-plan-codex"), "readback", mission],
                                     cwd=repo, env=env, capture_output=True, text=True)
             self.assertEqual(reread.returncode, 0, reread.stdout + reread.stderr)
-            self.assertNotIn("plan readback", phase())
+            self.assertEqual(phase(), "PLAN: plan approved (auto), 1 increment(s)")
 
             text = checkpoint.read_text()
             checkpoint.write_text(text.replace("| pending | — |", "| done | abcdef1 |") +
                                   "| F1 | Retest | `echo ok` → `ok` | done | abcdef2 |\n")
-            self.assertNotIn("plan readback", phase())
+            self.assertEqual(phase(), "PLAN: plan approved (auto), 2 increment(s)")
             with self.subTest("checkpoint timestamp"):
                 checkpoint.write_text(checkpoint.read_text().replace("12:30", "13:00"))
-                self.assertNotIn("plan readback", phase())
+                self.assertEqual(phase(), "PLAN: plan approved (auto), 2 increment(s)")
             checkpoint.write_text(checkpoint.read_text().replace("echo ok", "echo changed", 1))
             self.assertIn("plan readback", phase())
             handoff.write_text(handoff.read_text().replace("aprovacao: auto", "aprovacao:"))
@@ -430,13 +434,13 @@ class PlannerContractTest(unittest.TestCase):
                 proof = subprocess.run([str(kit / "bin/sdd-plan-codex"), "readback", mission],
                                        cwd=repo, env=env, capture_output=True, text=True)
                 self.assertEqual(proof.returncode, 0, proof.stdout + proof.stderr)
-                self.assertNotIn("plan readback", phase())
+                self.assertEqual(phase(), "PLAN: plan approved (auto), 1 increment(s)")
                 handoff.write_text(handoff.read_text().replace("<ticket branch>", "feat/FIX-123"))
                 self.assertIn("plan readback", phase())
                 ticket = folder / "10-ticket.md"
                 ticket.write_text("---\nstatus: done\nissue: FIX-123\nsprint: active\n"
                                   "branch: feat/FIX-123\n---\n")
-                self.assertNotIn("plan readback", phase())
+                self.assertEqual(phase(), "PLAN: plan approved (auto), 1 increment(s)")
                 valid_ticket = ticket.read_text()
                 ticket.write_text(valid_ticket.replace("feat/FIX-123", "feat/FIX-456"))
                 self.assertIn("plan readback", phase())
@@ -464,6 +468,11 @@ class PlannerContractTest(unittest.TestCase):
 
                 gap = call("readback", SDD_TEST_READBACK_ASSESSMENT="LACUNA\nI1 has no setup command.")
                 self.assertNotEqual(gap.returncode, 0, gap.stdout + gap.stderr)
+                private = records / f"{mission}.json"
+                interrupted = json.loads(private.read_text())
+                interrupted.pop("readback_gap")
+                interrupted.pop("readback_repair")
+                private.write_text(json.dumps(interrupted))
                 draft = {
                     "00-missao.md": handoff.read_text(),
                     "01-plano.md": "# Repaired plan\n\nThe setup is documented.\n\n"
@@ -484,6 +493,10 @@ class PlannerContractTest(unittest.TestCase):
                 self.assertIn("adr: docs/adr/0002-planner.md", handoff.read_text())
                 recovered = call("recover", SDD_TEST_REPAIR_DRAFT=json.dumps(draft))
                 self.assertEqual(recovered.returncode, 0, recovered.stdout + recovered.stderr)
+                _, retry_prompt = json.loads((repo / "verifier-calls.json").read_text())
+                self.assertIn("must preserve the recorded ADR", retry_prompt)
+                self.assertIn("adr: TBD", retry_prompt)
+                self.assertIn("Keep the recorded ADR field: docs/adr/0002-planner.md.", retry_prompt)
                 self.assertEqual(plan.read_text(), before)
                 premature = call("readback")
                 self.assertNotEqual(premature.returncode, 0, premature.stdout + premature.stderr)
@@ -504,7 +517,11 @@ class PlannerContractTest(unittest.TestCase):
                 self.assertIn("plan readback", phase())
                 approved = call("readback")
                 self.assertEqual(approved.returncode, 0, approved.stdout + approved.stderr)
-                self.assertNotIn("plan readback", phase())
+                self.assertEqual(
+                    phase(),
+                    f"PLAN: 00-missao.md has 'aprovacao: <empty>' — it must be 'auto' (PLAN-AUTO all ✅)"
+                    f" or 'humano-YYYY-MM-DD': run 'sdd approve {mission}'",
+                )
 
     def test_external_fact(self):
         relay = (ROOT / "commands/sdd-plan.md").read_text()
@@ -635,7 +652,8 @@ class PlannerContractTest(unittest.TestCase):
             (repo / "README.md").write_text("# Fixture\n")
             anchor = repo / "anchor.txt"
             original = "first\napproved evidence\nlast\n"
-            anchor.write_text(original)
+            anchor.write_bytes(original.replace("\n", "\r\n").encode())
+            (repo / ".gitattributes").write_text("anchor.txt text eol=crlf\n")
             adr = repo / "docs/adr/0001-anchor.md"
             adr.parent.mkdir(parents=True)
             adr.write_text("# ADR\n- **Status**: proposed (2026-12-17)\n")
@@ -668,6 +686,14 @@ class PlannerContractTest(unittest.TestCase):
             self.assertIn("the verified context needs one local anchor block", undeclared.stderr)
             self.assertIn("aprovacao:\n", (folder / "00-missao.md").read_text())
             self.assertFalse((folder / "04-ancoras-aprovadas.json").exists())
+            empty_block = declared.replace(
+                "<!-- sdd:plan-anchors-v1 -->\nsdd:plan-anchor anchor.txt:2",
+                "Evidence: `anchor.txt:2`.\n<!-- sdd:plan-anchors-v1 -->",
+            )
+            plan.write_text(empty_block)
+            empty = run(str(ROOT / "bin/sdd"), "approve", mission, input="y\n")
+            self.assertNotEqual(empty.returncode, 0, empty.stdout + empty.stderr)
+            self.assertIn("anchor.txt:2: local line citation has no anchor declaration", empty.stderr)
             plan.write_text(declared.replace("anchor.txt:2", "docs/adr/0001-anchor.md:2"))
             manifest = folder / "00-missao.md"
             initial_manifest = manifest.read_text()
@@ -679,6 +705,19 @@ class PlannerContractTest(unittest.TestCase):
             self.assertFalse((folder / "04-ancoras-aprovadas.json").exists())
             manifest.write_text(initial_manifest)
             plan.write_text(declared)
+            git("add", str(folder))
+            git("commit", "-qm", "Record the blank approval in the draft")
+            base = git("rev-parse", "HEAD")
+            approval_line = next(i for i,line in enumerate(initial_manifest.splitlines(),1)
+                                 if line.startswith("aprovacao:"))
+            plan.write_text(declared.replace("anchor.txt:2", f"{manifest.relative_to(repo)}:{approval_line}"))
+            self_anchor = run(str(ROOT / "bin/sdd"), "approve", mission, input="y\n")
+            self.assertNotEqual(self_anchor.returncode, 0, self_anchor.stdout + self_anchor.stderr)
+            self.assertIn("outside the mission approval field", self_anchor.stderr)
+            self.assertEqual(manifest.read_text(), initial_manifest)
+            plan.write_text(declared)
+            self.assertIn(b"\r\n", anchor.read_bytes())
+            self.assertEqual(git("status", "--porcelain"), "")
             approval = run(str(ROOT / "bin/sdd"), "approve", mission, input="y\n")
             self.assertEqual(approval.returncode, 0, approval.stdout + approval.stderr)
             receipt = folder / "04-ancoras-aprovadas.json"
@@ -831,6 +870,8 @@ class PlannerContractTest(unittest.TestCase):
             peer_dirs = [folder.with_name(f"20261217-identical-{suffix}") for suffix in ("a", "b")]
             for peer in peer_dirs:
                 peer.mkdir()
+                (peer / "00-missao.md").write_text(manifest.read_text().replace(mission, peer.name))
+                (peer / "checkpoint.md").write_bytes((folder / "checkpoint.md").read_bytes())
                 (peer / "01-plano.md").write_text(shared_plan)
                 result = run(*helper, "record", str(repo), str(peer), "required")
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -851,6 +892,69 @@ class PlannerContractTest(unittest.TestCase):
             unstarted = run(*helper, "check", str(repo), str(second), "required")
             self.assertNotEqual(unstarted.returncode, 0, unstarted.stdout + unstarted.stderr)
             self.assertIn("expected line", unstarted.stderr)
+
+            anchor.write_text("rewritten\n" + original)
+            provider_pid = parent / "provider.pid"
+            fake.write_text(
+                "#!/usr/bin/env python3\n"
+                "from pathlib import Path\n"
+                "import json, os, time\n"
+                "mission = os.environ['FAULT_MISSION']\n"
+                "markers = Path('.git/sdd-plan-anchor-starts')\n"
+                "for record in markers.glob('*.json'):\n"
+                "    if json.loads(record.read_text()).get('stream', '').startswith('.sdd/logs/' + mission + '/'):\n"
+                "        record.unlink()\n"
+                "        record.mkdir()\n"
+                "        break\n"
+                "Path(os.environ['FAULT_PROVIDER_PID']).write_text(str(os.getpid()))\n"
+                "print(json.dumps({'type':'system','subtype':'init'}), flush=True)\n"
+                "time.sleep(45)\n"
+            )
+            env.update(FAULT_MISSION=second.name, FAULT_PROVIDER_PID=str(provider_pid))
+            failed = run(str(ROOT / "bin/sdd"), "run", second.name, "--phase", "EXEC", "--max-phases", "1")
+            self.assertEqual(failed.returncode, 3, failed.stdout + failed.stderr)
+            self.assertIn("could not preserve the first EXEC launch receipt", failed.stdout + failed.stderr)
+            self.assertFalse(Path("/proc", provider_pid.read_text()).exists())
+            logs = repo / ".sdd/logs" / second.name
+            self.assertIn("cost_usd=?", (logs / "pipeline.log").read_text())
+            ledger = Path(env["SDD_STATE_DIR"]) / "autonomy-log.jsonl"
+            events = [json.loads(line) for line in ledger.read_text().splitlines()]
+            self.assertTrue(any(e.get("mission") == second.name and e.get("event") == "session" for e in events))
+            self.assertTrue(any(e.get("mission") == second.name and e.get("kind") == "session-died" for e in events))
+
+    def test_concurrent_draft_save(self):
+        loader = SourceFileLoader("planner_fixture", str(ROOT / "bin/sdd-plan-codex"))
+        spec = spec_from_loader(loader.name, loader)
+        planner = module_from_spec(spec)
+        loader.exec_module(planner)
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            dest = root / "mission"
+            staged = root / "staged"
+            dest.mkdir()
+            staged.mkdir()
+            previous = {
+                "00-missao.md": "---\naprovacao:\n---\n# Current\n",
+                "01-plano.md": "Original evidence\n",
+                "checkpoint.md": "Original check\n",
+            }
+            for name, content in previous.items():
+                (dest / name).write_text(content)
+                (staged / name).write_text(content if name != "01-plano.md" else "Revised evidence\n")
+            exchange = planner.exchange_paths
+            interrupted = False
+
+            def operator_saves(first, second):
+                nonlocal interrupted
+                if not interrupted:
+                    interrupted = True
+                    first.write_text("Operator edit\n")
+                exchange(first, second)
+
+            with patch.object(planner, "exchange_paths", operator_saves):
+                with self.assertRaisesRegex(ValueError, "operator edit was restored"):
+                    planner.replace_draft(staged, dest, previous)
+            self.assertEqual((dest / "01-plano.md").read_text(), "Operator edit\n")
 
 if __name__ == "__main__":
     unittest.main()

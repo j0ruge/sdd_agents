@@ -27,7 +27,8 @@ under the previous contract retains its existing behavior.
 
 Before starting the first EXEC session, read the expected line from the
 approved Git object and compare it with the line in the execution checkout.
-The comparison also covers working-tree edits. Reject a missing or changed
+The comparison also covers working-tree edits and uses the same line content
+for LF and CRLF checkouts. Reject a missing or changed
 line before opening a provider session. Use the worktree and the path actually
 selected by the runner. A retry that would open the first EXEC applies the same
 check. Once EXEC has started under that approval, later increments can change
@@ -35,8 +36,9 @@ the files they were approved to edit. The first initialization event is
 recorded in the Git common directory before the runner writes that event to
 the stream. The record belongs to the mission and its approval receipt.
 Later increments can use it after the stream moves.
-An anchor on a proposed ADR status line must move to a stable line before
-approval changes the ADR status.
+A failure to store the initialization receipt stops the provider and records
+the failed session before blocking EXEC. An anchor on a proposed ADR status
+line or the mission approval field must move to a stable line before approval.
 
 The diagnostic identifies the path and line, and reports a replacement
 position only when the expected line has one occurrence. It displays approved, printable

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Relay a Codex planner's grill over separate invocations in one worktree."""
 import argparse
+import ctypes
 import fcntl
 from html import escape
 from datetime import datetime
@@ -8,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -229,6 +231,7 @@ def turn(path, state, prompt, lock, recovering=False):
             raise ValueError("planner draft does not contain all three Markdown artifacts")
         state["stage"] = "draft"
         state["draft"] = draft
+        state.pop("draft_error", None)
         if state.get("readback_repair"):
             state["readback_repair"]["ready"] = True
     else:
@@ -351,6 +354,26 @@ def independent_readback(root, mission, path, state):
         save(path, state)
 
 
+def restore_readback_gap(root, mission, path, state):
+    existing = state.get("readback_repair")
+    if existing and existing["ready"]:
+        return
+    dest = mission_base(root) / mission
+    receipt = dest / "03-leitura-independente.md"
+    if dest.is_symlink() or receipt.is_symlink() or not receipt.is_file():
+        return
+    text = receipt.read_text(encoding="utf-8")
+    if not text.endswith("verdict: LACUNA\n"):
+        return
+    helper = [sys.executable, "-I", str(KIT / "bin/sdd-plan-readback.py")]
+    snapshot = json.loads(subprocess.check_output([*helper, "snapshot", str(dest)], text=True))
+    expected = f"# Leitura independente\n\nplan_sha256: {snapshot['fingerprint']}\nverdict: LACUNA\n"
+    if text == expected and (not existing or existing["artifacts"] != snapshot["artifacts"]):
+        state["readback_gap"] = "The independent reading reported LACUNA before its details could be saved. Verify the starting point and Check for I1."
+        state["readback_repair"] = {"artifacts": snapshot["artifacts"], "ready": False}
+        save(path, state)
+
+
 def mission_fields(frontmatter):
     fields = {}
     if len(frontmatter) == 3 and not frontmatter[0]:
@@ -359,6 +382,40 @@ def mission_fields(frontmatter):
             if separator:
                 fields.setdefault(key.strip(" \t"), []).append(value.strip(" \t"))
     return fields
+
+
+class DraftConflict(ValueError):
+    """Keep the displaced operator file available after a concurrent replacement."""
+
+
+def exchange_paths(first, second):
+    exchange = getattr(ctypes.CDLL(None, use_errno=True), "renameat2", None)
+    if exchange is None:
+        raise ValueError("this filesystem cannot atomically exchange draft files")
+    # Linux renameat2(AT_FDCWD, first, AT_FDCWD, second, RENAME_EXCHANGE).
+    if exchange(-100, os.fsencode(first), -100, os.fsencode(second), 2):
+        errno = ctypes.get_errno()
+        raise OSError(errno, os.strerror(errno), str(first))
+
+
+def matches_file(path, data):
+    return not path.is_symlink() and path.is_file() and path.read_bytes() == data
+
+
+def exchange_draft_file(path, staged, expected, replacement):
+    if not matches_file(path, expected):
+        raise ValueError(f"the materialized draft changed during finish: {path.name}")
+    exchange_paths(path, staged)
+    try:
+        if matches_file(staged, expected):
+            return
+        if matches_file(path, replacement):
+            exchange_paths(path, staged)
+            if matches_file(staged, replacement):
+                raise ValueError(f"an operator edit was restored after a concurrent save: {path.name}")
+    except OSError as error:
+        raise DraftConflict(f"a displaced draft file was preserved at {staged}") from error
+    raise DraftConflict(f"a displaced draft file was preserved at {staged}")
 
 
 def replace_draft(staging, dest, previous):
@@ -386,20 +443,17 @@ def replace_draft(staging, dest, previous):
         for filename, (before, after) in pending.items():
             path = dest / filename
             revised = staging / filename
-            if path.is_symlink() or path.read_bytes() != before:
-                raise ValueError(f"the materialized draft changed during finish: {filename}")
-            backup = staging.parent / filename
-            backup.write_bytes(before)
-            mode = stat.S_IMODE(path.stat().st_mode)
-            backup.chmod(mode)
-            revised.chmod(mode)
-            revised.replace(path)
-            written[filename] = after
+            revised.chmod(stat.S_IMODE(path.stat().st_mode))
+            exchange_draft_file(path, revised, before, after)
+            written[filename] = (before, after)
     except (OSError, ValueError):
-        for filename, after in written.items():
+        for filename, (before, after) in reversed(written.items()):
             path = dest / filename
-            if not path.is_symlink() and path.is_file() and path.read_bytes() == after:
-                (staging.parent / filename).replace(path)
+            try:
+                if matches_file(path, after):
+                    exchange_draft_file(path, staging / filename, after, before)
+            except (OSError, ValueError) as error:
+                raise DraftConflict(f"draft recovery files were preserved at {staging}") from error
         raise
 
 
@@ -439,8 +493,10 @@ def materialize(root, mission, state):
             raise ValueError("00-missao.md: plan_anchors must be declared once as v1")
     draft = {**draft, "00-missao.md": record_grill(mission_text, state["answers"])}
     base.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=base, prefix=".sdd-plan-") as temp:
-        staging = Path(temp) / mission
+    temp = Path(tempfile.mkdtemp(dir=base, prefix=".sdd-plan-"))
+    keep_recovery = False
+    try:
+        staging = temp / mission
         staging.mkdir()
         for filename, content in draft.items():
             (staging / filename).write_text(public_text(state, content.rstrip()) + "\n", encoding="utf-8")
@@ -455,6 +511,12 @@ def materialize(root, mission, state):
             replace_draft(staging, dest, repair["artifacts"])
         else:
             staging.rename(dest)
+    except DraftConflict:
+        keep_recovery = True
+        raise
+    finally:
+        if not keep_recovery:
+            shutil.rmtree(temp)
     print(dest)
 
 
@@ -534,12 +596,20 @@ def main():
             elif args.act == "recover":
                 try:
                     if state["stage"] == "draft":
-                        reason = state.get("readback_gap") or state.get("draft_error", "Check the three artifacts against the planner contract.")
+                        restore_readback_gap(root, args.mission, path, state)
+                        repair = state.get("readback_repair")
+                        rejection = state.get("draft_error")
+                        reason = rejection or state.get("readback_gap") or "Check the three artifacts against the planner contract."
                         prompt = f"Revise the last planner draft. {reason}"
-                        if repair := state.get("readback_repair"):
-                            prompt += ("\nUse the following materialized draft as the source, keeping the "
-                                       "assigned ADR and mission metadata in place.\n\n")
-                            prompt += "\n\n".join(f"--- {name} ---\n{repair['artifacts'][name]}" for name in TEMPLATES)
+                        if repair:
+                            original = repair["artifacts"]
+                            source = state["draft"] if rejection and repair["ready"] else original
+                            adr = mission_fields(original["00-missao.md"].split("---\n", 2)).get("adr", [])
+                            prompt += ("\nUse the following draft as the source, keeping the "
+                                       "assigned ADR and mission metadata in place.\n")
+                            if adr:
+                                prompt += f"Keep the recorded ADR field: {', '.join(adr)}.\n"
+                            prompt += "\n" + "\n\n".join(f"--- {name} ---\n{source[name]}" for name in TEMPLATES)
                         turn(path, state, prompt, lock)
                     elif state["stage"] != "interrupted":
                         raise ValueError("no interrupted planner turn or draft to recover")

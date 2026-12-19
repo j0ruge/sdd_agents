@@ -299,7 +299,8 @@ For a draft with `plan_anchors: v1`, review the local anchor block with the plan
 When the grill authorizes `auto`, run `sdd plan-anchors <mission>` and commit the receipt
 with the mission artifacts before starting EXEC. After repairing a moved or changed anchor in
 a human-approved plan, refresh the readback if required and run `sdd approve --renew <mission>`.
-Confirm the revised plan at the prompt before EXEC.
+Commit intended changes to the cited source first, or restore the source if the edits were
+unintended. Confirm the revised plan at the prompt before EXEC.
 
 Run the D22 reader before accepting the plan, including under `auto`. On a nonzero result,
 send the invalid lines and reasons to the planner and measure again before proceeding.

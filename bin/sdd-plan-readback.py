@@ -84,14 +84,16 @@ def fingerprint(artifacts, *, ticket_assigned=False, legacy=False):
 
 
 def replace_file(path, text):
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as result:
-        pending = Path(result.name)
-        result.write(text)
+    pending = None
     try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as result:
+            pending = Path(result.name)
+            result.write(text)
         os.chmod(pending, 0o644)
         pending.replace(path)
     finally:
-        pending.unlink(missing_ok=True)
+        if pending is not None:
+            pending.unlink(missing_ok=True)
 
 
 def record(folder, expected, assessment):

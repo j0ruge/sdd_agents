@@ -6530,6 +6530,7 @@ run_phase() {
   # F2 the handoff-blocked sibling actually paid for — and a rule that survives by being
   # unreachable today keeps its missing probe written down instead of being deleted on a claim.
   SESSION_DIED_WHY=""
+  SESSION_ANCHOR_RELAY_FAILED=0
   # Same contract, same place, for the sibling marker below: zeroed on entry, set only by this
   # function, so it says whether the session JUST run was cut and nothing older.
   SESSION_BUDGET_CUT=""
@@ -6688,18 +6689,12 @@ $role_context"
   #
   # The relay for the first anchored EXEC stores its initialization receipt before
   # exposing that event in the stream. Other launches keep their direct redirect.
-  local watcher="" relay_rc=0
+  local watcher=""
   if progress_wanted; then stream_watch "$streamfile" & watcher=$!; fi
   if [ "$anchor_start" = relay ]; then
-    local -a launch_status=()
-    if launch_phase_provider "$prompt" "$selected_mcp" "${cmd[@]}" 2>"${logfile%.json}.err" |
-        plan_anchor_action relay "$streamfile" > "$streamfile"; then
-      launch_status=("${PIPESTATUS[@]}")
-    else
-      launch_status=("${PIPESTATUS[@]}")
-    fi
-    rc="${launch_status[0]}"
-    relay_rc="${launch_status[1]}"
+    launch_phase_provider "$prompt" "$selected_mcp" plan_anchor_action relay "$streamfile" -- "${cmd[@]}" \
+      > "$streamfile" 2>"${logfile%.json}.err" || rc=$?
+    if [ "$rc" -eq 125 ]; then SESSION_ANCHOR_RELAY_FAILED=1; fi
   else
     launch_phase_provider "$prompt" "$selected_mcp" "${cmd[@]}" > "$streamfile" 2>"${logfile%.json}.err" || rc=$?
   fi
@@ -6707,10 +6702,6 @@ $role_context"
   # makes that a guarantee instead of a hope, and both are silenced: the watcher is killed by
   # design, so its death is not news.
   if [ -n "$watcher" ]; then kill "$watcher" 2>/dev/null || true; wait "$watcher" 2>/dev/null || true; fi
-  if [ "$relay_rc" -ne 0 ]; then
-    anchor_exec_blocked "plan anchors: could not preserve the first EXEC launch receipt"
-    exit 3
-  fi
   ended="$(date +%s)"
 
   # The summary every other reader here already knows. `--output-format json` printed exactly the
@@ -6778,6 +6769,9 @@ $role_context"
   died="$(jq -r 'if (.is_error == true) and (((.result // "") | type) == "string")
                     and ((.result // "") != "")
                  then .result else "" end' "$logfile" 2>/dev/null || echo "")"
+  if [ "$SESSION_ANCHOR_RELAY_FAILED" -eq 1 ]; then
+    died="plan anchors: could not preserve the first EXEC launch receipt; see ${logfile%.json}.err"
+  fi
   SESSION_DIED_WHY="${died:0:200}"
   # The other named regime of the three above: the session hit its per-session budget. It is the
   # kit's DESIGNED loop and stops nothing — but a session cut there may have committed half an
@@ -6845,6 +6839,7 @@ LAST_CODEX_FACTS="{}"
 LAST_CODEX_SID=""
 LAST_PHASE_GIT_LABEL=""
 SESSION_DIED_WHY=""
+SESSION_ANCHOR_RELAY_FAILED=0
 SESSION_BUDGET_CUT=""
 
 # Fingerprint of the mission state. It answers "did this session do ANYTHING?" when the gate has
@@ -11054,7 +11049,7 @@ cmd_approve() {
   frontmatter_write_target "$m"
   frontmatter_has "$m" aprovacao || die "'aprovacao:' is missing from the frontmatter of $m"
   local anchor_why
-  local -a anchor_options=()
+  local -a anchor_options=(--human-approval)
   if [ -n "$adr_value" ] && [ ! -L "$REPO_ROOT/$adr_value" ]; then
     anchor_options+=(--approval-adr "$adr_value" "$ADR_STATUS_LINE" "$ADR_STATUS_PROPOSED")
   fi
@@ -12319,7 +12314,8 @@ cmd_retry() {
     "$exec_before" "$exec_after" "$exec_total" \
     "$review_before" "$review_after" "$review_max" "$step_after"
   if hat_crossed_escalation "$phase"; then return 3; fi
-  if [ "$PHASE_ENGINE" = codex ] && session_died_escalation "$phase"; then return 3; fi
+  if { [ "$PHASE_ENGINE" = codex ] || [ "$SESSION_ANCHOR_RELAY_FAILED" -eq 1 ]; } &&
+     session_died_escalation "$phase"; then return 3; fi
   if exec_operator_wait "$phase"; then return 3; fi
   if [ "$gate_rc" -eq 0 ]; then ok "gate $phase: $GATE_WHY"; return 0; fi
   # AN rc 3 IS AN ESCALATION, and this door used to be the only one that returned 3 in silence: no

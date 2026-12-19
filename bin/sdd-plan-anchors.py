@@ -7,9 +7,12 @@ import json
 import os
 from pathlib import Path
 import re
+from runpy import run_path
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 
 RECEIPT = "04-ancoras-aprovadas.json"
@@ -58,22 +61,31 @@ def write_json(path, value):
             tmp.unlink(missing_ok=True)
 
 
+def local_citations(prose):
+    inline = r"\x60([^\x60\n]+):([1-9][0-9]*)\x60"
+    path = r"(?<![\w./:@-])((?:[\w.-]+/)+[\w.-]+|[\w-]+\.[\w.-]+):([1-9][0-9]*)\b"
+    plain = re.sub(r"\x60[^\x60\n]*\x60", "", prose)
+    return {
+        (name, int(number))
+        for name, number in re.findall(inline, prose) + re.findall(path, plain)
+        if "://" not in name and not Path(name).is_absolute() and ".." not in Path(name).parts
+    }
+
+
 def declarations(plan, require_block):
     text = plan.decode("utf-8")
     context = re.search(r"(?ms)^## Contexto verificado[^\n]*\n(.*?)(?=^## |\Z)", text)
     if not require_block and "sdd:plan-anchor" not in text:
-        prose = context[1] if context else text
-        cited_line = r"`[^\s`]+:[1-9][0-9]*`"
-        bare_path = r"(?<![\w./:@-])(?:[\w.-]+/)+[\w.-]+:[1-9][0-9]*\b|(?<![\w./:@-])[\w-]+\.[\w.-]+:[1-9][0-9]*\b"
-        if not re.search(f"{cited_line}|{bare_path}", prose):
+        if not local_citations(context[1] if context else text):
             return []
     if not context:
         raise ValueError("missing the verified context in 01-plano.md")
     lines = context[1].splitlines()
     if lines.count(START) != 1 or lines.count(END) != 1 or lines.index(START) >= lines.index(END):
         raise ValueError("the verified context needs one local anchor block")
+    start, end = lines.index(START), lines.index(END)
     anchors = []
-    for line in lines[lines.index(START) + 1:lines.index(END)]:
+    for line in lines[start + 1:end]:
         if not line.strip():
             continue
         match = re.fullmatch(r"sdd:plan-anchor (.+):([1-9][0-9]*)", line)
@@ -84,16 +96,32 @@ def declarations(plan, require_block):
         if path.is_absolute() or ".." in path.parts or str(path) != name or ".git" in path.parts:
             raise ValueError("anchor paths must be repository-relative files")
         anchors.append([name, number])
-    if len({(name, number) for name, number in anchors}) != len(anchors):
+    declared = {(name, number) for name, number in anchors}
+    if len(declared) != len(anchors):
         raise ValueError("the local anchor block contains a duplicate")
+    missing = local_citations("\n".join(lines[:start] + lines[end + 1:])) - declared
+    if missing:
+        name, number = min(missing)
+        raise ValueError(f"{name}:{number}: local line citation has no anchor declaration")
     return anchors
 
 
 def file_lines(content):
-    lines = content.split(b"\n")
+    lines = content.replace(b"\r\n", b"\n").split(b"\n")
     if lines[-1] == b"":
         lines.pop()
     return lines
+
+
+def approval_field(content):
+    lines = file_lines(content)
+    if lines and lines[0] == b"---":
+        for number, line in enumerate(lines[1:], 2):
+            if line == b"---":
+                break
+            key, separator, _ = line.partition(b":")
+            if separator and key.strip(b" \t") == b"aprovacao":
+                return number
 
 
 def diagnostic_line(line, approved):
@@ -156,9 +184,9 @@ def previous_launch(marker, root, mission):
     return False
 
 
-def relay_launch(marker):
+def relay_launch(marker, source):
     observed = False
-    for line in sys.stdin.buffer:
+    for line in source:
         if not observed:
             try:
                 event = json.loads(line)
@@ -171,6 +199,22 @@ def relay_launch(marker):
         sys.stdout.buffer.flush()
 
 
+def relay_provider(marker, command):
+    path = Path(__file__).with_name("sdd-coordination.py")
+    coordination = run_path(str(path))
+    coordination["subreaper"]()
+    provider = subprocess.Popen(command, stdout=subprocess.PIPE)
+    try:
+        with provider.stdout as source:
+            relay_launch(marker, source)
+    except BaseException:
+        stopped = {"number": signal.SIGTERM, "time": time.monotonic(), "timed_out": False}
+        provider.returncode = coordination["wait_family"](provider.pid, stopped)
+        raise
+    rc = provider.wait()
+    return rc if rc >= 0 else 128 - rc
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("record", "check", "start", "relay"))
@@ -179,7 +223,16 @@ def main():
     parser.add_argument("block", choices=("required", "optional"))
     parser.add_argument("stream", type=Path, nargs="?")
     parser.add_argument("--approval-adr", nargs=3, metavar=("PATH", "STATUS_PREFIX", "PROPOSED"))
-    args = parser.parse_args()
+    parser.add_argument("--human-approval", action="store_true")
+    argv = sys.argv[1:]
+    command = []
+    if argv[:1] == ["relay"] and "--" in argv:
+        separator = argv.index("--")
+        command = argv[separator + 1:]
+        argv = argv[:separator]
+        if not command:
+            parser.error("an executable is required after --")
+    args = parser.parse_args(argv)
     root, mission = args.root.resolve(), args.mission.resolve()
     relative = mission.relative_to(root)
     if not relative.parts or ".git" in relative.parts:
@@ -188,6 +241,14 @@ def main():
     anchors = declarations(plan, args.block == "required")
     path = mission / RECEIPT
     if args.action == "record":
+        if args.human_approval:
+            name = (relative / "00-missao.md").as_posix()
+            if any(anchor == name for anchor, _ in anchors):
+                number = approval_field(read_regular(root / name))
+                if [name, number] in anchors:
+                    raise ValueError(
+                        f"{name}:{number}: choose an anchor outside the mission approval field that approval updates"
+                    )
         if args.approval_adr:
             name, prefix, proposed = args.approval_adr
             name = (root / name).resolve(strict=True).relative_to(root).as_posix()
@@ -227,7 +288,9 @@ def main():
         pending = json.loads(read_regular(marker))
         if pending.get("stream") != str(args.stream.relative_to(root)):
             raise ValueError("the first EXEC stream does not match its pending receipt")
-        relay_launch(marker)
+        if command:
+            return relay_provider(marker, command)
+        relay_launch(marker, sys.stdin.buffer)
         return
     if previous_launch(marker, root, mission):
         return
@@ -242,6 +305,7 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
     except (OSError, ValueError, KeyError, TypeError) as error:
-        sys.exit(f"plan anchors: {error}")
+        print(f"plan anchors: {error}", file=sys.stderr)
+        sys.exit(125 if sys.argv[1:2] == ["relay"] and "--" in sys.argv[2:] else 1)

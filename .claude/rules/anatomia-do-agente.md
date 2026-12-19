@@ -318,6 +318,8 @@ mesma versão. No fluxo manual, o relay confere a origem do parecer na sessão d
 O aceite também registra a versão Git usada para conferir as âncoras. A primeira EXEC
 revalida as linhas no checkout e registra a inicialização antes de expô-la no stream.
 As próximas execuções usam o início confirmado da própria missão e do próprio recibo.
+O relay encerra o provedor e registra a tentativa antes de bloquear a EXEC se a prova de
+inicialização não puder ser gravada. O aceite compara o conteúdo de linhas com LF ou CRLF.
 Uma nova aprovação humana após corrigir a referência passa por `sdd approve --renew`.
 Desde `20261119-l1b-a-rodada-delta` (ADR 0023) o `gate_REVIEW` lê o `reviewed_head:` da rodada
 (`review_head_ok`): recusa a chave presente e errada (não é commit, o `HEAD` não a carrega, ou código
