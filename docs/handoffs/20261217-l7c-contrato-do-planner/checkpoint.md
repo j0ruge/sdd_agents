@@ -18,6 +18,11 @@ atualizado: 2026-12-17 17:11
 | R1 | Preservar o rascunho ao registrar a leitura fria | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_cold_read >/dev/null 2>&1; echo $?` → `0` | done | a0c34898 |
 | F1 | Diagnóstico de deriva e fim de arquivo | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | done | 8561c673 |
 | F2 | Recibo de âncoras em toda nova aprovação humana | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | done | dc084f44 |
+| R2 | Preservar o parecer quando o TICKET atribui a branch | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_cold_read >/dev/null 2>&1; echo $?` → `0` | done | 026c109e |
+| R3 | Preservar o parecer após atualizar a data do checkpoint | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_cold_read >/dev/null 2>&1; echo $?` → `0` | done | 026c109e |
+| R4 | Conferir posse, lacunas, recuo da tabela e âncoras | `python3 -B -m unittest discover -s tests -p test_planner_contract.py >/dev/null 2>&1; echo $?` → `0` | done | e126982b |
+| R5 | Guardar a inicialização antes de expor o stream da primeira EXEC | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | done | 1f7b78c6 |
+| R6 | Renovar o aceite e invalidar parecer substituído por uma lacuna | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_cold_read test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | done | fa68504b |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
