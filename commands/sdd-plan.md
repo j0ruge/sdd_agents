@@ -293,6 +293,8 @@ The checkpoint's update timestamp can change as work progresses. In the Claude
 Jira flow, a completed TICKET can replace a reviewed branch placeholder. The
 gate checks the assigned branch against the ticket artifact. A real branch
 declared and reviewed in PLAN remains part of the fingerprint.
+Runner intervention notes for a versioned readback go to `checkpoint-notas.md`,
+which the runner creates when needed. They leave the reviewed checkpoint intact.
 
 For a draft with `plan_anchors: v1`, review the local anchor block with the plan. A manual
 `sdd approve` records the Git commit used to verify the anchors in the approval commit.

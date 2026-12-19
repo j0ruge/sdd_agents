@@ -566,11 +566,12 @@ checkpoint_note_intervention() {   # checkpoint_note_intervention <what the huma
   local ck="$MISSION_DIR/checkpoint.md" nf="$MISSION_DIR/checkpoint-notas.md"
   local what="$1" phase="$2" line rel dirty_before tmp target
   [ -f "$ck" ] || { CHECKPOINT_NOTE=none; return 0; }
-  # Two worlds, and the notes file wins WHEN IT IS THERE. A mission written before this layout
-  # keeps its notes inside checkpoint.md and is never migrated: a mission in flight would have its
-  # own artifact rewritten under it, and the gates parse that file. The presence of the sibling is
-  # the whole switch — no flag, no config key, nothing to keep in sync.
-  target="$ck"; [ -f "$nf" ] && target="$nf"
+  # The sibling wins when it exists. A versioned readback must also write there so an
+  # intervention does not change the checkpoint it attests to. Older missions keep their layout.
+  target="$ck"
+  if [ -f "$nf" ] || [ "$(frontmatter "$MISSION_DIR/00-missao.md" plan_readback)" = v1 ]; then
+    target="$nf"
+  fi
   rel="${target#"$REPO_ROOT/"}"
   line="- intervention: $what — $phase — $(date '+%Y-%m-%d %H:%M') · written by the runner"
   dirty_before="$(cd "$REPO_ROOT" && git status --porcelain -- "$rel" 2>/dev/null)" || dirty_before=""
@@ -581,7 +582,11 @@ checkpoint_note_intervention() {   # checkpoint_note_intervention <what the huma
   # below has to read the file to write into the middle of it, and in a headless session `Edit`
   # cannot touch a file that was not read first. Appending costs neither.
   if [ "$target" = "$nf" ]; then
-    printf '%s\n' "$line" >> "$nf"
+    if [ -L "$nf" ] || ! printf '%s\n' "$line" >> "$nf"; then
+      CHECKPOINT_NOTE=failed
+      warn "intervention NOT written in $rel — use a writable notes file in the mission checkout"
+      return 0
+    fi
   else
   # The temporary is born HERE, in the only branch that uses it (#193): created before the `if`,
   # the append branch leaked one empty file per note and failed outright on a TMPDIR that is not

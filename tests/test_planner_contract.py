@@ -329,6 +329,10 @@ class PlannerContractTest(unittest.TestCase):
             repo, kit = parent / "target", parent / "kit"
             subprocess.run(["git", "init", "-q", "--initial-branch=main", str(repo)],
                            env=env, check=True)
+            env["SDD_STATE_DIR"] = str(parent / "state")
+            for key, value in (("user.name", "Fixture"), ("user.email", "fixture@example.test"),
+                               ("commit.gpgsign", "false")):
+                subprocess.run(["git", "config", key, value], cwd=repo, env=env, check=True)
             (repo / ".sdd").mkdir()
             (repo / ".sdd/config.sh").write_text(
                 "PROJECT_NAME=fixture\nDEFAULT_BRANCH=main\nHANDOFF_DIR=docs/handoffs\n"
@@ -393,6 +397,13 @@ class PlannerContractTest(unittest.TestCase):
             receipt = folder / "03-leitura-independente.md"
             saved_receipt = receipt.read_bytes()
             self.assertIn(b"verdict: APTO", saved_receipt)
+            before_intervention = checkpoint.read_bytes()
+            note = subprocess.run([str(ROOT / "bin/sdd"), "note-manual", mission, "EXEC"],
+                                  cwd=repo, env=env, capture_output=True, text=True)
+            self.assertEqual(note.returncode, 0, note.stdout + note.stderr)
+            self.assertEqual(phase(), "PLAN: plan approved (auto), 1 increment(s)")
+            self.assertEqual(checkpoint.read_bytes(), before_intervention)
+            self.assertIn("written by the runner", (folder / "checkpoint-notas.md").read_text())
             gap = subprocess.run([str(kit / "bin/sdd-plan-codex"), "readback", mission], cwd=repo,
                                  env={**env, "SDD_TEST_READBACK_ASSESSMENT": "LACUNA\nI1 has no setup command."},
                                  capture_output=True, text=True)
