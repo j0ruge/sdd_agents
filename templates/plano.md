@@ -18,6 +18,16 @@ amostra deles, e fato sem comando não se reconfere.>
 
 - <fato> — `<comando que mediu>` → `<o que ele imprimiu>`, ao lado de toda contagem e de toda âncora
   `arquivo:linha` (a âncora sem o comando volta ao planner no aceite)
+- <fato externo> — <checkout>, <SHA de commit>, <predicado>, `<comando>` → `<resultado>`.
+  Para um merge, comprove ancestralidade na ref de destino. Para conteúdo, leia o caminho no
+  commit registrado e compare o trecho que sustenta o fato.
+
+Declare as âncoras locais que o aceite deve conferir. Use uma linha
+`sdd:plan-anchor caminho/arquivo:123` por referência no bloco. Quando o contexto não tiver
+referência local por linha, deixe o bloco vazio. Fatos externos ficam fora dele.
+
+<!-- sdd:plan-anchors-v1 -->
+<!-- /sdd:plan-anchors-v1 -->
 
 ## Arquitetura da mudança
 

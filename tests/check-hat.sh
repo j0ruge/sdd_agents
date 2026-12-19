@@ -548,9 +548,9 @@ command_approval_probes() {
   fi
   # Lote 7 (D4, D5 (h), D8, D22, items (a) and (b) of 20261012-a-rota-da-qa). The human asked to READ
   # the plan before the YES/NO, rendered like a superpowers plan; the re-run of --check/--red is
-  # what caught the stale red measurement of L4; the question covers the all-met case; the count of
-  # recommended answers comes from the D22 reader, written literally — a loose `(recommended)` in
-  # prose does not satisfy it, so the three pieces are fixed strings of the reader itself.
+  # what caught the stale red measurement of L4, and the question covers the all-met case.
+  # D22's recipe is executed against fixtures in test_planner_contract.py. This probe still
+  # checks that the relay runs it before accepting the plan and renders the resulting count.
   # `--red <checkpoint>` and not a bare `--red`: the section names the flag in other sentences, and
   # the sabotage pass measured a bare match surviving the removal of the command itself.
   if grep -qF 'check-checkpoint.sh --check <checkpoint>' <<< "$sec" \
@@ -562,12 +562,11 @@ command_approval_probes() {
     fail "command: /sdd-plan no longer renders the plan (Goal, Architecture, Tech Stack, Files) or re-runs --check and --red before the YES or NO"
   fi
   if grep -qF 'or says that all of them are ✅' <<< "$sec" \
-     && grep -qF '/^## Decis[^ ]* do grill/' <<< "$sec" \
-     && grep -qF '/^ +- answer: \((recommended|other: .+)\)$/' <<< "$sec" \
-     && grep -qF '" (recommended) of "' <<< "$sec"; then
+     && grep -qF 'Run the D22 reader before accepting the plan, including under `auto`' <<< "$sec" \
+     && grep -qF '`N (recommended) of M`, from the D22 reader above.' <<< "$sec"; then
     pass "command: /sdd-plan names every unmet criterion, or says all are met, and counts the recommended answers"
   else
-    fail "command: /sdd-plan no longer covers the all-met case in the question, or lost the literal D22 reader of the recommended answers"
+    fail "command: /sdd-plan no longer covers the all-met case in the question, or lost the D22 check and count before acceptance"
   fi
   # Item (a): relayed to the planner as "never write aprovacao:", the old warning suppressed an
   # `auto` in L2. It forbids PROSE in the field; `auto` is a value the gate accepts.
@@ -686,7 +685,7 @@ planner_agent_probes() {
   if grep -qF -- '- answer: (recommended)' <<< "$s1" \
      && grep -qF -- '- answer: (other: <the option they chose>)' <<< "$s1" \
      && grep -qF 'One line per answer' <<< "$s1" \
-     && grep -qF 'never goes inside the parentheses' <<< "$s1"; then
+     && grep -qF 'never goes inside the parentheses or after the closing parenthesis' <<< "$s1"; then
     pass "hat: the planner marks each grill decision (recommended) or (other), one whole line per answer"
   else
     fail "hat: sdd-planner no longer marks each grill answer as a whole '- answer:' line the acceptance step can count"
@@ -1020,11 +1019,14 @@ command_before_probes() {
     fail "command: /sdd-plan no longer compares the current branch with DEFAULT_BRANCH before the planner reads the repository, or no longer asks the human for the base when they differ"
   fi
   if grep -qF 'sdd status --no-gates <mission>' <<< "$before_sec" \
+     && grep -qF 'sdd checkout-owner' <<< "$before_sec" \
+     && grep -qF 'CHECKOUT-UNAVAILABLE' <<< "$before_sec" \
+     && ! grep -qF 'pgrep -af' <<< "$before_sec" \
      && grep -qF 'CHECKOUT-OWNER' <<< "$before_sec" \
      && grep -qF 'outside the directory of the mission in flight' <<< "$then_sec"; then
     pass "command: /sdd-plan moves to a worktree when another command holds the checkout, and watches only what that run cannot change"
   else
-    fail "command: /sdd-plan no longer moves to a worktree when another command holds the checkout (sdd status --no-gates, CHECKOUT-OWNER), or watches the main checkout without leaving out what that run changes"
+    fail "command: /sdd-plan no longer moves to a worktree when another command holds the checkout (sdd checkout-owner, CHECKOUT-OWNER), or watches the main checkout without leaving out what that run changes"
   fi
   # CodeRabbit on #456, two rules. The exits are taken in order, so the topic one has to come before
   # the checkout-owner one: the folder of a mission in flight is in this checkout, and the worktree
@@ -1072,7 +1074,10 @@ command_grill_probes() {
   s1="$(awk '/^## 1\. /{s=1; next} s && /^## /{s=0} s' "$agent")"
   if grep -qF 'its outcome is unknown' <<< "$relay" \
      && grep -qF 'ask the human the pending question again' <<< "$relay" \
-     && grep -qF 'resume the same planner by its id' <<< "$relay"; then
+     && grep -qF 'resume the same planner by its id' <<< "$relay" \
+     && grep -qF 'sdd-claude-planner/<mission>.id' <<< "$relay" \
+     && grep -qF 'sdd-plan-codex recover <mission>' <<< "$relay" \
+     && ! grep -qF 'tell the human in one line the id' <<< "$relay"; then
     pass "command: /sdd-plan resumes the same planner by id after the session of the relay died, and asks the pending question again"
   else
     fail "command: /sdd-plan no longer resumes the same planner by its id after the session of the relay died, or reads a call whose outcome is unknown as answered"
@@ -1084,6 +1089,7 @@ command_grill_probes() {
     fail "command: /sdd-plan takes a question the planner repeated after a background job to the human again, or the planner no longer says that the repeat is one"
   fi
   if grep -qF 'exceeds the answers you handed back' <<< "$relay" \
+     && grep -qF 'stop and send its line and reason back to the planner for correction' <<< "$relay" \
      && grep -qF 'only after the relay handed that answer back' <<< "$s1"; then
     pass "command: /sdd-plan counts the answer marks at every hand-back and stops on one it did not deliver, and the planner marks only an answer it received"
   else

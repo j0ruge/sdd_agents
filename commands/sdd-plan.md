@@ -21,14 +21,17 @@ writes the artifacts from memory, and their headings are the contract the gates 
 
    Do not invent a `HANDOFF_DIR`, and do not create the config yourself: `sdd install` derives
    `DEFAULT_BRANCH` and `TEST_CMD` from the repo, and a hand-written stub would carry neither.
+   After a first installation, ask the operator to review and commit the installation changes
+   separately using [the setup procedure](../docs/plan-only.md#setting-up-a-new-project).
+   Resume when the operator has confirmed the checkout and the setup commit.
 
    **Then read the checkout, before anything is written or delegated.** Read `HANDOFF_DIR` and
    `DEFAULT_BRANCH` from that config here (step 3 still reports them, later), and run, at the root,
-   `git status --porcelain`, `git branch --show-current` and `ls <HANDOFF_DIR>`. When that directory
-   holds a mission folder, also run `sdd status --no-gates <mission>` with the name of any one of them:
-   it takes no lock and refuses to run without a mission name, and a `CHECKOUT-OWNER` line in its
-   answer means another command holds this checkout. With no mission folder at all, run
-   `pgrep -af '[b]in/sdd run'` instead. Show the human one line with what you read, then take the
+   `git status --porcelain`, `git branch --show-current`, `ls <HANDOFF_DIR>` and
+   `sdd checkout-owner`. The last command observes the lock of this worktree without taking it,
+   including before any mission folder exists. If there is a mission folder, use
+   `sdd status --no-gates <mission>` for its artifacts. Show the human one line with what you read,
+   then take the
    first of these exits that applies:
    - **A folder in `HANDOFF_DIR` already covers the topic:** stop, and show the human that folder
      and what `sdd status --no-gates` says of it. In `dotp-remake` 3.6d the tree held twelve paths
@@ -36,8 +39,10 @@ writes the artifacts from memory, and their headings are the contract the gates 
      merged: only the relay's own `git status` and `git log` held the planner. This exit comes
      first even when a run holds the checkout: the folder of a mission in flight lives here, and
      the worktree of step 2, cut from `origin/<DEFAULT_BRANCH>`, does not have it until it merges.
-   - **Another command holds the checkout** (a `CHECKOUT-OWNER` line, or a live `sdd run` of this
-     repository): step 2 applies, even outside the kit. The planner writing here would put a foreign
+   - **Ownership is inconclusive** (`CHECKOUT-UNAVAILABLE` or an unreadable result): stop before
+     delegating and show the checkout and diagnostic. Confirm ownership before resuming.
+   - **Another command holds the checkout** (a `CHECKOUT-OWNER` line): step 2 applies, even outside
+     the kit. The planner writing here would put a foreign
      `00-missao.md` inside that run's phase, which its hat guard reads as the phase's own writing
      (`HAT-CROSSED`), and every commit of the run would move the `HEAD` the relay watches.
    - **A dirty tree with no command holding the checkout, or a branch other than `DEFAULT_BRANCH`:**
@@ -193,9 +198,14 @@ and it never paraphrases either side.
   agent (`SendMessage` to its id, for instance; a new `Agent` call starts from zero and loses the
   grill). Name the chosen option by the option's text, never by its position: a question asked twice
   can come back reordered. Relay anything else the human says mid-grill the same way.
-- **The session of the relay died mid-grill.** When you delegate, tell the human in one line the id
-  of the planner agent, so that a later session can reach it. A session that opens after the relay's
-  session died never starts a new planner: it must resume the same planner by its id (`SendMessage`), which keeps the grill.
+- **The session of the relay died mid-grill.** At delegation, save the planner agent's id in the
+  private relay record `<absolute-git-dir>/sdd-claude-planner/<mission>.id` of this worktree.
+  Resolve the directory with `git rev-parse --absolute-git-dir` at the checkout. Create the record
+  with owner-only access. Show the human the mission, grill state and recovery steps. A later relay
+  reads the private record in this worktree to resume the same planner by its id (`SendMessage`), which keeps the grill.
+  For Codex, use `sdd-plan-codex status <mission>` and `sdd-plan-codex recover <mission>` in
+  this worktree. If the private record is missing or the harness cannot recover the thread, report
+  the mission and pending question, and preserve the answers already received.
   A call that came back saying the session ended before its result was recorded, so its outcome is unknown, counts as **not answered**:
   ask the human the pending question again before you send the planner any answer. Measured in
   `dotp-remake` 3.2c: the session died with a question pending, and in the new session a
@@ -214,10 +224,12 @@ and it never paraphrases either side.
   of `ui24_agent`: a background suite of the planner ended after the hand-back, and the planner
   asked question 1 again with the human's answer already with the relay.
 - **Count the answer marks at every hand-back.** From the moment `00-missao.md` exists, run the
-  reader of D22 (the `awk` of step 3.2 of "When the artifacts exist") at every hand-back, and stop when its `M` exceeds the answers you handed back:
+  reader of D22 from "When the artifacts exist" at every hand-back. If it reports an invalid mark,
+  stop and send its line and reason back to the planner for correction. Keep the answer already
+  delivered and run the reader again on the next hand-back. Stop when its `M` exceeds the answers you handed back:
   the planner marked an answer the human never gave. Show the human that decision and send the
-  planner nothing until they answer it. Under `aprovacao: auto` too, because step 2 of the
-  acceptance skips the reader. Measured in `magic_tutor`: decision 7 came out
+  planner nothing until they answer it. Do this under `aprovacao: auto` too. Measured in
+  `magic_tutor`: decision 7 came out
   `- answer: (recommended)` with `aprovacao: auto` before Q7 reached the human, and `sdd status`
   read `plan approved (auto)`; the relay caught it by reading the file.
 - **A message can land after the hand-back.** Read what `SendMessage` returns. When the planner was
@@ -264,6 +276,83 @@ For a Codex plan with a Docker-dependent acceptance check, follow
 [Docker checks in Codex](../docs/plan-only.md#docker-checks-in-codex) before accepting the plan, including under
 `auto`. Return to planning if there is no verified execution environment.
 
+For a plan that declares `plan_readback: v1`, obtain the independent review after the draft
+is complete and before presenting it for acceptance. In Codex, run
+`sdd-plan-codex readback <mission>` in the mission worktree. In Claude, save a snapshot locally with
+`python3 <kit>/bin/sdd-plan-readback.py snapshot <mission-directory>`. Give a new read-only session
+the three artifacts from that snapshot and the checkout with no grill history. Ask for `APTO`
+or `LACUNA` on the first line, followed by the starting point, change and Check for I1.
+Pass the reviewer's assessment on stdin to
+`python3 <kit>/bin/sdd-plan-readback.py record <mission-directory> <fingerprint>`.
+Use the receipt as the evidence for criterion c when you present the plan. The readback writes
+the receipt beside the draft. A `LACUNA` replaces any approval receipt for those contents
+and the recorder exits 3. Repair the draft and obtain another reading. In the manual Claude
+flow, the relay must verify that the assessment came from the fresh reviewer it opened. The
+recorder verifies which draft was read and cannot independently attest the reviewer's identity.
+The checkpoint's update timestamp can change as work progresses. In the Claude
+Jira flow, a completed TICKET can replace a reviewed branch placeholder. The
+gate checks the assigned branch against the ticket artifact. A real branch
+declared and reviewed in PLAN remains part of the fingerprint.
+
+For a draft with `plan_anchors: v1`, review the local anchor block with the plan. A manual
+`sdd approve` records the Git commit used to verify the anchors in the approval commit.
+When the grill authorizes `auto`, run `sdd plan-anchors <mission>` and commit the receipt
+with the mission artifacts before starting EXEC. After repairing a moved or changed anchor in
+a human-approved plan, refresh the readback if required and run `sdd approve --renew <mission>`.
+Confirm the revised plan at the prompt before EXEC.
+
+Run the D22 reader before accepting the plan, including under `auto`. On a nonzero result,
+send the invalid lines and reasons to the planner and measure again before proceeding.
+
+```bash
+awk '
+function invalid(reason) {
+    printf "%s:%d: %s\n", FILENAME, FNR, reason > "/dev/stderr"
+    refused = 1
+}
+function closing_paren(mark,    i, char, depth) {
+    for (i = 1; i <= length(mark); i++) {
+        char = substr(mark, i, 1)
+        if (char == "\\") i++
+        else if (char == "(") depth++
+        else if (char == ")" && --depth == 0) return i
+    }
+    return 0
+}
+/^## / {
+    in_grill = /^## (Decis.* do grill|Grill decisions)/
+}
+in_grill && /^[[:blank:]]*- answer:/ {
+    m++
+    mark = $0
+    if (!sub(/^[[:blank:]]+- answer: /, "", mark)) {
+        invalid("expected an indented \"- answer: \" mark")
+    } else if (mark == "(recommended)") {
+        n++
+    } else if (mark ~ /^\(recommended\)/) {
+        invalid("move any text after the closing parenthesis to the decision prose")
+    } else if (mark ~ /^\(other:/) {
+        end = closing_paren(mark)
+        if (!end) invalid("missing closing parenthesis")
+        else if (end < length(mark)) invalid("move any text after the closing parenthesis to the decision prose")
+        else if (mark !~ /^\(other: .*[^[:space:]].*\)$/) invalid("the choice is missing after other:")
+    } else {
+        invalid("expected (recommended) or (other: CHOICE)")
+    }
+}
+END {
+    print n + 0 " (recommended) of " m + 0
+    if (refused) exit 1
+}
+' <HANDOFF_DIR>/<mission>/00-missao.md
+```
+
+`M` counts every answer mark in the grill decisions section. `N` counts only valid
+`(recommended)` marks. Each valid mark occupies one indented line, with no trailing text.
+Keep notes in the decision's prose. The reader ignores prose that quotes the token and
+marks in other sections. Inside the grill section, reserve the answer syntax for actual
+answers, including in code fences.
+
 1. Run the kit's `tests/check-checkpoint.sh --risks <mission-directory>` before accepting the plan.
    A refusal goes back to the planner with its line and link. A legacy mission without `risk_links`
    is unchanged. Then run `sdd why <mission> PLAN` and show its line. It validates the gate without spending a session.
@@ -296,24 +385,29 @@ For a Codex plan with a Docker-dependent acceptance check, follow
       the question, like a `FAIL`; a count or an anchor with no command beside it goes back too.
       Measured in `dotp-remake` 3.3a: "22 `MutableEvents.Add` in 12 files" were 10 files, and only
       the relay's own `grep -rc` caught it, because `--check` and `--red` never read a fact.
+      For an external repository, use its checkout in `evidence_repo` and the recorded full
+      Git object ID in `evidence_commit`. Recheck the predicate that proved the fact. For a
+      merge into the named `evidence_ref`, the expected result is exit status zero:
+
+      ```bash
+      git -C "$evidence_repo" merge-base --is-ancestor "$evidence_commit" "$evidence_ref"
+      ```
+
+      For historical content, use its repository-relative `evidence_path` and the recorded
+      `evidence_line`:
+
+      ```bash
+      evidence_content="$(git -C "$evidence_repo" show "$evidence_commit:$evidence_path")" &&
+        grep -Fx -- "$evidence_line" <<< "$evidence_content"
+      ```
+
    2. **Render the plan** on the screen, shaped like a `superpowers:writing-plans` plan — they read
       the plan, not your summary of it: a header with **Goal**, **Architecture** and
       **Tech Stack**; the global constraints (scope, out of scope, the grill decisions); each increment
       as `### Task <ID>`, with **Files:**, `- [ ]` steps (command and expected result) and the
       Check; the PLAN-AUTO table and the pending items for the human; and the count of the grill
-      answers, `N (recommended) of M`, from this reader of D22:
+      answers, `N (recommended) of M`, from the D22 reader above.
 
-      ```bash
-      awk '/^## / { s = /^## Decis[^ ]* do grill/ } s && /^ +- answer: \((recommended|other: .+)\)$/ { m++; if (/^ +- answer: \(recommended\)$/) n++ } END { print n + 0 " (recommended) of " m + 0 }' <HANDOFF_DIR>/<mission>/00-missao.md
-      ```
-
-      `M` counts the whole lines `- answer: (recommended)` or `- answer: (other: …)` inside the
-      section of grill decisions; `N`, the `(recommended)` among them. Nothing else counts: prose
-      that quotes the token, a note inside the parentheses, a mark split over two lines, an
-      unindented `- answer:` line, the template's placeholder, any other section. The section
-      heading is matched in ASCII, because `tests/check-lang.sh` refuses the accented title inside
-      `commands/`. Two declared limits: an `- answer:` line inside a code fence of that section
-      counts, and a mark with a trailing space or `\r` does not (the answer drops out of `M`).
       Beside `N (recommended) of M`, say how many of the `M` were delegated — the answers you gave under
       **Grill answers delegated in writing**, which the prose of each decision also names — and list
       those decisions by number and title: they are the answers the human never saw.

@@ -30,6 +30,10 @@ That makes PLAN-only a real adoption tier, not a degraded one:
 
 ## Setting up a new project
 
+Before installing, inspect `git status --porcelain`, `git diff` and `git diff --cached`.
+Use a clean checkout of the chosen base if existing work overlaps files the installation
+will change. Keep preexisting staged and unstaged edits in their original checkout.
+
 ```bash
 cd ~/repos/<project>
 sdd install                    # writes .sdd/config.sh and copies the agents
@@ -49,8 +53,27 @@ In PLAN-only mode only these keys matter — leave the rest as `sdd install` shi
 | `TODO_FILE` | where the planner parks out-of-scope findings |
 | `JIRA_ENABLED` | `true` also makes `gate_PLAN` require a filled `versao:` |
 
-Then add the pointer block to the target's `CLAUDE.md` (model at the end of this document), and the
-repository is ready.
+Compare the installation diff with the starting state and review `.sdd/config.sh`,
+`.gitignore` and `TODO.md` before staging. Keep credentials in the local environment and the generated symlinks
+outside Git. For a first installation where these paths contain only setup changes, stage
+and inspect that selection:
+
+```bash
+(
+  git diff --cached --quiet || {
+    printf '%s\n' 'The index already contains work. Review it before staging the SDD setup.' >&2
+    exit 1
+  }
+  git add -- .sdd/config.sh .gitignore TODO.md &&
+    git diff --cached --check &&
+    git diff --cached -- .sdd/config.sh .gitignore TODO.md
+)
+```
+
+Commit the reviewed setup separately and check `git status --porcelain` before `/sdd-plan`.
+If preexisting edits overlap, keep them outside the setup commit and use a clean worktree.
+If you also add the pointer to the target's `CLAUDE.md` (model at the end of this document),
+review and commit that change before planning.
 
 ⚠️ **Do not run `sdd preflight` in this mode.** It fires two real headless sessions (each capped at
 US$ 1) to prove that *headless phases* can execute a command and read the kit's templates — which is
@@ -67,6 +90,11 @@ sdd approve <mission>          # writes 'aprovacao: humano-YYYY-MM-DD' and commi
 
 `sdd why` is the cheap validator this mode needs. Without a runner ever booting, nothing else looks
 at the artifacts, and format drift enters in silence.
+
+Record a fresh independent reading before approving a draft that declares `plan_readback: v1`.
+Present the readback receipt as the evidence for criterion c. It identifies the starting point,
+change and Check for I1 in the version being approved.
+See the [planner relay instructions](../commands/sdd-plan.md#when-the-artifacts-exist).
 
 Before approving a draft, include `risk_links: v1` and give each mitigation a checkpoint Check or
 a deferred mission. See the [risk-link rules](pipeline.md#plan--the-only-one-the-runner-does-not-execute)
@@ -91,7 +119,7 @@ planner relay. Set `QUESTION_ID` from the `status` output before answering.
 ```bash
 "$SDD_KIT/bin/sdd-plan-codex" start 20261124-example 'Update the example command'
 "$SDD_KIT/bin/sdd-plan-codex" status 20261124-example
-"$SDD_KIT/bin/sdd-plan-codex" answer 20261124-example "$QUESTION_ID" "Use option A"
+"$SDD_KIT/bin/sdd-plan-codex" answer 20261124-example "$QUESTION_ID" A
 # Repeat status and answer for any further question. Finish only at status draft.
 "$SDD_KIT/bin/sdd-plan-codex" finish 20261124-example
 ```
@@ -105,12 +133,19 @@ The relay launches the SDD planner role under the read-only Codex sandbox, with 
 It records each human answer with the question ID and the text presented, then resumes the exact
 Codex thread. If the relay loses the result of an active turn, `recover <mission>` resumes the saved
 thread to recover the pending question or draft. If the first thread ID was not recorded, it opens
-a new thread with the saved opening prompt. If `finish` rejects a draft, `recover` requests a
-correction in the same thread. The record lives in this worktree's Git metadata and is removed with
-the worktree.
+a new thread with the saved opening prompt. If a recovery fails, the relay still shows the saved
+pending question. If `finish` rejects a draft, `recover` requests a correction in the same thread.
+The record lives in this worktree's Git metadata and is removed with the worktree.
 `finish` writes the three plan artifacts and fills the grill decision section with the recorded
-questions and human answers. Older answers recorded without question text still show the question
-ID and answer. Run the usual checkpoint checks and approval gate next. If the draft requires an
+questions and human answers. A reply that uniquely selects the option labelled `[recommended]`
+by its letter or exact text produces a `(recommended)` mark and retains the original reply.
+Other replies retain their text in `(other: ...)`, including older receipts without question text.
+After an independent reading reports `LACUNA`, run `recover` to ask the planner for a revision,
+`finish` to apply it to the materialized draft, then `readback` again. The existing draft must
+still have a blank approval. The planner reads the materialized contents and preserves the
+assigned ADR. If `finish` was interrupted, run it again to continue from files already updated.
+The relay leaves any separate operator edits for the operator to reconcile before the next reading.
+Run the usual checkpoint checks and approval gate next. If the draft requires an
 ADR, allocate it with `sdd adr new` and record its path before approval.
 
 ### Docker checks in Codex

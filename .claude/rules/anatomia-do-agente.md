@@ -312,6 +312,13 @@ nesta máquina sobre uma regra que não faz nada. É também o sensor do dia em 
 sintaxe da regra. Custa uma sessão haiku por preflight: US$ 0,002 (US$ 0,00197 medidos em
 2026-10-20 às 22:59, Claude Code 2.1.304, com a regra lendo o template) e uns 6 s (as sondas p5 e p6
 do grill, 16:24).
+Na L7c, `plan_readback_ready` exige o parecer para planos marcados com `plan_readback: v1`.
+O recibo vincula a leitura ao rascunho e um veredito `LACUNA` substitui a aprovação da
+mesma versão. No fluxo manual, o relay confere a origem do parecer na sessão de leitura.
+O aceite também registra a versão Git usada para conferir as âncoras. A primeira EXEC
+revalida as linhas no checkout e registra a inicialização antes de expô-la no stream.
+As próximas execuções usam o início confirmado da própria missão e do próprio recibo.
+Uma nova aprovação humana após corrigir a referência passa por `sdd approve --renew`.
 Desde `20261119-l1b-a-rodada-delta` (ADR 0023) o `gate_REVIEW` lê o `reviewed_head:` da rodada
 (`review_head_ok`): recusa a chave presente e errada (não é commit, o `HEAD` não a carrega, ou código
 fora do `hat_writes REVIEW` mudou entre ela e o commit que **adicionou** a rodada), recusa também a

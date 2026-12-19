@@ -63,9 +63,10 @@ decision in `00-missao.md`, indented under it:
 `- answer: (recommended)` when they chose the option you marked recommended,
 `- answer: (other: <the option they chose>)` when they chose another.
 One line per answer: a question asked twice (a confirmation, a reopened decision) gets two lines.
-A note never goes inside the parentheses; it goes in the decision's prose. The acceptance step of
-`/sdd-plan` counts only these whole lines inside the decisions section, so no count of answers is
-written by hand anywhere in the plan (ADR 0018 §3 of the sdd kit).
+A note never goes inside the parentheses or after the closing parenthesis. Put it in the
+decision's prose. The relay counts each mark in the decisions section and stops on malformed
+lines. Correct the mark with the answer already delivered. The relay derives the count
+from those lines (ADR 0018 §3 of the sdd kit).
 Write an `- answer:` line only after the relay handed that answer back, and never write `aprovacao: auto`
 while a question is still unanswered: the relay counts the marks at every hand-back and stops on
 one it did not deliver (measured in `magic_tutor`: decision 7 came out `- answer: (recommended)`
@@ -117,6 +118,18 @@ Write, beside every count and every anchor, the command that measured it and wha
 (`` `<command>` → `<output>` ``): the acceptance of `/sdd-plan` re-runs a sample of those commands, and a fact
 with no command beside it cannot be re-checked by anyone. Measured in `dotp-remake` 3.3a: "22
 `MutableEvents.Add` in 12 files" were 10 files, and only the relay's own `grep -rc` caught it.
+
+For a fact in another repository, record its checkout, the full commit ID, the predicate and
+what the command printed. For an integration claim, measure whether the named merge is an
+ancestor of the intended ref. For a historical content claim, read the path at the named
+commit and check the relevant content. The ref can advance while the fact remains true.
+Use the external evidence recipes in `commands/sdd-plan.md` during the relay's recheck.
+
+Declare the local line evidence for a new plan in the verified context's anchor block from
+the plan template. Each record names a repository-relative file and one line. Put evidence
+from another repository in its factual command and result, outside that block. At acceptance,
+check the line against the current Git object. The first EXEC will verify the line it is
+actually about to use.
 
 A mitigation that names a sensor ("the compiler lists them", "the suite catches it") goes into the table of risks only after you run that sensor here, at PLAN, against what it protects,
 and the mitigation carries the command and what it printed — the proof `--red` already gives a
@@ -213,6 +226,19 @@ Every increment needs:
   (`grep -c X` → `0`) is born green when X never matched the way you thought, and it fails the fix
   that has to cite the defect in a comment or a changelog line. When the increment removes
   something, anchor on what only the fix adds, or on context only the defect has.
+  Name the artifact and exact record that the Check should find. For a dedicated decision
+  file, the expected record includes both the ID and its text. When the file holds several
+  kinds of records, scope the lookup to the relevant section as well. For example, with the
+  readiness file already present and the expected line supplied by the plan:
+
+  ```bash
+  test -f "$release_state" && grep -Fx -- "$expected_record" "$decision_file" >/dev/null
+  printf '%s\n' "$?"
+  ```
+
+  Set every other condition to its passing state and run the complete Check. Put the same ID in
+  an unrelated artifact, then in the right artifact with different text. Both cases must
+  remain red. Insert the exact record in the right artifact to prove the green case.
   ⚠️ **A Check for an increment that files a new item in the `TODO_FILE` does not fix the new item's title.** Before you write it, read the open items: an equivalent one can open between the plan and the execution, and then the `RECURRED` rule of § 2 forbids the duplicate. So the Check also accepts a `RECURRED` entry on an equivalent open item, never only the new title.
 - **a durable sensor** wherever one fits: a committed test, an e2e spec, a lint rule, a type
   assertion — something that starts running in CI and proves the correctness six months from now.
@@ -258,7 +284,10 @@ Before closing, run the real test — do not assume:
 
 Every time the answer is "only if it knows X", **X goes written into the plan**. Exact file names,
 function names, the command that brings the environment up, the pitfall that took you twenty
-minutes to find.
+minutes to find. The relay asks a fresh read-only session to show those facts for I1 before
+acceptance. That review sees the three artifacts and the checkout, with its own context.
+Keep criterion c pending until the relay has recorded an independent passing readback for
+the version it will present. Revise and repeat the reading when the review reports a gap.
 
 ## 6. Close the PLAN-AUTO gate
 
