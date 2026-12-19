@@ -455,9 +455,10 @@ def replace_draft(staging, dest, previous):
             except (OSError, ValueError) as error:
                 raise DraftConflict(f"draft recovery files were preserved at {staging}") from error
         raise
+    return bool(written)
 
 
-def materialize(root, mission, state):
+def materialize(root, mission, state, private=None):
     if state["stage"] != "draft":
         raise ValueError("the planner has not returned a complete draft")
     base = mission_base(root)
@@ -493,7 +494,9 @@ def materialize(root, mission, state):
             raise ValueError("00-missao.md: plan_anchors must be declared once as v1")
     draft = {**draft, "00-missao.md": record_grill(mission_text, state["answers"])}
     base.mkdir(parents=True, exist_ok=True)
-    temp = Path(tempfile.mkdtemp(dir=base, prefix=".sdd-plan-"))
+    # Keep displaced inodes on the same filesystem so open editors keep their data.
+    storage = private if existing and private and private.stat().st_dev == base.stat().st_dev else base
+    temp = Path(tempfile.mkdtemp(dir=storage, prefix=".sdd-plan-"))
     keep_recovery = False
     try:
         staging = temp / mission
@@ -509,7 +512,7 @@ def materialize(root, mission, state):
             raise ValueError(risks.stderr.strip() or "risk link validation failed")
         if existing:
             try:
-                replace_draft(staging, dest, repair["artifacts"])
+                keep_recovery = replace_draft(staging, dest, repair["artifacts"])
             except KeyboardInterrupt:
                 raise DraftConflict(f"draft replacement interrupted; recovery files preserved at {staging}") from None
         else:
@@ -520,6 +523,8 @@ def materialize(root, mission, state):
     finally:
         if not keep_recovery:
             shutil.rmtree(temp)
+    if keep_recovery:
+        print(f"Displaced draft files were preserved at {staging}", file=sys.stderr)
     print(dest)
 
 
@@ -634,7 +639,7 @@ def main():
                 return
             elif args.act == "finish":
                 try:
-                    materialize(root, args.mission, state)
+                    materialize(root, args.mission, state, path.parent)
                 except (ValueError, subprocess.CalledProcessError) as error:
                     if state["stage"] == "draft":
                         state["draft_error"] = str(error)

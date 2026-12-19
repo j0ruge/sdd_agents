@@ -665,7 +665,9 @@ class PlannerContractTest(unittest.TestCase):
             anchor = repo / "anchor.txt"
             original = "first\napproved evidence\nlast\n"
             anchor.write_bytes(original.replace("\n", "\r\n").encode())
-            (repo / ".gitattributes").write_text("anchor.txt text eol=crlf\n")
+            (repo / ".gitattributes").write_text(
+                "anchor.txt text eol=crlf\n01-plano.md text eol=crlf\n04-ancoras-aprovadas.json text eol=crlf\n"
+            )
             adr = repo / "docs/adr/0001-anchor.md"
             adr.parent.mkdir(parents=True)
             adr.write_text("# ADR\n- **Status**: proposed (2026-12-17)\n")
@@ -734,6 +736,21 @@ class PlannerContractTest(unittest.TestCase):
             self.assertEqual(approval.returncode, 0, approval.stdout + approval.stderr)
             receipt = folder / "04-ancoras-aprovadas.json"
             self.assertTrue(receipt.is_file(), "approve must record the measured Git base")
+            eol_checkout = parent / "crlf-checkout"
+            git("worktree", "add", "--quiet", "--detach", str(eol_checkout), "HEAD")
+            eol_mission = eol_checkout / folder.relative_to(repo)
+            for name in (plan.name, receipt.name):
+                self.assertIn(b"\r\n", (eol_mission / name).read_bytes())
+            self.assertEqual(git("-C", str(eol_checkout), "status", "--porcelain"), "")
+            anchor_checker = [sys.executable, "-I", str(ROOT / "bin/sdd-plan-anchors.py"),
+                              "check", str(eol_checkout), str(eol_mission), "optional"]
+            eol_pass = run(*anchor_checker)
+            self.assertEqual(eol_pass.returncode, 0, eol_pass.stdout + eol_pass.stderr)
+            changed_receipt = eol_mission / receipt.name
+            changed_receipt.write_text(changed_receipt.read_text().replace("anchor.txt", "README.md"))
+            eol_refusal = run(*anchor_checker)
+            self.assertNotEqual(eol_refusal.returncode, 0, eol_refusal.stdout + eol_refusal.stderr)
+            self.assertIn("receipt must be part of the approved checkout", eol_refusal.stderr)
             saved = receipt.read_text()
             self.assertEqual(json.loads(saved)["head"], base)
 
@@ -934,6 +951,37 @@ class PlannerContractTest(unittest.TestCase):
             self.assertTrue(any(e.get("mission") == second.name and e.get("event") == "session" for e in events))
             self.assertTrue(any(e.get("mission") == second.name and e.get("kind") == "session-died" for e in events))
 
+            shared_base = git("rev-parse", "HEAD")
+            twin_name = "20261217-identical-approval"
+            twins = [parent / f"worktree-{suffix}" for suffix in ("a", "b")]
+            for index, tree in enumerate(twins):
+                git("worktree", "add", "--quiet", "-b", f"approval-{index}", str(tree), shared_base)
+                other = tree / "docs/handoffs" / twin_name
+                other.mkdir()
+                (other / "01-plano.md").write_text(shared_plan)
+                proposal = run(*helper, "record", str(tree), str(other), "required")
+                self.assertEqual(proposal.returncode, 0, proposal.stdout + proposal.stderr)
+                git("-C", str(tree), "add", str(other))
+                git("-C", str(tree), "commit", "-qm", f"Record independent approval {index}")
+            one, two = twins
+            one_mission = one / "docs/handoffs" / twin_name
+            two_mission = two / "docs/handoffs" / twin_name
+            self.assertNotEqual(git("-C", str(one), "rev-parse", "HEAD"),
+                                git("-C", str(two), "rev-parse", "HEAD"))
+            self.assertEqual((one_mission / "04-ancoras-aprovadas.json").read_text(),
+                             (two_mission / "04-ancoras-aprovadas.json").read_text())
+            twin_stream = one / ".sdd/logs" / twin_name / "EXEC-fixture.stream.jsonl"
+            twin_stream.parent.mkdir(parents=True)
+            self.assertEqual(run(*helper, "start", str(one), str(one_mission), "required",
+                                 str(twin_stream)).stdout.strip(), "relay")
+            launch = run(*helper, "relay", str(one), str(one_mission), "required", str(twin_stream),
+                         input='{"type":"system","subtype":"init"}\n')
+            self.assertEqual(launch.returncode, 0, launch.stdout + launch.stderr)
+            (two / "anchor.txt").write_text("new\nrewritten\n" + original)
+            twin_drift = run(*helper, "check", str(two), str(two_mission), "required")
+            self.assertNotEqual(twin_drift.returncode, 0, twin_drift.stdout + twin_drift.stderr)
+            self.assertIn("expected line", twin_drift.stderr)
+
     def test_anchor_citation_examples(self):
         anchors = run_path(str(ROOT / "bin/sdd-plan-anchors.py"))["declarations"]
         with tempfile.TemporaryDirectory() as scratch:
@@ -949,6 +997,8 @@ class PlannerContractTest(unittest.TestCase):
             self.assertEqual(anchors(examples, True, root), [])
             with self.assertRaisesRegex(ValueError, "anchor.txt:2: local line citation"):
                 anchors(examples + b"\nEvidence: `anchor.txt:2`.\n", True, root)
+            with self.assertRaisesRegex(ValueError, "missing.txt:2: local line citation"):
+                anchors(examples + b"\nEvidence: `missing.txt:2`.\n", True, root)
 
     def test_concurrent_draft_save(self):
         loader = SourceFileLoader("planner_fixture", str(ROOT / "bin/sdd-plan-codex"))
@@ -1015,6 +1065,24 @@ class PlannerContractTest(unittest.TestCase):
             recovered = list(root.glob(f".sdd-plan-*/{mission}/01-plano.md"))
             self.assertEqual(len(recovered), 1)
             self.assertEqual(recovered[0].read_text(), "Operator edit before interruption\n")
+
+            # The displaced inode must also survive a successful return: an existing editor
+            # descriptor still points to it after the atomic exchange.
+            private = root / "private-recovery"
+            private.mkdir()
+            for name, content in previous.items():
+                (materialized / name).write_text(content)
+            with (materialized / "01-plano.md").open("a") as editor:
+                with patch.object(planner, "mission_base", return_value=root), \
+                     patch.object(planner, "git", return_value="work"), \
+                     patch.object(planner.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)):
+                    planner.materialize(root, mission, repair, private)
+                editor.write("Late edit on original descriptor\n")
+            self.assertEqual((materialized / "01-plano.md").read_text(), "Revised evidence\n")
+            retained = list(private.glob(f".sdd-plan-*/{mission}/01-plano.md"))
+            self.assertEqual(len(retained), 1)
+            self.assertEqual(retained[0].read_text(),
+                             "Original evidence\nLate edit on original descriptor\n")
 
 if __name__ == "__main__":
     unittest.main()

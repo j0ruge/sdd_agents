@@ -35,6 +35,10 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def normalize_eol(data):
+    return data.replace(b"\r\n", b"\n")
+
+
 def read_regular(path):
     if path.is_symlink() or not path.is_file():
         raise ValueError(f"{path.name}: expected a regular file")
@@ -85,7 +89,8 @@ def local_citations(prose, root):
         (name, int(number))
         for name, number in re.findall(inline, prose) + re.findall(path, plain)
         if not Path(name).is_absolute() and ".." not in Path(name).parts
-        and ("/" in name or (root / name).is_file())
+        and ("/" in name or re.fullmatch(r"\.[A-Za-z][A-Za-z0-9_-]*", Path(name).suffix)
+             or (root / name).is_file())
     }
 
 
@@ -124,7 +129,7 @@ def declarations(plan, require_block, root):
 
 
 def file_lines(content):
-    lines = content.replace(b"\r\n", b"\n").split(b"\n")
+    lines = normalize_eol(content).split(b"\n")
     if lines[-1] == b"":
         lines.pop()
     return lines
@@ -254,7 +259,7 @@ def main():
     relative = mission.relative_to(root)
     if not relative.parts or ".git" in relative.parts:
         raise ValueError("the mission must be in the target checkout")
-    plan = read_regular(mission / "01-plano.md")
+    plan = normalize_eol(read_regular(mission / "01-plano.md"))
     anchors = declarations(plan, args.block == "required", root)
     path = mission / RECEIPT
     if args.action == "record":
@@ -283,8 +288,9 @@ def main():
         write_json(path, receipt)
         return
 
-    raw = read_regular(path)
-    if git(root, "show", f"HEAD:{relative / RECEIPT}") != raw:
+    receipt_name = (relative / RECEIPT).as_posix()
+    raw = normalize_eol(read_regular(path))
+    if normalize_eol(git(root, "show", f"HEAD:{receipt_name}")) != raw:
         raise ValueError("the anchor receipt must be part of the approved checkout")
     receipt = json.loads(raw)
     if not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", receipt["head"]) \
@@ -294,8 +300,11 @@ def main():
     if not common_dir:
         raise ValueError("cannot identify the checkout Git common directory")
     common = (root / common_dir).resolve(strict=True)
-    # Identical plans in sibling worktrees still belong to distinct missions.
-    marker_id = digest(os.fsencode(relative) + b"\0" + raw)
+    approval = git(root, "--literal-pathspecs", "log", "-1", "--format=%H", "HEAD", "--", receipt_name).strip()
+    if not re.fullmatch(rb"[a-f0-9]{40}|[a-f0-9]{64}", approval):
+        raise ValueError("cannot identify the Git commit that recorded the anchor approval")
+    # A first launch belongs to one mission and one approval commit.
+    marker_id = digest(os.fsencode(relative) + b"\0" + approval + b"\0" + raw)
     marker = common / "sdd-plan-anchor-starts" / f"{marker_id}.json"
     if marker.parent.is_symlink():
         raise ValueError("the checkout anchor proof directory is redirected")

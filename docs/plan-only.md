@@ -145,8 +145,8 @@ After an independent reading reports `LACUNA`, run `recover` to ask the planner 
 still have a blank approval. The planner reads the materialized contents and preserves the
 assigned ADR. If `finish` was interrupted, run it again to continue from files already updated.
 The relay uses atomic file exchange and leaves separate operator edits for the operator to
-reconcile before the next reading. If an edit races with the exchange and needs manual recovery,
-the diagnostic identifies where the displaced file was preserved.
+reconcile before the next reading. It reports where it keeps displaced files, including after
+successful replacement, so an already open editor can still save to its original file.
 Run the usual checkpoint checks and approval gate next. If the draft requires an
 ADR, allocate it with `sdd adr new` and record its path before approval.
 

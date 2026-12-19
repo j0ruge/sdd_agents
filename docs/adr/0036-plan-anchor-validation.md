@@ -34,7 +34,8 @@ selected by the runner. A retry that would open the first EXEC applies the same
 check. Once EXEC has started under that approval, later increments can change
 the files they were approved to edit. The first initialization event is
 recorded in the Git common directory before the runner writes that event to
-the stream. The record belongs to the mission and its approval receipt.
+the stream. The record belongs to the mission and the Git commit that
+recorded its approval. LF and CRLF represent the same receipt text.
 Later increments can use it after the stream moves.
 A failure to store the initialization receipt stops the provider and records
 the failed session before blocking EXEC. An anchor on a proposed ADR status

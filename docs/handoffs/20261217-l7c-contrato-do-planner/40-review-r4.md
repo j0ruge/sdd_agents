@@ -19,7 +19,7 @@ no diretório de recuperação.
 
 ## Provas
 
-- `bin/sdd-worker review-suite` e a suíte completa no sandbox Codex
+- `bin/sdd-worker review-suite docs/handoffs/20261217-l7c-contrato-do-planner 255c9498a9bf590880d5e3c565e42445a75431d5` e a suíte completa no sandbox Codex
   retornaram rc 0 no SHA acima.
 - Os 24 Checks foram executados nesse SHA. O controle dos mutantes
   `PLAN_readback_ignored` e `EXEC_plan_anchor_drift_ignored` ficou verde
