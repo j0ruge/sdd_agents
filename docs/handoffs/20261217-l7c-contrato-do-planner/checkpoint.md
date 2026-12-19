@@ -31,6 +31,9 @@ atualizado: 2026-12-17 17:11
 | R12 | Encerrar e contabilizar o provedor quando o recibo de início falha | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | done | 9e723919 |
 | R13 | Preservar uma edição se a troca do rascunho for interrompida | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_concurrent_draft_save >/dev/null 2>&1; echo $?` → `0` | done | 255c9498 |
 | R14 | Reconstituir a LACUNA e enviar a última recusa ao planner | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_cold_read >/dev/null 2>&1; echo $?` → `0` | done | 9e723919 |
+| R15 | Conservar o parecer e o índice do operador ao anotar uma intervenção | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_cold_read >/dev/null 2>&1; echo $?` → `0` | done | 444ccce4 |
+| R16 | Conferir citações, recibos CRLF e aceites distintos para a mesma missão | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | done | b01a3806 |
+| R17 | Reter o arquivo deslocado mesmo após uma troca concluída | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_concurrent_draft_save >/dev/null 2>&1; echo $?` → `0` | done | b01a3806 |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
