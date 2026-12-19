@@ -2,25 +2,27 @@
 missao: 20261217-l7c-contrato-do-planner
 fase: QA
 status: done
-data: 2026-12-19 16:38
-qa_tested_head: a90abb5f0f6f339367212fd257a8a80254642ce5
-gate: "Suíte nativa, suíte do host e 20 Checks em rc 0 no SHA a90abb5f0f6f339367212fd257a8a80254642ce5."
+data: 2026-12-19 17:40
+qa_tested_head: 255c9498a9bf590880d5e3c565e42445a75431d5
+gate: "Suíte nativa, suíte do host e 24 Checks em rc 0 no SHA 255c9498a9bf590880d5e3c565e42445a75431d5."
 ---
 
-# QA · L7c · Reteste da retomada
+# QA · L7c · Reteste dos achados remotos
 
 ## TL;DR
 
-A recuperação exibe a pergunta pendente quando a retomada falha. Após uma
-LACUNA, o relay reaplica a revisão ao rascunho original sem substituir uma
-edição posterior do operador. O teste também preserva a ADR atribuída e
-confirma a continuação de uma aplicação parcial. A nova leitura é exigida.
+O aceite confere as citações locais e mantém distintos o conteúdo da linha
+e o seu terminador. Se a confirmação do início falhar, a EXEC termina com
+o bloqueio registrado junto à tentativa do provedor.
 
-- R9 aprova dois planos idênticos a partir da mesma base e mede a verificação
-  de âncoras na missão sem início, após a outra missão iniciar EXEC.
-- R10 verifica a recusa da linha mutável da ADR também com o prefixo `./` e caminhos equivalentes com `..`.
-- O reteste usou a suíte completa no host e no sandbox Codex, além dos
-  20 Checks no mesmo SHA. O controle dos dois mutantes focais passou e
-  os sensores detectaram as mutações.
+- R11 exercita LF e CRLF, a falta de uma declaração e as linhas reescritas
+  pelo aceite. Horários, endpoints e exemplos continuam válidos no contexto.
+- R12 encerra o provedor e verifica o journal e a linha de autonomia.
+- R13 mede a edição concorrente na troca atômica e a recuperação quando a
+  interrupção ocorre depois de deslocar uma edição.
+- R14 recupera a LACUNA persistida, entrega ao planner a última recusa e
+  confere o veredito de PLAN após a nova leitura.
+- Os 24 Checks, os dois mutantes focais e as suítes completas foram
+  executados no mesmo SHA.
 
-[Reteste anterior](33-qa-antes-do-reteste-da-retomada.md)
+[Reteste anterior](34-qa-antes-dos-achados-remotos.md)

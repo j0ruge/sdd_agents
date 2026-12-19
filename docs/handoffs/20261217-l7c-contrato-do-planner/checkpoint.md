@@ -27,6 +27,10 @@ atualizado: 2026-12-17 17:11
 | R8 | Materializar a revisão após LACUNA sem sobrescrever edição externa | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_cold_read >/dev/null 2>&1; echo $?` → `0` | done | a90abb5f |
 | R9 | Isolar o recibo de início por missão | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | done | 136a971c |
 | R10 | Proteger o status da ADR com caminho grafado com ponto | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | done | a90abb5f |
+| R11 | Conferir citações, finais de linha e campos alterados pelo aceite | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_anchor_drift test_planner_contract.PlannerContractTest.test_anchor_citation_examples >/dev/null 2>&1; echo $?` → `0` | done | 255c9498 |
+| R12 | Encerrar e contabilizar o provedor quando o recibo de início falha | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | done | 9e723919 |
+| R13 | Preservar uma edição se a troca do rascunho for interrompida | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_concurrent_draft_save >/dev/null 2>&1; echo $?` → `0` | done | 255c9498 |
+| R14 | Reconstituir a LACUNA e enviar a última recusa ao planner | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_cold_read >/dev/null 2>&1; echo $?` → `0` | done | 9e723919 |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
