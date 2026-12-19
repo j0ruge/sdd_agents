@@ -4,6 +4,23 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-17 — L7c confere o plano no aceite e na primeira execução
+
+**Missão** `20261217-l7c-contrato-do-planner`.
+
+| Controle | Antes | Depois |
+|---|---|---|
+| Grill, #481 | Duas marcas inválidas sumiam do total e duas recomendações do fixture saíam como alternativas. | A leitura mede quatro marcas, identifica duas inválidas e conserva as recomendações verificadas. |
+| Posse, #486 | O comando do planner buscava processos na máquina sem resolver o checkout. | A consulta separa posse local, outro checkout livre e lock com dono inconclusivo. |
+| Retomada, #488 | O identificador privado aparecia no status interrompido. | A saída pública indica a missão, e o mesmo identificador permanece no registro local usado para retomar. |
+| Instalação, #496 | O primeiro plano alcançava o bloqueio de árvore suja após a instalação. | O fixture confirma três arquivos de setup no commit e preserva o índice do operador quando já tem trabalho. |
+| Autocontenção, #499 | O gate aceitava aprovação sem parecer independente. | Um parecer APTO vinculado à versão permite avançar. O teste recusa a versão alterada e preserva o rascunho durante o registro. |
+| Contexto externo, #500 | A ponta móvel podia invalidar a medição de um fato histórico. | Dois predicados ficam verdes após avançar a ponta, com os controles de objeto, ref e conteúdo incorretos em vermelho. |
+| Check por registro, #523 | Um ID solto passava em um registro de outro assunto. | O comando fica vermelho nos dois casos de ID duplicado e verde apenas para o registro exato. |
+| Âncoras, #524 | O aceite não gravava a referência Git das âncoras. | Cinco derivações ou ausências de prova param a primeira EXEC sem abrir sessão. O fixture também confere retomada e aceite legado. |
+
+[Provas da execução](docs/handoffs/20261217-l7c-contrato-do-planner/checkpoint-notas.md)
+
 ## 2026-12-17 — L7b reforça as provas de aceitação
 
 **Missão:** `20261216-l7b-sensores-e-provas`.

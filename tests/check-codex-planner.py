@@ -168,6 +168,7 @@ class PlannerTest(unittest.TestCase):
             self.assertEqual(len(calls), 2)
             self.assertEqual(planner_flags(calls[0][0]), ("gpt-6.3-astra", "high"))
             self.assertIn("--read-only", calls[0][0])
+            self.assertIn("A) [recommended] Option text", calls[0][1])
             self.assertEqual(calls[1][0][-2:], ["--resume", SESSION])
             self.assertEqual(calls[1][1], "Use A")
             second = call("status", mission).splitlines()[0].split()[-1]
@@ -219,7 +220,7 @@ class PlannerTest(unittest.TestCase):
             )
             self.assertIn(f"2. Question {second}\n   - question: Question two?", materialized)
             self.assertIn("answer: (other: Use A)", materialized)
-            self.assertIn(r"answer: (other: Write the plan&#10;## \[choice\](option))", materialized)
+            self.assertIn(r"answer: (other: Write the plan&#10;## \[choice\]&#40;option&#41;)", materialized)
             self.assertNotIn("answer: (recommended)", materialized)
             self.assertNotIn("answer: (other: Use B)", materialized)
             call("finish", mission, good=False)

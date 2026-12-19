@@ -611,8 +611,11 @@ def planner_draft(mission, branch, lot, *, revalidated=False):
     return {
         "00-missao.md": (f"---\nmissao: {mission}\ntitulo: Local effect L{lot}\nbranch: {branch}\n"
                          f"aprovacao:\ncampaign: {SLUG}\nlot: L{lot}\nadr: none\nkaizen_log: skipped\nrisk_links: v1\n"
-                         "---\n\n# Local effect\n\n## Decisões do grill\n"),
-        "01-plano.md": f"# Plan\n\n{note}\n\n## Riscos e não-feitos\n\nSem riscos.\n",
+                         "---\n\n# Local effect\n\n## Gate PLAN-AUTO\n\n"
+                         "| c | Self-containment | ✗ | Pending. |\n\n## Decisões do grill\n"),
+        "01-plano.md": (f"# Plan\n\n{note}\n\n## Contexto verificado\n\n"
+                       "<!-- sdd:plan-anchors-v1 -->\n<!-- /sdd:plan-anchors-v1 -->\n\n"
+                       "## Riscos e não-feitos\n\nSem riscos.\n"),
         "checkpoint.md": CHECKPOINT.format(lot=lot),
     }
 
@@ -652,7 +655,11 @@ def full_codex(box, args):
         match = re.search(r"(\d{8}-[a-z0-9-]+)", branch)
         mission = match[1] if match else "20261201-lot-one"
         lot = 1 if branch == "lot-one" else 2
-        if "resume" not in args:
+        if prompt.startswith("Read these three plan artifacts"):
+            assert "resume" not in args
+            assert "01-plano.md" in prompt and "checkpoint.md" in prompt
+            result = "APTO\nI1 starts in smoke.sh. Its Check expects the local effect."
+        elif "resume" not in args:
             if lot == 2:
                 status = call("sdd", "status", "20261201-lot-one", "--no-gates",
                               cwd=box / "lot-one").stdout
@@ -1031,6 +1038,7 @@ def full_session(box, args):
                     worktree=worktree, mission_dir=dest, mission=mission, lot=lot, predecessor_merge=predecessor_merge)
         else:
             run(kit / "tests/check-checkpoint.sh", "--red", dest / "checkpoint.md", cwd=worktree)
+            run("sdd-plan-codex", "readback", mission, cwd=worktree)
             run("sdd", "approve", mission, cwd=worktree, input="y\n")
         emit_event(box, "approved", lot=lot, mission=mission)
         selected(f"run {lot} {mission}")
@@ -1129,8 +1137,12 @@ def full(box, world):
     kit = box / "kit"
     for directory in ("bin", "commands", "tests"):
         (kit / directory).mkdir(parents=True)
-    for name in ("sdd", "sdd-worker", "sdd-worker-ahead", "sdd-plan-codex", "sdd-codex", "sdd-coordination.py"):
+    for name in ("sdd", "sdd-worker", "sdd-worker-ahead", "sdd-plan-codex", "sdd-codex",
+                 "sdd-coordination.py", "sdd-plan-readback.py"):
         shutil.copy2(ROOT / "bin" / name, kit / "bin")
+    anchor_helper = ROOT / "bin/sdd-plan-anchors.py"
+    if anchor_helper.exists():
+        shutil.copy2(anchor_helper, kit / "bin")
     for directory in ("templates", "agents", "config"):
         (kit / directory).symlink_to(ROOT / directory, target_is_directory=True)
     shutil.copy2(ROOT / "commands/sdd-worker.md", kit / "commands")

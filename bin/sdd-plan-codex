@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Relay a Codex planner's grill over separate invocations in one worktree."""
 import argparse
+import ctypes
 import fcntl
 from html import escape
 from datetime import datetime
@@ -8,6 +9,8 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -81,12 +84,25 @@ def planner_settings(root):
     return model, effort
 
 
-def status(state):
+def public_text(state, text):
+    session = state.get("session")
+    return text.replace(session, "[planner session]") if session else text
+
+
+def status(state, mission):
     if state["stage"] == "question":
         print("question", state["question_id"])
-        print(state["result"])
+        print(public_text(state, state["result"]))
     else:
-        print(state["stage"], state.get("session") or "session not recorded")
+        print(state["stage"], mission)
+        if state["stage"] == "interrupted":
+            pending = state.get("pending_answer")
+            if pending:
+                question = pending.get("question") or state.get("result")
+                if question:
+                    print("Pending question:")
+                    print(public_text(state, question))
+            print(f"Continue in this worktree with: sdd-plan-codex recover {mission}")
 
 
 def check_delegated_plan(state):
@@ -129,11 +145,15 @@ Use these source templates (read all of them):
 {files}
 This relay supplies the human's answers verbatim, one turn at a time. Each turn, ask one material question with
 concrete choices and a recommendation, until the decisions are sufficient. Never invent a human answer.
-Use plain text for questions. When ready to hand back the plan, reply with a single JSON object with exactly
+Use plain text for questions. Write each option on its own line, starting with a distinct capital letter
+and a closing parenthesis, like A) Option text. Add the literal [recommended] before the text of the
+recommended option only, like A) [recommended] Option text. Welcome a reply by option letter, exact
+option text, or free text. When ready to hand back the plan, reply with a single JSON object with exactly
 the three target filenames above as keys and the COMPLETE Markdown drafts as string values. No code fence or extra text.
 In the mission frontmatter set missao to {args.mission}, branch to the current branch, and aprovacao to a blank value.
 {campaign} The relay materializes the draft and the regular SDD gate handles approval.
 If an ADR is required, include the proposed decision in the plan and use adr: TBD until it is allocated.
+Use the verified-context block in the plan template for local line anchors. Keep external evidence outside it.
 The sandbox is read-only. Do not implement, edit, publish, or run checks that write to this checkout.
 Topic:
 {args.topic}"""
@@ -155,11 +175,12 @@ def turn(path, state, prompt, lock, recovering=False):
     launch = str(uuid.uuid4())
     record_campaign_turn(state, launch)
     # The inherited lock prevents another relay from starting while the orphaned adapter is alive.
-    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as given:
+    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as given, \
+            tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as diagnostics:
         given.write(prompt)
         given.seek(0)
-        with subprocess.Popen(cmd, stdin=given, stdout=subprocess.PIPE, text=True,
-                              pass_fds=(lock.fileno(),)) as process:
+        with subprocess.Popen(cmd, stdin=given, stdout=subprocess.PIPE, stderr=diagnostics,
+                              text=True, pass_fds=(lock.fileno(),)) as process:
             assert process.stdout is not None
             for line in process.stdout:
                 event = json.loads(line)
@@ -172,11 +193,14 @@ def turn(path, state, prompt, lock, recovering=False):
                 if event.get("type") == "result":
                     result = event
             rc = process.wait()
+        diagnostics.seek(0)
+        for line in diagnostics:
+            sys.stderr.write(SESSION.sub("[planner session]", line))
     if result is not None:
         record_campaign_turn(state, launch, result)
     if rc or not state.get("session") or not result or result.get("is_error") or not isinstance(result.get("result"), str):
-        raise ValueError("planner turn did not finish. Use status, then recover if a session ID was recorded")
-    answer = result["result"].strip()
+        raise ValueError("planner turn did not finish. Use status, then recover in this worktree")
+    answer = public_text(state, result["result"].strip())
     if not answer:
         raise ValueError("planner returned an empty response")
     pending_answer = state.get("pending_answer")
@@ -207,6 +231,9 @@ def turn(path, state, prompt, lock, recovering=False):
             raise ValueError("planner draft does not contain all three Markdown artifacts")
         state["stage"] = "draft"
         state["draft"] = draft
+        state.pop("draft_error", None)
+        if state.get("readback_repair"):
+            state["readback_repair"]["ready"] = True
     else:
         state["stage"] = "question"
         state["question_id"] = uuid.uuid4().hex
@@ -222,6 +249,24 @@ def inline_grill_text(text):
     )
 
 
+def is_recommended_answer(record):
+    options = re.findall(
+        r"^[ \t]*([A-Z])\)[ \t]+(\[recommended\][ \t]+)?([^\n]+)$",
+        record.get("question", ""), re.M,
+    )
+    labels = {label for label, _, _ in options}
+    if len(labels) != len(options) or sum(bool(marker) for _, marker, _ in options) != 1:
+        return False
+    reply = record["answer"].strip()
+    matches = [
+        bool(marker)
+        for label, marker, text in options
+        if reply in {label, f"{label})", text.strip(), f"{label}) {text.strip()}",
+                     f"{label}) {marker}{text.strip()}"}
+    ]
+    return matches == [True]
+
+
 def record_grill(mission_text, answers):
     """Render decisions from the relay receipts, never the model's recollection."""
     section = re.search(r"^(## (?:Decis[^\n]* do grill|Grill decisions)[^\n]*)\n.*?(?=^## |\Z)",
@@ -232,16 +277,22 @@ def record_grill(mission_text, answers):
         lines.append(f"{number}. Question {record['question_id']}")
         if "question" in record:
             lines.append(f"   - question: {inline_grill_text(record['question'])}")
-        lines.extend([f"   - answer: (other: {inline_grill_text(record['answer'])})", ""])
+        answer = inline_grill_text(record["answer"])
+        if is_recommended_answer(record):
+            lines.append(f"   - response: {answer}")
+            mark = "(recommended)"
+        else:
+            # Preserve literal parentheses without confusing them with the mark's delimiters.
+            choice = answer.replace("(", "&#40;").replace(")", "&#41;")
+            mark = f"(other: {choice})"
+        lines.extend([f"   - answer: {mark}", ""])
     rendered = "\n".join([*lines, ""])
     if section:
         return mission_text[:section.start()] + rendered + mission_text[section.end():]
     return mission_text.rstrip() + "\n\n" + rendered if answers else mission_text
 
 
-def materialize(root, mission, state):
-    if state["stage"] != "draft":
-        raise ValueError("the planner has not returned a complete draft")
+def mission_base(root):
     config = root / ".sdd/config.sh"
     handoffs = subprocess.check_output(
         ["bash", "-ec", '. "$1"\nprintf "%s" "${HANDOFF_DIR:-docs/handoffs}"', "sdd-plan-codex", str(config)],
@@ -250,19 +301,177 @@ def materialize(root, mission, state):
     base = (root / handoffs).resolve()
     if not base.is_relative_to(root) or base == root or base.is_relative_to(root / ".git"):
         raise ValueError("HANDOFF_DIR must name a directory inside the worktree")
-    dest = base / mission
-    if dest.exists() or dest.is_symlink():
-        raise ValueError(f"mission already exists at {dest}")
-    draft = state["draft"]
-    mission_text = draft["00-missao.md"]
-    frontmatter = mission_text.split("---\n", 2)
-    branch = git("branch", "--show-current")
+    return base
+
+
+def independent_readback(root, mission, path, state):
+    check_delegated_plan(state)
+    dest = mission_base(root) / mission
+    if not dest.is_dir() or dest.is_symlink():
+        raise ValueError("materialize the plan before its independent reading")
+    helper = [sys.executable, "-I", str(KIT / "bin/sdd-plan-readback.py")]
+    repair = state.get("readback_repair")
+    if repair and repair["ready"]:
+        raise ValueError("finish the revised draft before its independent reading")
+    snapshot = json.loads(subprocess.check_output([*helper, "snapshot", str(dest)], text=True))
+    prompt = (
+        "Read these three plan artifacts as an independent reviewer. "
+        "Begin your response with APTO or LACUNA on a separate line. "
+        "Identify where to start I1, the change to make, its Check and expected output. "
+        "Say LACUNA if the plan does not provide any of those facts. "
+        "Do not edit files or rely on the planner's prior conversation.\n\n"
+    ) + "\n\n".join(f"--- {name} ---\n{snapshot['artifacts'][name]}" for name in TEMPLATES)
+    command = [str(KIT / "bin/sdd-codex"), "--hat", "sdd-planner", "--read-only",
+               "--model", state.get("model", LEGACY_MODEL),
+               "--effort", state.get("effort", DEFAULT_EFFORT)]
+    launch = str(uuid.uuid4())
+    record_campaign_turn(state, launch)
+    completed = subprocess.run(command, input=prompt, capture_output=True, text=True)
+    events = (json.loads(line) for line in completed.stdout.splitlines() if line.strip())
+    result = next((event for event in events if event.get("type") == "result"), None)
+    if result is not None:
+        record_campaign_turn(state, launch, result)
+    if completed.returncode or not result or result.get("is_error"):
+        raise ValueError("the independent plan reading did not complete")
+    assessment = result.get("result")
+    if not isinstance(assessment, str):
+        raise ValueError("the independent plan reading returned no assessment")
+    session = result.get("session_id")
+    if isinstance(session, str) and SESSION.fullmatch(session):
+        assessment = assessment.replace(session, "[planner session]")
+    assessment = public_text(state, assessment)
+    verdict, _, reason = assessment.strip().partition("\n")
+    recorded = subprocess.run([*helper, "record", str(dest), snapshot["fingerprint"]],
+                              input=assessment, text=True)
+    if recorded.returncode == 3 and verdict == "LACUNA":
+        state["readback_gap"] = reason.strip() or "The independent reading reported LACUNA."
+        state["readback_repair"] = {"artifacts": snapshot["artifacts"], "ready": False}
+        save(path, state)
+        raise ValueError(f"LACUNA: independent reading saved in the private planner record {path}")
+    recorded.check_returncode()
+    if state.pop("readback_gap", None) is not None:
+        state.pop("readback_repair", None)
+        save(path, state)
+
+
+def restore_readback_gap(root, mission, path, state):
+    existing = state.get("readback_repair")
+    if existing and existing["ready"]:
+        return
+    dest = mission_base(root) / mission
+    receipt = dest / "03-leitura-independente.md"
+    if dest.is_symlink() or receipt.is_symlink() or not receipt.is_file():
+        return
+    text = receipt.read_text(encoding="utf-8")
+    if not text.endswith("verdict: LACUNA\n"):
+        return
+    helper = [sys.executable, "-I", str(KIT / "bin/sdd-plan-readback.py")]
+    snapshot = json.loads(subprocess.check_output([*helper, "snapshot", str(dest)], text=True))
+    expected = f"# Leitura independente\n\nplan_sha256: {snapshot['fingerprint']}\nverdict: LACUNA\n"
+    if text == expected and (not existing or existing["artifacts"] != snapshot["artifacts"]):
+        state["readback_gap"] = "The independent reading reported LACUNA before its details could be saved. Verify the starting point and Check for I1."
+        state["readback_repair"] = {"artifacts": snapshot["artifacts"], "ready": False}
+        save(path, state)
+
+
+def mission_fields(frontmatter):
     fields = {}
     if len(frontmatter) == 3 and not frontmatter[0]:
         for line in frontmatter[1].splitlines():
             key, separator, value = line.partition(":")
             if separator:
                 fields.setdefault(key.strip(" \t"), []).append(value.strip(" \t"))
+    return fields
+
+
+class DraftConflict(ValueError):
+    """Keep the displaced operator file available after a concurrent replacement."""
+
+
+def exchange_paths(first, second):
+    exchange = getattr(ctypes.CDLL(None, use_errno=True), "renameat2", None)
+    if exchange is None:
+        raise ValueError("this filesystem cannot atomically exchange draft files")
+    # Linux renameat2(AT_FDCWD, first, AT_FDCWD, second, RENAME_EXCHANGE).
+    if exchange(-100, os.fsencode(first), -100, os.fsencode(second), 2):
+        errno = ctypes.get_errno()
+        raise OSError(errno, os.strerror(errno), str(first))
+
+
+def matches_file(path, data):
+    return not path.is_symlink() and path.is_file() and path.read_bytes() == data
+
+
+def exchange_draft_file(path, staged, expected, replacement):
+    if not matches_file(path, expected):
+        raise ValueError(f"the materialized draft changed during finish: {path.name}")
+    exchange_paths(path, staged)
+    try:
+        if matches_file(staged, expected):
+            return
+        if matches_file(path, replacement):
+            exchange_paths(path, staged)
+            if matches_file(staged, replacement):
+                raise ValueError(f"an operator edit was restored after a concurrent save: {path.name}")
+    except OSError as error:
+        raise DraftConflict(f"a displaced draft file was preserved at {staged}") from error
+    raise DraftConflict(f"a displaced draft file was preserved at {staged}")
+
+
+def replace_draft(staging, dest, previous):
+    original_fields = mission_fields(previous["00-missao.md"].split("---\n", 2))
+    if original_fields.get("aprovacao") != [""]:
+        raise ValueError("finish cannot replace a plan that already has an approval")
+    revised_fields = mission_fields((staging / "00-missao.md").read_text(encoding="utf-8").split("---\n", 2))
+    if "adr" in original_fields and revised_fields.get("adr") != original_fields["adr"]:
+        raise ValueError("the revised draft must preserve the recorded ADR")
+    pending = {}
+    for filename in TEMPLATES:
+        path = dest / filename
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"the materialized draft changed after readback: {filename}")
+        before = path.read_bytes()
+        after = (staging / filename).read_bytes()
+        if before == after:
+            continue
+        text = before.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        if text != previous[filename]:
+            raise ValueError(f"the materialized draft changed after readback: {filename}")
+        pending[filename] = (before, after)
+    written = {}
+    try:
+        for filename, (before, after) in pending.items():
+            path = dest / filename
+            revised = staging / filename
+            revised.chmod(stat.S_IMODE(path.stat().st_mode))
+            exchange_draft_file(path, revised, before, after)
+            written[filename] = (before, after)
+    except (OSError, ValueError):
+        for filename, (before, after) in reversed(written.items()):
+            path = dest / filename
+            try:
+                if matches_file(path, after):
+                    exchange_draft_file(path, staging / filename, after, before)
+            except (OSError, ValueError) as error:
+                raise DraftConflict(f"draft recovery files were preserved at {staging}") from error
+        raise
+    return bool(written)
+
+
+def materialize(root, mission, state, private=None):
+    if state["stage"] != "draft":
+        raise ValueError("the planner has not returned a complete draft")
+    base = mission_base(root)
+    dest = base / mission
+    repair = state.get("readback_repair")
+    existing = dest.exists()
+    if dest.is_symlink() or (existing and (not dest.is_dir() or not repair or not repair["ready"])):
+        raise ValueError(f"mission already exists at {dest}")
+    draft = state["draft"]
+    mission_text = draft["00-missao.md"]
+    frontmatter = mission_text.split("---\n", 2)
+    branch = git("branch", "--show-current")
+    fields = mission_fields(frontmatter)
     expected = {"missao": mission, "branch": branch, "aprovacao": ""}
     if state.get("campaign"):
         expected.update(campaign=Path(state["campaign"]).name, lot=state["lot"])
@@ -270,13 +479,30 @@ def materialize(root, mission, state):
         raise ValueError("mission draft must name this mission and branch once, with one blank approval")
     if fields.get("risk_links") != ["v1"]:
         raise ValueError("00-missao.md: risk_links must be declared once as v1")
+    if state.get("readback_protocol") == 1:
+        protocol = fields.get("plan_readback")
+        if protocol is None:
+            mission_text = "---\nplan_readback: v1\n" + frontmatter[1] + "---\n" + frontmatter[2]
+        elif protocol != ["v1"]:
+            raise ValueError("00-missao.md: plan_readback must be declared once as v1")
+    if state.get("anchor_protocol") == 1:
+        protocol = fields.get("plan_anchors")
+        if protocol is None:
+            head, yaml, body = mission_text.split("---\n", 2)
+            mission_text = head + "---\nplan_anchors: v1\n" + yaml + "---\n" + body
+        elif protocol != ["v1"]:
+            raise ValueError("00-missao.md: plan_anchors must be declared once as v1")
     draft = {**draft, "00-missao.md": record_grill(mission_text, state["answers"])}
     base.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=base, prefix=".sdd-plan-") as temp:
-        staging = Path(temp) / mission
+    # Keep displaced inodes on the same filesystem so open editors keep their data.
+    storage = private if existing and private and private.stat().st_dev == base.stat().st_dev else base
+    temp = Path(tempfile.mkdtemp(dir=storage, prefix=".sdd-plan-"))
+    keep_recovery = False
+    try:
+        staging = temp / mission
         staging.mkdir()
         for filename, content in draft.items():
-            (staging / filename).write_text(content.rstrip() + "\n", encoding="utf-8")
+            (staging / filename).write_text(public_text(state, content.rstrip()) + "\n", encoding="utf-8")
         subprocess.run([str(KIT / "tests/check-checkpoint.sh"), "--check", str(staging / "checkpoint.md")], check=True)
         risks = subprocess.run(
             [str(KIT / "tests/check-checkpoint.sh"), "--risks", str(staging)],
@@ -284,7 +510,21 @@ def materialize(root, mission, state):
         )
         if risks.returncode:
             raise ValueError(risks.stderr.strip() or "risk link validation failed")
-        staging.rename(dest)
+        if existing:
+            try:
+                keep_recovery = replace_draft(staging, dest, repair["artifacts"])
+            except KeyboardInterrupt:
+                raise DraftConflict(f"draft replacement interrupted; recovery files preserved at {staging}") from None
+        else:
+            staging.rename(dest)
+    except DraftConflict:
+        keep_recovery = True
+        raise
+    finally:
+        if not keep_recovery:
+            shutil.rmtree(temp)
+    if keep_recovery:
+        print(f"Displaced draft files were preserved at {staging}", file=sys.stderr)
     print(dest)
 
 
@@ -296,7 +536,7 @@ def main():
             del os.environ[key]
     parser = argparse.ArgumentParser(description=__doc__)
     cmds = parser.add_subparsers(dest="act", required=True)
-    for act in ("start", "status", "answer", "recover", "finish"):
+    for act in ("start", "status", "answer", "recover", "finish", "readback"):
         option = cmds.add_parser(act)
         option.add_argument("mission")
         if act == "start":
@@ -316,7 +556,7 @@ def main():
         raise ValueError("use a separate linked worktree for a kit mission")
     if not (root / ".sdd/config.sh").is_file():
         raise ValueError("install the SDD kit in this repository first")
-    if args.act == "finish":
+    if args.act in ("finish", "readback"):
         helper = [sys.executable, "-I", str(KIT / "bin/sdd-coordination.py")]
         scope = [str(root), str(meta), "auxiliary"]
         if subprocess.run([*helper, "check", *scope]).returncode:
@@ -330,7 +570,8 @@ def main():
             if path.exists():
                 raise ValueError("planner already exists. Use status")
             model, effort = planner_settings(root)
-            state = {"stage": "starting", "session": None, "answers": [], "model": model, "effort": effort}
+            state = {"stage": "starting", "session": None, "answers": [], "model": model,
+                     "effort": effort, "readback_protocol": 1, "anchor_protocol": 1}
             if args.campaign or args.lot:
                 if not args.campaign or not re.fullmatch(r"L[0-9]+[a-z]?", args.lot or ""):
                     raise ValueError("--campaign and --lot are required together for delegated planning")
@@ -361,30 +602,54 @@ def main():
                 }
                 turn(path, state, args.answer, lock)
             elif args.act == "recover":
-                if state["stage"] == "draft":
-                    reason = state.get("draft_error", "Check the three artifacts against the planner contract.")
-                    turn(path, state, f"Revise the last planner draft. {reason}", lock)
-                elif state["stage"] != "interrupted":
-                    raise ValueError("no interrupted planner turn or draft to recover")
-                elif not state.get("session"):
-                    turn(path, state, state["pending_prompt"], lock)
-                else:
-                    prompt = "Recover the interrupted grill turn from this thread. Re-emit the last pending question or the final draft."
-                    if state.get("pending_answer"):
-                        prompt += (" Begin with ANSWER_RECEIVED if the human's answer to the previous question is "
-                                   "already in this thread, or ANSWER_NOT_RECEIVED if it is absent. Then on the next "
-                                   "line give your result. Count the human's answer only if it reached you.")
-                    turn(path, state, prompt, lock, recovering=True)
+                try:
+                    if state["stage"] == "draft":
+                        restore_readback_gap(root, args.mission, path, state)
+                        repair = state.get("readback_repair")
+                        rejection = state.get("draft_error")
+                        reason = rejection or state.get("readback_gap") or "Check the three artifacts against the planner contract."
+                        prompt = f"Revise the last planner draft. {reason}"
+                        if repair:
+                            original = repair["artifacts"]
+                            source = state["draft"] if rejection and repair["ready"] else original
+                            adr = mission_fields(original["00-missao.md"].split("---\n", 2)).get("adr", [])
+                            prompt += ("\nUse the following draft as the source, keeping the "
+                                       "assigned ADR and mission metadata in place.\n")
+                            if adr:
+                                prompt += f"Keep the recorded ADR field: {', '.join(adr)}.\n"
+                            prompt += "\n" + "\n\n".join(f"--- {name} ---\n{source[name]}" for name in TEMPLATES)
+                        turn(path, state, prompt, lock)
+                    elif state["stage"] != "interrupted":
+                        raise ValueError("no interrupted planner turn or draft to recover")
+                    elif not state.get("session"):
+                        turn(path, state, state["pending_prompt"], lock)
+                    else:
+                        prompt = "Recover the interrupted grill turn from this thread. Re-emit the last pending question or the final draft."
+                        if state.get("pending_answer"):
+                            prompt += (" Begin with ANSWER_RECEIVED if the human's answer to the previous question is "
+                                       "already in this thread, or ANSWER_NOT_RECEIVED if it is absent. Then on the next "
+                                       "line give your result. Count the human's answer only if it reached you.")
+                        turn(path, state, prompt, lock, recovering=True)
+                except (OSError, ValueError, subprocess.CalledProcessError):
+                    if state["stage"] == "interrupted":
+                        status(state, args.mission)
+                    raise
+            elif args.act == "readback":
+                independent_readback(root, args.mission, path, state)
+                return
             elif args.act == "finish":
                 try:
-                    materialize(root, args.mission, state)
+                    materialize(root, args.mission, state, path.parent)
                 except (ValueError, subprocess.CalledProcessError) as error:
                     if state["stage"] == "draft":
                         state["draft_error"] = str(error)
                         save(path, state)
                     raise
+                if state.pop("readback_repair", None) is not None:
+                    state.pop("readback_gap", None)
+                    save(path, state)
                 return
-        status(state)
+        status(state, args.mission)
 
 
 if __name__ == "__main__":

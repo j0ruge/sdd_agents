@@ -188,6 +188,9 @@ with `sdd-plan-codex answer <mission> <question-id> <answer>`. If the native tur
 interrupted, use `sdd-plan-codex recover <mission>` to recover the question from the same thread.
 Use `sdd-plan-codex finish <mission>` to materialize the draft. If the plan requires an ADR,
 allocate it with `sdd adr new`, write the agreed decision, and link it from the mission before approval.
+For drafts with `plan_readback: v1`, run `sdd-plan-codex readback <mission>` in the mission
+worktree after the other plan artifacts are finalized. The receipt is required for approval,
+including after revalidating a plan made ahead.
 
 The mission runs in a worktree of its own, cut before anything of it is written. In the kit,
 `/sdd-plan` cuts it (its step 2), and the planner renames its branch. In a target, the session cuts
@@ -272,6 +275,9 @@ and checkout head before testing ancestry, and verify those same commits again a
     exit 1
   }
   printf '%s\n' "$red"
+  if grep -qxF 'plan_readback: v1' "$mission_dir/00-missao.md"; then
+    "$kit/bin/sdd-plan-codex" readback "$mission" || exit 1
+  fi
   grep -Eq '^  ok    .*: [1-9][0-9]* pending Check\(s\), every one red at HEAD$' <<< "$red" &&
     refresh_base && [ "$(git rev-parse "$base_ref")" = "$checked_base" ] &&
     [ "$(git rev-parse HEAD)" = "$checked_head" ] && current_approval &&

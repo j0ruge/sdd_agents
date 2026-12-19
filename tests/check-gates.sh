@@ -5771,7 +5771,7 @@ APPROVE_FILES="$(grep -c . <<< "$APPROVE_TOUCHED")"
 #
 # A glob and not `ls | grep -c .`: shellcheck refuses that pipe (SC2010) and the lint step is part
 # of the suite, so the original spelling was red on arrival. The two count the same thing here —
-# measured, 3 for the clean directory and 4 with a `00-missao.md.aBc123` beside it — and with no
+# measured, 4 for the clean directory and 5 with a `00-missao.md.aBc123` beside it — and with no
 # `nullglob` an empty directory leaves the pattern unexpanded at 1, which is not 3 either: the
 # degradation this guards against keeps failing, and it fails closed.
 APPROVE_DIR_ENTRIES=( "$AMDIR"/* )
@@ -5780,10 +5780,12 @@ APPROVE_HEAD_1="$(git rev-parse HEAD)"
 echo "unrelated change after approval" >> file.txt
 APPROVE_AGAIN_OUT="$( cd "$FIX" && "$SDD" approve "$AM" 2>&1 <<< "y" )"; APPROVE_AGAIN_RC=$?
 if [ "$APPROVE_SUBJECT" = "chore(missao): plan $AM approved by the human" ] \
-   && [ "$APPROVE_FILES" -eq 4 ] \
-   && [ "$APPROVE_DIR_N" -eq 3 ] \
+   && [ "$APPROVE_FILES" -eq 5 ] \
+   && [ "$APPROVE_DIR_N" -eq 4 ] \
    && grep -qx "docs/handoffs/$AM/00-missao.md" <<< "$APPROVE_TOUCHED" \
    && grep -qx "docs/handoffs/$AM/01-plano.md" <<< "$APPROVE_TOUCHED" \
+   && grep -qx "docs/handoffs/$AM/04-ancoras-aprovadas.json" <<< "$APPROVE_TOUCHED" \
+   && jq -e '.anchors == []' "$AMDIR/04-ancoras-aprovadas.json" >/dev/null \
    && grep -qx "docs/handoffs/$AM/checkpoint.md" <<< "$APPROVE_TOUCHED" \
    && grep -qx "docs/adr/0001-approve-fixture.md" <<< "$APPROVE_TOUCHED" \
    && [ -z "$APPROVE_STATUS" ] \
@@ -5793,7 +5795,7 @@ if [ "$APPROVE_SUBJECT" = "chore(missao): plan $AM approved by the human" ] \
   pass "sdd approve commits the mission directory and nothing else"
 else
   fail "sdd approve commits the mission directory and nothing else" \
-       "exactly the three artifacts and the declared ADR in the commit, and an already approved no-op" \
+       "exactly the four mission artifacts, including the empty anchor receipt, and the declared ADR in the commit, and an already approved no-op" \
        "subject '$APPROVE_SUBJECT', $APPROVE_FILES file(s): ${APPROVE_TOUCHED//$'\n'/ · }, rc2 $APPROVE_AGAIN_RC, status: ${APPROVE_STATUS//$'\n'/ · }, second call: $(tail -2 <<< "$APPROVE_AGAIN_OUT")"
 fi
 # --- 3b. and the ADR it commits is accepted (item G of TODO.md).
@@ -6044,15 +6046,16 @@ PH_ASK_AT="$(awk '/approve this plan/ { print NR; exit }' <<< "$PH_OUT")"
 if [ "$PH_RC" -eq 0 ] \
    && [ "$PH_CURRENT" = "main" ] \
    && [ "$PH_PARENT" = "$PH_HEAD_0" ] \
-   && [ "$(grep -c . <<< "$PH_TOUCHED")" -eq 3 ] \
+   && [ "$(grep -c . <<< "$PH_TOUCHED")" -eq 4 ] \
    && grep -qx "docs/handoffs/$PH/01-plano.md" <<< "$PH_TOUCHED" \
+   && grep -qx "docs/handoffs/$PH/04-ancoras-aprovadas.json" <<< "$PH_TOUCHED" \
    && grep -qx "docs/handoffs/$PH/checkpoint.md" <<< "$PH_TOUCHED" \
    && [ "$PH_WARN_N" -eq 1 ] \
    && [ -n "$PH_WARN_AT" ] && [ -n "$PH_ASK_AT" ] && [ "$PH_WARN_AT" -lt "$PH_ASK_AT" ]; then
   pass "sdd approve with a placeholder branch stays, warns and commits the whole directory"
 else
   fail "sdd approve with a placeholder branch stays, warns and commits the whole directory" \
-       "rc 0, still on main, one commit on top of it with the three artifacts, exactly one base-branch warning before the question" \
+       "rc 0, still on main, one commit with the four artifacts, exactly one base-branch warning before the question" \
        "rc $PH_RC, on '$PH_CURRENT', files: ${PH_TOUCHED//$'\n'/ · }, $PH_WARN_N warning(s) at ${PH_WARN_AT:-<none>}, asked at ${PH_ASK_AT:-<none>}, out: $(tail -2 <<< "$PH_OUT")"
 fi
 git reset -q --keep "$PH_HEAD_0"

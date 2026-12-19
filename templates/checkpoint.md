@@ -33,6 +33,11 @@ atualizado: <YYYY-MM-DD HH:MM>
 > `` o=$(bash tests/check-x.sh 2>&1); grep -c '^  ok    <asserção>' <<< "$o" `` → `1`.
 > O sensor é o `tests/check-checkpoint.sh --check <este checkpoint>` do kit (pelo caminho do kit).
 >
+> **Check por presença.** Identifique o artefato, a seção ou a linha pertinente, o ID e o
+> conteúdo esperado. No controle negativo, deixe as outras condições satisfeitas e ponha o mesmo
+> ID em outro artefato ou com outro texto. Rode a célula inteira e confira que só o registro
+> correto produz o valor esperado.
+>
 > ⚠️ **Ato fora do git deixa um commit de registro.** O `gate_EXEC` lê 7 a 64 dígitos hex na
 > célula Commit e nada mais. Quando o produto do incremento não é código — e-mail enviado, página da
 > KB publicada, config no IdP, issue adotada —, o executor grava a evidência num arquivo da pasta da
