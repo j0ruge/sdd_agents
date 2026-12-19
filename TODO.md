@@ -211,7 +211,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Custo e escala
 
 - [ ] **Um `sdd run` retomado sobre um handoff que já diz `status: blocked` compra uma sessão antes de parar** —
-  `bin/sdd:11128` (`handoff_blocked_escalation`) — as duas portas do laço do `cmd_run` ficam depois do `run_phase`
+  `bin/sdd:11140` (`handoff_blocked_escalation`) — as duas portas do laço do `cmd_run` ficam depois do `run_phase`
   (desenho de `20260826-o-laco-da-qa`, mantido pelo I2 do L3), então o `50-pr.md` ou a rodada de REVIEW que já
   declaram `blocked` pagam uma sessão do chapéu (na REVIEW, opus) antes do rc 3 quando o humano relança sem ter agido;
   o `sdd retry` também. O marcador poupa a 2ª sessão, nunca a 1ª, e o comentário dele não diz isso. Direção a decidir:
@@ -238,7 +238,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   RECURRED 1: dotp-remake/20261118-plano-7-c-o-hud-e-a-pilha (2026-11-20)
 
 - [ ] **O `--budget-override` não aparece no `sdd run --help`, e quem o ensina é o `BLOCKED` do teto** —
-  `bin/sdd:14296` (`--max-phases <N>`) — as opções do `run` na ajuda são `--dry-run`, `--phase` e `--max-phases`;
+  `bin/sdd:14310` (`--max-phases <N>`) — as opções do `run` na ajuda são `--dry-run`, `--phase` e `--max-phases`;
   a opção é lida no `cmd_run` (`:9647`) e no `cmd_retry` (`:10367`), e só o motivo do teto a nomeia (`:6118`),
   depois de a linha parar. Na 7b1 e na 7b2 do `dotp-remake` o teto de US$ 150 parou a run antes do PR, e o relance
   saiu dessa mensagem e do `docs/pipeline.md:1222`. Medido na `origin/main` `336640e`. Direção: a ajuda do `run`
@@ -263,7 +263,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto pelo relay da missão `20261117-plano-7-b1-a-mesa-cheia` do `dotp-remake` (2026-11-18)
 
 - [ ] **A run segue viva depois de abrir o PR e rederiva tudo, e quem mexe no worktree antes do `rc` colide** —
-  `bin/sdd:11527` (`derive_phase`) — o PR é a última fase, mas o laço volta à derivação, que roda o `TEST_CMD` nos
+  `bin/sdd:11539` (`derive_phase`) — o PR é a última fase, mas o laço volta à derivação, que roda o `TEST_CMD` nos
   gates e reabre a fase cujo artefato mudou. Na 7b1 do `dotp-remake` o PR abriu às 06:04, o relay commitou às
   06:06, a DOCS rodou de novo e o `rc=0` saiu às 06:21; na 7b2, 5,5 min de derivação depois do PR. O `ok gate PR`
   não avisa que a run continua. Direção: depois do `gate_PR`, uma linha diz que a run ainda deriva e manda esperar
@@ -411,7 +411,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto pela sessão orquestradora na campanha `20261123-curso-ddd` do `curso-ddd` (2026-11-24)
 
 - [ ] **Sob merge delegado, o run diz que só falta o merge com a REVIEW em B, e o `pr-ready` recusa** —
-  `bin/sdd:11574` (`pipeline complete`) — a spec do merge delegado (§1 e M5) diz que o piso B do
+  `bin/sdd:11586` (`pipeline complete`) — a spec do merge delegado (§1 e M5) diz que o piso B do
   `REVIEW_PROSE_CRITERIA` não basta ao dono e que a régua é do alvo, mas nada a configura: o `curso-ddd` ficou
   com o `REVIEW_PROSE_MIN_GRADE="B"` do starter. A r3 deu Documentation B, o `gate_REVIEW` passou, e o run disse
   `only the merge is left`; o dono pediu o merge, o `pr-ready` deu `not-ready review: … every row must read A`
@@ -474,7 +474,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
 
 - [ ] **O `sdd review-base` pede rodada inteira depois de um merge da base, e o dono quer só o delta** —
-  `bin/sdd:15082` (`rev-list --merges`) — um merge da base depois da última rodada dá `full — merge <sha> entered
+  `bin/sdd:15096` (`rev-list --merges`) — um merge da base depois da última rodada dá `full — merge <sha> entered
   after <rodada>`. Em j0ruge/dotp-remake#72 (`1d232a3c`), a rodada inteira leria 70 arquivos e 5814 linhas, e o
   delta da r3 ao head, 35 e 1520. O código da base já passou pela revisão do PR dele, e o `pr-ready` não exige a
   rodada inteira; o worker escolheu o delta contra o verbo, sem rastro no artefato. Direção: dar
@@ -562,7 +562,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `pr-grill` as trouxe. Direção: o `agents/sdd-planner.md` nomear esse `###` dentro do grill, que o `pr-grill`
   já renderiza — found by `Claude` (2026-12-16)
 - [ ] **Fora do kit, o `review-suite` não deixa bloco de evidência, e o revisor roda a suíte de novo** —
-  `bin/sdd:15352` (`tests/run-all.sh`) — o `review_suite_produce` só oferece o bloco quando o projeto é o
+  `bin/sdd:15366` (`tests/run-all.sh`) — o `review_suite_produce` só oferece o bloco quando o projeto é o
   `sdd_agents` com `TEST_CMD=tests/run-all.sh`; num alvo ele roda o `TEST_CMD` e devolve só o rc. No L4 do
   `expiry_guardian`, as rodadas r3 a r6 rodaram o gate duas vezes cada, uns 3 min a mais por rodada, e os logs do
   verbo não têm `sdd:review-suite`. Direção: oferecer o bloco também no alvo, ou o verbo dizer que o revisor
@@ -582,7 +582,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   antes do EXEC. Sem correção verificada. Direção: o `adr:` listar os arquivos que o dono revisa no mesmo
   aceite, com a guarda de escopo aplicada a todos os caminhos — found by `Claude` (2026-12-17)
 - [ ] **Num worktree sem dependências, o `review-suite` sai com rc 127 em vez de dizer o que falta** —
-  `bin/sdd:15364` (`TEST_CMD`) — no worktree recém-cortado do pós-merge do L4 do `expiry_guardian`, sem
+  `bin/sdd:15378` (`TEST_CMD`) — no worktree recém-cortado do pós-merge do L4 do `expiry_guardian`, sem
   `node_modules`, o `TEST_CMD` parou em `tsc: not found`, e o verbo devolveu só o rc 127. A causa só apareceu no
   log. Direção: o `review-suite` reconhecer o rc 127 e dizer que faltam as dependências do checkout
   — found by `Claude` (2026-12-16)
@@ -661,7 +661,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   o mesmo fingerprint e nenhum comentário editado. A resposta anterior era prosa de 756 caracteres.
   Após registrar a resposta com a forma esperada, o `pr-ready` deu `ready`. Direção: identificar a prova que
   falhou, preservando a exigência de confirmar ambas — found by `Claude` (2026-12-15)
-- [ ] **O `sdd close` não lista as resoluções quando a base mora noutro worktree** — `bin/sdd:14709`
+- [ ] **O `sdd close` não lista as resoluções quando a base mora noutro worktree** — `bin/sdd:14723`
   (`close_return_home`) — se a branch base já está no checkout principal, o `checkout` falha e a função
   retorna antes de `close_list_resolved`. No checkout principal desatualizado, `cmd_close` (`bin/sdd:14721`)
   chama `resolve_mission` antes de buscar a base. Depois de j0ruge/dotp-remake#83, a lista só saiu quando o

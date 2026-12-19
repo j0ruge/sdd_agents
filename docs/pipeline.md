@@ -274,9 +274,11 @@ current checkout, including local edits. A missing or changed line stops the ses
 launch. The diagnostic shows the approved line number and short, printable excerpts drawn from
 the approved Git object when their content is suitable for logs. It uses fingerprints for
 unapproved or sensitive content and identifies the end of a file explicitly. It reports a new
-line number when the original appears exactly once elsewhere in the file. Reopen the approval to
-record a repaired reference. After the first session starts, later increments can change the
-files that the plan authorized. Plans approved under the previous contract retain their route.
+line number when the original appears exactly once elsewhere in the file. After repairing a
+reference, refresh any required independent reading and confirm the revised plan with
+`sdd approve --renew <mission>` for human approval. Use `sdd plan-anchors <mission>` for
+`auto` and commit the refreshed receipt. After the first session starts, later increments
+can change the files that the plan authorized. Previously approved plans keep their route.
 
 
 **Passes when:** every row of `checkpoint.md` is `done`; each `done` has a hash that really exists

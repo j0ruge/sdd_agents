@@ -282,11 +282,13 @@ is complete and before presenting it for acceptance. In Codex, run
 `python3 <kit>/bin/sdd-plan-readback.py snapshot <mission-directory>`. Give a new read-only session
 the three artifacts from that snapshot and the checkout with no grill history. Ask for `APTO`
 or `LACUNA` on the first line, followed by the starting point, change and Check for I1.
-After `APTO`, pass the assessment on stdin to
+Pass the reviewer's assessment on stdin to
 `python3 <kit>/bin/sdd-plan-readback.py record <mission-directory> <fingerprint>`.
 Use the receipt as the evidence for criterion c when you present the plan. The readback writes
-the receipt beside the draft. A gap or a stale fingerprint sends the draft back for correction
-and another reading.
+the receipt beside the draft. A `LACUNA` replaces any approval receipt for those contents
+and the recorder exits 3. Repair the draft and obtain another reading. In the manual Claude
+flow, the relay must verify that the assessment came from the fresh reviewer it opened. The
+recorder verifies which draft was read and cannot independently attest the reviewer's identity.
 The checkpoint's update timestamp can change as work progresses. In the Claude
 Jira flow, a completed TICKET can replace a reviewed branch placeholder. The
 gate checks the assigned branch against the ticket artifact. A real branch
@@ -295,8 +297,9 @@ declared and reviewed in PLAN remains part of the fingerprint.
 For a draft with `plan_anchors: v1`, review the local anchor block with the plan. A manual
 `sdd approve` records the Git commit used to verify the anchors in the approval commit.
 When the grill authorizes `auto`, run `sdd plan-anchors <mission>` and commit the receipt
-with the mission artifacts before starting EXEC. Reopen the approval if the runner reports
-an anchor that has moved or changed.
+with the mission artifacts before starting EXEC. After repairing a moved or changed anchor in
+a human-approved plan, refresh the readback if required and run `sdd approve --renew <mission>`.
+Confirm the revised plan at the prompt before EXEC.
 
 Run the D22 reader before accepting the plan, including under `auto`. On a nonzero result,
 send the invalid lines and reasons to the planner and measure again before proceeding.

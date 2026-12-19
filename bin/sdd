@@ -10906,6 +10906,12 @@ cmd_plan_anchors() {
 
 cmd_approve() {
   load_config
+  local renew=0
+  if [ "${1:-}" = --renew ]; then
+    [ "$#" -eq 2 ] || die "usage: sdd approve --renew <mission>"
+    renew=1
+    shift
+  fi
   resolve_mission "${1:-}"
   local m="$MISSION_DIR/00-missao.md"
 
@@ -10915,7 +10921,10 @@ cmd_approve() {
   if ! gate_PLAN && [[ $GATE_WHY == missing\ * || $GATE_WHY == risk\ links:* || $GATE_WHY == plan\ readback:* ]]; then die "$GATE_WHY"; fi
 
   local approval; approval="$(frontmatter "$m" aprovacao)"
-  # Idempotence, with ONE exception, and the exception is the whole point of the guard below.
+  if [ "$renew" = 1 ] && [[ $approval != humano-* ]]; then
+    die "--renew requires an existing human approval"
+  fi
+  # A human can explicitly renew a prior acceptance after repairing its evidence.
   # `auto` beside a 05-verdict.md is not an approval anybody gave — it is the machine certifying
   # its own homework, which is exactly the state gate_PLAN refuses while naming THIS command as the
   # way out. Reading it as "already approved" made the named remedy decline every plan the gate
@@ -10928,11 +10937,14 @@ cmd_approve() {
   case "$approval" in
     auto|humano-*)
       if ! plan_approves_itself; then
-        info "plan $MISSION is already approved (aprovacao: $approval) — nothing to do"
-        return 0
+        if [ "$renew" = 0 ]; then
+          info "plan $MISSION is already approved (aprovacao: $approval) — nothing to do"
+          return 0
+        fi
+      else
+        warn "aprovacao: auto with 05-verdict.md beside it — this plan was born of sdd kaizen and"
+        warn "cannot certify its own homework. Approving replaces it with your own approval."
       fi
-      warn "aprovacao: auto with 05-verdict.md beside it — this plan was born of sdd kaizen and"
-      warn "cannot certify its own homework. Approving replaces it with your own approval."
       ;;
   esac
 
@@ -14214,8 +14226,10 @@ USAGE
   sdd plan-anchors <mission> record the measured Git anchors for a plan approved as auto
   sdd status <mission>       where the mission stands, gate by gate, and what is missing
     --no-gates               the same page off the DISK alone: no suite, no e2e, no next phase
-  sdd approve <mission>      show the plan and, on an explicit y, write the human approval into
+  sdd approve [--renew] <mission>
+                             show the plan and, on an explicit y, write the human approval into
                              00-missao.md and commit it (the PLAN gate — never a session)
+                             --renew asks again for a human-approved plan and refreshes its receipts
   sdd run <mission>          run from the first unsatisfied phase through to the PR
                              If the launching session or terminal will close, start it detached.
                              setsid nohup sdd run <mission> > <log> 2>&1 < /dev/null &

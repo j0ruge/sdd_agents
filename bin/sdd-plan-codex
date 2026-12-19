@@ -326,12 +326,13 @@ def independent_readback(root, mission, path, state):
         assessment = assessment.replace(session, "[planner session]")
     assessment = public_text(state, assessment)
     verdict, _, reason = assessment.strip().partition("\n")
-    if verdict == "LACUNA" and reason.strip():
-        state["readback_gap"] = reason.strip()
+    recorded = subprocess.run([*helper, "record", str(dest), snapshot["fingerprint"]],
+                              input=assessment, text=True)
+    if recorded.returncode == 3 and verdict == "LACUNA":
+        state["readback_gap"] = reason.strip() or "The independent reading reported LACUNA."
         save(path, state)
         raise ValueError(f"LACUNA: independent reading saved in the private planner record {path}")
-    subprocess.run([*helper, "record", str(dest), snapshot["fingerprint"]], input=assessment,
-                   text=True, check=True)
+    recorded.check_returncode()
     if state.pop("readback_gap", None) is not None:
         save(path, state)
 

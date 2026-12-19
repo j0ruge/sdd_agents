@@ -391,7 +391,12 @@ class PlannerContractTest(unittest.TestCase):
             self.assertIn("LACUNA", gap.stdout + gap.stderr)
             state = json.loads((records / f"{mission}.json").read_text())
             self.assertEqual(state["readback_gap"], "I1 has no setup command.")
-            self.assertEqual(receipt.read_bytes(), saved_receipt)
+            self.assertIn(b"verdict: LACUNA", receipt.read_bytes())
+            self.assertIn("plan readback", phase())
+            self.assertNotIn(b"I1 has no setup command.", receipt.read_bytes())
+            reread = subprocess.run([str(kit / "bin/sdd-plan-codex"), "readback", mission],
+                                    cwd=repo, env=env, capture_output=True, text=True)
+            self.assertEqual(reread.returncode, 0, reread.stdout + reread.stderr)
             self.assertNotIn("plan readback", phase())
 
             text = checkpoint.read_text()
@@ -693,6 +698,8 @@ class PlannerContractTest(unittest.TestCase):
             before = len(marker.read_text().splitlines())
             run(str(ROOT / "bin/sdd"), "run", legacy, "--phase", "EXEC", "--max-phases", "1")
             self.assertGreater(len(marker.read_text().splitlines()), before)
+            git("add", str(legacy_path))
+            git("commit", "-qm", "Save the legacy fixture")
 
             interrupted = "20261217-anchors-interrupted"
             interrupted_dir = folder.with_name(interrupted)
@@ -729,6 +736,34 @@ class PlannerContractTest(unittest.TestCase):
                 self.assertEqual(resume.returncode, 0, resume.stdout + resume.stderr)
                 relay.stdin.close()
                 self.assertEqual(relay.wait(timeout=5), 0, relay.stderr.read())
+
+            anchor.write_text("rewritten\n" + original)
+            git("add", "anchor.txt")
+            git("commit", "-qm", "Move the approved evidence before renewing")
+            updated_head = git("rev-parse", "HEAD")
+            plan.write_text(declared.replace("anchor.txt:2", "anchor.txt:3"))
+            receipt = folder / "04-ancoras-aprovadas.json"
+            before_renewal = receipt.read_bytes()
+
+            regular = run(str(ROOT / "bin/sdd"), "approve", mission, input="y\n")
+            self.assertEqual(regular.returncode, 0, regular.stdout + regular.stderr)
+            self.assertIn("already approved", regular.stdout)
+            self.assertEqual(receipt.read_bytes(), before_renewal)
+
+            declined = run(str(ROOT / "bin/sdd"), "approve", "--renew", mission, input="n\n")
+            self.assertEqual(declined.returncode, 0, declined.stdout + declined.stderr)
+            self.assertEqual(git("rev-parse", "HEAD"), updated_head)
+            self.assertEqual(receipt.read_bytes(), before_renewal)
+
+            renewed = run(str(ROOT / "bin/sdd"), "approve", "--renew", mission, input="y\n")
+            self.assertEqual(renewed.returncode, 0, renewed.stdout + renewed.stderr)
+            replacement = json.loads(receipt.read_text())
+            self.assertEqual(replacement["head"], updated_head)
+            self.assertIn(["anchor.txt", 3], replacement["anchors"])
+            previous_launches = len(marker.read_text().splitlines())
+            resumed = execute()
+            self.assertGreater(len(marker.read_text().splitlines()), previous_launches,
+                               resumed.stdout + resumed.stderr)
 
 if __name__ == "__main__":
     unittest.main()

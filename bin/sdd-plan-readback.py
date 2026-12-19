@@ -96,14 +96,19 @@ def replace_file(path, text):
 
 def record(folder, expected, assessment):
     verdict, _, proof = assessment.strip().partition("\n")
-    if verdict != "APTO" or not proof.strip():
+    if verdict not in {"APTO", "LACUNA"} or (verdict == "APTO" and not proof.strip()):
         raise ValueError("the independent reading must report APTO with the evidence for I1")
     artifacts = read_plan(folder)
     if fingerprint(artifacts) != expected:
         raise ValueError("the plan changed during the independent reading")
-    receipt = f"# Leitura independente\n\nplan_sha256: {expected}\nverdict: APTO\n\n{proof.strip()}\n"
+    header = f"# Leitura independente\n\nplan_sha256: {expected}\nverdict: {verdict}\n"
+    if verdict == "LACUNA":
+        replace_file(folder / RECEIPT, header)
+        return False
+    receipt = f"{header}\n{proof.strip()}\n"
     replace_file(folder / RECEIPT, receipt)
     verify(folder)
+    return True
 
 
 def verify(folder, *, ticket_assigned=False):
@@ -116,8 +121,11 @@ def verify(folder, *, ticket_assigned=False):
     if ticket_assigned:
         expected.append(fingerprint(artifacts, ticket_assigned=True))
     for digest in expected:
-        header = f"# Leitura independente\n\nplan_sha256: {digest}\nverdict: APTO\n\n"
-        if text.startswith(header) and text[len(header):].strip():
+        header = f"# Leitura independente\n\nplan_sha256: {digest}\nverdict: "
+        if text.startswith(header + "LACUNA\n"):
+            raise ValueError("the independent reading reported LACUNA; repair the draft and obtain a new reading")
+        passed = header + "APTO\n\n"
+        if text.startswith(passed) and text[len(passed):].strip():
             return
     raise ValueError("the receipt does not attest to this version of the plan")
 
@@ -134,7 +142,8 @@ def main():
         artifacts = read_plan(args.folder)
         print(json.dumps({"fingerprint": fingerprint(artifacts), "artifacts": artifacts}, ensure_ascii=False))
     elif args.mode == "record":
-        record(args.folder, args.expected, sys.stdin.read())
+        if not record(args.folder, args.expected, sys.stdin.read()):
+            parser.exit(3, "LACUNA: repair the draft and obtain a new independent reading\n")
         print(args.folder / RECEIPT)
     else:
         verify(args.folder, ticket_assigned=args.ticket_assigned)

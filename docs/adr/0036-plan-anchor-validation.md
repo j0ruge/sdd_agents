@@ -40,9 +40,10 @@ approval changes the ADR status.
 The diagnostic identifies the path and line, and reports a replacement
 position only when the expected line has one occurrence. It displays approved, printable
 text suitable for logs and uses fingerprints for new or sensitive content. It reports the
-end of a file separately from a blank line. The relay repairs the
-reference and has the revised plan approved. The executor receives the same
-references that passed the gate.
+end of a file separately from a blank line. After repairing a reference, the
+relay refreshes any required independent reading. The owner reviews the
+revised plan with `sdd approve --renew <mission>` for human approval. The
+executor receives the references that passed the renewed gate.
 
 ## Consequences
 
