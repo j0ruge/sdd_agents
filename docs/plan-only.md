@@ -133,13 +133,17 @@ The relay launches the SDD planner role under the read-only Codex sandbox, with 
 It records each human answer with the question ID and the text presented, then resumes the exact
 Codex thread. If the relay loses the result of an active turn, `recover <mission>` resumes the saved
 thread to recover the pending question or draft. If the first thread ID was not recorded, it opens
-a new thread with the saved opening prompt. If `finish` rejects a draft, `recover` requests a
-correction in the same thread. The record lives in this worktree's Git metadata and is removed with
-the worktree.
+a new thread with the saved opening prompt. If a recovery fails, the relay still shows the saved
+pending question. If `finish` rejects a draft, `recover` requests a correction in the same thread.
+The record lives in this worktree's Git metadata and is removed with the worktree.
 `finish` writes the three plan artifacts and fills the grill decision section with the recorded
 questions and human answers. A reply that uniquely selects the option labelled `[recommended]`
 by its letter or exact text produces a `(recommended)` mark and retains the original reply.
 Other replies retain their text in `(other: ...)`, including older receipts without question text.
+After an independent reading reports `LACUNA`, run `recover` to ask the planner for a revision,
+`finish` to apply it to the materialized draft, then `readback` again. The existing draft must
+still have the contents that were read and a blank approval. If the relay finds operator edits
+or an approval, it leaves those files for the operator to reconcile.
 Run the usual checkpoint checks and approval gate next. If the draft requires an
 ADR, allocate it with `sdd adr new` and record its path before approval.
 

@@ -190,6 +190,7 @@ def main():
     if args.action == "record":
         if args.approval_adr:
             name, prefix, proposed = args.approval_adr
+            name = Path(name).as_posix()
             if any(path == name for path, _ in anchors):
                 for number, line in enumerate(file_lines(read_regular(root / name)), 1):
                     if line.startswith(prefix.encode()):
@@ -215,7 +216,9 @@ def main():
     if not common_dir:
         raise ValueError("cannot identify the checkout Git common directory")
     common = (root / common_dir).resolve(strict=True)
-    marker = common / "sdd-plan-anchor-starts" / f"{digest(raw)}.json"
+    # Identical plans in sibling worktrees still belong to distinct missions.
+    marker_id = digest(os.fsencode(relative) + b"\0" + raw)
+    marker = common / "sdd-plan-anchor-starts" / f"{marker_id}.json"
     if marker.parent.is_symlink():
         raise ValueError("the checkout anchor proof directory is redirected")
     if args.action == "relay":

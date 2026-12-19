@@ -33,7 +33,8 @@ selected by the runner. A retry that would open the first EXEC applies the same
 check. Once EXEC has started under that approval, later increments can change
 the files they were approved to edit. The first initialization event is
 recorded in the Git common directory before the runner writes that event to
-the stream. Later increments can use that receipt after the stream moves.
+the stream. The record belongs to the mission and its approval receipt.
+Later increments can use it after the stream moves.
 An anchor on a proposed ADR status line must move to a stable line before
 approval changes the ADR status.
 
