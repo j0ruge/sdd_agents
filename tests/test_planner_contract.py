@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+from runpy import run_path
 import select
 import shutil
 import subprocess
@@ -922,6 +923,22 @@ class PlannerContractTest(unittest.TestCase):
             self.assertTrue(any(e.get("mission") == second.name and e.get("event") == "session" for e in events))
             self.assertTrue(any(e.get("mission") == second.name and e.get("kind") == "session-died" for e in events))
 
+    def test_anchor_citation_examples(self):
+        anchors = run_path(str(ROOT / "bin/sdd-plan-anchors.py"))["declarations"]
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            (root / "anchor.txt").write_text("one\ntwo\n")
+            template = (ROOT / "templates/plano.md").read_bytes()
+            self.assertEqual(anchors(template, True, root), [])
+            examples = (
+                b"## Contexto verificado\n\nAt `12:30` see `localhost:3000`.\n\n"
+                b"```text\nanchor.txt:2 is a syntax example.\n```\n\n"
+                b"<!-- sdd:plan-anchors-v1 -->\n<!-- /sdd:plan-anchors-v1 -->\n"
+            )
+            self.assertEqual(anchors(examples, True, root), [])
+            with self.assertRaisesRegex(ValueError, "anchor.txt:2: local line citation"):
+                anchors(examples + b"\nEvidence: `anchor.txt:2`.\n", True, root)
+
     def test_concurrent_draft_save(self):
         loader = SourceFileLoader("planner_fixture", str(ROOT / "bin/sdd-plan-codex"))
         spec = spec_from_loader(loader.name, loader)
@@ -955,6 +972,38 @@ class PlannerContractTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "operator edit was restored"):
                     planner.replace_draft(staged, dest, previous)
             self.assertEqual((dest / "01-plano.md").read_text(), "Operator edit\n")
+
+            mission = "20261217-draft-fixture"
+            materialized = root / mission
+            materialized.mkdir()
+            previous["00-missao.md"] = (
+                f"---\nmissao: {mission}\nbranch: work\naprovacao:\nrisk_links: v1\n---\n# Draft\n"
+            )
+            for name, content in previous.items():
+                (materialized / name).write_text(content)
+            repair = {
+                "stage": "draft",
+                "answers": [],
+                "draft": {**previous, "01-plano.md": "Revised evidence\n"},
+                "readback_repair": {"artifacts": previous, "ready": True},
+            }
+
+            def interrupted_exchange(first, second):
+                if first.name == "01-plano.md":
+                    first.write_text("Operator edit before interruption\n")
+                    exchange(first, second)
+                    raise KeyboardInterrupt()
+                exchange(first, second)
+
+            with patch.object(planner, "mission_base", return_value=root), \
+                 patch.object(planner, "git", return_value="work"), \
+                 patch.object(planner.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)), \
+                 patch.object(planner, "exchange_paths", interrupted_exchange):
+                with self.assertRaisesRegex(planner.DraftConflict, "draft replacement interrupted"):
+                    planner.materialize(root, mission, repair)
+            recovered = list(root.glob(f".sdd-plan-*/{mission}/01-plano.md"))
+            self.assertEqual(len(recovered), 1)
+            self.assertEqual(recovered[0].read_text(), "Operator edit before interruption\n")
 
 if __name__ == "__main__":
     unittest.main()

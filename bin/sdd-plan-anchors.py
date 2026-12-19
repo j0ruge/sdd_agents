@@ -61,22 +61,39 @@ def write_json(path, value):
             tmp.unlink(missing_ok=True)
 
 
-def local_citations(prose):
-    inline = r"\x60([^\x60\n]+):([1-9][0-9]*)\x60"
+def without_examples(text):
+    prose = []
+    fence = ""
+    for line in text.splitlines(keepends=True):
+        marker = re.match(r"^[ \t]*(`{3,}|~{3,})([^\n]*)", line)
+        if fence:
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
+                fence = ""
+        elif marker and (marker[1][0] == "~" or "`" not in marker[2]):
+            fence = marker[1]
+        else:
+            prose.append(line)
+    return "".join(prose)
+
+
+def local_citations(prose, root):
+    prose = re.sub(r"(?s)<!--.*?-->", "", prose)
+    inline = r"\x60([^:\x60\n]+):([1-9][0-9]*)\x60"
     path = r"(?<![\w./:@-])((?:[\w.-]+/)+[\w.-]+|[\w-]+\.[\w.-]+):([1-9][0-9]*)\b"
     plain = re.sub(r"\x60[^\x60\n]*\x60", "", prose)
     return {
         (name, int(number))
         for name, number in re.findall(inline, prose) + re.findall(path, plain)
-        if "://" not in name and not Path(name).is_absolute() and ".." not in Path(name).parts
+        if not Path(name).is_absolute() and ".." not in Path(name).parts
+        and ("/" in name or (root / name).is_file())
     }
 
 
-def declarations(plan, require_block):
-    text = plan.decode("utf-8")
+def declarations(plan, require_block, root):
+    text = without_examples(plan.decode("utf-8"))
     context = re.search(r"(?ms)^## Contexto verificado[^\n]*\n(.*?)(?=^## |\Z)", text)
     if not require_block and "sdd:plan-anchor" not in text:
-        if not local_citations(context[1] if context else text):
+        if not local_citations(context[1] if context else text, root):
             return []
     if not context:
         raise ValueError("missing the verified context in 01-plano.md")
@@ -99,7 +116,7 @@ def declarations(plan, require_block):
     declared = {(name, number) for name, number in anchors}
     if len(declared) != len(anchors):
         raise ValueError("the local anchor block contains a duplicate")
-    missing = local_citations("\n".join(lines[:start] + lines[end + 1:])) - declared
+    missing = local_citations("\n".join(lines[:start] + lines[end + 1:]), root) - declared
     if missing:
         name, number = min(missing)
         raise ValueError(f"{name}:{number}: local line citation has no anchor declaration")
@@ -238,7 +255,7 @@ def main():
     if not relative.parts or ".git" in relative.parts:
         raise ValueError("the mission must be in the target checkout")
     plan = read_regular(mission / "01-plano.md")
-    anchors = declarations(plan, args.block == "required")
+    anchors = declarations(plan, args.block == "required", root)
     path = mission / RECEIPT
     if args.action == "record":
         if args.human_approval:
