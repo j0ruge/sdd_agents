@@ -64,3 +64,7 @@ na integração técnica.
 | Test Coverage | A | Os 27 Checks e a suíte completa do host terminaram com rc 0 no SHA `91e0dea4`. |
 | Documentation | A | A limpeza preserva o texto dos demais itens e os marcadores das seções do backlog. |
 | Overall | A | A limpeza fecha o escopo autorizado e alinha a baseline à projeção pós-merge de 76 itens. |
+
+## Participação do Copilot
+
+O Copilot informou que a cota impediu a revisão do SHA `d71539ec4faddeaf3d7cab6f40cce6f593ceb8b6`. [Aviso no GitHub](https://github.com/j0ruge/sdd_agents/pull/625#pullrequestreview-6426853540).
