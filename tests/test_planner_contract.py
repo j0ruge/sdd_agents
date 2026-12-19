@@ -398,9 +398,17 @@ class PlannerContractTest(unittest.TestCase):
             saved_receipt = receipt.read_bytes()
             self.assertIn(b"verdict: APTO", saved_receipt)
             before_intervention = checkpoint.read_bytes()
+            relative_checkpoint = str(checkpoint.relative_to(repo))
+            subprocess.run(["git", "add", "--", relative_checkpoint], cwd=repo, env=env, check=True)
             note = subprocess.run([str(ROOT / "bin/sdd"), "note-manual", mission, "EXEC"],
                                   cwd=repo, env=env, capture_output=True, text=True)
             self.assertEqual(note.returncode, 0, note.stdout + note.stderr)
+            self.assertEqual(subprocess.check_output(["git", "diff", "--cached", "--name-only"],
+                                                    cwd=repo, env=env, text=True).splitlines(),
+                             [relative_checkpoint])
+            self.assertEqual(subprocess.check_output(["git", "show", "--format=", "--name-only", "HEAD"],
+                                                    cwd=repo, env=env, text=True).splitlines(),
+                             [str((folder / "checkpoint-notas.md").relative_to(repo))])
             self.assertEqual(phase(), "PLAN: plan approved (auto), 1 increment(s)")
             self.assertEqual(checkpoint.read_bytes(), before_intervention)
             self.assertIn("written by the runner", (folder / "checkpoint-notas.md").read_text())

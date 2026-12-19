@@ -3388,7 +3388,7 @@ mut_BOOT_ck_note_unconditional() {
 # human did splits across two files by accident. Caught by "the interventions are counted in the
 # sibling notes file" in check-autonomy.sh.
 mut_RUN_intervention_ignores_notes_file() {
-  sed -i '/^checkpoint_note_intervention() {/,/^}/ s@^  target="$ck"; \[ -f "$nf" \] && target="$nf"$@  target="$ck"@' "$1"
+  sed -i '/^checkpoint_note_intervention() {/,/^}/ s@^    target="$nf"$@    target="$ck"@' "$1"
 }
 
 # #193 back: the intervention note creates its temporary BEFORE choosing the branch, so the append

@@ -619,7 +619,8 @@ checkpoint_note_intervention() {   # checkpoint_note_intervention <what the huma
     warn "intervention noted in $rel but NOT committed — the file was already dirty; commit it with the work it carries"
     return 0
   fi
-  if ( cd "$REPO_ROOT" && git add -- "$rel" && git commit -q -m "chore(checkpoint): intervention — $what — $phase" ); then
+  if ( cd "$REPO_ROOT" && git add -N -- "$rel" &&
+       git commit -q --only -m "chore(checkpoint): intervention — $what — $phase" -- "$rel" ); then
     CHECKPOINT_NOTE=committed
     dim "  intervention noted in $rel and committed: $what — $phase"
   else
