@@ -190,7 +190,7 @@ def main():
     if args.action == "record":
         if args.approval_adr:
             name, prefix, proposed = args.approval_adr
-            name = Path(name).as_posix()
+            name = (root / name).resolve(strict=True).relative_to(root).as_posix()
             if any(path == name for path, _ in anchors):
                 for number, line in enumerate(file_lines(read_regular(root / name)), 1):
                     if line.startswith(prefix.encode()):

@@ -453,7 +453,7 @@ class PlannerContractTest(unittest.TestCase):
                 (kit / "tests").symlink_to(ROOT / "tests", target_is_directory=True)
                 (kit / "templates").symlink_to(ROOT / "templates", target_is_directory=True)
                 handoff.write_text(original_mission.decode().replace("aprovacao: auto",
-                                   "aprovacao:\nrisk_links: v1"))
+                                   "aprovacao:\nrisk_links: v1\nadr: docs/adr/0002-planner.md"))
                 before = plan.read_text()
                 ticket_before = ticket.read_bytes()
                 relay = str(kit / "bin/sdd-plan-codex")
@@ -468,8 +468,20 @@ class PlannerContractTest(unittest.TestCase):
                     "00-missao.md": handoff.read_text(),
                     "01-plano.md": "# Repaired plan\n\nThe setup is documented.\n\n"
                                    "## Riscos e não-feitos\n\nSem riscos.\n",
-                    "checkpoint.md": checkpoint.read_text(),
+                    "checkpoint.md": checkpoint.read_text().replace("echo ok", "echo repaired")
+                    .replace("`ok`", "`repaired`"),
                 }
+                lost_adr = {**draft, "00-missao.md": draft["00-missao.md"].replace(
+                    "adr: docs/adr/0002-planner.md", "adr: TBD")}
+                recovered = call("recover", SDD_TEST_REPAIR_DRAFT=json.dumps(lost_adr))
+                self.assertEqual(recovered.returncode, 0, recovered.stdout + recovered.stderr)
+                _, repair_prompt = json.loads((repo / "verifier-calls.json").read_text())
+                self.assertIn("adr: docs/adr/0002-planner.md", repair_prompt)
+                for filename in draft:
+                    self.assertIn(f"--- {filename} ---", repair_prompt)
+                refused = call("finish")
+                self.assertNotEqual(refused.returncode, 0, refused.stdout + refused.stderr)
+                self.assertIn("adr: docs/adr/0002-planner.md", handoff.read_text())
                 recovered = call("recover", SDD_TEST_REPAIR_DRAFT=json.dumps(draft))
                 self.assertEqual(recovered.returncode, 0, recovered.stdout + recovered.stderr)
                 self.assertEqual(plan.read_text(), before)
@@ -479,10 +491,15 @@ class PlannerContractTest(unittest.TestCase):
                 refused = call("finish")
                 self.assertNotEqual(refused.returncode, 0, refused.stdout + refused.stderr)
                 self.assertIn("Operator edits.", plan.read_text())
-                plan.write_text(before)
+                # Resume after the revised plan was written but the checkpoint was not.
+                plan.write_text(draft["01-plano.md"])
+                premature = call("readback")
+                self.assertNotEqual(premature.returncode, 0, premature.stdout + premature.stderr)
                 finished = call("finish")
                 self.assertEqual(finished.returncode, 0, finished.stdout + finished.stderr)
                 self.assertIn("The setup is documented.", plan.read_text())
+                self.assertIn("echo repaired", checkpoint.read_text())
+                self.assertIn("adr: docs/adr/0002-planner.md", handoff.read_text())
                 self.assertEqual(ticket.read_bytes(), ticket_before)
                 self.assertIn("plan readback", phase())
                 approved = call("readback")
@@ -654,7 +671,7 @@ class PlannerContractTest(unittest.TestCase):
             plan.write_text(declared.replace("anchor.txt:2", "docs/adr/0001-anchor.md:2"))
             manifest = folder / "00-missao.md"
             initial_manifest = manifest.read_text()
-            manifest.write_text(initial_manifest.replace("adr: none", "adr: ./docs/adr/0001-anchor.md"))
+            manifest.write_text(initial_manifest.replace("adr: none", "adr: ./docs/adr/../adr/0001-anchor.md"))
             self_changing = run(str(ROOT / "bin/sdd"), "approve", mission, input="y\n")
             self.assertNotEqual(self_changing.returncode, 0)
             self.assertIn("outside the ADR status line", self_changing.stderr)

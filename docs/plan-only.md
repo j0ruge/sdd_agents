@@ -142,8 +142,9 @@ by its letter or exact text produces a `(recommended)` mark and retains the orig
 Other replies retain their text in `(other: ...)`, including older receipts without question text.
 After an independent reading reports `LACUNA`, run `recover` to ask the planner for a revision,
 `finish` to apply it to the materialized draft, then `readback` again. The existing draft must
-still have the contents that were read and a blank approval. If the relay finds operator edits
-or an approval, it leaves those files for the operator to reconcile.
+still have a blank approval. The planner reads the materialized contents and preserves the
+assigned ADR. If `finish` was interrupted, run it again to continue from files already updated.
+The relay leaves any separate operator edits for the operator to reconcile before the next reading.
 Run the usual checkpoint checks and approval gate next. If the draft requires an
 ADR, allocate it with `sdd adr new` and record its path before approval.
 

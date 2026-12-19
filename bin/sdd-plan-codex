@@ -307,10 +307,10 @@ def independent_readback(root, mission, path, state):
     if not dest.is_dir() or dest.is_symlink():
         raise ValueError("materialize the plan before its independent reading")
     helper = [sys.executable, "-I", str(KIT / "bin/sdd-plan-readback.py")]
-    snapshot = json.loads(subprocess.check_output([*helper, "snapshot", str(dest)], text=True))
     repair = state.get("readback_repair")
-    if repair and repair["ready"] and snapshot["artifacts"] == repair["artifacts"]:
+    if repair and repair["ready"]:
         raise ValueError("finish the revised draft before its independent reading")
+    snapshot = json.loads(subprocess.check_output([*helper, "snapshot", str(dest)], text=True))
     prompt = (
         "Read these three plan artifacts as an independent reviewer. "
         "Begin your response with APTO or LACUNA on a separate line. "
@@ -362,27 +362,30 @@ def mission_fields(frontmatter):
 
 
 def replace_draft(staging, dest, previous):
-    current = {}
+    original_fields = mission_fields(previous["00-missao.md"].split("---\n", 2))
+    if original_fields.get("aprovacao") != [""]:
+        raise ValueError("finish cannot replace a plan that already has an approval")
+    revised_fields = mission_fields((staging / "00-missao.md").read_text(encoding="utf-8").split("---\n", 2))
+    if "adr" in original_fields and revised_fields.get("adr") != original_fields["adr"]:
+        raise ValueError("the revised draft must preserve the recorded ADR")
+    pending = {}
     for filename in TEMPLATES:
         path = dest / filename
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"the materialized draft changed after readback: {filename}")
-        data = path.read_bytes()
-        text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        before = path.read_bytes()
+        after = (staging / filename).read_bytes()
+        if before == after:
+            continue
+        text = before.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
         if text != previous[filename]:
             raise ValueError(f"the materialized draft changed after readback: {filename}")
-        current[filename] = data
-    fields = mission_fields(previous["00-missao.md"].split("---\n", 2))
-    if fields.get("aprovacao") != [""]:
-        raise ValueError("finish cannot replace a plan that already has an approval")
+        pending[filename] = (before, after)
     written = {}
     try:
-        for filename, before in current.items():
+        for filename, (before, after) in pending.items():
             path = dest / filename
             revised = staging / filename
-            after = revised.read_bytes()
-            if after == before:
-                continue
             if path.is_symlink() or path.read_bytes() != before:
                 raise ValueError(f"the materialized draft changed during finish: {filename}")
             backup = staging.parent / filename
@@ -532,7 +535,12 @@ def main():
                 try:
                     if state["stage"] == "draft":
                         reason = state.get("readback_gap") or state.get("draft_error", "Check the three artifacts against the planner contract.")
-                        turn(path, state, f"Revise the last planner draft. {reason}", lock)
+                        prompt = f"Revise the last planner draft. {reason}"
+                        if repair := state.get("readback_repair"):
+                            prompt += ("\nUse the following materialized draft as the source, keeping the "
+                                       "assigned ADR and mission metadata in place.\n\n")
+                            prompt += "\n\n".join(f"--- {name} ---\n{repair['artifacts'][name]}" for name in TEMPLATES)
+                        turn(path, state, prompt, lock)
                     elif state["stage"] != "interrupted":
                         raise ValueError("no interrupted planner turn or draft to recover")
                     elif not state.get("session"):
