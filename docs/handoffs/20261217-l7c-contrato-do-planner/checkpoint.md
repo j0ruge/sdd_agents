@@ -23,6 +23,10 @@ atualizado: 2026-12-17 17:11
 | R4 | Conferir posse, lacunas, recuo da tabela e âncoras | `python3 -B -m unittest discover -s tests -p test_planner_contract.py >/dev/null 2>&1; echo $?` → `0` | done | e126982b |
 | R5 | Guardar a inicialização antes de expor o stream da primeira EXEC | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | done | 1f7b78c6 |
 | R6 | Renovar o aceite e invalidar parecer substituído por uma lacuna | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_cold_read test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | done | fa68504b |
+| R7 | Mostrar a pergunta pendente se a retomada falhar | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_private_resume >/dev/null 2>&1; echo $?` → `0` | done | 136a971c |
+| R8 | Materializar a revisão após LACUNA sem sobrescrever edição externa | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_cold_read >/dev/null 2>&1; echo $?` → `0` | done | a90abb5f |
+| R9 | Isolar o recibo de início por missão | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | done | 136a971c |
+| R10 | Proteger o status da ADR com caminho grafado com ponto | `cd tests && python3 -B -m unittest test_planner_contract.PlannerContractTest.test_anchor_drift >/dev/null 2>&1; echo $?` → `0` | done | a90abb5f |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
