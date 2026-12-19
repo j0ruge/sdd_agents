@@ -68,3 +68,5 @@ na integração técnica.
 ## Participação do Copilot
 
 O Copilot informou que a cota impediu a revisão do SHA `d71539ec4faddeaf3d7cab6f40cce6f593ceb8b6`. [Aviso no GitHub](https://github.com/j0ruge/sdd_agents/pull/625#pullrequestreview-6426853540).
+
+review-disposition review 6426853540 8d23f2979ddd0f3948636dda1120833d2031ea77 9135c9087369748af13447301cd3c34ee3f42530 O corpo do aviso registra a cota insuficiente do Copilot e a seção acima vincula o aviso ao SHA.
