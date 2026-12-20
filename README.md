@@ -128,7 +128,7 @@ sdd adr check [--mission <m>]         # read the links back; rc 0 clean, 1 viola
 sdd-worker <verb> <dir> [args]        # the campaign worker's verbs (headless, delegate, level, allows, budget, next, pr-grill, pr-ready, review-ci, review-findings)
 ```
 
-For `setsid nohup sdd run`, see `sdd help` and the [detached-run guide](docs/failure-modes.md#the-sdd-run-process-itself-disappeared).
+Prefer `sdd run` in the foreground. For `setsid -f nohup sdd run`, see `sdd help` and the [detached-run guide](docs/failure-modes.md#the-sdd-run-process-itself-disappeared).
 
 `sdd approve <mission>` is the human gate with a command instead of a hand edit. It prints what you
 are about to approve — the title, the PLAN-AUTO evidence, the increments, the open questions —

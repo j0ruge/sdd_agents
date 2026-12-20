@@ -3597,7 +3597,7 @@ exec_blocked_stop() {
   info ""
   bad "BLOCKED in EXEC — $GATE_WHY"
   dim "  The line stopped on purpose: an increment was marked 'blocked' by the executor."
-  dim "  Read the execution-notes section of checkpoint.md — the reason is written there."
+  dim "  Read checkpoint-notas.md, or the execution notes in checkpoint.md for a legacy mission."
   dim "  Once the impediment is cleared, set the increment back to 'pending' and 'sdd run'."
   pipeline_log_line "$(date -Iseconds)  BLOCKED  EXEC  increment marked blocked by the executor"
   autonomy_blocked_row "increment-blocked" "EXEC" "$GATE_WHY" best-effort
@@ -14224,8 +14224,8 @@ USAGE
                              00-missao.md and commit it (the PLAN gate — never a session)
                              --renew asks again for a human-approved plan and refreshes its receipts
   sdd run <mission>          run from the first unsatisfied phase through to the PR
-                             If the launching session or terminal will close, start it detached.
-                             setsid nohup sdd run <mission> > <log> 2>&1 < /dev/null &
+                             Prefer the foreground. For detachment and PID lookup, see docs/failure-modes.md.
+                             setsid -f nohup sdd run <mission> > <log> 2>&1 < /dev/null &
                              Follow .sdd/logs/<mission>/pipeline.log or use sdd status <mission> --no-gates.
   sdd retry <mission>        retry the current phase with a fresh session
   sdd close <mission>        post-merge: update the base, list TODO cleanup, and close JIRA when enabled

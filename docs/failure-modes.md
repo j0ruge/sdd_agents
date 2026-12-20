@@ -155,14 +155,18 @@ machine's skills.
 
 ## A `blocked` increment
 
-**Symptom:** `sdd run` exits with code 3 and "BLOCKED in EXEC" straight away, without opening a
-session.
+**Symptom:** `sdd run` exits with code 3 and "BLOCKED in EXEC" when it sees a `blocked` row. An
+existing block stops a relaunch before a session opens. The block can also be recorded by an EXEC
+session that already ran and reached a stopping criterion in the plan.
 
-**Cause:** the executor found the suite red because of an **earlier** increment and stopped. That
-is Jidoka working: a red sensor stops the line.
+**Cause:** either the executor found the suite red because of an **earlier** increment, or the
+current increment reached a plan criterion that calls for a decision by the project owner.
 
-**What you do:** read the execution notes in `checkpoint.md` — the reason is written there. Clear
-the impediment, set the increment back to `pending`, run `sdd run` again.
+**What you do:** read the evidence in `checkpoint-notas.md`. For a legacy mission, read the
+execution notes in `checkpoint.md`. If an earlier increment broke the suite, clear that failure
+and verify the suite again. If the plan called for a decision, have the owner record it in the
+approved `01-plano.md` and resolve the impediment accordingly. Set the blocked increment back to
+`pending`, commit the recovery changes, and run `sdd run <mission>`.
 
 **Do not:** mark it `done` to get unstuck. The gate checks the hash in the `git log` and the real
 suite; you would only lose the next session.
@@ -870,14 +874,24 @@ Measured three times on 2026-09-16, all three when the run had been launched as 
 task of another agent's shell**; the same missions run in the **foreground**, one phase at a time
 with `sdd run <mission> --max-phases 1`, went nine phases without a single death.
 
-**What you do:** run it in the foreground, or detach it properly with `setsid nohup` and an
-environment cleaned of the parent harness (`env -u CLAUDECODE …`) — never as a background job of
-an agent session, which is what a memory watchdog reaps first. Then `sdd run <mission>` again.
+**What you do:** prefer `sdd run <mission>` in the foreground. If you need to detach from an
+operator shell without job control, use a fresh log and an environment cleaned of the parent
+harness (`env -u CLAUDECODE …`).
 
-A detached run tells you nothing when it ends, so find it and wait for its PID.
+```bash
+setsid -f nohup sdd run <mission> > <log> 2>&1 < /dev/null &
+```
+
+`setsid -f` forks even when job control is off. `$!` identifies the launcher, which can exit while
+the runner is still active. A power cut or termination of the entire cgroup still requires
+recovery. Launch from the operator shell so the run stays outside an agent's background task.
+
+Find the effective runner PID and wait for it.
 `pgrep -af '[b]in/sdd run .*<mission>'` lists it, options before the mission included
-(`sdd run --phase EXEC <mission>`), and a wrapper on the PATH shows as a second line;
-`tail --pid=<pid> -f /dev/null` returns when that process is gone. Then read the end in the run's
+(`sdd run --phase EXEC <mission>`), and a wrapper on the PATH can show as a second line. Verify
+the command line, start time and checkout of the candidate PID before waiting. Use this lookup
+to observe the process without signalling it. `tail --pid=<pid> -f /dev/null` returns when that
+process is gone. Then read the end in this invocation's
 redirected output: the line `✓ pipeline complete` is the good end; without it, the last line of
 `.sdd/logs/<mission>/pipeline.log` says where it stopped, if that line is this run's and the run
 could write it. A run killed before it derived its first phase (deriving can run the whole
@@ -908,8 +922,15 @@ journal line is written when the session ENDS, so a runner that died mid-phase l
 the mutant applied, with its `.bak`, for the next one to commit. Both faces of `sdd status` print
 `leftovers of a session that never closed:` with each such stream, and `uncommitted paths:` with
 up to ten entries of `git status --porcelain`. Read the stream (`tail` it: one JSON event per
-line) and `git diff` before the next `sdd run`, which opens its session over that tree. While
-another command holds the checkout, `--no-gates` sets the newest stream apart as `(in course)`:
+line) and inspect `git status`, `git diff` and `git diff --cached` before relaunching. The next
+`sdd run <mission>` opens its session over that tree and names the interrupted work in the boot.
+Keep the partial changes that belong to the named increment available for the session and
+preserve changes belonging to other work. If you need to set work aside deliberately, use
+`git stash -u -m "partial <mission>"` to save tracked edits and untracked files. Find the matching
+entry in `git stash list` and record its object ID with `git rev-parse 'stash@{N}'` before
+relaunching. When ready to recover it, use `git stash apply <stash-oid>` so the entry stays available.
+
+While another command holds the checkout, `--no-gates` sets the newest stream apart as `(in course)`:
 it is probably that command's live session, not a leftover. The stream stops being named once a
 later session of the mission closes: that session's boot told it about the leftovers, so the
 older stream is history from then on. To retire it sooner, move it out of `.sdd/logs/<mission>/`.

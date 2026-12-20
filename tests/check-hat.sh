@@ -1246,7 +1246,31 @@ doc_operator_probes() {
   else
     fail "doc: the README clone line is gone or the README calls the repository PRIVATE"
   fi
+  sec="$(awk '/^## A `blocked` increment$/{on=1; next} /^## /{on=0} on' "$fm")"
+  if grep -qF 'earlier' <<< "$sec" && grep -qF 'criterion' <<< "$sec" \
+     && grep -qF 'checkpoint-notas.md' <<< "$sec" && grep -qF 'checkpoint.md' <<< "$sec" \
+     && grep -qF 'decision' <<< "$sec" && grep -qF 'approved `01-plano.md`' <<< "$sec" \
+     && grep -qF '`pending`' <<< "$sec" && grep -qiF 'commit' <<< "$sec" \
+     && grep -qF 'sdd run <mission>' <<< "$sec"; then
+    pass "doc: a blocked EXEC increment has a way out for a red suite or a plan decision"
+  else
+    fail "doc: a blocked EXEC increment has a way out for a red suite or a plan decision"
+  fi
   sec="$(awk '/^## The `sdd run` process itself disappeared/{on=1; print; next} on && /^## /{on=0} on' "$fm")"
+  if grep -qF 'foreground' <<< "$sec" && grep -qF 'setsid -f nohup sdd run <mission> > <log> 2>&1 < /dev/null &' <<< "$sec" \
+     && grep -qF 'setsid -f nohup sdd run' "$readme" && grep -qF 'launcher' <<< "$sec" \
+     && grep -qF 'cgroup' <<< "$sec"; then
+    pass "doc: the detached launch recipe explains the fork and the limits of detachment"
+  else
+    fail "doc: the detached launch recipe explains the fork and the limits of detachment"
+  fi
+  if grep -qF 'git status' <<< "$sec" && grep -qF 'git diff' <<< "$sec" \
+     && grep -qF 'git stash -u' <<< "$sec" && grep -qF 'git stash list' <<< "$sec" \
+     && grep -qF 'git stash apply' <<< "$sec"; then
+    pass "doc: interrupted work can be inspected, set aside and recovered"
+  else
+    fail "doc: interrupted work can be inspected, set aside and recovered"
+  fi
   if [ -n "$sec" ] && grep -qF "pgrep -af '[b]in/sdd run" <<< "$sec" \
      && grep -qF 'tail --pid=' <<< "$sec" && grep -qF 'pipeline complete' <<< "$sec" \
      && ! grep -qF "grep 'bin/sdd run'" <<< "$sec"; then
@@ -1277,13 +1301,71 @@ doc_operator_probes() {
   fi
 }
 
+detached_run_probe() {
+  local recipe="$1" box launcher pid ppid sid
+  case "$recipe" in
+    'setsid -f nohup sdd run <mission> > <log> 2>&1 < /dev/null &'|\
+    'setsid nohup sdd run <mission> > <log> 2>&1 < /dev/null &') ;;
+    *) fail "help: detached launch recipe missing or unsupported by the fixture"; return ;;
+  esac
+  box="$(mktemp -d "${TMPDIR:-/tmp}/sdd-detach-XXXXXX")" || { fail "detach: mktemp failed"; return; }
+  PROBE_BOXES+=("$box")
+  cat > "$box/sdd" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+[[ "$*" == 'run fixture' && /proc/$$/fd/0 -ef /dev/null ]]
+ps -o pid=,ppid=,sid= -p "$$" > process
+printf '%s\n' 'fixture stdout'
+printf '%s\n' 'fixture stderr' >&2
+STUB
+  chmod +x "$box/sdd" || { fail "detach: could not make the fixture executable"; return; }
+  recipe="${recipe/<mission>/fixture}"
+  recipe="${recipe/<log>/run.log}"
+  # The stub inherits fd 3, so the capture ends after both the launcher and its stub exit.
+  if launcher="$(
+    cd "$box" || exit 1
+    PATH="$box:$PATH" timeout -k 1 10 bash -c '
+      set +m
+      exec 3>&1
+      '"$recipe"'
+      launcher=$!
+      wait "$launcher" || exit
+      printf "%s\n" "$launcher"
+    '
+  )" && [ -s "$box/process" ] && read -r pid ppid sid < "$box/process" \
+     && [[ "$ppid" =~ ^[0-9]+$ && "$pid" != "$launcher" && "$sid" == "$pid" ]] \
+     && grep -qxF 'fixture stdout' "$box/run.log" && grep -qxF 'fixture stderr' "$box/run.log"; then
+    pass "help: the published recipe forks from a shell without job control and redirects all streams"
+  else
+    fail "help: the published recipe failed to fork or redirect (launcher=${launcher:-?}, PID=${pid:-?}, PPID=${ppid:-?}, SID=${sid:-?})"
+  fi
+}
+
+partial_work_probe() {
+  local box stash
+  box="$(mktemp -d "${TMPDIR:-/tmp}/sdd-partial-XXXXXX")" || { fail "partial work: mktemp failed"; return; }
+  PROBE_BOXES+=("$box")
+  if (
+    cd "$box" && git init -q && git config user.name fixture && git config user.email fixture@example.invalid \
+      && printf '%s\n' base > tracked && git add tracked && git commit -qm base \
+      && printf '%s\n' partial > tracked && printf '%s\n' new > fresh \
+      && git stash -u -m 'partial fixture' >/dev/null && stash="$(git rev-parse 'stash@{0}')" \
+      && [ -z "$(git status --porcelain)" ] && git stash apply -q "$stash" \
+      && [ "$(cat tracked)" = partial ] && [ "$(cat fresh)" = new ]
+  ); then
+    pass "doc: an identified stash restores the tracked edit and the untracked file"
+  else
+    fail "doc: an identified stash did not restore the tracked edit and the untracked file"
+  fi
+}
+
 # --- sdd help: the why entry says its gate runs the suite (TODO item N) ---------------------------
 # `sdd why <m> EXEC` in magic_tutor was cut at the Bash tool's 2 min and could be read as a failed
 # gate: the help said "print why that phase's gate did not pass" and nothing about the gate RUNNING
 # TEST_CMD, which `sdd boot` already says. The probe reads the real `sdd help` output: the line that
 # opens with `  sdd why ` plus its continuation lines (20 or more leading spaces).
 help_probes() {
-  local out blk
+  local out blk recipe
   out="$("$ROOT/bin/sdd" help 2>&1)" || true
   blk="$(awk '/^  sdd why /{on=1; print; next} on && /^                    /{print; next} {on=0}' <<< "$out")"
   if [ -n "$blk" ] && grep -qF 'TEST_CMD' <<< "$blk" && grep -qF 'EXEC, QA or REVIEW' <<< "$blk"; then
@@ -1293,13 +1375,16 @@ help_probes() {
   fi
 
   blk="$(awk '/^  sdd run <mission> /{on=1; print; next} on && /^                    /{print; next} {on=0}' <<< "$out")"
-  if grep -qF 'setsid nohup sdd run <mission> > <log> 2>&1 < /dev/null &' <<< "$blk" \
+  if grep -qF 'setsid -f nohup sdd run <mission> > <log> 2>&1 < /dev/null &' <<< "$blk" \
      && grep -qF '.sdd/logs/<mission>/pipeline.log' <<< "$blk" \
      && grep -qF 'sdd status <mission> --no-gates' <<< "$blk"; then
     pass "help: sdd run shows its detached form and where to read the progress afterwards"
   else
     fail "help: sdd run shows its detached form and where to read the progress afterwards"
   fi
+  recipe="$(awk '/^ +setsid /{sub(/^ +/, ""); print}' <<< "$blk")"
+  detached_run_probe "$recipe"
+  partial_work_probe
 
   blk="$(awk '/^  sdd close <mission> /{print; exit}' <<< "$out")"
   if grep -qF 'update the base' <<< "$blk" && grep -qF 'list TODO cleanup' <<< "$blk" \
