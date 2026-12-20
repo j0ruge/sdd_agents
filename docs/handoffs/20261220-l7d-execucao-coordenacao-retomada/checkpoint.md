@@ -1,0 +1,24 @@
+---
+missao: 20261220-l7d-execucao-coordenacao-retomada
+atualizado: 2026-12-20 09:01
+---
+
+# Checkpoint — Execução, coordenação e retomada
+
+| ID | Incremento | Check (comando → esperado) | Status | Commit |
+|---|---|---|---|---|
+| I1 | Retomada bloqueada antes da sessão (#472) | `python3 -I -B - I1 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1 1 1 1 1 1 1` | pending | — |
+| I2 | Retomada documentada e lançamento destacado (#479, #485) | `python3 -I -B - I2 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1 1` | pending | — |
+| I3 | Ajuda do teto e aviso de gasto órfão (#480, #484) | `python3 -I -B - I3 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1 1 1` | pending | — |
+| I4 | Aviso antes da conferência final do PR (#483) | `python3 -I -B - I4 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1 1` | pending | — |
+| I5 | Aprovação no checkout de origem da TICKET (#487) | `python3 -I -B - I5 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1` | pending | — |
+| I6 | Atraso do kit por caminhos de comportamento (#503) | `python3 -I -B - I6 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1` | pending | — |
+| I7 | Censo com logs ausentes no checkout atual (#508) | `python3 -I -B - I7 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1 1` | pending | — |
+
+## Insumos dos Checks da REVIEW (opcional)
+
+Executar todas as células. As provas dependem do runner efetivo, de processos, do Git e de artefatos de fixture criados durante a execução.
+
+## Incrementos de fix (QA e REVIEW)
+
+QA acrescenta `F<n>` para regressão constatada, com regressão automatizada e repetição da jornada. REVIEW acrescenta `R<n>` conforme a severidade e o aceite funcional. Notas de execução em `checkpoint-notas.md`. Registrar o SHA curto do commit antes de dar a linha por concluída.
