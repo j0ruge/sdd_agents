@@ -6620,6 +6620,9 @@ $role_context"
     if [ "$LEFTOVER_STREAMS_N" -gt 0 ] || [ "$LEFTOVER_DIRTY_N" -gt 0 ]; then
       pipeline_log_line "$(date -Iseconds)  LEFTOVER  $phase  streams=$LEFTOVER_STREAMS_N  dirty=$LEFTOVER_DIRTY_N"
     fi
+    if [ "$LEFTOVER_STREAMS_N" -gt 0 ]; then
+      pipeline_log_line "$(date -Iseconds)  LEFTOVER-COST  $phase  Mission budget subtotal may exclude unrecorded cost from interrupted sessions."
+    fi
   fi
 
   if [ "$DRY_RUN" = "1" ]; then
@@ -14223,11 +14226,13 @@ USAGE
                              show the plan and, on an explicit y, write the human approval into
                              00-missao.md and commit it (the PLAN gate — never a session)
                              --renew asks again for a human-approved plan and refreshes its receipts
-  sdd run <mission>          run from the first unsatisfied phase through to the PR
+  sdd run <mission> [--budget-override]
+                             run from the first unsatisfied phase through to the PR
                              Prefer the foreground. For detachment and PID lookup, see docs/failure-modes.md.
                              setsid -f nohup sdd run <mission> > <log> 2>&1 < /dev/null &
                              Follow .sdd/logs/<mission>/pipeline.log or use sdd status <mission> --no-gates.
-  sdd retry <mission>        retry the current phase with a fresh session
+  sdd retry <mission> [--budget-override]
+                             retry the current phase with a fresh session
   sdd close <mission>        post-merge: update the base, list TODO cleanup, and close JIRA when enabled
   sdd note-manual <mission> <PHASE>
                              record a phase done BY HAND: an intervention note in the checkpoint
@@ -14301,6 +14306,11 @@ FOR SCRIPTS
                              no mission artifact (the gates do run TEST_CMD for real)
   --phase <PHASE>            force one specific phase (PLAN|TICKET|EXEC|QA|REVIEW|DOCS|PR)
   --max-phases <N>           stop after N phases (default: no limit)
+
+`run` AND `retry` OPTION
+  --budget-override          Allow the invocation to proceed above the mission ceiling. Record an intervention
+                             once, only when the override lifts the ceiling and a session opens.
+                             Unavailable for Codex or delegated campaign sessions.
 
 HOW THE STATE WORKS
   There is no state file. The current phase is derived from the artifacts in

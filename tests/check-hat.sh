@@ -1365,7 +1365,7 @@ partial_work_probe() {
 # TEST_CMD, which `sdd boot` already says. The probe reads the real `sdd help` output: the line that
 # opens with `  sdd why ` plus its continuation lines (20 or more leading spaces).
 help_probes() {
-  local out blk recipe
+  local out blk recipe verb budget_help
   out="$("$ROOT/bin/sdd" help 2>&1)" || true
   blk="$(awk '/^  sdd why /{on=1; print; next} on && /^                    /{print; next} {on=0}' <<< "$out")"
   if [ -n "$blk" ] && grep -qF 'TEST_CMD' <<< "$blk" && grep -qF 'EXEC, QA or REVIEW' <<< "$blk"; then
@@ -1385,6 +1385,18 @@ help_probes() {
   recipe="$(awk '/^ +setsid /{sub(/^ +/, ""); print}' <<< "$blk")"
   detached_run_probe "$recipe"
   partial_work_probe
+
+  for verb in run retry; do
+    budget_help="$("$ROOT/bin/sdd" "$verb" --help 2>&1)" || budget_help=""
+    if grep -qE "^  sdd $verb <mission> .*--budget-override" <<< "$budget_help" \
+       && grep -qE '^  --budget-override .*intervention' <<< "$budget_help" \
+       && grep -qF 'only when the override lifts the ceiling and a session opens' <<< "$budget_help" \
+       && grep -qF 'Unavailable for Codex or delegated campaign sessions' <<< "$budget_help"; then
+      pass "help: sdd $verb explains the budget override and when it records an intervention"
+    else
+      fail "help: sdd $verb explains the budget override and when it records an intervention"
+    fi
+  done
 
   blk="$(awk '/^  sdd close <mission> /{print; exit}' <<< "$out")"
   if grep -qF 'update the base' <<< "$blk" && grep -qF 'list TODO cleanup' <<< "$blk" \

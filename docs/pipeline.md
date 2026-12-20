@@ -1459,7 +1459,9 @@ That journal is also where the **mission ceiling** is read. Before opening any p
 sums the `cost_usd=` field of every session line (`?` counts as nothing) and compares it with
 `BUDGET_MISSION_USD` (`150` by default, numeric zero = no ceiling): at or above it the run stops
 with rc 3 and a `budget-exhausted` row whose `gate_why` names the mission ceiling, so the money that stops
-the line is money already spent, never a session cut mid-way. `sdd run --budget-override` and
+the line is money already spent, never a session cut mid-way. On resumption, a `LEFTOVER-COST`
+line after `LEFTOVER` warns that the subtotal may exclude spending from an interrupted session
+whose cost never reached the journal. `sdd run --budget-override` and
 `sdd retry --budget-override` go on for that one run, and the runner writes the `- intervention:`
 note itself, once per run, right above the session the override buys — a lap the REVIEW ceiling or
 the no-work guard stops after the lift writes none, and `sdd retry` writes its own note only below
