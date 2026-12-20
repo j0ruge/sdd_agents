@@ -239,32 +239,24 @@ per run and the pipeline goes on building against a decision that no longer exis
 
 ## A handoff that declares `status: blocked`
 
-**Symptom:** `sdd run` exits with code 3 and `BLOCKED in <PHASE> — <handoff> has status: blocked`,
-after **one** session of that phase, with five lines telling you to read the handoff.
+**Symptom** — `sdd run` and `sdd retry` exit with code 3 and name the phase, the handoff and
+the reason. The ledger records one `handoff-blocked` event. When the handoff was already blocked
+on disk, the command stops before opening a session or recording a retry or override intervention.
+If a session writes the block during `sdd run`, the runner escalates after that session.
 
-**Cause:** the phase's own session wrote `status: blocked` in its handoff's frontmatter. That token
-has always meant "the line stopped and a human has to act"; since `20260826-o-laco-da-qa` the runner
-escalates on the declaration itself instead of routing it through the fingerprint heuristic. Before
-that, a phase nobody could satisfy was charged a **second** session to prove the same thing twice —
-and a session that failed the gate but committed something honest read as progress and bought
-another lap. That is a deliberate Jidoka, filed in the ledger as `kind: handoff-blocked` alongside
-`increment-blocked`, not as friction. Since `20261121-l3-gates-do-fim-da-linha` the same token stops
-the line in two more places: `50-pr.md` (read before the `pr_url:`) and the newest REVIEW round. In
-a round, `blocked` means the round could not be done or waits on a human decision; a round with
-findings is `done` with its real grade.
+**Cause** — The selected phase's gate read `status: blocked` in `10-ticket.md`,
+`30-handoff-qa.md`, the latest `40-review-r<N>.md`, or `50-pr.md`. In REVIEW, record a round with
+findings as `done` with its actual grade. Use `blocked` when the round needs a human decision or
+could not be completed.
 
-**What you do:** read the handoff the message names. What it needs from a human is written in its
-"Decisions for a Human" section. Take the decisions, set the handoff's `status:` back, and run
-`sdd run` again.
+**What you do** — Read the handoff named in the message and resolve its open decisions.
+Update the handoff's status as appropriate for the phase, then resume with `sdd run`.
+For a PR blocked by a base conflict, follow the merge procedure in this guide.
 
 **In QA specifically, check the bug's genre first.** If the phase is blocked by an `open` bug that
 waits on a product decision, the answer is usually not for you to unblock the handoff by hand: it is
 that the bug should carry `- **Closable by:** human` (see the section below and
 [ADR 0006](adr/0006-qa-anchor-reads-genre-blocked-handoff-stops-the-line.md)).
-
-**Do not:** re-run the phase hoping a fresh session decides differently. Another session re-reads
-the same handoff and refuses the same way — the runner says so in its own refusal, and that is the
-whole reason it stopped instead of spinning.
 
 ---
 

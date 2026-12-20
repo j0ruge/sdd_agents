@@ -246,6 +246,8 @@ próprio kit roda sob `block` desde `20261004-lote-4-a-catraca-zera` (§5).
 Na ADR 0033, `gate_EXEC` identifica a primeira linha por concluir que tem o marcador `[operator]`
 no título. A admissão para antes de abrir uma sessão quando chega a vez do operador.
 A evidência de conclusão usa o commit alcançável que o gate já valida.
+Se o gate da fase selecionada lê um handoff preexistente com `status: blocked`,
+`sdd run` e `sdd retry` retornam 3 antes da admissão e registram um evento `handoff-blocked`.
 Desde `20260925-o-sensor-le-o-que-a-ancora-diz` o `TEST_CMD` deixa de ser certificado por grafia:
 `config_read_key` é a única leitura de chave fora do `load_config` e diz por que o arquivo não
 carrega ("does not parse" ou "does not evaluate", o mesmo rc 2);

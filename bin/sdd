@@ -1577,6 +1577,7 @@ gate_TICKET() {
     GATE_HANDOFF_BLOCKED=1
     GATE_WHY="10-ticket.md has status: blocked"; return 1
   fi
+  [ "${1:-}" != "--handoff-only" ] || return 0
   # Same enum rule as gate_QA (issue #205), with TICKET's two values: the ticket hat writes `done`
   # or `blocked`, and the issue/sprint checks below are no stand-in — `BLOCKED` over a filled
   # issue and sprint used to pass as `done`.
@@ -1640,32 +1641,12 @@ GATE_EXEC_DIRTY=0
 # appears in gate_EXEC's Jidoka line too (:534), and an early exit anchored on a substring of prose
 # would escalate runs nobody asked it to. The risk is named in 01-plano.md of 20260826-o-laco-da-qa.
 #
-# CONTRACT for whoever teaches a second gate the token: reset it at the entry of THAT gate, never
-# at a call site. `current_phase` walks every gate in order, so a marker left set by an evaluation
-# two phases ago would escalate a phase whose own handoff says nothing of the kind. Four setters
-# today — gate_QA, gate_TICKET since 2026-09-06, and gate_REVIEW and gate_PR since
-# 20261121-l3-gates-do-fim-da-linha (the newest round, and 50-pr.md) — each resetting it on entry,
-# and the only reader is handoff_blocked_escalation. The two newest setters RE-DERIVE the property
-# below rather than inheriting it: the walk visits TICKET, QA, REVIEW and PR in that order; a gate
-# that passes leaves the marker 0; a gate that arms it fails, and the walk stops at the first
-# failure, so no later gate runs over an armed marker; and every lap that finds it armed returns 3.
-# Both doors of cmd_run read it for every phase, REVIEW and PR included — neither is skipped.
-# ⚠️ One path does leave a lap with it armed, and it is declared rather than fixed: above the REVIEW
-# ceiling cmd_run calls `gate_REVIEW || true` and never reads the marker, so a `blocked` round at the
-# ceiling ends in `budget-exhausted`, or, under PUBLISH_ON_REVIEW_BLOCKED=draft, forces a PR lap —
-# whose gate_PR resets the marker on entry before either door reads it, so the draft PR carries the
-# round's real grade and nothing escalates for a phase whose handoff did not say blocked.
-#
-# That reader is called from BOTH doors of cmd_run's loop — the first pass and the inline retry —
-# and the second door is not symmetry for its own sake. With only the first, the marker outlived
-# the LAP rather than a gate: a retry that declared `blocked` and carried on took it into the next
-# lap, gate_EXEC never touched it, and the escalation fired for EXEC with a reason untrue of it.
-# That is this very failure, reached with ONE setter instead of the second the paragraph above
-# warns about. Found by the QA phase of 20260826-o-laco-da-qa; the reproduction is in its handoff.
-#
-# ⚠️ So the marker not outliving a lap is a consequence of the FLOW — every lap that finds it armed
-# returns 3 — and not of construction. Whoever adds a third door, a second setter or a path that
-# can leave a lap with the marker still set has to re-derive that property, not assume it.
+# Handoff-block marker set by gate_TICKET, gate_QA, gate_REVIEW and gate_PR. Each
+# setter clears it on entry and sets it only when refusing its own explicit
+# blocked status. The phase walk stops at that refusal. A fresh walk or forced
+# selection clears the marker before any gate is evaluated.
+# Only handoff_blocked_escalation consumes it, before admission and after
+# each run session so a block declared during the session also stops the line.
 GATE_HANDOFF_BLOCKED=0
 
 # Set by gate_QA when the e2e came back RED and the app at APP_URL is down (the TCP connect was
@@ -2010,6 +1991,7 @@ gate_QA() {
     GATE_HANDOFF_BLOCKED=1
     GATE_WHY="30-handoff-qa.md has status: blocked"; return 1
   fi
+  [ "${1:-}" != "--handoff-only" ] || return 0
   # The enum, written POSITIVELY (issue #205): `done` and `skipped` may pass after freshness checks.
   # Before this guard every other spelling fell through as `done` — the
   # template's literal `<done | blocked | skipped>`, `BLOCKED`, `blocked # waiting`, an empty value
@@ -2346,6 +2328,7 @@ gate_REVIEW() {
     GATE_HANDOFF_BLOCKED=1
     GATE_WHY="$(basename "$last"): status: blocked"; return 1
   fi
+  [ "${1:-}" != "--handoff-only" ] || return 0
   handoff_tldr_ok "$last" || return 1
 
   # Documented anchor: the "### Overall Grade" section of the codereview skill (contract
@@ -3278,6 +3261,7 @@ CURRENT_PHASE=""
 CURRENT_PHASE_WHY=""
 derive_phase() {
   local ph
+  GATE_HANDOFF_BLOCKED=0
   CURRENT_PHASE=""
   CURRENT_PHASE_WHY=""
   for ph in $PHASES; do
@@ -11124,18 +11108,9 @@ file adr: names when it is a path (its proposed status turned accepted), and not
 #
 # Read from the MARKER and not from GATE_WHY: see the contract above GATE_HANDOFF_BLOCKED.
 #
-# ONE definition and TWO doors in cmd_run's loop — the first pass and the inline retry — which is
-# the same shape kit_guard_check already has, for the same reason: the body must not drift between
-# the call sites, but WHERE the doors sit is a property of the loop and cannot be hoisted in here.
-# The retry door is not decoration. The marker is a global, `current_phase` runs in a SUBSHELL and
-# cannot clear the parent's copy, and every gate but gate_QA leaves it alone — so a retry that
-# declared `blocked` and carried on took the marker into the next lap, where gate_EXEC ran with it
-# still set and this escalation fired for EXEC: "the phase's handoff declares 'status: blocked'"
-# printed over a 20-handoff-exec.md that said `done`, the retry EXEC was owed swallowed, and
-# {phase: EXEC, kind: handoff-blocked} written into the ledger the kaizen judge reads. Found by the
-# QA phase of 20260826-o-laco-da-qa, and reached by the pipeline obeying its own instructions:
-# `agents/sdd-qa.md` § 4 tells the QA session to answer a fixable bug with a `pending` F<n> row, and
-# a pending row is exactly what sends the next lap to EXEC.
+# The pre-session doors read the selected gate's marker before admission and
+# intervention. The two post-session doors catch declarations from the first
+# pass or its inline retry before the runner treats the failure as progress.
 #
 # Returns 0 when it escalated — the caller answers with `return 3` — and 1 when the marker is unset.
 # Callers spell that `if handoff_blocked_escalation "$phase"; then return 3; fi` rather than
@@ -11162,7 +11137,7 @@ handoff_blocked_escalation() {
 }
 
 # Fourth Jidoka, and the sibling of the one above in every respect that matters: same marker
-# discipline, same two doors, same rc 3. What differs is WHO has to act. `handoff-blocked` says a
+# discipline, same two post-session doors, same rc 3. What differs is WHO has to act. `handoff-blocked` says a
 # human owes the pipeline a decision; this one says a human owes it a MACHINE — the e2e came back
 # red and nothing is listening where APP_URL points, and no agent in this pipeline is allowed to
 # bring an environment up (config/schema.md declares that the operator's job, and this mission
@@ -11564,7 +11539,9 @@ cmd_run() {
     # dropping this reset turns nothing red. The world I could not build is a forced lap whose next
     # derived lap reaches the door with the same step as the lap before the forced one.
     if [ -n "$dry_next" ]; then phase="$dry_next"; CURRENT_PHASE=""; CURRENT_PHASE_WHY=""; prev_step=""; prev_why=""
-    elif [ -n "$force_phase" ]; then phase="$force_phase"; CURRENT_PHASE=""; CURRENT_PHASE_WHY=""; prev_step=""; prev_why=""
+    elif [ -n "$force_phase" ]; then
+      phase="$force_phase"; CURRENT_PHASE=""; CURRENT_PHASE_WHY=""; prev_step=""; prev_why=""
+      GATE_HANDOFF_BLOCKED=0
     # The DERIVED branch alone, and that is the whole licence gate_pass_rows has to speak: this
     # `current_phase()` call is what proves every earlier phase's gate passed. `--phase X` and the
     # dry-run cursor never consult the derivation, so under either of them the runner knows nothing
@@ -11634,6 +11611,19 @@ cmd_run() {
         fi
         return 2
       fi
+    fi
+
+    if [ "$DRY_RUN" != "1" ]; then
+      # Forced laps skip derivation. Consult only the selected handoff, without
+      # running the rest of its gate. PR already ran its gate for the stamp above.
+      if [ -n "$force_phase" ]; then
+        case "$phase" in
+          TICKET) gate_TICKET --handoff-only || true ;;
+          QA)     gate_QA --handoff-only || true ;;
+          REVIEW) gate_REVIEW --handoff-only || true ;;
+        esac
+      fi
+      if handoff_blocked_escalation "$phase"; then return 3; fi
     fi
 
     # Real Jidoka: a `blocked` increment escalates ON THE SPOT. Without this the runner read the
@@ -12264,6 +12254,7 @@ cmd_retry() {
   phase="$CURRENT_PHASE"
   [ -n "$phase" ] || { info "pipeline complete — nothing to retry"; return 0; }
   [ "$phase" = "PLAN" ] && die "PLAN is interactive — there is nothing to retry headless"
+  if handoff_blocked_escalation "$phase"; then return 3; fi
   # DOOR 3 of no-work, form (b) only: a retry spends one fresh session, and a session opened over
   # an unreadable cell has nothing to do. BEFORE the intervention note — no session is opened, so
   # there is nothing to attribute the note to, and nothing is committed on the human's behalf.
