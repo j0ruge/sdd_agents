@@ -5,8 +5,8 @@
 # that should not exist (a projection, a fixture) poisons a metric that decides whether the kit
 # graduates. So the assertions here are mostly about what must NOT be written.
 #
-# Hermetic: `claude` is stubbed and SDD_STATE_DIR points at a scratch directory of this test's own
-# — `gh` is never called on the paths this test exercises. Runs INSIDE mutants (unlike
+# Hermetic: `claude` is stubbed, the PR recheck probe uses a local `gh` stub, and SDD_STATE_DIR
+# points at a scratch directory of this test's own. Runs INSIDE mutants (unlike
 # check-preflight), because the mutations that sabotage the writer have to kill the sandbox suite —
 # guarded, they would score a point for nothing.
 #
@@ -2278,6 +2278,45 @@ reset_handoff_probe
 "$SDD" run "$MISSION" --phase PR >/dev/null 2>&1; rc=$?
 assert_eq "forced PR reads its legacy handoff independently of the blocked QA" \
   "3|2|blocked|no-progress|2" "$(blocked_shape "$rc")|$(wc -l < "$HANDOFF_CALLS")"
+
+# Force PR over an unapproved PLAN so the next lap proves that the runner rechecks the pipeline.
+cp "$MDIR/00-missao.md" "$OUTSIDE/00-missao.before-pr"
+sed -i 's/^aprovacao:.*/aprovacao:/' "$MDIR/00-missao.md"
+printf -- '---\nfase: PR\npr_url: https://example.invalid/pr/1\n---\n' > "$MDIR/50-pr.md"
+git add -- "$MDIR/00-missao.md" "$MDIR/50-pr.md"
+git commit -qm "chore: fixture with a confirmable PR and pending PLAN"
+mkdir -p "$OUTSIDE/pr-stub"
+cat > "$OUTSIDE/pr-stub/gh" <<'STUB'
+#!/usr/bin/env bash
+[ "$1:$2" = pr:view ] || exit 1
+[ "$(wc -l < "$PR_CALLS")" -ge "$PR_READY_AFTER" ] || exit 1
+printf '%s\n' "$3" OPEN "$(git rev-parse HEAD)"
+STUB
+chmod +x "$OUTSIDE/pr-stub/gh"
+
+pr_recheck_shape() { # <publisher calls before gh confirms> [extra run arguments]
+  local ready_after="$1" out rc
+  shift
+  reset_handoff_probe
+  out="$(PATH="$OUTSIDE/pr-stub:$PATH" PR_CALLS="$HANDOFF_CALLS" PR_READY_AFTER="$ready_after" \
+    "$SDD" run "$MISSION" --phase PR "$@" 2>&1)"; rc=$?
+  printf '%s|%s|%s' "$rc" "$(wc -l < "$HANDOFF_CALLS")" \
+    "$(jq -sr 'map(select(.event == "session" and .phase == "PR") | .gate) | join(",")' "$LEDGER")"
+  awk '
+    /ok +gate PR:/ { printf "|gate" }
+    /ok +gate PR \(on the retry\):/ { printf "|retry-gate" }
+    /Rechecking the pipeline gates.*Wait for the runner to exit before editing or removing the worktree/ { printf "|notice" }
+    /the PLAN phase is not headless/ { printf "|plan" }
+    /--max-phases=1 reached/ { printf "|limit" }
+    /BLOCKED in PR/ { printf "|blocked" }
+  ' <<< "$out"
+}
+assert_eq "PR success announces the recheck before consulting PLAN" "2|1|pass|gate|notice|plan" "$(pr_recheck_shape 1)"
+assert_eq "PR retry success announces the recheck before consulting PLAN" "2|2|fail,pass|retry-gate|notice|plan" "$(pr_recheck_shape 2)"
+assert_eq "PR success stopped by --max-phases announces no recheck" "0|1|pass|limit" "$(pr_recheck_shape 1 --max-phases 1)"
+assert_eq "a blocked PR after two failed gates announces no recheck" "3|2|fail,fail|blocked" "$(pr_recheck_shape 3)"
+
+cp "$OUTSIDE/00-missao.before-pr" "$MDIR/00-missao.md"
 rm -f "$MDIR/50-pr.md"
 
 printf -- '---\nfase: QA\nstatus: skipped\n---\n' > "$MDIR/30-handoff-qa.md"

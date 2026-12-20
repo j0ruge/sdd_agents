@@ -1217,6 +1217,14 @@ a merge of the base and a mission already in the base do not reopen.
 
 ---
 
+## The `PR` gate passes while `sdd run` is still active
+
+After the PR gate passes, `sdd run` rechecks the pipeline gates to detect any
+artifact that changed during publication. This applies both on the first
+attempt and after the inline retry. Wait for the runner to exit before editing or removing the worktree.
+
+---
+
 ## The `PR` gate refuses: the head of the PR, or `verified_head:`
 
 **Symptom:** `gate_PR` refuses with the PR head and the mission head side by side, or says that

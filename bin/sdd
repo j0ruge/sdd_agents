@@ -11504,6 +11504,7 @@ cmd_run() {
   local -A gate_failed=()
   local -A gate_pass_logged=()
   local phases_run=0 phase before after budget
+  local pr_recheck_notice="  Rechecking the pipeline gates. Wait for the runner to exit before editing or removing the worktree."
   # One-shot per `sdd run`, in the spirit of AUTONOMY_SHA_WARNED above: the runner lowers its own
   # bar ONCE, and both trails have to say so once. A plain local of cmd_run is enough here — the
   # degradation branch runs in this very shell, never through `$( )`, so the CLAUDE.md lesson that
@@ -11963,6 +11964,7 @@ cmd_run() {
 
     if [ "$gate_rc" -eq 0 ]; then
       ok "gate $phase: $GATE_WHY"
+      if [ "$phase" = PR ]; then dim "$pr_recheck_notice"; fi
       force_phase=""
       continue
     fi
@@ -12091,6 +12093,7 @@ cmd_run() {
 
     if [ "$gate_rc2" -eq 0 ]; then
       ok "gate $phase (on the retry): $GATE_WHY"
+      if [ "$phase" = PR ]; then dim "$pr_recheck_notice"; fi
       force_phase=""
       continue
     fi
