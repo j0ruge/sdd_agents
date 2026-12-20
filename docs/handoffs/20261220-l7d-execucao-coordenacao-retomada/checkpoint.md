@@ -1,6 +1,6 @@
 ---
 missao: 20261220-l7d-execucao-coordenacao-retomada
-atualizado: 2026-12-20 11:11
+atualizado: 2026-12-20 12:03
 ---
 
 # Checkpoint — Execução, coordenação e retomada
@@ -9,7 +9,7 @@ atualizado: 2026-12-20 11:11
 |---|---|---|---|---|
 | I1 | Retomada bloqueada antes da sessão (#472) | `python3 -I -B - I1 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1 1 1 1 1 1 1` | done | 68b5b41a |
 | I2 | Retomada documentada e lançamento destacado (#479, #485) | `python3 -I -B - I2 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1 1` | done | 5f4359b5 |
-| I3 | Ajuda do teto e aviso de gasto órfão (#480, #484) | `python3 -I -B - I3 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1 1 1` | pending | — |
+| I3 | Ajuda do teto e aviso de gasto órfão (#480, #484) | `python3 -I -B - I3 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1 1 1` | done | f697d3f7 |
 | I4 | Aviso antes da conferência final do PR (#483) | `python3 -I -B - I4 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1 1` | pending | — |
 | I5 | Aprovação no checkout de origem da TICKET (#487) | `python3 -I -B - I5 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1` | pending | — |
 | I6 | Atraso do kit por caminhos de comportamento (#503) | `python3 -I -B - I6 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1` | pending | — |
