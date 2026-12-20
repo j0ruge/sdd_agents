@@ -225,10 +225,10 @@ frontmatter by hand — which is the failure the command exists to end.
 Before asking for confirmation and again after entering the mission branch, the command checks
 for changes outside the mission directory and its declared ADR. See [approval refusals in the
 PLAN-only guide](plan-only.md#per-mission) for which paths are listed and how to retry.
-On the base before the mission branch is cut, the planner records proposed TODO entries in the
-plan. The operator presents them at approval and records them in the TODO only on the mission
-branch. On YES, a declared branch is entered or created. If TICKET will still name the branch,
-approval can stay on the base and the proposed TODO entries stay in the plan until the branch exists.
+The planner puts proposed TODO entries in the plan until the mission branch exists. The operator
+presents them at approval and records them in the TODO on the mission branch. On YES, approval
+enters or creates the declared branch. If Claude TICKET will cut it later, approval can stay on
+the configured base. Elsewhere, approval warns before the prompt that TICKET may miss the plan.
 
 **And `auto` is refused outright on a kaizen-born plan.** When `05-verdict.md` sits beside the
 mission's artifacts, the plan came out of [the kaizen loop](#the-kaizen-loop) — the kit planning

@@ -10979,13 +10979,9 @@ cmd_approve() {
   # standing on `main`, approving dropped a `chore(missao)` commit straight into the base branch
   # without a word — the SQ-97 class, reopened by the door this mission created. sdd-qa walked it.
   #
-  # A warning and NEVER a `die` for standing on the base branch: the plan legitimately lives there
-  # before the mission branch is cut, and it is from there that the cut is made — refusing would
-  # lock out the ordinary flow. Since #156 the approve makes that cut itself: with a real `branch:`
-  # that differs from where the human stands, the commit lands on the declared branch, so the line
-  # before the question ANNOUNCES the switch instead of warning about a base branch that will not
-  # get the commit (a warning that does not describe what happens next is the crying wolf). With
-  # an empty or placeholder `branch:` nothing switches, and the warning stays exactly as it was.
+  # With a declared branch, announce the switch before asking for approval. When Claude TICKET
+  # will cut the branch later, the configured base is where the plan needs to be visible.
+  # Warn if approving elsewhere could leave the plan behind when TICKET checks out that base.
   #
   # HERE and not at the top of the command, which is where the other four doors call it: those four
   # print almost nothing before acting, while this one prints the entire mission body plus the
@@ -10999,6 +10995,10 @@ cmd_approve() {
   here="$( cd "$REPO_ROOT" && git branch --show-current 2>/dev/null || true )"
   if [ -n "$declared" ] && [ "$declared" != "$here" ]; then
     dim "  approving switches to the branch '$declared' declared in 00-missao.md and commits the mission there."
+  elif [ "$PHASE_ENGINE" = claude ] && ticket_will_cut_branch; then
+    if [ "$here" != "$DEFAULT_BRANCH" ]; then
+      warn "  current checkout '${here:-detached HEAD}' is outside base branch '$DEFAULT_BRANCH': TICKET cuts from that base and may not carry this plan."
+    fi
   else
     warn_if_on_base_branch
   fi
