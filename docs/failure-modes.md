@@ -249,9 +249,9 @@ on disk, the command stops before opening a session or recording a retry or over
 If a session writes the block during `sdd run`, the runner escalates after that session.
 
 **Cause** — The selected phase's gate read `status: blocked` in `10-ticket.md`,
-`30-handoff-qa.md`, the latest `40-review-r<N>.md`, or `50-pr.md`. In REVIEW, record a round with
-findings as `done` with its actual grade. Use `blocked` when the round needs a human decision or
-could not be completed.
+`30-handoff-qa.md`, the latest `40-review-r<N>.md`, or `50-pr.md`. QA reads the block before
+checking the TL;DR length. In REVIEW, record findings as `done` with the round's actual grade.
+Use `blocked` when the round needs a human decision or could not be completed.
 
 **What you do** — Read the handoff named in the message and resolve its open decisions.
 Update the handoff's status as appropriate for the phase, then resume with `sdd run`.

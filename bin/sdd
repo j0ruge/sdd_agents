@@ -1981,16 +1981,16 @@ gate_QA() {
   GATE_APP_DOWN=0
   local h="$MISSION_DIR/30-handoff-qa.md" report=""
   [ -f "$h" ] || { GATE_WHY="missing 30-handoff-qa.md"; return 1; }
-  handoff_tldr_ok "$h" || return 1
 
   local st; st="$(frontmatter "$h" status)"
-  # The marker, not the prose, is what cmd_run reads to escalate on the spot — see
-  # GATE_HANDOFF_BLOCKED above. `blocked` means the line stopped and a human has to act (:1602);
+  # Publish the explicit block before checking the TL;DR so a format error cannot mask it.
+  # GATE_HANDOFF_BLOCKED tells the runner to stop for a human decision.
   # Technical bug retests have an owner on both routes (agents/sdd-qa.md § 4).
   if [ "$st" = "blocked" ]; then
     GATE_HANDOFF_BLOCKED=1
     GATE_WHY="30-handoff-qa.md has status: blocked"; return 1
   fi
+  handoff_tldr_ok "$h" || return 1
   [ "${1:-}" != "--handoff-only" ] || return 0
   # The enum, written POSITIVELY (issue #205): `done` and `skipped` may pass after freshness checks.
   # Before this guard every other spelling fell through as `done` — the

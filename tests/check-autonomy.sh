@@ -2264,11 +2264,17 @@ assert_eq "retry after the ticket block is cleared admits one session" \
 sed -i 's/^JIRA_ENABLED=true$/JIRA_ENABLED=false/' .sdd/config.sh
 cp "$OUTSIDE/00-missao.before-ticket" "$MDIR/00-missao.md"
 rm -f "$MDIR/10-ticket.md"
-printf -- '---\nfase: QA\nstatus: blocked\n---\n' > "$MDIR/30-handoff-qa.md"
-git add -A && git commit -qm "chore: JIRA off again, QA handoff declares blocked"
-assert_preexisting_block QA 30-handoff-qa.md run "$MISSION"
-assert_preexisting_block QA 30-handoff-qa.md retry "$MISSION"
-assert_preexisting_block QA 30-handoff-qa.md run "$MISSION" --phase QA
+for lines in 20 21; do
+  echo "== preexisting QA block with a $lines-line TL;DR =="
+  {
+    printf -- '---\nfase: QA\nstatus: blocked\n---\n## TL;DR\n'
+    awk -v lines="$lines" 'BEGIN { for (i = 0; i < lines; i++) print "Evidence." }'
+  } > "$MDIR/30-handoff-qa.md"
+  git add -A && git commit -qm "chore: QA handoff declares blocked with a $lines-line TL;DR"
+  assert_preexisting_block QA 30-handoff-qa.md run "$MISSION"
+  assert_preexisting_block QA 30-handoff-qa.md retry "$MISSION"
+  assert_preexisting_block QA 30-handoff-qa.md run "$MISSION" --phase QA
+done
 
 # PR is deliberately forced while QA is blocked. Only the selected phase's gate may stop
 # admission. A legacy PR handoff without status still reaches the ordinary missing-URL failure.
