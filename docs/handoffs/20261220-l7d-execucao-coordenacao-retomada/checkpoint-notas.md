@@ -109,3 +109,5 @@
 - 2026-12-21 14:09 · `R3` · Correção em `76aeedcb`. As duas asserções do aviso pós-PR falharam antes da mudança e passaram após exigir `sdd checkout-owner` e `CHECKOUT-FREE`. A nota de `no-work` descreve sua condição de parada antes da sessão. O sensor de autonomia retornou 0.
 
 - 2026-12-21 15:36 · R4 · Correção em 60ed2e80. Os controles passaram de 1 0 0 0 1 0 a 1 1 1 1 1 1. A regra ausente e os dois marcadores trocados agora são recusados. O recibo atribui os testes ao SHA executado.
+
+- 2026-12-21 16:35 · R4 · Complemento em 78d5456b. O controle que remove só o comando pós-PR mudou de 1 1 1 1 1 1 0 para 1 1 1 1 1 1 1. O Check agora confere sdd checkout-owner e CHECKOUT-FREE na seção dedicada ao gate de PR.
