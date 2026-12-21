@@ -166,7 +166,11 @@ current increment reached a plan criterion that calls for a decision by the proj
 execution notes in `checkpoint.md`. If an earlier increment broke the suite, clear that failure
 and verify the suite again. If the plan called for a decision, have the owner record it in the
 approved `01-plano.md` and resolve the impediment accordingly. Set the blocked increment back to
-`pending`, commit the recovery changes, and run `sdd run <mission>`.
+`pending` and commit the recovery changes. If you edited the plan and it declares
+`plan_readback: v1`, get a fresh independent reading of the revised artifacts.
+For a human-approved plan you revised, run `sdd approve --renew <mission>` to renew the approval.
+Verify PLAN with `sdd why <mission> PLAN` before resuming with `sdd run <mission>`.
+See the [planner relay instructions](../commands/sdd-plan.md#when-the-artifacts-exist).
 
 **Do not:** mark it `done` to get unstuck. The gate checks the hash in the `git log` and the real
 suite; you would only lose the next session.

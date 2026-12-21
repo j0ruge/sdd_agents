@@ -174,12 +174,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-reviewer` na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-27)
   RECURRED 1: sdd_agents/20261130-sdd-delta-checks (2026-12-07)
 
-- [ ] **O manual do pipeline acumula o guia completo do worker** — `docs/pipeline.md:2129` (`The worker`) —
+- [ ] **O manual do pipeline acumula o guia completo do worker** — `docs/pipeline.md:2136` (`The worker`) —
   A seção do worker tem 507 linhas. Consultar só os verbos ou a prontidão de merge exige navegar pelo manual inteiro.
   Direção: extrair a seção para um guia do worker, manter um link no índice e verificar os links para os headings.
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/45-docs.md`
   — descoberto por `sdd-docs` na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-28)
-  RECURRED 3: sdd_agents/20261126-l5c-o-runner-as-notas-e-o-turno (2026-11-30); sdd_agents/20261127-sdd-worker-headless (2026-12-04); sdd_agents/20261130-sdd-delta-checks (2026-12-09)
+  RECURRED 4: sdd_agents/20261126-l5c-o-runner-as-notas-e-o-turno (2026-11-30); sdd_agents/20261127-sdd-worker-headless (2026-12-04); sdd_agents/20261130-sdd-delta-checks (2026-12-09); sdd_agents/20261220-l7d-execucao-coordenacao-retomada (2026-12-21)
 
 - [ ] **Documentar as quatro verificações da retro do worker Codex** —
   `commands/sdd-worker.md:502` (`before pushing`) — o piloto de j0ruge/skills#12 mostrou quatro lacunas.
@@ -191,14 +191,14 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `worker` no piloto de j0ruge/skills#12 (2026-11-26)
 
 - [ ] **A retomada de incremento bloqueado omite a atualização do recibo do plano** —
-  `docs/failure-modes.md:167` (`approved`) — editar o plano com `plan_readback: v1` invalida o recibo.
+  `docs/failure-modes.md:168` (`approved`) — editar o plano com `plan_readback: v1` invalida o recibo.
   Na r1 da L7d, somente registrar a decisão em commit mudou a fase de EXEC para PLAN.
   Direção: explicar a atualização do recibo antes do relance e como verificar a porta PLAN.
   Fonte: `docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/40-review-r1.md`
   — descoberto por `sdd-reviewer` na missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
 
 - [ ] **A tabela de autonomia omite as portas de handoff bloqueado antes da sessão** —
-  `docs/pipeline.md:1713` (`both doors of`) — a tabela só descreve as portas pós-sessão de `sdd run`.
+  `docs/pipeline.md:1712` (`before admission`) — a tabela só descreve as portas pós-sessão de `sdd run`.
   A r1 da L7d confirmou `handoff-blocked` antes da sessão em `sdd run` e `sdd retry`.
   Direção: registrar esses dois pontos de emissão na descrição de `kind`.
   Fonte: `docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/40-review-r1.md`
@@ -272,7 +272,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   RECURRED 1: dotp-remake/20261118-plano-7-c-o-hud-e-a-pilha (2026-11-20)
 
 - [ ] **O `failure-modes.md` solta a run com `setsid nohup`, e assim ela segue filha da tarefa que o host mata** —
-  `docs/failure-modes.md:883` (`setsid -f nohup`) — sem `-f`, o `setsid` de um shell sem job control fica no mesmo
+  `docs/failure-modes.md:887` (`setsid -f nohup`) — sem `-f`, o `setsid` de um shell sem job control fica no mesmo
   PID, filho do shell (medido: com `-w` o `PPID` é o shell; com `-f`, um pai fora dele). Na 7c do `dotp-remake`, o
   `setsid -w nohup sdd run …` numa tarefa de fundo do Claude Code morreu no corte de memória com a sessão ociosa:
   `run-2.log` sem `rc=`, a `159ca22a` (I6) aberta, 47 entradas sujas. `git stash -u` e o relance por `setsid -f`
