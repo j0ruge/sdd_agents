@@ -623,7 +623,7 @@ desenhado e não escalada (sem linha de ledger, sem hook): o PLAN e, desde
 motivo nomeia primeiro"; rc 3 em
 `handoff_blocked_escalation`, `app_down_escalation`, `increment-blocked`, `dirty-tree`,
 `no-progress`, `budget-exhausted`, e desde `20260922-o-motivo-da-fase` `no_work_escalation`
-(`kind: "no-work"`) — a única que para a linha **antes** da sessão, quando a célula do checkpoint
+(`kind: "no-work"`) — para a linha **antes** da sessão, quando a célula do checkpoint
 é ilegível ou o mesmo passo volta com o mesmo motivo; o journal ganhou a linha
 `PHASE <X> reason="…"` por fase derivada, que é o que o humano no `tail -F` lê, e desde
 `20261020-a-sessao-le-o-que-o-boot-manda` uma linha `DENIED <X> tool=… path=…` por chamada distinta

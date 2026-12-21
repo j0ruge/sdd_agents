@@ -2334,7 +2334,7 @@ pr_recheck_shape() { # <publisher calls before gh confirms> [extra run arguments
   awk '
     /ok +gate PR:/ { printf "|gate" }
     /ok +gate PR \(on the retry\):/ { printf "|retry-gate" }
-    /Rechecking the pipeline gates.*Wait for the runner to exit before editing or removing the worktree/ { printf "|notice" }
+    /Rechecking the pipeline gates.*Wait for the runner to exit before editing or removing the worktree.*sdd checkout-owner.*CHECKOUT-FREE/ { printf "|notice" }
     /the PLAN phase is not headless/ { printf "|plan" }
     /--max-phases=1 reached/ { printf "|limit" }
     /BLOCKED in PR/ { printf "|blocked" }

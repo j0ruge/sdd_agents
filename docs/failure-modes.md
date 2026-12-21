@@ -896,8 +896,8 @@ Find the effective runner PID and wait for it.
 (`sdd run --phase EXEC <mission>`), and a wrapper on the PATH can show as a second line. Verify
 the command line, start time and checkout of the candidate PID before waiting. Use this lookup
 to observe the process without signalling it. `tail --pid=<pid> -f /dev/null` returns when that
-process is gone. Then read the end in this invocation's
-redirected output: the line `✓ pipeline complete` is the good end; without it, the last line of
+process is gone. Run `sdd checkout-owner` in that worktree. Wait for it to report `CHECKOUT-FREE`
+before editing or removing the worktree. Then read the end in this invocation's redirected output: the line `✓ pipeline complete` is the good end; without it, the last line of
 `.sdd/logs/<mission>/pipeline.log` says where it stopped, if that line is this run's and the run
 could write it. A run killed before it derived its first phase (deriving can run the whole
 `TEST_CMD`) writes no line of its own, unless it had to switch branch. A run forced with `--phase`
@@ -1227,6 +1227,8 @@ a merge of the base and a mission already in the base do not reopen.
 After the PR gate passes, `sdd run` rechecks the pipeline gates to detect any
 artifact that changed during publication. This applies both on the first
 attempt and after the inline retry. Wait for the runner to exit before editing or removing the worktree.
+Run `sdd checkout-owner` from that worktree and wait for `CHECKOUT-FREE`. The supervisor can
+hold the checkout after the worker exits while it waits for descendants.
 
 ---
 
