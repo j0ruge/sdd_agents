@@ -263,8 +263,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `setsid -w nohup sdd run …` numa tarefa de fundo do Claude Code morreu no corte de memória com a sessão ociosa:
   `run-2.log` sem `rc=`, a `159ca22a` (I6) aberta, 47 entradas sujas. `git stash -u` e o relance por `setsid -f`
   passaram pelo corte das 02:05; na 7b2, depois do corte de luz, tree limpo e relance bastaram. Direção: a seção
-  dá o `setsid -f` e diz o que fazer com o incremento pela metade
-  (o boot o nomeia, ou `git stash -u`). RESOLVED by 5f4359b5
+  mostra `setsid -f` e a retomada parcial (aviso no boot ou `git stash -u`). RESOLVED by 5f4359b5
   — descoberto pelo relay da missão `20261118-plano-7-c-o-hud-e-a-pilha` do `dotp-remake` (2026-11-20)
 
 
