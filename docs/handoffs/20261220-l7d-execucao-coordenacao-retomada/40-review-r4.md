@@ -202,6 +202,7 @@ ordinal_prefix='(`kind: "no-work"`) — para a linha'
 old_ordinal='(`kind: "no-work"`) — a única que para a linha'
 bad_detached=replace_once(manual,"Wait for it to report `CHECKOUT-FREE`","Wait for it to report `CHECKOUT-OWNER`")
 bad_post_pr=replace_once(manual,"and wait for `CHECKOUT-FREE`","and wait for `CHECKOUT-OWNER`")
+bad_post_pr_command=replace_once(manual,"Run `sdd checkout-owner` from that worktree","Check ownership from that worktree")
 receipt=(mission/"50-pr.md").read_text()
 verified=re.search(r"^verified_head: ([a-f0-9]{40})$",receipt,re.M)
 assert verified
@@ -218,6 +219,7 @@ print(*(int(value) for value in (
     not probe(bad_post_pr,rule),
     not probe(manual,replace_once(rule,ordinal_prefix,old_ordinal)),
     receipt_ok,
+    not probe(bad_post_pr_command,rule),
 )))
 # END REVIEW R4
 ```
