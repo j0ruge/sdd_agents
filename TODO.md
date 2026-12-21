@@ -72,6 +72,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Contrato e configuração
 
+- [ ] **O `review-ci` publica falha quando faltam insumos no checkout** —
+  `bin/sdd-worker:1604` (`ci_snapshot`) — o snapshot copia os insumos ignorados disponíveis.
+  No JRC-Brasil/expiry_guardian#78, faltaram o Prisma Client gerado e as dependências do legado.
+  A suíte passou com o checkout preparado pelo runner e o status saiu verde no SHA final.
+  Direção: checar o preparo do snapshot antes de publicar e distinguir falha de ambiente da suíte.
+  — descoberto por `Codex` na missão `20261220-vdr-catalogo-de-equipamentos` (2026-12-21)
+
 - [ ] **O `pr-ready` só aceita a conversa fechada que diz "Fixed in", até quando nada foi consertado** —
   `bin/sdd-worker:2039` (`review_reply_body`) — no #646 e no #657, achado recusado com motivo teve de levar a frase de
   consertado, e a resposta com o motivo real deu `changed after its disposition`. Direção: uma segunda frase fixa,
