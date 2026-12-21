@@ -190,6 +190,20 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Atualizar `commands/sdd-worker.md` e `skills/sdd-worker/CHANGELOG.md` em modo lean.
   — descoberto por `worker` no piloto de j0ruge/skills#12 (2026-11-26)
 
+- [ ] **A retomada de incremento bloqueado omite a atualização do recibo do plano** —
+  `docs/failure-modes.md:167` (`approved`) — editar o plano com `plan_readback: v1` invalida o recibo.
+  Na r1 da L7d, somente registrar a decisão em commit mudou a fase de EXEC para PLAN.
+  Direção: explicar a atualização do recibo antes do relance e como verificar a porta PLAN.
+  Fonte: `docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/40-review-r1.md`
+  — descoberto por `sdd-reviewer` na missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
+
+- [ ] **A tabela de autonomia omite as portas de handoff bloqueado antes da sessão** —
+  `docs/pipeline.md:1713` (`both doors of`) — a tabela só descreve as portas pós-sessão de `sdd run`.
+  A r1 da L7d confirmou `handoff-blocked` antes da sessão em `sdd run` e `sdd retry`.
+  Direção: registrar esses dois pontos de emissão na descrição de `kind`.
+  Fonte: `docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/40-review-r1.md`
+  — descoberto por `sdd-reviewer` na missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
+
 ### Idioma
 
 ### Custo e escala

@@ -1,6 +1,6 @@
 ---
 missao: 20261220-l7d-execucao-coordenacao-retomada
-atualizado: 2026-12-21 03:04
+atualizado: 2026-12-21 05:10
 ---
 
 # Checkpoint — Execução, coordenação e retomada
@@ -15,6 +15,7 @@ atualizado: 2026-12-21 03:04
 | I6 | Atraso do kit por caminhos de comportamento (#503) | `python3 -I -B - I6 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1` | done | 3ae3bafe |
 | I7 | Censo com logs ausentes no checkout atual (#508) | `python3 -I -B - I7 < <(sed -n '/^# BEGIN L7D$/,/^# END L7D$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/01-plano.md)` → `1 1 1` | done | 537f1d57 |
 | F1 | Respeitar o status bloqueado de QA antes do limite do TL;DR (reprodução F1 em 30-handoff-qa.md) | `qa_dir=docs/handoffs/20261220-l7d-execucao-coordenacao-retomada; if bash tests/check-autonomy.sh >/dev/null; then qa_rc=0; else qa_rc=$?; fi; printf '%s ' "$qa_rc"; python3 -I -B - F1 < <(sed -n '/^# BEGIN L7D$/,/^    if case == /{ /^    if case == /d; p; }' "$qa_dir/01-plano.md"; sed -n '/^# BEGIN QA F1$/,/^# END QA F1$/p' "$qa_dir/30-handoff-qa.md")` → `0 1 1 1 1 1 1` | done | 7a2bd771 |
+| R1 | Parar TICKET forçada com Jira desligado e comprovar as mitigações omitidas pela sonda | `d=docs/handoffs/20261220-l7d-execucao-coordenacao-retomada; o=$(bash tests/check-autonomy.sh 2>&1); rc=$?; printf '%s %s ' "$rc" "$(grep -c '^  ok    a forced TICKET with Jira disabled stops before admission when its handoff is blocked$' <<< "$o")"; if grep -qxF '# BEGIN REVIEW R1' "$d/20-handoff-exec.md"; then python3 -I -B - < <(sed -n '/^# BEGIN REVIEW R1$/,/^# END REVIEW R1$/p' "$d/20-handoff-exec.md"); else printf '%s\n' '0 0 0 0 0 0'; fi` → `0 1 1 1 1 1 1 1` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
