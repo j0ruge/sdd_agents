@@ -1537,15 +1537,47 @@ EOF
      "$1/EXEC-20260101-000000-aaaaaaaa.stream.jsonl" > "$1/REVIEW-20260101-000100-bbbbbbbb.json"
 }
 census_probes() {
-  local box out
+  local box repo linked out missing empty logdir rc=0
+  local mission=20260101-fixture
   box="$(mktemp -d "${TMPDIR:-/tmp}/sdd-census-XXXXXX")"
   PROBE_BOXES+=("$box")
-  ( cd "$box" && git init -q . && "$ROOT/bin/sdd" install >/dev/null 2>&1 \
+  repo="$box/main"
+  linked="$box/linked"
+  logdir="$repo/.sdd/logs/$mission"
+  ( mkdir -p "$repo" && cd "$repo" && git init -q -b main && "$ROOT/bin/sdd" install >/dev/null 2>&1 \
       && printf 'PROJECT_NAME="census"\nDEFAULT_BRANCH="main"\nTEST_CMD="true"\nHANDOFF_DIR="docs/handoffs"\n' > .sdd/config.sh \
-      && mkdir -p docs/handoffs/20260101-fixture && : > docs/handoffs/20260101-fixture/00-missao.md )
-  census_fixture "$box/.sdd/logs/20260101-fixture"
-  out="$( cd "$box" && "$ROOT/bin/sdd" census 20260101-fixture 2>&1 )" || true
-  if grep -qE '^  EXEC +sessions 1 +turns [0-9]+' <<< "$out"; then pass "census: EXEC counts its one session and its turns"
+      && mkdir -p "docs/handoffs/$mission" && : > "docs/handoffs/$mission/00-missao.md" \
+      && git add .sdd/config.sh "docs/handoffs/$mission/00-missao.md" \
+      && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm fixture \
+      && git worktree add -qb linked "$linked" ) || { fail "census: could not set up the linked worktree"; return; }
+  census_fixture "$linked/.sdd/logs/$mission"
+
+  missing="$( cd "$repo" && "$ROOT/bin/sdd" census "$mission" 2>&1 )" || rc=$?
+  if [ "$rc" -eq 0 ] && grep -qF "sdd census — $mission ($logdir)" <<< "$missing" \
+     && grep -qE '^  boot bill' <<< "$missing" && ! grep -qE '^  [A-Z]+ +sessions ' <<< "$missing"; then
+    pass "census: missing logs preserve the header, boot bill and successful exit"
+  else fail "census: unexpected report for missing logs (rc $rc): $missing"; fi
+  if grep -qF "No mission log directory at $logdir" <<< "$missing" \
+     && grep -qF "Run 'sdd census $mission' again from the worktree where the mission ran" <<< "$missing"; then
+    pass "census: missing logs name the path and where to rerun the command"
+  else fail "census: missing logs did not identify the directory and where to rerun"; fi
+
+  mkdir -p "$logdir"
+  rc=0
+  empty="$( cd "$repo" && "$ROOT/bin/sdd" census "$mission" 2>&1 )" || rc=$?
+  if [ "$rc" -eq 0 ] && grep -qE '^  boot bill' <<< "$empty" \
+     && ! grep -qE '^  [A-Z]+ +sessions |No mission log directory|where the mission ran' <<< "$empty"; then
+    pass "census: an existing empty directory keeps the boot bill without missing-directory advice"
+  else fail "census: unexpected report for empty logs (rc $rc): $empty"; fi
+
+  if ! out="$( cd "$linked" && "$ROOT/bin/sdd" census "$mission" 2>&1 )"; then
+    fail "census: could not read the linked worktree's logs: $out"
+    return
+  fi
+  if grep -qE 'No mission log directory|where the mission ran' <<< "$out"; then
+    fail "census: the worktree with logs received missing-directory advice"
+  else pass "census: the worktree with logs receives no missing-directory advice"; fi
+  if grep -qE '^  EXEC +sessions 1 +turns 2 ' <<< "$out"; then pass "census: EXEC counts its one session and its turns"
   else fail "census: EXEC row missing — got: $(head -3 <<< "$out" | tr '\n' '|' | cut -c1-160)"; fi
   if grep -qE '^  REVIEW .*denials 1' <<< "$out"; then pass "census: denials are summed off the result"
   else fail "census: REVIEW denials not 1"; fi
@@ -1586,8 +1618,8 @@ census_probes() {
   # apart — the mutant BOOT_handoff_whole_file escaped exactly that way before this line grew.
   { printf '## TL;DR\n\n'; head -c 400 /dev/zero | tr '\0' 'h'
     printf '\n\n## Evidence\n\n'; head -c 3000 /dev/zero | tr '\0' 'z'; printf '\n'; } \
-    > "$box/docs/handoffs/20260101-fixture/20-handoff-exec.md"
-  out2="$( cd "$box" && "$ROOT/bin/sdd" census 20260101-fixture 2>&1 )" || true
+    > "$linked/docs/handoffs/$mission/20-handoff-exec.md"
+  out2="$( cd "$linked" && "$ROOT/bin/sdd" census "$mission" 2>&1 )" || true
   if grep -qE '^  boot bill .*\(no handoff yet\) 0B' <<< "$out"; then pass "census: the boot bill survives a mission with no handoff yet"
   else fail "census: boot bill did not report an absent handoff"; fi
   if grep -qE '^  boot bill .*20-handoff-exec\.md [1-9][0-9]*B' <<< "$out2"; then pass "census: and names the most recent handoff once there is one"
@@ -1596,9 +1628,9 @@ census_probes() {
   # instead of a comment: on text, r2 sorts ABOVE r10, and a mission that reached a two-digit
   # review round would have its boot measured against a handoff two rounds stale.
   local out3
-  printf '## TL;DR\nx\n' > "$box/docs/handoffs/20260101-fixture/40-review-r2.md"
-  printf '## TL;DR\nxx\n' > "$box/docs/handoffs/20260101-fixture/40-review-r10.md"
-  out3="$( cd "$box" && "$ROOT/bin/sdd" census 20260101-fixture 2>&1 )" || true
+  printf '## TL;DR\nx\n' > "$linked/docs/handoffs/$mission/40-review-r2.md"
+  printf '## TL;DR\nxx\n' > "$linked/docs/handoffs/$mission/40-review-r10.md"
+  out3="$( cd "$linked" && "$ROOT/bin/sdd" census "$mission" 2>&1 )" || true
   if grep -qE '^  boot bill .*40-review-r10\.md [1-9][0-9]*B' <<< "$out3"; then pass "census: and prefers r10 to r2 — version order, not text order"
   else fail "census: boot bill picked text order — got: $(grep '^  boot bill' <<< "$out3" | cut -c1-140)"; fi
   # "Most recent" and "heaviest" are different questions, and only the second one a target can be

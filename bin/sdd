@@ -12538,6 +12538,10 @@ cmd_census() {
   dir="$(log_dir)"
   hd="$HANDOFF_DIR"; while [ "${hd%/}" != "$hd" ]; do hd="${hd%/}"; done
   step "sdd census — $MISSION ($dir)"
+  if [ ! -d "$dir" ]; then
+    dim "  No mission log directory at $dir."
+    dim "  Run 'sdd census $MISSION' again from the worktree where the mission ran."
+  fi
   for ph in TICKET EXEC QA REVIEW DOCS PR KAIZEN; do
     streams=(); jsons=()
     mapfile -t streams < <( ls -1 "$dir"/"$ph"-*.stream.jsonl 2>/dev/null || true )

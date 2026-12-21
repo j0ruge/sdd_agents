@@ -1496,6 +1496,10 @@ by name with its count. It is the instrument the 2026-09-03 spec measured its "b
 denials, 9 MCP servers, 104 tools in 43 sessions); the "after" of the hat's boundary is this command
 on the first mission after it.
 
+Session logs are local to the worktree. If the mission log directory is missing, the census shows
+the path it checked and tells you to rerun the command from the worktree where the mission ran. It
+still prints the boot bill and exits successfully.
+
 ### Context is not the bottleneck — measured, not assumed
 
 One session per phase is also what keeps the context window off the critical path, and until the
