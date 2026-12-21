@@ -111,3 +111,5 @@
 - 2026-12-21 15:36 · R4 · Correção em 60ed2e80. Os controles passaram de 1 0 0 0 1 0 a 1 1 1 1 1 1. A regra ausente e os dois marcadores trocados agora são recusados. O recibo atribui os testes ao SHA executado.
 
 - 2026-12-21 16:35 · R4 · Complemento em 78d5456b. O controle que remove só o comando pós-PR mudou de 1 1 1 1 1 1 0 para 1 1 1 1 1 1 1. O Check agora confere sdd checkout-owner e CHECKOUT-FREE na seção dedicada ao gate de PR.
+
+- 2026-12-21 17:07 · Suíte de publicação de 23 etapas e onze Checks aprovados no SHA `b6551ce9c43663bbfb6ad9827e5750a4bb4b46a5`. Os recibos independentes r3-full-suite.rc e r3-all-checks.rc retornaram 0.

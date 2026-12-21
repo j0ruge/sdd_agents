@@ -203,23 +203,41 @@ old_ordinal='(`kind: "no-work"`) — a única que para a linha'
 bad_detached=replace_once(manual,"Wait for it to report `CHECKOUT-FREE`","Wait for it to report `CHECKOUT-OWNER`")
 bad_post_pr=replace_once(manual,"and wait for `CHECKOUT-FREE`","and wait for `CHECKOUT-OWNER`")
 bad_post_pr_command=replace_once(manual,"Run `sdd checkout-owner` from that worktree","Check ownership from that worktree")
+bad_detached_command=replace_once(
+    manual, "Run `sdd checkout-owner` in that worktree. ", ""
+)
 receipt=(mission/"50-pr.md").read_text()
 verified=re.search(r"^verified_head: ([a-f0-9]{40})$",receipt,re.M)
 assert verified
-head=verified.group(1)
-receipt_ok=(
-    f"tests/run-all.sh e os onze Checks retornaram rc 0 no head {head}" in receipt
-    and f"Suíte de 23 etapas e onze Checks verdes no commit `{head}`" in receipt
-    and "passou no gate de QA do runner sobre o commit verificado" not in receipt
-)
+declared=verified.group(1)
+
+def receipt_ok(text):
+    verified=re.search(r"^verified_head: ([a-f0-9]{40})$",text,re.M)
+    if not verified:
+        return False
+    head=verified.group(1)
+    notes=(mission/"checkpoint-notas.md").read_text()
+    measured=re.findall(r"Suíte de publicação de 23 etapas e onze Checks aprovados no SHA `([a-f0-9]{40})`\.",notes)
+    if head not in measured:
+        return False
+    return (
+        f"tests/run-all.sh e os onze Checks retornaram rc 0 no head {head}" in text
+        and f"Suíte de 23 etapas e onze Checks verdes no commit `{head}`" in text
+        and "passou no gate de QA do runner sobre o commit verificado" not in text
+    )
+
+other="5466ce763f9b73261908774a1f0563f15eb2c1a6"
+assert declared!=other
 print(*(int(value) for value in (
     probe(manual,rule),
     not probe(manual,None),
     not probe(bad_detached,rule),
     not probe(bad_post_pr,rule),
     not probe(manual,replace_once(rule,ordinal_prefix,old_ordinal)),
-    receipt_ok,
+    receipt_ok(receipt),
     not probe(bad_post_pr_command,rule),
+    not probe(bad_detached_command,rule),
+    not receipt_ok(receipt.replace(declared,other)),
 )))
 # END REVIEW R4
 ```
