@@ -2,34 +2,36 @@
 missao: 20261220-l7d-execucao-coordenacao-retomada
 fase: QA
 status: done
-sessao: 01a296e2-c8db-7241-95fa-2b97df2125cd
-data: 2026-12-21 02:03
-gate: Em 3f255ace62f6b5fee1c2c2d9b76ebd327cec6097, bash tests/check-checkpoint.sh --green docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/checkpoint.md retornou 0 com I1–I7 verdes. bash tests/run-all.sh retornou 0 em 23 etapas, com 1040 âncoras de mutação válidas. bash tests/check-autonomy.sh mediu zero sessões e rc 3 nos relances bloqueados dos fixtures e o aviso de PR antes da nova derivação na primeira tentativa e no retry. bash tests/check-hat.sh comprovou o lançamento destacado, a recuperação por stash, a ajuda do teto e o censo com caminho e orientação apenas na ausência da pasta. bash tests/check-dry-run.sh confirmou o aviso de custo órfão com o subtotal preservado em US$ 12,40. bash tests/check-gates.sh confirmou o aviso de branch antes da aprovação lateral. bash tests/check-preflight.sh contou um commit comportamental no intervalo misto. A reprodução F1 abaixo contou 2, 1 e 2 sessões em QA bloqueada com TL;DR de 21 linhas.
-qa_tested_head: 3f255ace62f6b5fee1c2c2d9b76ebd327cec6097
+sessao: 01a2974e-4708-7573-a24a-cdc801e11c70
+data: 2026-12-21 04:06
+gate: "Em 0f871db3b9df30f7e80f4602cfa5d4fbad1ae6b3, bash tests/check-checkpoint.sh --green docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/checkpoint.md retornou 0 com os oito Checks verdes e F1 imprimiu 0 1 1 1 1 1 1. bash tests/run-all.sh retornou 0 em 23 etapas, com 1040 âncoras de mutação válidas. Na sonda F1, sdd run 20260101-fixture, sdd retry 20260101-fixture e sdd run 20260101-fixture --phase QA retornaram 3 com TL;DR de 20 e de 21 linhas. Cada chamada identificou o handoff, registrou um evento handoff-blocked de QA, abriu zero sessões e preservou o HEAD. bash tests/check-gates.sh confirmou a recusa do handoff done com 21 linhas. bash tests/check-hat.sh confirmou a recuperação por stash, a ajuda do teto e a orientação do censo quando falta a pasta de logs. bash tests/check-dry-run.sh confirmou LEFTOVER-COST com subtotal preservado. bash tests/check-preflight.sh contou um commit comportamental no intervalo misto."
+qa_tested_head: 0f871db3b9df30f7e80f4602cfa5d4fbad1ae6b3
 ---
 
 # Handoff — QA — Execução, coordenação e retomada
 
+> Escrito no fim de cada fase. A próxima fase é uma **sessão nova sem memória**: se algo que ela
+> precisa saber não está aqui (ou nos artefatos linkados), está perdido.
+
 ## TL;DR
 
-Percorri sete jornadas de terminal, cobrindo os nove achados da L7d. Os sete Checks de EXEC passaram.
-Encontrei um defeito em #472 e abri `F1` para o executor. O limite do TL;DR pode ocultar um handoff de QA já bloqueado.
-O ciclo gerou zero specs de navegador e zero decisões para o humano.
+Sete jornadas de terminal cobriram os nove achados da L7d. Um defeito de #472 virou `F1` e passou no reteste dos três relances.
+Os oito Checks e as 23 etapas da suíte passaram. O ciclo teve zero specs de navegador e zero decisões para o humano.
+REVIEW recebe a prova dos seis relances de F1, com zero sessões por chamada.
 
 ## Estado do repo
 
-- **Branch:** `codex/l7d-execucao-coordenacao-retomada`.
-- **Último commit avaliado:** `3f255ace62f6b5fee1c2c2d9b76ebd327cec6097` (`docs(exec): registra o reteste do gate da L7d`).
-- **Working tree:** limpa na partida. A suíte rodou em um clone descartável na mesma revisão.
-- **Suíte:** `bash tests/run-all.sh` → rc 0, 23 etapas verdes e 1040 âncoras de mutação válidas.
-- **E2E:** a configuração usa a CLI local, com `E2E_CMD` vazio e sem `APP_URL`.
+- **Branch** `codex/l7d-execucao-coordenacao-retomada`, sem upstream configurado.
+- **Último commit avaliado** `0f871db3b9df30f7e80f4602cfa5d4fbad1ae6b3` (`docs(exec): fecha F1 com evidência para o reteste de QA`).
+- **Working tree** limpa antes dos testes, executados em clone local descartável no mesmo SHA.
+- **Suíte** `bash tests/run-all.sh` retornou 0 em 23 etapas, com 1040 âncoras de mutação válidas.
+- **E2E** O percurso foi pela CLI. `E2E_CMD` está vazio e `APP_URL` está ausente da configuração.
 
 ## O que foi feito
 
-Os comandos abaixo rodaram em `3f255ace62f6b5fee1c2c2d9b76ebd327cec6097`. Os scripts de teste criaram repositórios descartáveis, com JIRA, `gh`, harness e custos simulados.
+Em `0f871db3b9df30f7e80f4602cfa5d4fbad1ae6b3`, `bash tests/check-checkpoint.sh --green docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/checkpoint.md` aprovou I1–I7 e F1. `bash tests/check-todo.sh --anchors TODO.md` mediu 76 âncoras, com zero fora do alvo. A suíte e a sonda de F1 usaram fixtures locais com serviços externos simulados.
 
-- `bash tests/check-checkpoint.sh --green docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/checkpoint.md` → rc 0 e sete Checks verdes.
-- `bash tests/check-todo.sh --anchors TODO.md` → rc 0, 76 âncoras medidas e zero fora do alvo.
+A primeira caminhada de QA, em `3f255ace62f6b5fee1c2c2d9b76ebd327cec6097`, registrou as observações abaixo. Os Checks e os sensores de suíte foram executados novamente no SHA avaliado neste fechamento.
 
 | Check e commit técnico | Jornada e observação |
 |---|---|
@@ -45,10 +47,10 @@ Os comandos abaixo rodaram em `3f255ace62f6b5fee1c2c2d9b76ebd327cec6097`. Os scr
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Sete incrementos técnicos retestados e F1 em `pending`. |
-| `30-handoff-qa.md` | Evidência da jornada offline e reprodução de F1. |
+| `checkpoint.md` | Oito Checks verdes e F1 em `done`, vinculada à correção `7a2bd771`. |
+| `30-handoff-qa.md` | Reprodução original e reteste offline de F1. |
 
-O registro `docs/qa/bugs/` não contém bug aberto vinculado a um F concluído desta missão.
+O registro `docs/qa/bugs/` tinha zero bugs abertos vinculados a F1.
 
 ### F1 — O limite do TL;DR mascara o handoff bloqueado de QA
 
@@ -97,7 +99,7 @@ python3 -I -B - F1 < <(
 # END QA F1
 ```
 
-**Observado.** A saída da sonda foi `0 0 0 1 1 1`. As seis chamadas retornaram 3. Com 21 linhas, a validação do TL;DR produziu estes resultados.
+**Observado antes da correção.** Em `3f255ace62f6b5fee1c2c2d9b76ebd327cec6097`, a saída da sonda foi `0 0 0 1 1 1`. As seis chamadas retornaram 3. Com 21 linhas, a validação do TL;DR produziu estes resultados.
 
 | Comando | Chamadas ao harness e sessões no ledger | Escalada no ledger | Git |
 |---|---:|---|---|
@@ -109,13 +111,13 @@ No controle de 20 linhas, as três chamadas registraram zero sessões e uma úni
 
 **Esperado.** Com 21 ou 20 linhas, os três comandos retornam 3, identificam o handoff de QA no terminal, registram um único `handoff-blocked` de QA, preservam HEAD e abrem zero sessões. A saída esperada é `1 1 1 1 1 1`.
 
-**Ponto para EXEC.** `gate_QA` chama `handoff_tldr_ok` em `bin/sdd:1984` antes de ler `status`. Na recusa de formato, retorna com `GATE_HANDOFF_BLOCKED=0`. Dar precedência ao bloqueio explícito tanto na derivação quanto na consulta da fase forçada. Preservar a recusa de TL;DR acima do limite para os handoffs que seguem para validação. Acrescentar a regressão na família de handoffs bloqueados em `tests/check-autonomy.sh`.
+**Causa e correção.** `gate_QA` retornava ao recusar o formato do TL;DR antes de armar `GATE_HANDOFF_BLOCKED`. Em `7a2bd771`, o gate dá precedência ao `status: blocked`. O sensor `tests/check-autonomy.sh` cobre as seis chamadas. O controle de `tests/check-gates.sh` confirmou que um handoff `done` com 21 linhas segue recusado.
 
-**Reteste.** Pendente de EXEC.
+**Reteste.** Em `0f871db3b9df30f7e80f4602cfa5d4fbad1ae6b3`, o comando de reprodução acima imprimiu `1 1 1 1 1 1`. Com 20 ou 21 linhas, cada relance retornou 3, nomeou `30-handoff-qa.md` uma vez no aviso `BLOCKED in QA` e registrou exatamente um evento `QA / handoff-blocked`. As seis chamadas abriram zero sessões, fizeram zero chamadas ao harness e preservaram HEAD. O Check de F1 combinou a saída 0 do sensor com a sonda e imprimiu `0 1 1 1 1 1 1`.
 
 ## Boot da próxima fase
 
-Com F1 em `pending`, EXEC começa pela reprodução acima. Depois do commit da correção, QA repete a jornada de terminal e o Check com `bash tests/check-checkpoint.sh --green docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/checkpoint.md`. REVIEW deve ler `00-missao.md`, `01-plano.md`, `checkpoint.md` e este handoff atualizado com o SHA do reteste.
+REVIEW lê `00-missao.md`, `01-plano.md`, `checkpoint.md` e a seção F1 deste handoff. Da raiz, rode `bash tests/check-checkpoint.sh --green docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/checkpoint.md`. Confira `0 1 1 1 1 1 1` em F1 e confronte a correção `7a2bd771` com os seis relances do fixture. O SHA avaliado está em `qa_tested_head`.
 
 ## Pendências / Decisions for a Human
 
@@ -123,9 +125,9 @@ Nenhuma decisão de QA.
 
 ## Riscos e não-feitos
 
-- F1 ainda admite sessões sobre um handoff cujo bloqueio explícito ficou encoberto pela recusa de formato.
-- As jornadas mediram coordenação, mensagens e contabilidade local com serviços simulados. A publicação e a reconciliação do espelho pertencem aos atos posteriores do plano.
-- O sandbox recusou a remoção do clone descartável `.sdd-tmpguard-qa.fLIWP2`. O clone ficou no checkout como diretório ignorado, com a execução da suíte já encerrada.
+- As jornadas usaram serviços simulados. Publicação e reconciliação do espelho pertencem aos atos posteriores do plano.
+- Os três testes opcionais de Codex nativo ficaram `skipped` na configuração padrão da suíte.
+- O sandbox recusou o `rm -rf` do clone descartável `.sdd-tmpguard-qa-close.oP8oQL`. O diretório ignorado ficou no checkout após o encerramento dos testes.
 
 ## Achados fora de escopo
 
