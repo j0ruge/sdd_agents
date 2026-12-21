@@ -2,10 +2,10 @@
 missao: 20261220-l7d-execucao-coordenacao-retomada
 fase: QA
 status: done
-sessao: 01a2974e-4708-7573-a24a-cdc801e11c70
-data: 2026-12-21 04:06
-gate: "Em 0f871db3b9df30f7e80f4602cfa5d4fbad1ae6b3, bash tests/check-checkpoint.sh --green docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/checkpoint.md retornou 0 com os oito Checks verdes e F1 imprimiu 0 1 1 1 1 1 1. bash tests/run-all.sh retornou 0 em 23 etapas, com 1040 âncoras de mutação válidas. Na sonda F1, sdd run 20260101-fixture, sdd retry 20260101-fixture e sdd run 20260101-fixture --phase QA retornaram 3 com TL;DR de 20 e de 21 linhas. Cada chamada identificou o handoff, registrou um evento handoff-blocked de QA, abriu zero sessões e preservou o HEAD. bash tests/check-gates.sh confirmou a recusa do handoff done com 21 linhas. bash tests/check-hat.sh confirmou a recuperação por stash, a ajuda do teto e a orientação do censo quando falta a pasta de logs. bash tests/check-dry-run.sh confirmou LEFTOVER-COST com subtotal preservado. bash tests/check-preflight.sh contou um commit comportamental no intervalo misto."
-qa_tested_head: 0f871db3b9df30f7e80f4602cfa5d4fbad1ae6b3
+sessao: 01a297de-79ac-7162-86f7-db23aaefee0a
+data: 2026-12-21 06:40
+gate: "No SHA 93296afee2eabf190ab58ffd0653704a39b7235a, `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" bash tests/run-all.sh` retornou 0 em 23 etapas e imprimiu `suite green`. `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" bash tests/check-checkpoint.sh --green docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/checkpoint.md` retornou 0 nos nove Checks. `bash tests/check-autonomy.sh` confirmou os bloqueios antes da admissão e o aviso de PR antes da conferência final. Na sonda F1, `sdd run 20260101-fixture`, `sdd retry 20260101-fixture` e `sdd run 20260101-fixture --phase QA` retornaram 3 com TL;DR de 20 e 21 linhas, zero sessões e uma escalada QA por invocação. Em R1, `sdd run 20260101-fixture --phase TICKET --max-phases 1` com Jira desligado e handoff bloqueado retornou 3, abriu zero sessões, preservou HEAD e emitiu uma escalada TICKET. `bash tests/check-hat.sh` confirmou a retomada por stash, a ajuda do teto e a orientação do censo. `bash tests/check-dry-run.sh` confirmou `LEFTOVER-COST` com subtotal preservado. `bash tests/check-gates.sh` confirmou a aprovação na branch esperada e `bash tests/check-preflight.sh` contou um commit comportamental no intervalo misto."
+qa_tested_head: 93296afee2eabf190ab58ffd0653704a39b7235a
 ---
 
 # Handoff — QA — Execução, coordenação e retomada
@@ -15,42 +15,41 @@ qa_tested_head: 0f871db3b9df30f7e80f4602cfa5d4fbad1ae6b3
 
 ## TL;DR
 
-Sete jornadas de terminal cobriram os nove achados da L7d. Um defeito de #472 virou `F1` e passou no reteste dos três relances.
-Os oito Checks e as 23 etapas da suíte passaram. O ciclo teve zero specs de navegador e zero decisões para o humano.
-REVIEW recebe a prova dos seis relances de F1, com zero sessões por chamada.
+Sete jornadas da CLI cobriram os nove achados da L7d. F1, o único defeito encaminhado por QA, passou nos seis relances.
+Em R1, a TICKET forçada respeitou o handoff bloqueado com Jira desligado. Os nove Checks e as 23 etapas da suíte passaram.
+O ciclo terminou com zero novos defeitos, zero specs de navegador e zero decisões para o humano.
 
 ## Estado do repo
 
 - **Branch** `codex/l7d-execucao-coordenacao-retomada`, sem upstream configurado.
-- **Último commit avaliado** `0f871db3b9df30f7e80f4602cfa5d4fbad1ae6b3` (`docs(exec): fecha F1 com evidência para o reteste de QA`).
-- **Working tree** limpa antes dos testes, executados em clone local descartável no mesmo SHA.
-- **Suíte** `bash tests/run-all.sh` retornou 0 em 23 etapas, com 1040 âncoras de mutação válidas.
-- **E2E** O percurso foi pela CLI. `E2E_CMD` está vazio e `APP_URL` está ausente da configuração.
+- **Último commit avaliado** `93296afee2eabf190ab58ffd0653704a39b7235a` (`docs(exec): registra o fechamento de R1`).
+- **Working tree** limpa antes do reteste. As jornadas executaram em fixtures descartáveis.
+- **Suíte** `SDD_MUTATION_FIXTURE_ROOT="$PWD" bash tests/run-all.sh` retornou 0 em 23 etapas, com 1040 âncoras de mutação válidas.
+- **E2E** O percurso foi pela CLI. `E2E_CMD` está vazio e `APP_URL` está ausente de `.sdd/config.sh`.
 
 ## O que foi feito
 
-Em `0f871db3b9df30f7e80f4602cfa5d4fbad1ae6b3`, `bash tests/check-checkpoint.sh --green docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/checkpoint.md` aprovou I1–I7 e F1. `bash tests/check-todo.sh --anchors TODO.md` mediu 76 âncoras, com zero fora do alvo. A suíte e a sonda de F1 usaram fixtures locais com serviços externos simulados.
+Na árvore indicada em `qa_tested_head`, `SDD_MUTATION_FIXTURE_ROOT="$PWD" bash tests/check-checkpoint.sh --green docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/checkpoint.md` retornou 0 para I1–I7, F1 e R1. A variável aponta para uma raiz gravável fora de `/tmp`, exigida pelo controle de autonomia. `bash tests/check-todo.sh --anchors TODO.md` confirmou 78 âncoras, todas no alvo.
 
-A primeira caminhada de QA, em `3f255ace62f6b5fee1c2c2d9b76ebd327cec6097`, registrou as observações abaixo. Os Checks e os sensores de suíte foram executados novamente no SHA avaliado neste fechamento.
-
-| Check e commit técnico | Jornada e observação |
+| Check e commit técnico | Jornada e observação no reteste |
 |---|---|
-| I1 · `68b5b41a` · #472 | `bash tests/check-autonomy.sh` exerce `sdd run`, `sdd retry` e fase forçada. Os handoffs bloqueados de TICKET, QA, REVIEW e PR dos fixtures produziram rc 3, zero sessões e uma escalada da fase correta por invocação. Um TL;DR de 21 linhas expôs o caso F1. |
-| I2 · `5f4359b5` · #479 e #485 | `bash tests/check-hat.sh` validou o fork de `setsid -f nohup` em shell sem job control, os redirecionamentos e a recuperação da edição rastreada e do arquivo novo por stash identificado. Em uma retomada no fixture, `sdd run 20260101-fixture` parou com rc 3 e zero sessões. Após registrar a decisão e commitar a linha como `pending`, `sdd run 20260101-fixture --max-phases 1` retornou 0 com uma chamada ao harness simulado. |
-| I3 · `f697d3f7` · #480 e #484 | `bash tests/check-hat.sh` conferiu `sdd run --help` e `sdd retry --help`. `bash tests/check-dry-run.sh` observou `LEFTOVER-COST` logo depois de `LEFTOVER`, subtotal de US$ 12,40 antes e depois e campos de custo desconhecido em `?`. A árvore suja com streams fechados ou já tratados ficou sem aviso adicional. |
-| I4 · `c0575ee4` · #483 | `bash tests/check-autonomy.sh` executou `sdd run 20260101-fixture --phase PR` com publicação simulada. Na primeira tentativa e no retry, o aviso saiu depois de `ok gate PR` e antes da pendência de PLAN. A sonda contou uma e duas chamadas ao harness, respectivamente, e ambos os comandos retornaram 2 pela pendência de PLAN. |
-| I5 · `b356335d` · #487 | `bash tests/check-gates.sh`, bloco 3c, verificou `sdd approve` com JIRA simulado. A base configurada ficou sem aviso de risco. No checkout lateral o aviso citou as duas branches e o destino do plano antes de `[y/N]`. A recusa preservou a árvore e a aprovação manteve o destino previsto. |
-| I6 · `3ae3bafe` · #503 | `bash tests/check-preflight.sh` comparou refs locais. O atraso somente no TODO saiu como informação. No intervalo misto, o alerta informou um commit em caminhos de comportamento. |
-| I7 · `537f1d57` · #508 | `bash tests/check-hat.sh` validou o censo nos três estados. Na repetição direta de `sdd census 20260102-fixture-census`, os três retornaram 0 e mostraram o boot bill. No principal sem pasta, apareceram o caminho local e a instrução para repetir no checkout da execução. Com a pasta vazia saiu só o relatório de boot. No checkout ligado, EXEC mostrou 1 sessão, 2 turns e 0 denials e REVIEW mostrou 1 sessão, 3 turns e 1 denial. |
+| I1 · `68b5b41a` · #472 | `bash tests/check-autonomy.sh` percorreu `sdd run`, `sdd retry` e fase forçada. Os handoffs bloqueados de TICKET, QA, REVIEW e PR devolveram rc 3, zero sessões e uma escalada da fase correta. O controle de bloqueio declarado durante a sessão de QA admitiu a sessão e encerrou a execução. |
+| I2 · `5f4359b5` · #479 e #485 | A sonda I2 conferiu a receita de retomada no guia e na ajuda. `bash tests/check-hat.sh` confirmou que `setsid -f nohup` lançou um filho em sessão própria, com streams redirecionados. O stash identificado recuperou a edição rastreada e o arquivo novo. |
+| I3 · `f697d3f7` · #480 e #484 | `bash tests/check-hat.sh` confirmou a ajuda de `sdd run --help` e `sdd retry --help` sobre `--budget-override`. `bash tests/check-dry-run.sh` confirmou `LEFTOVER-COST` imediatamente após `LEFTOVER`, com subtotal de US$ 12,40 e custos desconhecidos em `?`. A árvore suja com streams encerrados ou já tratados ficou sem aviso adicional. |
+| I4 · `c0575ee4` · #483 | A sonda I4 executou `sdd run 20260101-fixture --phase PR` com publicação simulada. Na primeira tentativa e no retry, o aviso saiu entre o sucesso do gate de PR e a pendência de PLAN. A sonda contou uma e duas chamadas ao harness, respectivamente, e ambos os percursos retornaram 2 pela pendência de PLAN. |
+| I5 · `b356335d` · #487 | `bash tests/check-gates.sh` percorreu `sdd approve` com Jira simulado. No checkout lateral, o aviso citou as duas branches e o risco para o plano antes de `[y/N]`. Na base, a aprovação fez o commit sem aviso de risco. A recusa preservou os artefatos, a branch e HEAD. |
+| I6 · `3ae3bafe` · #503 | `bash tests/check-preflight.sh` comparou refs locais. O atraso só do TODO e da catraca saiu uma vez em stdout. No intervalo misto, um commit que tocou dois caminhos de comportamento foi contado uma vez no aviso em stderr. |
+| I7 · `537f1d57` · #508 | `bash tests/check-hat.sh` conferiu `sdd census 20260101-fixture`. Sem a pasta de logs, retornou 0, preservou cabeçalho e boot bill, identificou o caminho local e orientou a repetir a consulta no checkout da execução. Com pasta vazia, preservou o relatório de boot. Com logs no worktree ligado, contou uma sessão e dois turnos de EXEC e uma recusa de REVIEW. |
 
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Oito Checks verdes e F1 em `done`, vinculada à correção `7a2bd771`. |
-| `30-handoff-qa.md` | Reprodução original e reteste offline de F1. |
+| `checkpoint.md` | Nove Checks verdes, com F1 e R1 em `done` e seus commits técnicos. |
+| `20-handoff-exec.md` | Evidência da correção `8777bbc7` e a sonda das seis mitigações de R1. |
+| `30-handoff-qa.md` | Reprodução original de F1 e resultados dos retestes offline de F1 e R1. |
 
-O registro `docs/qa/bugs/` tinha zero bugs abertos vinculados a F1.
+As seis entradas de `docs/qa/bugs/` estão em `fixed` ou `verified`. A reprodução de F1 está neste handoff.
 
 ### F1 — O limite do TL;DR mascara o handoff bloqueado de QA
 
@@ -113,11 +112,19 @@ No controle de 20 linhas, as três chamadas registraram zero sessões e uma úni
 
 **Causa e correção.** `gate_QA` retornava ao recusar o formato do TL;DR antes de armar `GATE_HANDOFF_BLOCKED`. Em `7a2bd771`, o gate dá precedência ao `status: blocked`. O sensor `tests/check-autonomy.sh` cobre as seis chamadas. O controle de `tests/check-gates.sh` confirmou que um handoff `done` com 21 linhas segue recusado.
 
-**Reteste.** Em `0f871db3b9df30f7e80f4602cfa5d4fbad1ae6b3`, o comando de reprodução acima imprimiu `1 1 1 1 1 1`. Com 20 ou 21 linhas, cada relance retornou 3, nomeou `30-handoff-qa.md` uma vez no aviso `BLOCKED in QA` e registrou exatamente um evento `QA / handoff-blocked`. As seis chamadas abriram zero sessões, fizeram zero chamadas ao harness e preservaram HEAD. O Check de F1 combinou a saída 0 do sensor com a sonda e imprimiu `0 1 1 1 1 1 1`.
+**Reteste.** No SHA `93296afee2eabf190ab58ffd0653704a39b7235a`, o comando de reprodução acima imprimiu `1 1 1 1 1 1`. Os seis relances retornaram 3, identificaram `30-handoff-qa.md` uma vez no terminal, registraram uma escalada `QA / handoff-blocked` por chamada e preservaram HEAD. A contagem de chamadas ao stub e de sessões no ledger ficou em zero. `bash tests/check-gates.sh` manteve a recusa do handoff `done` com 21 linhas. O Check combinou a saída 0 do sensor com a sonda e imprimiu `0 1 1 1 1 1 1`.
+
+### R1 — A TICKET forçada respeita o handoff bloqueado com Jira desligado
+
+Repeti `sdd run 20260101-fixture --phase TICKET --max-phases 1` com `10-ticket.md` em `blocked`. Com `JIRA_ENABLED=false` ou `true`, o comando retornou 3, fez zero chamadas ao harness simulado, registrou zero sessões, preservou HEAD e emitiu um aviso `BLOCKED in TICKET — 10-ticket.md` e uma escalada `TICKET / handoff-blocked` por invocação.
+
+No controle sem handoff e com Jira desligado, a chamada forçada retornou 0 com uma sessão TICKET. No controle de derivação, com Jira desligado, handoff bloqueado e sem `--phase TICKET`, `sdd run 20260101-fixture --max-phases 1` retornou 0 com uma sessão EXEC na sonda local. No fixture de `bash tests/check-autonomy.sh`, a mesma derivação abriu uma sessão REVIEW, pois EXEC e QA já estavam satisfeitos.
+
+O Check R1 retornou `0 1 1 1 1 1 1 1`. Depois do rc 0 da autonomia e da confirmação da TICKET forçada, os seis últimos valores confirmam as mitigações de I1, I2, I3, I5, I6 e I7.
 
 ## Boot da próxima fase
 
-REVIEW lê `00-missao.md`, `01-plano.md`, `checkpoint.md` e a seção F1 deste handoff. Da raiz, rode `bash tests/check-checkpoint.sh --green docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/checkpoint.md`. Confira `0 1 1 1 1 1 1` em F1 e confronte a correção `7a2bd771` com os seis relances do fixture. O SHA avaliado está em `qa_tested_head`.
+REVIEW começa pelas entradas F1 e R1 acima e pelo `checkpoint.md`. Da raiz, execute `SDD_MUTATION_FIXTURE_ROOT="$PWD" bash tests/check-checkpoint.sh --green docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/checkpoint.md`. Confira `0 1 1 1 1 1 1` em F1 e `0 1 1 1 1 1 1 1` em R1. A seção R1 de `20-handoff-exec.md` mapeia as seis mitigações aos sensores. O SHA efetivamente avaliado está em `qa_tested_head`.
 
 ## Pendências / Decisions for a Human
 
@@ -125,10 +132,10 @@ Nenhuma decisão de QA.
 
 ## Riscos e não-feitos
 
-- As jornadas usaram serviços simulados. Publicação e reconciliação do espelho pertencem aos atos posteriores do plano.
-- Os três testes opcionais de Codex nativo ficaram `skipped` na configuração padrão da suíte.
-- O sandbox recusou o `rm -rf` do clone descartável `.sdd-tmpguard-qa-close.oP8oQL`. O diretório ignorado ficou no checkout após o encerramento dos testes.
+- Jira, `gh`, harness e custos foram simulados em fixtures locais. Publicação e reconciliação do espelho seguem os atos previstos no plano.
+- Os três testes opcionais do Codex nativo ficaram em `skipped` na configuração padrão.
+- A rodada completa de mutações permanece reservada ao fechamento da campanha. A suíte desta fase conferiu as âncoras.
 
 ## Achados fora de escopo
 
-Nenhum achado confirmado fora do escopo.
+A REVIEW já registrou no `TODO.md` a atualização do recibo do plano na retomada e as portas pré-sessão na tabela de autonomia. O reteste terminou com zero achados adicionais.
