@@ -1561,7 +1561,7 @@ gate_PLAN() {
 
 gate_TICKET() {
   GATE_HANDOFF_BLOCKED=0
-  if [ "$JIRA_ENABLED" != "true" ]; then GATE_WHY="JIRA_ENABLED=false — phase skipped"; return 0; fi
+  if [ "$JIRA_ENABLED" != "true" ] && [ "${1:-}" != "--handoff-only" ]; then GATE_WHY="JIRA_ENABLED=false — phase skipped"; return 0; fi
   local t="$MISSION_DIR/10-ticket.md"
   [ -f "$t" ] || { GATE_WHY="missing 10-ticket.md"; return 1; }
   # `blocked` here is the ticket hat saying no issue could be opened — no sprint, no acli, no

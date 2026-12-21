@@ -71,7 +71,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-executor` na missão `20261126-l5c-o-runner-as-notas-e-o-turno` (2026-11-30)
 
 - [ ] **O teste do retry de REVIEW perde a segunda sessão** —
-  `tests/check-autonomy.sh:5864` (`hat-count`) — no TEST_CMD de base, o caso registrou uma sessão em vez de duas.
+  `tests/check-autonomy.sh:5886` (`hat-count`) — no TEST_CMD de base, o caso registrou uma sessão em vez de duas.
   Direção: exibir o motivo do primeiro bloqueio e validar que o fixture chega ao retry antes de medir o chapéu.
   Fonte: `docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/checkpoint-notas.md`
   — descoberto por `sdd-executor` na missão `20261126-l5c-o-runner-as-notas-e-o-turno` (2026-11-30)
@@ -272,7 +272,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   RECURRED 1: dotp-remake/20261118-plano-7-c-o-hud-e-a-pilha (2026-11-20)
 
 - [ ] **O `failure-modes.md` solta a run com `setsid nohup`, e assim ela segue filha da tarefa que o host mata** —
-  `docs/failure-modes.md:882` (`setsid -f nohup`) — sem `-f`, o `setsid` de um shell sem job control fica no mesmo
+  `docs/failure-modes.md:883` (`setsid -f nohup`) — sem `-f`, o `setsid` de um shell sem job control fica no mesmo
   PID, filho do shell (medido: com `-w` o `PPID` é o shell; com `-f`, um pai fora dele). Na 7c do `dotp-remake`, o
   `setsid -w nohup sdd run …` numa tarefa de fundo do Claude Code morreu no corte de memória com a sessão ociosa:
   `run-2.log` sem `rc=`, a `159ca22a` (I6) aberta, 47 entradas sujas. `git stash -u` e o relance por `setsid -f`

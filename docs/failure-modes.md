@@ -246,6 +246,7 @@ per run and the pipeline goes on building against a decision that no longer exis
 **Symptom** — `sdd run` and `sdd retry` exit with code 3 and name the phase, the handoff and
 the reason. The ledger records one `handoff-blocked` event. When the handoff was already blocked
 on disk, the command stops before opening a session or recording a retry or override intervention.
+This includes an explicit `sdd run --phase TICKET` with `JIRA_ENABLED=false`.
 If a session writes the block during `sdd run`, the runner escalates after that session.
 
 **Cause** — The selected phase's gate read `status: blocked` in `10-ticket.md`,

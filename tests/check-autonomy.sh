@@ -2262,8 +2262,31 @@ assert_eq "retry after the ticket block is cleared admits one session" \
   "3|1|blocked|retry-gate-red|1" "$(blocked_shape "$rc")|$(wc -l < "$HANDOFF_CALLS")"
 
 sed -i 's/^JIRA_ENABLED=true$/JIRA_ENABLED=false/' .sdd/config.sh
+printf -- '---\nfase: TICKET\nstatus: blocked\n---\n' > "$MDIR/10-ticket.md"
+git add -A && git commit -qm "chore: ticket declares blocked, Jira off"
+reset_handoff_probe
+ticket_head="$(git rev-parse HEAD)"
+out="$("$SDD" run "$MISSION" --phase TICKET --max-phases 1 2>&1)"; rc=$?
+ticket_escalations="$(jq -sc '[.[] | select(.event == "blocked") | [.phase, .kind, .gate_why]]' "$LEDGER")"
+assert_eq "a forced TICKET with Jira disabled stops before admission when its handoff is blocked" \
+  "3|0|blocked|handoff-blocked|0|$ticket_head|1|[[\"TICKET\",\"handoff-blocked\",\"10-ticket.md has status: blocked\"]]" \
+  "$(blocked_shape "$rc")|$(wc -l < "$HANDOFF_CALLS")|$(git rev-parse HEAD)|$(grep -Fc 'BLOCKED in TICKET — 10-ticket.md' <<< "$out")|$ticket_escalations"
+
+reset_handoff_probe
+"$SDD" run "$MISSION" --max-phases 1 >/dev/null 2>&1; rc=$?
+assert_eq "derived execution skips a blocked TICKET when Jira is disabled" \
+  "0|1|null|null|1|REVIEW" \
+  "$(blocked_shape "$rc")|$(wc -l < "$HANDOFF_CALLS")|$(jq -r 'select(.event == "session").phase' "$LEDGER")"
+
+rm "$MDIR/10-ticket.md"
+git add -A && git commit -qm "chore: leave no ticket handoff with Jira off"
+reset_handoff_probe
+"$SDD" run "$MISSION" --phase TICKET --max-phases 1 >/dev/null 2>&1; rc=$?
+assert_eq "a forced TICKET with Jira disabled still opens a session without a handoff" \
+  "0|1|null|null|1|TICKET" \
+  "$(blocked_shape "$rc")|$(wc -l < "$HANDOFF_CALLS")|$(jq -r 'select(.event == "session").phase' "$LEDGER")"
+
 cp "$OUTSIDE/00-missao.before-ticket" "$MDIR/00-missao.md"
-rm -f "$MDIR/10-ticket.md"
 for lines in 20 21; do
   echo "== preexisting QA block with a $lines-line TL;DR =="
   {

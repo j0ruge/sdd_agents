@@ -6036,7 +6036,15 @@ cat > "$PHDIR/checkpoint.md" <<'EOF'
 | I1 | fatia de fixture | `true` → `0` | pending | — |
 EOF
 approval_fixture_risks "$PHDIR"
+PH_PATH="docs/handoffs/$PH"
+PH_ARTIFACTS=("$PHDIR/00-missao.md" "$PHDIR/01-plano.md" "$PHDIR/checkpoint.md")
+ph_plan_content() {
+  sed 's/^aprovacao: .*/aprovacao:/' "$PHDIR/00-missao.md" | git hash-object --stdin
+  git hash-object "$PHDIR/01-plano.md" "$PHDIR/checkpoint.md"
+}
 PH_HEAD_0="$(git rev-parse HEAD)"
+PH_BASE_BEFORE="$(git status --porcelain --untracked-files=all)"
+PH_BASE_CONTENT="$(git hash-object "${PH_ARTIFACTS[@]}")"
 PH_BASE_OUT="$( PHASE_ENGINE=claude "$SDD" approve "$PH" 2>&1 <<< "n" )"; PH_BASE_RC=$?
 if [ "$PH_BASE_RC" -eq 0 ] && grep -qF 'not approved' <<< "$PH_BASE_OUT" \
    && ! grep -qE 'you are on the base branch|TICKET cuts from' <<< "$PH_BASE_OUT"; then
@@ -6045,11 +6053,14 @@ else
   fail "approval on the configured base is quiet when TICKET will cut the branch" \
        "rc 0 after n and no branch warning" "rc $PH_BASE_RC, $PH_BASE_OUT"
 fi
+assert_eq "declining approval on the configured base preserves the plan and git state" \
+  "$PH_HEAD_0 approve-integration $PH_BASE_BEFORE $PH_BASE_CONTENT" \
+  "$(git rev-parse HEAD) $(git branch --show-current) $(git status --porcelain --untracked-files=all) $(git hash-object "${PH_ARTIFACTS[@]}")"
 
 git checkout -qb approve-side || exit 1
 sed -i 's/^branch: .*/branch:/' "$PHDIR/00-missao.md"
 PH_BEFORE="$(git status --porcelain --untracked-files=all)"
-PH_MISSION_0="$(git hash-object "$PHDIR/00-missao.md")"
+PH_SIDE_CONTENT="$(git hash-object "${PH_ARTIFACTS[@]}")"
 PH_SIDE_OUT="$( PHASE_ENGINE=claude "$SDD" approve "$PH" 2>&1 <<< "n" )"; PH_SIDE_RC=$?
 PH_WARN_AT="$(awk '/warn .*approve-side.*approve-integration.*TICKET cuts from.*may not carry this plan/ { print NR; exit }' <<< "$PH_SIDE_OUT")"
 PH_ASK_AT="$(awk '/approve this plan/ { print NR; exit }' <<< "$PH_SIDE_OUT")"
@@ -6062,8 +6073,8 @@ else
        "rc 0 after n and one warning before the prompt naming both branches and the risk" "rc $PH_SIDE_RC, $PH_SIDE_OUT"
 fi
 assert_eq "declining approval leaves the tip, branch and pending artifacts alone" \
-  "$PH_HEAD_0 approve-side $PH_MISSION_0 $PH_BEFORE" \
-  "$(git rev-parse HEAD) $(git branch --show-current) $(git hash-object "$PHDIR/00-missao.md") $(git status --porcelain --untracked-files=all)"
+  "$PH_HEAD_0 approve-side $PH_SIDE_CONTENT $PH_BEFORE" \
+  "$(git rev-parse HEAD) $(git branch --show-current) $(git hash-object "${PH_ARTIFACTS[@]}") $(git status --porcelain --untracked-files=all)"
 
 PH_CODEX_OUT="$( PHASE_ENGINE=codex "$SDD" approve "$PH" 2>&1 <<< "n" )"; PH_CODEX_RC=$?
 assert_eq "Codex approval does not promise a branch cut by TICKET" "0 1 0" \
@@ -6081,6 +6092,7 @@ assert_eq "approval on the declared mission branch has no TICKET warning or swit
   "$PH_DECLARED_RC $(grep -cF 'not approved' <<< "$PH_DECLARED_OUT") $(grep -cE 'TICKET cuts from|approving switches to the branch' <<< "$PH_DECLARED_OUT")"
 
 sed -i 's/^branch: approve-side$/branch: <tipo>/' "$PHDIR/00-missao.md"
+PH_SIDE_CONTENT="$(ph_plan_content)"
 PH_OUT="$( PHASE_ENGINE=claude "$SDD" approve "$PH" 2>&1 <<< "y" )"; PH_RC=$?
 PH_CURRENT="$(git branch --show-current)"
 PH_TOUCHED="$(git show --name-only --format= HEAD)"
@@ -6101,9 +6113,34 @@ else
        "rc 0, one commit with all four artifacts on approve-side, configured base unmoved" \
        "rc $PH_RC, on '$PH_CURRENT', files: ${PH_TOUCHED//$'\n'/ · }, out: $PH_OUT"
 fi
+assert_eq "approval on the current branch commits the original plan and checkpoint" \
+  "$PH_SIDE_CONTENT 0" "$(ph_plan_content) $(git diff --quiet HEAD -- "$PHDIR"; printf '%s' "$?")"
 PH_CODEX_WHY="$( PHASE_ENGINE=codex "$SDD" why "$PH" PLAN 2>&1 )"
 assert_eq "the approved placeholder still requires a real mission branch for Codex" "1" \
   "$(grep -cF 'Codex requires a real mission branch in 00-missao.md' <<< "$PH_CODEX_WHY")"
+
+PH_SIDE_HEAD="$(git rev-parse HEAD)"
+git checkout -q approve-integration && mkdir -p "$PHDIR" || exit 1
+git show "$PH_SIDE_HEAD:$PH_PATH/00-missao.md" | sed 's/^aprovacao: .*/aprovacao:/' > "$PHDIR/00-missao.md" || exit 1
+git show "$PH_SIDE_HEAD:$PH_PATH/01-plano.md" > "$PHDIR/01-plano.md" || exit 1
+git show "$PH_SIDE_HEAD:$PH_PATH/checkpoint.md" > "$PHDIR/checkpoint.md" || exit 1
+PH_BASE_CONTENT="$(ph_plan_content)"
+PH_BASE_OUT="$( PHASE_ENGINE=claude "$SDD" approve "$PH" 2>&1 <<< "y" )"; PH_BASE_RC=$?
+if [ "$PH_BASE_RC" -eq 0 ] \
+   && [ "$(git branch --show-current)" = approve-integration ] \
+   && [ "$(git show -s --format=%P HEAD)" = "$PH_HEAD_0" ] \
+   && [ "$(git rev-parse approve-side)" = "$PH_SIDE_HEAD" ] \
+   && [ "$(ph_plan_content)" = "$PH_BASE_CONTENT" ] \
+   && [ "$(git ls-files -- "${PH_ARTIFACTS[@]}" | wc -l)" -eq 3 ] \
+   && git diff --quiet HEAD -- "$PHDIR" \
+   && grep -q '^aprovacao: humano-' "$PHDIR/00-missao.md" \
+   && ! grep -qE 'you are on the base branch|TICKET cuts from' <<< "$PH_BASE_OUT"; then
+  pass "approval on the configured base commits the plan there without a warning"
+else
+  fail "approval on the configured base commits the plan there without a warning" \
+       "rc 0 on approve-integration, original parent and plan, side tip preserved, no warning" \
+       "rc $PH_BASE_RC, $PH_BASE_OUT"
+fi
 git checkout -q main || exit 1
 
 # --- 4. the mission whose frontmatter has no `aprovacao:` key at all.
