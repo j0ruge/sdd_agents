@@ -19,6 +19,7 @@ atualizado: 2026-12-21 08:47
 | R2 | Reprovar o Check R1 se um sensor complementar falhar após emitir as asserções | `python3 -I -B - < <(sed -n '/^# BEGIN REVIEW R2$/,/^# END REVIEW R2$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/40-review-r2.md)` → `1 1 1 1 1` | done | 2642242b |
 | R3 | Confirmar a liberação do checkout após PR e corrigir a regra de no-work | `bash tests/check-autonomy.sh >/dev/null && grep -Eq 'checkout-owner[[:punct:]] in that worktree\. Wait for it to report [[:punct:]]CHECKOUT-FREE[[:punct:]]' docs/failure-modes.md && grep -Eq 'sdd checkout-owner.{0,80}CHECKOUT-FREE' < <(sed -n '/^## The .* gate passes while .* is still active$/,/^## /p' docs/failure-modes.md) && grep -Eq '^\(.kind: "no-work".\) — para a linha \*\*antes\*\* da sessão,' .claude/rules/anatomia-do-agente.md && printf "1\n"` → `1` | done | 76aeedcb |
 | R4 | Rejeitar falsas evidências de documentação e atribuir a suíte ao SHA medido | `python3 -I -B - < <(sed -n '/^# BEGIN REVIEW R4$/,/^# END REVIEW R4$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/40-review-r4.md)` → `1 1 1 1 1 1 1 1 1` | done | 60ed2e80 |
+| R5 | Rejeitar nomes de comando inválidos nas duas orientações de liberação | `python3 -I -B - --command-boundaries < <(sed -n '/^# BEGIN REVIEW R4$/,/^# END REVIEW R4$/p' docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/40-review-r4.md)` → `1 1` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
