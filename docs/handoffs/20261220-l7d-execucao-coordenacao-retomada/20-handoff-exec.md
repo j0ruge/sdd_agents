@@ -115,7 +115,7 @@ def run_sensor(sensor):
         ["bash", f"tests/check-{sensor}.sh"],
         stdout=subprocess.PIPE, text=True, check=False,
     )
-    return result.stdout.splitlines()
+    return result.stdout.splitlines() if result.returncode == 0 else []
 
 
 def measure(outputs):
