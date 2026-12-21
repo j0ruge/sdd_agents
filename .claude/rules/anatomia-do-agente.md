@@ -666,8 +666,9 @@ Desde `20261121-l4-preflight-health-e-sensores` o `sdd run` e o `sdd retry` para
 sessão que será negada: a skill de uma fase que nenhuma regra de leitura cobre é `die` no
 lançamento (rc 1, sem sessão, sem linha de ledger e sem hook, como o chapéu não instalado), com a
 entrada do `READ_EXTRA` a declarar. Não é escalada, é a porta humana antes do gasto. Os avisos do
-clone do kit fora da `main` ou atrás dela (`kit_stale_check`) e do worktree sem o espelho dos
-chapéus (`sdd link-agents`) nomeiam o comando.
+clone do kit fora da branch padrão ou atrás dela (`kit_stale_check`) e do worktree sem o espelho dos
+chapéus (`sdd link-agents`) nomeiam o comando. O atraso nos caminhos de comportamento do kit gera um
+aviso com a contagem desses commits. O atraso nos demais caminhos informa o total em stdout.
 Desde `20261117-o-worker-orquestrador` (ADR 0022) a campanha tem a sua porta humana com artefato:
 a assinatura da delegação (`sdd-worker delegate` mostra as seis chaves e o teto de cada lote,
 pergunta, só `y` assina, e sai 66 sem escrever nada quando não lê resposta, o contrato do

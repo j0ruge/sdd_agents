@@ -1003,17 +1003,17 @@ installed, and that is still the right command.
 
 ---
 
-## `sdd run`, `sdd retry` or `sdd preflight` warns that the kit is off its default branch, or behind it
+## `sdd run`, `sdd retry` or `sdd preflight` reports that the kit is off its default branch or behind it
 
-**Symptom:** `the kit at <dir> is a checkout of branch '<b>', not of its default branch '<d>'`, or
-`the kit at <dir> is <n> commit(s) behind origin/<d> (as last fetched; nothing was fetched now)`,
-once per command.
+**Symptom:** the command reports the kit's branch or lag once. On the default branch, commits
+touching `bin/`, `agents/`, `templates/` or `config/` produce a warning on stderr with the count
+of those commits. Each commit counts once, even if it touches several of those paths. Lag confined
+to other paths, such as `TODO.md` and its baseline, produces an informational line on stdout.
 
-**Cause:** every phase runs the runner, the hats and the templates of the checkout the `sdd` on the
-PATH resolves to. A kit left on a mission branch, or never pulled, runs older (or unreviewed) code
-than the one you think. The default branch is the kit's own `origin/HEAD` (falling back to
-`origin/main`, then `origin/master`), never the target's `DEFAULT_BRANCH`. Nothing is fetched: the
-count is against the last fetch.
+**Cause:** every phase uses the runner, hats and templates from the checkout that `sdd` resolves to
+on PATH. The default branch comes from the kit's own `origin/HEAD`, with
+`origin/main` and `origin/master` as fallbacks. The count uses the kit's tracking ref from the last
+fetch. These commands do not fetch.
 
 **What you do:** the line names the command — `git -C <dir> switch <d>` or `git -C <dir> pull
 --ff-only`. When the branch is on purpose, ignore it: it is a warning, never a stop. A linked
