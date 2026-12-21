@@ -115,3 +115,5 @@
 - 2026-12-21 17:07 · Suíte de publicação de 23 etapas e onze Checks aprovados no SHA `b6551ce9c43663bbfb6ad9827e5750a4bb4b46a5`. Os recibos independentes r3-full-suite.rc e r3-all-checks.rc retornaram 0.
 
 - 2026-12-21 17:07 · R4 · Complemento em 920403ab. Retirar o comando na receita destacada ou trocar todas as referências do SHA no recibo derrubou os dois controles correspondentes. O vetor passou de 1 1 1 1 1 1 1 0 0 a 1 1 1 1 1 1 1 1 1.
+
+- 2026-12-21 18:14 · R5 · Correção em 0bab38e9. Os controles contra executável e subcomando inválidos passaram de 0 0 a 1 1. Os nove controles de R4 continuaram verdes.
