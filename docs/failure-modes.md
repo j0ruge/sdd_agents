@@ -168,7 +168,7 @@ and verify the suite again. If the plan called for a decision, have the owner re
 approved `01-plano.md` and resolve the impediment accordingly. Set the blocked increment back to
 `pending` and commit the recovery changes. If you edited the plan and it declares
 `plan_readback: v1`, get a fresh independent reading of the revised artifacts.
-For a human-approved plan you revised, run `sdd approve --renew <mission>` to renew the approval.
+For a revised human-approved plan with a readback or anchor receipt, run `sdd approve --renew <mission>`.
 Verify PLAN with `sdd why <mission> PLAN` before resuming with `sdd run <mission>`.
 See the [planner relay instructions](../commands/sdd-plan.md#when-the-artifacts-exist).
 

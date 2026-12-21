@@ -531,8 +531,8 @@ passed the structural validator.
 opens with the round's name (`40-review-r<N>.md: status: blocked`). The word means a round that could
 not be done or that waits for a human decision — never a round with findings, which is `done` with
 its real grades (`templates/review.md`, `agents/sdd-reviewer.md` § 4). Only `blocked` is read; any
-other value passes as before. Above a configured positive `REVIEW_MAX_ITER` ceiling the marker is not read, and the
-round ends in `budget-exhausted` (or a draft PR under `PUBLISH_ON_REVIEW_BLOCKED=draft`).
+other value passes as before. A preexisting block stops the run before the review ceiling.
+With the block cleared, the ceiling can still cause `budget-exhausted` or draft publication under `PUBLISH_ON_REVIEW_BLOCKED=draft`.
 
 **From the second round on, the round reviews the delta (ADR 0023).** Each round writes the
 `git rev-parse HEAD` it read as `reviewed_head:`, and `gate_REVIEW` refuses a value that is no
