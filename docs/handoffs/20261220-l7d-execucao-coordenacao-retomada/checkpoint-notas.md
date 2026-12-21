@@ -107,3 +107,5 @@
 - 2026-12-21 11:33 · `QA` · Fechamento após R2 no SHA `5466ce763f9b73261908774a1f0563f15eb2c1a6`. Os dez Checks e as 23 etapas da suíte passaram. F1 repetiu seis relances com zero sessões, R1 confirmou a parada de TICKET antes da admissão e R2 rejeitou quatro falhas com rc 23, preservando o controle verde. Evidência em 30-handoff-qa.md.
 
 - 2026-12-21 14:09 · `R3` · Correção em `76aeedcb`. As duas asserções do aviso pós-PR falharam antes da mudança e passaram após exigir `sdd checkout-owner` e `CHECKOUT-FREE`. A nota de `no-work` descreve sua condição de parada antes da sessão. O sensor de autonomia retornou 0.
+
+- 2026-12-21 15:36 · R4 · Correção em 60ed2e80. Os controles passaram de 1 0 0 0 1 0 a 1 1 1 1 1 1. A regra ausente e os dois marcadores trocados agora são recusados. O recibo atribui os testes ao SHA executado.
