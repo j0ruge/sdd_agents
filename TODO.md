@@ -193,14 +193,14 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **A retomada de incremento bloqueado omite a atualização do recibo do plano** —
   `docs/failure-modes.md:168` (`approved`) — editar o plano com `plan_readback: v1` invalida o recibo.
   Na r1 da L7d, somente registrar a decisão em commit mudou a fase de EXEC para PLAN.
-  Direção: explicar a atualização do recibo antes do relance e como verificar a porta PLAN.
+  Direção: explicar a atualização do recibo antes do relance e como verificar a porta PLAN. RESOLVED by 01db5292
   Fonte: `docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/40-review-r1.md`
   — descoberto por `sdd-reviewer` na missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
 
 - [ ] **A tabela de autonomia omite as portas de handoff bloqueado antes da sessão** —
   `docs/pipeline.md:1712` (`before admission`) — a tabela só descreve as portas pós-sessão de `sdd run`.
   A r1 da L7d confirmou `handoff-blocked` antes da sessão em `sdd run` e `sdd retry`.
-  Direção: registrar esses dois pontos de emissão na descrição de `kind`.
+  Direção: registrar esses dois pontos de emissão na descrição de `kind`. RESOLVED by 01db5292
   Fonte: `docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/40-review-r1.md`
   — descoberto por `sdd-reviewer` na missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
 

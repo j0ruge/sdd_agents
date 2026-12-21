@@ -4,6 +4,29 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-21 — L7d esclarece quando retomar e quando aguardar
+
+**Missão** `20261220-l7d-execucao-coordenacao-retomada`.
+
+| Controle | Antes | Depois e sensor |
+|---|---|---|
+| #472, relance bloqueado | Na base `2703f7fa`, os relances de TICKET alcançavam o harness. Na reprodução de R1, forçar TICKET com Jira desligado abriu uma sessão e alterou HEAD. | `68b5b41a`, `7a2bd771` e `8777bbc7`: rc 3, zero sessões e um evento `handoff-blocked` da fase selecionada por relance bloqueado. F1 cobriu seis chamadas de QA com 20 ou 21 linhas no TL;DR. Sensor `tests/check-autonomy.sh`. |
+| #479 e #485, retomada do incremento e do processo | O guia não tinha o caminho da decisão no plano nem o `-f` da receita destacada. | `5f4359b5`: o Check foi de vermelho a `1 1 1`. `tests/check-hat.sh` verificou PID distinto do launcher e recuperação de uma edição rastreada e um arquivo novo pelo stash identificado. |
+| #480 e #484, teto e custo interrompido | Zero dos dois comandos apresentava o flag na ajuda. O stream órfão não gerava aviso de custo. | `f697d3f7`: ajuda em `run` e `retry`, um `LEFTOVER-COST` após o `LEFTOVER` do fixture, subtotal preservado. Sensores `tests/check-hat.sh` e `tests/check-dry-run.sh`. |
+| #483, conferência final do PR | Zero dos dois caminhos de sucesso avisava que o runner continuava. | `c0575ee4`: aviso antes da conferência final nos dois caminhos, primeira tentativa e retry. Sensor `tests/check-autonomy.sh`. |
+| #487, origem da TICKET | Aprovação em branch lateral não avisava que a TICKET cortaria da base. | `b356335d`: aviso antes da pergunta na lateral e aprovação silenciosa na base nesse cenário. `tests/check-gates.sh` verificou a branch e o conteúdo do commit. |
+| #503, atraso do kit | A contagem de atraso juntava todos os commits. | `3ae3bafe`: no fixture com dois commits, o atraso misto avisou sobre um commit de comportamento no stderr. O atraso só de conteúdo foi informado em stdout. Sensor `tests/check-preflight.sh`. |
+| #508, censo sem logs locais | O relatório terminava com rc 0 sem identificar a pasta ausente. | `537f1d57`: preservou rc 0 e boot bill, informou o caminho e o checkout correto. No checkout da execução, `tests/check-hat.sh` contou uma sessão EXEC, dois turnos e uma recusa. |
+
+No fechamento técnico `2642242b`, os dez Checks e as 23 etapas da suíte passaram.
+R2 mudou de `1 0 0 0 0` para `1 1 1 1 1`: a sonda de R1 passou a rejeitar cada um dos
+quatro sensores complementares que imprime as asserções e termina com rc 23.
+A fila de entrada tinha 76 registros. REVIEW acrescentou dois achados de documentação,
+resolvidos no guia e na tabela de autonomia. A catraca registrou 78 itens antes da limpeza pós-merge.
+
+[Provas de execução](docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/20-handoff-exec.md)
+· [Checks e SHAs](docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/checkpoint.md)
+
 ## 2026-12-17 — L7c confere o plano no aceite e na primeira execução
 
 **Missão** `20261217-l7c-contrato-do-planner`.
