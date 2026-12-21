@@ -5,8 +5,8 @@
 # that should not exist (a projection, a fixture) poisons a metric that decides whether the kit
 # graduates. So the assertions here are mostly about what must NOT be written.
 #
-# Hermetic: `claude` is stubbed and SDD_STATE_DIR points at a scratch directory of this test's own
-# — `gh` is never called on the paths this test exercises. Runs INSIDE mutants (unlike
+# Hermetic: `claude` is stubbed, the PR recheck probe uses a local `gh` stub, and SDD_STATE_DIR
+# points at a scratch directory of this test's own. Runs INSIDE mutants (unlike
 # check-preflight), because the mutations that sabotage the writer have to kill the sandbox suite —
 # guarded, they would score a point for nothing.
 #
@@ -2190,178 +2190,208 @@ assert_eq "and the judge counts the same one, not one per lap" "1" \
 assert_eq "with nothing pushed into the unrecognized bucket to get there" "0" \
   "$(jq -r '.excluded.unrecognized' <<< "$series")"
 
-# --- `status: blocked` in the handoff escalates on the FIRST session ---------
-# `blocked` already MEANS "the line stopped; the runner returns 3 and a human has to act"
-# (bin/sdd:1602), and gate_QA has always refused it (:564). What was missing is that the refusal
-# went through the fingerprint heuristic like any other: session 1 fails the gate, the runner
-# retries, session 2 fails it identically, and only THEN does `no-progress` escalate. A phase
-# nobody can satisfy paid for proving its own unsatisfiability twice, at one session apiece —
-# and when the session did commit something honest, `moved=true` bought yet another lap instead.
-# Measured in 20260825-frete-cif-fob: 7 of the 12 QA sessions were in that loop, US$ 73,32.
-#
-# ONE assertion, and it is DIFFERENTIAL on purpose. "rc 3" is shared with every escalation in this
-# file, and "one session" alone would be satisfied by a runner that escalated on the first session
-# for ANY failing gate — which is the over-broad fix, not the fix. So the same fixture is run twice
-# and the two outputs are compared against each other: the `blocked` handoff must escalate on
-# session 1 by its own enum, and a handoff that fails the gate for an ordinary reason (no `gate:`
-# evidence, the no-interface branch at :568) must still spend its two sessions and still land on
-# `no-progress`. Either half alone passes under a mutant; together neither does.
-echo "== status: blocked escalates on the first session, an ordinary gate failure does not =="
-# The dead stub: no session moves the disk, so the control regime reaches `no-progress` — which is
-# also what makes the two halves differ ONLY in the reason the gate refused.
-cat > "$OUTSIDE/stub/claude" <<'STUB'
+# --- A blocked handoff stops admission; a new declaration stops after the session. ---
+echo "== blocked handoffs stop run and retry before admission =="
+HANDOFF_CALLS="$OUTSIDE/handoff-calls"
+BLOCK_QA_IN_SESSION="$OUTSIDE/block-qa-in-session"
+cat > "$OUTSIDE/stub/claude" <<STUB
 #!/usr/bin/env bash
+printf 'session\n' >> "$HANDOFF_CALLS"
+if [ -f "$BLOCK_QA_IN_SESSION" ]; then
+  printf -- '---\nfase: QA\nstatus: blocked\n---\n' > "$MDIR/30-handoff-qa.md"
+  git -C "$FIX" add -A
+  git -C "$FIX" commit -qm "chore: QA declares blocked during the session"
+fi
 exit 1
 STUB
 chmod +x "$OUTSIDE/stub/claude"
 
-# blocked_shape <expected-phase> -> "<rc>|<session rows>|<event>|<kind>" for the run just made.
-blocked_shape() {
+# The ledger and the harness stub count independently.
+blocked_shape() { # <rc> -> "<rc>|<session rows>|<event>|<kind>"
   printf '%s|%s|%s|%s' "$1" \
     "$(jq -s '[.[] | select(.event == "session")] | length' "$LEDGER")" \
     "$(jq -r -s '[.[] | select(.event == "blocked")][0].event' "$LEDGER")" \
     "$(jq -r -s '[.[] | select(.event == "blocked")][0].kind' "$LEDGER")"
 }
 
-: > "$LEDGER"
-printf -- '---\nfase: QA\nstatus: blocked\n---\n' > "$MDIR/30-handoff-qa.md"
-git add -A && git commit -qm "chore: QA handoff declares blocked"
-"$SDD" run "$MISSION" >/dev/null 2>&1; rc=$?
-qa_blocked="$(blocked_shape "$rc")"
+reset_handoff_probe() {
+  : > "$LEDGER"
+  : > "$HANDOFF_CALLS"
+}
 
-: > "$LEDGER"
-# Same phase, same stub, same everything — only the REASON the gate refuses changes. `done` with
-# no `gate:` field is the ordinary failure of the no-interface branch (bin/sdd:568).
-printf -- '---\nfase: QA\nstatus: done\n---\n' > "$MDIR/30-handoff-qa.md"
-git add -A && git commit -qm "chore: QA handoff without the gate evidence"
-"$SDD" run "$MISSION" >/dev/null 2>&1; rc=$?
-qa_ordinary="$(blocked_shape "$rc")"
+assert_preexisting_block() { # <phase> <handoff basename> <CLI arguments>
+  local phase="$1" handoff="$2" out rc head
+  shift 2
+  reset_handoff_probe
+  head="$(git rev-parse HEAD)"
+  out="$("$SDD" "$@" 2>&1)"; rc=$?
+  assert_eq "$*: preexisting $phase block returns 3 without a session or intervention" \
+    "3|0|blocked|handoff-blocked|0|$head" \
+    "$(blocked_shape "$rc")|$(wc -l < "$HANDOFF_CALLS")|$(git rev-parse HEAD)"
+  assert_eq "$*: one escalation names the $phase handoff in the ledger and on the terminal" \
+    "1|1" "$(jq -r -s --arg phase "$phase" --arg path "$handoff" '
+      [.[] | select(.event == "blocked")] |
+      if length == 1 and .[0].phase == $phase and (.[0].gate_why | contains($path))
+      then 1 else 0 end' "$LEDGER")|$(grep -Fc "BLOCKED in $phase — $handoff" <<< "$out")"
+}
 
-assert_eq "status: blocked escalates on the first session, where an ordinary gate failure still spends two" \
-  "3|1|blocked|handoff-blocked · 3|2|blocked|no-progress" \
-  "$qa_blocked · $qa_ordinary"
-
-# --- ...and the TICKET phase stops on the same word ---------------------------
-# gate_TICKET never armed the marker: a 10-ticket.md declaring `blocked` (no issue could be
-# opened — no sprint, no acli, no shell) went through the fingerprint heuristic like any failing
-# gate, one dead session per lap, until `no-progress`. 2026-09-06, the first mission of the
-# fourth window: three TICKET sessions without Bash, US$ 3,39, and a `no-progress` row that named
-# neither the cause nor anyone who could act. Same pair as QA's, same dead stub, JIRA on for the
-# two runs only; the ordinary half is a ticket that fails for the missing sprint and still spends
-# its two sessions — so a gate that escalated on ANY failure takes that half red.
-echo "== status: blocked in 10-ticket.md escalates on the first session too =="
-# JIRA on makes gate_PLAN demand `versao:` in 00-missao.md (a human decision, never headless), so
-# the mission file gets one for the pair and comes back byte for byte after it.
 cp "$MDIR/00-missao.md" "$OUTSIDE/00-missao.before-ticket"
 sed -i '2i versao: 0.0.1' "$MDIR/00-missao.md"
 sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' .sdd/config.sh
-: > "$LEDGER"
 printf -- '---\nfase: TICKET\nstatus: blocked\nissue: SQ-0\nsprint: none\n---\n' > "$MDIR/10-ticket.md"
 git add -A && git commit -qm "chore: ticket declares blocked, JIRA on"
-"$SDD" run "$MISSION" >/dev/null 2>&1; rc=$?
-ticket_blocked="$(blocked_shape "$rc")"
-ticket_blocked_phase="$(jq -r -s '[.[] | select(.event == "blocked")][0].phase' "$LEDGER")"
+assert_preexisting_block TICKET 10-ticket.md run "$MISSION"
+assert_preexisting_block TICKET 10-ticket.md retry "$MISSION"
+assert_preexisting_block TICKET 10-ticket.md run "$MISSION" --phase TICKET
+reset_handoff_probe
+out="$("$SDD" run "$MISSION" --dry-run 2>&1)"; rc=$?
+assert_eq "dry-run projects a blocked TICKET without invoking the stub or escalating" \
+  "0|0|null|null|0|1" "$(blocked_shape "$rc")|$(wc -l < "$HANDOFF_CALLS")|$(grep -c 'DRY RUN: phase TICKET' <<< "$out")"
 
-: > "$LEDGER"
+# The operator changes the handoff after deciding what to do. An ordinary red gate still
+# admits sessions, including a ticket that is still missing its sprint.
 printf -- '---\nfase: TICKET\nstatus: done\nissue: SQ-0\n---\n' > "$MDIR/10-ticket.md"
-git add -A && git commit -qm "chore: ticket without a sprint, JIRA on"
+git add -A && git commit -qm "chore: ticket no longer blocked, sprint still missing"
+reset_handoff_probe
 "$SDD" run "$MISSION" >/dev/null 2>&1; rc=$?
-ticket_ordinary="$(blocked_shape "$rc")"
-
-assert_eq "a blocked ticket escalates on the first session, where a ticket without a sprint still spends two" \
-  "3|1|blocked|handoff-blocked · 3|2|blocked|no-progress" \
-  "$ticket_blocked · $ticket_ordinary"
-assert_eq "and the escalation names TICKET, not the phase after it" "TICKET" "$ticket_blocked_phase"
+assert_eq "run after the ticket block is cleared reaches the ordinary no-progress stop" \
+  "3|2|blocked|no-progress|2" "$(blocked_shape "$rc")|$(wc -l < "$HANDOFF_CALLS")"
+reset_handoff_probe
+"$SDD" retry "$MISSION" >/dev/null 2>&1; rc=$?
+assert_eq "retry after the ticket block is cleared admits one session" \
+  "3|1|blocked|retry-gate-red|1" "$(blocked_shape "$rc")|$(wc -l < "$HANDOFF_CALLS")"
 
 sed -i 's/^JIRA_ENABLED=true$/JIRA_ENABLED=false/' .sdd/config.sh
-cp "$OUTSIDE/00-missao.before-ticket" "$MDIR/00-missao.md"
-rm -f "$MDIR/10-ticket.md"
-git add -A && git commit -qm "chore: JIRA off again, ticket gone"
+printf -- '---\nfase: TICKET\nstatus: blocked\n---\n' > "$MDIR/10-ticket.md"
+git add -A && git commit -qm "chore: ticket declares blocked, Jira off"
+reset_handoff_probe
+ticket_head="$(git rev-parse HEAD)"
+out="$("$SDD" run "$MISSION" --phase TICKET --max-phases 1 2>&1)"; rc=$?
+ticket_escalations="$(jq -sc '[.[] | select(.event == "blocked") | [.phase, .kind, .gate_why]]' "$LEDGER")"
+assert_eq "a forced TICKET with Jira disabled stops before admission when its handoff is blocked" \
+  "3|0|blocked|handoff-blocked|0|$ticket_head|1|[[\"TICKET\",\"handoff-blocked\",\"10-ticket.md has status: blocked\"]]" \
+  "$(blocked_shape "$rc")|$(wc -l < "$HANDOFF_CALLS")|$(git rev-parse HEAD)|$(grep -Fc 'BLOCKED in TICKET — 10-ticket.md' <<< "$out")|$ticket_escalations"
 
-# --- ...and so do the newest REVIEW round and 50-pr.md ------------------------
-# Item 6 of 20261121-l3-gates-do-fim-da-linha: gate_PR read a blocked 50-pr.md as "no pr_url" and
-# gate_REVIEW read a blocked all-A round as done, so the publisher stopped on a conflict was bought
-# a second session to read its own refusal. Same pair as TICKET's, same dead stub; the fixture is
-# parked at QA, so each run FORCES its phase — a forced lap goes through the same two doors (the
-# first pass and the inline retry). The ceiling is lifted for the pair, or a round already on disk
-# would end the REVIEW run in budget-exhausted before any gate armed; config comes back after.
-echo "== status: blocked in the newest round and in 50-pr.md escalates on the first session too =="
-cp .sdd/config.sh "$OUTSIDE/config.before-l3-blocked"
-printf 'REVIEW_MAX_ITER=9\n' >> .sdd/config.sh
-l3_rn=$(( $(find "$MDIR" -maxdepth 1 -name '40-review-r*.md' | wc -l) + 1 ))
-l3_round="$MDIR/40-review-r$l3_rn.md"
-l3_round_doc() { # l3_round_doc <status> <with the grade table: 1|0>
-  printf -- '---\nfase: REVIEW\nrodada: %s\nstatus: %s\ngate: tests/run-all.sh green\n---\n\n## TL;DR\n\nround\n' "$l3_rn" "$1"
-  [ "$2" = 1 ] || return 0
+reset_handoff_probe
+"$SDD" run "$MISSION" --max-phases 1 >/dev/null 2>&1; rc=$?
+assert_eq "derived execution skips a blocked TICKET when Jira is disabled" \
+  "0|1|null|null|1|REVIEW" \
+  "$(blocked_shape "$rc")|$(wc -l < "$HANDOFF_CALLS")|$(jq -r 'select(.event == "session").phase' "$LEDGER")"
+
+rm "$MDIR/10-ticket.md"
+git add -A && git commit -qm "chore: leave no ticket handoff with Jira off"
+reset_handoff_probe
+"$SDD" run "$MISSION" --phase TICKET --max-phases 1 >/dev/null 2>&1; rc=$?
+assert_eq "a forced TICKET with Jira disabled still opens a session without a handoff" \
+  "0|1|null|null|1|TICKET" \
+  "$(blocked_shape "$rc")|$(wc -l < "$HANDOFF_CALLS")|$(jq -r 'select(.event == "session").phase' "$LEDGER")"
+
+cp "$OUTSIDE/00-missao.before-ticket" "$MDIR/00-missao.md"
+for lines in 20 21; do
+  echo "== preexisting QA block with a $lines-line TL;DR =="
+  {
+    printf -- '---\nfase: QA\nstatus: blocked\n---\n## TL;DR\n'
+    awk -v lines="$lines" 'BEGIN { for (i = 0; i < lines; i++) print "Evidence." }'
+  } > "$MDIR/30-handoff-qa.md"
+  git add -A && git commit -qm "chore: QA handoff declares blocked with a $lines-line TL;DR"
+  assert_preexisting_block QA 30-handoff-qa.md run "$MISSION"
+  assert_preexisting_block QA 30-handoff-qa.md retry "$MISSION"
+  assert_preexisting_block QA 30-handoff-qa.md run "$MISSION" --phase QA
+done
+
+# PR is deliberately forced while QA is blocked. Only the selected phase's gate may stop
+# admission. A legacy PR handoff without status still reaches the ordinary missing-URL failure.
+printf -- '---\nfase: PR\n---\n' > "$MDIR/50-pr.md"
+git add -A && git commit -qm "chore: legacy PR record with no status or URL"
+reset_handoff_probe
+"$SDD" run "$MISSION" --phase PR >/dev/null 2>&1; rc=$?
+assert_eq "forced PR reads its legacy handoff independently of the blocked QA" \
+  "3|2|blocked|no-progress|2" "$(blocked_shape "$rc")|$(wc -l < "$HANDOFF_CALLS")"
+
+# Force PR over an unapproved PLAN so the next lap proves that the runner rechecks the pipeline.
+cp "$MDIR/00-missao.md" "$OUTSIDE/00-missao.before-pr"
+sed -i 's/^aprovacao:.*/aprovacao:/' "$MDIR/00-missao.md"
+printf -- '---\nfase: PR\npr_url: https://example.invalid/pr/1\n---\n' > "$MDIR/50-pr.md"
+git add -- "$MDIR/00-missao.md" "$MDIR/50-pr.md"
+git commit -qm "chore: fixture with a confirmable PR and pending PLAN"
+mkdir -p "$OUTSIDE/pr-stub"
+cat > "$OUTSIDE/pr-stub/gh" <<'STUB'
+#!/usr/bin/env bash
+[ "$1:$2" = pr:view ] || exit 1
+[ "$(wc -l < "$PR_CALLS")" -ge "$PR_READY_AFTER" ] || exit 1
+printf '%s\n' "$3" OPEN "$(git rev-parse HEAD)"
+STUB
+chmod +x "$OUTSIDE/pr-stub/gh"
+
+pr_recheck_shape() { # <publisher calls before gh confirms> [extra run arguments]
+  local ready_after="$1" out rc
+  shift
+  reset_handoff_probe
+  out="$(PATH="$OUTSIDE/pr-stub:$PATH" PR_CALLS="$HANDOFF_CALLS" PR_READY_AFTER="$ready_after" \
+    "$SDD" run "$MISSION" --phase PR "$@" 2>&1)"; rc=$?
+  printf '%s|%s|%s' "$rc" "$(wc -l < "$HANDOFF_CALLS")" \
+    "$(jq -sr 'map(select(.event == "session" and .phase == "PR") | .gate) | join(",")' "$LEDGER")"
+  awk '
+    /ok +gate PR:/ { printf "|gate" }
+    /ok +gate PR \(on the retry\):/ { printf "|retry-gate" }
+    /Rechecking the pipeline gates.*Wait for the runner to exit before editing or removing the worktree.*sdd checkout-owner.*CHECKOUT-FREE/ { printf "|notice" }
+    /the PLAN phase is not headless/ { printf "|plan" }
+    /--max-phases=1 reached/ { printf "|limit" }
+    /BLOCKED in PR/ { printf "|blocked" }
+  ' <<< "$out"
+}
+assert_eq "PR success announces the recheck before consulting PLAN" "2|1|pass|gate|notice|plan" "$(pr_recheck_shape 1)"
+assert_eq "PR retry success announces the recheck before consulting PLAN" "2|2|fail,pass|retry-gate|notice|plan" "$(pr_recheck_shape 2)"
+assert_eq "PR success stopped by --max-phases announces no recheck" "0|1|pass|limit" "$(pr_recheck_shape 1 --max-phases 1)"
+assert_eq "a blocked PR after two failed gates announces no recheck" "3|2|fail,fail|blocked" "$(pr_recheck_shape 3)"
+
+cp "$OUTSIDE/00-missao.before-pr" "$MDIR/00-missao.md"
+rm -f "$MDIR/50-pr.md"
+
+printf -- '---\nfase: QA\nstatus: skipped\n---\n' > "$MDIR/30-handoff-qa.md"
+write_blocked_pair_round() { # <round number> <status>
+  printf -- '---\nfase: REVIEW\nrodada: %s\nstatus: %s\ngate: tests/run-all.sh green\n---\n\n## TL;DR\n\nround\n' "$1" "$2"
   printf '\n### Overall Grade\n\n'
   sed -n '/^| Criterion |/,/^$/p' "$ROOT/templates/review.md" | sed -e 's/<A>/A/g' -e 's/<[^|]*>/clean/g'
 }
-: > "$LEDGER"
-l3_round_doc blocked 1 > "$l3_round"
-git add -A && git commit -qm "chore: the newest round declares blocked"
-"$SDD" run "$MISSION" --phase REVIEW >/dev/null 2>&1; rc=$?
-review_blocked="$(blocked_shape "$rc")"
-review_blocked_phase="$(jq -r -s '[.[] | select(.event == "blocked")][0].phase' "$LEDGER")"
-: > "$LEDGER"
-# The ordinary half: a round with no grade table, refused for that and nothing else.
-l3_round_doc "done" 0 > "$l3_round"
-git add -A && git commit -qm "chore: the newest round has no grade table"
-"$SDD" run "$MISSION" --phase REVIEW >/dev/null 2>&1; rc=$?
-review_ordinary="$(blocked_shape "$rc")"
-rm -f "$l3_round"
-git add -A && git commit -qm "chore: the round is gone"
-assert_eq "REVIEW: status blocked in the newest round escalates as handoff-blocked with no further round" \
-  "3|1|blocked|handoff-blocked|REVIEW · 3|2|blocked|no-progress" \
-  "$review_blocked|$review_blocked_phase · $review_ordinary"
+write_blocked_pair_round 9 'done' > "$MDIR/40-review-r9.md"
+write_blocked_pair_round 10 blocked > "$MDIR/40-review-r10.md"
+git add -A && git commit -qm "chore: newest review round declares blocked"
+assert_preexisting_block REVIEW 40-review-r10.md run "$MISSION"
+assert_preexisting_block REVIEW 40-review-r10.md retry "$MISSION"
+assert_preexisting_block REVIEW 40-review-r10.md run "$MISSION" --phase REVIEW
 
-: > "$LEDGER"
-printf -- '---\nfase: PR\nstatus: blocked\n---\n\nconflict with the base\n' > "$MDIR/50-pr.md"
-git add -A && git commit -qm "chore: 50-pr.md declares blocked"
-"$SDD" run "$MISSION" --phase PR >/dev/null 2>&1; rc=$?
-pr_blocked="$(blocked_shape "$rc")"
-pr_blocked_phase="$(jq -r -s '[.[] | select(.event == "blocked")][0].phase' "$LEDGER")"
-: > "$LEDGER"
-# The ordinary half: a done 50-pr.md with no pr_url.
-printf -- '---\nfase: PR\nstatus: done\n---\n' > "$MDIR/50-pr.md"
-git add -A && git commit -qm "chore: 50-pr.md without a pr_url"
-"$SDD" run "$MISSION" --phase PR >/dev/null 2>&1; rc=$?
-pr_ordinary="$(blocked_shape "$rc")"
-rm -f "$MDIR/50-pr.md"
-cp "$OUTSIDE/config.before-l3-blocked" .sdd/config.sh
-git add -A && git commit -qm "chore: 50-pr.md gone, the ceiling back"
-assert_eq "PR: status blocked in 50-pr.md escalates as handoff-blocked with no second publisher session" \
-  "3|1|blocked|handoff-blocked|PR · 3|2|blocked|no-progress" \
-  "$pr_blocked|$pr_blocked_phase · $pr_ordinary"
+# An older blocked round yields to the latest passing round, so PR becomes current.
+write_blocked_pair_round 9 blocked > "$MDIR/40-review-r9.md"
+write_blocked_pair_round 10 'done' > "$MDIR/40-review-r10.md"
+printf '# Docs\n\ndrift checklist\n\n| Area | Doc | Status | Evidence |\n|---|---|---|---|\n| runner | README | ✅ | commit abc1234 |\n' > "$MDIR/45-docs.md"
+printf -- '---\nfase: PR\nstatus: blocked\n---\n' > "$MDIR/50-pr.md"
+git add -A && git commit -qm "chore: latest review clears the block, PR declares blocked"
+assert_preexisting_block PR 50-pr.md run "$MISSION"
+assert_preexisting_block PR 50-pr.md retry "$MISSION"
+assert_preexisting_block PR 50-pr.md run "$MISSION" --phase PR
 
-# --- ...and a `--max-phases` ceiling does not turn that into rc 0 -----------
-# Door 1 used to sit BELOW the ceiling check, so `sdd run --max-phases 1` against this very
-# handoff opened and paid for a QA session, armed the marker, and returned **0**: no ledger row,
-# no pipeline.log line, and a SUCCESS exit code for a phase nobody in the pipeline can satisfy.
-# The two sibling Jidokas — the `blocked` increment and the dirty tree — sit ABOVE the ceiling and
-# escalate whatever it says, so the third one alone answered the flag first. An operator or a CI
-# wrapper pacing the pipeline one phase at a time got the pre-fix loop for ever, wearing a green
-# rc. Found in the REVIEW round of 20260826-o-laco-da-qa.
-#
-# DIFFERENTIAL, and it refuses BOTH over-broad readings in one pair: a runner that escalated
-# whenever `--max-phases` is set takes the CONTROL half red (an ordinary gate failure under the
-# same flag must still end `0`, with no escalation row at all), and a runner where the ceiling
-# always wins takes the BLOCKED half red. Only the word in the handoff differs between the runs —
-# same mission, same dead stub, same flag, same ceiling.
-: > "$LEDGER"
-printf -- '---\nfase: QA\nstatus: blocked\n---\n' > "$MDIR/30-handoff-qa.md"
-git add -A && git commit -qm "chore: QA handoff declares blocked, under a ceiling"
-"$SDD" run "$MISSION" --max-phases 1 >/dev/null 2>&1; rc=$?
-qa_ceiling_blocked="$(blocked_shape "$rc")"
-
-: > "$LEDGER"
+rm -f "$MDIR/40-review-r9.md" "$MDIR/40-review-r10.md" "$MDIR/45-docs.md" "$MDIR/50-pr.md"
 printf -- '---\nfase: QA\nstatus: done\n---\n' > "$MDIR/30-handoff-qa.md"
-git add -A && git commit -qm "chore: ordinary gate failure, under the same ceiling"
+git add -A && git commit -qm "chore: ordinary QA failure before the session"
+: > "$BLOCK_QA_IN_SESSION"
+reset_handoff_probe
 "$SDD" run "$MISSION" --max-phases 1 >/dev/null 2>&1; rc=$?
-qa_ceiling_ordinary="$(blocked_shape "$rc")"
+qa_blocked="$(blocked_shape "$rc")"
+assert_eq "a QA session that declares blocked stops even under --max-phases 1" \
+  "3|1|blocked|handoff-blocked|1" "$qa_blocked|$(wc -l < "$HANDOFF_CALLS")"
+rm -f "$BLOCK_QA_IN_SESSION"
 
-assert_eq "a --max-phases ceiling does not turn a blocked handoff into rc 0, where an ordinary failure still ends 0" \
-  "3|1|blocked|handoff-blocked · 0|1|null|null" \
-  "$qa_ceiling_blocked · $qa_ceiling_ordinary"
+printf -- '---\nfase: QA\nstatus: done\n---\n' > "$MDIR/30-handoff-qa.md"
+git add -A && git commit -qm "chore: restore ordinary QA failure"
+reset_handoff_probe
+"$SDD" run "$MISSION" --max-phases 1 >/dev/null 2>&1; rc=$?
+assert_eq "an ordinary QA failure with the same ceiling ends 0" \
+  "0|1|null|null|1" "$(blocked_shape "$rc")|$(wc -l < "$HANDOFF_CALLS")"
+reset_handoff_probe
+"$SDD" run "$MISSION" >/dev/null 2>&1; rc=$?
+assert_eq "an ordinary QA failure without a ceiling still spends two sessions" \
+  "3|2|blocked|no-progress|2" "$(blocked_shape "$rc")|$(wc -l < "$HANDOFF_CALLS")"
 
 # --- ...and it escalates from the INLINE RETRY on the same terms -------------
 # The branch above sits on the FIRST pass only. The inline retry (bin/sdd:3538) calls the same gate,

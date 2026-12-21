@@ -121,6 +121,7 @@ sdd kaizen --series          # the deterministic series (JSON) the judge cites, 
 sdd run <mission> --dry-run         # project the whole pipeline without spending tokens
 sdd run <mission> --phase EXEC      # force one specific phase
 sdd run <mission> --max-phases 2    # stop after N phases
+sdd run <mission> --budget-override # lift the mission ceiling for this invocation (also on retry)
 
 sdd adr new --slug <s> --spec <path>  # reserve the id after the highest visible ADR and write both sides of the link
 sdd adr check [--mission <m>]         # read the links back; rc 0 clean, 1 violation, 2 bad configuration
@@ -128,7 +129,8 @@ sdd adr check [--mission <m>]         # read the links back; rc 0 clean, 1 viola
 sdd-worker <verb> <dir> [args]        # the campaign worker's verbs (headless, delegate, level, allows, budget, next, pr-grill, pr-ready, review-ci, review-findings)
 ```
 
-For `setsid nohup sdd run`, see `sdd help` and the [detached-run guide](docs/failure-modes.md#the-sdd-run-process-itself-disappeared).
+Prefer `sdd run` in the foreground. For `setsid -f nohup sdd run`, see `sdd help` and the [detached-run guide](docs/failure-modes.md#the-sdd-run-process-itself-disappeared).
+For rc 3 on a relaunch, see [blocked handoffs](docs/failure-modes.md#a-handoff-that-declares-status-blocked).
 
 `sdd approve <mission>` is the human gate with a command instead of a hand edit. It prints what you
 are about to approve — the title, the PLAN-AUTO evidence, the increments, the open questions —
@@ -140,6 +142,8 @@ pipe, a harness with no terminal — exits **66** and writes nothing, so a calle
 said no" from "nobody was asked". On a plan born of `sdd kaizen` it is the **only** way through the gate — `auto` is
 refused there, because nobody was in the room
 ([why](docs/pipeline.md#plan--the-only-one-the-runner-does-not-execute)).
+If Claude TICKET will cut the branch, approve from the configured base so TICKET can pick up the plan.
+[Approval and branch selection](docs/pipeline.md#plan--the-only-one-the-runner-does-not-execute).
 
 Use `sdd adr new` to allocate IDs and `--spec` to write both sides of the mission link. See
 [ADR traceability](docs/pipeline.md#adr-traceability) for where the allocator looks and what its

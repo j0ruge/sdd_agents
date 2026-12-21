@@ -7150,7 +7150,7 @@ mut_RUN_help_after_subcommand_ignored() {
 }
 # Without the command, the help still names the log but leaves the operator without a launch recipe.
 mut_HELP_run_detached_form_dropped() {
-  sed -i '/^cmd_help() {/,/^}/ { /^ *setsid nohup sdd run <mission> > /d; }' "$1"
+  sed -i '/^cmd_help() {/,/^}/ { /^ *setsid -f nohup sdd run <mission> > /d; }' "$1"
 }
 # cmd_install accepts any option again, and installs. Caught by "install refuses an option it does
 # not know, before writing anything" (check-preflight.sh).

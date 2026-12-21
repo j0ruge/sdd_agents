@@ -3449,8 +3449,8 @@ assert_eq "install without origin/HEAD asks the remote, then an existing origin/
 # --- the kit clone off its default branch or behind it (L4 item 2) ---
 # kit_stale_check speaks only for a kit that is a MAIN checkout of its own, on a branch: off the
 # kit's default branch (its own origin/HEAD, never the target's DEFAULT_BRANCH) it names the branch;
-# on it and behind the upstream already fetched it names the count. A linked worktree (a mission of
-# the kit), a detached HEAD (a CI) and a copy with no git of its own (the mutation sandbox, or a copy
+# on it and behind the upstream already fetched it reports the lag by behavior paths. A linked
+# kit worktree, a detached HEAD and a copy with no git of its own (the mutation sandbox, or a copy
 # inside another repo — $FIX is one) say nothing. Each world is a copy of the kit, a repository of
 # its own pushed to a local bare remote, so no assertion depends on the git of the real kit.
 ks_kit() { # ks_kit <dir> — a kit copy committed on main, pushed, origin/HEAD set to main
@@ -3469,8 +3469,19 @@ mkdir -p "$KS"
 ks_kit "$KS/level" || exit 1
 ks_kit "$KS/side" || exit 1; git -C "$KS/side" checkout -q -b side
 ks_kit "$KS/behind" || exit 1
-( cd "$KS/behind" && git commit -q --allow-empty -m a && git commit -q --allow-empty -m b \
-    && git push -q origin main && git reset -q --hard HEAD~2 ) >/dev/null 2>&1
+# Build the tracking ref locally. The bare remote stays at the base, so a fetch would erase the lag.
+(
+  cd "$KS/behind" &&
+  git switch -qc upstream &&
+  mkdir -p tests &&
+  touch TODO.md tests/health-baseline.txt &&
+  git add TODO.md tests/health-baseline.txt &&
+  git commit -qm "findings and baseline" &&
+  touch bin/first-change bin/second-change &&
+  git add bin/first-change bin/second-change &&
+  git commit -qm "two behavior paths in one commit" &&
+  git switch -q main
+) || exit 1
 ks_kit "$KS/trunk" || exit 1
 ( cd "$KS/trunk" && git checkout -q -b trunk && git push -q origin trunk \
     && git remote set-head origin trunk ) >/dev/null 2>&1
@@ -3502,9 +3513,24 @@ ks_side_retry="$( cd "$KP_REPO" && SDD_STATE_DIR="$FIX/.stub/ks-state" READ_EXTR
 assert_eq "a kit checkout off its default branch is named once per process, with the branch it is on" \
   "fn:1 side:1 preflight:1 run:1 retry:1 dry:0" \
   "fn:$(grep -cF -- "$KS_OFF 'side', not of its default branch 'main'" <<< "$ks_side") side:$(grep -c "'side'" <<< "$ks_side") preflight:$(grep -cF -- "$KS_OFF 'side'" <<< "$ks_side_pf") run:$(grep -cF -- "$KS_OFF 'side'" <<< "$ks_side_run") retry:$(grep -cF -- "$KS_OFF 'side'" <<< "$ks_side_retry") dry:$(grep -c . <<< "$ks_side_dry")"
-ks_behind="$(ks_say "$KS/behind")"
-assert_eq "a kit checkout behind its fetched upstream is named with the count of commits" \
-  "1 off:0" "$(grep -cF -- "is 2 $KS_BEHIND""main" <<< "$ks_behind") off:$(grep -cF -- "$KS_OFF" <<< "$ks_behind")"
+git -C "$KS/behind" update-ref refs/remotes/origin/main upstream~ || exit 1
+ks_findings_count="$(git -C "$KS/behind" rev-list --count HEAD..origin/main)" || exit 1
+bash "$KS/probe.sh" "$SDD" "$KS/behind" main > "$KS/findings.out" 2> "$KS/findings.err" || exit 1
+assert_eq "lag from findings and their baseline is reported once on stdout" \
+  "commits:1 lag:1 stdout:1 stderr:0" \
+  "$(printf 'commits:%s lag:%s stdout:%s stderr:%s' "$ks_findings_count" \
+    "$(grep -cF -- "is 1 ${KS_BEHIND}main" "$KS/findings.out")" \
+    "$(grep -c . "$KS/findings.out")" "$(grep -c . "$KS/findings.err")")"
+
+git -C "$KS/behind" update-ref refs/remotes/origin/main upstream || exit 1
+ks_mixed_count="$(git -C "$KS/behind" rev-list --count HEAD..origin/main)" || exit 1
+bash "$KS/probe.sh" "$SDD" "$KS/behind" main > "$KS/mixed.out" 2> "$KS/mixed.err" || exit 1
+assert_eq "mixed lag warns once on stderr and counts two behavior paths in one commit once" \
+  "commits:2 lag:1 stdout:0 stderr:1 dry:0" \
+  "$(printf 'commits:%s lag:%s stdout:%s stderr:%s dry:%s' "$ks_mixed_count" \
+    "$(grep -cE -- 'warn.*is 1 commit[(]s[)] behind origin/main' "$KS/mixed.err")" \
+    "$(grep -c . "$KS/mixed.out")" "$(grep -c . "$KS/mixed.err")" \
+    "$(ks_say "$KS/behind" main 1 | grep -c .)")"
 # The silent worlds are measured before their silence is read (r1 #3 of the L4): both are built with
 # their output thrown away, and a `worktree add` or a `checkout --detach` that failed would leave a
 # world silent for the wrong reason (no directory, or a copy of `level`).

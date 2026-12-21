@@ -155,14 +155,22 @@ machine's skills.
 
 ## A `blocked` increment
 
-**Symptom:** `sdd run` exits with code 3 and "BLOCKED in EXEC" straight away, without opening a
-session.
+**Symptom:** `sdd run` exits with code 3 and "BLOCKED in EXEC" when it sees a `blocked` row. An
+existing block stops a relaunch before a session opens. The block can also be recorded by an EXEC
+session that already ran and reached a stopping criterion in the plan.
 
-**Cause:** the executor found the suite red because of an **earlier** increment and stopped. That
-is Jidoka working: a red sensor stops the line.
+**Cause:** either the executor found the suite red because of an **earlier** increment, or the
+current increment reached a plan criterion that calls for a decision by the project owner.
 
-**What you do:** read the execution notes in `checkpoint.md` — the reason is written there. Clear
-the impediment, set the increment back to `pending`, run `sdd run` again.
+**What you do:** read the evidence in `checkpoint-notas.md`. For a legacy mission, read the
+execution notes in `checkpoint.md`. If an earlier increment broke the suite, clear that failure
+and verify the suite again. If the plan called for a decision, have the owner record it in the
+approved `01-plano.md` and resolve the impediment accordingly. Set the blocked increment back to
+`pending` and commit the recovery changes. If you edited the plan and it declares
+`plan_readback: v1`, get a fresh independent reading of the revised artifacts.
+For a revised human-approved plan with a readback or anchor receipt, run `sdd approve --renew <mission>`.
+Verify PLAN with `sdd why <mission> PLAN` before resuming with `sdd run <mission>`.
+See the [planner relay instructions](../commands/sdd-plan.md#when-the-artifacts-exist).
 
 **Do not:** mark it `done` to get unstuck. The gate checks the hash in the `git log` and the real
 suite; you would only lose the next session.
@@ -239,32 +247,25 @@ per run and the pipeline goes on building against a decision that no longer exis
 
 ## A handoff that declares `status: blocked`
 
-**Symptom:** `sdd run` exits with code 3 and `BLOCKED in <PHASE> — <handoff> has status: blocked`,
-after **one** session of that phase, with five lines telling you to read the handoff.
+**Symptom** — `sdd run` and `sdd retry` exit with code 3 and name the phase, the handoff and
+the reason. The ledger records one `handoff-blocked` event. When the handoff was already blocked
+on disk, the command stops before opening a session or recording a retry or override intervention.
+This includes an explicit `sdd run --phase TICKET` with `JIRA_ENABLED=false`.
+If a session writes the block during `sdd run`, the runner escalates after that session.
 
-**Cause:** the phase's own session wrote `status: blocked` in its handoff's frontmatter. That token
-has always meant "the line stopped and a human has to act"; since `20260826-o-laco-da-qa` the runner
-escalates on the declaration itself instead of routing it through the fingerprint heuristic. Before
-that, a phase nobody could satisfy was charged a **second** session to prove the same thing twice —
-and a session that failed the gate but committed something honest read as progress and bought
-another lap. That is a deliberate Jidoka, filed in the ledger as `kind: handoff-blocked` alongside
-`increment-blocked`, not as friction. Since `20261121-l3-gates-do-fim-da-linha` the same token stops
-the line in two more places: `50-pr.md` (read before the `pr_url:`) and the newest REVIEW round. In
-a round, `blocked` means the round could not be done or waits on a human decision; a round with
-findings is `done` with its real grade.
+**Cause** — The selected phase's gate read `status: blocked` in `10-ticket.md`,
+`30-handoff-qa.md`, the latest `40-review-r<N>.md`, or `50-pr.md`. QA reads the block before
+checking the TL;DR length. In REVIEW, record findings as `done` with the round's actual grade.
+Use `blocked` when the round needs a human decision or could not be completed.
 
-**What you do:** read the handoff the message names. What it needs from a human is written in its
-"Decisions for a Human" section. Take the decisions, set the handoff's `status:` back, and run
-`sdd run` again.
+**What you do** — Read the handoff named in the message and resolve its open decisions.
+Update the handoff's status as appropriate for the phase, then resume with `sdd run`.
+For a PR blocked by a base conflict, follow the merge procedure in this guide.
 
 **In QA specifically, check the bug's genre first.** If the phase is blocked by an `open` bug that
 waits on a product decision, the answer is usually not for you to unblock the handoff by hand: it is
 that the bug should carry `- **Closable by:** human` (see the section below and
 [ADR 0006](adr/0006-qa-anchor-reads-genre-blocked-handoff-stops-the-line.md)).
-
-**Do not:** re-run the phase hoping a fresh session decides differently. Another session re-reads
-the same handoff and refuses the same way — the runner says so in its own refusal, and that is the
-whole reason it stopped instead of spinning.
 
 ---
 
@@ -878,15 +879,25 @@ Measured three times on 2026-09-16, all three when the run had been launched as 
 task of another agent's shell**; the same missions run in the **foreground**, one phase at a time
 with `sdd run <mission> --max-phases 1`, went nine phases without a single death.
 
-**What you do:** run it in the foreground, or detach it properly with `setsid nohup` and an
-environment cleaned of the parent harness (`env -u CLAUDECODE …`) — never as a background job of
-an agent session, which is what a memory watchdog reaps first. Then `sdd run <mission>` again.
+**What you do:** prefer `sdd run <mission>` in the foreground. If you need to detach from an
+operator shell without job control, use a fresh log and an environment cleaned of the parent
+harness (`env -u CLAUDECODE …`).
 
-A detached run tells you nothing when it ends, so find it and wait for its PID.
+```bash
+setsid -f nohup sdd run <mission> > <log> 2>&1 < /dev/null &
+```
+
+`setsid -f` forks even when job control is off. `$!` identifies the launcher, which can exit while
+the runner is still active. A power cut or termination of the entire cgroup still requires
+recovery. Launch from the operator shell so the run stays outside an agent's background task.
+
+Find the effective runner PID and wait for it.
 `pgrep -af '[b]in/sdd run .*<mission>'` lists it, options before the mission included
-(`sdd run --phase EXEC <mission>`), and a wrapper on the PATH shows as a second line;
-`tail --pid=<pid> -f /dev/null` returns when that process is gone. Then read the end in the run's
-redirected output: the line `✓ pipeline complete` is the good end; without it, the last line of
+(`sdd run --phase EXEC <mission>`), and a wrapper on the PATH can show as a second line. Verify
+the command line, start time and checkout of the candidate PID before waiting. Use this lookup
+to observe the process without signalling it. `tail --pid=<pid> -f /dev/null` returns when that
+process is gone. Run `sdd checkout-owner` in that worktree. Wait for it to report `CHECKOUT-FREE`
+before editing or removing the worktree. Then read the end in this invocation's redirected output: the line `✓ pipeline complete` is the good end; without it, the last line of
 `.sdd/logs/<mission>/pipeline.log` says where it stopped, if that line is this run's and the run
 could write it. A run killed before it derived its first phase (deriving can run the whole
 `TEST_CMD`) writes no line of its own, unless it had to switch branch. A run forced with `--phase`
@@ -916,8 +927,15 @@ journal line is written when the session ENDS, so a runner that died mid-phase l
 the mutant applied, with its `.bak`, for the next one to commit. Both faces of `sdd status` print
 `leftovers of a session that never closed:` with each such stream, and `uncommitted paths:` with
 up to ten entries of `git status --porcelain`. Read the stream (`tail` it: one JSON event per
-line) and `git diff` before the next `sdd run`, which opens its session over that tree. While
-another command holds the checkout, `--no-gates` sets the newest stream apart as `(in course)`:
+line) and inspect `git status`, `git diff` and `git diff --cached` before relaunching. The next
+`sdd run <mission>` opens its session over that tree and names the interrupted work in the boot.
+Keep the partial changes that belong to the named increment available for the session and
+preserve changes belonging to other work. If you need to set work aside deliberately, use
+`git stash -u -m "partial <mission>"` to save tracked edits and untracked files. Find the matching
+entry in `git stash list` and record its object ID with `git rev-parse 'stash@{N}'` before
+relaunching. When ready to recover it, use `git stash apply <stash-oid>` so the entry stays available.
+
+While another command holds the checkout, `--no-gates` sets the newest stream apart as `(in course)`:
 it is probably that command's live session, not a leftover. The stream stops being named once a
 later session of the mission closes: that session's boot told it about the leftovers, so the
 older stream is history from then on. To retire it sooner, move it out of `.sdd/logs/<mission>/`.
@@ -990,17 +1008,17 @@ installed, and that is still the right command.
 
 ---
 
-## `sdd run`, `sdd retry` or `sdd preflight` warns that the kit is off its default branch, or behind it
+## `sdd run`, `sdd retry` or `sdd preflight` reports that the kit is off its default branch or behind it
 
-**Symptom:** `the kit at <dir> is a checkout of branch '<b>', not of its default branch '<d>'`, or
-`the kit at <dir> is <n> commit(s) behind origin/<d> (as last fetched; nothing was fetched now)`,
-once per command.
+**Symptom:** the command reports the kit's branch or lag once. On the default branch, commits
+touching `bin/`, `agents/`, `templates/` or `config/` produce a warning on stderr with the count
+of those commits. Each commit counts once, even if it touches several of those paths. Lag confined
+to other paths, such as `TODO.md` and its baseline, produces an informational line on stdout.
 
-**Cause:** every phase runs the runner, the hats and the templates of the checkout the `sdd` on the
-PATH resolves to. A kit left on a mission branch, or never pulled, runs older (or unreviewed) code
-than the one you think. The default branch is the kit's own `origin/HEAD` (falling back to
-`origin/main`, then `origin/master`), never the target's `DEFAULT_BRANCH`. Nothing is fetched: the
-count is against the last fetch.
+**Cause:** every phase uses the runner, hats and templates from the checkout that `sdd` resolves to
+on PATH. The default branch comes from the kit's own `origin/HEAD`, with
+`origin/main` and `origin/master` as fallbacks. The count uses the kit's tracking ref from the last
+fetch. These commands do not fetch.
 
 **What you do:** the line names the command — `git -C <dir> switch <d>` or `git -C <dir> pull
 --ff-only`. When the branch is on purpose, ignore it: it is a warning, never a stop. A linked
@@ -1201,6 +1219,16 @@ needs that fresh round. At the ceiling the derived lap opens no round (the line 
 `BLOCKED in REVIEW`, rounds counted in total on disk); ask for the round explicitly with
 `sdd run <mission> --phase REVIEW`, which the ceiling does not refuse. Prose the DOCS phase writes,
 a merge of the base and a mission already in the base do not reopen.
+
+---
+
+## The `PR` gate passes while `sdd run` is still active
+
+After the PR gate passes, `sdd run` rechecks the pipeline gates to detect any
+artifact that changed during publication. This applies both on the first
+attempt and after the inline retry. Wait for the runner to exit before editing or removing the worktree.
+Run `sdd checkout-owner` from that worktree and wait for `CHECKOUT-FREE`. The supervisor can
+hold the checkout after the worker exits while it waits for descendants.
 
 ---
 

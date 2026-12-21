@@ -1246,7 +1246,31 @@ doc_operator_probes() {
   else
     fail "doc: the README clone line is gone or the README calls the repository PRIVATE"
   fi
+  sec="$(awk '/^## A `blocked` increment$/{on=1; next} /^## /{on=0} on' "$fm")"
+  if grep -qF 'earlier' <<< "$sec" && grep -qF 'criterion' <<< "$sec" \
+     && grep -qF 'checkpoint-notas.md' <<< "$sec" && grep -qF 'checkpoint.md' <<< "$sec" \
+     && grep -qF 'decision' <<< "$sec" && grep -qF 'approved `01-plano.md`' <<< "$sec" \
+     && grep -qF '`pending`' <<< "$sec" && grep -qiF 'commit' <<< "$sec" \
+     && grep -qF 'sdd run <mission>' <<< "$sec"; then
+    pass "doc: a blocked EXEC increment has a way out for a red suite or a plan decision"
+  else
+    fail "doc: a blocked EXEC increment has a way out for a red suite or a plan decision"
+  fi
   sec="$(awk '/^## The `sdd run` process itself disappeared/{on=1; print; next} on && /^## /{on=0} on' "$fm")"
+  if grep -qF 'foreground' <<< "$sec" && grep -qF 'setsid -f nohup sdd run <mission> > <log> 2>&1 < /dev/null &' <<< "$sec" \
+     && grep -qF 'setsid -f nohup sdd run' "$readme" && grep -qF 'launcher' <<< "$sec" \
+     && grep -qF 'cgroup' <<< "$sec"; then
+    pass "doc: the detached launch recipe explains the fork and the limits of detachment"
+  else
+    fail "doc: the detached launch recipe explains the fork and the limits of detachment"
+  fi
+  if grep -qF 'git status' <<< "$sec" && grep -qF 'git diff' <<< "$sec" \
+     && grep -qF 'git stash -u' <<< "$sec" && grep -qF 'git stash list' <<< "$sec" \
+     && grep -qF 'git stash apply' <<< "$sec"; then
+    pass "doc: interrupted work can be inspected, set aside and recovered"
+  else
+    fail "doc: interrupted work can be inspected, set aside and recovered"
+  fi
   if [ -n "$sec" ] && grep -qF "pgrep -af '[b]in/sdd run" <<< "$sec" \
      && grep -qF 'tail --pid=' <<< "$sec" && grep -qF 'pipeline complete' <<< "$sec" \
      && ! grep -qF "grep 'bin/sdd run'" <<< "$sec"; then
@@ -1277,13 +1301,71 @@ doc_operator_probes() {
   fi
 }
 
+detached_run_probe() {
+  local recipe="$1" box launcher pid ppid sid
+  case "$recipe" in
+    'setsid -f nohup sdd run <mission> > <log> 2>&1 < /dev/null &'|\
+    'setsid nohup sdd run <mission> > <log> 2>&1 < /dev/null &') ;;
+    *) fail "help: detached launch recipe missing or unsupported by the fixture"; return ;;
+  esac
+  box="$(mktemp -d "${TMPDIR:-/tmp}/sdd-detach-XXXXXX")" || { fail "detach: mktemp failed"; return; }
+  PROBE_BOXES+=("$box")
+  cat > "$box/sdd" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+[[ "$*" == 'run fixture' && /proc/$$/fd/0 -ef /dev/null ]]
+ps -o pid=,ppid=,sid= -p "$$" > process
+printf '%s\n' 'fixture stdout'
+printf '%s\n' 'fixture stderr' >&2
+STUB
+  chmod +x "$box/sdd" || { fail "detach: could not make the fixture executable"; return; }
+  recipe="${recipe/<mission>/fixture}"
+  recipe="${recipe/<log>/run.log}"
+  # The stub inherits fd 3, so the capture ends after both the launcher and its stub exit.
+  if launcher="$(
+    cd "$box" || exit 1
+    PATH="$box:$PATH" timeout -k 1 10 bash -c '
+      set +m
+      exec 3>&1
+      '"$recipe"'
+      launcher=$!
+      wait "$launcher" || exit
+      printf "%s\n" "$launcher"
+    '
+  )" && [ -s "$box/process" ] && read -r pid ppid sid < "$box/process" \
+     && [[ "$ppid" =~ ^[0-9]+$ && "$pid" != "$launcher" && "$sid" == "$pid" ]] \
+     && grep -qxF 'fixture stdout' "$box/run.log" && grep -qxF 'fixture stderr' "$box/run.log"; then
+    pass "help: the published recipe forks from a shell without job control and redirects all streams"
+  else
+    fail "help: the published recipe failed to fork or redirect (launcher=${launcher:-?}, PID=${pid:-?}, PPID=${ppid:-?}, SID=${sid:-?})"
+  fi
+}
+
+partial_work_probe() {
+  local box stash
+  box="$(mktemp -d "${TMPDIR:-/tmp}/sdd-partial-XXXXXX")" || { fail "partial work: mktemp failed"; return; }
+  PROBE_BOXES+=("$box")
+  if (
+    cd "$box" && git init -q && git config user.name fixture && git config user.email fixture@example.invalid \
+      && printf '%s\n' base > tracked && git add tracked && git commit -qm base \
+      && printf '%s\n' partial > tracked && printf '%s\n' new > fresh \
+      && git stash -u -m 'partial fixture' >/dev/null && stash="$(git rev-parse 'stash@{0}')" \
+      && [ -z "$(git status --porcelain)" ] && git stash apply -q "$stash" \
+      && [ "$(cat tracked)" = partial ] && [ "$(cat fresh)" = new ]
+  ); then
+    pass "doc: an identified stash restores the tracked edit and the untracked file"
+  else
+    fail "doc: an identified stash did not restore the tracked edit and the untracked file"
+  fi
+}
+
 # --- sdd help: the why entry says its gate runs the suite (TODO item N) ---------------------------
 # `sdd why <m> EXEC` in magic_tutor was cut at the Bash tool's 2 min and could be read as a failed
 # gate: the help said "print why that phase's gate did not pass" and nothing about the gate RUNNING
 # TEST_CMD, which `sdd boot` already says. The probe reads the real `sdd help` output: the line that
 # opens with `  sdd why ` plus its continuation lines (20 or more leading spaces).
 help_probes() {
-  local out blk
+  local out blk recipe verb budget_help
   out="$("$ROOT/bin/sdd" help 2>&1)" || true
   blk="$(awk '/^  sdd why /{on=1; print; next} on && /^                    /{print; next} {on=0}' <<< "$out")"
   if [ -n "$blk" ] && grep -qF 'TEST_CMD' <<< "$blk" && grep -qF 'EXEC, QA or REVIEW' <<< "$blk"; then
@@ -1293,13 +1375,28 @@ help_probes() {
   fi
 
   blk="$(awk '/^  sdd run <mission> /{on=1; print; next} on && /^                    /{print; next} {on=0}' <<< "$out")"
-  if grep -qF 'setsid nohup sdd run <mission> > <log> 2>&1 < /dev/null &' <<< "$blk" \
+  if grep -qF 'setsid -f nohup sdd run <mission> > <log> 2>&1 < /dev/null &' <<< "$blk" \
      && grep -qF '.sdd/logs/<mission>/pipeline.log' <<< "$blk" \
      && grep -qF 'sdd status <mission> --no-gates' <<< "$blk"; then
     pass "help: sdd run shows its detached form and where to read the progress afterwards"
   else
     fail "help: sdd run shows its detached form and where to read the progress afterwards"
   fi
+  recipe="$(awk '/^ +setsid /{sub(/^ +/, ""); print}' <<< "$blk")"
+  detached_run_probe "$recipe"
+  partial_work_probe
+
+  for verb in run retry; do
+    budget_help="$("$ROOT/bin/sdd" "$verb" --help 2>&1)" || budget_help=""
+    if grep -qE "^  sdd $verb <mission> .*--budget-override" <<< "$budget_help" \
+       && grep -qE '^  --budget-override .*intervention' <<< "$budget_help" \
+       && grep -qF 'only when the override lifts the ceiling and a session opens' <<< "$budget_help" \
+       && grep -qF 'Unavailable for Codex or delegated campaign sessions' <<< "$budget_help"; then
+      pass "help: sdd $verb explains the budget override and when it records an intervention"
+    else
+      fail "help: sdd $verb explains the budget override and when it records an intervention"
+    fi
+  done
 
   blk="$(awk '/^  sdd close <mission> /{print; exit}' <<< "$out")"
   if grep -qF 'update the base' <<< "$blk" && grep -qF 'list TODO cleanup' <<< "$blk" \
@@ -1440,15 +1537,47 @@ EOF
      "$1/EXEC-20260101-000000-aaaaaaaa.stream.jsonl" > "$1/REVIEW-20260101-000100-bbbbbbbb.json"
 }
 census_probes() {
-  local box out
+  local box repo linked out missing empty logdir rc=0
+  local mission=20260101-fixture
   box="$(mktemp -d "${TMPDIR:-/tmp}/sdd-census-XXXXXX")"
   PROBE_BOXES+=("$box")
-  ( cd "$box" && git init -q . && "$ROOT/bin/sdd" install >/dev/null 2>&1 \
+  repo="$box/main"
+  linked="$box/linked"
+  logdir="$repo/.sdd/logs/$mission"
+  ( mkdir -p "$repo" && cd "$repo" && git init -q -b main && "$ROOT/bin/sdd" install >/dev/null 2>&1 \
       && printf 'PROJECT_NAME="census"\nDEFAULT_BRANCH="main"\nTEST_CMD="true"\nHANDOFF_DIR="docs/handoffs"\n' > .sdd/config.sh \
-      && mkdir -p docs/handoffs/20260101-fixture && : > docs/handoffs/20260101-fixture/00-missao.md )
-  census_fixture "$box/.sdd/logs/20260101-fixture"
-  out="$( cd "$box" && "$ROOT/bin/sdd" census 20260101-fixture 2>&1 )" || true
-  if grep -qE '^  EXEC +sessions 1 +turns [0-9]+' <<< "$out"; then pass "census: EXEC counts its one session and its turns"
+      && mkdir -p "docs/handoffs/$mission" && : > "docs/handoffs/$mission/00-missao.md" \
+      && git add .sdd/config.sh "docs/handoffs/$mission/00-missao.md" \
+      && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm fixture \
+      && git worktree add -qb linked "$linked" ) || { fail "census: could not set up the linked worktree"; return; }
+  census_fixture "$linked/.sdd/logs/$mission"
+
+  missing="$( cd "$repo" && "$ROOT/bin/sdd" census "$mission" 2>&1 )" || rc=$?
+  if [ "$rc" -eq 0 ] && grep -qF "sdd census — $mission ($logdir)" <<< "$missing" \
+     && grep -qE '^  boot bill' <<< "$missing" && ! grep -qE '^  [A-Z]+ +sessions ' <<< "$missing"; then
+    pass "census: missing logs preserve the header, boot bill and successful exit"
+  else fail "census: unexpected report for missing logs (rc $rc): $missing"; fi
+  if grep -qF "No mission log directory at $logdir" <<< "$missing" \
+     && grep -qF "Run 'sdd census $mission' again from the worktree where the mission ran" <<< "$missing"; then
+    pass "census: missing logs name the path and where to rerun the command"
+  else fail "census: missing logs did not identify the directory and where to rerun"; fi
+
+  mkdir -p "$logdir"
+  rc=0
+  empty="$( cd "$repo" && "$ROOT/bin/sdd" census "$mission" 2>&1 )" || rc=$?
+  if [ "$rc" -eq 0 ] && grep -qE '^  boot bill' <<< "$empty" \
+     && ! grep -qE '^  [A-Z]+ +sessions |No mission log directory|where the mission ran' <<< "$empty"; then
+    pass "census: an existing empty directory keeps the boot bill without missing-directory advice"
+  else fail "census: unexpected report for empty logs (rc $rc): $empty"; fi
+
+  if ! out="$( cd "$linked" && "$ROOT/bin/sdd" census "$mission" 2>&1 )"; then
+    fail "census: could not read the linked worktree's logs: $out"
+    return
+  fi
+  if grep -qE 'No mission log directory|where the mission ran' <<< "$out"; then
+    fail "census: the worktree with logs received missing-directory advice"
+  else pass "census: the worktree with logs receives no missing-directory advice"; fi
+  if grep -qE '^  EXEC +sessions 1 +turns 2 ' <<< "$out"; then pass "census: EXEC counts its one session and its turns"
   else fail "census: EXEC row missing — got: $(head -3 <<< "$out" | tr '\n' '|' | cut -c1-160)"; fi
   if grep -qE '^  REVIEW .*denials 1' <<< "$out"; then pass "census: denials are summed off the result"
   else fail "census: REVIEW denials not 1"; fi
@@ -1489,8 +1618,8 @@ census_probes() {
   # apart — the mutant BOOT_handoff_whole_file escaped exactly that way before this line grew.
   { printf '## TL;DR\n\n'; head -c 400 /dev/zero | tr '\0' 'h'
     printf '\n\n## Evidence\n\n'; head -c 3000 /dev/zero | tr '\0' 'z'; printf '\n'; } \
-    > "$box/docs/handoffs/20260101-fixture/20-handoff-exec.md"
-  out2="$( cd "$box" && "$ROOT/bin/sdd" census 20260101-fixture 2>&1 )" || true
+    > "$linked/docs/handoffs/$mission/20-handoff-exec.md"
+  out2="$( cd "$linked" && "$ROOT/bin/sdd" census "$mission" 2>&1 )" || true
   if grep -qE '^  boot bill .*\(no handoff yet\) 0B' <<< "$out"; then pass "census: the boot bill survives a mission with no handoff yet"
   else fail "census: boot bill did not report an absent handoff"; fi
   if grep -qE '^  boot bill .*20-handoff-exec\.md [1-9][0-9]*B' <<< "$out2"; then pass "census: and names the most recent handoff once there is one"
@@ -1499,9 +1628,9 @@ census_probes() {
   # instead of a comment: on text, r2 sorts ABOVE r10, and a mission that reached a two-digit
   # review round would have its boot measured against a handoff two rounds stale.
   local out3
-  printf '## TL;DR\nx\n' > "$box/docs/handoffs/20260101-fixture/40-review-r2.md"
-  printf '## TL;DR\nxx\n' > "$box/docs/handoffs/20260101-fixture/40-review-r10.md"
-  out3="$( cd "$box" && "$ROOT/bin/sdd" census 20260101-fixture 2>&1 )" || true
+  printf '## TL;DR\nx\n' > "$linked/docs/handoffs/$mission/40-review-r2.md"
+  printf '## TL;DR\nxx\n' > "$linked/docs/handoffs/$mission/40-review-r10.md"
+  out3="$( cd "$linked" && "$ROOT/bin/sdd" census "$mission" 2>&1 )" || true
   if grep -qE '^  boot bill .*40-review-r10\.md [1-9][0-9]*B' <<< "$out3"; then pass "census: and prefers r10 to r2 — version order, not text order"
   else fail "census: boot bill picked text order — got: $(grep '^  boot bill' <<< "$out3" | cut -c1-140)"; fi
   # "Most recent" and "heaviest" are different questions, and only the second one a target can be

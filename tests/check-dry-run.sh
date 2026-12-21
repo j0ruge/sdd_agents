@@ -1107,7 +1107,8 @@ mkdir -p "$LB/docs/handoffs/$LBM"
 ( cd "$LB" && git init -q -b main && git config user.email "fixture@example.com" && git config user.name "Fixture" \
   && echo content > tracked.txt && "$SDD" install >/dev/null 2>&1 )
 printf '%s\n' 'PROJECT_NAME="leftovers"' 'DEFAULT_BRANCH="main"' 'TEST_CMD="true"' 'E2E_CMD=""' \
-  'HANDOFF_DIR="docs/handoffs"' 'QA_DOCS_PATH="docs/qa"' 'JIRA_ENABLED=false' > "$LB/.sdd/config.sh"
+  'HANDOFF_DIR="docs/handoffs"' 'QA_DOCS_PATH="docs/qa"' 'JIRA_ENABLED=false' \
+  'BUDGET_MISSION_USD=150' > "$LB/.sdd/config.sh"
 printf -- '---\nmissao: %s\nbranch: main\naprovacao: auto\n---\n# Mission\n' "$LBM" > "$LB/docs/handoffs/$LBM/00-missao.md"
 : > "$LB/docs/handoffs/$LBM/01-plano.md"
 printf '| ID | Incremento | Check (comando → esperado) | Status | Commit |\n|---|---|---|---|---|\n| I1 | slice one | `true` → 0 | pending | — |\n' \
@@ -1138,12 +1139,33 @@ assert_eq "a dirty tree alone is told it was not clean, never that a session die
 # The lap is witnessed (the review of this branch): `first-is-before-session` alone prints 1 for a
 # journal that never opened a session too, so the lap's rc and its one session line are terms of
 # the same assertion. The stub's lap returns 0 and leaves one EXEC line that names a session.
+LB_LOG="$LB/.sdd/logs/$LBM/pipeline.log"
+printf '%s\n' \
+  '2026-01-09T09:00:00Z  QA  session=aaaa1111  cost_usd=12.40  log=QA-20260109-090000-aaaa1111.json' \
+  '2026-01-09T09:30:00Z  DOCS  session=bbbb2222  cost_usd=?  log=DOCS-20260109-093000-bbbb2222.json' > "$LB_LOG"
+: > "$LB/.sdd/logs/$LBM/DOCS-20260109-093000-bbbb2222.stream.jsonl"
+LB_BUDGET_BEFORE="$( cd "$LB" && "$SDD" run "$LBM" --dry-run --max-phases 1 2>&1 )" || true
 LB_RC=0
 ( cd "$LB" && "$SDD" run "$LBM" --max-phases 1 >/dev/null 2>&1 ) || LB_RC=$?
-LB_JOURNAL="$(cat "$LB/.sdd/logs/$LBM/pipeline.log" 2>/dev/null)" || true
+LB_JOURNAL="$(cat "$LB_LOG" 2>/dev/null)" || true
 assert_eq "the journal writes LEFTOVER before the session opened over a dead session's leftovers" \
   "lap-rc:0 sessions:1 leftover:1 first-is-before-session:1" \
   "lap-rc:$LB_RC sessions:$(grep -cE '^[^ ]+  EXEC  .*  session=[^ ]' <<< "$LB_JOURNAL") leftover:$(grep -cE '^[^ ]+  LEFTOVER  EXEC  streams=1  dirty=1$' <<< "$LB_JOURNAL") first-is-before-session:$(awk '/  LEFTOVER  /{print (s ? 0 : 1); exit} /  EXEC  .*session=/{s=1}' <<< "$LB_JOURNAL")"
+LB_COST_WARNING='^[^ ]+  LEFTOVER-COST  EXEC  .*subtotal may exclude unrecorded cost from interrupted sessions'
+assert_eq "an orphan stream adds a cost warning immediately after its LEFTOVER row" "1 1" \
+  "$(grep -cE "$LB_COST_WARNING" <<< "$LB_JOURNAL") $(awk -v warning="$LB_COST_WARNING" '
+    previous && $0 ~ warning { count++ }
+    { previous = /  LEFTOVER  EXEC  streams=1  dirty=1$/ }
+    END { print count + 0 }
+  ' <<< "$LB_JOURNAL")"
+LB_BUDGET_AFTER="$( cd "$LB" && "$SDD" run "$LBM" --dry-run --max-phases 1 2>&1 )" || true
+LB_BUDGET_LINE='mission budget: US$ 12.40 of 150 spent so far'
+assert_eq "an orphan cost warning preserves the recorded subtotal and unknown cost fields" \
+  $'1 1\ncost_usd=12.40\ncost_usd=?\ncost_usd=?' \
+  "$(grep -cF "$LB_BUDGET_LINE" <<< "$LB_BUDGET_BEFORE") $(grep -cF "$LB_BUDGET_LINE" <<< "$LB_BUDGET_AFTER")
+$(awk '{for (i=1; i<=NF; i++) if ($i ~ /^cost_usd=/) print $i}' <<< "$LB_JOURNAL")"
+assert_eq "the mission budget schema documents the interrupted-session gap" "1" \
+  "$(grep -cE '^\| `BUDGET_MISSION_USD`.*subtotal.*interrupted session' "$ROOT/config/schema.md")"
 # A dead session's stream retires once a later session of the mission closes (the review of this
 # branch): nothing ever writes the journal line of a session that died, so without the rule every
 # later boot of the mission, every phase, said a session did not close. The lap above is that later
@@ -1153,6 +1175,11 @@ LB_AFTER="$( cd "$LB" && "$SDD" boot "$LBM" EXEC 2>&1 )" || true
 assert_eq "a session that closed after the dead one retires its stream, and the dirt left is still told" \
   "died:0 stream:0 not-clean:1 dirty:1" \
   "died:$(lb_has "$LB_AFTER" 'did not close') stream:$(lb_has "$LB_AFTER" 'cccc3333') not-clean:$(lb_has "$LB_AFTER" '^The tree was not clean when this session opened') dirty:$(lb_has "$LB_AFTER" '^ +M tracked\.txt')"
+LB_RC=0
+( cd "$LB" && "$SDD" run "$LBM" --max-phases 1 >/dev/null 2>&1 ) || LB_RC=$?
+assert_eq "a dirty tree with closed or retired streams adds no cost warning" \
+  "0 2 1 $(grep -cE "$LB_COST_WARNING" <<< "$LB_JOURNAL")" \
+  "$LB_RC $(grep -cE '^[^ ]+  EXEC  .*  session=[^ ]' "$LB_LOG") $(grep -cE '^[^ ]+  LEFTOVER  EXEC  streams=0  dirty=1$' "$LB_LOG") $(grep -cE "$LB_COST_WARNING" "$LB_LOG")"
 # A journal that exists and cannot be read cannot say which streams it closed: the boot calls none
 # of them an orphan (every one would be a guess, and the stub's session above DID close), keeps the
 # dirty paths, and the reader's own complaint stays off stderr — regime 8 of check-autonomy.sh

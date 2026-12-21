@@ -112,20 +112,20 @@ outra família") vale para as outras, não para estas.** O censo sai do comando,
 
 ```bash
 grep -cE '^[a-z_]+_escalation\(\) \{'                 bin/sdd   # definições de escalada → 5
-grep -cE '^ +if [a-z_]+_escalation "\$phase"; then'   bin/sdd   # portas delas           → 15
+grep -cE '^ +if [a-z_]+_escalation "\$phase"; then'   bin/sdd   # portas delas           → 18
 grep -cE '^ *kit_guard_check "'                       bin/sdd   # portas da guarda de kit → 4
 ```
 
-⚠️ O `-E` com âncora não é capricho: `grep -F 'escalation "$phase"'` responde **17**, porque conta as
+⚠️ O `-E` com âncora não é capricho: `grep -F 'escalation "$phase"'` responde **21**, porque conta as
 linhas de comentário que exibem a grafia. A conta é sempre a mesma, **um probe por porta**, e porta
 acrescentada sem probe é porta cuja remoção nenhuma asserção percebe.
 
-- `handoff_blocked_escalation`, desde `20260826-o-laco-da-qa`: UMA definição com DUAS portas no
-  mesmo laço do `cmd_run` — a primeira passada e o retry inline. A segunda porta não é simetria:
-  com só a primeira, o marcador sobrevivia à **volta** em vez de ao gate, e a escalada saía
-  carimbada `{phase: EXEC}` sobre um handoff de EXEC que dizia `done`;
+- `handoff_blocked_escalation`: uma definição com quatro portas. `cmd_run` e `cmd_retry`
+  consultam o marcador do gate da fase selecionada antes da admissão. No laço do `cmd_run`,
+  as duas portas pós-sessão, na primeira passada e no retry inline, tratam os bloqueios
+  declarados pela própria sessão;
 - `app_down_escalation`, desde `20260828-o-gate-sabe-que-o-app-caiu`: o irmão voltado ao ambiente,
-  mesmas duas portas do mesmo laço, mesmo rc 3. A F2 do irmão foi **reproduzida em cópia** antes
+  as duas portas pós-sessão do mesmo laço, mesmo rc 3. A F2 do irmão foi **reproduzida em cópia** antes
   de a porta 2 existir — `QA|app-down` virava `EXEC|app-down` —, e é o par
   `mut_RUN_app_down_not_escalated` / `mut_RUN_app_down_retry_not_escalated` que a segura hoje.
   ⚠️ Marcador novo **re-deriva** o contrato (reset na entrada do seu único setter, não sobrevive à
@@ -146,7 +146,7 @@ acrescentada sem probe é porta cuja remoção nenhuma asserção percebe.
 - `session_died_escalation`, desde `20260918-a-sessao-morreu-e-o-gate-levou-a-culpa`: marcador
   (`SESSION_DIED_WHY`) armado pelo **próprio `run_phase`**, não por um gate; as duas portas do laço
   do `cmd_run`, primeiras de cada uma.
-- `no_work_escalation`, desde `20260922-o-motivo-da-fase` (ADR 0010): a única que para a linha
+- `no_work_escalation`, desde `20260922-o-motivo-da-fase` (ADR 0010): para a linha
   **antes** da sessão; marcador `NO_WORK_WHY`, setter único `no_work_check`; TRÊS portas — a
   primeira passada do `cmd_run` (só volta derivada), o retry inline e `cmd_retry`.
 
