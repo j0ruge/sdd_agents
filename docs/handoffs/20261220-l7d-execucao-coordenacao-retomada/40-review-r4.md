@@ -168,6 +168,7 @@ asserção confere a atribuição da medição ao commit do recibo.
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 
 root=Path.cwd()
@@ -228,16 +229,28 @@ def receipt_ok(text):
 
 other="5466ce763f9b73261908774a1f0563f15eb2c1a6"
 assert declared!=other
-print(*(int(value) for value in (
-    probe(manual,rule),
-    not probe(manual,None),
-    not probe(bad_detached,rule),
-    not probe(bad_post_pr,rule),
-    not probe(manual,replace_once(rule,ordinal_prefix,old_ordinal)),
-    receipt_ok(receipt),
-    not probe(bad_post_pr_command,rule),
-    not probe(bad_detached_command,rule),
-    not receipt_ok(receipt.replace(declared,other)),
-)))
+if sys.argv[1:] == ["--command-boundaries"]:
+    bad_detached_executable=replace_once(
+        manual, "Run `sdd checkout-owner` in that worktree.",
+        "Run `echo checkout-owner` in that worktree."
+    )
+    bad_post_pr_subcommand=replace_once(
+        manual, "Run `sdd checkout-owner` from that worktree",
+        "Run `sdd checkout-owner-disabled` from that worktree"
+    )
+    print(int(not probe(bad_detached_executable,rule)),
+          int(not probe(bad_post_pr_subcommand,rule)))
+else:
+    print(*(int(value) for value in (
+        probe(manual,rule),
+        not probe(manual,None),
+        not probe(bad_detached,rule),
+        not probe(bad_post_pr,rule),
+        not probe(manual,replace_once(rule,ordinal_prefix,old_ordinal)),
+        receipt_ok(receipt),
+        not probe(bad_post_pr_command,rule),
+        not probe(bad_detached_command,rule),
+        not receipt_ok(receipt.replace(declared,other)),
+    )))
 # END REVIEW R4
 ```
