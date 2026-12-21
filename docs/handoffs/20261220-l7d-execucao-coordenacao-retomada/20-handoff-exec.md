@@ -2,9 +2,9 @@
 missao: 20261220-l7d-execucao-coordenacao-retomada
 fase: EXEC
 status: done
-sessao: 01a297a7-7fed-7552-86f7-885cdb6be4ca
-data: 2026-12-21 05:42
-gate: "`bash tests/run-all.sh` retornou 0 em 23 etapas na referência `59c03ddc782f19874c894a1232775a8608defa24`. `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" bash tests/run-all.sh`, com o diretório de controle apontado para o checkout da missão, retornou 0 em 23 etapas e validou 1040 âncoras de mutação na árvore técnica de `8777bbc75950b9b1af9fa263d856f382f078154d`. Nessa árvore, a repetição dos oito Checks anteriores e a célula R1 passaram. R1 retornou `0 1 1 1 1 1 1 1`."
+sessao: 01a2984f-5cd2-7623-a0d6-7f186685cba9
+data: 2026-12-21 09:12
+gate: "`SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" tests/run-all.sh` retornou 0 em 23 etapas na referência `98f3c572bbe21174b4ced63b66484833c6e9e06d` e na árvore de `2642242be6ab6214c99843466819b110bf33307f` com o checkpoint de R2 atualizado. Na árvore candidata, as 1040 âncoras de mutação passaram. `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" bash tests/check-checkpoint.sh --green docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/checkpoint.md` retornou 0 para os dez Checks na mesma árvore. R1 imprimiu `0 1 1 1 1 1 1 1` e R2 imprimiu `1 1 1 1 1`."
 ---
 
 # Handoff — EXEC — Execução, coordenação e retomada
@@ -15,16 +15,16 @@ gate: "`bash tests/run-all.sh` retornou 0 em 23 etapas na referência `59c03ddc7
 ## TL;DR
 
 Os nove achados técnicos da L7d passaram nos Checks.
-F1 faz o runner respeitar o bloqueio de QA mesmo com TL;DR acima do limite.
-R1 faz a TICKET forçada respeitar o bloqueio mesmo com Jira desligado e cobre seis mitigações.
-A suíte passou em 23 etapas. QA retesta a admissão de TICKET e as provas de R1.
+F1 cobre o bloqueio de QA com TL;DR acima do limite. R1 cobre o bloqueio de TICKET forçada com Jira desligado.
+R2 faz o Check R1 reprovar quando um sensor complementar falha após imprimir as asserções.
+A suíte passou em 23 etapas e os dez Checks passaram. QA começa pelo controle e pelas quatro falhas de R2.
 
 ## Estado do repo
 
 - **Branch** `codex/l7d-execucao-coordenacao-retomada`. A branch está sem upstream configurado.
-- **Commit técnico final** `8777bbc7` (`fix(ticket): respeita o handoff bloqueado na TICKET forçada`).
+- **Commit técnico final** `2642242b` (`fix(exec): exige sucesso dos sensores complementares de R1`).
 - **Working tree** limpa após o commit que registra o checkpoint, as notas e este handoff.
-- **Suíte** `bash tests/run-all.sh` retornou 0 em 23 etapas na árvore técnica.
+- **Suíte** `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` retornou 0 em 23 etapas na árvore de R2.
 - **E2E** `E2E_CMD` está vazio. Os sensores de CLI usam fixtures locais.
 
 ## O que foi feito
@@ -142,18 +142,31 @@ if __name__ == "__main__":
 # END REVIEW R1
 ```
 
+### Retorno de REVIEW — R2
+
+- `2642242b` · Achado 1 da r2 · A sonda de R1 só usa as asserções complementares de
+  subprocessos que retornam 0. Com rc 23 após emitir todas as asserções, `hat`
+  reprova I2 e I7, `dry-run` reprova I3, `gates` reprova I5 e `preflight` reprova I6.
+  O verificador de R1 retornou 1 nos quatro casos e 0 no controle.
+- O Check de R2 passou de `1 0 0 0 0` na referência para `1 1 1 1 1` após a correção.
+  Restaurar a linha que aceitava o stdout sem verificar o rc reproduziu `1 0 0 0 0`.
+  Os sensores reais mantiveram o vetor nominal de R1 em `0 1 1 1 1 1 1 1`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Os nove Checks, resultados esperados e SHAs técnicos. |
+| `checkpoint.md` | Os dez Checks, resultados esperados e SHAs técnicos. |
 | `checkpoint-notas.md` | Evidência por incremento, em ordem de execução. |
 | `01-plano.md` | A sonda dos Checks e as jornadas de aceite local. |
+| `40-review-r2.md` | O fixture de R2 com o controle e as quatro falhas após a emissão das asserções. |
 | `TODO.md` | Os nove achados com seus SHAs de resolução e os dois registros abertos por REVIEW. A fila contém 78 itens. |
 
 ## Boot da próxima fase
 
-QA começa pela seção R1 deste handoff. No fixture de autonomia, force TICKET com Jira desligado e o handoff bloqueado. Confira rc 3, zero chamadas e sessões, HEAD preservado e uma escalada TICKET. Repita com Jira ligado e use os controles sem handoff e por derivação normal. No Check R1, confira `0 1 1 1 1 1 1 1`. Registre o SHA avaliado no handoff de QA. A seção F1 de `30-handoff-qa.md` contém a jornada de relances de QA.
+QA começa pela seção R2 deste handoff e pela reprodução do achado 1 em `40-review-r2.md`. Rode o Check de R2 e confirme `1 1 1 1 1`. O primeiro valor confirma o controle verde. Os quatro seguintes confirmam a recusa de R1 quando cada sensor complementar retorna 23 depois de imprimir as asserções. No Check R1 com os sensores reais, confira `0 1 1 1 1 1 1 1`.
+
+Na jornada de admissão de R1, force TICKET com Jira desligado e o handoff bloqueado. Confira rc 3, zero chamadas e sessões, HEAD preservado e uma escalada TICKET. Repita com Jira ligado e use os controles sem handoff e por derivação normal. A seção F1 de `30-handoff-qa.md` contém a jornada de relances de QA. Registre o SHA avaliado no handoff de QA.
 
 Ler `00-missao.md`, `01-plano.md` e `checkpoint.md`. Da raiz, rodar `bash tests/check-checkpoint.sh --green docs/handoffs/20261220-l7d-execucao-coordenacao-retomada/checkpoint.md` e repetir as jornadas do plano com Bash, Git, Python 3 e jq. Os sensores criam a configuração e os repositórios descartáveis. As jornadas usam JIRA, gh, harness e custos simulados.
 
