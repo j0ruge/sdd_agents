@@ -379,7 +379,7 @@ PHASE_ENGINE="$engine" SDD_EXPECTED_PHASE_ENGINE="$engine" \
   BUDGET_MISSION_USD="$cap" SDD_DELEGATED_MISSION_CAP_USD="$cap" \
   SDD_DELEGATED_RUN_GRANT="$grant_digest" SDD_DELEGATED_CAMPAIGN_DIR="$campaign_dir" \
   setsid -w nohup env -u CLAUDECODE \
-  bash -c 'rc=0; sdd run "$1" || rc=$?; printf "sdd run rc=%s\n" "$rc"' _ "$mission" > "$log" 2>&1 < /dev/null &
+  bash -c 'rc=0; sdd run "${1}" || rc=$?; printf "sdd run rc=%s\n" "$rc"' _ "$mission" > "$log" 2>&1 < /dev/null &
 echo "$!"
 ```
 
@@ -458,7 +458,7 @@ elif [ "$rc" = 3 ]; then
   why="$(awk '
     /^sdd run stop: / {
       n++
-      if ($0 ~ /^sdd run stop: (mission-ceiling|phase-ceiling) — .*[^[:space:]]/) line = $0
+      if ($(0) ~ /^sdd run stop: (mission-ceiling|phase-ceiling) — .*[^[:space:]]/) line = $(0)
     }
     END { if (n == 1) print line }
   ' "$log" 2>/dev/null)" || why=
@@ -528,8 +528,8 @@ Publish with `publish_grill "$mission_dir" "$pr" "$body_file"` so the choices co
 
 ```bash
 publish_grill() (
-  [ "$#" -eq 3 ] && [[ "$2" =~ ^[1-9][0-9]*$ ]] || return 2
-  local mission="$1" pr="$2" remainder="$3" root repo grill body
+  [ "$#" -eq 3 ] && [[ "${2}" =~ ^[1-9][0-9]*$ ]] || return 2
+  local mission="${1}" pr="${2}" remainder="${3}" root repo grill body
   root="$(git -C "$mission" rev-parse --show-toplevel)" || return
   grill="$(sdd-worker pr-grill "$mission")" || return
   body="$(mktemp "${TMPDIR:-/tmp}/sdd-worker-pr.XXXXXX")" || return
@@ -570,8 +570,8 @@ advanced does not on its own require integration.
 
 ```bash
 review_scope() (
-  [[ "$#" -eq 2 && "$1" =~ ^[1-9][0-9]*$ ]] || return 2
-  local pr="$1" mission="$2" view fields head mergeable base scope dirty new_head
+  [[ "$#" -eq 2 && "${1}" =~ ^[1-9][0-9]*$ ]] || return 2
+  local pr="${1}" mission="${2}" view fields head mergeable base scope dirty new_head
   if ! view="$(gh pr view "$pr" --json state,headRefOid,mergeable,baseRefName)" ||
      ! fields="$(jq -ser '
        select(length == 1) | .[0] | select(.state == "OPEN")
@@ -713,12 +713,12 @@ cannot recover what the owner approved. Treat the request as text and never eval
 
 ```bash
 merge_checked() (
-  { [ "$#" -eq 3 ] || [ "$#" -eq 4 ]; } && [[ "$3" =~ ^[1-9][0-9]*$ ]] || return 2
+  { [ "$#" -eq 3 ] || [ "$#" -eq 4 ]; } && [[ "${3}" =~ ^[1-9][0-9]*$ ]] || return 2
   local campaign mission root repo lot
-  local pr="$3" consent="${4:-}" ready sha request command_line instant rc=0
+  local pr="${3}" consent="${4:-}" ready sha request command_line instant rc=0
   local -a command
-  campaign="$(CDPATH='' cd -- "$1" && pwd -P)" || return 2
-  mission="$(CDPATH='' cd -- "$2" && pwd -P)" || return 2
+  campaign="$(CDPATH='' cd -- "${1}" && pwd -P)" || return 2
+  mission="$(CDPATH='' cd -- "${2}" && pwd -P)" || return 2
   root="$(git -C "$mission" rev-parse --show-toplevel)" || return 2
   CDPATH='' cd -- "$root" || return 2
   sdd-worker budget "$campaign" >&2 || return
@@ -792,9 +792,9 @@ of its own, from a branch cut from the updated base, never a push to it. Resume 
 
 ```bash
 merge_recovery() {
-  [[ "$#" -eq 3 && "$1" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && "$2" =~ ^[1-9][0-9]*$ &&
-     "$3" =~ ^[0-9a-f]{40}$ ]] || return 2
-  local repo="$1" pr="$2" head="$3" snapshot
+  [[ "$#" -eq 3 && "${1}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && "${2}" =~ ^[1-9][0-9]*$ &&
+     "${3}" =~ ^[0-9a-f]{40}$ ]] || return 2
+  local repo="${1}" pr="${2}" head="${3}" snapshot
   if ! snapshot="$(gh pr view "$pr" --repo "$repo" \
        --json number,state,headRefOid,baseRefName,mergeCommit,isCrossRepository)" ||
      ! jq -ers --argjson pr "$pr" --arg head "$head" '
@@ -821,8 +821,8 @@ merge_recovery() {
 
 ```bash
 postmerge_followup() {
-  [[ "$#" -eq 3 && -n "$1" && -n "$2" && -n "$3" ]] || return 2
-  local repo="$1" base="$2" branch="$3" prs verdict
+  [[ "$#" -eq 3 && -n "${1}" && -n "${2}" && -n "${3}" ]] || return 2
+  local repo="${1}" base="${2}" branch="${3}" prs verdict
   if ! prs="$(gh pr list --repo "$repo" --head "$branch" --state all --limit 2 \
        --json number,url,state,headRefName,baseRefName,isCrossRepository)" ||
      ! verdict="$(jq -ers --arg base "$base" --arg branch "$branch" '

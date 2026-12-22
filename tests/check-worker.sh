@@ -3408,20 +3408,41 @@ serve_grill_body() {
   jq -cn --arg body "$2" '{body:$body}' > "$BOX/ghfx/$1/body"
 }
 printf '## Summary\nPublished changes.\n' > "$BOX/pr-remainder"
-awk '/^### `pr`$/ { on=1; next } on && /^### / { exit }
-  on && /^\x60\x60\x60bash$/ { code=1; next } code && /^\x60\x60\x60$/ { exit } code' \
-  "$ROOT/commands/sdd-worker.md" > "$BOX/pr-procedure"
-if ! (
+# Reproduce the zero-based substitutions recorded for Claude Code in TODO.md.
+COMMAND="$ROOT/commands/sdd-worker.md"
+rendered_worker_command="$BOX/rendered-worker.md"
+awk -v arguments='campaign-from-command request-word 765 other-body four five six seven eight nine' '
+  BEGIN { count = split(arguments, words, " ") }
+  {
+    for (i = 1; i <= count; i++) gsub("\\$" (i - 1), words[i])
+    if (gsub(/\$ARGUMENTS/, arguments)) has_arguments = 1
+    print
+  }
+  END { if (!has_arguments) print "\nARGUMENTS: " arguments }
+' "$COMMAND" > "$rendered_worker_command" || {
+  printf '%s\n' '  SENSOR-BROKEN  could not render the worker command' >&2
+  exit 94
+}
+publish_fixture_grill() (
+  awk '/^### `pr`$/ { on=1; next } on && /^### / { exit }
+    on && /^\x60\x60\x60bash$/ { code=1; next } code && /^\x60\x60\x60$/ { exit } code' \
+    "$1" > "$BOX/pr-procedure"
   [ -s "$BOX/pr-procedure" ] || exit 1
   # shellcheck disable=SC1090 # Run the exact shell block the worker follows.
   . "$BOX/pr-procedure"
   sdd-worker() { "$WORKER" "$@"; }
-  export GHFX="$BOX/ghfx/grill-good" PATH="$BOX/stub-ready:$PATH"
-  publish_grill "$MD" "$PRN" "$BOX/pr-remainder"
-) || [[ "$(jq -r .body "$BOX/ghfx/grill-good/body" 2>/dev/null)" != "$grill_body"$'\n\n## Summary\nPublished changes.' ]]; then
+  export GHFX="$BOX/ghfx/$2" PATH="$BOX/stub-ready:$PATH"
+  publish_grill "$MD" "$PRN" "$BOX/pr-remainder" &&
+    [[ "$(jq -r .body "$GHFX/body" 2>/dev/null)" == "$grill_body"$'\n\n## Summary\nPublished changes.' ]]
+)
+if ! publish_fixture_grill "$COMMAND" grill-good; then
   got='pr act did not publish the materialized grill and preserve the rest of the body'
   serve_grill_body grill-good "$grill_body"
 fi
+serve grill-rendered "$grill_head"
+rendered_pr_error=
+publish_fixture_grill "$rendered_worker_command" grill-rendered ||
+  rendered_pr_error='published content, PR or mission differed'
 worker pr-grill "$MD"
 [[ "$W_RC" == 0 && "$W_OUT" == "$grill_body" ]] || got="${got:+$got; }publisher: rc $W_RC or decisions changed"
 ready_is 'every published decision matches its receipt' 0 "ready $grill_head" grill-good
@@ -3880,8 +3901,6 @@ fi
 # phrase per markdown line. Each checker prints what the file misses, one item per line; each
 # assertion runs it on the file (nothing missed) and on copies with one thing taken out, built here
 # from the file and anchored on its text, where it has to name that thing.
-COMMAND="$ROOT/commands/sdd-worker.md"
-
 # command_verbs — the verbs bin/sdd-worker dispatches, one per line, read from the case of its
 # main(): the program is the source, so a verb it gains is a verb the command has to name.
 command_verbs() { sed -n '/^main() {$/,/^}$/ s/^    \([a-z][a-z-]*\)) shift; .*cmd_.*/\1/p' "$WORKER"; }
@@ -8051,6 +8070,30 @@ else
     'one decision per verb, same line in journal and pager, distinct run causes and no duplicate page' "$got"
 fi
 
+rendered_stop="$(act_of "$rendered_worker_command" run | stop_example 4)"
+rendered_stop_line='sdd run stop: mission-ceiling — recorded mission budget'
+if ! (
+  [ -n "$rendered_stop" ] || exit 1
+  log="$stop_box/rendered-run.log"
+  printf '%s\n' "$rendered_stop_line" 'sdd run rc=3' > "$log"
+  eval "$rendered_stop" &&
+    [ "$rc" = 3 ] && [ "$reason" = mission-ceiling ] && [ "$why" = "$rendered_stop_line" ]
+); then
+  rendered_pr_error="${rendered_pr_error:+$rendered_pr_error; }stop did not preserve the recorded cause"
+fi
+if [ -z "$rendered_pr_error" ]; then
+  pass 'rendered worker preserves PR arguments and awk input'
+else
+  fail 'rendered worker preserves PR arguments and awk input' \
+    'publish to the requested PR with the mission receipts and report the exact stop line' "$rendered_pr_error"
+fi
+
+if got="$(grep -nE '\$[0-9]' "$COMMAND")"; then
+  fail 'worker command avoids unbraced numeric parameters' 'no bare dollar-digit references' "$got"
+else
+  pass 'worker command avoids unbraced numeric parameters'
+fi
+
 # --- Mission R19: the fields must reach the pager ------------------------------------------------
 pager_call_missing() (
   CDPATH='' cd "$stop_box" || exit 1
@@ -8103,7 +8146,7 @@ case "$*" in
     printf '%s\n' 'fixture preflight' "$PREFLIGHT_MARK"
     if [ "$PREFLIGHT_DRIFT" = yes ]; then printf '# changed during preflight\n' >> .sdd/config.sh; fi
     exit "$PREFLIGHT_RC" ;;
-  'run launch-mission') exit 0 ;;
+  'run launch-mission') [[ "$#" = 2 && "$1" = run && "$2" = launch-mission ]] ;;
   *) exit 92 ;;
 esac
 SHIM
@@ -8115,9 +8158,10 @@ launch_cap="${W_OUT##*mission cap US\$ }"
 [ "$W_RC" -eq 0 ] && [ "$launch_cap" = 40 ] || got="fixture budget: rc $W_RC, $W_OUT"
 # The preflight marker is separate from the sensor's own ok prefix.
 preflight_ok='  ok'
-for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-target restart drift; do
+for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-target restart drift rendered; do
   engine=codex kit_mission=true expected_config_hash=
   preflight_rc=0 marker="$preflight_ok   TEST_CMD ran green (tests/run-all.sh)" drift=no expected_rc=0
+  launch_example="$launch_block"
   printf '\n' > "$launch_worktree/.sdd/config.sh"
   case "$launch_case" in
     claude) engine=claude; marker= ;;
@@ -8128,6 +8172,7 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
     restart|drift)
       expected_config_hash="$(git hash-object --no-filters -- "$launch_worktree/.sdd/config.sh")"
       if [ "$launch_case" = drift ]; then drift=yes; expected_rc=1; fi ;;
+    rendered) launch_example="$(act_of "$rendered_worker_command" run | stop_example 1)" ;;
   esac
   : > "$launch_box/trace"
   rm -f "$launch_box/run.log"
@@ -8156,7 +8201,7 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
         *) return 92 ;;
       esac
     }
-    eval "$launch_block" > "$launch_box/pid" || exit $?
+    eval "$launch_example" > "$launch_box/pid" || exit $?
     pid="$(cat "$launch_box/pid")"
     [[ "$pid" =~ ^[1-9][0-9]*$ ]] && [ "$pid" = "$!" ] && wait "$pid" || exit 92
     [ "$(cat "$log")" = 'sdd run rc=0' ] || exit 92
@@ -8172,9 +8217,18 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
     got="${got:+$got; }$launch_case returned a PID or created a run log on refusal"
   fi
   trace="$(sed -E 's/\|[1-9][0-9]*$//' "$launch_box/trace")"
-  if [ "$launch_rc" != "$expected_rc" ] || [ "$trace" != "$expected" ] ||
-     ! grep -qxF 'fixture preflight' "$launch_box/preflight"; then
-    got="${got:+$got; }$launch_case (rc $launch_rc, calls: $(cut -d '|' -f 1 "$launch_box/trace" | paste -sd ,))"
+  if [ "$launch_rc" = "$expected_rc" ] && [ "$trace" = "$expected" ] &&
+     grep -qxF 'fixture preflight' "$launch_box/preflight"; then
+    if [ "$launch_case" = rendered ]; then
+      pass 'rendered run passes the selected mission'
+    fi
+  else
+    launch_observed="rc $launch_rc, calls: $(cut -d '|' -f 1 "$launch_box/trace" | paste -sd ,)"
+    if [ "$launch_case" = rendered ]; then
+      fail 'rendered run passes the selected mission' 'sdd run launch-mission' "$launch_observed"
+    else
+      got="${got:+$got; }$launch_case ($launch_observed)"
+    fi
   fi
 done
 if [ -z "$got" ]; then
