@@ -1,6 +1,6 @@
 ---
 missao: 20261221-l8a-os-reincidentes
-atualizado: 2026-12-22 03:47
+atualizado: 2026-12-22 04:57
 ---
 
 # Checkpoint — Os reincidentes
@@ -9,7 +9,7 @@ atualizado: 2026-12-22 03:47
 |---|---|---|---|---|
 | I1 | Encontrar a rodada no checkout literal | `o=$(bash tests/check-gates.sh) && grep -Fxc '  ok    latest round uses the literal checkout directory' <<< "$o"` → `1` | done | 47ae0d69 |
 | I2 | Vincular casos e controles da R8 à evidência recuperada | `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py >/dev/null; echo $?` → `0` | done | 24f1523f |
-| I3 | Extrair o guia preservando os destinos de navegação | `o=$(bash tests/check-worker.sh) && grep -Fxc '  ok    worker guide links resolve to their sections' <<< "$o"` → `1` | pending | — |
+| I3 | Extrair o guia preservando os destinos de navegação | `o=$(bash tests/check-worker.sh) && grep -Fxc '  ok    worker guide links resolve to their sections' <<< "$o"` → `1` | done | 01d30f06 |
 | I4 | Distinguir merges da base e entregar as junções à revisão | `g=$(bash tests/check-gates.sh) && w=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    review base distinguishes official and foreign merges' <<< "$g"); b=$(grep -Fxc '  ok    review briefing names the integration commits' <<< "$w"); echo "$a $b"` → `1 1` | pending | — |
 | I5 | Classificar o aviso de cota nas duas leituras do worker | `o=$(bash tests/check-worker.sh) && grep -Fxc '  ok    copilot quota notice needs no disposition' <<< "$o"` → `1` | pending | — |
 | I6 | Conferir todas as propostas no documento publicado | `o=$(bash tests/check-worker.sh) && grep -Fxc '  ok    pr-ready checks every proposed excerpt at the PR head' <<< "$o"` → `1` | pending | — |
