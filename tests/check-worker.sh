@@ -2125,6 +2125,39 @@ else
     'all published excerpts verified at their locations, or every pending document named' "$got"
 fi
 
+docs_mixed_world() {
+  local world="$1" applied
+  docs_world "$world-initial" "$docs_first" "$docs_second" "$2"
+  applied="$(gitc rev-parse HEAD^)" || return 1
+  sed "/^| Contract |/s/Two changes | \\*\\*⛔\\*\\*/Applied in $applied | ✅/" "$docs_report" > "$MD/45-docs.md" || return 1
+  grep -Fq "Applied in $applied | ✅ |" "$MD/45-docs.md" || return 1
+  land "$world"
+}
+
+got=""
+docs_mixed_world docs-mixed-applied "$docs_other" || got='cannot prepare the mixed checklist'
+expected="ready $HEADNOW"
+ready_is docs-mixed-applied 0 "$expected" docs-mixed-applied
+if [ -z "$got" ] && [ "$W_OUT" = "$expected" ]; then
+  pass 'pr-ready accepts applied DOCS with mixed checklist statuses'
+else
+  fail 'pr-ready accepts applied DOCS with mixed checklist statuses' "$expected" "${got:-$W_OUT}"
+fi
+
+got=""
+sed -i '/^In .*after `## First`:/s@`[^`]*`@`unlisted.md`@' "$MD/45-docs.md"
+land docs-mixed-unlisted
+ready_is docs-mixed-unlisted 1 "not-ready docs: $docs_b (use explicit paths and locations in the proposed text) on $HEADNOW" docs-mixed-unlisted
+
+docs_mixed_world docs-mixed-pending "$docs_old_other" || got="${got:+$got; }cannot prepare the mixed checklist"
+expected="not-ready docs: $docs_b (excerpt 1 differs at its published location) on $HEADNOW"
+ready_is docs-mixed-pending 1 "$expected" docs-mixed-pending
+if [ -z "$got" ] && [ "$W_OUT" = "$expected" ]; then
+  pass 'pr-ready still blocks an unapplied DOCS excerpt with mixed checklist statuses'
+else
+  fail 'pr-ready still blocks an unapplied DOCS excerpt with mixed checklist statuses' "$expected" "${got:-$W_OUT}"
+fi
+
 review_suite_checkout_drift() {
   local reviewed="$1" kit="$ROOT" TEST_CMD=tests/run-all.sh
   local checks_log="$BOX/drift-checks" suite_log="$BOX/drift-suite" saved="$BOX/drift-original"

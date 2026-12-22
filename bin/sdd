@@ -2512,11 +2512,12 @@ gate_REVIEW() {
   return 0
 }
 
-# docs_checklist_rows <45-docs.md> — the rows of the drift checklist that are not done, one per line
-# and TAGGED: `P|<status as written>` for a pending cell, `B|<document>` for a ⛔. ONE definition,
-# two readers (codereview of 2026-09-28): gate_DOCS decides on both tags, and gate_PR reads the ⛔
-# documents the PR body has to carry. Two spellings of "which rows are ⛔" would let the PR be asked
-# for a proposal the DOCS gate never saw, or let it skip one the DOCS gate passed.
+# docs_checklist_rows <45-docs.md> [include_completed=0] — one tagged checklist result per line.
+# The default tags are `P|<status as written>` for pending and `B|<document>` for ⛔. gate_DOCS
+# decides on both tags, and gate_PR reads the ⛔ documents the PR body has to carry.
+# Two spellings of "which rows are ⛔" would let the PR be asked
+# for a proposal the DOCS gate never saw, or let it skip one the DOCS gate passed. The merge proof
+# opts into `C|<document>` for ✅ rows so retained proposals can coexist with blocked ones.
 #
 # A file with no table whose header has a `Status` cell prints `N|` and nothing else: read as "no
 # row pending", a header written `Estado`, or a table without leading pipes, answered "drift
@@ -2524,7 +2525,7 @@ gate_REVIEW() {
 # as the Status cells are. An EMPTY Status cell is pending, `P|(empty)`: every row needs ✅, a
 # justified n/a or a ⛔, and "nothing" is none of them.
 docs_checklist_rows() {
-  awk -F'|' '
+  awk -F'|' -v include_completed="${2:-0}" '
       # find the header and remember which column holds Status
       !col && /^[ \t]*\|/ {
         # `<= NF`: a Status that is the LAST column of a header written without a trailing pipe is
@@ -2549,8 +2550,8 @@ docs_checklist_rows() {
         # separator row read as a pending Status, and gate_DOCS failed a drift checklist with
         # nothing pending in it. Same regex in checkpoint_rows and gate_REVIEW.
         if (cell ~ /^:?-+:?$/) next
-        if (cell == "✅" || cell == "n/a" || cell == "N/A") next
-        if (cell == "⛔" || cell == "⛔\357\270\217") {
+        if (cell == "n/a" || cell == "N/A" || (cell == "✅" && !include_completed)) next
+        if (cell == "✅" || cell == "⛔" || cell == "⛔\357\270\217") {
           # One ⛔ row may name several documents (`a.md`, `.claude/rules/b.md`): each is its own
           # B| line, because the hat may write one and not the other, and the proposal and the PR
           # must name each (review r2 of the codereview fixes). A row that yields no name at all —
@@ -2559,12 +2560,14 @@ docs_checklist_rows() {
           # `printed` state the ⛔ vanished and the gate passed (review r3). DECLARED LIMIT: every
           # comma splits, so a "document, location" cell yields the location as a document too —
           # sdd-docs is told to keep one document per ⛔ cell and the location in Evidence.
+          tag = cell == "✅" ? "C" : "B"
           doc = $3; gsub(/[*`]/, "", doc)
           nd = split(doc, docs, ","); printed = 0
           for (k = 1; k <= nd; k++) {
             one = docs[k]; gsub(/^[ \t]+|[ \t]+$/, "", one)
-            if (one != "") { print "B|" one; printed = 1 }
+            if (one != "") { print tag "|" one; printed = 1 }
           }
+          if (tag == "C") next
           if (!printed) print "B|"
           next
         }
@@ -15522,7 +15525,7 @@ docs_proof_input() {
   case "$1" in
     proposals)
       report="$(cat)" || return 1
-      rows="$(docs_checklist_rows /dev/stdin <<< "$report")" || return 1
+      rows="$(docs_checklist_rows /dev/stdin 1 <<< "$report")" || return 1
       printf '%s\n' "$rows"
       awk "$FENCE_AWK"'
         { fence_line($0) }

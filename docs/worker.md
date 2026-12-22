@@ -476,7 +476,8 @@ naming the first that fails:
    an exact, unique preceding line, with the proposed lines quoted immediately below the
    descriptor. An older proposal in the form `In <path>, section "<title>", append:` with
    quoted text can be verified at the end of a unique heading's own text. Ambiguous locations
-   require an explicit anchor. `not-ready docs` names the documents still pending. A report
+   require an explicit anchor. Proposals retained for documents marked ✅ can coexist with
+   proposals still under verification. `not-ready docs` names the documents still pending. A report
    absent throughout the head's history is allowed for older missions. A disappeared report or
    an unreadable Git object blocks readiness.
 

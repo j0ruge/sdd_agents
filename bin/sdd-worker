@@ -2478,7 +2478,7 @@ def extract(mode, data):
     return subprocess.check_output([runner, "_docs-proof-input", mode], input=data)
 
 
-def parse_proposals(records, proposals, issues):
+def parse_proposals(records, proposals, completed, issues):
     pos = 0
     while pos < len(records):
         line = records[pos]
@@ -2486,7 +2486,7 @@ def parse_proposals(records, proposals, issues):
         if not line.strip():
             continue
         header = re.fullmatch(r"In `([^`]+)`, (.+)", line)
-        if not header or header[1] not in proposals:
+        if not header or (header[1] not in proposals and header[1] not in completed):
             for path in proposals:
                 issues.setdefault(path, "use explicit paths and locations in the proposed text")
             return
@@ -2497,6 +2497,8 @@ def parse_proposals(records, proposals, issues):
         while pos < len(records) and (records[pos] == ">" or records[pos].startswith("> ")):
             excerpt.append(records[pos][2:])
             pos += 1
+        if path not in proposals:
+            continue
         anchor = re.fullmatch(r"after `(.+)`:", location)
         section = re.fullmatch(r'section "(.+)", append:', location)
         if not (anchor or section) or not any(line.strip() for line in excerpt):
@@ -2567,8 +2569,9 @@ def docs_issue():
     proposals = {line[2:]: [] for line in records if line.startswith("B|")}
     if not proposals:
         return None
+    completed = {line[2:] for line in records if line.startswith("C|")}
     issues = {}
-    parse_proposals([line[2:] for line in records if line.startswith("L|")], proposals, issues)
+    parse_proposals([line[2:] for line in records if line.startswith("L|")], proposals, completed, issues)
     pending = []
     for path, excerpts in proposals.items():
         issue = issues.get(path) or destination_issue(path, excerpts)
