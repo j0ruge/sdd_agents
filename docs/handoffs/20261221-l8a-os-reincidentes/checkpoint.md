@@ -1,6 +1,6 @@
 ---
 missao: 20261221-l8a-os-reincidentes
-atualizado: 2026-12-22 10:52
+atualizado: 2026-12-22 13:02
 ---
 
 # Checkpoint — Os reincidentes
@@ -23,3 +23,5 @@ Sem opt-in para reúso seletivo nesta versão. Executar as células.
 ## Incrementos de fix (QA e REVIEW)
 
 QA acrescenta `F<n>` para regressão reproduzida e re-walk da jornada afetada. REVIEW acrescenta `R<n>` conforme o contrato da rodada. As notas e as provas de execução ficam em `checkpoint-notas.md` e nos handoffs.
+
+| F1 | Conferir propostas com status mistos em `pr-ready` conforme o F1 do `30-handoff-qa.md` | `o=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    pr-ready accepts applied DOCS with mixed checklist statuses' <<< "$o"; true) && b=$(grep -Fxc '  ok    pr-ready still blocks an unapplied DOCS excerpt with mixed checklist statuses' <<< "$o"; true) && echo "$a $b"` → `1 1` | pending | — |
