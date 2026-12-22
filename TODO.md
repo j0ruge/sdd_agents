@@ -174,7 +174,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-reviewer` na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-27)
   RECURRED 1: sdd_agents/20261130-sdd-delta-checks (2026-12-07)
 
-- [ ] **O manual do pipeline acumula o guia completo do worker** — `docs/pipeline.md:2146` (`campaign worker guide`) —
+- [ ] **O manual do pipeline acumula o guia completo do worker** — `docs/pipeline.md:2158` (`campaign worker guide`) —
   A seção do worker tem 507 linhas. Consultar só os verbos ou a prontidão de merge exige navegar pelo manual inteiro.
   Direção: extrair a seção para um guia do worker, manter um link no índice e verificar os links para os headings.
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/45-docs.md` RESOLVED by 01d30f06
@@ -301,7 +301,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 
 - [ ] **O teste de autocontenção lê "só os três arquivos", e a sessão nova acusa o que o kit já garante** —
-  `agents/sdd-planner.md:276` (`reading **only**`) — a fase EXEC abre com `--agent sdd-executor` (`bin/sdd:6147`),
+  `agents/sdd-planner.md:357` (`reading **only**`) — a fase EXEC abre com `--agent sdd-executor` (`bin/sdd:6147`),
   e o fluxo `approve` → TICKET commita a missão e cria a branch. A primeira rodada, só com os três arquivos, deu
   três bloqueantes que não eram: a branch e a pasta da missão fora do git, a permissão de escrever no
   `.sdd/config.sh` (`writes: ""` é escrever em qualquer lugar) e o formato da nota (`agents/sdd-executor.md:217`).
@@ -421,11 +421,11 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `expiry_guardian`, as rodadas r3 a r6 rodaram o gate duas vezes cada, uns 3 min a mais por rodada, e os logs do
   verbo não têm `sdd:review-suite`. Direção: oferecer o bloco também no alvo, ou o verbo dizer que o revisor
   vai repetir a suíte — found by `Claude` (2026-12-16)
-- [ ] **Um Check que lê um item do `TODO.md` fica vermelho depois do pós-merge** — `agents/sdd-planner.md:236`
-  (`TODO_FILE`) — o Check prova o fechamento pelo `RESOLVED by` do item, e o chore pós-merge apaga o item, como
-  manda o ciclo de vida. Aconteceu duas vezes no `expiry_guardian`: o I10 do L1 da M5, refutado como defeito na r7
-  daquela missão, e o I7 do L4, que virou o R2 do JRC-Brasil/expiry_guardian#59 (`35e76c9`). Direção: o planner
-  escrever esse Check aceitando o item ausente quando o hash do conserto é ancestral do HEAD
+- [ ] **Um Check que lê um item do `TODO.md` fica vermelho depois do pós-merge** — `agents/sdd-planner.md:278`
+  (`Check for closing a TODO item`) — o Check prova pelo `RESOLVED by` do item, que o chore pós-merge apaga.
+  Aconteceu duas vezes no `expiry_guardian`: o I10 do L1 da M5, refutado como defeito na r7
+  daquela missão, e o I7 do L4, que virou o R2 do JRC-Brasil/expiry_guardian#59 (`35e76c9`). Direção:
+  exigir o vínculo histórico e a ancestralidade do conserto no HEAD após a retirada
   — found by `Claude` (2026-12-16)
   RECURRED 1: expiry_guardian/20261216-controle-de-calibracao-por-ano (2026-12-17)
 - [ ] **O `sdd approve` aceita só o ADR do `adr:`, e um plano com dois ADRs precisa de três commits à mão** —

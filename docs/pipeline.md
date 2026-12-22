@@ -973,6 +973,12 @@ The commit must be an ancestor of the base or, after a squash, of the locally av
 this mission's PR that the command confirmed as `MERGED`. Without a verified PR or a local head,
 only base ancestry counts. The command lists findings for review and never edits the file.
 
+When a mission Check verifies the closure of a TODO item, keep the exact title, fix SHA,
+and committed resolution record in the mission evidence. The planner's recipe verifies the
+recorded link to the fix in Git, requires the marker on the live item while it remains present,
+and runs the functional Check even after cleanup. For this recipe, the fix and resolution record
+must remain in HEAD history. [Check for closing a TODO item](../agents/sdd-planner.md#check-for-closing-a-todo-item).
+
 On that same clean base, if it confirmed the PR as `MERGED` and its URL ends in a number, the
 command also lists tracked text lines that still say `PR #N open` or `PR #N aberto` for that PR.
 It reports each file, line number and text, skips the handoff directory, and makes no edits.
