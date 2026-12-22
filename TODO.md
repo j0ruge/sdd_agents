@@ -157,6 +157,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Anunciar o início do gate e mostrar que o runner ainda detém o checkout até a conclusão da rodada.
   — descoberto pela sessão orquestradora na missão `20261217-l7c-contrato-do-planner` (2026-12-17)
 
+- [ ] **O recibo do `delegate` não mostra se o orçamento libera a retomada** —
+  `bin/sdd-worker:321` (`cmd_delegate`) — numa campanha de alvo, a delegação reassinada com os mesmos
+  tetos retornou `level full`, e o `budget` ainda devolveu `no room` (rc 1). A parada só ficou visível
+  na checagem feita pelo worker. Direção: mostrar o veredito de `budget` após assinar uma campanha
+  ativa, como diagnóstico, com o resultado da assinatura preservado.
+  — found by `Codex` na retomada de uma campanha de alvo (2026-12-20)
+
 ### Comentário e registro
 
 - [ ] **A contagem da varredura de credenciais da r15 carece do resultado bruto** —
