@@ -1,6 +1,6 @@
 ---
 missao: 20261221-l8a-os-reincidentes
-atualizado: 2026-12-22 09:02
+atualizado: 2026-12-22 10:16
 ---
 
 # Checkpoint — Os reincidentes
@@ -13,7 +13,7 @@ atualizado: 2026-12-22 09:02
 | I4 | Distinguir merges da base e entregar as junções à revisão | `g=$(bash tests/check-gates.sh) && w=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    review base distinguishes official and foreign merges' <<< "$g"); b=$(grep -Fxc '  ok    review briefing names the integration commits' <<< "$w"); echo "$a $b"` → `1 1` | done | 2b2d1743 |
 | I5 | Classificar o aviso de cota nas duas leituras do worker | `o=$(bash tests/check-worker.sh) && grep -Fxc '  ok    copilot quota notice needs no disposition' <<< "$o"` → `1` | done | c97aeab9 |
 | I6 | Conferir todas as propostas no documento publicado | `o=$(bash tests/check-worker.sh) && grep -Fxc '  ok    pr-ready checks every proposed excerpt at the PR head' <<< "$o"` → `1` | done | dec93431 |
-| I7 | Preservar o PR, o registro do awk e a missão de sdd run | `o=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    rendered worker preserves PR arguments and awk input' <<< "$o"); b=$(grep -Fxc '  ok    rendered run passes the selected mission' <<< "$o"); echo "$a $b"` → `1 1` | pending | — |
+| I7 | Preservar o PR, o registro do awk e a missão de sdd run | `o=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    rendered worker preserves PR arguments and awk input' <<< "$o"); b=$(grep -Fxc '  ok    rendered run passes the selected mission' <<< "$o"); echo "$a $b"` → `1 1` | done | b2b7cafb |
 | I8 | Provar o fechamento antes e depois da retirada do TODO | `python3 -B tests/test_planner_contract.py PlannerContractTest.test_resolved_todo_after_cleanup >/dev/null; echo $?` → `0` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
