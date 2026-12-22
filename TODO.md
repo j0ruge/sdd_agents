@@ -351,7 +351,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   corpo do PR diz "aplicar antes do merge". Em j0ruge/dotp-remake#72, o `pr-ready` deu `ready 4784cb01` com três
   `⛔` pendentes; o worker perguntou ao dono, que mandou aplicá-los no pós-merge. Nenhum item do `pr-ready`, do ato
   `merge` ou do `postmerge` nomeia essas linhas. Direção: o `pr-ready` nomear o `⛔` sem prova de aplicação, ou o
-  `postmerge` levá-lo por regra escrita.
+  `postmerge` levá-lo por regra escrita. RESOLVED by dec93431
   — descoberto pela sessão orquestradora na campanha `20261203-som-do-dotp-2014` do dotp-remake (2026-12-03)
   RECURRED 1: expiry_guardian/20261216-calibracao-historico-e-troca (2026-12-16)
 
