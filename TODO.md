@@ -553,6 +553,28 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   revalidar a partir do merge da missão e exigir a medida do delta até a base final no bloco do approve
   — found by `Claude` (2026-12-17)
 
+- [ ] **Com o temporário dentro de um repositório git, a suíte fica vermelha e culpa o kit** —
+  `tests/check-worker-headless.py:1426` (`sdd-worker-full-`) — o fixture nasce no temporário herdado. Numa sessão
+  com `TEMP` e `TMP` em `~/.hermes`, que é um repositório git, o kit de fixture resolveu para esse repositório e o
+  EXEC parou em `the kit working tree at … could not be verified`. A suíte da limpeza da L7d perdeu 24 min nisso.
+  Par controlado no mesmo sha: rc 1 com as duas variáveis, rc 0 sem elas, duas vezes. Limpar só o `TMPDIR` não
+  basta. Direção: o `tests/isolate-git.sh` recusar, nomeando a causa, um temporário dentro de um checkout
+  — found by `Claude` na limpeza da missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
+- [ ] **Um comando do Claude Code durante o `review-suite` apaga a prova, e o verbo não avisa** —
+  `bin/sdd:15379` (`review_suite_observe`) — a foto do ambiente inclui o mtime de cada diretório do `PATH`, e o
+  `~/.claude/rm-guard/<id>` do Claude Code muda a cada chamada de Bash. Com a suíte verde em 26 min, o verbo saiu
+  com rc 0 e nenhum bloco. Medido: a foto muda entre duas chamadas com esse diretório e fica igual sem ele. O
+  revisor sem o bloco repete a suíte inteira. Direção: comparar nome e conteúdo em vez do mtime do diretório, e
+  dizer na stderr por que a prova não saiu
+  — found by `Claude` na limpeza da missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
+- [ ] **O ato `review` roda o `review-ci` antes da resposta dos bots, e a disposição dela refaz a suíte** —
+  `commands/sdd-worker.md:678` (`review-ci <mission-dir> <pr>`) — a ordem escrita é push, `review-ci` e
+  `review-findings --resolve`. No j0ruge/sdd_agents#628, o CodeRabbit respondeu ao `--resolve` retirando o achado, o
+  `pr-ready` cobrou a disposição desse comentário, e o commit dela mudou o head: mais 34 min de suíte. As revisões
+  do push também chegam depois dele. Sem correção verificada. Direção: esperar os bots, dispor, resolver, esperar a
+  resposta e só então rodar o `review-ci`
+  — found by `Claude` na limpeza da missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
+
 ## Decidido — não reabrir
 <!-- sdd:decided -->
 - **O laço de melhoria da sessão interativa não enxergaria o kit** — resolvido fora do kit, sem commit deste repo: `retrofit-watch` 0.2.0 (`j0ruge/skills@960e47b`) reconhece `/sdd-*`, subagente `sdd-*` e o CLI `sdd` (2026-10-01)
