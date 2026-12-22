@@ -945,10 +945,10 @@ mut_QA_bug_open() {           # ignores a bug with Status: open in the registry
 # mutant per reader and one per half of the rule. Measured in SQ-146, where the newest report was
 # SQ-143's and the QA skills never ran.
 mut_QA_report_not_mission_bound() {           # Anchor 1 back on the newest report in the tree
-  sed -i '/^gate_QA() {/,/^}/ s@report="\$(mission_qa_report)"@report="$(latest_matching "$REPO_ROOT/$QA_DOCS_PATH/reports/*.md")"@' "$1"
+  sed -i '/^gate_QA() {/,/^}/ s@report="\$(mission_qa_report)"@report="$(latest_matching "$REPO_ROOT/$QA_DOCS_PATH/reports" "*.md")"@' "$1"
 }
 mut_QA_substep_report_not_mission_bound() {   # the sub-step back on the newest report in the tree
-  sed -i '/^qa_substep() {/,/^}/ s@report="\$(mission_qa_report)"@report="$(latest_matching "$qa/reports/*.md")"@' "$1"
+  sed -i '/^qa_substep() {/,/^}/ s@report="\$(mission_qa_report)"@report="$(latest_matching "$qa/reports" "*.md")"@' "$1"
 }
 # The route of a `qa: skipped` the plan declares (ADR 0018 §1): one mutant per half. Ignored, the
 # sub-step answers exec with an interface again; loose, any value of the key skips a real QA, which

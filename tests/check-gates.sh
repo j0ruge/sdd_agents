@@ -3265,9 +3265,60 @@ write_r12() { # write_r12 <reviewed_head value | @absent@>
 }
 review_base_of() { ( cd "$FIX" && "$SDD" review-base "$MISSION" 2>&1 ) || true; }
 
+review_base_literal_rounds() (
+  set -e
+  local control="$SDD_STATE_FIX/kit a" literal="$SDD_STATE_FIX/kit [a]"
+  local repo mission_dir="docs/handoffs/$MISSION"
+  local control_head r2_head r10_head absent neighbor latest census
+
+  for repo in "$control" "$literal"; do
+    mkdir -p "$repo/.sdd" "$repo/$mission_dir"
+    cp "$FIX/.sdd/config.sh" "$repo/.sdd/config.sh"
+    cd "$repo"
+    git init -qb main
+    git config user.email fixture@example.com
+    git config user.name Fixture
+    git commit -qm "init ${repo##*/}" --allow-empty
+  done
+
+  cd "$control"
+  control_head="$(git rev-parse HEAD)"
+  printf -- '---\nreviewed_head: %s\n---\n' "$control_head" > "$mission_dir/40-review-r11.md"
+  git add -- "$mission_dir"
+  git commit -qm "review r11"
+  neighbor="$("$SDD" review-base "$MISSION")"
+
+  cd "$literal"
+  printf '## TL;DR\n\nActive handoff.\n' > "$mission_dir/20-handoff-exec.md"
+  printf '## TL;DR\n\nRefuted handoff.\n' > "$mission_dir/29-qa-refutada-fixture.md"
+  absent="$("$SDD" review-base "$MISSION")"
+  census="$("$SDD" census "$MISSION")"
+  r2_head="$(git rev-parse HEAD)"
+  printf -- '---\nreviewed_head: %s\n---\n' "$r2_head" > "$mission_dir/40-review-r2.md"
+  git add -- "$mission_dir"
+  git commit -qm "review r2"
+  r10_head="$(git rev-parse HEAD)"
+  printf -- '---\nreviewed_head: %s\n---\n' "$r10_head" > "$mission_dir/40-review-r10.md"
+  git add -- "$mission_dir"
+  git commit -qm "review r10"
+  latest="$("$SDD" review-base "$MISSION")"
+
+  if [[ "$neighbor" == "base=$control_head — 40-review-r11.md "* &&
+        "$absent" == 'full — no earlier round' &&
+        "$latest" == "base=$r10_head — 40-review-r10.md "* ]] &&
+     grep -qE '^  boot bill .* 20-handoff-exec\.md [1-9][0-9]*B' <<< "$census"; then
+    printf 'r10, neighboring checkout, absent round and active handoff\n'
+  else
+    printf 'expected r10 at %s\nneighbor: %s\nabsent: %s\nliteral: %s\n' "$r10_head" "$neighbor" "$absent" "$latest"
+    grep '^  boot bill' <<< "$census"
+  fi
+)
+
 rb_head="$(git rev-parse HEAD)"; write_r12 "$rb_head"; rb_out="$(review_base_of)"
 if [[ "$rb_out" == "base=$rb_head "* ]] && grep -qF '40-review-r12.md' <<< "$rb_out"; then
   pass "review-base: a round with reviewed_head: answers base=<that sha>"
+  assert_eq "latest round uses the literal checkout directory" \
+    "r10, neighboring checkout, absent round and active handoff" "$(review_base_literal_rounds)"
 else fail "review-base: a round with reviewed_head: answers base=<that sha>" "base=$rb_head … 40-review-r12.md" "$rb_out"; fi
 
 write_r12 '@absent@'; rb_out="$(review_base_of)"
