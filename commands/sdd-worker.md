@@ -660,14 +660,18 @@ Pass any evidence block directly to the reviewer in this invocation's trusted
 context. The reviewer runs the full configured suite if the block is absent
 or fails verification. Hand the second line of
 `review_scope` to the subagent: on `base=<sha> — <round> …` it invokes `/codereview:codereview base=<sha>`
-and reads that round for the findings it left open; on `full — <reason>` the round is whole (a merge
-of the base after the last round makes it whole, by the same rule). Use `CODEX_MODEL_REVIEW` at `CODEX_EFFORT_REVIEW` from the mission worktree's `.sdd/config.sh`
+and reads that round for the findings it left open. When the verdict carries `integration merges:`,
+focus on the mission changes and run `git show --remerge-diff <merge>` for each listed SHA.
+Have the reviewer record the scope, the junction SHAs and their results in the round,
+including an empty diff.
+On `full — <reason>` the round is whole. Use `CODEX_MODEL_REVIEW` at `CODEX_EFFORT_REVIEW` from the mission worktree's `.sdd/config.sh`
 (defaults `gpt-6.2-sol` and `xhigh`) for the Codex review subagent, and load the installed Codex
 `codereview` skill for that round. Give the subagent the installed `sdd-reviewer` role's
 Check and suite measurement procedure. It runs the mission-aware Check replay and verifies the
 producer's suite evidence or executes the full `TEST_CMD`. It preserves both results even when a
 Check fails and copies the Check evidence into
-the report. The subagent returns only the grade table, each grade with its one-sentence rationale. Write the round as
+the report. The subagent returns the grade table with its one-sentence rationales and the scope and
+junction evidence for the round. Write the round as
 `<HANDOFF_DIR>/<mission>/40-review-r<N>.md`, one above the newest, with `reviewed_head: <sha>` in
 its frontmatter, the `git rev-parse HEAD` the round read, and the suite's result in `gate:`.
 `pr-ready` refuses a round whose rationale or `gate:` is still a fill-in of `templates/review.md`,

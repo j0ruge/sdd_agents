@@ -6,6 +6,8 @@
   worker's key alone: the runner's REVIEW phase writes it, reads it and checks it too. The rule of
   §5 does not change. `pr-ready` still wants the newest round to name the head, with only the
   mission's handoff directory changed after it.
+- **Amended by**: [0037](0037-review-scope-and-merge-evidence.md) §1 and §2 replace the original
+  merge rule below and add the junctions to the briefing.
 
 ## Context
 

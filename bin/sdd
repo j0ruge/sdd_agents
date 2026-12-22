@@ -15065,7 +15065,7 @@ blocks the transition, say what it is and stop — but do not stop to request pe
   return 1
 }
 
-# review_base_line — the ONE judgement of the delta round (ADR 0023): prints one line, by the first
+# review_base_line — the ONE judgement of the delta round (ADRs 0023 and 0037): one line, by the first
 # rule that matches. The first word is the contract (`base=<full sha>` or `full`); the rest is for
 # the human. Readers: `sdd review-base` (the worker's review act) and review_delta_prompt (phase_extra).
 # Pure: it only prints, publishes no global, and is safe to read through `$( )`. Every git capture
@@ -15075,8 +15075,8 @@ blocks the transition, say what it is and stop — but do not stop to request pe
 #   3. the latest has no reviewed_head:        → full — it has no reviewed_head:
 #   4. not 7–64 hex, or not a commit           → full — it is no commit
 #   5. not an ancestor of HEAD                 → full — not an ancestor
-#   6. a merge in <reviewed_head>..HEAD        → full — the merge would pour the base into the delta
-#   7. otherwise                               → base=<sha>
+#   6. uncertain first-parent history or a merge outside the official base → full, with a reason
+#   7. otherwise                               → base=<sha>, with any integration merge SHAs
 # Rule 2 (CodeRabbit on PR #452): a session that wrote its round and died leaves it on disk, the
 # gate refuses the tree, and the retry would review only the delta from a head no finished round
 # read. Modified, staged, untracked and ignored each print a status line; a status that fails
@@ -15085,7 +15085,8 @@ blocks the transition, say what it is and stop — but do not stop to request pe
 # takes no lock, and a plain git status refreshes the stat it recorded, so it took index.lock and
 # rewrote the index under a session committing in the same checkout. A read writes nothing.
 review_base_line() {
-  local last name v sha="" short merge st
+  local last name v sha="" short st head shallow history previous
+  local commit parent integrated extra base="origin/$DEFAULT_BRANCH" official="" junctions=""
   last="$(latest_matching "$MISSION_DIR" '40-review-r*.md')"
   [ -n "$last" ] || { printf 'full — no earlier round\n'; return 0; }
   name="$(basename "$last")"
@@ -15106,15 +15107,55 @@ review_base_line() {
   fi
   [ -n "$sha" ] || { printf "full — the reviewed_head: of %s is no commit ('%s')\n" "$name" "$v"; return 0; }
   short="$(git -C "$REPO_ROOT" rev-parse --short "$sha" 2>/dev/null || true)"
-  if ! git -C "$REPO_ROOT" merge-base --is-ancestor "$sha" HEAD 2>/dev/null; then
+  if ! head="$(git -C "$REPO_ROOT" rev-parse --verify HEAD 2>/dev/null)"; then
+    printf 'full — cannot read HEAD after %s\n' "$name"; return 0
+  fi
+  if ! git -C "$REPO_ROOT" merge-base --is-ancestor "$sha" "$head" 2>/dev/null; then
     printf 'full — the reviewed_head: of %s (%s) is not an ancestor of HEAD\n' "$name" "$short"; return 0
   fi
-  merge="$(git -C "$REPO_ROOT" rev-list --merges -n 1 "$sha..HEAD" 2>/dev/null || true)"
-  if [ -n "$merge" ]; then
-    printf 'full — merge %s entered after %s\n' "$(git -C "$REPO_ROOT" rev-parse --short "$merge" 2>/dev/null || true)" "$name"
-    return 0
+  if ! shallow="$(git -C "$REPO_ROOT" rev-parse --is-shallow-repository 2>/dev/null)" || [ "$shallow" != false ]; then
+    printf 'full — cannot verify complete history after %s\n' "$name"; return 0
   fi
-  printf 'base=%s — %s reviewed this head; its findings are the open ones\n' "$sha" "$name"
+  if ! history="$(git -C "$REPO_ROOT" rev-list --first-parent --parents --reverse "$sha..$head" 2>/dev/null)"; then
+    printf 'full — cannot read first-parent history after %s\n' "$name"; return 0
+  fi
+
+  # The first parent of the oldest entry has to be the reviewed head. An ordinary ancestry
+  # check also accepts a head reachable only through a merge's integrated parent.
+  previous="$sha"
+  while IFS=' ' read -r commit parent integrated extra; do
+    [ -n "$commit" ] || continue
+    if [ "$parent" != "$previous" ]; then
+      printf 'full — the reviewed_head: of %s is outside the first-parent chain of HEAD\n' "$name"; return 0
+    fi
+    previous="$commit"
+    [ -n "$integrated" ] || continue
+    short="$(git -C "$REPO_ROOT" rev-parse --short "$commit" 2>/dev/null)" || short="$commit"
+    if [ -n "$extra" ]; then
+      printf 'full — merge %s has more than two parents after %s\n' "$short" "$name"; return 0
+    fi
+    # The base of the PR is on origin. A divergent local branch cannot establish provenance.
+    if [ -z "$official" ] &&
+       ! official="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "refs/remotes/${base}^{commit}" 2>/dev/null)"; then
+      printf 'full — merge %s cannot be verified against %s after %s\n' "$short" "$base" "$name"; return 0
+    fi
+    if git -C "$REPO_ROOT" merge-base --is-ancestor "$integrated" "$official" 2>/dev/null; then
+      junctions+=" $commit"
+    else
+      if [ "$?" -eq 1 ]; then
+        printf 'full — merge %s is outside %s after %s\n' "$short" "$base" "$name"
+      else
+        printf 'full — merge %s cannot be verified against %s after %s\n' "$short" "$base" "$name"
+      fi
+      return 0
+    fi
+  done <<< "$history"
+  if [ "$previous" != "$head" ]; then
+    printf 'full — cannot read first-parent history after %s\n' "$name"; return 0
+  fi
+  printf 'base=%s — %s reviewed this head; its findings are the open ones' "$sha" "$name"
+  if [ -n "$junctions" ]; then printf ' — integration merges:%s' "$junctions"; fi
+  printf '\n'
 }
 
 # sdd review-base <mission> — print review_base_line for the mission and exit 0 (`full` is an
@@ -15155,7 +15196,8 @@ review_commits_without_increment() {
 # only prints. The two literals the probes read (`/codereview:codereview base=<sha>` and
 # `read <round> for the findings it left open`; `FULL round (<why>)`) each stay on one line.
 review_delta_prompt() {
-  local line sha round unlinked
+  local line sha round unlinked integrations
+  local -a junctions
   line="$(review_base_line)"
   case "${line%% *}" in
     base=*)
@@ -15163,6 +15205,13 @@ review_delta_prompt() {
       round="$(awk '{print $3}' <<< "$line")"
       printf '\nThis is a DELTA round. Invoke /codereview:codereview base=%s — the argument, not this\n' "$sha"
       printf 'sentence, limits the skill to the delta — and read %s for the findings it left open.\n' "$round"
+      integrations="${line##* — integration merges: }"
+      if [[ "$integrations" =~ ^[0-9a-f]{40,64}(\ [0-9a-f]{40,64})*$ ]]; then
+        IFS=' ' read -r -a junctions <<< "$integrations"
+        printf 'Focus on the mission changes and inspect every integration junction:\n'
+        printf 'git show --remerge-diff %s\n' "${junctions[@]}"
+        printf 'Record the scope, junction SHAs and the result of each inspection, including an empty diff.\n'
+      fi
       printf 'A finding in code the delta did not touch goes to the TODO_FILE, never to an R<n>; the one\n'
       printf 'read outside the delta is a grep for the old spelling of an interface the delta changed.\n'
       if ! unlinked="$(review_commits_without_increment "$sha")"; then

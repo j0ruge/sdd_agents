@@ -541,7 +541,13 @@ own round over the head. The owner's bar is higher than the pipeline's (every cr
 tolerance for prose), and the worker's round is what applies it. For a mergeable PR, the review
 act asks `sdd review-base <mission>` on the published head without merging the base just because
 it advanced. A conflict takes the authorized integration route, then the act reads GitHub and
-selects the scope again on the published head. Scope selection rejects untracked files even when
+selects the scope again on the published head. Under [ADR 0037](adr/0037-review-scope-and-merge-evidence.md),
+the round keeps its delta when the reviewed head is on the first-parent chain and every merge on
+that chain since the review has two parents and its integrated parent belongs to the history of
+`refs/remotes/origin/<DEFAULT_BRANCH>`. The reviewer uses the verdict's `base=<sha>`, focuses on
+mission changes, and runs `git show --remerge-diff <merge>` for each SHA in `integration merges:`.
+The round records the scope, each junction SHA and its result, including empty diffs. A foreign
+merge or unverifiable ancestry calls for a full round. Scope selection rejects untracked files even when
 the local Git configuration hides them from its default status. Unknown mergeability or an
 unreadable PR cannot start a round. A round `gate_REVIEW` passes may fail `pr-ready`; never the reverse on the grade
 alone.

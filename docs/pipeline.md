@@ -544,9 +544,16 @@ that line, so the session invokes `/codereview:codereview base=<sha>`, because t
 the skill and a sentence does not. `sdd review-base <mission>` prints the same line without running a
 gate or the suite, and without writing the index: it takes no lock, so its `git status` runs with
 `GIT_OPTIONAL_LOCKS=0`. No earlier round, a `git status` that cannot say whether the round is
-committed, a round git does not carry, no key, a wrong key or a merge after it makes the round full,
-and the prompt says why. In a delta round, a finding in code the delta did not touch goes to the
-`TODO_FILE`, never to an `R<n>`.
+committed, a round git does not carry, a missing or invalid key, or a reviewed head outside the
+first-parent chain makes the round full. Under [ADR 0037](adr/0037-review-scope-and-merge-evidence.md),
+every merge on that chain must have two parents and its integrated parent must be in the history of
+`refs/remotes/origin/<DEFAULT_BRANCH>`. A foreign merge or an unproven history requires a full
+round, and the verdict names the merge when it can. Merges internal to the official base stay
+outside the junction list. A delta with integrations appends `integration merges:`
+with the full SHAs in first-parent order. The boot asks the reviewer to focus on mission changes,
+inspect each junction with `git show --remerge-diff <merge>`, and record the scope, junction SHAs
+and results, including empty diffs. In a delta round, a finding in code the delta did not touch
+goes to the `TODO_FILE`, never to an `R<n>`.
 
 The delta boot also lists the full SHAs in the interval that are absent from the Commit cells of
 completed `R<n>` rows. The runner resolves abbreviated cells through Git. The reviewer checks the

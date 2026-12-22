@@ -3243,8 +3243,8 @@ assert_phase "with the blocked round gone the mission is back at DOCS" "DOCS"
 
 # The delta round (ADR 0023, mission 20261119-l1b-a-rodada-delta). `sdd review-base` and the REVIEW
 # boot prompt read ONE judgement, review_base_line: from the second round on, the round reviews
-# base=<the reviewed_head: of the round before>..HEAD; when the key is missing, wrong or a merge
-# entered after it, the round is a full one and the line says why. Every world writes r12, the
+# base=<the reviewed_head: of the round before>..HEAD; a missing or invalid key and merges of
+# unverified provenance make the round full, with the reason on the line (ADR 0037). Every world writes r12, the
 # latest round by version, with the frontmatter of write_r11 and reviewed_head: as its LAST key.
 write_r12() { # write_r12 <reviewed_head value | @absent@>
   local rh="$1" c
@@ -3410,15 +3410,117 @@ else fail "delta base: a git status that fails answers full and names the round,
   "stub rc $rb_rc; without it '$rb_cm'; under it '$rb_out'"; fi
 
 rb_head="$(git rev-parse HEAD)"; write_r12 "$rb_head"
+git update-ref refs/remotes/origin/main "$rb_head"
 git checkout -q -b l1b-side
 echo side > l1b-side.txt; git add -A && git commit -qm "chore: side" >/dev/null
 git checkout -q main
 git merge -q --no-edit --no-ff l1b-side >/dev/null
 git branch -q -D l1b-side
 rb_merge="$(git rev-parse --short HEAD)"; rb_out="$(review_base_of)"
-if [[ "$rb_out" == full* ]] && grep -qF "$rb_merge" <<< "$rb_out"; then
-  pass "review-base: a merge after the reviewed head answers full and names the merge"
-else fail "review-base: a merge after the reviewed head answers full and names the merge" "full — merge $rb_merge …" "$rb_out"; fi
+git update-ref -d refs/remotes/origin/main "$rb_head"
+assert_eq "review-base: a foreign merge after the reviewed head answers full and names the merge"   "full — merge $rb_merge is outside origin/main after 40-review-r12.md" "$rb_out"
+
+review_base_merge_graphs() (
+  set -e
+  local repo="$SDD_STATE_FIX/review-merge-graphs" mission_dir="docs/handoffs/$MISSION"
+  local reviewed round tree upstream trunk topic official later foreign one two mixed_first octopus
+  local foreign_first foreign_last short boot
+
+  mkdir -p "$repo/.sdd" "$repo/$mission_dir"
+  sed 's@^DEFAULT_BRANCH=.*@DEFAULT_BRANCH=release/main@' "$FIX/.sdd/config.sh" > "$repo/.sdd/config.sh"
+  cd "$repo"
+  git init -qb main
+  git config user.email fixture@example.com
+  git config user.name Fixture
+  git commit -qm fork --allow-empty
+  reviewed="$(git rev-parse HEAD)"
+  git switch -qc mission
+  printf -- '---\nreviewed_head: %s\n---\n' "$reviewed" > "$mission_dir/40-review-r12.md"
+  git add . && git commit -qm 'review r12'
+  round="$(git rev-parse HEAD)"
+  tree="$(git rev-parse 'HEAD^{tree}')"
+
+  node() { git commit-tree "$tree" "$@"; }
+  verdict() {
+    local line
+    git switch -q --detach "$2"
+    line="$("$SDD" review-base "$MISSION")"
+    printf '%s: %s\n' "$1" "$line"
+  }
+
+  trunk="$(node -p "$reviewed" -m trunk)"
+  topic="$(node -p "$reviewed" -m 'topic on the base')"
+  upstream="$(node -p "$trunk" -p "$topic" -m 'internal merge on the base')"
+  official="$(node -p "$upstream" -m 'official base tip')"
+  later="$(node -p "$official" -m 'later official base tip')"
+  foreign="$(node -p "$reviewed" -m 'foreign tip')"
+  one="$(node -p "$round" -p "$official" -m 'integrate base')"
+  two="$(node -p "$one" -p "$later" -m 'integrate base again')"
+  foreign_first="$(node -p "$round" -p "$foreign" -m 'Merge branch main')"
+  mixed_first="$(node -p "$foreign_first" -p "$official" -m 'integrate base last')"
+  foreign_last="$(node -p "$one" -p "$foreign" -m 'Merge branch main')"
+  octopus="$(node -p "$round" -p "$official" -p "$later" -m octopus)"
+  git update-ref refs/heads/release/main "$official"
+
+  verdict 'linear' "$round"
+  short="$(git rev-parse --short "$one")"
+  verdict 'uncertain' "$one"
+  git update-ref refs/remotes/origin/release/main "$later"
+  git update-ref refs/heads/release/main "$foreign"
+  verdict 'one' "$one"
+  verdict 'two' "$two"
+  boot="$("$SDD" boot "$MISSION" REVIEW)"
+  if grep -qF "/codereview:codereview base=$reviewed" <<< "$boot" &&
+    grep -qxF "git show --remerge-diff $one" <<< "$boot" &&
+    grep -qxF "git show --remerge-diff $two" <<< "$boot" &&
+    ! grep -qxF "git show --remerge-diff $upstream" <<< "$boot"; then
+    printf 'runner briefing: both mission junctions\n'
+  else
+    printf 'runner briefing: %s\n' "$(grep -E 'FULL round|DELTA round|remerge-diff' <<< "$boot")"
+  fi
+  verdict 'foreign first' "$mixed_first"
+  verdict 'foreign last' "$foreign_last"
+  verdict 'octopus' "$octopus"
+  git() {
+    if [ "${3:-}" = rev-list ] && [ "${4:-}" = --first-parent ]; then return 128; fi
+    command git "$@"
+  }
+  (export -f git; verdict 'walk failure' "$two")
+  unset -f git
+
+  printf -- '---\nreviewed_head: %s\n---\n' "$official" > "$mission_dir/40-review-r12.md"
+  git add . && git commit -qm 'review of second-parent history'
+  verdict 'off first parent' HEAD
+  printf -- '---\nreviewed_head: %s\n---\n' "$foreign" > "$mission_dir/40-review-r12.md"
+  git add . && git commit -qm 'review of divergent head'
+  verdict 'divergent' HEAD
+  printf '%s\n' "$reviewed" > .git/shallow
+  verdict 'shallow' "$two"
+
+  local prefix="base=$reviewed — 40-review-r12.md reviewed this head; its findings are the open ones"
+  cat > "$1" <<WANT
+linear: $prefix
+uncertain: full — merge $short cannot be verified against origin/release/main after 40-review-r12.md
+one: $prefix — integration merges: $one
+two: $prefix — integration merges: $one $two
+runner briefing: both mission junctions
+foreign first: full — merge $(git rev-parse --short "$foreign_first") is outside origin/release/main after 40-review-r12.md
+foreign last: full — merge $(git rev-parse --short "$foreign_last") is outside origin/release/main after 40-review-r12.md
+octopus: full — merge $(git rev-parse --short "$octopus") has more than two parents after 40-review-r12.md
+walk failure: full — cannot read first-parent history after 40-review-r12.md
+off first parent: full — the reviewed_head: of 40-review-r12.md is outside the first-parent chain of HEAD
+divergent: full — the reviewed_head: of 40-review-r12.md ($(git rev-parse --short "$foreign")) is not an ancestor of HEAD
+shallow: full — cannot verify complete history after 40-review-r12.md
+WANT
+)
+rb_expected="$SDD_STATE_FIX/review-merge-expected"
+rb_out="$(review_base_merge_graphs "$rb_expected")"
+rb_graph_rc=$?
+if [ "$rb_graph_rc" -eq 0 ]; then
+  assert_eq 'review base distinguishes official and foreign merges' "$(cat "$rb_expected")" "$rb_out"
+else
+  fail 'review base distinguishes official and foreign merges' 'completed Git fixture' "rc $rb_graph_rc: $rb_out"
+fi
 
 # The REVIEW boot prompt reads the same judgement (I2). r12 is written after the merge, so the merge
 # is outside its interval. The round's name alone proves nothing — item 4 of the boot already names

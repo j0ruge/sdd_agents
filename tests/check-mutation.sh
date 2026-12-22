@@ -7954,10 +7954,10 @@ mut_RUN_review_base_commit_unchecked() {
   sed -i '/^review_base_line()/,/^}/ s|\[ -n "$sha" \] \|\| { printf "full|[ -n "$v" ] \|\| { printf "full|' "$1"
 }
 mut_RUN_review_base_ancestry_unchecked() {
-  sed -i '/^review_base_line()/,/^}/ s|if ! git -C "$REPO_ROOT" merge-base --is-ancestor "$sha" HEAD 2>/dev/null; then|if false; then|' "$1"
+  sed -i '/^review_base_line()/,/^}/ s|if ! git -C "$REPO_ROOT" merge-base --is-ancestor "$sha" "$head" 2>/dev/null; then|if false; then|' "$1"
 }
 mut_RUN_review_base_merge_ignored() {
-  sed -i '/^review_base_line()/,/^}/ s|if \[ -n "$merge" \]; then|if false; then|' "$1"
+  sed -i '/^review_base_line()/,/^}/ s|if git -C "$REPO_ROOT" merge-base --is-ancestor "$integrated" "$official" 2>/dev/null; then|if true; then|' "$1"
 }
 # A round git does not carry is a base again: the retry of a session that wrote its round and died
 # reviews only the delta from a head no finished round read (CodeRabbit on PR #452). Caught by

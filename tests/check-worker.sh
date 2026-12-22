@@ -3967,7 +3967,7 @@ scope_is() (
     printf 'scope\n' >> "$log"
     [ "$*" = 'review-base fixture' ] || return 9
     case "$world" in
-      updated) printf 'full — merge entered after the previous round\n' ;;
+      updated) printf 'base=%s — previous round — integration merges: %s\n' "$B" "$A" ;;
       wrong_delta) printf 'full — unexpected full round\n' ;;
       *) printf 'base=%s — previous round\n' "$A" ;;
     esac
@@ -3997,7 +3997,7 @@ if [ -s "$review_procedure" ]; then
   got="$(
     scope_case delta "${delta_case[@]}"
     scope_case integrate 1 "integrated $A" $'gh\nhead\nstatus\nfetch\nhead\nmerge\nhead'
-    scope_case updated 0 "$A"$'\nfull — merge entered after the previous round' $'gh\nhead\nstatus\nscope'
+    scope_case updated 0 "$A"$'\n'"base=$B — previous round — integration merges: $A" $'gh\nhead\nstatus\nscope'
     scope_case conflict 1 '' $'gh\nhead\nstatus\nfetch\nhead\nmerge'
     scope_case dirty_conflict 1 '' $'gh\nhead\nstatus'
     scope_case dirty_mergeable 1 '' $'gh\nhead\nstatus'
@@ -4026,6 +4026,62 @@ if [ -z "$got" ]; then
   pass 'review preserves the eligible delta'
 else
   fail 'review preserves the eligible delta' 'delta without integration, integrate only on conflict, reread the new head' "$got"
+fi
+
+review_integration_briefing() (
+  set -e
+  local repo="$BOX/review-integration" mission=20260101-fixture-review
+  local mission_dir="$H/$mission" reviewed upstream junction later_junction published scope diff
+  mkdir -p "$repo/$mission_dir" "$repo/.sdd"
+  cd "$repo"
+  git init -qb main
+  git config user.email fixture@example.com
+  git config user.name Fixture
+  printf 'PROJECT_NAME=fixture\nDEFAULT_BRANCH=main\nTEST_CMD=true\nJIRA_ENABLED=false\n' > .sdd/config.sh
+  git add . && git commit -qm fork
+  reviewed="$(git rev-parse HEAD)"
+  git commit -qm 'official change' --allow-empty
+  upstream="$(git rev-parse HEAD)"
+  git update-ref refs/remotes/origin/main "$upstream"
+  git switch -qc mission "$reviewed"
+  printf -- '---\nreviewed_head: %s\n---\n' "$reviewed" > "$mission_dir/40-review-r1.md"
+  git add . && git commit -qm 'review r1'
+  git merge --no-ff -qm 'integrate official base' "$upstream"
+  junction="$(git rev-parse HEAD)"
+  git switch -q main
+  git commit -qm 'later official change' --allow-empty
+  upstream="$(git rev-parse HEAD)"
+  git update-ref refs/remotes/origin/main "$upstream"
+  git switch -q mission
+  git merge --no-ff -qm 'integrate official base again' "$upstream"
+  later_junction="$(git rev-parse HEAD)"
+  git commit -qm 'mission change after integration' --allow-empty
+  published="$(git rev-parse HEAD)"
+
+  gh() {
+    [ "$*" = "pr view $PRN --json state,headRefOid,mergeable,baseRefName" ] || return 9
+    printf '{"state":"OPEN","headRefOid":"%s","mergeable":"MERGEABLE","baseRefName":"main"}\n' "$published"
+  }
+  sdd() { "$ROOT/bin/sdd" "$@"; }
+  # shellcheck disable=SC1090 # Exercise the same review procedure with the real scope reader.
+  . "$review_procedure"
+  scope="$(review_scope "$PRN" "$mission")"
+  diff="$(git show --remerge-diff --format= "$junction" "$later_junction")"
+  if [ -z "$diff" ] &&
+    [[ "$scope" == "$published"$'\n'"base=$reviewed — 40-review-r1.md "*"integration merges: $junction $later_junction" ]] &&
+    grep -qF 'git show --remerge-diff <merge>' <<< "$rsec" &&
+    grep -qF 'including an empty diff' <<< "$rsec" &&
+    grep -qF 'record the scope, the junction SHAs and their results in the round' <<< "$rsec"; then
+    printf 'published head, delta, junctions and round instructions\n'
+  else
+    printf 'scope: %s; junctions: %s; briefing: %s\n' "$scope" "$junction $later_junction" "$(grep -F 'remerge-diff' <<< "$rsec" || true)"
+  fi
+)
+got="$(review_integration_briefing)"
+if [ "$got" = 'published head, delta, junctions and round instructions' ]; then
+  pass 'review briefing names the integration commits'
+else
+  fail 'review briefing names the integration commits' 'published head, delta, junctions and round instructions' "$got"
 fi
 
 # R16: exercise the exact approval, review and merge blocks with local Git and a recording gh.
