@@ -581,6 +581,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   do push também chegam depois dele. Sem correção verificada. Direção: esperar os bots, dispor, resolver, esperar a
   resposta e só então rodar o `review-ci`
   — found by `Claude` na limpeza da missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
+- [ ] **O tempo máximo de um turno do Codex é fixo no código, e o config não o muda** —
+  `bin/sdd-codex:40` (`MAX_TURN_SECONDS`) — o limite de 3600 s vale para toda fase, e o
+  `SDD_CODEX_MAX_TURN_SECONDS` só o reduz. O diário da campanha `20261117-zerar-as-issues` registra cinco sessões
+  mortas por ele (L5e, L7b e L7d), com os commits ainda no sandbox perdidos. Na L7d, um incremento que terminou
+  levou 55 min. No L8a, o dono autorizou 7200 s, e foi preciso editar a cópia do kit. Direção: uma chave no
+  `.sdd/config.sh`, com 3600 de default, validada no `load_config` e descrita no `config/schema.md`
+  — found by `Claude`, a pedido do dono, na missão `20261221-l8a-os-reincidentes` (2026-12-22)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
