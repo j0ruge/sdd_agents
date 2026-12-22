@@ -145,6 +145,18 @@ Nenhum incremento novo. R1 a R5 seguem `done`, e o replay desta rodada os confir
 - **A baixa contraria o plano, que fala em remover só nove itens.** O plano mediu a base em 76. A r1 registrou mais dois achados, `01db5292` os resolveu dentro da missão e a base subiu para 78. `docs/finding-prs.md` manda retirar cada item provado, e a contagem final é a mesma que o plano exige: 67.
 - **Ainda há item aberto resolvido.** Os dois itens abertos que contêm o texto `RESOLVED by` falam sobre o marcador e não trazem hash.
 
+## Disposições da revisão externa
+
+O PR #628 recebeu duas revisões no SHA `eee3bd6dcab84c36ac300511f2d4e78ff7d4b4db`. O Copilot informou que a cota impediu a leitura. O CodeRabbit leu os três arquivos e abriu um achado, sobre a baixa da #483.
+
+O CodeRabbit afirma que o aviso prometido na #483 não existe em `bin/sdd`. A afirmação não procede. A busca dele parou em `gate_PR` e procurou uma palavra em português, e a superfície do kit é em inglês. O texto está em `pr_recheck_notice` (`bin/sdd:11513`) e o `cmd_run` o imprime nos dois caminhos de sucesso da fase PR, a primeira passada (`bin/sdd:11973`) e o retry interno (`bin/sdd:12102`). Na suíte do SHA revisado passaram as quatro asserções de `tests/check-autonomy.sh` que medem esse aviso, entre elas `PR success announces the recheck before consulting PLAN` e `PR retry success announces the recheck before consulting PLAN`. O item da #483 continua retirado.
+
+review-disposition review 6450909798 25955f50930df618b22f33119b0137b510f076dc eee3bd6dcab84c36ac300511f2d4e78ff7d4b4db O aviso do Copilot informa que a cota impediu a revisão desse commit e não traz avaliação técnica.
+
+review-disposition review 6450978307 e94d1e1518310d876f67425c2ae9515073295ae1 c0575ee44293fdc5ac44e6518faba4458099c530 O corpo traz um único achado, o aviso da #483. O commit criou pr_recheck_notice e o cmd_run o imprime nos dois caminhos de sucesso da fase PR, com quatro asserções verdes em tests/check-autonomy.sh.
+
+review-disposition thread PRRT_kwDOT4v71c7HS1-9 32b8f6e1bf934a803a3baac027b8de49e8727bf1 c0575ee44293fdc5ac44e6518faba4458099c530 O aviso pedido já existe em bin/sdd:11513 e sai em bin/sdd:11973 e bin/sdd:12102. As asserções de sucesso direto e de retry passaram no SHA revisado, portanto a baixa da #483 está correta.
+
 ## Achados fora de escopo
 
 Nenhum.
