@@ -51,3 +51,4 @@
 
 
 - 2026-12-22 02:42 · `I1` (#545) · Na base `d6235043`, `tests/run-all.sh` retornou 0. Antes do conserto, a prova focal mostrou que `sdd review-base` devolvia `full — no earlier round` com a r10 commitada em `kit [a]`. Com `47ae0d69`, o Check retornou `1` e a suíte completa terminou verde. Três casos nativos do Codex foram pulados pelo opt-in da suíte. As 67 âncoras do TODO conferiram.
+- 2026-12-22 03:47 · `I2` (#533) · Na base `ff92799d`, `tests/run-all.sh` retornou 0. O Check retornou 1 com o inventário e sem vínculo no handoff da R8. Com o vínculo em `24f1523f`, retornou 0 e conferiu 50 sabotagens, 12 registros de controle e sete controles negativos. A suíte completa passou em 23 etapas, com 142 sondas do worker e três casos Codex skipped pelo opt-in. As 67 âncoras do TODO conferiram. A #533 segue aberta pelas lacunas da execução original registradas em `record-I2.md`.
