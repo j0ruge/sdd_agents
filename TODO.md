@@ -45,7 +45,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
 
 - [ ] **A confirmação do worker pode falhar com o pipe fechado** —
-  `tests/check-worker.sh:4245` (`worker decisions bind grants and current git identities`)
+  `tests/check-worker.sh:4292` (`worker decisions bind grants and current git identities`)
   Em `approval stable`, o `printf` acusou `Broken pipe` e a suíte retornou 1. I2 e I3 passaram no mesmo HEAD.
   Direção: isolar o fechamento do pipe e medir novamente a sonda de confirmação.
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r18.md`
@@ -86,7 +86,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-21)
 
 - [ ] **O `pr-ready` conta como fechado o thread que o próprio bot resolveu, sem resposta do worker** —
-  `bin/sdd-worker:1790` (`reviewThreads`) — o item `threads` lê só o `isResolved`. No PR #458, 14 dos 16
+  `bin/sdd-worker:1802` (`reviewThreads`) — o item `threads` lê só o `isResolved`. No PR #458, 14 dos 16
   threads foram resolvidos pelo `coderabbitai[bot]`, 12 sem resposta do worker, com o bot sem cota (`Review
   limit reached` sobre `4ef8e23..f2559cb`), e o verbo deu `ready`. Os 12 eram consertos reais, mas o thread
   que o bot fecha porque a linha mudou passa calado. Vizinho de "Nenhum ato do worker resolve os threads".
@@ -129,7 +129,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-executor` na missão `20261126-l5c-o-runner-as-notas-e-o-turno` (2026-11-30)
   RECURRED 1: sdd_agents/20261130-sdd-delta-checks (2026-12-06)
 
-- [ ] **O worker não ignora disposições em cercas recuadas** — `bin/sdd-worker:1860` (`review_dispositions`) —
+- [ ] **O worker não ignora disposições em cercas recuadas** — `bin/sdd-worker:1872` (`review_dispositions`) —
   No mawk, o leitor deixa espaços antes do delimitador recuado. Pode tratar exemplo como evidência de revisão.
   Direção: medir o recuo de até três espaços e testar a recusa de uma disposição dentro de uma cerca recuada.
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/checkpoint-notas.md` — descoberto por `sdd-executor`
@@ -338,7 +338,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   RECURRED 1: expiry_guardian/20261215-colaboradores-reativar-e-motivo (2026-12-17)
 
 - [ ] **O `review-findings` lê o "sem cota" do Copilot como achado, e o `pr-ready` espera uma disposição** —
-  `bin/sdd-worker:1728` (`no findings`) — só o corpo vazio, `lgtm`, `looks good`, `thanks`, `no findings`,
+  `bin/sdd-worker:1740` (`no findings`) — só o corpo vazio, `lgtm`, `looks good`, `thanks`, `no findings`,
   `approved` e `aprovado` passam por informativos. "Copilot was unable to review this pull request because the user
   who requested the review has insufficient remaining quota" deu `"finding":true` em j0ruge/dotp-remake#72, e cada
   rodada precisou de uma linha `review-disposition` para ele. Sem cota, isso volta em todo PR da conta. Direção:
@@ -346,7 +346,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto pela sessão orquestradora na campanha `20261203-som-do-dotp-2014` do dotp-remake (2026-12-03)
   RECURRED 1: expiry_guardian/20261216-controle-de-calibracao-por-ano (2026-12-17)
 
-- [ ] **O `pr-ready` responde `ready` com linhas `⛔` do `45-docs.md` ainda sem aplicar** — `bin/sdd-worker:2259`
+- [ ] **O `pr-ready` responde `ready` com linhas `⛔` do `45-docs.md` ainda sem aplicar** — `bin/sdd-worker:2266`
   (`cmd_pr_ready`) — a DOCS deixa o texto proposto para o humano aplicar no PR (`agents/sdd-docs.md:114`), e o
   corpo do PR diz "aplicar antes do merge". Em j0ruge/dotp-remake#72, o `pr-ready` deu `ready 4784cb01` com três
   `⛔` pendentes; o worker perguntou ao dono, que mandou aplicá-los no pós-merge. Nenhum item do `pr-ready`, do ato
@@ -410,7 +410,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   escreveu (`b20d48e`). Direção: o lint medir a âncora do item `RESOLVED by` no pai do hash, ou o ciclo de vida
   do template mandar reapontar no mesmo commit — found by `Claude` (2026-12-16)
 - [ ] **O `pr-grill` só traz as escolhas do planner quando elas moram no grill do `00-missao.md`** —
-  `bin/sdd-worker:2157` (`grill_section`) — ele lê só o `## Decisões do grill`. No L4 do `expiry_guardian`, as
+  `bin/sdd-worker:2162` (`grill_section`) — ele lê só o `## Decisões do grill`. No L4 do `expiry_guardian`, as
   escolhas que o planner fez sozinho só apareceram no `02-extrato-da-aprovacao.md` do worker e foram copiadas à
   mão para o corpo do JRC-Brasil/expiry_guardian#57. No L6, com um `### Escolhas do planner` dentro do grill, o
   `pr-grill` as trouxe. Direção: o `agents/sdd-planner.md` nomear esse `###` dentro do grill, que o `pr-grill`
@@ -510,7 +510,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — found by `Claude` (2026-12-10)
 
 - [ ] **O `pr-ready` diz que o fio mudou quando só a resposta do worker não tem o texto exato** —
-  `bin/sdd-worker:2009` (`changed after its disposition`) — uma disposição divergente e uma resposta fora de
+  `bin/sdd-worker:2014` (`changed after its disposition`) — uma disposição divergente e uma resposta fora de
   `Fixed in <sha> (finding <fingerprint>).` podem cair na mesma frase. Em j0ruge/dotp-remake#83, o thread tinha
   o mesmo fingerprint e nenhum comentário editado. A resposta anterior era prosa de 756 caracteres.
   Após registrar a resposta com a forma esperada, o `pr-ready` deu `ready`. Direção: identificar a prova que

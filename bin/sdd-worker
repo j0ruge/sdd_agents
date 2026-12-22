@@ -1714,6 +1714,11 @@ gh_pr_reviews() {
   fi
   if ! GH_REVIEWS="$(jq -ces '
     def posint: type == "number" and . > 0 and floor == .;
+    def copilot_quota_notice:
+      .state == "COMMENTED" and .user.type == "Bot" and .user.login == "copilot-pull-request-reviewer[bot]" and
+      (.body | gsub("^\\s+|\\s+$"; "") | rtrimstr(".") ==
+        ("Copilot was unable to review this pull request because the user " +
+         "who requested the review has insufficient remaining quota"));
     if length == 0 or any(.[]; type != "array") then error("missing review pages") else add end
     | if any(.[]; (.id | posint | not) or (.body | type) != "string" or
         (.state | IN("PENDING","COMMENTED","APPROVED","CHANGES_REQUESTED","DISMISSED") | not) or
@@ -1727,13 +1732,13 @@ gh_pr_reviews() {
     | (group_by(.user.id) | map(
         map(select(.state | IN("APPROVED","CHANGES_REQUESTED"))) | sort_by(.submitted_at, .id) | last
         | select(.state == "CHANGES_REQUESTED") | .id)) as $requests
-    | map(.id as $id | {
+    | map(.id as $id | copilot_quota_notice as $quota | {
         id: (.id | tostring), body, commit: .commit_id, state, author: .user.login,
         actor: .user.type, authorId: .user.id, activeRequest: ($requests | index($id) != null),
-        finding: (.state != "DISMISSED" and
+        finding: (.state != "DISMISSED" and ($quota | not) and
           (.body | gsub("^\\s+|\\s+$"; "") | ascii_downcase |
             test("^(|lgtm\\.?|looks good\\.?|thanks\\.?|no findings\\.?|approved\\.?|aprovad[oa]\\.?)$") | not))
-      })' 2>/dev/null <<< "$GH_OUT")"; then
+      } + (if $quota then {skipReason: "quota"} else {} end))' 2>/dev/null <<< "$GH_OUT")"; then
     gh_unread "gh api --paginate $endpoint answered invalid review pages"; return 3
   fi
 }

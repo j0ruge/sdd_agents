@@ -2730,8 +2730,9 @@ for world in f-info f-body f-request f-commented f-foreign f-approved f-dismisse
   serve "$world"
 done
 review_fixture() {
-  jq -cn --argjson id "$1" --arg state "$2" --arg body "$3" --arg type "${4:-Bot}" --arg sha "$A" \
-    '[{id:$id,state:$state,body:$body,commit_id:$sha,submitted_at:"2026-01-01T00:00:00Z",user:{id:71,login:"reviewer",type:$type}}]'
+  jq -cn --argjson id "$1" --arg state "$2" --arg body "$3" --arg type "${4:-Bot}" \
+    --arg login "${5:-reviewer}" --arg sha "$A" \
+    '[{id:$id,state:$state,body:$body,commit_id:$sha,submitted_at:"2026-01-01T00:00:00Z",user:{id:71,login:$login,type:$type}}]'
 }
 review_fixture 11 COMMENTED 'Looks good.' > "$BOX/ghfx/f-info/reviews.2"
 review_fixture 11 COMMENTED 'Finding A: validate an empty value.' > "$BOX/ghfx/f-body/reviews.2"
@@ -2781,6 +2782,52 @@ finding_worker() {
   export GHFX="$BOX/ghfx/$1"
   PATH="$BOX/stub-ready:$PATH" worker review-findings "$MD" "$PRN" "${@:2}"
 }
+
+quota_notice='Copilot was unable to review this pull request because the user who requested the review has insufficient remaining quota'
+quota_id=6450909798
+copilot_login='copilot-pull-request-reviewer[bot]'
+findings_got="$got"
+got=""
+for world in quota quota-period quota-mixed quota-user quota-other-bot quota-request quota-approved quota-thread quota-no-receipt; do
+  serve "$world"
+  fx="$BOX/ghfx/$world"
+  body="$quota_notice" state=COMMENTED type=Bot login="$copilot_login"
+  finding=false skip_reason=quota want_rc=0 want="ready $B"
+  case "$world" in
+    quota-period) body="$quota_notice." ;;
+    quota-mixed) body+=$'\n\nFinding: validate an empty value.' ;;
+    quota-user) type=User ;;
+    quota-other-bot) login=reviewer ;;
+    quota-request) state=CHANGES_REQUESTED ;;
+    quota-approved) state=APPROVED ;;
+    quota-thread)
+      thread_fixture Bot "$copilot_login" > "$fx/threads"
+      want_rc=1 want='not-ready threads: 1 of 1 review thread(s) not resolved' ;;
+    quota-no-receipt)
+      printf '[]\n' > "$fx/comments.1"
+      printf '[]\n' > "$fx/comments.2"
+      want_rc=1 want='not-ready codex: no receipt' ;;
+  esac
+  case "$world" in
+    quota-mixed|quota-user|quota-other-bot|quota-request|quota-approved)
+      finding=true skip_reason="" want_rc=1 want="not-ready findings: review $quota_id has no verified disposition" ;;
+  esac
+  [ "$world" != quota-request ] || want="not-ready findings: changes requested by $copilot_login (review $quota_id)"
+  review_fixture "$quota_id" "$state" "$body" "$type" "$login" > "$fx/reviews.2"
+  finding_worker "$world"
+  if [ "$W_RC" != 0 ] || ! jq -e --arg id "$quota_id" --arg body "$body" --argjson finding "$finding" \
+    --arg reason "$skip_reason" 'select(.kind == "review") | .id == $id and .body == $body and
+      .finding == $finding and (.skipReason // "") == $reason' <<< "$W_OUT" >/dev/null; then
+    got="${got:+$got; }$world: inventory rc $W_RC or unexpected classification"
+  fi
+  ready_is "$world" "$want_rc" "$want" "$world"
+done
+if [ -z "$got" ]; then
+  pass 'copilot quota notice needs no disposition'
+else
+  fail 'copilot quota notice needs no disposition' 'inventory classifies the notice and readiness keeps the other blockers' "$got"
+fi
+got="$findings_got"
 record_finding() {
   local id="$1" kind="$2" commit="$3" fingerprint
   fingerprint="$(jq -r --arg id "$id" 'select(.id == $id).fingerprint' <<< "$W_OUT")"

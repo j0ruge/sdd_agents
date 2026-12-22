@@ -511,7 +511,14 @@ its head sha. After the wait the merge procedure rechecks budget, authority and 
 requires a new yes if that request changes.
 
 The `review` act runs `sdd-worker review-findings <mission-dir> <pr>` to collect the complete
-review and thread inventory before the round. It records dispositions as
+review and thread inventory before the round. A `COMMENTED` review from the Copilot bot whose
+entire body is the insufficient-quota notice appears with its original ID, `finding: false` and
+`skipReason: "quota"`. Report it in the PR as "did not review". The notice needs no disposition.
+Bot findings still require verified dispositions. Human findings, active change requests and
+unresolved threads still block readiness.
+`pr-ready` requires the completed Codex receipt for the PR head.
+
+The review act records dispositions as
 `review-disposition <review|thread|comment> <id> <fingerprint> <full-evidence-commit> <finding and evidence>`
 in the round. `sdd-worker review-findings <mission-dir> <pr> --resolve` uses the round on the
 clean, published PR head. For a single bot finding in an open thread with verified evidence, it
