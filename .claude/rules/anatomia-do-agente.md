@@ -246,6 +246,10 @@ próprio kit roda sob `block` desde `20261004-lote-4-a-catraca-zera` (§5).
 Na ADR 0033, `gate_EXEC` identifica a primeira linha por concluir que tem o marcador `[operator]`
 no título. A admissão para antes de abrir uma sessão quando chega a vez do operador.
 A evidência de conclusão usa o commit alcançável que o gate já valida.
+Se o gate da fase selecionada lê um handoff preexistente com `status: blocked`,
+`sdd run` e `sdd retry` retornam 3 antes da admissão e registram um evento `handoff-blocked`.
+O relance explícito de TICKET consulta o próprio handoff mesmo com `JIRA_ENABLED=false`.
+Em QA, a leitura do bloqueio precede a conferência do limite do TL;DR.
 Desde `20260925-o-sensor-le-o-que-a-ancora-diz` o `TEST_CMD` deixa de ser certificado por grafia:
 `config_read_key` é a única leitura de chave fora do `load_config` e diz por que o arquivo não
 carrega ("does not parse" ou "does not evaluate", o mesmo rc 2);
@@ -619,7 +623,7 @@ desenhado e não escalada (sem linha de ledger, sem hook): o PLAN e, desde
 motivo nomeia primeiro"; rc 3 em
 `handoff_blocked_escalation`, `app_down_escalation`, `increment-blocked`, `dirty-tree`,
 `no-progress`, `budget-exhausted`, e desde `20260922-o-motivo-da-fase` `no_work_escalation`
-(`kind: "no-work"`) — a única que para a linha **antes** da sessão, quando a célula do checkpoint
+(`kind: "no-work"`) — para a linha **antes** da sessão, quando a célula do checkpoint
 é ilegível ou o mesmo passo volta com o mesmo motivo; o journal ganhou a linha
 `PHASE <X> reason="…"` por fase derivada, que é o que o humano no `tail -F` lê, e desde
 `20261020-a-sessao-le-o-que-o-boot-manda` uma linha `DENIED <X> tool=… path=…` por chamada distinta
@@ -664,8 +668,9 @@ Desde `20261121-l4-preflight-health-e-sensores` o `sdd run` e o `sdd retry` para
 sessão que será negada: a skill de uma fase que nenhuma regra de leitura cobre é `die` no
 lançamento (rc 1, sem sessão, sem linha de ledger e sem hook, como o chapéu não instalado), com a
 entrada do `READ_EXTRA` a declarar. Não é escalada, é a porta humana antes do gasto. Os avisos do
-clone do kit fora da `main` ou atrás dela (`kit_stale_check`) e do worktree sem o espelho dos
-chapéus (`sdd link-agents`) nomeiam o comando.
+clone do kit fora da branch padrão ou atrás dela (`kit_stale_check`) e do worktree sem o espelho dos
+chapéus (`sdd link-agents`) nomeiam o comando. O atraso nos caminhos de comportamento do kit gera um
+aviso com a contagem desses commits. O atraso nos demais caminhos informa o total em stdout.
 Desde `20261117-o-worker-orquestrador` (ADR 0022) a campanha tem a sua porta humana com artefato:
 a assinatura da delegação (`sdd-worker delegate` mostra as seis chaves e o teto de cada lote,
 pergunta, só `y` assina, e sai 66 sem escrever nada quando não lê resposta, o contrato do
