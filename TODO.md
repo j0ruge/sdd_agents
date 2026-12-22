@@ -342,7 +342,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `approved` e `aprovado` passam por informativos. "Copilot was unable to review this pull request because the user
   who requested the review has insufficient remaining quota" deu `"finding":true` em j0ruge/dotp-remake#72, e cada
   rodada precisou de uma linha `review-disposition` para ele. Sem cota, isso volta em todo PR da conta. Direção:
-  reconhecer o aviso de bot que não revisou (cota, plano, limite) como informativo, com a mensagem exata num teste.
+  reconhecer o aviso de bot sem revisão (cota, plano, limite) e testar a mensagem exata. RESOLVED by c97aeab9
   — descoberto pela sessão orquestradora na campanha `20261203-som-do-dotp-2014` do dotp-remake (2026-12-03)
   RECURRED 1: expiry_guardian/20261216-controle-de-calibracao-por-ano (2026-12-17)
 
