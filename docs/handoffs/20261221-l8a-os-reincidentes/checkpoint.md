@@ -1,13 +1,13 @@
 ---
 missao: 20261221-l8a-os-reincidentes
-atualizado: 2026-12-21 23:43
+atualizado: 2026-12-22 02:42
 ---
 
 # Checkpoint — Os reincidentes
 
 | ID | Incremento | Check (comando → esperado) | Status | Commit |
 |---|---|---|---|---|
-| I1 | Encontrar a rodada no checkout literal | `o=$(bash tests/check-gates.sh) && grep -Fxc '  ok    latest round uses the literal checkout directory' <<< "$o"` → `1` | pending | — |
+| I1 | Encontrar a rodada no checkout literal | `o=$(bash tests/check-gates.sh) && grep -Fxc '  ok    latest round uses the literal checkout directory' <<< "$o"` → `1` | done | 47ae0d69 |
 | I2 | Vincular casos e controles da R8 à evidência recuperada | `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py >/dev/null; echo $?` → `0` | pending | — |
 | I3 | Extrair o guia preservando os destinos de navegação | `o=$(bash tests/check-worker.sh) && grep -Fxc '  ok    worker guide links resolve to their sections' <<< "$o"` → `1` | pending | — |
 | I4 | Distinguir merges da base e entregar as junções à revisão | `g=$(bash tests/check-gates.sh) && w=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    review base distinguishes official and foreign merges' <<< "$g"); b=$(grep -Fxc '  ok    review briefing names the integration commits' <<< "$w"); echo "$a $b"` → `1 1` | pending | — |

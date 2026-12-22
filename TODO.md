@@ -125,7 +125,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **A busca da rodada falha com colchetes no caminho do checkout** —
   `bin/sdd:1201` (`latest_matching`) — o runner não localizou uma rodada presente no checkout do fixture.
   Direção: separar o diretório literal do padrão de arquivo e medir a descoberta com caminhos especiais.
-  Fonte: `docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/checkpoint-notas.md`
+  Fonte: `docs/handoffs/20261126-l5c-o-runner-as-notas-e-o-turno/checkpoint-notas.md` RESOLVED by 47ae0d69
   — descoberto por `sdd-executor` na missão `20261126-l5c-o-runner-as-notas-e-o-turno` (2026-11-30)
   RECURRED 1: sdd_agents/20261130-sdd-delta-checks (2026-12-06)
 
