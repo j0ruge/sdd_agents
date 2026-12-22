@@ -425,7 +425,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   (`Check for closing a TODO item`) — o Check prova pelo `RESOLVED by` do item, que o chore pós-merge apaga.
   Aconteceu duas vezes no `expiry_guardian`: o I10 do L1 da M5, refutado como defeito na r7
   daquela missão, e o I7 do L4, que virou o R2 do JRC-Brasil/expiry_guardian#59 (`35e76c9`). Direção:
-  exigir o vínculo histórico e a ancestralidade do conserto no HEAD após a retirada
+  exigir o vínculo histórico e a ancestralidade do conserto no HEAD após a retirada. RESOLVED by bb7fceb1
   — found by `Claude` (2026-12-16)
   RECURRED 1: expiry_guardian/20261216-controle-de-calibracao-por-ano (2026-12-17)
 - [ ] **O `sdd approve` aceita só o ADR do `adr:`, e um plano com dois ADRs precisa de três commits à mão** —
