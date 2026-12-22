@@ -2,9 +2,9 @@
 missao: 20261221-l8a-os-reincidentes
 fase: EXEC
 status: done
-sessao: 01a29de5-89a0-7f51-90b0-41aa281f4e0e
-data: 2026-12-22 11:39
-gate: `tests/run-all.sh` em `50c27ae3` → rc 0 em 23 etapas, com 149 sondas do worker e três casos nativos do Codex pulados pelo opt-in. `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` → rc 0, oito Checks verdes no mesmo HEAD.
+sessao: 01a29f30-2fba-7053-a721-ab080b8a1a4a
+data: 2026-12-22 18:05
+gate: `tests/run-all.sh` em `dbac33da` → rc 0 em 23 etapas, com 151 sondas do worker e três casos nativos do Codex pulados pelo opt-in. `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` → rc 0, nove Checks verdes em `dbac33da` com a célula do F1 atualizada.
 ---
 
 # Handoff — EXEC — Os reincidentes
@@ -14,16 +14,16 @@ gate: `tests/run-all.sh` em `50c27ae3` → rc 0 em 23 etapas, com 149 sondas do 
 
 ## TL;DR
 
-Oito incrementos registrados e verificados. Os sete consertos têm provas funcionais e os títulos correspondentes têm registros de fechamento no Git.
-A #533 tem inventário de casos e controles e segue aberta pelas lacunas da execução original.
-A QA retoma pelas jornadas simuladas e pelos Checks do checkpoint.
+O F1 corrige o `pr-ready` com propostas preservadas em checklists de status mistos.
+A suíte e os nove Checks passaram. A QA retoma pela reprodução do F1 no PR simulado.
+A #533 segue aberta pelas lacunas da execução original.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado
-- **Commit testado** `50c27ae3`
-- **Working tree durante os Checks** limpa no commit testado
-- **Suíte** `tests/run-all.sh` → rc 0 em 23 etapas, com 149 sondas do worker e três casos nativos do Codex pulados pelo opt-in
+- **Commit testado** `dbac33da`
+- **Working tree durante os Checks** apenas a célula do F1 e o horário do checkpoint estavam atualizados sobre o commit testado
+- **Suíte** `tests/run-all.sh` → rc 0 em 23 etapas, com 151 sondas do worker e três casos nativos do Codex pulados pelo opt-in
 - **E2E** `E2E_CMD` vazio. As jornadas do kit usam repositórios e PRs simulados.
 
 ## O que foi feito
@@ -36,6 +36,11 @@ A QA retoma pelas jornadas simuladas e pelos Checks do checkpoint.
 - I6 (#555) · `dec93431` — O worker confere todos os trechos propostos pela DOCS no HEAD publicado.
 - I7 (#567 e L7e) · `b2b7cafb` — Duas provas independentes para os argumentos de PR e awk e para o lançamento de `sdd run`. A L7e usa o mesmo conserto.
 - I8 (#618) · `bb7fceb1` — O Check do planner confere o fechamento antes e depois da retirada do TODO.
+
+### Retorno da QA — F1
+
+- `6e3cdbf9` — O `pr-ready` segue até a comparação dos trechos dos documentos ⛔ quando o relatório conserva blocos de documentos ✅. No reteste do EXEC, o cenário aplicado deu `ready <sha>` e o cenário pendente identificou o trecho de `operations.md` que divergia no local publicado. A suíte também recusou a proposta com caminho fora da checklist.
+- `dbac33da` — Restaura a base da fixture entre o F1 e as provas de integração e de CI. A interferência apareceu na primeira reexecução dos Checks e deixou de ocorrer no recorte com as sondas subsequentes.
 
 ## Artefatos
 
@@ -64,6 +69,8 @@ retirada simulada em cópia do TODO. Os Checks do checkpoint mediram as provas f
 | I8 | Um Check que lê um item do `TODO.md` fica vermelho depois do pós-merge | `bb7fceb1` | `50c27ae3` |
 
 ## Boot da próxima fase
+
+Na volta da QA, comece pelo [F1 do handoff de QA](30-handoff-qa.md#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) e repita o bloco de reprodução do PR simulado #412. Confira `ready <sha>` com o trecho aplicado e `not-ready docs` com a divergência no trecho pendente. A célula F1 do [checkpoint](checkpoint.md) exige as duas asserções de `bash tests/check-worker.sh`.
 
 Leia [00-missao.md](00-missao.md), [01-plano.md](01-plano.md) e
 [checkpoint.md](checkpoint.md) nesta ordem. Na raiz do kit, com Bash, Git, Python 3 e jq,
@@ -97,4 +104,4 @@ mantenha a distinção entre resultados resumidos e saídas originais.
 
 ## Achados fora de escopo
 
-Sem novos achados fora de escopo no I8.
+Sem novos achados fora de escopo no I8 e no F1.
