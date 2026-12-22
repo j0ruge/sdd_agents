@@ -411,7 +411,7 @@ run "one checkout has one execution owner" "$ROOT/tests/check-coordination.sh"
 
 # Deliberately NOT guarded by SDD_MUTANT, for the reason the adr step carries: its verb assertions
 # drive bin/sdd-worker as a subprocess, and the `mut_WORKER_*` entries of the catalogue are caught
-# HERE or nowhere. It reads bin/, templates/, commands/, config/schema.md, docs/pipeline.md,
+# HERE or nowhere. It reads bin/, templates/, commands/, config/schema.md, docs/pipeline.md, docs/worker.md,
 # README.md and CONTEXT.md, every one copied by sandbox().
 run "the worker answers from artifacts" "$ROOT/tests/check-worker.sh"
 run "Codex campaign and planner" "$ROOT/tests/check-codex-runner.sh"

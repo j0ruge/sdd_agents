@@ -7808,7 +7808,7 @@ mut_WORKER_gone_copy_shown() {
 }
 # The comment of cmd_next stops declaring that a merged pull request of an earlier use of the same
 # branch name makes the lot done (achado #5 of the mission's review r6): the limit is kept, and
-# silent. Caught by "reuse: cmd_next and docs/pipeline.md declare that a merged pull request of an
+# silent. Caught by "reuse: cmd_next and docs/worker.md declare that a merged pull request of an
 # earlier use of the branch name makes the lot done, with the measure" (check-worker.sh).
 mut_WORKER_reuse_limit_dropped() {
   sed -i '/^# a merged pull request of an earlier use of the same branch name makes the lot done/d' "${1%/*}/sdd-worker"
@@ -7856,7 +7856,7 @@ mut_WORKER_grill_body_unchecked() {
 # 9.50 left of 200 and a mission cap of 40, budget answers rc 0 and the next run may end past the
 # ceiling. Caught by "ceiling: budget stops on a no room line when what is left of the campaign
 # ceiling, in cents, is below the signed mission cap, opens at an equal one, and the command,
-# docs/pipeline.md, the template and cmd_budget write the rule" (check-worker.sh).
+# docs/worker.md, the template and cmd_budget write the rule" (check-worker.sh).
 mut_WORKER_ceiling_room_unchecked() {
   sed -i '/^cmd_budget() {/,/^}/ s@^  if \[ "\$reached" != true \] && \[ "\$short" = true \]; then$@  if false; then@' "${1%/*}/sdd-worker"
 }
@@ -9132,7 +9132,8 @@ sandbox() { # sandbox <target-dir> — the whole kit the suite needs, and nothin
   # went red on "one series-fields block" — measured, the first --only of that mutant. Like docs/adr
   # it is read whatever the mutant is, never mutated, so it stays out of the stamp key.
   # check-hat.sh also checks three operator guides in the sandbox itself.
-  cp "$ROOT/docs/pipeline.md" "$ROOT/docs/finding-prs.md" "$ROOT/docs/plan-only.md" \
+  # check-worker.sh reads the dedicated guide and follows its links from the pipeline manual.
+  cp "$ROOT/docs/pipeline.md" "$ROOT/docs/worker.md" "$ROOT/docs/finding-prs.md" "$ROOT/docs/plan-only.md" \
     "$ROOT/docs/failure-modes.md" "$1/docs/" || return 1
   # `commands/`, the fifth entry born the same way: check-hat.sh asserts that /sdd-plan shows the
   # plan and asks YES or NO before `sdd approve`, reading commands/sdd-plan.md from its own kit root.

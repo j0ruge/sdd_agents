@@ -29,8 +29,8 @@ loop, the stops, and the way to cross a night without spending its own context w
 - `sdd-worker budget <campaign-dir>`: the campaign's spend against its ceiling, and the mission cap.
 - `sdd-worker next <campaign-dir>`: the next act of the campaign, derived from the disk and `gh`.
 - `sdd-worker pr-grill <mission-dir>`: render the committed grill choices for the PR body.
-- `sdd-worker pr-ready <mission-dir> <pr>`: `ready <sha>` only when the merge bar holds on the
-  pull request's head.
+- `sdd-worker pr-ready <mission-dir> <pr>`: `ready <sha>` only when the pull request's head
+  meets [the merge requirements](../docs/worker.md#pull-request-readiness).
 - `sdd-worker review-ci <mission-dir> <pr>`: run the configured suite and publish its status on
   the pushed head, as part of the authorized `review` act.
 - `sdd-worker review-findings <mission-dir> <pr> [--resolve]`: inventory review evidence or

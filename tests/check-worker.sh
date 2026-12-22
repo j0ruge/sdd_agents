@@ -123,7 +123,7 @@
 #       line reaches the pager as `SDD_GATE_WHY="$…"`, never between single quotes (achados #30 and
 #       #31 of the r5); the pager call itself passes `SDD_PROJECT=` and `SDD_PHASE=`, as the runner's
 #       escalation_hook does (P2 of the Codex on PR #414, over f8e3e02)
-#   R33 docs/pipeline.md writes, under `## The worker`, a call of every verb main() dispatches and the
+#   R33 docs/worker.md writes, under `## The worker`, a call of every verb main() dispatches and the
 #       ladder in order; README.md has a usage line of sdd-worker and a link to that section; the
 #       ON_ESCALATION_CMD row of config/schema.md names the worker and `assisted`, and its
 #       BUDGET_MISSION_USD row the worker; CONTEXT.md has a glossary row for each of the five terms,
@@ -284,8 +284,8 @@
 #   R63 the rc 2 of a mission of the kit, its pull request open and only the stamp missing, goes to
 #       `pr` as the rc 0 does: a row of `## The transitions` found once by its first two cells, the
 #       journal's paragraph of a new session, the run act's paragraph of the rc, `## A mission of
-#       the kit` and the worker's section of docs/pipeline.md each say so (achado #4 of the r6)
-#   R64 the comment right above cmd_next and the paragraph of `next` in docs/pipeline.md declare that
+#       the kit` and the worker's section of docs/worker.md each say so (achado #4 of the r6)
+#   R64 the comment right above cmd_next and the paragraph of `next` in docs/worker.md declare that
 #       a merged pull request of an earlier use of the same branch name makes the lot done, each with
 #       the measure of the reuse (achado #5 of the r6)
 #   R66 the plan act has the session cut the mission's worktree in a target before `/sdd-plan`, the
@@ -302,7 +302,7 @@
 #       of 1.40 (a binary comparison stops it) and 0.10 + 0.70 a cap of 40 under 40.80. The signed cap
 #       is compared, not a stricter one a .sdd/config.sh sets: 12.5 there and 20 left of a signed 40
 #       stop. The command pages that line as `no-room`, apart from `campaign-ceiling`, and its loop
-#       names it; the comment above cmd_budget and docs/pipeline.md write the rule, the signed cap's
+#       names it; the comment above cmd_budget and docs/worker.md write the rule, the signed cap's
 #       reason and the phase the runner may spend past its cap, and templates/delegation.md names the
 #       line (achado #3 and decision 2 of the owner on the r6)
 #   R68 the lot of an act on a mission that exists (run, pr, review, merge, postmerge, approve) is the
@@ -332,8 +332,8 @@
 # to miss nothing, and on copies with one thing taken out, where it has to name exactly that thing.
 # A checker that never misses is decoration. R64, R65 and R67 also read a comment of bin/sdd-worker,
 # which the catalogue does reach (mut_WORKER_reuse_*, mut_WORKER_blind_*, mut_WORKER_ceiling_*); R63
-# and R66 read the command and docs/pipeline.md alone, so their controls are all they have. R68
-# reads the command, docs/pipeline.md and the comment of cmd_allows, and mut_WORKER_derived_* reach
+# and R66 read the command and docs/worker.md alone, so their controls are all they have. R68
+# reads the command, docs/worker.md and the comment of cmd_allows, and mut_WORKER_derived_* reach
 # the code of cmd_allows, never that comment, so its controls are all its prose has.
 #
 # Declared limit, no probe: the review item stops when `git rev-list <reviewed_head>..<head>` does
@@ -461,7 +461,7 @@
 # - templates/delegation.md also writes the cap left unused and the phase the runner may spend past
 #   its own cap, in this repo's OUTPUT_LANG, and this file is English surface (tests/check-lang.sh
 #   refuses those phrases here): only the template's `no room — …` line, under its heading, is read.
-#   The two claims are read in docs/pipeline.md and in the comment above cmd_budget. The campaign.md
+#   The two claims are read in docs/worker.md and in the comment above cmd_budget. The campaign.md
 #   and delegation.md of the kit's own campaign repeat the rule in the same language, unread, and so
 #   does the placeholder of budget_campaign_usd: in the template; the sentence of ADR 0022 §8 is
 #   unread too (each measured in the sabotage pass of the R14: taken out, every probe green).
@@ -4451,10 +4451,10 @@ else
 fi
 
 # --- docs: the documentation and the vocabulary -------------------------------------------------
-# Four documents name the worker, and each is prose no mutant of bin/ reaches, so the checker carries
+# The documents name the worker in prose no mutant of bin/ reaches, so the checker carries
 # its own negative control, like the command's. What each owes is read from the sensor's ladder and
 # from the program's main(), never from a second list written here:
-#   docs/pipeline.md  under `## The worker`, a call of every verb, and the ladder written in order
+#   docs/worker.md    under `## The worker`, a call of every verb, and the ladder written in order
 #   README.md         a line of the usage block starting `sdd-worker `, and a link to that section
 #   config/schema.md  the ON_ESCALATION_CMD row names the worker and `assisted`; the
 #                     BUDGET_MISSION_USD row names the worker
@@ -4462,7 +4462,7 @@ fi
 #                     parentheses (the terms are pt-BR, the identifiers are not); the row of the level
 #                     writes the ladder, and the worker's names the coordination helper, whose Bash
 #                     worker is the other thing called a worker
-DOC_FILES=(docs/pipeline.md README.md config/schema.md CONTEXT.md)
+DOC_FILES=(docs/pipeline.md docs/worker.md README.md config/schema.md CONTEXT.md commands/sdd-worker.md)
 DOC_TERMS=(campaign.md lot: delegation.md level: bin/sdd-worker)
 
 # ladder_line — the five levels as the documents write them: `assisted` < `pr` < ... < `full`.
@@ -4472,20 +4472,20 @@ ladder_line() { local l s=""; for l in "${LEVELS[@]}"; do s="${s:+$s < }\`$l\`";
 # `(<identifier>)` as a code span, the shape of `| **Churn** (`churned`) |` in CONTEXT.md.
 glossary_row() { grep -F "** (\`$2\`) |" "$1" 2>/dev/null | grep -E '^\| \*\*[^*|]+\*\* \(`'; }
 
-# docs_missing <root> — what the four documents under <root> do not write, one item per line. A
+# docs_missing <root> — what the documents under <root> do not write, one item per line. A
 # section that is not there is one item, not one per verb: the copy names its own break.
 docs_missing() {
   local s v row t
-  s="$(section "$1/docs/pipeline.md" 'The worker' 2>/dev/null)"
+  s="$(section "$1/docs/worker.md" 'The worker' 2>/dev/null)"
   if [ -z "$s" ]; then
-    printf 'pipeline: no section\n'
+    printf 'guide: no section\n'
   else
     printf '%s\n' "$s" > "$BOX/docs-section"
-    while IFS= read -r v; do printf 'pipeline: verb %s\n' "$v"; done < <(verbs_missing "$BOX/docs-section")
-    grep -qF "$(ladder_line)" <<< "$s" || printf 'pipeline: ladder\n'
+    while IFS= read -r v; do printf 'guide: verb %s\n' "$v"; done < <(verbs_missing "$BOX/docs-section")
+    grep -qF "$(ladder_line)" <<< "$s" || printf 'guide: ladder\n'
   fi
   grep -qE '^sdd-worker ' "$1/README.md" 2>/dev/null || printf 'readme: command\n'
-  grep -qF '(docs/pipeline.md#the-worker)' "$1/README.md" 2>/dev/null || printf 'readme: link\n'
+  grep -qF '(docs/worker.md#the-worker)' "$1/README.md" 2>/dev/null || printf 'readme: link\n'
   row="$(grep -E '^\| `ON_ESCALATION_CMD` \|' "$1/config/schema.md" 2>/dev/null)"
   { grep -qF 'sdd-worker' <<< "$row" && grep -qF '`assisted`' <<< "$row"; } || printf 'schema: ON_ESCALATION_CMD\n'
   row="$(grep -E '^\| `BUDGET_MISSION_USD` \|' "$1/config/schema.md" 2>/dev/null)"
@@ -4498,7 +4498,7 @@ docs_missing() {
     || printf 'context: coordination\n'
 }
 
-# docs_control <label> <want> <file> <sed script> — runs docs_missing on a copy of the four documents
+# docs_control <label> <want> <file> <sed script> [checker] — runs the checker on a copy of DOC_FILES
 # in which <file> alone was edited by <sed script>; appends to got unless it printed exactly <want>.
 # A sed that stops matching leaves a copy that misses nothing, which is not <want>: red.
 docs_control() {
@@ -4508,7 +4508,7 @@ docs_control() {
     mkdir -p "$(dirname "$copy/$f")" && cp "$ROOT/$f" "$copy/$f" 2>/dev/null
   done
   sed -i "$4" "$copy/$3" 2>/dev/null
-  out="$(docs_missing "$copy")"
+  out="$("${5:-docs_missing}" "$copy")"
   [ "$out" = "$2" ] || got="${got:+$got; }$1: printed '${out//$'\n'/, }' (want '${2//$'\n'/, }')"
 }
 
@@ -4516,19 +4516,19 @@ docs_control() {
 got=""
 m="$(docs_missing "$ROOT")"
 [ -z "$m" ] || got="missing: ${m//$'\n'/, }"
-docs_control 'no section' 'pipeline: no section' docs/pipeline.md 's/^## The worker$/## The workers/'
-docs_control 'next only before the section' 'pipeline: verb next' docs/pipeline.md 's/sdd-worker next/sdd-worker nexts/g
-/^## The kaizen loop$/a\
+docs_control 'no section' 'guide: no section' docs/worker.md 's/^## The worker$/## The workers/'
+docs_control 'next only before the section' 'guide: verb next' docs/worker.md 's/sdd-worker next/sdd-worker nexts/g
+/^## The worker$/i\
 `sdd-worker next`'
 # The ladder, the `assisted` of the pager row and the helper of the worker's row are each written
 # once in their file, so a copy that only takes one out would be missed alike by a checker that reads
 # the whole file instead of its section or row: those controls also put it back somewhere else.
 lad="$(ladder_line)"
-docs_control 'ladder only before the section' 'pipeline: ladder' docs/pipeline.md 's/`plan` < `merge`/`merge` < `plan`/g
-/^## The kaizen loop$/a\
+docs_control 'ladder only before the section' 'guide: ladder' docs/worker.md 's/`plan` < `merge`/`merge` < `plan`/g
+/^## The worker$/i\
 '"$lad"
 docs_control 'no command line' 'readme: command' README.md '/^sdd-worker /d'
-docs_control 'no link' 'readme: link' README.md 's@(docs/pipeline.md#the-worker)@(docs/pipeline.md)@g'
+docs_control 'no link' 'readme: link' README.md 's@(docs/worker.md#the-worker)@(docs/worker.md)@g'
 docs_control 'assisted only in another row' 'schema: ON_ESCALATION_CMD' config/schema.md '/^| `ON_ESCALATION_CMD` |/ s/`assisted`/assisted/g
 /^| `BUDGET_MISSION_USD` |/ s/ |$/ `assisted` |/'
 docs_control 'pager row, no worker' 'schema: ON_ESCALATION_CMD' config/schema.md '/^| `ON_ESCALATION_CMD` |/ s/sdd-worker/the worker/g'
@@ -4546,14 +4546,53 @@ docs_control 'helper only in another row' 'context: coordination' CONTEXT.md '/(
 # line from a copy that only lost the link, docs_control() has to append, or each control passes on
 # anything — the same control R30 runs on control().
 saved="$got"
-docs_control 'the primitive' 'readme: command' README.md 's@(docs/pipeline.md#the-worker)@(docs/pipeline.md)@g'
+docs_control 'the primitive' 'readme: command' README.md 's@(docs/worker.md#the-worker)@(docs/worker.md)@g'
 [ "$got" != "$saved" ] || saved="${saved:+$saved; }docs_control() let a copy printing the link pass as the command"
 got="$saved"
 if [ -z "$got" ]; then
-  pass 'docs: pipeline.md, README.md, schema.md and CONTEXT.md name the worker, its verbs and its five levels'
+  pass 'docs: worker.md, README.md, schema.md and CONTEXT.md name the worker, its verbs and its five levels'
 else
-  fail 'docs: pipeline.md, README.md, schema.md and CONTEXT.md name the worker, its verbs and its five levels' \
+  fail 'docs: worker.md, README.md, schema.md and CONTEXT.md name the worker, its verbs and its five levels' \
     'each document naming what it owes, and each sabotaged copy naming what it lost' "$got"
+fi
+
+worker_guide_links_missing() {
+  local root="$1" source link heading
+  while IFS='|' read -r source link heading; do
+    if ! grep -Fq -- "]($link)" "$root/$source" 2>/dev/null; then
+      printf 'link: %s → %s\n' "$source" "$link"
+    elif ! grep -Fxq -- "$heading" "$root/$(dirname "$source")/${link%%\#*}" 2>/dev/null; then
+      printf 'heading: %s → %s\n' "$source" "$link"
+    fi
+  done <<'LINKS'
+docs/pipeline.md|worker.md#the-worker|## The worker
+docs/pipeline.md|worker.md#codex-campaigns|### Codex campaigns
+docs/pipeline.md|worker.md#a-campaign-directory|### A campaign directory
+docs/pipeline.md|worker.md#the-ladder-and-the-table-of-acts|### The ladder and the table of acts
+docs/pipeline.md|worker.md#the-worker-verbs|### The worker verbs
+docs/pipeline.md|worker.md#pull-request-readiness|#### Pull request readiness
+docs/pipeline.md|worker.md#review-suite-evidence|#### Review suite evidence
+docs/pipeline.md|worker.md#declared-limits-adr-0022|### Declared limits (ADR 0022)
+README.md|docs/worker.md#the-worker|## The worker
+README.md|docs/worker.md#codex-campaigns|### Codex campaigns
+CONTEXT.md|docs/worker.md#the-worker-verbs|### The worker verbs
+CONTEXT.md|docs/worker.md#the-worker|## The worker
+config/schema.md|../docs/worker.md#the-worker|## The worker
+commands/sdd-worker.md|../docs/worker.md#pull-request-readiness|#### Pull request readiness
+docs/worker.md|pipeline.md#checkout-ownership|## Checkout ownership
+LINKS
+}
+
+got="$(worker_guide_links_missing "$ROOT")"
+if [ -z "$got" ]; then
+  docs_control 'readiness heading removed' \
+    $'heading: docs/pipeline.md → worker.md#pull-request-readiness\nheading: commands/sdd-worker.md → ../docs/worker.md#pull-request-readiness' \
+    docs/worker.md '/^#### Pull request readiness$/d' worker_guide_links_missing
+fi
+if [ -z "$got" ]; then
+  pass 'worker guide links resolve to their sections'
+else
+  fail 'worker guide links resolve to their sections' 'each link points to its heading' "$got"
 fi
 
 # --- R35: the campaign's id is its directory's name ---------------------------------------------
@@ -6421,13 +6460,13 @@ fi
 
 # --- R63 to R66: the rc 2 of the kit, the reused branch name, what pr-ready does not read, the cut -
 # Four families of prose and of declared limits (achados #4 and #5 of the review r6, decisions 1 and
-# 4 of the owner on it). What they read lives in the command, in docs/pipeline.md and in the
+# 4 of the owner on it). What they read lives in the command, in docs/worker.md and in the
 # comments of bin/sdd-worker, and no mutant of the catalogue reaches the first two, so each checker
 # carries its own negative control, like `command:` and `docs:`: it runs on the files, where it has
 # to miss nothing, and on a copy of the files with one of them edited, where it has to name exactly
 # what the edit took out. Each checker prints one item per line. The fourth file is R67's: the
 # ceiling's rule is written in the delegation's template too, and the copy carries it for that family.
-R13_FILES=(commands/sdd-worker.md docs/pipeline.md bin/sdd-worker templates/delegation.md)
+R13_FILES=(commands/sdd-worker.md docs/worker.md bin/sdd-worker templates/delegation.md)
 W13=bin/sdd-worker
 
 # squeeze — stdin's lines as one line, every run of blanks one space: a phrase wrapped across two
@@ -6474,8 +6513,8 @@ STAMP_ROW='| `run` of a mission of the kit, rc 2, the pull request open and only
 # stamp_missing <root> — `stamp: row` (the row is not in `## The transitions` exactly once, by its
 # first two cells), `stamp: resume` (the journal's paragraph of a new session does not read the rc 2
 # as a pr still to do), `stamp: run` (the run act's paragraph of the rc does not name it),
-# `stamp: kit` (`## A mission of the kit` does not send it to pr) and `stamp: pipeline` (the
-# worker's section of docs/pipeline.md does not read it as an rc 0).
+# `stamp: kit` (`## A mission of the kit` does not send it to pr) and `stamp: guide` (the
+# worker's section of docs/worker.md does not read it as an rc 0).
 stamp_missing() {
   local c="$1/commands/sdd-worker.md" s
   s="$(section "$c" 'The transitions' 2>/dev/null)"
@@ -6487,7 +6526,7 @@ stamp_missing() {
   grep -qF 'That rc 2 goes to `pr` as an rc 0 does' <<< "$(section "$c" 'A mission of the kit' 2>/dev/null | squeeze)" \
     || printf 'stamp: kit\n'
   grep -qF 'which the worker reads as it reads an rc 0' \
-    <<< "$(section "$1/docs/pipeline.md" 'The worker' 2>/dev/null | squeeze)" || printf 'stamp: pipeline\n'
+    <<< "$(section "$1/docs/worker.md" 'The worker' 2>/dev/null | squeeze)" || printf 'stamp: guide\n'
 }
 got=""
 m="$(stamp_missing "$ROOT")"
@@ -6515,19 +6554,19 @@ tree_control 'kit sentence only in another section' stamp_missing 'stamp: kit' "
 /^## The transitions$/i\
 That rc 2 goes to `pr` as an rc 0 does.\
 '
-tree_control 'pipeline reads ready for review' stamp_missing 'stamp: pipeline' docs/pipeline.md \
+tree_control 'guide reads ready for review' stamp_missing 'stamp: guide' docs/worker.md \
   's/^  worker reads as it reads an rc 0:/  worker reads as "ready for review":/'
-tree_control 'pipeline sentence only before the section' stamp_missing 'stamp: pipeline' docs/pipeline.md \
+tree_control 'guide sentence only before the section' stamp_missing 'stamp: guide' docs/worker.md \
   's/^  worker reads as it reads an rc 0:/  worker reads as "ready for review":/
-/^## The kaizen loop$/a\
+/^## The worker$/i\
 which the worker reads as it reads an rc 0'
 tree_control 'row quoted' stamp_missing 'stamp: row' "$C13" 's/^| `run` of a mission of the kit, rc 2,/> &/'
 tree_primitive stamp_missing 'stamp: row' "$C13" '/^| `run` of a mission of the kit, rc 2,/d
 s/That rc 2 goes to `pr` as an rc 0 does/That rc 2 waits/'
 if [ -z "$got" ]; then
-  pass 'stamp: the rc 2 of a mission of the kit, its pull request open and only the stamp missing, goes to pr as the rc 0 does — in the transitions, the journal, the run act, the kit section and docs/pipeline.md'
+  pass 'stamp: the rc 2 of a mission of the kit, its pull request open and only the stamp missing, goes to pr as the rc 0 does — in the transitions, the journal, the run act, the kit section and docs/worker.md'
 else
-  fail 'stamp: the rc 2 of a mission of the kit, its pull request open and only the stamp missing, goes to pr as the rc 0 does — in the transitions, the journal, the run act, the kit section and docs/pipeline.md' \
+  fail 'stamp: the rc 2 of a mission of the kit, its pull request open and only the stamp missing, goes to pr as the rc 0 does — in the transitions, the journal, the run act, the kit section and docs/worker.md' \
     'each phrase in its section, the row once, and each sabotaged copy naming what it lost' "$got"
 fi
 
@@ -6535,15 +6574,15 @@ fi
 REUSE_LIMIT='a merged pull request of an earlier use of the same branch name makes the lot done'
 REUSE_MEASURE='(^|[^0-9])0 of [0-9]+ merged pull requests'
 # reuse_missing <root> — `reuse: <where> limit` and `reuse: <where> measure`, where is cmd_next (the
-# comment right above it in bin/sdd-worker) or pipeline (the paragraph of `next` in docs/pipeline.md).
+# comment right above it in bin/sdd-worker) or guide (the paragraph of `next` in docs/worker.md).
 reuse_missing() {
   local c p
   c="$(comment_of "$1/bin/sdd-worker" cmd_next)"
-  p="$(para_of "$(section "$1/docs/pipeline.md" 'The worker' 2>/dev/null)" '**`next`** walks the lots')"
+  p="$(para_of "$(section "$1/docs/worker.md" 'The worker' 2>/dev/null)" '**`next`** walks the lots')"
   grep -qF "$REUSE_LIMIT" <<< "$c" || printf 'reuse: cmd_next limit\n'
   grep -qE "$REUSE_MEASURE" <<< "$c" || printf 'reuse: cmd_next measure\n'
-  grep -qF "$REUSE_LIMIT" <<< "$p" || printf 'reuse: pipeline limit\n'
-  grep -qE "$REUSE_MEASURE" <<< "$p" || printf 'reuse: pipeline measure\n'
+  grep -qF "$REUSE_LIMIT" <<< "$p" || printf 'reuse: guide limit\n'
+  grep -qE "$REUSE_MEASURE" <<< "$p" || printf 'reuse: guide measure\n'
 }
 got=""
 m="$(reuse_missing "$ROOT")"
@@ -6558,21 +6597,21 @@ tree_control 'comment: limit only above pr_states' reuse_missing 'reuse: cmd_nex
   '/^# a merged pull request of an earlier use of the same branch name makes the lot done/d
 /^# pr_states <root> <branch>/i\
 # a merged pull request of an earlier use of the same branch name makes the lot done'
-tree_control 'pipeline: no limit' reuse_missing 'reuse: pipeline limit' docs/pipeline.md \
+tree_control 'guide: no limit' reuse_missing 'reuse: guide limit' docs/worker.md \
   's/a merged pull request of an earlier use of the same branch name makes the lot done/a pull request may be read twice/'
-tree_control 'pipeline: no measure' reuse_missing 'reuse: pipeline measure' docs/pipeline.md \
+tree_control 'guide: no measure' reuse_missing 'reuse: guide measure' docs/worker.md \
   's/0 of \([0-9]*\) merged pull requests/none of the \1 merged pull requests/'
-tree_control 'pipeline: limit in a paragraph of its own' reuse_missing $'reuse: pipeline limit\nreuse: pipeline measure' docs/pipeline.md \
+tree_control 'guide: limit in a paragraph of its own' reuse_missing $'reuse: guide limit\nreuse: guide measure' docs/worker.md \
   's/ Declared limit: `--head` matches/\n\n&/'
-tree_control 'pipeline: the measure is not zero' reuse_missing 'reuse: pipeline measure' docs/pipeline.md \
+tree_control 'guide: the measure is not zero' reuse_missing 'reuse: guide measure' docs/worker.md \
   's/ 0 of \([0-9]*\) merged pull requests/ 160 of \1 merged pull requests/'
-tree_primitive reuse_missing 'reuse: pipeline limit' docs/pipeline.md \
+tree_primitive reuse_missing 'reuse: guide limit' docs/worker.md \
   's/a merged pull request of an earlier use of the same branch name makes the lot done/a pull request may be read twice/
 s/0 of \([0-9]*\) merged pull requests/none of the \1 merged pull requests/'
 if [ -z "$got" ]; then
-  pass 'reuse: cmd_next and docs/pipeline.md declare that a merged pull request of an earlier use of the branch name makes the lot done, with the measure'
+  pass 'reuse: cmd_next and docs/worker.md declare that a merged pull request of an earlier use of the branch name makes the lot done, with the measure'
 else
-  fail 'reuse: cmd_next and docs/pipeline.md declare that a merged pull request of an earlier use of the branch name makes the lot done, with the measure' \
+  fail 'reuse: cmd_next and docs/worker.md declare that a merged pull request of an earlier use of the branch name makes the lot done, with the measure' \
     'the limit and its measure in the comment above cmd_next and in the paragraph of next, and each sabotaged copy naming what it lost' "$got"
 fi
 
@@ -6692,28 +6731,28 @@ CEIL_STOP='A `no room — …` line of `budget`'
 CEIL_PIPE='**The campaign ceiling applies to known costs.**'
 # ceiling_missing <root> — what the prose does not write of the rule: `ceiling: loop` (step 1 of the
 # loop names the `no room — …` line), `ceiling: stop` (the paragraph of the stops that opens on that
-# line pages it as `no-room` and says it is not `campaign-ceiling`), `ceiling: pipeline row` (the
-# budget row of the table of verbs names it), `ceiling: pipeline <rule|unused|signed>` (the
+# line pages it as `no-room` and says it is not `campaign-ceiling`), `ceiling: guide row` (the
+# budget row of the table of verbs names it), `ceiling: guide <rule|unused|signed>` (the
 # paragraph CEIL_PIPE of the worker's section writes the line, the cap left unused and why the cap
-# compared is the signed one), `ceiling: pipeline phase` (its declared limits name the phase the
+# compared is the signed one), `ceiling: guide phase` (its declared limits name the phase the
 # runner may spend past its own cap), `ceiling: template rule` (the section under the heading of
 # the ceiling in templates/delegation.md names the line) and `ceiling: cmd_budget
 # <rule|signed|phase>` (the comment right above cmd_budget).
 ceiling_missing() {
-  local c="$1/commands/sdd-worker.md" p="$1/docs/pipeline.md" s
+  local c="$1/commands/sdd-worker.md" p="$1/docs/worker.md" s
   grep -qF '(`no room — …`)' <<< "$(item_of "$(section "$c" 'The loop' 2>/dev/null)" '1. `sdd-worker budget')" \
     || printf 'ceiling: loop\n'
   s="$(para_of "$(section "$c" 'The five stops' 2>/dev/null)" "$CEIL_STOP")"
   { grep -qF 'with `no-room`' <<< "$s" && grep -qF 'is not `campaign-ceiling`' <<< "$s"; } || printf 'ceiling: stop\n'
   s="$(section "$p" 'The worker' 2>/dev/null)"
-  grep -qF '`no room — …`' <<< "$(grep -F '| `sdd-worker budget <campaign-dir>` |' <<< "$s")" || printf 'ceiling: pipeline row\n'
+  grep -qF '`no room — …`' <<< "$(grep -F '| `sdd-worker budget <campaign-dir>` |' <<< "$s")" || printf 'ceiling: guide row\n'
   s="$(para_of "$s" "$CEIL_PIPE")"
-  grep -qF '`no room — campaign US$' <<< "$s" || printf 'ceiling: pipeline rule\n'
-  grep -qF 'up to one mission cap unused' <<< "$s" || printf 'ceiling: pipeline unused\n'
-  grep -qF 'never passes the signed' <<< "$s" || printf 'ceiling: pipeline signed\n'
+  grep -qF '`no room — campaign US$' <<< "$s" || printf 'ceiling: guide rule\n'
+  grep -qF 'up to one mission cap unused' <<< "$s" || printf 'ceiling: guide unused\n'
+  grep -qF 'never passes the signed' <<< "$s" || printf 'ceiling: guide signed\n'
   grep -qF 'a phase may spend past `BUDGET_MISSION_USD`' \
     <<< "$(awk '$0 == "### Declared limits (ADR 0022)" { on = 1; next } on && /^#/ { exit } on' "$p" 2>/dev/null | squeeze)" \
-    || printf 'ceiling: pipeline phase\n'
+    || printf 'ceiling: guide phase\n'
   grep -qF '`no room — …`' <<< "$(section "$1/templates/delegation.md" 'O teto da campanha' 2>/dev/null | squeeze)" \
     || printf 'ceiling: template rule\n'
   s="$(comment_of "$1/bin/sdd-worker" cmd_budget)"
@@ -6742,22 +6781,22 @@ tree_control 'stop: the paragraph only after the section' ceiling_missing 'ceili
 $a\
 \
 A `no room — …` line of `budget` is paged with `no-room`, and it is not `campaign-ceiling`.'
-tree_control 'pipeline: row' ceiling_missing 'ceiling: pipeline row' docs/pipeline.md \
+tree_control 'guide: row' ceiling_missing 'ceiling: guide row' docs/worker.md \
   '/^| `sdd-worker budget <campaign-dir>` |/ s/`no room — …`/a short room/'
-tree_control 'pipeline: the row phrase only in the prose' ceiling_missing 'ceiling: pipeline row' docs/pipeline.md \
+tree_control 'guide: the row phrase only in the prose' ceiling_missing 'ceiling: guide row' docs/worker.md \
   '/^| `sdd-worker budget <campaign-dir>` |/ s/`no room — …`/a short room/
 /^\*\*The campaign ceiling applies to known costs\.\*\*/ s/$/ (`no room — …`)/'
-tree_control 'pipeline: rule' ceiling_missing 'ceiling: pipeline rule' docs/pipeline.md 's/`no room — campaign US\$/`no room US$/'
-tree_control 'pipeline: unused' ceiling_missing 'ceiling: pipeline unused' docs/pipeline.md \
+tree_control 'guide: rule' ceiling_missing 'ceiling: guide rule' docs/worker.md 's/`no room — campaign US\$/`no room US$/'
+tree_control 'guide: unused' ceiling_missing 'ceiling: guide unused' docs/worker.md \
   's/up to one mission cap unused/some money unused/'
-tree_control 'pipeline: signed' ceiling_missing 'ceiling: pipeline signed' docs/pipeline.md \
+tree_control 'guide: signed' ceiling_missing 'ceiling: guide signed' docs/worker.md \
   's/never passes the signed/may pass the signed/'
-tree_control 'pipeline: the paragraph renamed' ceiling_missing \
-  $'ceiling: pipeline rule\nceiling: pipeline unused\nceiling: pipeline signed' docs/pipeline.md \
+tree_control 'guide: the paragraph renamed' ceiling_missing \
+  $'ceiling: guide rule\nceiling: guide unused\nceiling: guide signed' docs/worker.md \
   's/^\*\*The campaign ceiling applies to known costs\.\*\*/**The campaign ceiling.**/'
-tree_control 'pipeline: phase' ceiling_missing 'ceiling: pipeline phase' docs/pipeline.md \
+tree_control 'guide: phase' ceiling_missing 'ceiling: guide phase' docs/worker.md \
   's/a phase may spend past `BUDGET_MISSION_USD`/a phase spends/'
-tree_control 'pipeline: phase only above the limits' ceiling_missing 'ceiling: pipeline phase' docs/pipeline.md \
+tree_control 'guide: phase only above the limits' ceiling_missing 'ceiling: guide phase' docs/worker.md \
   's/a phase may spend past `BUDGET_MISSION_USD`/a phase spends/
 /^\*\*The campaign ceiling applies to known costs\.\*\*/ s/$/ a phase may spend past `BUDGET_MISSION_USD`/'
 tree_control 'template: rule' ceiling_missing 'ceiling: template rule' "$T13" 's/`no room — …`/a stop/'
@@ -6776,9 +6815,9 @@ tree_control 'comment: cut off by a blank line' ceiling_missing \
 tree_primitive ceiling_missing 'ceiling: loop' "$C13" 's/ (`no room — …`)//
 s/with `no-room`/with `campaign-ceiling`/'
 if [ -z "$got" ]; then
-  pass 'ceiling: budget stops on a no room line when what is left of the campaign ceiling, in cents, is below the signed mission cap, opens at an equal one, and the command, docs/pipeline.md, the template and cmd_budget write the rule'
+  pass 'ceiling: budget stops on a no room line when what is left of the campaign ceiling, in cents, is below the signed mission cap, opens at an equal one, and the command, docs/worker.md, the template and cmd_budget write the rule'
 else
-  fail 'ceiling: budget stops on a no room line when what is left of the campaign ceiling, in cents, is below the signed mission cap, opens at an equal one, and the command, docs/pipeline.md, the template and cmd_budget write the rule' \
+  fail 'ceiling: budget stops on a no room line when what is left of the campaign ceiling, in cents, is below the signed mission cap, opens at an equal one, and the command, docs/worker.md, the template and cmd_budget write the rule' \
     'each world its whole line and rc, the signed cap compared, each phrase in its place, and each sabotaged copy naming what it lost' "$got"
 fi
 
@@ -6894,21 +6933,21 @@ derived_is 'approve, a mission of L9' 1 \
   "$d" approve --mission "$m9"
 derived_is 'plan --lot L9' 1 "ask plan needs plan, effective assisted — lot not covered: $d/campaign.md has no row for L9" \
   "$d" plan --lot L9
-# The prose the program does not reach. derived_missing <root> — what the command, docs/pipeline.md
+# The prose the program does not reach. derived_missing <root> — what the command, docs/worker.md
 # and the comment of cmd_allows do not write, one item per line: `derived: <file>: <act> --lot` for
-# each call of allows in the command or in docs/pipeline.md that passes --lot to an act other than
+# each call of allows in the command or in docs/worker.md that passes --lot to an act other than
 # plan (the old spelling, wherever it stands: R31 reads only the line under each act's heading),
-# `derived: loop` (step 3 of the loop writes the call by --mission), `derived: pipeline row` (the
-# allows row of the table of verbs writes it), `derived: pipeline lot` (the paragraph DERIVED_PIPE
+# `derived: loop` (step 3 of the loop writes the call by --mission), `derived: guide row` (the
+# allows row of the table of verbs writes it), `derived: guide lot` (the paragraph DERIVED_PIPE
 # says the lot is the lot: of the mission's 00-missao.md, never a word of the call, and declares
-# that a folder is read where the call points: `derived: pipeline limit`), `derived: merge` (the
+# that a folder is read where the call points: `derived: guide limit`), `derived: merge` (the
 # merge act runs pr-ready on the folder its allows call read, the link that holds the lot to the pull
 # request) and `derived: cmd_allows` (the comment right above cmd_allows says the lot is never a word
 # of the call, and declares the same limit: `derived: cmd_allows limit`).
 DERIVED_CALL='`sdd-worker allows <campaign-dir> <act> --mission <mission-dir>`'
 DERIVED_PIPE='**The lot of an act.**'
 derived_missing() {
-  local c="$1/commands/sdd-worker.md" p="$1/docs/pipeline.md" f a s
+  local c="$1/commands/sdd-worker.md" p="$1/docs/worker.md" f a s
   for f in "$c" "$p"; do
     while read -r a; do
       [ "$a" = plan ] || printf 'derived: %s: %s --lot\n' "${f##*/}" "$a"
@@ -6916,11 +6955,11 @@ derived_missing() {
   done
   grep -qF "$DERIVED_CALL" <<< "$(item_of "$(section "$c" 'The loop' 2>/dev/null)" '3. ')" || printf 'derived: loop\n'
   s="$(section "$p" 'The worker' 2>/dev/null)"
-  grep -qF "$DERIVED_CALL" <<< "$(grep -F '| `sdd-worker allows ' <<< "$s")" || printf 'derived: pipeline row\n'
+  grep -qF "$DERIVED_CALL" <<< "$(grep -F '| `sdd-worker allows ' <<< "$s")" || printf 'derived: guide row\n'
   s="$(para_of "$s" "$DERIVED_PIPE")"
   grep -qF 'the lot is the `lot:` of its `00-missao.md`, never a word of the call' <<< "$s" \
-    || printf 'derived: pipeline lot\n'
-  grep -qF 'The folder is read where the call points' <<< "$s" || printf 'derived: pipeline limit\n'
+    || printf 'derived: guide lot\n'
+  grep -qF 'The folder is read where the call points' <<< "$s" || printf 'derived: guide limit\n'
   grep -qF 'on the folder its `allows` call read' <<< "$(act_of "$c" merge | squeeze)" || printf 'derived: merge\n'
   s="$(comment_of "$1/bin/sdd-worker" cmd_allows)"
   grep -qF 'never a word of the call' <<< "$s" || printf 'derived: cmd_allows\n'
@@ -6935,18 +6974,18 @@ tree_control 'loop: the call only in step 4' derived_missing 'derived: loop' "$C
 s/^4\. The act, as the section below writes it\./4. The act (`sdd-worker allows <campaign-dir> <act> --mission <mission-dir>`)./'
 tree_control 'an act by --lot' derived_missing 'derived: sdd-worker.md: review --lot' "$C13" \
   's/^`sdd-worker allows <campaign-dir> review --mission <mission-dir>`$/`sdd-worker allows <campaign-dir> review --lot <L>`/'
-tree_control 'pipeline: row back to --lot' derived_missing $'derived: pipeline.md: <act> --lot\nderived: pipeline row' docs/pipeline.md \
+tree_control 'guide: row back to --lot' derived_missing $'derived: worker.md: <act> --lot\nderived: guide row' docs/worker.md \
   '/^| `sdd-worker allows / s/`sdd-worker allows <campaign-dir> <act> --mission <mission-dir>`/`sdd-worker allows <campaign-dir> <act> --lot L<n>`/'
-tree_control 'pipeline: the call only in the prose' derived_missing 'derived: pipeline row' docs/pipeline.md \
+tree_control 'guide: the call only in the prose' derived_missing 'derived: guide row' docs/worker.md \
   '/^| `sdd-worker allows / s/`sdd-worker allows <campaign-dir> <act> --mission <mission-dir>`/`sdd-worker allows`/
 s/^\*\*The lot of an act\.\*\* /\*\*The lot of an act.\*\* (`sdd-worker allows <campaign-dir> <act> --mission <mission-dir>`) /'
-tree_control 'pipeline: the paragraph renamed' derived_missing $'derived: pipeline lot\nderived: pipeline limit' docs/pipeline.md \
+tree_control 'guide: the paragraph renamed' derived_missing $'derived: guide lot\nderived: guide limit' docs/worker.md \
   's/^\*\*The lot of an act\.\*\*/**The lot.**/'
-tree_control 'pipeline: the word of the call' derived_missing 'derived: pipeline lot' docs/pipeline.md \
+tree_control 'guide: the word of the call' derived_missing 'derived: guide lot' docs/worker.md \
   's/`00-missao.md`, never a word of the call/`00-missao.md`, or a word of the call/'
-tree_control 'pipeline: the limit dropped' derived_missing 'derived: pipeline limit' docs/pipeline.md \
+tree_control 'guide: the limit dropped' derived_missing 'derived: guide limit' docs/worker.md \
   's/ The folder is read where$//'
-tree_control 'pipeline: the limit only before the paragraph' derived_missing 'derived: pipeline limit' docs/pipeline.md \
+tree_control 'guide: the limit only before the paragraph' derived_missing 'derived: guide limit' docs/worker.md \
   's/ The folder is read where$//
 /^\*\*The lot of an act\.\*\*/i\
 The folder is read where the call points.\

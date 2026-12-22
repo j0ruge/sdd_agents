@@ -186,7 +186,7 @@ or illegible delegation answers `assisted`, and then the worker does nothing alo
 If you keep the agent copies from `sdd install`, link the slash commands by hand. For example,
 after creating `~/.claude/commands/`, run
 `ln -s ~/repos/sdd_agents/commands/sdd-worker.md ~/.claude/commands/`. The contracts, the rules and
-the declared limits are in [`docs/pipeline.md`](docs/pipeline.md#the-worker).
+the declared limits are in the [campaign worker guide](docs/worker.md#the-worker).
 
 For a Codex campaign, set `harness: codex`. Link the worker skill and use `$sdd-worker <campaign-dir>`
 in a new Codex session, or open the worker command instructions directly.
@@ -201,7 +201,7 @@ ln -s ~/repos/sdd_agents/skills/sdd-worker ~/.agents/skills/sdd-worker
 
 Use the kit's `bin/sdd-plan-codex` to start and resume the grill and `PHASE_ENGINE=codex` for the
 mission runner.
-See [Codex campaigns](docs/pipeline.md#codex-campaigns) for prerequisites and delegation.
+See [Codex campaigns](docs/worker.md#codex-campaigns) for prerequisites and delegation.
 
 `sdd run` and `sdd retry` put you on the branch the plan declares (`branch:` in `00-missao.md`)
 before the first gate — checking it out, or cutting it from where you stand. A `<…>` placeholder or
@@ -271,6 +271,7 @@ the directory `docs/handoffs/<YYYYMMDD>-<slug>/`.
 | Where | What is in it |
 |---|---|
 | [`docs/pipeline.md`](docs/pipeline.md) | state machine, gates per phase, what each agent reads and writes |
+| [Campaign worker guide](docs/worker.md#the-worker) | delegation, Codex campaigns, worker verbs and pull request readiness |
 | [REVIEW evidence](docs/pipeline.md#review--grade-a-where-a-sensor-exists-b-tolerated-on-prose) | selective Check replay, full replay, and suite evidence reuse |
 | [`docs/failure-modes.md`](docs/failure-modes.md) | what breaks, how the kit reacts, how to get unstuck |
 | [`docs/plan-only.md`](docs/plan-only.md) | adopting the planning half alone, and setting up a new project for it |
