@@ -2157,6 +2157,7 @@ if [ -z "$got" ] && [ "$W_OUT" = "$expected" ]; then
 else
   fail 'pr-ready still blocks an unapplied DOCS excerpt with mixed checklist statuses' "$expected" "${got:-$W_OUT}"
 fi
+ready_reset
 
 review_suite_checkout_drift() {
   local reviewed="$1" kit="$ROOT" TEST_CMD=tests/run-all.sh
