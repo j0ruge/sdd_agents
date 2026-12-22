@@ -588,6 +588,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   levou 55 min. No L8a, o dono autorizou 7200 s, e foi preciso editar a cópia do kit. Direção: uma chave no
   `.sdd/config.sh`, com 3600 de default, validada no `load_config` e descrita no `config/schema.md`
   — found by `Claude`, a pedido do dono, na missão `20261221-l8a-os-reincidentes` (2026-12-22)
+- [ ] **O lançamento do `/sdd-worker` só confere a missão selecionada depois do preflight inteiro** —
+  `commands/sdd-worker.md:338` (`preflight_output`) — no L8a, o `sdd preflight` rodou 26 min até `preflight ok`, e
+  só então o `next` recusou: `Run selection changed: approve L8a`. A causa era uma cópia da missão, ainda sem
+  aprovação, deixada num worktree ligado para medir os Checks: o `next` exige toda cópia aprovada, de propósito.
+  O `next`, o `run-grant` e o `codex-run` juntos levaram menos de 2 min. Direção: rodar os dois primeiros também
+  antes do preflight, manter a conferência de depois, e avisar no ato `approve` que a cópia de medição conta
+  — found by `Claude` no lançamento da missão `20261221-l8a-os-reincidentes` (2026-12-22)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
