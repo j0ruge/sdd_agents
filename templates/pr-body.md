@@ -49,12 +49,16 @@ Prosa da DOCS posterior à REVIEW — <caminhos fora do parecer, Nenhuma prosa p
 
 ## Pendências (Decisions for a Human)
 
-> Não bloqueiam este PR; são escolhas que exigem julgamento humano.
+> As escolhas que exigem julgamento humano podem seguir abertas. Os itens ⛔ exigem prova de
+> aplicação no HEAD publicado antes do merge delegado.
 
 - [ ] <pendência — contexto — onde decidir>
 - [x] <pendência do plano já respondida> — <a resposta em uma linha> (`<handoff>`)
-- [ ] ⛔ `<documento da linha ⛔ do 45-docs.md>` — aplicar antes do merge o texto proposto pela DOCS:
-  > <o texto da seção `<!-- sdd:proposed -->`, citado>
+- [ ] ⛔ `<documento da linha ⛔ do 45-docs.md>` — aplicar cada trecho da DOCS no local indicado.
+  > <cada local e seu trecho da seção `<!-- sdd:proposed -->`, citados>
+
+> Conserve o item e os trechos no corpo do PR após a aplicação. Se a redação aprovada mudar,
+> cite a versão atualizada da proposta.
 
 ## Achados fora de escopo
 

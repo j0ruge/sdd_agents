@@ -1968,6 +1968,163 @@ else
   fail 'pr-ready: all seven true at one sha answers ready with the full sha' "ready $B, rc 0" "$got"
 fi
 
+# Proposed excerpts are checked against the same Git objects as the passing review and receipts.
+got=""
+docs_a=.claude/rules/contract.md
+docs_b=.claude/rules/operations.md
+docs_first=$'## First\nNew first rule.\nSecond line of the first rule.'
+docs_second=$'## Second\nNew second rule.'
+docs_other=$'## Operations\nNew operating rule.\n'
+docs_old_first=$'## First\nOld first rule.'
+docs_old_second=$'## Second\nOld second rule.'
+docs_old_other=$'## Operations\nOld operating rule.'
+docs_report="$BOX/docs-proof.md"
+cat > "$docs_report" <<'DOCS'
+## Drift checklist
+
+| Area | Document | Evidence | **Status** |
+|---|---|---|:---:|
+| Contract | `.claude/rules/contract.md` | Two changes | **⛔** |
+| Operations | `.claude/rules/operations.md` | One change | `⛔️` |
+
+## Example
+
+~~~~md
+<!-- sdd:proposed -->
+In `.claude/rules/contract.md`, after `## Example`:
+> Ignore this fenced example.
+~~~
+<!-- sdd:proposed -->
+~~~~
+
+## Proposed text
+<!-- sdd:proposed -->
+
+In `.claude/rules/contract.md`, after `## First`:
+> New first rule.
+> Second line of the first rule.
+
+In `.claude/rules/contract.md`, after `## Second`:
+> New second rule.
+
+## Another proposal
+<!-- sdd:proposed -->
+
+In `.claude/rules/operations.md`, section "Operations", append:
+> New operating rule.
+>
+
+## Findings
+
+No further changes.
+DOCS
+
+# The outside edits are reviewed before the round is landed, as they must be on a real PR.
+docs_world() {
+  ready_reset
+  mkdir -p "$RR/.claude/rules"
+  printf '%s\n%s\n' "$2" "$3" > "$RR/$docs_a"
+  printf '%s\n' "$4" > "$RR/$docs_b"
+  printf '%s\n%s\n' "$docs_first" "$docs_second" > "$RR/src/contract.md"
+  gitc add -- "$docs_a" "$docs_b" src/contract.md
+  gitc commit -qm 'documentos de destino'
+  round "$MD/40-review-r2.md" "$(gitc rev-parse HEAD)"
+  cp "${5:-$docs_report}" "$MD/45-docs.md"
+  land "$1"
+}
+
+# Check the complete set of documents, including when only one of two excerpts is absent.
+docs_pending() {
+  local world="$1" paths="$2" excluded="${3:-}"
+  ready_is "$world" 1 'not-ready docs: ' "$world"
+  if [[ "$W_OUT" != *"$paths"* || ( -n "$excluded" && "$W_OUT" == *"$excluded"* ) ]]; then
+    got="${got:+$got; }$world: expected '$paths' and excluded '$excluded' in '$W_OUT'"
+  fi
+}
+
+docs_world docs-missing "$docs_old_first" "$docs_old_second" "$docs_old_other"
+docs_pending docs-missing "$docs_a ("
+[[ "$W_OUT" == *"$docs_b ("* ]] || got="${got:+$got; }missing second document in '$W_OUT'"
+
+docs_world docs-partial "$docs_first" "$docs_old_second" "$docs_other"
+docs_pending docs-partial "$docs_a (" "$docs_b"
+
+docs_world docs-short $'## First\nNew first rule.' "$docs_second" "$docs_other"
+docs_pending docs-short "$docs_a (" "$docs_b"
+
+docs_world docs-wrong "$docs_old_first" "$docs_old_second"$'\nNew first rule.\nSecond line of the first rule.\nNew second rule.' "$docs_other"
+docs_pending docs-wrong "$docs_a (" "$docs_b"
+
+docs_world docs-local "$docs_old_first" "$docs_old_second" "$docs_other"
+printf '%s\n%s\n' "$docs_first" "$docs_second" > "$RR/$docs_a"
+docs_pending docs-local "$docs_a (" "$docs_b"
+
+docs_world docs-old "$docs_first" "$docs_second" "$docs_other"
+sed 's/New second rule\./Earlier wording./' "$docs_report" > "$MD/45-docs.md"
+land docs-old
+docs_pending docs-old "$docs_a (" "$docs_b"
+
+docs_world docs-ambiguous "$docs_first" "$docs_second"$'\n## First' "$docs_other"
+docs_pending docs-ambiguous "$docs_a (" "$docs_b"
+[[ "$W_OUT" == *'ambiguous'* ]] || got="${got:+$got; }ambiguous location not explained in '$W_OUT'"
+
+sed 's/, after `## Second`:/, somewhere in the second part:/' "$docs_report" > "$BOX/docs-vague.md"
+docs_world docs-vague "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-vague.md"
+docs_pending docs-vague "$docs_a ("
+
+docs_world docs-applied "$docs_first" "$docs_second" "$docs_other"
+ready_is docs-applied 0 "ready $HEADNOW" docs-applied
+[[ "$W_OUT" == "ready $HEADNOW" ]] || got="${got:+$got; }expected exact ready head '$HEADNOW', got '$W_OUT'"
+
+# A failed tree read cannot masquerade as historical absence.
+mkdir -p "$BOX/docs-git-error"
+SDD_DOCS_REAL_GIT="$(command -v git)"
+export SDD_DOCS_REAL_GIT
+cat > "$BOX/docs-git-error/git" <<'GIT'
+#!/usr/bin/env bash
+for arg; do
+  if [ "$arg" = ls-tree ] && [[ "${!#}" == */45-docs.md ]]; then exit 128; fi
+done
+exec "$SDD_DOCS_REAL_GIT" "$@"
+GIT
+chmod +x "$BOX/docs-git-error/git"
+PATH="$BOX/docs-git-error:$PATH" docs_pending docs-applied '45-docs.md'
+unset SDD_DOCS_REAL_GIT
+
+serve docs-no-receipt "$HEADNOW"
+printf '[]\n' > "$BOX/ghfx/docs-no-receipt/comments.2"
+ready_is docs-no-receipt 1 'not-ready codex: ' docs-no-receipt
+
+serve docs-moved-head "$HEADNOW"
+printf 'later\n' > "$MD/note.md"
+land docs-later
+ready_is docs-moved-head 1 'not-ready head: ' docs-moved-head
+
+printf '%s\n%s\n' "$docs_old_first" "$docs_old_second" > "$RR/$docs_a"
+gitc add -- "$docs_a"
+gitc commit -qm 'reverte os trechos aplicados'
+round "$MD/40-review-r2.md" "$(gitc rev-parse HEAD)"
+land docs-reverted
+docs_pending docs-reverted "$docs_a (" "$docs_b"
+
+gitc rm -q -- "$MD/45-docs.md"
+land docs-disappeared
+docs_pending docs-disappeared '45-docs.md'
+
+sed 's/\*\*⛔\*\*/✅/; s/`⛔️`/n\/a/' "$docs_report" > "$BOX/docs-no-blockers.md"
+docs_world docs-no-blockers "$docs_old_first" "$docs_old_second" "$docs_old_other" "$BOX/docs-no-blockers.md"
+ready_is docs-no-blockers 0 "ready $HEADNOW" docs-no-blockers
+ready_reset
+serve docs-legacy
+ready_is docs-legacy 0 "ready $B" docs-legacy
+
+if [ -z "$got" ]; then
+  pass 'pr-ready checks every proposed excerpt at the PR head'
+else
+  fail 'pr-ready checks every proposed excerpt at the PR head' \
+    'all published excerpts verified at their locations, or every pending document named' "$got"
+fi
+
 review_suite_checkout_drift() {
   local reviewed="$1" kit="$ROOT" TEST_CMD=tests/run-all.sh
   local checks_log="$BOX/drift-checks" suite_log="$BOX/drift-suite" saved="$BOX/drift-original"

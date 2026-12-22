@@ -14531,6 +14531,7 @@ main() {
     _review-suite-context) shift; review_suite_snapshot "$@" ; return $? ;;
     _review-suite-observe) shift; review_suite_observe "$@" ; return $? ;;
     _review-suite-use) shift; review_suite_use "$@" ; return $? ;;
+    _docs-proof-input) shift; docs_proof_input "$@"; return $? ;;
   esac
   if [ "${1:-}" = _test-cmd-check ]; then
     [ "$#" -eq 2 ] && ! test_cmd_looks_noop "$2"
@@ -15512,6 +15513,32 @@ review_suite_produce() {
   [ "$(git -C "$REPO_ROOT" rev-parse HEAD)" = "$head" ] || return 1
   printf 'TEST_CMD %s completed on %s (rc 0), see %s\n' "$TEST_CMD" "$head" "$LAST_CHECK_LOG" >&2
   review_suite_offer worker
+}
+
+# The worker supplies Git blobs. Keep the checklist and proposal boundaries of gate_DOCS here.
+docs_proof_input() {
+  [ "$#" = 1 ] || return 2
+  local report rows
+  case "$1" in
+    proposals)
+      report="$(cat)" || return 1
+      rows="$(docs_checklist_rows /dev/stdin <<< "$report")" || return 1
+      printf '%s\n' "$rows"
+      awk "$FENCE_AWK"'
+        { fence_line($0) }
+        !fence && /^[[:space:]]*<!-- sdd:proposed -->[[:space:]]*$/ { on = 1; print "L|"; next }
+        on && !fence && /^## / { on = 0 }
+        on { print "L|" $0 }
+      ' <<< "$report"
+      ;;
+    headings)
+      awk "$FENCE_AWK"'
+        { fence_line($0) }
+        !fence && /^ ? ? ?#+([ \t\r]|$)/ { print NR }
+      '
+      ;;
+    *) return 2 ;;
+  esac
 }
 
 { main "$@"; exit $?; }

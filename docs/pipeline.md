@@ -673,6 +673,12 @@ for another file, fails with `no proposed text: <document>`) and passes out loud
 `sdd-publisher` carries it into the PR's decisions-for-a-human checklist, and the human judges and
 applies it there.
 
+The delegated merge adds a separate proof. For each `⛔` document, the marked sections quote every
+proposed excerpt below a line naming the repository-relative path and the unique full line that
+immediately precedes the excerpt in the destination. The worker checks the report and the
+destinations at the published PR head. Keep the proposal in the PR body after applying it and
+update its wording when the approved text changes. See [pull request readiness](worker.md#pull-request-readiness).
+
 Reading the column, and not the whole file, is deliberate: an earlier version grepped the file for
 the word `TODO` and failed every `45-docs.md` that named `TODO.md` — which is exactly what
 `sdd-docs` is required to do.

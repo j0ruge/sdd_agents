@@ -114,8 +114,8 @@ through the shell (`python`, `sed`, redirection, `tee`, `cp`): the runner reads 
 against your `writes:` and stops the line (`hat-crossed`). Mark the row `⛔`, and write the exact
 text to apply under a section whose next line is `<!-- sdd:proposed -->`, naming the row's
 document (the second column) in it — the gate reads that name, row by row. The publisher carries
-the text into the PR, and the human applies it there. A `⛔` on a document your `writes:` covers
-outside `.claude/` (`README.md`, `docs/**`) is refused: that one is yours to write. Put ONE
+every excerpt into the PR, and the authorized person applies it before the merge. The gate
+refuses a `⛔` on a document your `writes:` covers outside `.claude/` (`README.md`, `docs/**`). Put ONE
 document per `⛔` cell and the location (section, paragraph) in Evidence: the gate splits the cell
 on every comma, so `` `a.md`, `b.md` `` is two documents and `` `a.md`, section X `` would be too.
 
@@ -126,14 +126,22 @@ not worth a new run of the mutation catalogue — record it in the `TODO_FILE`. 
 sends such a finding to an `R<n>` batch for EXEC; when one already carries it, the row is `n/a`
 with that `R<n>`.
 
+Use one block per excerpt. The first line names the repository-relative path and a full, unique
+line that will immediately precede the excerpt in the destination. The anchor may be a heading
+or another literal line. Quote every line of the excerpt with `> ` and use `>` for a blank
+line. Separate blocks with a blank line. Keep commentary outside the marked sections.
+If the approved wording changes, update the proposal to match the text that will be committed.
+
 ```md
 ## Proposed text
 <!-- sdd:proposed -->
 
-In `.claude/rules/techspec.md`, section "Contracts", append:
-
+In `.claude/rules/techspec.md`, after `## Contracts`:
+>
 > <the exact text>
 ```
+
+Keep the descriptor tokens `In` and `after` in every output language.
 
 Close with a section listing the findings-file entries you checked this mission.
 

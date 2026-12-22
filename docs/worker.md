@@ -416,7 +416,7 @@ with rc 1.
 
 #### Pull request readiness
 
-**`pr-ready`** reads the pull request head (`headRefOid`) and requires eight items on that one sha,
+**`pr-ready`** reads the pull request head (`headRefOid`) and requires nine items on that one sha,
 naming the first that fails:
 
 1. `review`: the round is the one **committed at the head**, never a copy on disk: the mission
@@ -470,7 +470,15 @@ naming the first that fails:
    a dot or a closing parenthesis. Fenced examples outside the choices,
    including fences in list items, do not count. A list starting at a number other than 1 cannot
    interrupt a paragraph and hide the following section heading. Two real decision sections
-   block publication and merge.
+   block publication and merge;
+9. `docs`: read the committed `45-docs.md` and verify every excerpt for every `⛔` document
+   against its destination blob at that head. A proposal names the repository-relative path and
+   an exact, unique preceding line, with the proposed lines quoted immediately below the
+   descriptor. An older proposal in the form `In <path>, section "<title>", append:` with
+   quoted text can be verified at the end of a unique heading's own text. Ambiguous locations
+   require an explicit anchor. `not-ready docs` names the documents still pending. A report
+   absent throughout the head's history is allowed for older missions. A disappeared report or
+   an unreadable Git object blocks readiness.
 
 #### Review suite evidence
 
