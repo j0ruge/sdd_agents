@@ -2,10 +2,10 @@
 missao: 20261221-l8a-os-reincidentes
 fase: QA
 status: done
-sessao: 01a29e4d-c2a4-7b31-8b24-fc8d00120879
-data: 2026-12-22 13:02
-gate: "No SHA 3fbaf2c1a66dc97961f27b81f82a0986a3ff0270, tests/run-all.sh retornou rc 0 (suite green, 23 etapas). bash tests/check-gates.sh confirmou a r10 no checkout literal, o delta com junções oficiais e a rodada integral por merge alheio. bash tests/check-worker.sh confirmou o briefing com os SHAs, a navegação do guia, o aviso de cota sem disposição, o bloqueio da DOCS parcial, o PR e o awk preservados e o lançamento da missão selecionada. python3 -B tests/test_planner_contract.py PlannerContractTest.test_resolved_todo_after_cleanup retornou rc 0 antes e depois da retirada simulada do TODO. python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py retornou rc 0 com 50 casos e 12 controles inventariados. bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md confirmou oito Checks. O bloco de reprodução do F1 retornou rc 1 e registrou a recusa indevida de pr-ready com o trecho aplicado."
-qa_tested_head: 3fbaf2c1a66dc97961f27b81f82a0986a3ff0270
+sessao: 01a29faf-8bf5-77b0-9aef-1b24bd4a2c04
+data: 2026-12-22 19:35
+gate: "No SHA 1e3ff426868ac52071950b96d84bca9e45041c57, `tests/run-all.sh` retornou rc 0 (`suite green`, 23 etapas, 151 sondas do worker e três casos nativos do Codex pulados pelo opt-in). `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` retornou rc 0, com nove Checks verdes e `1 1` na célula F1 de `bash tests/check-worker.sh`. O bloco F1 (`bash \"$qa_dir/repro.sh\"`, que chama `bin/sdd-worker pr-ready` no PR simulado #412) retornou rc 0. O controle e o cenário aplicado devolveram `ready` com o SHA publicado. O cenário pendente devolveu rc 1 e `not-ready docs` com a divergência do trecho de `operations.md`."
+qa_tested_head: 1e3ff426868ac52071950b96d84bca9e45041c57
 ---
 
 # Handoff — QA — Os reincidentes
@@ -15,23 +15,22 @@ qa_tested_head: 3fbaf2c1a66dc97961f27b81f82a0986a3ff0270
 
 ## TL;DR
 
-A QA percorreu nove jornadas e verificações locais, confirmou um defeito de lógica em `pr-ready` e abriu o `F1` para o executor.
-A suíte e os oito Checks da entrega passaram. O reteste do `F1` fica para a volta da QA.
+A QA cobriu nove jornadas e verificações locais e encaminhou um defeito de lógica, o F1, ao executor.
+O reteste no terminal passou após o conserto. A suíte e os nove Checks também passaram.
 Foram produzidos zero specs Playwright e encaminhadas zero decisões ao humano. A #533 segue aberta pelas lacunas nas saídas originais.
 
 ## Estado do repo
 
-- **Branch:** `codex/l8a-os-reincidentes`, sem upstream configurado neste checkout.
-- **Último commit avaliado:** `3fbaf2c1a66dc97961f27b81f82a0986a3ff0270` `docs(exec): entrega as provas da L8a à QA`.
-- **Working tree:** sem alterações versionadas no início da avaliação.
-- **Suíte:** `tests/run-all.sh` → rc 0, `suite green`, 23 etapas, 149 sondas do worker e 3 casos nativos do Codex pulados porque `SDD_TEST_NATIVE_CODEX` não estava definido.
-- **E2E:** `E2E_CMD` vazio e `APP_URL` ausente. As jornadas foram exercitadas com Git e dublês locais.
+- **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado neste checkout.
+- **Último commit avaliado** `1e3ff426868ac52071950b96d84bca9e45041c57` (`docs(exec): registra as provas do F1 para a volta da QA`).
+- **Working tree** limpa durante a avaliação.
+- **Suíte** `tests/run-all.sh` → rc 0, `suite green`, 23 etapas e 151 sondas do worker.
+- **E2E** `E2E_CMD` vazio e `APP_URL` ausente. A jornada usou o terminal, Git local e um dublê do GitHub.
 
 ## O que foi feito
 
-Todos os comandos desta seção rodaram no SHA indicado em `qa_tested_head`. O comando
-`bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md`
-retornou rc 0 com os oito Checks `done` verdes.
+Primeira passagem da QA em `3fbaf2c1a66dc97961f27b81f82a0986a3ff0270`. A suíte
+e os oito Checks da entrega passaram. A reprodução de `pr-ready` com status mistos revelou o F1.
 
 | Incremento | Comando | Observação |
 |---|---|---|
@@ -45,13 +44,20 @@ retornou rc 0 com os oito Checks `done` verdes.
 | I7 · `b2b7cafb` (título da L7e) | `bash tests/check-worker.sh` | O lançamento renderizado chamou o dublê com `sdd run launch-mission`, a missão selecionada. |
 | I8 · `bb7fceb1` | `python3 -B tests/test_planner_contract.py PlannerContractTest.test_resolved_todo_after_cleanup` | rc 0. A receita do planner aceitou os dois estados legítimos do TODO e recusou os oito controles do histórico. |
 
+No reteste em `1e3ff426868ac52071950b96d84bca9e45041c57`, `tests/run-all.sh` e
+`bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` retornaram rc 0.
+Os nove Checks conferiram, inclusive as duas asserções do F1 (`1 1`).
+
+- `6e3cdbf9` — O worker passou a aceitar propostas preservadas de documentos ✅ e a conferir o trecho ⛔ no local do SHA publicado.
+- `dbac33da` — A fixture volta à base ao terminar o bloco do F1 para que os cenários seguintes partam do estado esperado.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | Oito entregas verificadas e `F1` em `pending`. |
+| [checkpoint.md](checkpoint.md) | Nove incrementos `done`, com o Check do F1 e seu commit. |
 | [record-I2.md](record-I2.md) | Cobertura dos casos e controles da R8 e relação das lacunas originais. |
-| [30-handoff-qa.md](30-handoff-qa.md#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) | Reprodução terminal do `F1`. |
+| [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) | Registro do defeito, reprodução terminal e evidência do reteste. |
 
 ### F1 — pr-ready com propostas de documentos com status mistos
 
@@ -119,19 +125,29 @@ publicado. Com a redação antiga em `operations.md`, rc 1 e
 `not-ready docs: .claude/rules/operations.md (excerpt 1 differs at its published location) on <sha>`.
 O documento ✅ com proposta preservada deve permitir que o worker chegue à verificação do ⛔.
 
-**Reteste.** Pendente. EXEC integra a regressão em `tests/check-worker.sh` e demonstra a falha
-antes do conserto. Na volta, QA executa o Check e repete as variantes pelo verbo público.
+**Reteste.** Em `1e3ff426868ac52071950b96d84bca9e45041c57`, executei o mesmo bloco de reprodução e obtive rc 0.
+Os SHAs abaixo são do PR simulado. O controle e a variante aplicada corresponderam exatamente ao SHA
+da fixture. A variante pendente apontou `operations.md` e a divergência no primeiro trecho.
+
+```text
+controle: head=f4fdef93afd5c986acc3857c579c7c761a48654b rc=0 ready f4fdef93afd5c986acc3857c579c7c761a48654b
+aplicado: head=3ca4792be3855bd21a151a15f84d4bd9c60292b5 rc=0 ready 3ca4792be3855bd21a151a15f84d4bd9c60292b5
+pendente: head=a63958501b7d8ce839282e155e1b9fb144cc9737 rc=1 not-ready docs: .claude/rules/operations.md (excerpt 1 differs at its published location) on a63958501b7d8ce839282e155e1b9fb144cc9737
+```
+
+A célula F1 em [checkpoint.md](checkpoint.md) executou `bash tests/check-worker.sh` e retornou `1 1`.
+As asserções passaram tanto para a aplicação comprovada quanto para a recusa específica do trecho pendente.
 
 ## Boot da próxima fase
 
-EXEC lê [checkpoint.md](checkpoint.md) e a reprodução do [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos).
-O Check exige uma asserção para a aplicação comprovada e outra para a recusa do trecho ainda pendente.
-Depois do reteste de QA, REVIEW confere a decisão de base e os diffs de junção com `git show --remerge-diff <merge>`,
-além de conferir os trechos da DOCS no SHA do PR.
+REVIEW começa por [checkpoint.md](checkpoint.md) e pelo [reteste do F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos).
+Confere a decisão de base com `bin/sdd review-base 20261221-l8a-os-reincidentes` e inspeciona
+cada junção indicada com `git show --remerge-diff <merge>`. Confere também os trechos da DOCS
+no local indicado do blob do documento no SHA publicado pelo PR.
 
-Para a L7e, os dois títulos do TODO apontam para
-`b2b7cafbb5586b1a3d8a65995a40d57e928cf48f`. As provas são `rendered worker preserves PR arguments and awk input`
-e `rendered run passes the selected mission`, ambas em `bash tests/check-worker.sh`.
+Para a L7e, os dois títulos do TODO apontam para `b2b7cafbb5586b1a3d8a65995a40d57e928cf48f`.
+As provas são `rendered worker preserves PR arguments and awk input` e
+`rendered run passes the selected mission`, ambas em `bash tests/check-worker.sh`.
 
 ## Pendências / Decisions for a Human
 
@@ -139,11 +155,10 @@ Nenhuma decisão humana surgiu nas jornadas.
 
 ## Riscos e não-feitos
 
-- O `F1` aguarda conserto e reteste no terminal.
-- A #533 continua aberta. A rodada final de mutação recebe os IDs com lacunas listados em [record-I2.md](record-I2.md).
+- A #533 continua aberta. A rodada final de mutação recebe os IDs com lacunas. [Inventário da R8](record-I2.md)
 - A adequação de `.claude/rules/anatomia-do-agente.md` segue para proposta em DOCS, conforme o plano.
-- As sondas do worker usaram dublês locais de GitHub e da renderização do comando. A suíte manteve o opt-in dos casos nativos do Codex.
+- A suíte pulou três casos nativos do Codex pelo opt-in de `SDD_TEST_NATIVE_CODEX`.
 
 ## Achados fora de escopo
 
-Nenhum achado fora do escopo confirmado nesta sessão.
+Nenhum achado fora do escopo confirmado no ciclo de QA.
