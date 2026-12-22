@@ -157,6 +157,8 @@ review-disposition review 6450978307 e94d1e1518310d876f67425c2ae9515073295ae1 c0
 
 review-disposition thread PRRT_kwDOT4v71c7HS1-9 32b8f6e1bf934a803a3baac027b8de49e8727bf1 c0575ee44293fdc5ac44e6518faba4458099c530 O aviso pedido já existe em bin/sdd:11513 e sai em bin/sdd:11973 e bin/sdd:12102. As asserções de sucesso direto e de retry passaram no SHA revisado, portanto a baixa da #483 está correta.
 
+review-disposition comment PRRC_kwDOT4v71c8AAAABKqE46g 423172fe66f13415c8b72790737f6acbd854e4a3 c0575ee44293fdc5ac44e6518faba4458099c530 O CodeRabbit conferiu a base f94a2da1, encontrou pr_recheck_notice e as duas impressões do cmd_run, e retirou o achado.
+
 ## Achados fora de escopo
 
 Nenhum.
