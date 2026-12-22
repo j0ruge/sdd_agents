@@ -581,6 +581,20 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   do push também chegam depois dele. Sem correção verificada. Direção: esperar os bots, dispor, resolver, esperar a
   resposta e só então rodar o `review-ci`
   — found by `Claude` na limpeza da missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
+- [ ] **O tempo máximo de um turno do Codex é fixo no código, e o config não o muda** —
+  `bin/sdd-codex:40` (`MAX_TURN_SECONDS`) — o limite de 3600 s vale para toda fase, e o
+  `SDD_CODEX_MAX_TURN_SECONDS` só o reduz. O diário da campanha `20261117-zerar-as-issues` registra cinco sessões
+  mortas por ele (L5e, L7b e L7d), com os commits ainda no sandbox perdidos. Na L7d, um incremento que terminou
+  levou 55 min. No L8a, o dono autorizou 7200 s, e foi preciso editar a cópia do kit. Direção: uma chave no
+  `.sdd/config.sh`, com 3600 de default, validada no `load_config` e descrita no `config/schema.md`
+  — found by `Claude`, a pedido do dono, na missão `20261221-l8a-os-reincidentes` (2026-12-22)
+- [ ] **O lançamento do `/sdd-worker` só confere a missão selecionada depois do preflight inteiro** —
+  `commands/sdd-worker.md:338` (`preflight_output`) — no L8a, o `sdd preflight` rodou 26 min até `preflight ok`, e
+  só então o `next` recusou: `Run selection changed: approve L8a`. A causa era uma cópia da missão, ainda sem
+  aprovação, deixada num worktree ligado para medir os Checks: o `next` exige toda cópia aprovada, de propósito.
+  O `next`, o `run-grant` e o `codex-run` juntos levaram menos de 2 min. Direção: rodar os dois primeiros também
+  antes do preflight, manter a conferência de depois, e avisar no ato `approve` que a cópia de medição conta
+  — found by `Claude` no lançamento da missão `20261221-l8a-os-reincidentes` (2026-12-22)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
