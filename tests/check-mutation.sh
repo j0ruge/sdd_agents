@@ -777,7 +777,7 @@ mut_DOCS_header_markup_blind() {                  # a `**Status**` header is not
   sed -i '/^docs_checklist_rows() {/,/^}/ s@"", cell); gsub(/\[\*`\]/, "", cell)$@"", cell)@' "$1"
 }
 mut_DOCS_no_status_column_complete() {            # a table with no Status column reads as complete
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@^      END { if (!col) print "N|" }$@@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@^      END { if (!col || @      END { if (@' "$1"
 }
 mut_DOCS_empty_status_skipped() {                 # an empty Status cell is skipped as done
   sed -i '/^docs_checklist_rows() {/,/^}/ s@^        if (cell == "") { print "P|(empty)"; next }$@@' "$1"

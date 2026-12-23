@@ -2114,6 +2114,10 @@ docs_pending docs-disappeared '45-docs.md'
 sed 's/\*\*⛔\*\*/✅/; s/`⛔️`/n\/a/' "$docs_report" > "$BOX/docs-no-blockers.md"
 docs_world docs-no-blockers "$docs_old_first" "$docs_old_second" "$docs_old_other" "$BOX/docs-no-blockers.md"
 ready_is docs-no-blockers 0 "ready $HEADNOW" docs-no-blockers
+
+sed 's/✅/n\/a/' "$BOX/docs-no-blockers.md" > "$MD/45-docs.md"
+land docs-not-applicable
+ready_is docs-not-applicable 0 "ready $HEADNOW" docs-not-applicable
 ready_reset
 serve docs-legacy
 ready_is docs-legacy 0 "ready $B" docs-legacy
@@ -2123,6 +2127,23 @@ if [ -z "$got" ]; then
 else
   fail 'pr-ready checks every proposed excerpt at the PR head' \
     'all published excerpts verified at their locations, or every pending document named' "$got"
+fi
+
+got=""
+docs_world docs-before-truncation "$docs_old_first" "$docs_old_second" "$docs_old_other"
+docs_pending docs-before-truncation "$docs_a (excerpt 1 differs at its published location), $docs_b ("
+: > "$MD/45-docs.md"
+land docs-empty-report
+ready_is docs-empty-report 1 "not-ready docs: $H/20990300-ready/45-docs.md has no readable drift checklist on $HEADNOW" docs-empty-report
+
+printf '## Drift checklist\n\n| Area | Document | Evidence | Status |\n|---|---|---|---|\n' > "$MD/45-docs.md"
+land docs-header-only
+ready_is docs-header-only 1 "not-ready docs: $H/20990300-ready/45-docs.md has no readable drift checklist on $HEADNOW" docs-header-only
+
+if [ -z "$got" ]; then
+  pass 'pr-ready refuses a published DOCS report without a checklist'
+else
+  fail 'pr-ready refuses a published DOCS report without a checklist' 'both truncated reports refused' "$got"
 fi
 
 docs_mixed_world() {

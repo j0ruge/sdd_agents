@@ -2566,6 +2566,8 @@ def docs_issue():
         return None
 
     records = lines(extract("proposals", report))
+    if "N|" in records:
+        return f"{report_path} has no readable drift checklist on {head}"
     proposals = {line[2:]: [] for line in records if line.startswith("B|")}
     if not proposals:
         return None

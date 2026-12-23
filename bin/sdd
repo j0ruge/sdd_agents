@@ -2524,6 +2524,7 @@ gate_REVIEW() {
 # checklist complete" over a ✗ (review r4). The header cell is read as written, markup stripped,
 # as the Status cells are. An EMPTY Status cell is pending, `P|(empty)`: every row needs ✅, a
 # justified n/a or a ⛔, and "nothing" is none of them.
+# The merge proof also emits `N|` when the table has no populated Status cells.
 docs_checklist_rows() {
   awk -F'|' -v include_completed="${2:-0}" '
       # find the header and remember which column holds Status
@@ -2550,6 +2551,7 @@ docs_checklist_rows() {
         # separator row read as a pending Status, and gate_DOCS failed a drift checklist with
         # nothing pending in it. Same regex in checkpoint_rows and gate_REVIEW.
         if (cell ~ /^:?-+:?$/) next
+        has_status = 1
         if (cell == "n/a" || cell == "N/A" || (cell == "✅" && !include_completed)) next
         if (cell == "✅" || cell == "⛔" || cell == "⛔\357\270\217") {
           # One ⛔ row may name several documents (`a.md`, `.claude/rules/b.md`): each is its own
@@ -2574,7 +2576,7 @@ docs_checklist_rows() {
         print "P|" cell
       }
       col && !/^[ \t]*\|/ { exit }   # the table ended
-      END { if (!col) print "N|" }
+      END { if (!col || (include_completed && !has_status)) print "N|" }
     ' "$1"
 }
 
