@@ -1277,7 +1277,9 @@ signed:
             delta = 10800 if world == "expired" else 3660
             (box / "next-clock").write_text(str(int(time.time()) + delta))
             (box / "next-clock").replace(box / "clock")
-        wait_for(ended, "campaign supervisor exit", 100)
+        # 67 s with a load of 12 on 20 cores; past 100 s with a load of 57 (2026-12-23), so eight times
+        # the first. It returns as soon as the campaign ends, and only a hang pays the whole of it.
+        wait_for(ended, "campaign supervisor exit", 540)
         trace = [json.loads(line) for line in (box / "events").read_text().splitlines()]
         assert trace.index(execution) < trace.index(started) < next(
             index for index, row in enumerate(trace) if row["kind"] == "exec-return"

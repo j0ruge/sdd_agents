@@ -258,31 +258,36 @@ steps_beside() {
 # With the selective review fixture, the checkpoint sensor took 75.72 s in the Codex
 # sandbox on 2026-12-06 after the suite timed out at 60 s. Eight times the measurement
 # rounds up to 610 s.
+# Since 2026-12-23 the steps run side by side, and the sensors had grown under numbers nobody moved:
+# 'Codex campaign and planner' took 142 s of its 180, and 'the worker answers from artifacts' 455 s
+# of its 650 (735 s with six copies of it at once). Every step that runs a sensor or the linter was
+# measured again that day beside another `sdd run`, at most three at a time, and each line below 8
+# times its time was raised to it. A false timeout buys the mission another phase; a real hang now costs up to an hour.
 step_timeout() { # step_timeout <step name> — prints the deadline in seconds; rc 1 when the step has none
   case "$1" in
   "runner syntax (bash -n)") echo 60 ;;
   "coordination helper syntax") echo 60 ;;
   "entry point cannot fall through into itself") echo 60 ;;
-  "lint: the runner and the whole suite") echo 180 ;;
+  "lint: the runner and the whole suite") echo 680 ;;
   "language: no Portuguese prose on the kit surface") echo 60 ;;
   "no writer piped into grep -q (pipefail)") echo 60 ;;
-  "findings file holds its shape") echo 60 ;;
+  "findings file holds its shape") echo 70 ;;
   "checkpoint Checks cannot read a red assertion as green") echo 610 ;;
   "template contract") echo 60 ;;
-  "gate state machine") echo 600 ;;
-  "dry-run projection") echo 60 ;;
-  "autonomy ledger") echo 720 ;;
-  "kaizen series and gate") echo 120 ;;
-  "sdd health discriminates") echo 180 ;;
-  "preflight and the install guard") echo 600 ;;
-  "every hat declares its boundary") echo 60 ;;
-  "the hat uses operator-authorized MCP servers") echo 60 ;;
-  "operator increments wait before EXEC") echo 90 ;;
-  "adr allocator and link check") echo 90 ;;
-  "one checkout has one execution owner") echo 240 ;;
-  "the worker answers from artifacts") echo 650 ;;
-  "Codex campaign and planner") echo 180 ;;
-  "catalogue anchors: every mutant still applies") echo 60 ;;
+  "gate state machine") echo 1830 ;;
+  "dry-run projection") echo 180 ;;
+  "autonomy ledger") echo 2310 ;;
+  "kaizen series and gate") echo 240 ;;
+  "sdd health discriminates") echo 680 ;;
+  "preflight and the install guard") echo 1270 ;;
+  "every hat declares its boundary") echo 120 ;;
+  "the hat uses operator-authorized MCP servers") echo 230 ;;
+  "operator increments wait before EXEC") echo 110 ;;
+  "adr allocator and link check") echo 140 ;;
+  "one checkout has one execution owner") echo 300 ;;
+  "the worker answers from artifacts") echo 3650 ;;
+  "Codex campaign and planner") echo 1140 ;;
+  "catalogue anchors: every mutant still applies") echo 100 ;;
   "mutation: the suite dies when the runner is sabotaged") echo 0 ;;
   *) return 1 ;;
   esac
