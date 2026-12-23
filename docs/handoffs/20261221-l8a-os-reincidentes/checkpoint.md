@@ -1,6 +1,6 @@
 ---
 missao: 20261221-l8a-os-reincidentes
-atualizado: 2026-12-23 14:15
+atualizado: 2026-12-23 14:57
 ---
 
 # Checkpoint — Os reincidentes
@@ -21,7 +21,7 @@ atualizado: 2026-12-23 14:15
 | R3 | Recusar no PR publicado uma checklist DOCS com status pendente e repetir a jornada aplicada | `o=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    pr-ready refuses pending DOCS checklist rows' <<< "$o"; true) && b=$(grep -Fxc '  ok    pr-ready checks every proposed excerpt at the PR head' <<< "$o"; true) && echo "$a $b"` → `1 1` | done | 4c9f4089 |
 | R4 | Aceitar a #533 aberta quando o token de resolução aparece só em código | `o=$(python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py) && grep -Fxc 'I2: referência em código não marca a issue como resolvida' <<< "$o"` → `1` | done | 877409a1 |
 | F2 | Ignorar exemplos cercados na checklist publicada conforme o F2 do `30-handoff-qa.md` | `o=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    pr-ready ignores fenced checklist examples' <<< "$o"; true) && b=$(grep -Fxc '  ok    pr-ready checks every proposed excerpt at the PR head' <<< "$o"; true) && echo "$a $b"` → `1 1` | done | ed8b6cf8 |
-| R5 | Preservar a checklist DOCS publicada quando exemplos usam delimitadores com quatro espaços de recuo | `o=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    pr-ready preserves the published checklist around indented code' <<< "$o"; true) && b=$(grep -Fxc '  ok    pr-ready checks every proposed excerpt at the PR head' <<< "$o"; true) && echo "$a $b"` → `1 1` | pending | — |
+| R5 | Preservar a checklist DOCS publicada quando exemplos usam delimitadores com quatro espaços de recuo | `o=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    pr-ready preserves the published checklist around indented code' <<< "$o"; true) && b=$(grep -Fxc '  ok    pr-ready checks every proposed excerpt at the PR head' <<< "$o"; true) && echo "$a $b"` → `1 1` | done | f2eefe97 |
 
 ## Insumos dos Checks da REVIEW (opcional)
 

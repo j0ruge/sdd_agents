@@ -148,3 +148,23 @@
 - 2026-12-23 10:23 · `F2` · Em `55d746a9` com a sonda nova, o recorte do worker retornou rc 1 por ler o exemplo cercado. Em `ed8b6cf8`, o Check imprimiu `1 1`, a reprodução da QA retornou rc 0 e os controles conservaram os bloqueios. A suíte completa retornou rc 0 em 23 etapas, com 154 sondas do worker, três casos nativos do Codex pulados e 1.040 âncoras do catálogo válidas. O TODO teve 69 âncoras válidas.
 - 2026-12-23 12:23 · `F2` · QA repetiu a reprodução de `30-handoff-qa.md` em `466dc1ee`. O exemplo cercado devolveu `ready` com o SHA publicado no PR simulado #412, as quatro recusas de controle foram preservadas, o Check imprimiu `1 1` e a suíte e os 14 Checks passaram.
 - 2026-12-23 14:15 · `R5` · Achado 1 da REVIEW r3. Delimitadores precedidos por quatro espaços escondem a checklist real ou expõem a tabela ilustrativa. No PR simulado #412, as duas variantes retornaram rc 1 com a checklist válida. O Check exige o SHA publicado e repete a aplicação dos trechos.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: recuo ilimitado recolocado no leitor → a abertura encobriu a checklist e o fechamento expôs a pendência ilustrativa, rc 1.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: limite reduzido a dois espaços no leitor → a cerca válida de três espaços encobriu a checklist, rc 1.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: acumulador inicial preenchido → a sonda publicou a contaminação da fixture e retornou rc 1.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: abertura do código recuada a três espaços → a sonda recusou o relatório sem checklist legível, rc 1.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: fechamento interno recuado a três espaços → a sonda encontrou o pend ilustrativo e retornou rc 1.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: cerca válida deslocada para quatro espaços → a sonda perdeu a checklist legível, rc 1.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: do retirado do laço → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: relatório real omitido da composição → a sonda recusou as três variantes, rc 1.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: trecho de operações substituído pela versão anterior → a sonda identificou o trecho divergente nos três HEADs, rc 1.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: número do PR retirado da chamada → o worker retornou rc 2 e a sonda retornou rc 1.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: rc esperado trocado de 0 para 1 → a sonda recusou as três respostas válidas, rc 1.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: operador de acúmulo de falha invertido → a sonda registrou as respostas válidas como divergências, rc 1.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: done retirado do laço → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: condição do veredito invertida → a sonda retornou rc 1 com o acumulador vazio.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: impressão da marca verde retirada → a sonda saiu com rc 0 e a marca exigida pelo Check faltou.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: else retirado do veredito → a sonda imprimiu a marca, mas voltou com rc 1 e o Check recusou a execução.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: fechamento das aspas do diagnóstico retirado → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 14:57 · `R5` · R5 sabotage: fi retirado do veredito → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 14:57 · `R5` · O controle verde rodou antes e depois das 18 sabotagens em cópia isolada. Cada execução teve grupo de processos próprio, teto de 12 s e 256 MiB de memória virtual. A linha em branco separa as sondas. Os comentários, o guia e as âncoras do TODO foram conferidos pela leitura do parágrafo e dos símbolos citados.
+- 2026-12-23 14:57 · `R5` · Em `9bca4f44`, a suíte de base saiu com rc 0 e a nova regressão confirmou as duas recusas com rc 1 no PR simulado #412. Em `f2eefe97`, a reprodução da REVIEW e o controle com três espaços passaram, e o comando exato da célula imprimiu `1 1` no checkout. A suíte com o mesmo diff saiu com rc 0 em 23 etapas, com 155 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1040 âncoras válidas no catálogo. Duas sondas de uma execução auxiliar falharam ao criar fixtures em `/var/tmp`, que é somente leitura. As duas passaram com `SDD_MUTATION_FIXTURE_ROOT` apontando para o checkout da missão. O TODO teve 69 âncoras válidas.

@@ -2,9 +2,9 @@
 missao: 20261221-l8a-os-reincidentes
 fase: EXEC
 status: done
-sessao: 01a2a2d8-f80e-72f2-96dd-e5dede6278ea
-data: 2026-12-23 10:23
-gate: "`bash tests/run-all.sh` com o conserto `ed8b6cf8a7efeca0d35e8159f06c2607f6dffb6d` → rc 0 em 23 etapas, 154 sondas do worker, três casos nativos do Codex pulados pelo opt-in e 1.040 âncoras do catálogo válidas. A suíte começou com o diff no disco antes do commit e a validação do TODO leu as âncoras já atualizadas. `bash tests/check-checkpoint.sh --red docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md --only F2` em `ed8b6cf8a7efeca0d35e8159f06c2607f6dffb6d` mediu `1 1` e acusou que o Check já estava verde. A reprodução F2 do handoff de QA retornou rc 0 no PR simulado #412. `bash tests/check-checkpoint.sh --check docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` aceitou as 14 linhas com F2 atualizado."
+sessao: 01a2a3e7-9034-7130-b91c-c495a23ce68d
+data: 2026-12-23 14:57
+gate: "`SDD_MUTATION_FIXTURE_ROOT=$checkout bash tests/run-all.sh` → rc 0 em 23 etapas, 155 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1040 âncoras válidas no catálogo. A suíte rodou numa cópia de `9bca4f44` com diff idêntico ao do conserto `f2eefe97e4002a58e92c43e3258aeefd89ead46d`. `$checkout` aponta para o checkout da missão, fora de `/tmp`. No checkout, o comando da célula R5 em `checkpoint.md` produziu `1 1`. `bash tests/check-todo.sh --anchors TODO.md` conferiu 69 âncoras."
 ---
 
 # Handoff — EXEC — Os reincidentes
@@ -14,16 +14,16 @@ gate: "`bash tests/run-all.sh` com o conserto `ed8b6cf8a7efeca0d35e8159f06c2607f
 
 ## TL;DR
 
-O `pr-ready` ignora exemplos cercados ao localizar a checklist DOCS e recusa pendências reais.
-O F2 passou na suíte completa e na reprodução da QA no PR simulado #412.
-A #533 segue aberta pelas lacunas na prova original. A QA retoma pelo cenário F2 e pelo inventário da R8.
+O R5 faz o `pr-ready` preservar a checklist DOCS quando exemplos têm delimitadores recuados quatro espaços.
+Os três cenários do PR simulado #412 retornaram `ready` com o SHA publicado. O Check imprimiu `1 1`.
+A QA retoma pelas variantes de abertura e fechamento da REVIEW r3. A #533 segue aberta pelas lacunas na prova original.
 
 ## Estado do repo
 
-- **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado
-- **Commit do conserto** `ed8b6cf8`
-- **Working tree durante a suíte** o código e as sondas começaram no disco e foram commitados durante a execução. As duas âncoras deslocadas do TODO foram atualizadas antes da etapa que as confere.
-- **Suíte** `bash tests/run-all.sh` → rc 0 em 23 etapas, com 154 sondas do worker, três casos nativos do Codex pulados pelo opt-in e 1.040 âncoras do catálogo válidas.
+- **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado.
+- **Commit do conserto** `f2eefe97` — fix(worker): preserva a checklist após exemplos de código recuados.
+- **Árvore durante a suíte** cópia isolada de `9bca4f44` com o diff do R5, conferido com `git diff --binary`. O checkout da missão forneceu o diretório de fixtures porque `/var/tmp` é somente leitura no sandbox.
+- **Suíte** `SDD_MUTATION_FIXTURE_ROOT=$checkout bash tests/run-all.sh` → rc 0 em 23 etapas, 155 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1040 âncoras válidas no catálogo.
 - **E2E** `E2E_CMD` vazio. As jornadas do kit usam repositórios e PRs simulados.
 
 ## O que foi feito
@@ -75,6 +75,15 @@ A #533 segue aberta pelas lacunas na prova original. A QA retoma pelo cenário F
   com rc 0. `q-empty`, `q-header`, `q-pend` e `q-cross` retornaram rc 1 com
   `not-ready docs`. `bash tests/check-todo.sh --anchors TODO.md` conferiu as 69 âncoras.
 
+### Retorno da REVIEW r3 — R5
+
+- `f2eefe97` — O leitor compartilhado aceita até três espaços antes de um delimitador de
+  cerca. Com a sonda nova sobre `9bca4f44`, o recorte de `tests/check-worker.sh` retornou rc 1.
+  A abertura com quatro espaços encobriu a checklist e o fechamento interno com quatro espaços
+  expôs o `pend` ilustrativo. Com a correção, as duas variantes e o controle com cerca de três
+  espaços passaram e devolveram o SHA publicado. A suíte manteve as recusas de pendência real
+  e de aplicação incompleta. As 18 sabotagens do código e da sonda foram detectadas em cópia isolada.
+
 ## Artefatos
 
 | Arquivo | O que contém |
@@ -109,7 +118,13 @@ Leia [00-missao.md](00-missao.md), [01-plano.md](01-plano.md) e
 rode `bash tests/run-all.sh` e
 `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md`.
 
-No PR simulado #412, comece pelo bloco do
+No PR simulado #412, repita as duas variantes do achado 1 de
+[40-review-r3.md](40-review-r3.md#achados-da-rodada). Busque em `bash tests/check-worker.sh`
+as duas marcas da célula R5. Os mundos `docs-indented-open`, `docs-indented-close` e
+`docs-valid-indented-fence` exigem `ready <sha>` com o SHA publicado. As fixtures usam
+`gh` simulado e criam o repositório temporário na própria sonda.
+
+No mesmo PR simulado, repita o bloco do
 [F2 do handoff de QA](30-handoff-qa.md#f2--pr-ready-lê-um-exemplo-cercado-como-checklist-da-docs).
 O cenário `q-applied-example` deve retornar `ready <sha>` com o SHA publicado. Em
 `tests/check-worker.sh`, confira também os diagnósticos quando a checklist real tem pendência,
@@ -149,5 +164,7 @@ O teste usa um repositório Git temporário.
   de revisão e fechamento, assim como o registro no `KAIZEN_LOG.md`.
 
 ## Achados fora de escopo
+
+O R5 encerrou sem novos achados fora do escopo.
 
 Os achados 3 e 4 da REVIEW r2 seguem na seção aberta do [TODO.md](../../../TODO.md).
