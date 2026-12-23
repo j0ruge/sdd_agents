@@ -2,10 +2,10 @@
 missao: 20261221-l8a-os-reincidentes
 fase: QA
 status: done
-sessao: 01a29faf-8bf5-77b0-9aef-1b24bd4a2c04
-data: 2026-12-22 19:35
-gate: "No SHA 1e3ff426868ac52071950b96d84bca9e45041c57, `tests/run-all.sh` retornou rc 0 (`suite green`, 23 etapas, 151 sondas do worker e três casos nativos do Codex pulados pelo opt-in). `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` retornou rc 0, com nove Checks verdes e `1 1` na célula F1 de `bash tests/check-worker.sh`. O bloco F1 (`bash \"$qa_dir/repro.sh\"`, que chama `bin/sdd-worker pr-ready` no PR simulado #412) retornou rc 0. O controle e o cenário aplicado devolveram `ready` com o SHA publicado. O cenário pendente devolveu rc 1 e `not-ready docs` com a divergência do trecho de `operations.md`."
-qa_tested_head: 1e3ff426868ac52071950b96d84bca9e45041c57
+sessao: 01a2a0e1-98a3-7800-b76d-dd2a727f73ba
+data: 2026-12-23 01:24
+gate: "Em `c88053334ad0b17481e8911045a1c936fc566641`, `bash tests/run-all.sh` retornou rc 0 (`suite green`, 23 etapas, 152 sondas do worker e três casos nativos do Codex pulados pelo opt-in). `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` retornou rc 0 com 11 Checks verdes. F1 e R1 imprimiram `1 1` e R2 imprimiu `1`. `bash \"$qa_dir/repro.sh\"` no F1 devolveu rc 0, com `ready <sha>` nos casos de controle e aplicado e `not-ready docs` no trecho pendente. `bash tests/check-worker.sh` confirmou que `pr-ready` no PR simulado #412 devolveu `not-ready docs` para `45-docs.md` vazio e só com cabeçalho, e `ready <sha>` com todos os trechos aplicados. `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` devolveu rc 0 com 50 casos, 12 controles e a #533 aberta. Em cópia isolada, devolveu rc 1 para item retirado ou resolvido e rc 0 com resolução só no vizinho."
+qa_tested_head: c88053334ad0b17481e8911045a1c936fc566641
 ---
 
 # Handoff — QA — Os reincidentes
@@ -15,19 +15,33 @@ qa_tested_head: 1e3ff426868ac52071950b96d84bca9e45041c57
 
 ## TL;DR
 
-A QA cobriu nove jornadas e verificações locais e encaminhou um defeito de lógica, o F1, ao executor.
-O reteste no terminal passou após o conserto. A suíte e os nove Checks também passaram.
-Foram produzidos zero specs Playwright e encaminhadas zero decisões ao humano. A #533 segue aberta pelas lacunas nas saídas originais.
+Duas jornadas de terminal revalidadas após R2 em `c8805333`.
+No ciclo, um defeito de lógica virou o F1 e passou no reteste. Esta volta teve zero achados novos.
+A suíte e os 11 Checks passaram, incluindo as duas correções da REVIEW.
+Zero specs Playwright e zero decisões encaminhadas ao humano. A #533 segue aberta pelas lacunas da R8.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado neste checkout.
-- **Último commit avaliado** `1e3ff426868ac52071950b96d84bca9e45041c57` (`docs(exec): registra as provas do F1 para a volta da QA`).
-- **Working tree** limpa durante a avaliação.
-- **Suíte** `tests/run-all.sh` → rc 0, `suite green`, 23 etapas e 151 sondas do worker.
-- **E2E** `E2E_CMD` vazio e `APP_URL` ausente. A jornada usou o terminal, Git local e um dublê do GitHub.
+- **Último commit avaliado** `c88053334ad0b17481e8911045a1c936fc566641` (`docs(exec): registra o reteste e fecha os incrementos da L8a`).
+- **Árvore de trabalho durante a avaliação** limpa.
+- **Suíte** `bash tests/run-all.sh` → rc 0, `suite green`, 23 etapas e 152 sondas do worker.
+- **E2E** `E2E_CMD` vazio e `APP_URL` ausente. As jornadas usaram o terminal, Git local e um dublê do GitHub.
 
 ## O que foi feito
+
+Em `c88053334ad0b17481e8911045a1c936fc566641`, `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` conferiu as 11 células `done`.
+A QA repetiu a jornada de aplicação da DOCS no PR simulado #412 e a validação do inventário da R8.
+
+| Incremento | Comando | Resultado no HEAD avaliado |
+|---|---|---|
+| F1 · `6e3cdbf9` e `dbac33da` | `bash tests/check-worker.sh` e o bloco do [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) | Check `1 1`. Controle e status mistos com tudo aplicado deram `ready <sha>`. Com o trecho ⛔ pendente, rc 1 e divergência em `operations.md`. |
+| R1 · `89f5f7a5` | `bash tests/check-worker.sh` e `bin/sdd-worker pr-ready <diretório-da-missão> 412` na mesma fixture | Check `1 1`. Com redação antiga, rc 1 e os dois documentos listados. Com `45-docs.md` publicado vazio ou só com cabeçalho, rc 1 e `not-ready docs` com o caminho e `has no readable drift checklist`. Com os trechos nos locais indicados, rc 0 e `ready 3ace6bbb1abc8f55950b8db824b910d1a9a9d003`, o HEAD publicado na fixture. |
+| R2 · `d5761ae1` | `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` na árvore avaliada e numa cópia dos arquivos lidos pelo verificador | Check `1`. O TODO original e a variante com resolução só no vizinho deram rc 0. Retirar a #533 deu rc 1 com `a #533 deve constar uma única vez como item aberto do TODO`. Inserir `RESOLVED by 24f1523f` no próprio item deu rc 1 com `a #533 tem marca de resolução no TODO`. |
+
+`bash tests/check-todo.sh --anchors TODO.md` retornou rc 0, com 67 âncoras conferidas.
+
+### Primeira passagem e reteste anterior
 
 Primeira passagem da QA em `3fbaf2c1a66dc97961f27b81f82a0986a3ff0270`. A suíte
 e os oito Checks da entrega passaram. A reprodução de `pr-ready` com status mistos revelou o F1.
@@ -55,9 +69,10 @@ Os nove Checks conferiram, inclusive as duas asserções do F1 (`1 1`).
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | Nove incrementos `done`, com o Check do F1 e seu commit. |
-| [record-I2.md](record-I2.md) | Cobertura dos casos e controles da R8 e relação das lacunas originais. |
-| [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) | Registro do defeito, reprodução terminal e evidência do reteste. |
+| [checkpoint.md](checkpoint.md) | Onze incrementos `done`, incluindo F1, R1 e R2 com suas provas. |
+| [record-I2.md](record-I2.md) | Inventário de 50 casos, 12 controles e lacunas nas saídas originais da R8. |
+| [check-r8-record.py](check-r8-record.py) | Validação dos vínculos e do estado aberto da #533. |
+| [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) | Reprodução terminal e retestes do defeito. |
 
 ### F1 — pr-ready com propostas de documentos com status mistos
 
@@ -138,27 +153,48 @@ pendente: head=a63958501b7d8ce839282e155e1b9fb144cc9737 rc=1 not-ready docs: .cl
 A célula F1 em [checkpoint.md](checkpoint.md) executou `bash tests/check-worker.sh` e retornou `1 1`.
 As asserções passaram tanto para a aplicação comprovada quanto para a recusa específica do trecho pendente.
 
+**Reteste após R1 e R2.** Em `c88053334ad0b17481e8911045a1c936fc566641`, o mesmo bloco retornou rc 0.
+O controle e a variante aplicada devolveram `ready` com o SHA exato do PR simulado. Na variante
+pendente, o worker retornou rc 1 e identificou o primeiro trecho de `operations.md` como divergente
+no local publicado.
+
+~~~text
+controle: head=303ed0fd82388d88ab1600df7d33b6cd572416bf rc=0 ready 303ed0fd82388d88ab1600df7d33b6cd572416bf
+aplicado: head=b95865a3980d536026e0f5654000b5d56150a726 rc=0 ready b95865a3980d536026e0f5654000b5d56150a726
+pendente: head=a289879fc2635cc7e3c8e2d70a4fca3e0f66a62a rc=1 not-ready docs: .claude/rules/operations.md (excerpt 1 differs at its published location) on a289879fc2635cc7e3c8e2d70a4fca3e0f66a62a
+~~~
+
+A célula F1 voltou a imprimir `1 1`. O conserto em `6e3cdbf9` e o isolamento da fixture em
+`dbac33da` passaram no reteste. O F1 está registrado nesta entrada e o cadastro de `docs/qa/bugs/`
+tem zero bugs abertos vinculados a ele.
+
 ## Boot da próxima fase
 
-REVIEW começa por [checkpoint.md](checkpoint.md) e pelo [reteste do F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos).
-Confere a decisão de base com `bin/sdd review-base 20261221-l8a-os-reincidentes` e inspeciona
-cada junção indicada com `git show --remerge-diff <merge>`. Confere também os trechos da DOCS
-no local indicado do blob do documento no SHA publicado pelo PR.
+A REVIEW começa por [checkpoint.md](checkpoint.md) e pelos resultados de F1, R1 e R2
+neste handoff. Rode `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md`.
+O R1 deve recusar o relatório publicado vazio ou só com cabeçalho, mantendo o caso aplicado
+verde. O R2 deve aceitar o inventário com a #533 aberta e recusar em cópia isolada a retirada do
+item ou a marca de resolução no seu corpo. O [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos)
+conserva a reprodução dos status mistos.
 
-Para a L7e, os dois títulos do TODO apontam para `b2b7cafbb5586b1a3d8a65995a40d57e928cf48f`.
-As provas são `rendered worker preserves PR arguments and awk input` e
-`rendered run passes the selected mission`, ambas em `bash tests/check-worker.sh`.
+`bin/sdd review-base 20261221-l8a-os-reincidentes` retornou
+`base=8df0bbe99443f59f813af9eca63cfffc6ef413b6` em `c8805333`.
+Na próxima rodada, inspecione cada junção indicada com `git show --remerge-diff <merge>`.
+Para a L7e, os dois títulos do TODO apontam para
+`b2b7cafbb5586b1a3d8a65995a40d57e928cf48f`. As duas provas em `bash tests/check-worker.sh`
+são `rendered worker preserves PR arguments and awk input` e `rendered run passes the selected mission`.
 
 ## Pendências / Decisions for a Human
 
-Nenhuma decisão humana surgiu nas jornadas.
+Nenhuma decisão humana surgiu nas jornadas revalidadas.
 
 ## Riscos e não-feitos
 
-- A #533 continua aberta. A rodada final de mutação recebe os IDs com lacunas. [Inventário da R8](record-I2.md)
+- A #533 continua aberta conforme o critério de prova original. A rodada final de mutação recebe
+  os IDs e os campos que faltam no [inventário da R8](record-I2.md#pendências-para-a-rodada-final-de-mutação).
 - A adequação de `.claude/rules/anatomia-do-agente.md` segue para proposta em DOCS, conforme o plano.
-- A suíte pulou três casos nativos do Codex pelo opt-in de `SDD_TEST_NATIVE_CODEX`.
+- Três casos nativos do Codex ficaram fora desta execução pelo opt-in de `SDD_TEST_NATIVE_CODEX`.
 
 ## Achados fora de escopo
 
-Nenhum achado fora do escopo confirmado no ciclo de QA.
+Nenhum achado fora de escopo confirmado no ciclo de QA.
