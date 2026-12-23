@@ -1923,12 +1923,12 @@ placeholder() { SDD_PLACEHOLDER_TEXT="$1" awk "$PLACEHOLDER_AWK"' BEGIN { exit p
 # its own function. No apostrophe anywhere inside the string: it is single-quoted shell.
 # A CR before the end of the closing line counts as a blank: in a file written with CRLF the close never
 # came, and the fence swallowed the rest of the file (final review of batch 6).
-# DECLARED LIMITS (D15), none of which a reader has needed: an indent of four or more blanks opens a
-# fence here (an indented code block in CommonMark); a backtick inside the info string of a backtick
-# fence is not refused; a fence that never closes runs to the end of the file, as in CommonMark.
+# Opening and closing delimiters allow up to three leading spaces.
+# DECLARED LIMITS (D15): a backtick fence can open with backticks in its info string.
+# An unclosed fence runs to the end of the file, as in CommonMark.
 FENCE_AWK='
 function fence_line(l,   run, ch, len) {
-  if (!match(l, /^[ \t]*(```+|~~~+)/)) return
+  if (!match(l, /^ ? ? ?(```+|~~~+)/)) return
   run = substr(l, RSTART, RLENGTH); sub(/^[ \t]+/, "", run)
   ch = substr(run, 1, 1); len = length(run)
   if (!fence) { fence = 1; fch = ch; flen = len }

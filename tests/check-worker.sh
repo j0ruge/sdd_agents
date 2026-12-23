@@ -2202,6 +2202,23 @@ else
   fail 'pr-ready ignores fenced checklist examples' 'only the published checklist governs readiness' "$got"
 fi
 
+got=""
+printf '%s\n' '## Example of a Markdown opener' '' '    ~~~md' '' > "$BOX/docs-indented-open.md"
+sed '/^```$/d; /^~~~$/d; /^~~~~md$/a\    ~~~~' "$BOX/docs-fenced-example.md" > "$BOX/docs-indented-close.md"
+sed 's/^~~~~/   ~~~~/' "$BOX/docs-fenced-example.md" > "$BOX/docs-valid-indented-fence.md"
+for example in docs-indented-open docs-indented-close docs-valid-indented-fence; do
+  cat "$BOX/$example.md" "$docs_report" > "$BOX/docs-indented.md"
+  docs_world "$example" "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-indented.md"
+  GHFX="$BOX/ghfx/$example" PATH="$BOX/stub-ready:$PATH" worker pr-ready "$MD" "$PRN"
+  [[ "$W_RC" == 0 && "$W_OUT" == "ready $HEADNOW" ]] \
+    || got="${got:+$got; }$example: rc $W_RC, '$W_OUT' (want ready $HEADNOW)"
+done
+if [ -z "$got" ]; then
+  pass 'pr-ready preserves the published checklist around indented code'
+else
+  fail 'pr-ready preserves the published checklist around indented code' 'ready with the published SHA in each world' "$got"
+fi
+
 docs_mixed_world() {
   local world="$1" applied
   docs_world "$world-initial" "$docs_first" "$docs_second" "$2"
