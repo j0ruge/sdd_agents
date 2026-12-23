@@ -2164,6 +2164,44 @@ else
   fail 'pr-ready refuses pending DOCS checklist rows' 'pending statuses refused even with applied excerpts' "$got"
 fi
 
+got=""
+cat > "$BOX/docs-fenced-example.md" <<'DOCS'
+## Checklist example
+
+~~~~md
+```
+~~~
+| Area | Document | Evidence | Status |
+|---|---|---|---|
+| Example | README.md | Awaiting update | pend |
+~~~~
+
+DOCS
+cat "$BOX/docs-fenced-example.md" "$docs_report" > "$BOX/docs-with-example.md"
+docs_world docs-with-example "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-with-example.md"
+ready_is docs-with-example 0 "ready $HEADNOW" docs-with-example
+[[ "$W_OUT" == "ready $HEADNOW" ]] || got="${got:+$got; }expected exact ready head '$HEADNOW', got '$W_OUT'"
+
+docs_world docs-example-unapplied "$docs_first" "$docs_second" "$docs_old_other" "$BOX/docs-with-example.md"
+docs_pending docs-example-unapplied "$docs_b (" "$docs_a"
+
+sed 's/^~~~~/````/' "$BOX/docs-fenced-example.md" > "$BOX/docs-backtick-example.md"
+{
+  cat "$BOX/docs-backtick-example.md"
+  sed 's/ | pend |/ | ✗ |/' "$BOX/docs-applied-with-pending.md"
+} > "$BOX/docs-example-pending.md"
+docs_world docs-example-pending "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-example-pending.md"
+ready_is docs-example-pending 1 "not-ready docs: $H/20990300-ready/45-docs.md has a pending drift checklist status (✗) on $HEADNOW" docs-example-pending
+
+docs_world docs-example-only "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-fenced-example.md"
+ready_is docs-example-only 1 "not-ready docs: $H/20990300-ready/45-docs.md has no readable drift checklist on $HEADNOW" docs-example-only
+
+if [ -z "$got" ]; then
+  pass 'pr-ready ignores fenced checklist examples'
+else
+  fail 'pr-ready ignores fenced checklist examples' 'only the published checklist governs readiness' "$got"
+fi
+
 docs_mixed_world() {
   local world="$1" applied
   docs_world "$world-initial" "$docs_first" "$docs_second" "$2"

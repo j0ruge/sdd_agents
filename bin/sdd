@@ -1908,16 +1908,14 @@ function placeholder(s,   u, w) {
 # Through ENVIRON and never `awk -v`, for gate_REVIEW's reason: -v runs escape sequences.
 placeholder() { SDD_PLACEHOLDER_TEXT="$1" awk "$PLACEHOLDER_AWK"' BEGIN { exit placeholder(ENVIRON["SDD_PLACEHOLDER_TEXT"]) ? 0 : 1 }'; }
 
-# FENCE_AWK — the one definition of a fenced code block, for the runner's four fence readers:
-# bug_decision_recorded, the genre extractor of gate_QA, and the proposed-text reader and the
-# KAIZEN_LOG entry reader of gate_DOCS.
+# FENCE_AWK — the common definition of a fenced code block for the runner's Markdown readers.
 # A fence opens on a run of three or more backticks or tildes, and closes only on a line of the SAME
 # character, at least as long, with nothing but blanks after it (CommonMark). Toggling on any fence
 # line let a `~~~` inside a backtick fence, a shorter run or a ```bash "close" it: gate_DOCS was
 # fixed alone (Codex on PR #176), the two bug readers were born after it with the loose copy, and a
 # quoted dated `## Decision` counted as the human's call (#239). Three copies of one rule drifted,
 # so the rule lives here once. Each reader concatenates it ahead of its own program, as with
-# PLACEHOLDER_AWK, calls fence_line($0) on every line, and reads the global `fence`: the line that
+# PLACEHOLDER_AWK, calls fence_line($0) while scanning, and reads the global `fence`: the line that
 # opens a fence leaves it set, so the reader skips it with the inside; the closing line leaves it
 # clear and flows on, and no reader rule matches a line that is only a fence run. No return value:
 # the sabotage pass of #239 found one unobservable — `fence { next }` already skips every line it
@@ -2526,7 +2524,9 @@ gate_REVIEW() {
 # justified n/a or a ⛔, and "nothing" is none of them.
 # The merge proof also emits `N|` when the table has no populated Status cells.
 docs_checklist_rows() {
-  awk -F'|' -v include_completed="${2:-0}" '
+  awk -F'|' -v include_completed="${2:-0}" "$FENCE_AWK"'
+      # Skip fenced examples while looking for the checklist header.
+      !col { fence_line($0); if (fence) next }
       # find the header and remember which column holds Status
       !col && /^[ \t]*\|/ {
         # `<= NF`: a Status that is the LAST column of a header written without a trailing pipe is

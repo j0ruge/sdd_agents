@@ -478,7 +478,8 @@ naming the first that fails:
    quoted text can be verified at the end of a unique heading's own text. Ambiguous locations
    require an explicit anchor. Proposals retained for documents marked ✅ can coexist with
    proposals still under verification. A pending checklist status blocks readiness even when every
-   proposed excerpt is applied. `not-ready docs` identifies the pending status, the documents still
+   proposed excerpt is applied. The worker skips fenced examples when locating the checklist.
+   `not-ready docs` identifies the pending status, the documents still
    pending, or the report that lacks a readable checklist. Older missions can omit the report
    when it is absent throughout the head's history. A disappeared report or an unreadable Git
    object blocks readiness.
