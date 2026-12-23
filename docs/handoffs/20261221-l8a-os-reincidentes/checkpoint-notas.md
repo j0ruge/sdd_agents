@@ -84,3 +84,26 @@
 - 2026-12-22 22:04 · `R1` · R1 sabotage: ramo vermelho da sonda → a repetição contra a recusa desativada perdeu o vermelho e a célula passou a contar 0 1.
 - 2026-12-22 22:04 · `R1` · R1 sabotage: restauração da âncora anterior do mutante `DOCS_no_status_column_complete` → o controle focal retornou 1 com o alvo intacto. A âncora nova altera a decisão do gate DOCS e a prova de merge conserva a recusa.
 - 2026-12-22 22:04 · `R1` · Na base `3e7e09df`, `tests/run-all.sh` retornou 0. O recorte da fixture do PR 412 retornou 1 antes do conserto porque o relatório vazio e o relatório só com cabeçalho liberaram seus SHAs. Em `89f5f7a5`, ambos receberam `not-ready docs` com o caminho e o SHA publicado. A jornada com os trechos aplicados, o controle somente com `n/a` e o histórico legado passaram. A célula R1 imprimiu `1 1`. A suíte completa retornou 0 em 23 etapas, com 152 sondas do worker e 3 casos nativos do Codex pulados pelo opt-in. As 67 âncoras do TODO e as 1.040 do catálogo conferiram. Sabotagens em cópia isolada com grupo próprio, prazo e limite de memória.
+- 2026-12-22 23:44 · `R2` · R2 sabotage: título exato → aberto, rc 1 (I2: a #533 deve constar uma única vez como item aberto do TODO).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: declaração da verificação do TODO → aberto, rc 1 (NameError: name 'verify_open_issue' is not defined).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: limite da seção aberta → fora da seção aberta, rc 0 (I2: item aberto sem resolução enquanto faltar prova original).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: diagnóstico de seção ausente → sem marcador aberto, rc 1 (TypeError: 'NoneType' object is not subscriptable).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: separação dos corpos dos itens → aberto, rc 1 (I2: a #533 deve constar uma única vez como item aberto do TODO).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: filtro do título e da caixa → aberto, rc 1 (I2: a #533 deve constar uma única vez como item aberto do TODO).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: unicidade do título → duplicado, rc 0 (I2: item aberto sem resolução enquanto faltar prova original).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: recusa de resolução → aberto, rc 1 (I2: o autoteste aceitou o item resolvido).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: declaração dos controles → aberto, rc 1 (NameError: name 'selftest_open_issue' is not defined).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: seção da fixture → aberto, rc 1 (I2: falta a seção aberta do TODO).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: título da fixture → aberto, rc 1 (I2: a #533 deve constar uma única vez como item aberto do TODO).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: marcador da fixture → aberto, rc 1 (I2: o autoteste aceitou o item resolvido).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: controle de resolução no vizinho → aberto, rc 1 (I2: a #533 tem marca de resolução no TODO).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: casos negativos → aberto, rc 1 (I2: o autoteste aceitou o item retirado).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: entrada mutável da sonda → aberto, rc 1 (I2: o autoteste aceitou o item retirado).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: continuação após a recusa esperada → aberto, rc 1 (I2: o autoteste aceitou o item retirado).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: captura de recusa no controle → aberto, rc 1 (I2: a #533 deve constar uma única vez como item aberto do TODO).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: leitura do TODO real → retirado, rc 0 (I2: item aberto sem resolução enquanto faltar prova original).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: marca verde da célula → aberto, rc 0 (I2: 50 casos e 12 controles conferidos. Sete controles negativos passaram.).
+- 2026-12-22 23:44 · `R2` · R2 sabotage: invocação do autoteste → o controle perdeu o vermelho com a recusa desativada.
+- 2026-12-22 23:44 · `R2` · R2 sabotage: falha explícita do caso aceito → o controle perdeu o vermelho com a recusa desativada.
+- 2026-12-22 23:44 · `R2` · R2 sabotage: as linhas em branco e o delimitador `try` não têm efeito isolado. As sondas degradaram a entrada do bloco, a captura, a continuação e o erro explícito.
+- 2026-12-22 23:44 · `R2` · Na base `f7638fdb`, `bash tests/run-all.sh` retornou 0 e a reprodução em cópia isolada aceitou a retirada e a resolução da #533 com rc 0. Em `d5761ae1`, ambas passaram a retornar rc 1. O item aberto e a resolução só no vizinho retornaram rc 0. O inventário conferiu 50 casos e 12 controles. As sabotagens rodaram em grupo próprio, com 10 s e 256 MiB por processo. A suíte retornou 0 em 23 etapas, com 152 sondas do worker, 3 casos nativos do Codex pulados pelo opt-in e 1.040 âncoras do catálogo válidas. As 67 âncoras do TODO e os 11 Checks do checkpoint passaram. R2 imprimiu 1 e a #533 segue aberta.

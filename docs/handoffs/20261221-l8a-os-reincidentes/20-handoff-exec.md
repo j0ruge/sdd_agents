@@ -2,9 +2,9 @@
 missao: 20261221-l8a-os-reincidentes
 fase: EXEC
 status: done
-sessao: 01a29f30-2fba-7053-a721-ab080b8a1a4a
-data: 2026-12-22 18:05
-gate: `tests/run-all.sh` em `dbac33da` → rc 0 em 23 etapas, com 151 sondas do worker e três casos nativos do Codex pulados pelo opt-in. `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` → rc 0, nove Checks verdes em `dbac33da` com a célula do F1 atualizada.
+sessao: 01a2a06d-faeb-7410-aefb-2c61e5a6c876
+data: 2026-12-22 23:44
+gate: `bash tests/run-all.sh` na árvore de `d5761ae12ed9f434dd1d8dbae158668640ffe664` com a célula do R2 atualizada → rc 0 em 23 etapas, com 152 sondas do worker e 3 casos nativos do Codex pulados pelo opt-in. `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` na mesma árvore → rc 0, 11 Checks verdes.
 ---
 
 # Handoff — EXEC — Os reincidentes
@@ -14,16 +14,16 @@ gate: `tests/run-all.sh` em `dbac33da` → rc 0 em 23 etapas, com 151 sondas do 
 
 ## TL;DR
 
-O F1 corrige o `pr-ready` com propostas preservadas em checklists de status mistos.
-A suíte e os nove Checks passaram. A QA retoma pela reprodução do F1 no PR simulado.
-A #533 segue aberta pelas lacunas da execução original.
+O R1 recusa relatórios DOCS publicados sem checklist legível.
+O R2 exige que a #533 permaneça aberta no TODO enquanto faltarem saídas originais da R8.
+A suíte completa e os 11 Checks passaram. A QA retoma pelo PR simulado e pelo inventário da R8.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado
-- **Commit testado** `dbac33da`
-- **Working tree durante os Checks** apenas a célula do F1 e o horário do checkpoint estavam atualizados sobre o commit testado
-- **Suíte** `tests/run-all.sh` → rc 0 em 23 etapas, com 151 sondas do worker e três casos nativos do Codex pulados pelo opt-in
+- **Commit testado** `d5761ae1`
+- **Working tree durante os Checks** a célula do R2 e o horário do checkpoint foram atualizados sobre o commit testado
+- **Suíte** `bash tests/run-all.sh` → rc 0 em 23 etapas, com 152 sondas do worker e 3 casos nativos do Codex pulados pelo opt-in
 - **E2E** `E2E_CMD` vazio. As jornadas do kit usam repositórios e PRs simulados.
 
 ## O que foi feito
@@ -42,12 +42,24 @@ A #533 segue aberta pelas lacunas da execução original.
 - `6e3cdbf9` — O `pr-ready` segue até a comparação dos trechos dos documentos ⛔ quando o relatório conserva blocos de documentos ✅. No reteste do EXEC, o cenário aplicado deu `ready <sha>` e o cenário pendente identificou o trecho de `operations.md` que divergia no local publicado. A suíte também recusou a proposta com caminho fora da checklist.
 - `dbac33da` — Restaura a base da fixture entre o F1 e as provas de integração e de CI. A interferência apareceu na primeira reexecução dos Checks e deixou de ocorrer no recorte com as sondas subsequentes.
 
+### Retorno da REVIEW r1 — R1 e R2
+
+- R1 · `89f5f7a5` — No PR simulado #412, o worker devolve `not-ready docs` com o caminho
+  do relatório para o arquivo vazio e para o que contém só o cabeçalho. A jornada com todos
+  os trechos aplicados, o controle só com `n/a` e o histórico legado continuam verdes.
+- R2 · `d5761ae1` — O verificador exige que o título exato da #533 conste uma vez na seção
+  aberta do TODO, sem `RESOLVED by` no próprio item. Em cópia isolada, a retirada e a marca
+  de resolução saíram de rc 0 para rc 1. Também foram recusados caixa marcada, título duplicado,
+  título fora da seção aberta e seção sem marcador. O controle com resolução só no vizinho
+  retornou rc 0, assim como o inventário real de 50 casos e 12 controles.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
 | [checkpoint.md](checkpoint.md) | Comando e saída esperada de cada prova funcional. |
 | [record-I2.md](record-I2.md) | Inventário da R8 e lacunas discriminadas por caso e controle. |
+| [check-r8-record.py](check-r8-record.py) | Prova do inventário e do estado aberto da #533 no TODO. |
 | [Guia do worker](../../worker.md) | Operação da campanha e do worker. |
 | [Receita do planner](../../../agents/sdd-planner.md#check-for-closing-a-todo-item) | Verificação do título, do histórico e da prova funcional. |
 
@@ -70,12 +82,18 @@ retirada simulada em cópia do TODO. Os Checks do checkpoint mediram as provas f
 
 ## Boot da próxima fase
 
-Na volta da QA, comece pelo [F1 do handoff de QA](30-handoff-qa.md#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) e repita o bloco de reprodução do PR simulado #412. Confira `ready <sha>` com o trecho aplicado e `not-ready docs` com a divergência no trecho pendente. A célula F1 do [checkpoint](checkpoint.md) exige as duas asserções de `bash tests/check-worker.sh`.
-
 Leia [00-missao.md](00-missao.md), [01-plano.md](01-plano.md) e
 [checkpoint.md](checkpoint.md) nesta ordem. Na raiz do kit, com Bash, Git, Python 3 e jq,
-rode `tests/run-all.sh` e
+rode `bash tests/run-all.sh` e
 `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md`.
+
+No PR simulado #412, repita o [F1 do handoff de QA](30-handoff-qa.md#f1--pr-ready-com-propostas-de-documentos-com-status-mistos)
+e o R1. Confira `ready <sha>` com todos os trechos aplicados e `not-ready docs` com trecho
+pendente, relatório vazio ou checklist só com cabeçalho. A célula R1 exige a recusa e a jornada
+de aplicação em `tests/check-worker.sh`. Para o R2, rode
+`python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py`.
+O rc 0 exige o inventário fiel e o título aberto sem resolução. Em cópia isolada, retire
+o item ou acrescente `RESOLVED by 24f1523f` ao seu corpo e confira rc 1 em cada caso.
 
 Use os cenários em `tests/check-gates.sh` e `tests/check-worker.sh` para percorrer `review-base`,
 `review-briefing`, `review-findings`, `pr-ready` e a renderização de `/sdd-worker` em checkout e PR
@@ -83,8 +101,7 @@ simulados. Confira a seleção da rodada no diretório literal, a junção de me
 para merge alheio, o aviso de cota e a aplicação parcial da DOCS. Para I7, confira as duas provas
 e leve à L7e o SHA compartilhado. Para I8, rode
 `python3 -B tests/test_planner_contract.py PlannerContractTest.test_resolved_todo_after_cleanup`.
-O teste usa um repositório Git temporário, sem serviço externo. Para I2, confira o inventário e
-mantenha a distinção entre resultados resumidos e saídas originais.
+O teste usa um repositório Git temporário.
 
 ## Pendências / Decisions for a Human
 
@@ -104,4 +121,4 @@ mantenha a distinção entre resultados resumidos e saídas originais.
 
 ## Achados fora de escopo
 
-Sem novos achados fora de escopo no I8 e no F1.
+Sem novos achados fora de escopo no I8, no F1 ou no retorno da REVIEW r1.
