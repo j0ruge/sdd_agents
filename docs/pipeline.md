@@ -513,6 +513,15 @@ Check run from the checkpoint repository's root. If inspection cannot confirm an
 declaration, use `--green <checkpoint>` to explicitly run every completed Check. Status, phase
 derivation and static checkpoint scans execute no cells.
 
+`--green` and `--red` run the Checks of a kit mission side by side, and so does `tests/run-all.sh`
+with its steps. `tests/pool.sh` decides how many: a third of the cores, six at most, counted across
+every suite and replay on the machine, and one at a time (it says so) when memory or disk is short.
+What is printed, its order, the evidence records and the exit code are those of the serial run.
+`SDD_TEST_JOBS=<n>` sets the number, and `SDD_TEST_JOBS=1` is the serial run. The Checks of any other
+project run one at a time unless that variable asks for more, because they may share a database, a
+port or a build folder. A Check that writes to the tree is refused beside others: see
+[failure modes](failure-modes.md#the-checks-or-the-suite-end-red-only-when-they-run-side-by-side).
+
 The sensor compares normalized stdout. A mismatch names the increment, expected and observed
 output, and command rc. No `done` row means no measurement (rc 93). The reviewer records the
 command, SHA, decision and reason for each Check, and preserves the sensor's evidence block

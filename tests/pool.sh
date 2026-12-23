@@ -13,7 +13,8 @@
 # a TMPDIR of their own still share it. DECLARED LIMIT: a caller INSIDE a slot that asks for more
 # than 1 over the same directory can wait for itself; the step deadline is what ends it.
 
-# pool_init — publishes POOL_JOBS and POOL_SLOTS, and empties POOL_PIDS. rc 2 when SDD_TEST_JOBS is not a number it takes.
+# pool_init — publishes POOL_JOBS and POOL_SLOTS, and empties POOL_PIDS. rc 2 when SDD_TEST_JOBS is
+# not a number it takes.
 # Unasked, it is a third of the cores, six at most: six is what the suite was measured at with no
 # false red. One at a time, said on stderr, when memory or disk is short, or cannot be read. The
 # floors: one sensor was seen at 156 MB (2026-12-23), and 1 GiB for each of six leaves room for the

@@ -117,7 +117,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Contrato e configuração
 
 - [ ] **A leitura de R3 aceita linhas de blocos HTML** —
-  `tests/check-checkpoint.sh:1293` (`markdown_atx(text)`) — Na r9, o leitor emitiu R3 dentro de `<pre>`.
+  `tests/check-checkpoint.sh:1295` (`markdown_atx(text)`) — Na r9, o leitor emitiu R3 dentro de `<pre>`.
   R20 retirou esse leitor da sonda de saúde. Direção: conferir o encerramento da tabela no replay atual.
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r9.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-08)
@@ -181,7 +181,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-reviewer` na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-27)
   RECURRED 1: sdd_agents/20261130-sdd-delta-checks (2026-12-07)
 
-- [ ] **O manual do pipeline acumula o guia completo do worker** — `docs/pipeline.md:2136` (`The worker`) —
+- [ ] **O manual do pipeline acumula o guia completo do worker** — `docs/pipeline.md:2145` (`The worker`) —
   A seção do worker tem 507 linhas. Consultar só os verbos ou a prontidão de merge exige navegar pelo manual inteiro.
   Direção: extrair a seção para um guia do worker, manter um link no índice e verificar os links para os headings.
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/45-docs.md`
@@ -326,7 +326,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
 
 - [ ] **Um `>/dev/null 2>&1` fora das capturas põe a regra 2 no modo estrito, e o FAIL não diz por quê** —
-  `tests/check-checkpoint.sh:1101` (`left outside the clean captures`) — num Check que lê o `$o` só por greps
+  `tests/check-checkpoint.sh:1103` (`left outside the clean captures`) — num Check que lê o `$o` só por greps
   ancorados, acrescentar `lint >/dev/null 2>&1; e=$?` faz o `grep -c . <<< "$l"`, que não lê o `$o`, dever
   âncora: "1 of 2 pattern(s) anchored". Com `2>/dev/null` no lugar, passa ("1 under the anchor rule, none
   blind"); reproduzido em quatro células mínimas. Um descarte para `/dev/null` não mistura nada que um grep

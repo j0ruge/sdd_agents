@@ -501,7 +501,7 @@ review_rounds() (
   trap 'rm -f "$FIX/review-fixture"' EXIT
   touch "$FIX/signed"
   mkdir -p "$HOME" "$REPO/$MDIR" "$REPO/.sdd" "$REPO/.agents/skills/codereview" "$KIT/tests"
-  cp "$ROOT/tests/check-checkpoint.sh" "$ROOT/tests/isolate-git.sh" "$KIT/tests/"
+  cp "$ROOT/tests/check-checkpoint.sh" "$ROOT/tests/isolate-git.sh" "$ROOT/tests/pool.sh" "$KIT/tests/"
   cd "$REPO" || exit 1
   git init -q -b review-fixture
   git config user.email fixture@example.com
