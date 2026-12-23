@@ -2,10 +2,10 @@
 missao: 20261221-l8a-os-reincidentes
 fase: QA
 status: done
-sessao: 01a2a331-7002-7933-834c-40878ccbbc57
-data: 2026-12-23 12:23
-gate: "Em `466dc1ee8059ef5e1fc63ec5fc6d5f90fd01ed42`, `bash tests/run-all.sh` retornou rc 0 (`suite green`), 23 etapas, 154 sondas do worker, 1.040 âncoras do catálogo válidas e três casos nativos do Codex pulados pelo opt-in de `SDD_TEST_NATIVE_CODEX`. `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` retornou rc 0, com 14 Checks verdes e F2 imprimindo `1 1`. No PR simulado #412, `bash \"$qa_dir/repro.sh\"` (F1) retornou rc 0. O controle e a variante aplicada deram `ready <sha>` e o trecho divergente deu `not-ready docs`. `bash \"$qa_dir/reproduzir-f2.sh\"` (F2) retornou rc 0. O controle e o exemplo cercado deram `ready <sha>` com o SHA publicado exato. Relatório vazio, só com cabeçalho ou com pendência real (`pend` ou `✗`) deram rc 1 e `not-ready docs`. `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` retornou rc 0, com 50 casos, 12 controles e a #533 aberta."
-qa_tested_head: 466dc1ee8059ef5e1fc63ec5fc6d5f90fd01ed42
+sessao: 01a2a427-dffe-7fa0-9790-4e0e3cd34d08
+data: 2026-12-23 16:55
+gate: "Em `facf4e05ef0522d99e1d4ed75643aadb7ba4f931`, `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" bash tests/run-all.sh` retornou rc 0 (`suite green`), 23 etapas, 155 sondas do worker, 1.040 âncoras válidas e três casos nativos do Codex pulados pelo opt-in de `SDD_TEST_NATIVE_CODEX`. `python3 -B /tmp/l8a-qa-close-journeys.h4Oka33m/check-fresh-suite.py docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md /tmp/l8a-qa-close-final.3fbMIzln` retornou rc 0 com 15 Checks verdes. F1, F2 e R5 imprimiram `1 1`. No PR simulado #412, `bash \"$qa_dir/repro.sh\"` (F1) e `bash \"$qa_dir/reproduzir-f2.sh\"` (F2) retornaram rc 0. O worker liberou o SHA publicado com todos os trechos aplicados, inclusive com o exemplo cercado, e recusou trecho divergente, relatório vazio, cabeçalho isolado e pendência real. `bash \"$qa_dir/reproduzir-r5.sh\"` retornou rc 0. As duas variantes com quatro espaços e o controle com três deram `ready <sha>` com o SHA exato publicado. Uma pendência real e um trecho divergente deram rc 1 com `not-ready docs`. `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` retornou rc 0, com 50 casos, 12 controles e a #533 aberta."
+qa_tested_head: facf4e05ef0522d99e1d4ed75643aadb7ba4f931
 ---
 
 # Handoff — QA — Os reincidentes
@@ -15,33 +15,38 @@ qa_tested_head: 466dc1ee8059ef5e1fc63ec5fc6d5f90fd01ed42
 
 ## TL;DR
 
-Duas jornadas de terminal revalidadas em `466dc1ee`. A suíte e os 14 Checks passaram.
-Os dois achados da QA viraram F1 e F2. Ambos passaram, incluindo o exemplo cercado no F2.
-Zero specs Playwright e zero decisões encaminhadas ao humano. A #533 segue aberta pelas lacunas da R8.
+Duas jornadas de terminal passaram no HEAD revisado. A suíte e os 15 Checks ficaram verdes.
+O R5 passou nas duas variantes da REVIEW e no controle com três espaços. F1 e F2 passaram novamente.
+Zero defeitos novos nas jornadas, zero specs, zero novos incrementos de conserto e zero decisões para o humano.
+Uma divergência documental foi para o TODO. A #533 segue aberta pelas lacunas nas provas originais da R8.
 
 ## Estado do repo
 
-- **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado neste checkout.
-- **Último commit avaliado** `466dc1ee8059ef5e1fc63ec5fc6d5f90fd01ed42` (`docs(exec): registra a prova do F2 para a QA`).
+- **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado.
+- **Último commit avaliado** `facf4e05ef0522d99e1d4ed75643aadb7ba4f931` (`docs(qa): registra a lacuna do README sobre o reteste offline`).
 - **Árvore de trabalho durante a avaliação** limpa.
-- **Suíte** `bash tests/run-all.sh` → rc 0 (`suite green`), 23 etapas, 154 sondas do worker, 1.040 âncoras do catálogo válidas e três casos nativos do Codex pulados pelo opt-in de `SDD_TEST_NATIVE_CODEX`.
-- **E2E** `E2E_CMD` vazio e `APP_URL` ausente. As jornadas usaram terminal, Git local e um dublê do GitHub.
+- **Suíte** `SDD_MUTATION_FIXTURE_ROOT="$PWD" bash tests/run-all.sh` → rc 0 (`suite green`), 23 etapas, 155 sondas do worker, 1.040 âncoras válidas e três casos nativos do Codex pulados pelo opt-in de `SDD_TEST_NATIVE_CODEX`.
+- **E2E** `E2E_CMD` vazio e `APP_URL` ausente. As jornadas usaram terminal, Git local e `gh` simulado.
 
 ## O que foi feito
 
-Em `466dc1ee8059ef5e1fc63ec5fc6d5f90fd01ed42`, `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` conferiu as 14 células `done`.
-A QA repetiu a jornada de aplicação da DOCS no PR simulado #412 e a validação do inventário da R8.
+Em `facf4e05ef0522d99e1d4ed75643aadb7ba4f931`, `python3 -B /tmp/l8a-qa-close-journeys.h4Oka33m/check-fresh-suite.py docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md /tmp/l8a-qa-close-final.3fbMIzln` conferiu as 15 células `done`. Cada contagem de marcas usou a saída nova de sua etapa em `tests/run-all.sh` no mesmo SHA. Os Checks em Python rodaram diretamente.
+A QA percorreu a aplicação da DOCS no PR simulado #412 e a validação do inventário da R8.
 
-| Incremento | Comando | Resultado no HEAD avaliado |
+| Incremento | Comando ou caso | Resultado no HEAD avaliado |
 |---|---|---|
-| F1 · `6e3cdbf9` e `dbac33da` | `bash tests/check-worker.sh` e o bloco do [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) | Check `1 1`. Controle e status mistos com tudo aplicado deram `ready <sha>`. Com o trecho pendente, rc 1 e divergência em `operations.md`. |
-| R1 · `89f5f7a5` | `bash tests/check-worker.sh` e os casos `q-empty` e `q-header` do bloco do F2 | Check `1 1`. Relatório publicado vazio ou só com cabeçalho deu rc 1 e `has no readable drift checklist`. |
-| R2 · `d5761ae1` | `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` e seus controles internos | Check `1`. O inventário real e a resolução só no vizinho deram rc 0. O item retirado ou resolvido em prosa deu rc 1. |
-| R3 · `4c9f4089` | `bash tests/check-worker.sh` e os casos `q-applied`, `q-pend` e `q-cross` do bloco do F2 | Check `1 1`. Com todos os trechos aplicados, a checklist regular deu rc 0 e `ready <sha>`. `pend` e `✗` em linha da checklist real deram rc 1 e `not-ready docs` com o status e SHA publicados. |
-| R4 · `877409a1` | `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` e `verify_open_issue` com variantes isoladas do item real | Check `1`. A citação em código foi aceita. A variante com a citação e a marca em prosa foi recusada com `a #533 tem marca de resolução no TODO`. |
-| F2 · `ed8b6cf8` | `bash tests/check-worker.sh` e o bloco do [F2](#f2--pr-ready-lê-um-exemplo-cercado-como-checklist-da-docs) | Check `1 1`. O exemplo cercado liberou o SHA publicado quando todos os trechos foram aplicados. O sensor também confirmou a recusa de trecho divergente, pendência real e relatório com só o exemplo. |
+| F1 · `6e3cdbf9` e `dbac33da` | Bloco do [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) | Check `1 1`. As duas variantes aplicadas devolveram o SHA publicado. O trecho divergente de `operations.md` bloqueou o PR. |
+| R1 · `89f5f7a5` | `q-empty` e `q-header` do F2 | Check `1 1`. O relatório vazio e a checklist só com cabeçalho deram rc 1 e `has no readable drift checklist`. |
+| R2 · `d5761ae1` e R4 · `877409a1` | `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` e `verify_open_issue` com variantes do item real em memória | Check `1` em cada célula. O inventário conferiu 50 casos e 12 controles. O item aberto e a marca citada em código passaram. A resolução em prosa e a retirada do item foram recusadas. |
+| R3 · `4c9f4089` | `q-applied`, `q-pend` e `q-cross` do F2 | Check `1 1`. A aplicação completa liberou o SHA. `pend` e `✗` na checklist publicada deram rc 1 com diagnóstico do status. |
+| F2 · `ed8b6cf8` | Bloco do [F2](#f2--pr-ready-lê-um-exemplo-cercado-como-checklist-da-docs) | Check `1 1`. O exemplo cercado preservou o `ready`. O sensor também confirmou a recusa com trecho divergente, pendência real ou somente o exemplo. |
+| R5 · `f2eefe97` | Bloco do [R5](#r5--pr-ready-com-delimitadores-recuados) | Check `1 1`. As duas variantes da REVIEW e o controle com três espaços devolveram `ready` com o SHA exato. Os controles de pendência real e de trecho divergente deram rc 1. |
 
-`bash tests/check-todo.sh --anchors TODO.md` retornou rc 0, com 69 âncoras conferidas.
+`bash tests/check-todo.sh --anchors TODO.md` retornou rc 0 com 70 âncoras conferidas.
+
+A consulta `git grep -n -E '^- \*\*Status:\*\* open([[:space:]]|$)' facf4e05ef0522d99e1d4ed75643aadb7ba4f931 -- docs/qa/bugs`
+retornou rc 1 e saída vazia. As duas células F1 e F2 apontam para as reproduções deste
+handoff. O cadastro conserva os registros históricos.
 
 ### Primeira passagem e reteste anterior
 
@@ -71,11 +76,12 @@ Os nove Checks conferiram, inclusive as duas asserções do F1 (`1 1`).
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | Quatorze incrementos `done` com seus Checks e commits. |
+| [checkpoint.md](checkpoint.md) | Quinze incrementos `done` com seus Checks e commits. |
 | [record-I2.md](record-I2.md) | Inventário de 50 casos, 12 controles e lacunas nas saídas originais da R8. |
 | [check-r8-record.py](check-r8-record.py) | Validação dos vínculos e do estado aberto da #533. |
 | [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) | Reprodução terminal e retestes do defeito. |
 | [F2](#f2--pr-ready-lê-um-exemplo-cercado-como-checklist-da-docs) | Reprodução original e reteste do falso bloqueio no PR simulado #412. |
+| [R5](#r5--pr-ready-com-delimitadores-recuados) | Reprodução e reteste da abertura e do fechamento recuados. |
 
 ### F1 — pr-ready com propostas de documentos com status mistos
 
@@ -196,6 +202,15 @@ A consulta ao cadastro de bugs do SHA avaliado foi
 `git grep -n -E '^- \*\*Status:\*\* open([[:space:]]|$)' 466dc1ee8059ef5e1fc63ec5fc6d5f90fd01ed42 -- docs/qa/bugs`.
 O comando devolveu rc 1 e saída vazia. Os vínculos de F1 e F2 apontam para este handoff.
 
+**Reteste após R5.** Em `facf4e05ef0522d99e1d4ed75643aadb7ba4f931`, `bash "$qa_dir/repro.sh"` retornou rc 0. O Check F1 imprimiu `1 1`.
+Os SHAs abaixo pertencem ao PR simulado.
+
+~~~text
+controle: head=791b8f44bb53f5a43ab2a000dd0902196f0c381c rc=0 ready 791b8f44bb53f5a43ab2a000dd0902196f0c381c
+aplicado: head=3e559b55d71125f50e4099cf850045268d56d4c6 rc=0 ready 3e559b55d71125f50e4099cf850045268d56d4c6
+pendente: head=4e1d1c19f352282f4ff01e8bf7710200148adee8 rc=1 not-ready docs: .claude/rules/operations.md (excerpt 1 differs at its published location) on 4e1d1c19f352282f4ff01e8bf7710200148adee8
+~~~
+
 ### F2 — pr-ready lê um exemplo cercado como checklist da DOCS
 
 **Jornada.** O responsável publica `45-docs.md` com todos os trechos aplicados e um exemplo
@@ -295,23 +310,98 @@ a regressão inclui cercas de til e de crase, trecho divergente, pendência na c
 e relatório com apenas o exemplo. Na sondagem do leitor, `bin/sdd _docs-proof-input proposals`
 retornou rc 0 e `B|.claude/rules/contract.md` para a mesma entrada que antes retornava `P|pend`.
 
+**Reteste após R5.** Em `facf4e05ef0522d99e1d4ed75643aadb7ba4f931`, `bash "$qa_dir/reproduzir-f2.sh"` retornou rc 0. O Check F2 imprimiu `1 1`.
+Os SHAs abaixo pertencem ao PR simulado.
+
+~~~text
+q-applied: head=8a2fedc170878f31971b2eb4f10da368ef183215 rc=0 ready 8a2fedc170878f31971b2eb4f10da368ef183215
+q-empty: head=3a3b031ce488af974f69e9d386d9ceaa894a7ec7 rc=1 not-ready docs: docs/handoffs/20990300-ready/45-docs.md has no readable drift checklist on 3a3b031ce488af974f69e9d386d9ceaa894a7ec7
+q-header: head=6718792c4e21753a7bc485ed54943af0eb6d8090 rc=1 not-ready docs: docs/handoffs/20990300-ready/45-docs.md has no readable drift checklist on 6718792c4e21753a7bc485ed54943af0eb6d8090
+q-pend: head=daa8ba74c3dd7ac7b150eb5b3abcfbcd570af609 rc=1 not-ready docs: docs/handoffs/20990300-ready/45-docs.md has a pending drift checklist status (pend) on daa8ba74c3dd7ac7b150eb5b3abcfbcd570af609
+q-cross: head=4b479b850aaf8f22734cf3d19770306d80a61840 rc=1 not-ready docs: docs/handoffs/20990300-ready/45-docs.md has a pending drift checklist status (✗) on 4b479b850aaf8f22734cf3d19770306d80a61840
+q-applied-example: head=03a99e4657f6dceacf6fdb40f24cbf7517d6c04a rc=0 ready 03a99e4657f6dceacf6fdb40f24cbf7517d6c04a
+~~~
+
+### R5 — pr-ready com delimitadores recuados
+
+**Jornada.** No PR simulado #412, o responsável publica `45-docs.md` com todos os trechos
+aplicados, revisão e recibo válidos. Em `qa-open`, quatro espaços antes de `~~~md` formam um
+exemplo de código indentado antes da checklist. Em `qa-close`, quatro espaços antes do til
+interno preservam a cerca externa ao redor do `pend` ilustrativo. `qa-three` recua os
+delimitadores externos três espaços. O [achado 1 da REVIEW](40-review-r3.md#achados-da-rodada)
+registra as duas recusas anteriores ao conserto `f2eefe97`.
+
+**Comando e entrada.** Na raiz do kit, o bloco monta os cinco relatórios e exercita
+`bin/sdd-worker pr-ready <diretório-da-missão> 412` com Git local e `gh` simulado.
+
+```bash
+qa_dir="$(mktemp -d /tmp/l8a-r5.XXXXXXXX)" || exit
+export L8A_QA_ROOT="$PWD"
+{
+  sed -e '/^# Check the complete set of documents/,$d' \
+    -e 's|^\. .*isolate-git\.sh"$|. "$L8A_QA_ROOT/tests/isolate-git.sh"|' \
+    -e 's|^ROOT=.*|ROOT="$L8A_QA_ROOT"|' tests/check-worker.sh
+  cat <<'REPRO'
+run_docs() {
+  PATH="$BOX/stub-ready:$PATH" GHFX="$BOX/ghfx/$1" worker pr-ready "$MD" "$PRN"
+  printf '%s: head=%s rc=%s %s\n' "$1" "$HEADNOW" "$W_RC" "$W_OUT"
+}
+
+printf '%s\n' '## Example of a Markdown opener' '' '    ~~~md' '' > "$BOX/qa-open.md"
+printf '%s\n' '~~~md' '    ~~~' '| Area | Document | Evidence | Status |' \
+  '|---|---|---|---|' '| Example | README.md | Awaiting review | pend |' '~~~' '' > "$BOX/qa-close.md"
+sed -e 's/^~~~md$/   ~~~md/' -e 's/^~~~$/   ~~~/' "$BOX/qa-close.md" > "$BOX/qa-three.md"
+
+for example in qa-open qa-close qa-three; do
+  cat "$BOX/$example.md" "$docs_report" > "$BOX/qa-r5.md"
+  docs_world "$example" "$docs_first" "$docs_second" "$docs_other" "$BOX/qa-r5.md"
+  run_docs "$example"
+  [ "$W_RC" = 0 ] && [ "$W_OUT" = "ready $HEADNOW" ] || exit 1
+done
+
+{
+  cat "$BOX/qa-close.md"
+  sed '/^| Operations |/a\| Tests | README.md | Awaiting review | pend |' "$docs_report"
+} > "$BOX/qa-r5-pending.md"
+docs_world qa-real-pending "$docs_first" "$docs_second" "$docs_other" "$BOX/qa-r5-pending.md"
+run_docs qa-real-pending
+[ "$W_RC" = 1 ] && [ "$W_OUT" = "not-ready docs: $H/20990300-ready/45-docs.md has a pending drift checklist status (pend) on $HEADNOW" ] || exit 1
+
+docs_world qa-stale-excerpt "$docs_first" "$docs_second" "$docs_old_other" "$BOX/qa-r5.md"
+run_docs qa-stale-excerpt
+[ "$W_RC" = 1 ] && [ "$W_OUT" = "not-ready docs: $docs_b (excerpt 1 differs at its published location) on $HEADNOW" ]
+REPRO
+} > "$qa_dir/reproduzir-r5.sh"
+bash "$qa_dir/reproduzir-r5.sh"
+```
+
+**Esperado e observado.** Em `facf4e05ef0522d99e1d4ed75643aadb7ba4f931`, `bash "$qa_dir/reproduzir-r5.sh"` retornou rc 0.
+As três variantes aplicadas devolveram o SHA publicado exato. As duas recusas esperadas
+identificaram a pendência real na checklist e o primeiro trecho divergente de `operations.md`.
+O Check R5 imprimiu `1 1`. Os SHAs abaixo pertencem ao PR simulado.
+
+~~~text
+qa-open: head=0d4aabc7b2b84dd9829bb1b22788e5cf9252422a rc=0 ready 0d4aabc7b2b84dd9829bb1b22788e5cf9252422a
+qa-close: head=db4e7b06e312c2937f18270bbf0cdda7bdd824ea rc=0 ready db4e7b06e312c2937f18270bbf0cdda7bdd824ea
+qa-three: head=cf60a0495b8106e0c333cf0e6ec736f9edb2f6f4 rc=0 ready cf60a0495b8106e0c333cf0e6ec736f9edb2f6f4
+qa-real-pending: head=961435be903e8235436a5bbda246c82372177547 rc=1 not-ready docs: docs/handoffs/20990300-ready/45-docs.md has a pending drift checklist status (pend) on 961435be903e8235436a5bbda246c82372177547
+qa-stale-excerpt: head=25da38581de24a2ba7dd10758088341111ec4ace rc=1 not-ready docs: .claude/rules/operations.md (excerpt 1 differs at its published location) on 25da38581de24a2ba7dd10758088341111ec4ace
+~~~
+
 ## Boot da próxima fase
 
-REVIEW começa pelo [checkpoint.md](checkpoint.md), com F2 concluído em `ed8b6cf8`.
-Em `466dc1ee8059ef5e1fc63ec5fc6d5f90fd01ed42`, `bin/sdd review-base 20261221-l8a-os-reincidentes` devolveu
-`base=d51cf907cb8a8f72b5b60448fffca30325e77345` a partir de `40-review-r2.md`.
-Calcule o alcance no HEAD da rodada e inspecione com `git show --remerge-diff <merge>` cada junção indicada.
+Leia o [checkpoint.md](checkpoint.md) e o [achado 1 da REVIEW r3](40-review-r3.md#achados-da-rodada).
+No HEAD avaliado, `bin/sdd review-base 20261221-l8a-os-reincidentes` devolveu
+`base=5586b5bf8ff5c61bdd0e40e51b279bae5fa5e1f1`, da r3. Recalcule o alcance no HEAD da rodada.
+Confira `git show f2eefe97 -- bin/sdd tests/check-worker.sh` e repita a reprodução do
+[R5](#r5--pr-ready-com-delimitadores-recuados). Ela deve liberar o SHA com a checklist válida
+e recusar pendência real ou trecho divergente. [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos)
+e [F2](#f2--pr-ready-lê-um-exemplo-cercado-como-checklist-da-docs) mantêm as reproduções de origem.
 
-Repita `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` e a reprodução do
-[F2](#f2--pr-ready-lê-um-exemplo-cercado-como-checklist-da-docs).
-No PR simulado #412, confira o SHA publicado com todos os trechos aplicados e os diagnósticos
-com pendência real, trecho divergente e checklist ausente. A reprodução do
-[F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) cobre os status mistos.
-
-Para R2 e R4, rode `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py`. O inventário confere os 50 casos e 12 controles
-e mantém a #533 aberta. Para a L7e, as duas provas em `bash tests/check-worker.sh`
+`SDD_MUTATION_FIXTURE_ROOT="$PWD" bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` mede todos os incrementos. Para R2 e R4, `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` confere os 50 casos, os 12 controles e o título aberto da #533.
+Para o item compartilhado com a L7e, as duas provas de I7 em `bash tests/check-worker.sh`
 são `rendered worker preserves PR arguments and awk input` e `rendered run passes the selected mission`.
-Ambas apontam para `b2b7cafbb5586b1a3d8a65995a40d57e928cf48f`.
+As duas apontam para `b2b7cafbb5586b1a3d8a65995a40d57e928cf48f`.
 
 ## Pendências / Decisions for a Human
 
@@ -319,11 +409,16 @@ Nenhuma decisão humana surgiu nas jornadas revalidadas.
 
 ## Riscos e não-feitos
 
-- A #533 continua aberta conforme o critério de prova original. A rodada final de mutação recebe
-  os IDs e os campos que faltam no [inventário da R8](record-I2.md#pendências-para-a-rodada-final-de-mutação).
-- A adequação de `.claude/rules/anatomia-do-agente.md` segue para proposta em DOCS, conforme o plano.
+- Na rodada paralela, I3, I5 e I6 retornaram rc 1 após exceder o prazo da fixture headless. A suíte simultânea registrou falhas de autonomia. O veredito usa a suíte repetida sem concorrência e as asserções conferidas sobre essa saída.
+- A #533 segue aberta. Os campos sem prova original seguem discriminados por caso e controle para a rodada final de mutação. [Inventário da R8](record-I2.md#pendências-para-a-rodada-final-de-mutação)
+- A adequação de `.claude/rules/anatomia-do-agente.md` segue para proposta em DOCS conforme o plano.
 - Três casos nativos do Codex ficaram fora desta execução pelo opt-in de `SDD_TEST_NATIVE_CODEX`.
 
 ## Achados fora de escopo
 
-Nenhum achado novo fora de escopo foi confirmado. Os registros de evidência abertos pela REVIEW r2 ficam no [TODO.md](../../../TODO.md).
+O README do cadastro atribui a edição de `Status:` só às skills. A seção 4 do
+`sdd-qa` manda registrar `verified` no bug vinculado quando o Check e a jornada passam na
+rota offline. A divergência foi registrada na seção Comentário e registro do TODO.
+[README do cadastro](../../qa/README.md#relationship-with-the-sdd-pipeline) · [Instruções de QA](../../../agents/sdd-qa.md) · [TODO.md](../../../TODO.md)
+
+O registro sobre a saída da busca de símbolos da REVIEW r1 segue na mesma seção do TODO.
