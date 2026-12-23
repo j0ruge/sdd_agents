@@ -2,9 +2,9 @@
 missao: 20261221-l8a-os-reincidentes
 fase: EXEC
 status: done
-sessao: 01a2a1e9-413a-7873-8d3e-5d07ad5ed878
-data: 2026-12-23 06:55
-gate: `bash tests/run-all.sh` na árvore de `877409a105296b6fa60a38ac376054732addcfda` com a célula do R4 atualizada → rc 0 em 23 etapas, com 153 sondas do worker, 3 casos nativos do Codex pulados pelo opt-in e 1.040 âncoras do catálogo válidas. `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` na mesma árvore → rc 0, 13 Checks verdes, R3 imprimiu `1 1` e R4 imprimiu `1`.
+sessao: 01a2a2d8-f80e-72f2-96dd-e5dede6278ea
+data: 2026-12-23 10:23
+gate: "`bash tests/run-all.sh` com o conserto `ed8b6cf8a7efeca0d35e8159f06c2607f6dffb6d` → rc 0 em 23 etapas, 154 sondas do worker, três casos nativos do Codex pulados pelo opt-in e 1.040 âncoras do catálogo válidas. A suíte começou com o diff no disco antes do commit e a validação do TODO leu as âncoras já atualizadas. `bash tests/check-checkpoint.sh --red docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md --only F2` em `ed8b6cf8a7efeca0d35e8159f06c2607f6dffb6d` mediu `1 1` e acusou que o Check já estava verde. A reprodução F2 do handoff de QA retornou rc 0 no PR simulado #412. `bash tests/check-checkpoint.sh --check docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` aceitou as 14 linhas com F2 atualizado."
 ---
 
 # Handoff — EXEC — Os reincidentes
@@ -14,16 +14,16 @@ gate: `bash tests/run-all.sh` na árvore de `877409a105296b6fa60a38ac376054732ad
 
 ## TL;DR
 
-O `pr-ready` recusa a checklist DOCS publicada com status pendente.
-O verificador da #533 aceita citações em código e exige que o item permaneça aberto enquanto faltar prova original.
-A suíte completa e os 13 Checks passaram. A QA retoma pelo PR simulado e pelo inventário da R8.
+O `pr-ready` ignora exemplos cercados ao localizar a checklist DOCS e recusa pendências reais.
+O F2 passou na suíte completa e na reprodução da QA no PR simulado #412.
+A #533 segue aberta pelas lacunas na prova original. A QA retoma pelo cenário F2 e pelo inventário da R8.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado
-- **Commit testado** `877409a1`
-- **Working tree durante a suíte e os Checks** a célula do R4 e o horário do checkpoint foram atualizados sobre o commit testado
-- **Suíte** `bash tests/run-all.sh` → rc 0 em 23 etapas, com 153 sondas do worker, 3 casos nativos do Codex pulados pelo opt-in e 1.040 âncoras do catálogo válidas
+- **Commit do conserto** `ed8b6cf8`
+- **Working tree durante a suíte** o código e as sondas começaram no disco e foram commitados durante a execução. As duas âncoras deslocadas do TODO foram atualizadas antes da etapa que as confere.
+- **Suíte** `bash tests/run-all.sh` → rc 0 em 23 etapas, com 154 sondas do worker, três casos nativos do Codex pulados pelo opt-in e 1.040 âncoras do catálogo válidas.
 - **E2E** `E2E_CMD` vazio. As jornadas do kit usam repositórios e PRs simulados.
 
 ## O que foi feito
@@ -64,6 +64,17 @@ A suíte completa e os 13 Checks passaram. A QA retoma pelo PR simulado e pelo i
   deram rc 1, inclusive com uma citação em código no mesmo item. O Check imprimiu `1` e as
   13 sabotagens do diff foram detectadas.
 
+### Retorno da QA — F2
+
+- `ed8b6cf8` — O leitor compartilhado da checklist reaproveita a detecção de cercas do runner
+  ao buscar o cabeçalho. O recorte de `tests/check-worker.sh` retornou rc 1 sobre `55d746a9`
+  com a nova sonda e rc 0 com a correção. A sonda exige o SHA publicado com a aplicação
+  completa e confirma a recusa de um trecho divergente, de um status pendente real e de um
+  relatório que só contém o exemplo cercado. O Check do F2 imprimiu `1 1`.
+- No bloco de reprodução do F2, `q-applied` e `q-applied-example` retornaram `ready <sha>`
+  com rc 0. `q-empty`, `q-header`, `q-pend` e `q-cross` retornaram rc 1 com
+  `not-ready docs`. `bash tests/check-todo.sh --anchors TODO.md` conferiu as 69 âncoras.
+
 ## Artefatos
 
 | Arquivo | O que contém |
@@ -98,7 +109,13 @@ Leia [00-missao.md](00-missao.md), [01-plano.md](01-plano.md) e
 rode `bash tests/run-all.sh` e
 `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md`.
 
-No PR simulado #412, repita o [F1 do handoff de QA](30-handoff-qa.md#f1--pr-ready-com-propostas-de-documentos-com-status-mistos)
+No PR simulado #412, comece pelo bloco do
+[F2 do handoff de QA](30-handoff-qa.md#f2--pr-ready-lê-um-exemplo-cercado-como-checklist-da-docs).
+O cenário `q-applied-example` deve retornar `ready <sha>` com o SHA publicado. Em
+`tests/check-worker.sh`, confira também os diagnósticos quando a checklist real tem pendência,
+quando falta um trecho e quando o relatório contém apenas o exemplo.
+
+Repita o [F1 do handoff de QA](30-handoff-qa.md#f1--pr-ready-com-propostas-de-documentos-com-status-mistos)
 e as sondas R1 e R3 em `tests/check-worker.sh`. Confira `ready <sha>` com todos os trechos
 aplicados e `not-ready docs` com trecho pendente, relatório vazio, checklist só com cabeçalho
 ou status pendente na checklist. Para R2 e R4, rode
