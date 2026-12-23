@@ -2,6 +2,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 MISSION = Path(__file__).resolve().parent
 ROOT = MISSION.parents[2]
@@ -130,7 +131,15 @@ def verify_open_issue(todo):
     items = re.split(r"(?m)^(?=- |### )", section[1])
     matches = [item for item in items if item.startswith(f"- [ ] **{ISSUE_TITLE}** —")]
     require(len(matches) == 1, "a #533 deve constar uma única vez como item aberto do TODO")
-    require(not re.search(r"\bRESOLVED by\b", matches[0]), "a #533 tem marca de resolução no TODO")
+    with NamedTemporaryFile() as candidate:
+        Path(candidate.name).write_text(todo, encoding="utf-8")
+        resolved = subprocess.check_output(
+            ["bash", "tests/check-todo.sh", "--resolved", candidate.name], cwd=ROOT, encoding="utf-8"
+        )
+    require(
+        not any(row.endswith(f"\t{ISSUE_TITLE}") for row in resolved.splitlines()),
+        "a #533 tem marca de resolução no TODO",
+    )
 
 
 def selftest_open_issue():
@@ -138,6 +147,7 @@ def selftest_open_issue():
     item = f"- [ ] **{ISSUE_TITLE}** — faltam saídas\n"
     resolution = "  RESOLVED by 24f1523f\n"
     verify_open_issue(section + item + "- [ ] **Outro item** — resolvido\n" + resolution)
+    verify_open_issue(section + item + "  Direção: citar `RESOLVED by 24f1523f` como exemplo.\n")
     for case, body in (("retirado", ""), ("resolvido", item + resolution)):
         try:
             verify_open_issue(section + body)
@@ -160,6 +170,7 @@ def main():
         return 1
     print("I2: 50 casos e 12 controles conferidos. Sete controles negativos passaram.")
     print("I2: item aberto sem resolução enquanto faltar prova original")
+    print("I2: referência em código não marca a issue como resolvida")
     return 0
 
 
