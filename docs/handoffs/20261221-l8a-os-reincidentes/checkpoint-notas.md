@@ -109,3 +109,23 @@
 - 2026-12-22 23:44 · `R2` · Na base `f7638fdb`, `bash tests/run-all.sh` retornou 0 e a reprodução em cópia isolada aceitou a retirada e a resolução da #533 com rc 0. Em `d5761ae1`, ambas passaram a retornar rc 1. O item aberto e a resolução só no vizinho retornaram rc 0. O inventário conferiu 50 casos e 12 controles. As sabotagens rodaram em grupo próprio, com 10 s e 256 MiB por processo. A suíte retornou 0 em 23 etapas, com 152 sondas do worker, 3 casos nativos do Codex pulados pelo opt-in e 1.040 âncoras do catálogo válidas. As 67 âncoras do TODO e os 11 Checks do checkpoint passaram. R2 imprimiu 1 e a #533 segue aberta.
 - 2026-12-23 01:24 · `QA` · Reteste em c8805333 deu rc 0 na suíte (23 etapas, 152 sondas do worker, 3 casos nativos pulados) e nos 11 Checks. O F1 voltou a distinguir trecho aplicado de pendente, o R1 recusou o relatório vazio e só com cabeçalho, e o R2 recusou retirar ou resolver a #533. A #533 segue aberta. Ver `30-handoff-qa.md`.
 - 2026-12-23 03:48 · `REVIEW` · r2 confirmou os casos originais de R1 e R2. Achado 1 virou R3 pela prontidão com status pendente e achado 2 virou R4 pela recusa de uma menção em código no item aberto. Nota geral B.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: varredura limitada à primeira linha → o cenário misto liberou o PR, rc 0, e a sonda falhou, rc 1.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: classificação P ignorada → a checklist com ✗ liberou o PR, rc 0, e a sonda falhou, rc 1.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: retorno após status pendente trocado por prontidão → a checklist com pend liberou o PR, rc 0, e a sonda falhou, rc 1.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: resultado acumulado iniciado com erro → a sonda recusou o resultado, rc 1.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: entrada da iteração trocada de ✗ para ✅ → a resposta ready do controle divergiu da recusa esperada, rc 1 na sonda.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: coluna Status renomeada → o diagnóstico de checklist ilegível divergiu do diagnóstico de pendência, rc 1 na sonda.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: linha isolada publicada com n/a → a resposta ready divergiu da recusa esperada, rc 1 na sonda.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: publicação da variante isolada trocada pelo relatório com propostas → o diagnóstico de trecho divergente falhou na sonda, rc 1.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: checagem do retorno da variante isolada trocada para rc 0 → a recusa correta ficou vermelha na sonda, rc 1.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: conclusão do laço retirada → a sonda em Bash recusou a sintaxe, rc 2.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: linha pendente do cenário misto trocada por n/a → a resposta ready ficou vermelha na sonda, rc 1.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: publicação do cenário misto trocada pelo relatório original → a resposta ready ficou vermelha na sonda, rc 1.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: checagem de retorno do cenário misto trocada para rc 0 → a recusa correta ficou vermelha na sonda, rc 1.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: condição que publica o verde invertida → a sonda caiu no relato de falha, rc 1.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: marca verde omitida → a sonda saiu com rc 0, mas o Check perdeu a marca de recusa.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: ramo else retirado → a sonda emitiu falha mesmo com o caso verde, rc 1.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: marca vermelha omitida com o worker da base → a sonda saiu com rc 0, mas o Check ficou sem a marca de recusa.
+- 2026-12-23 04:58 · `R3` · R3 sabotage: delimitador fi retirado → a sonda em Bash recusou a sintaxe, rc 2.
+- 2026-12-23 04:58 · `R3` · As sondas de sabotagem executaram em cópia isolada, com grupo próprio, teto de 35 s e 256 MiB de memória virtual por processo. Os controles sem alteração passaram antes e depois. As linhas em branco separam blocos e não têm efeito funcional. As instruções do guia e do ato de merge foram conferidas com a mensagem emitida.
+- 2026-12-23 04:58 · `R3` · Na base `0578986d`, `bash tests/run-all.sh` retornou 0 e a reprodução isolada devolveu `ready` com rc 0 para ✗, pend e pend ao lado de propostas aplicadas. Em `4c9f4089`, os três cenários passaram a devolver rc 1 com `not-ready docs`, o status e o SHA. O controle de trechos aplicados devolveu o SHA exato com rc 0. O Check imprimiu `1 1` na etapa do worker. A suíte retornou 0 em 23 etapas, com 153 sondas do worker, três casos nativos do Codex pulados e 1.040 âncoras do catálogo válidas. As 69 âncoras do TODO passaram, incluindo quatro realocadas. R4 segue pendente.
