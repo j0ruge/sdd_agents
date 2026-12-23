@@ -1,6 +1,6 @@
 ---
 missao: 20261221-l8a-os-reincidentes
-atualizado: 2026-12-22 22:32
+atualizado: 2026-12-23 03:48
 ---
 
 # Checkpoint — Os reincidentes
@@ -18,6 +18,8 @@ atualizado: 2026-12-22 22:32
 | F1 | Conferir propostas com status mistos em `pr-ready` conforme o F1 do `30-handoff-qa.md` | `o=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    pr-ready accepts applied DOCS with mixed checklist statuses' <<< "$o"; true) && b=$(grep -Fxc '  ok    pr-ready still blocks an unapplied DOCS excerpt with mixed checklist statuses' <<< "$o"; true) && echo "$a $b"` → `1 1` | done | dbac33da |
 | R1 | Recusar relatório DOCS publicado sem checklist legível e repetir a jornada de aplicação | `o=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    pr-ready refuses a published DOCS report without a checklist' <<< "$o"; true) && b=$(grep -Fxc '  ok    pr-ready checks every proposed excerpt at the PR head' <<< "$o"; true) && echo "$a $b"` → `1 1` | done | 89f5f7a5 |
 | R2 | Verificar que a #533 segue aberta e sem resolução enquanto faltar prova original | `o=$(python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py) && grep -Fxc 'I2: item aberto sem resolução enquanto faltar prova original' <<< "$o"` → `1` | done | d5761ae1 |
+| R3 | Recusar no PR publicado uma checklist DOCS com status pendente e repetir a jornada aplicada | `o=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    pr-ready refuses pending DOCS checklist rows' <<< "$o"; true) && b=$(grep -Fxc '  ok    pr-ready checks every proposed excerpt at the PR head' <<< "$o"; true) && echo "$a $b"` → `1 1` | pending | — |
+| R4 | Aceitar a #533 aberta quando o token de resolução aparece só em código | `o=$(python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py) && grep -Fxc 'I2: referência em código não marca a issue como resolvida' <<< "$o"` → `1` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
 

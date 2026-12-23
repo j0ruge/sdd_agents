@@ -159,6 +159,20 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
+- [ ] **O zero do cadastro de bugs do F1 da L8a carece da saída da consulta** —
+  `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md:168`
+  (`cadastro de`) — a frase afirma zero bugs abertos vinculados ao F1 sem registrar a consulta.
+  Direção: vincular o comando e seu resultado no SHA avaliado, incluindo o zero.
+  Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/40-review-r2.md`
+  — descoberto por `sdd-reviewer` na missão `20261221-l8a-os-reincidentes` (2026-12-23)
+
+- [ ] **O resultado da busca de símbolos órfãos da r1 da L8a carece da saída da varredura** —
+  `docs/handoffs/20261221-l8a-os-reincidentes/40-review-r1.md:103`
+  (`Nenhum símbolo órfão confirmado`) — a conclusão da busca não aponta sua saída.
+  Direção: preservar o resultado da varredura por símbolo no mesmo SHA do relatório.
+  Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/40-review-r2.md`
+  — descoberto por `sdd-reviewer` na missão `20261221-l8a-os-reincidentes` (2026-12-23)
+
 - [ ] **A contagem da varredura de credenciais da r15 carece do resultado bruto** —
   `docs/handoffs/20261130-sdd-delta-checks/40-review-r15.md:64` (`Regex e Gitleaks`)
   O relatório informa os zeros, mas a saída da medição não está vinculada.
