@@ -2,9 +2,9 @@
 missao: 20261221-l8a-os-reincidentes
 fase: EXEC
 status: done
-sessao: 01a2a06d-faeb-7410-aefb-2c61e5a6c876
-data: 2026-12-22 23:44
-gate: `bash tests/run-all.sh` na árvore de `d5761ae12ed9f434dd1d8dbae158668640ffe664` com a célula do R2 atualizada → rc 0 em 23 etapas, com 152 sondas do worker e 3 casos nativos do Codex pulados pelo opt-in. `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` na mesma árvore → rc 0, 11 Checks verdes.
+sessao: 01a2a1e9-413a-7873-8d3e-5d07ad5ed878
+data: 2026-12-23 06:55
+gate: `bash tests/run-all.sh` na árvore de `877409a105296b6fa60a38ac376054732addcfda` com a célula do R4 atualizada → rc 0 em 23 etapas, com 153 sondas do worker, 3 casos nativos do Codex pulados pelo opt-in e 1.040 âncoras do catálogo válidas. `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` na mesma árvore → rc 0, 13 Checks verdes, R3 imprimiu `1 1` e R4 imprimiu `1`.
 ---
 
 # Handoff — EXEC — Os reincidentes
@@ -14,16 +14,16 @@ gate: `bash tests/run-all.sh` na árvore de `d5761ae12ed9f434dd1d8dbae158668640f
 
 ## TL;DR
 
-O R1 recusa relatórios DOCS publicados sem checklist legível.
-O R2 exige que a #533 permaneça aberta no TODO enquanto faltarem saídas originais da R8.
-A suíte completa e os 11 Checks passaram. A QA retoma pelo PR simulado e pelo inventário da R8.
+O `pr-ready` recusa a checklist DOCS publicada com status pendente.
+O verificador da #533 aceita citações em código e exige que o item permaneça aberto enquanto faltar prova original.
+A suíte completa e os 13 Checks passaram. A QA retoma pelo PR simulado e pelo inventário da R8.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado
-- **Commit testado** `d5761ae1`
-- **Working tree durante os Checks** a célula do R2 e o horário do checkpoint foram atualizados sobre o commit testado
-- **Suíte** `bash tests/run-all.sh` → rc 0 em 23 etapas, com 152 sondas do worker e 3 casos nativos do Codex pulados pelo opt-in
+- **Commit testado** `877409a1`
+- **Working tree durante a suíte e os Checks** a célula do R4 e o horário do checkpoint foram atualizados sobre o commit testado
+- **Suíte** `bash tests/run-all.sh` → rc 0 em 23 etapas, com 153 sondas do worker, 3 casos nativos do Codex pulados pelo opt-in e 1.040 âncoras do catálogo válidas
 - **E2E** `E2E_CMD` vazio. As jornadas do kit usam repositórios e PRs simulados.
 
 ## O que foi feito
@@ -47,11 +47,22 @@ A suíte completa e os 11 Checks passaram. A QA retoma pelo PR simulado e pelo i
 - R1 · `89f5f7a5` — No PR simulado #412, o worker devolve `not-ready docs` com o caminho
   do relatório para o arquivo vazio e para o que contém só o cabeçalho. A jornada com todos
   os trechos aplicados, o controle só com `n/a` e o histórico legado continuam verdes.
-- R2 · `d5761ae1` — O verificador exige que o título exato da #533 conste uma vez na seção
-  aberta do TODO, sem `RESOLVED by` no próprio item. Em cópia isolada, a retirada e a marca
+- R2 · `d5761ae1` — O verificador passou a exigir o título exato da #533 uma vez na seção
+  aberta do TODO e procurava `RESOLVED by` no corpo por busca textual. Em cópia isolada, a retirada e a marca
   de resolução saíram de rc 0 para rc 1. Também foram recusados caixa marcada, título duplicado,
   título fora da seção aberta e seção sem marcador. O controle com resolução só no vizinho
   retornou rc 0, assim como o inventário real de 50 casos e 12 controles.
+
+### Retorno da REVIEW r2 — R3 e R4
+
+- R3 · `4c9f4089` — O `pr-ready` devolve `not-ready docs` quando a checklist publicada contém
+  `✗` ou `pend`, inclusive ao lado de propostas aplicadas. Com todos os trechos aplicados e a
+  checklist regular, retorna o SHA publicado exato. O Check imprimiu `1 1`.
+- R4 · `877409a1` — O verificador usa `tests/check-todo.sh --resolved` para identificar uma
+  resolução válida em prosa no corpo do item com o título exato da #533. A citação em código
+  no item real saiu de rc 1 para rc 0. Em cópia isolada, a retirada do item e a marca em prosa
+  deram rc 1, inclusive com uma citação em código no mesmo item. O Check imprimiu `1` e as
+  13 sabotagens do diff foram detectadas.
 
 ## Artefatos
 
@@ -88,12 +99,13 @@ rode `bash tests/run-all.sh` e
 `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md`.
 
 No PR simulado #412, repita o [F1 do handoff de QA](30-handoff-qa.md#f1--pr-ready-com-propostas-de-documentos-com-status-mistos)
-e o R1. Confira `ready <sha>` com todos os trechos aplicados e `not-ready docs` com trecho
-pendente, relatório vazio ou checklist só com cabeçalho. A célula R1 exige a recusa e a jornada
-de aplicação em `tests/check-worker.sh`. Para o R2, rode
+e as sondas R1 e R3 em `tests/check-worker.sh`. Confira `ready <sha>` com todos os trechos
+aplicados e `not-ready docs` com trecho pendente, relatório vazio, checklist só com cabeçalho
+ou status pendente na checklist. Para R2 e R4, rode
 `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py`.
-O rc 0 exige o inventário fiel e o título aberto sem resolução. Em cópia isolada, retire
-o item ou acrescente `RESOLVED by 24f1523f` ao seu corpo e confira rc 1 em cada caso.
+O rc 0 exige o inventário fiel e o título aberto sem resolução. Em cópia isolada, cite
+`` `RESOLVED by 24f1523f` `` em código no corpo do item e confira rc 0. Repita com a marca
+em prosa ou com o item retirado e confira rc 1 em cada caso.
 
 Use os cenários em `tests/check-gates.sh` e `tests/check-worker.sh` para percorrer `review-base`,
 `review-briefing`, `review-findings`, `pr-ready` e a renderização de `/sdd-worker` em checkout e PR
@@ -121,4 +133,4 @@ O teste usa um repositório Git temporário.
 
 ## Achados fora de escopo
 
-Sem novos achados fora de escopo no I8, no F1 ou no retorno da REVIEW r1.
+Os achados 3 e 4 da REVIEW r2 seguem na seção aberta do [TODO.md](../../../TODO.md).

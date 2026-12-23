@@ -129,3 +129,18 @@
 - 2026-12-23 04:58 · `R3` · R3 sabotage: delimitador fi retirado → a sonda em Bash recusou a sintaxe, rc 2.
 - 2026-12-23 04:58 · `R3` · As sondas de sabotagem executaram em cópia isolada, com grupo próprio, teto de 35 s e 256 MiB de memória virtual por processo. Os controles sem alteração passaram antes e depois. As linhas em branco separam blocos e não têm efeito funcional. As instruções do guia e do ato de merge foram conferidas com a mensagem emitida.
 - 2026-12-23 04:58 · `R3` · Na base `0578986d`, `bash tests/run-all.sh` retornou 0 e a reprodução isolada devolveu `ready` com rc 0 para ✗, pend e pend ao lado de propostas aplicadas. Em `4c9f4089`, os três cenários passaram a devolver rc 1 com `not-ready docs`, o status e o SHA. O controle de trechos aplicados devolveu o SHA exato com rc 0. O Check imprimiu `1 1` na etapa do worker. A suíte retornou 0 em 23 etapas, com 153 sondas do worker, três casos nativos do Codex pulados e 1.040 âncoras do catálogo válidas. As 69 âncoras do TODO passaram, incluindo quatro realocadas. R4 segue pendente.
+- 2026-12-23 06:55 · `R4` · R4 sabotage: importação de `NamedTemporaryFile` retirada → a sonda falhou com `NameError`, rc 1.
+- 2026-12-23 06:55 · `R4` · R4 sabotage: diretório temporário trocado por caminho inexistente → a sonda recusou a abertura do arquivo, rc 1.
+- 2026-12-23 06:55 · `R4` · R4 sabotage: gravação da cópia do TODO omitida → o leitor recusou a falta do marcador da seção aberta com rc 99, e a sonda saiu com rc 1.
+- 2026-12-23 06:55 · `R4` · R4 sabotage: captura da saída trocada por objeto de processo → a sonda falhou ao separar as linhas, rc 1.
+- 2026-12-23 06:55 · `R4` · R4 sabotage: modo `--resolved` trocado por `--count` → o autoteste detectou que a sonda aceitou o item resolvido, rc 1.
+- 2026-12-23 06:55 · `R4` · R4 sabotage: fechamento da chamada do leitor retirado → a sonda recusou a sintaxe, rc 1.
+- 2026-12-23 06:55 · `R4` · R4 sabotage: chamada à asserção trocada por conversão booleana → a sonda recusou a assinatura da chamada, rc 1.
+- 2026-12-23 06:55 · `R4` · R4 sabotage: comparação por título trocada por teste sobre a saída inteira → a resolução no vizinho voltou a acusar a #533, rc 1.
+- 2026-12-23 06:55 · `R4` · R4 sabotage: argumento do diagnóstico retirado → a sonda encontrou a chamada incompleta, rc 1.
+- 2026-12-23 06:55 · `R4` · R4 sabotage: fechamento da asserção retirado → a sonda recusou a sintaxe, rc 1.
+- 2026-12-23 06:55 · `R4` · R4 sabotage: busca textual anterior recolocada → a citação em código voltou a acusar resolução, rc 1.
+- 2026-12-23 06:55 · `R4` · R4 sabotage: citação do caso positivo trocada por resolução em prosa → a sonda acusou a resolução, rc 1.
+- 2026-12-23 06:55 · `R4` · R4 sabotage: impressão da marca verde retirada → a sonda saiu com rc 0, mas o Check perdeu a marca.
+- 2026-12-23 06:55 · `R4` · As sabotagens rodaram em cópia isolada, com grupo de processos próprio, teto de 12 s e 256 MiB de memória virtual. O controle passou antes e depois. A linha em branco separa funções.
+- 2026-12-23 06:55 · `R4` · Na base `7098d379`, `bash tests/run-all.sh` saiu com rc 0 e o novo caso positivo reproduziu a recusa da citação em código com rc 1. Em `877409a1`, a citação passou com rc 0. A marca em prosa, a marca em prosa junto à citação e a retirada do item deram rc 1. A suíte final saiu com rc 0 em 23 etapas, com 153 sondas do worker, três casos nativos do Codex pulados e 1.040 âncoras do catálogo válidas. O checkpoint teve 13 Checks verdes. O TODO teve 69 âncoras válidas. A #533 segue aberta pelas lacunas da prova original.
