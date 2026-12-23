@@ -15,6 +15,7 @@ RECORD_LINK = f"[Inventário de evidências do R8](../{MISSION.name}/{RECORD})"
 INCOMPLETE = "**Completude da prova original:** incompleta"
 MISSING = "não recuperado"
 NOTE_PREFIX = " · `R8` · R8 sabotage: "
+ISSUE_TITLE = "O handoff de R8 da L5b não vincula a saída das sabotagens aos resultados"
 
 
 def historical_lines(path):
@@ -123,17 +124,42 @@ def selftest(handoff, record, expected):
             raise ValueError(f"o autoteste aceitou um registro inválido: {diagnostic}")
 
 
+def verify_open_issue(todo):
+    section = re.search(r"(?ms)^## [^\n]*\n<!-- sdd:open -->[ \t]*\n(.*?)(?=^## |\Z)", todo)
+    require(section is not None, "falta a seção aberta do TODO")
+    items = re.split(r"(?m)^(?=- |### )", section[1])
+    matches = [item for item in items if item.startswith(f"- [ ] **{ISSUE_TITLE}** —")]
+    require(len(matches) == 1, "a #533 deve constar uma única vez como item aberto do TODO")
+    require(not re.search(r"\bRESOLVED by\b", matches[0]), "a #533 tem marca de resolução no TODO")
+
+
+def selftest_open_issue():
+    section = "## Aberto\n<!-- sdd:open -->\n"
+    item = f"- [ ] **{ISSUE_TITLE}** — faltam saídas\n"
+    resolution = "  RESOLVED by 24f1523f\n"
+    verify_open_issue(section + item + "- [ ] **Outro item** — resolvido\n" + resolution)
+    for case, body in (("retirado", ""), ("resolvido", item + resolution)):
+        try:
+            verify_open_issue(section + body)
+        except ValueError:
+            continue
+        raise ValueError(f"o autoteste aceitou o item {case}")
+
+
 def main():
     try:
         handoff = (ROOT / HANDOFF).read_text(encoding="utf-8")
         record = (MISSION / RECORD).read_text(encoding="utf-8")
         expected = expected_rows()
         verify(handoff, record, expected)
+        verify_open_issue((ROOT / "TODO.md").read_text(encoding="utf-8"))
         selftest(handoff, record, expected)
+        selftest_open_issue()
     except (OSError, subprocess.CalledProcessError, ValueError) as error:
         print(f"I2: {error}", file=sys.stderr)
         return 1
     print("I2: 50 casos e 12 controles conferidos. Sete controles negativos passaram.")
+    print("I2: item aberto sem resolução enquanto faltar prova original")
     return 0
 
 

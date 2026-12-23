@@ -6,6 +6,9 @@ Data do inventário — 2026-12-22 03:12
 
 A #533 permanece aberta. O inventário cobre os 50 casos registrados pelo EXEC e os controles
 citados antes e depois das sabotagens. As fontes versionadas preservam o resultado resumido.
+Enquanto houver lacunas, `check-r8-record.py` exige que o título exato da #533 apareça uma vez
+na seção aberta do `TODO.md` e recusa uma marca `RESOLVED by` no próprio item.
+
 Na tabela, **SHA executado** é o SHA observado na execução individual. **rc** é o código de
 saída do processo da sonda, e **Saída bruta** é o registro original dessa execução. O aviso
 `teto de 12 s` e as referências ao marcador verde constam das notas como resultados resumidos.
