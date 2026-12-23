@@ -1,6 +1,6 @@
 ---
 missao: 20261221-l8a-os-reincidentes
-atualizado: 2026-12-22 21:06
+atualizado: 2026-12-22 22:04
 ---
 
 # Checkpoint — Os reincidentes
@@ -16,7 +16,7 @@ atualizado: 2026-12-22 21:06
 | I7 | Preservar o PR, o registro do awk e a missão de sdd run | `o=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    rendered worker preserves PR arguments and awk input' <<< "$o"); b=$(grep -Fxc '  ok    rendered run passes the selected mission' <<< "$o"); echo "$a $b"` → `1 1` | done | b2b7cafb |
 | I8 | Provar o fechamento antes e depois da retirada do TODO | `python3 -B tests/test_planner_contract.py PlannerContractTest.test_resolved_todo_after_cleanup >/dev/null; echo $?` → `0` | done | bb7fceb1 |
 | F1 | Conferir propostas com status mistos em `pr-ready` conforme o F1 do `30-handoff-qa.md` | `o=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    pr-ready accepts applied DOCS with mixed checklist statuses' <<< "$o"; true) && b=$(grep -Fxc '  ok    pr-ready still blocks an unapplied DOCS excerpt with mixed checklist statuses' <<< "$o"; true) && echo "$a $b"` → `1 1` | done | dbac33da |
-| R1 | Recusar relatório DOCS publicado sem checklist legível e repetir a jornada de aplicação | `o=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    pr-ready refuses a published DOCS report without a checklist' <<< "$o"; true) && b=$(grep -Fxc '  ok    pr-ready checks every proposed excerpt at the PR head' <<< "$o"; true) && echo "$a $b"` → `1 1` | pending | — |
+| R1 | Recusar relatório DOCS publicado sem checklist legível e repetir a jornada de aplicação | `o=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    pr-ready refuses a published DOCS report without a checklist' <<< "$o"; true) && b=$(grep -Fxc '  ok    pr-ready checks every proposed excerpt at the PR head' <<< "$o"; true) && echo "$a $b"` → `1 1` | done | 89f5f7a5 |
 | R2 | Verificar que a #533 segue aberta e sem resolução enquanto faltar prova original | `o=$(python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py) && grep -Fxc 'I2: item aberto sem resolução enquanto faltar prova original' <<< "$o"` → `1` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)

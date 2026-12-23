@@ -63,3 +63,24 @@
 - 2026-12-22 19:35 · `F1` · No SHA `1e3ff426868ac52071950b96d84bca9e45041c57`, o reteste do PR simulado #412 pelo bloco de `30-handoff-qa.md` retornou rc 0. O trecho aplicado liberou o SHA publicado e o pendente foi recusado com a divergência em `operations.md`. `tests/run-all.sh` retornou rc 0 em 23 etapas, com 151 sondas do worker e três casos nativos do Codex pulados pelo opt-in. Os nove Checks passaram e a célula F1 imprimiu `1 1`.
 - 2026-12-22 21:06 · `R1` · REVIEW r1, achado 1 (I6). No PR simulado 412, o relatório publicado vazio liberou o SHA com dois destinos pendentes. A prova exige a recusa do relatório sem checklist e a jornada da aplicação.
 - 2026-12-22 21:06 · `R2` · REVIEW r1, achado 2 (I2). Em cópia, a retirada da #533 e a marcação de resolução sem evidência original conservaram rc 0. A prova exige o item aberto e sem resolução enquanto houver lacunas.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: contador → rc 1, FAIL  pr-ready checks every proposed excerpt at the PR head.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: sentinela → rc 1, docs-header-only: rc 0.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: leitura de N → rc 1, docs-empty-report: rc 0.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: retorno da recusa → rc 1, docs-empty-report: rc 0.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: relatório vazio → rc 1, docs-empty-report: rc 1.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: publicação do vazio → rc 1, docs-empty-report: rc 1.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: asserção do vazio → rc 1, docs-empty-report: rc 1.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: relatório só com cabeçalho → rc 1, docs-header-only: rc 1.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: publicação do cabeçalho → rc 1, docs-header-only: rc 1.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: asserção do cabeçalho → rc 1, docs-header-only: rc 1.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: decisão da sonda → rc 1, FAIL  pr-ready refuses a published DOCS report without a checklist.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: marca verde da sonda → contagem da célula R1 ficou 0 1.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: geração do controle n/a → rc 1, docs-not-applicable: rc 1.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: publicação do controle n/a → rc 1, docs-not-applicable: rc 1.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: asserção do controle n/a → rc 1, docs-not-applicable: rc 0.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: base da reprodução → rc 1, docs-before-truncation: expected.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: conferência dos destinos pendentes → rc 1, docs-before-truncation: expected.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: limpeza do acumulador → rc 1, diagnostic from the previous probe.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: ramo vermelho da sonda → a repetição contra a recusa desativada perdeu o vermelho e a célula passou a contar 0 1.
+- 2026-12-22 22:04 · `R1` · R1 sabotage: restauração da âncora anterior do mutante `DOCS_no_status_column_complete` → o controle focal retornou 1 com o alvo intacto. A âncora nova altera a decisão do gate DOCS e a prova de merge conserva a recusa.
+- 2026-12-22 22:04 · `R1` · Na base `3e7e09df`, `tests/run-all.sh` retornou 0. O recorte da fixture do PR 412 retornou 1 antes do conserto porque o relatório vazio e o relatório só com cabeçalho liberaram seus SHAs. Em `89f5f7a5`, ambos receberam `not-ready docs` com o caminho e o SHA publicado. A jornada com os trechos aplicados, o controle somente com `n/a` e o histórico legado passaram. A célula R1 imprimiu `1 1`. A suíte completa retornou 0 em 23 etapas, com 152 sondas do worker e 3 casos nativos do Codex pulados pelo opt-in. As 67 âncoras do TODO e as 1.040 do catálogo conferiram. Sabotagens em cópia isolada com grupo próprio, prazo e limite de memória.
