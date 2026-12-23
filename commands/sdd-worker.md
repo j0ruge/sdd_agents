@@ -755,10 +755,11 @@ The block runs `sdd-worker pr-ready <mission-dir> <pr>`, on the folder its `allo
 the slug, literal campaign ID and lot agree on disk and at that sha. A different identity stops
 the act even in assisted mode. Use a merge commit. A squash or rebase would orphan every
 `RESOLVED by <hash>` the branch wrote. If `pr-ready` names an item, return to the act that fixes it.
-For `not-ready docs`, restore the checklist if the report lacks a readable one. Bring each quoted
-excerpt to the authorized person to apply at its specified location. Clarify ambiguous locations and
-update proposals to match approved wording. Keep them in the PR body. Review destination changes
-outside the mission folder and obtain the suite status and Codex receipt for the new published head.
+For `not-ready docs`, restore the checklist if the report lacks a readable one and resolve any
+pending status it names. Bring each quoted excerpt to the authorized person to apply at its
+specified location. Clarify ambiguous locations and update proposals to match approved wording.
+Keep them in the PR body. Review destination changes outside the mission folder and obtain the
+suite status and Codex receipt for the new published head.
 Use this block only for the mission PR, with the journal and checkout guards from step 5.
 It writes `intent=pending` before invoking GitHub. An append failure stops the merge.
 After the call, including a lost response or a nonzero exit, reconcile that intent as described

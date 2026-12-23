@@ -477,9 +477,11 @@ naming the first that fails:
    descriptor. An older proposal in the form `In <path>, section "<title>", append:` with
    quoted text can be verified at the end of a unique heading's own text. Ambiguous locations
    require an explicit anchor. Proposals retained for documents marked ✅ can coexist with
-   proposals still under verification. `not-ready docs` names the documents still pending or the
-   report that lacks a readable checklist. A report absent throughout the head's history is allowed
-   for older missions. A disappeared report or an unreadable Git object blocks readiness.
+   proposals still under verification. A pending checklist status blocks readiness even when every
+   proposed excerpt is applied. `not-ready docs` identifies the pending status, the documents still
+   pending, or the report that lacks a readable checklist. Older missions can omit the report
+   when it is absent throughout the head's history. A disappeared report or an unreadable Git
+   object blocks readiness.
 
 #### Review suite evidence
 

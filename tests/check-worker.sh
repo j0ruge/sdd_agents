@@ -2146,6 +2146,24 @@ else
   fail 'pr-ready refuses a published DOCS report without a checklist' 'both truncated reports refused' "$got"
 fi
 
+got=""
+for status in '✗' pend; do
+  printf '%s\n' '## Drift checklist' '' '| Area | Document | Evidence | Status |' \
+    '|---|---|---|---|' "| Contract | $docs_a | Awaiting update | $status |" > "$BOX/docs-pending.md"
+  docs_world docs-pending "$docs_old_first" "$docs_old_second" "$docs_old_other" "$BOX/docs-pending.md"
+  ready_is "pending status $status" 1 "not-ready docs: $H/20990300-ready/45-docs.md has a pending drift checklist status ($status) on $HEADNOW" docs-pending
+done
+
+sed '/^| Operations |/a\| Tests | README.md | Awaiting review | pend |' "$docs_report" > "$BOX/docs-applied-with-pending.md"
+docs_world docs-applied-with-pending "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-applied-with-pending.md"
+ready_is docs-applied-with-pending 1 "not-ready docs: $H/20990300-ready/45-docs.md has a pending drift checklist status (pend) on $HEADNOW" docs-applied-with-pending
+
+if [ -z "$got" ]; then
+  pass 'pr-ready refuses pending DOCS checklist rows'
+else
+  fail 'pr-ready refuses pending DOCS checklist rows' 'pending statuses refused even with applied excerpts' "$got"
+fi
+
 docs_mixed_world() {
   local world="$1" applied
   docs_world "$world-initial" "$docs_first" "$docs_second" "$2"
