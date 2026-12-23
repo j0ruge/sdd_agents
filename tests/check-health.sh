@@ -1570,7 +1570,7 @@ SURF="$WORK/surface"
 mkdir -p "$SURF/tests"
 # run-all.sh sources tests/isolate-git.sh from its own directory (issue #226): a world without it
 # would die on its first line and every probe below would measure that.
-cp "$ROOT/tests/isolate-git.sh" "$SURF/tests/"
+cp "$ROOT/tests/isolate-git.sh" "$ROOT/tests/pool.sh" "$SURF/tests/"
 
 surface_degrade() { # surface_degrade <sed-expression> <what it should have changed>
   cp "$ROOT/tests/run-all.sh" "$SURF/tests/run-all.sh"
@@ -1713,6 +1713,9 @@ fi
 # both modes, compared against each other — plus a green control, so a suite that stopped EVERY run
 # early, or never stopped, cannot satisfy it by accident. The stubs are built from the sensors on
 # disk, so a renamed red sensor leaves the mutant run green and the first assertion dies loudly.
+#
+# These worlds read the ORDER of the stubs' log, so outside a mutant they ask for one step at a time;
+# the worlds that measure steps side by side come after the interrupt probes, with their own stubs.
 # ---------------------------------------------------------------------------
 FAILFAST="$WORK/failfast"
 FAILFAST_RED=check-templates.sh
@@ -1720,7 +1723,7 @@ mkdir -p "$FAILFAST/bin" "$FAILFAST/tests"
 printf '#!/usr/bin/env bash\n:\n' > "$FAILFAST/bin/sdd"
 printf 'pass\n' > "$FAILFAST/bin/sdd-coordination.py"
 cp "$ROOT/tests/run-all.sh" "$FAILFAST/tests/run-all.sh"
-cp "$ROOT/tests/isolate-git.sh" "$FAILFAST/tests/"
+cp "$ROOT/tests/isolate-git.sh" "$ROOT/tests/pool.sh" "$FAILFAST/tests/"
 for f in "$ROOT"/tests/check-*.sh; do
   printf '#!/usr/bin/env bash\necho "${0##*/}" >> "$FAILFAST_LOG"\n[ "${0##*/}" != "${FAILFAST_SLOW:-}" ] || exec sleep 30\n[ "${0##*/}" != "${FAILFAST_124:-}" ] || exit 124\n[ "${0##*/}" != "${FAILFAST_RED:-}" ]\n' \
     > "$FAILFAST/tests/$(basename -- "$f")"
@@ -1741,7 +1744,7 @@ failfast_run() { # failfast_run <mutant|plain> <red sensor or empty> [first step
       SDD_MUTATION_WITNESS_ROOT="$WORK" FAILFAST_LOG="$log" FAILFAST_RED="$2" \
       "$FAILFAST/tests/run-all.sh" > "$FAILFAST_OUT" 2>&1 || FAILFAST_RC=$?
   else
-    env -u SDD_TPL_SELFTEST_CHILD -u SDD_MUTANT SDD_MUTANT_FIRST="${3:-}" FAILFAST_LOG="$log" FAILFAST_RED="$2" \
+    env -u SDD_TPL_SELFTEST_CHILD -u SDD_MUTANT SDD_TEST_JOBS=1 SDD_MUTANT_FIRST="${3:-}" FAILFAST_LOG="$log" FAILFAST_RED="$2" \
       "$FAILFAST/tests/run-all.sh" > "$FAILFAST_OUT" 2>&1 || FAILFAST_RC=$?
   fi
   FAILFAST_STEPS="$(cat "$log")"
@@ -1893,7 +1896,7 @@ timeout_world() { # timeout_world <dir> <sed expression> — a FAILFAST copy who
 timeout_run() { # timeout_run <dir> <slow sensor or empty> [sensor exiting 124 at once] — plain mode; PUBLISHES TIMEOUT_RC / TIMEOUT_STEPS / TIMEOUT_OUT
   local log="$1.log"
   : > "$log"; TIMEOUT_RC=0; TIMEOUT_OUT="$log.out"
-  env -u SDD_TPL_SELFTEST_CHILD -u SDD_MUTANT -u SDD_MUTANT_FIRST FAILFAST_LOG="$log" FAILFAST_RED= FAILFAST_SLOW="$2" FAILFAST_124="${3:-}" \
+  env -u SDD_TPL_SELFTEST_CHILD -u SDD_MUTANT -u SDD_MUTANT_FIRST SDD_TEST_JOBS=1 FAILFAST_LOG="$log" FAILFAST_RED= FAILFAST_SLOW="$2" FAILFAST_124="${3:-}" \
     "$1/tests/run-all.sh" > "$TIMEOUT_OUT" 2>&1 || TIMEOUT_RC=$?
   TIMEOUT_STEPS="$(cat "$log")"
 }
@@ -1945,7 +1948,7 @@ intr_tree_kill() {
 : > "$WORK/intr.log"
 INTR_RC=0
 FAILFAST_LOG="$WORK/intr.log" FAILFAST_RED='' FAILFAST_SLOW="$TIMEOUT_STEP_FILE" \
-  setsid env -u SDD_MUTANT -u SDD_MUTANT_FIRST -u SDD_TPL_SELFTEST_CHILD --default-signal=INT \
+  setsid env -u SDD_MUTANT -u SDD_MUTANT_FIRST -u SDD_TPL_SELFTEST_CHILD --default-signal=INT SDD_TEST_JOBS=1 \
   "$FAILFAST/tests/run-all.sh" > "$WORK/intr.out" 2>&1 &
 INTR_PID=$!
 for _ in $(seq 1 200); do grep -qxF "$TIMEOUT_STEP_FILE" "$WORK/intr.log" && break; sleep 0.1; done
@@ -1977,7 +1980,7 @@ fi
 # which is this sensor's own.
 : > "$WORK/intr-ctl.log"
 FAILFAST_LOG="$WORK/intr-ctl.log" FAILFAST_RED='' FAILFAST_SLOW="$TIMEOUT_STEP_FILE" \
-  env -u SDD_MUTANT -u SDD_MUTANT_FIRST -u SDD_TPL_SELFTEST_CHILD \
+  env -u SDD_MUTANT -u SDD_MUTANT_FIRST -u SDD_TPL_SELFTEST_CHILD SDD_TEST_JOBS=1 \
   "$FAILFAST/tests/run-all.sh" > "$WORK/intr-ctl.out" 2>&1 &
 INTR_CTL_PID=$!
 for _ in $(seq 1 200); do grep -qxF "$TIMEOUT_STEP_FILE" "$WORK/intr-ctl.log" && break; sleep 0.1; done
@@ -1993,6 +1996,278 @@ else
   fail 'surface: the interrupt probe tells a suite in its own process group from one left in the caller group' \
        "the setsid suite leads its own group (0), the one launched without setsid does not (1)" \
        "setsid: $INTR_SETSID_LEADER, without setsid: $INTR_CTL_LEADER"
+fi
+
+# ---------------------------------------------------------------------------
+# surface: the suite runs its steps side by side, under one ceiling the machine shares
+#
+# One step at a time cost 25 to 35 min a run, about 48 runs in one lot, on a machine with 20 cores
+# at a load of 2 (2026-12-23). tests/pool.sh owns how many run at once and the slots; run-all.sh
+# owns the order and the verdict. What must not move: the set of steps, the printed order, the rc.
+# So the main probe is DIFFERENTIAL, the same world one at a time and three at a time, compared
+# byte by byte, and the witness is the log each stub writes at its start and at its end.
+#
+# Every world here has slots of its OWN (SDD_TEST_SLOTS): this sensor holds a slot of the real pool
+# while the suite runs it, and a nested suite waiting for that same pool could wait for itself.
+# Outside a mutant only, because no mutant reaches tests/.
+# ---------------------------------------------------------------------------
+if [ -z "${SDD_MUTANT:-}" ]; then
+POOL="$WORK/pool"
+cp -r "$FAILFAST" "$POOL"
+for f in "$POOL"/tests/check-*.sh; do
+  cat > "$f" <<'STUB'
+#!/usr/bin/env bash
+n="${0##*/}${1:+ $1}"
+printf '+%s|%s|%s|%s|%s|%s\n' "$n" "${SDD_STATE_DIR:-unset}" "${SDD_TEST_JOBS:-unset}" \
+  "$(awk '/^SigIgn:/ { print $2 }' /proc/self/status)" "$(find "/proc/$$/fd" -lname '*/slot.*' | grep -c .)" \
+  "$(nice)" >> "$POOL_LOG"
+printf 'out of %s\n' "$n"
+printf 'err of %s\n' "$n" >&2
+# The subshell that writes the verdict is two above timeout. One at a time that pid would be this
+# sensor's own, so the kill asks for the 1 the pool hands down.
+if [ "$n" = "${POOL_ORPHAN:-}" ] && [ "${SDD_TEST_JOBS:-}" = 1 ]; then
+  up="$(ps -o ppid= -p "$PPID" | tr -d ' ')"; kill -KILL "$(ps -o ppid= -p "$up" | tr -d ' ')"
+fi
+[ -z "${POOL_STUBBORN:-}" ] || trap '' TERM
+if [ "$n" = "${POOL_WIPE:-}" ]; then
+  rm -rf "$SDD_TEST_SLOTS"; [ -z "${POOL_WIPE_FILE:-}" ] || : > "$SDD_TEST_SLOTS"
+fi
+case " ${POOL_SLOW:-} " in *" $n "*) echo "$$" > "$POOL_LOG.pid"; exec sleep 30 ;; esac
+[ "$n" = "${POOL_LONG:-}" ] && sleep 1 || sleep 0.1
+printf -- '-%s\n' "$n" >> "$POOL_LOG"
+[ "$n" != "${POOL_RED:-}" ]
+STUB
+done
+# One step whose deadline is 1 s, so the timeout line is part of what is compared.
+sed -i "s/^\(  \"$TIMEOUT_STEP_NAME\")\) echo [0-9][0-9]* ;;\$/\1 echo 1 ;;/" "$POOL/tests/run-all.sh"
+# And one from the middle of the table with the longest of all, to see who starts first.
+sed -i "s/^\(  \"$FIRST_STEP_NAME\")\) echo [0-9][0-9]* ;;\$/\1 echo 9999 ;;/" "$POOL/tests/run-all.sh"
+[ "$(diff "$ROOT/tests/run-all.sh" "$POOL/tests/run-all.sh" | grep -c '^>' || true)" = 2 ] \
+  || broken "pool probe: the deadlines of '$TIMEOUT_STEP_NAME' and '$FIRST_STEP_NAME' did not both move"
+
+pool_env() { # pool_env <jobs> <log> <command…> — the environment every world of this block runs in
+  local jobs="$1" log="$2"; shift 2
+  env --default-signal=INT,QUIT -u SDD_TPL_SELFTEST_CHILD -u SDD_MUTANT -u SDD_MUTANT_FIRST SDD_TEST_JOBS="$jobs" \
+    SDD_TEST_SLOTS="$WORK/pool-slots" POOL_LOG="$log" "$@"
+}
+pool_run() { # pool_run <jobs> <label> [run-all option] — PUBLISHES POOL_RC; log and output beside the label
+  : > "$WORK/pool-$2.log"; POOL_RC=0
+  pool_env "$1" "$WORK/pool-$2.log" "$POOL/tests/run-all.sh" ${3:+"$3"} > "$WORK/pool-$2.out" 2>&1 || POOL_RC=$?
+}
+# The most steps alive at one moment, read off the log: every start adds one, every end takes one.
+pool_peak() { awk '/^\+/ { if (++now > max) max = now } /^-/ { now-- } END { print max + 0 }' "$@"; }
+pool_names() { sed -n 's/^+\([^|]*\)|.*/\1/p' "$1" | sort; }
+
+export POOL_RED=check-dry-run.sh POOL_SLOW="$TIMEOUT_STEP_FILE"
+{ pool_run 1 serial; echo "$POOL_RC" > "$WORK/pool-serial.rc"; } &
+POOL_SERIAL=$!
+pool_run 3 three;  POOL_THREE_RC=$POOL_RC
+wait "$POOL_SERIAL"; POOL_SERIAL_RC="$(cat "$WORK/pool-serial.rc")"
+unset POOL_RED POOL_SLOW
+grep -q 'timed out after 1 s' "$WORK/pool-serial.out" && grep -qF 'err of check-dry-run.sh' "$WORK/pool-serial.out" \
+  || broken "pool probe: the serial world has no red step and no timeout — there is nothing to compare with"
+if [ "$POOL_THREE_RC" = "$POOL_SERIAL_RC" ] && cmp -s "$WORK/pool-serial.out" "$WORK/pool-three.out" \
+   && [ "$(pool_names "$WORK/pool-serial.log")" = "$(pool_names "$WORK/pool-three.log")" ]; then
+  pass 'surface: side by side the suite prints what it prints one at a time, with the same steps and rc'
+else
+  fail 'surface: side by side the suite prints what it prints one at a time, with the same steps and rc' \
+       "rc $POOL_SERIAL_RC, each step once, and the output of the serial run byte by byte" \
+       "rc $POOL_THREE_RC, $(diff "$WORK/pool-serial.out" "$WORK/pool-three.out" | head -n 6 | tr '\n' ' ')"
+fi
+# The timed-out stub never logs its end, so it counts as alive to the last: the peak is read on a
+# world without it. The serial log, that step's start removed, has to read 1.
+POOL_PEAK="$(pool_peak <(grep -vF "+$TIMEOUT_STEP_FILE|" "$WORK/pool-serial.log"))"
+[ "$POOL_PEAK" = 1 ] || broken "pool probe: one at a time reads a peak of $POOL_PEAK — the log does not measure overlap"
+pool_run 3 peak; POOL_PEAK_RC=$POOL_RC
+POOL_PEAK="$(pool_peak "$WORK/pool-peak.log")"
+if [ "$POOL_PEAK" -ge 2 ] && [ "$POOL_PEAK" -le 3 ]; then
+  pass 'surface: steps do run side by side, and never more than SDD_TEST_JOBS'
+else
+  fail 'surface: steps do run side by side, and never more than SDD_TEST_JOBS' \
+       "2 or 3 steps alive at the busiest moment" "$POOL_PEAK"
+fi
+# Two suites on one machine — a QA beside a REVIEW — share the slots: the ceiling is the machine's.
+pool_env 3 "$WORK/pool-both.log" "$POOL/tests/run-all.sh" > /dev/null 2>&1 &
+POOL_OTHER=$!
+pool_env 3 "$WORK/pool-both.log" "$POOL/tests/run-all.sh" > /dev/null 2>&1 || true
+wait "$POOL_OTHER" 2>/dev/null || true
+POOL_PEAK="$(pool_peak "$WORK/pool-both.log")"
+if [ "$(pool_names "$WORK/pool-both.log" | uniq -c | awk '$1 != 2' | grep -c . || true)" = 0 ] \
+   && [ "$POOL_PEAK" -ge 2 ] && [ "$POOL_PEAK" -le 3 ]; then
+  pass 'surface: two suites at once stay under one ceiling'
+else
+  fail 'surface: two suites at once stay under one ceiling' \
+       "every step run by both, 2 or 3 alive at the busiest moment of the two together" \
+       "peak $POOL_PEAK, steps not run twice: $(pool_names "$WORK/pool-both.log" | uniq -c | awk '$1 != 2' | tr '\n' ' ')"
+fi
+# What a step finds beside others. Its own state directory, or two would write one ledger. One at a
+# time below it: a suite nested in a fixture would multiply the ceiling, or wait for the slot it sits
+# in. The signals pool_env starts the suite with: a simple `&` ignores SIGINT, and hands that down. No slot
+# in hand, or a daemon it leaves behind keeps the slot. And a low priority, so the machine stays with
+# whoever is using it.
+POOL_STEPS="$(grep -c '^+' "$WORK/pool-peak.log" || true)"
+POOL_SIGNALS="$(env --default-signal=INT,QUIT awk '/^SigIgn:/ { print $2 }' /proc/self/status)"
+POOL_FOUND="$(sed -n 's/^+[^|]*|[^|]*|//p' "$WORK/pool-peak.log" | sort -u)"
+POOL_STATES="$(sed -n 's/^+[^|]*|\([^|]*\)|.*/\1/p' "$WORK/pool-peak.log" | sort -u | grep -c . || true)"
+POOL_NICE=$(($(nice) + 10)); [ "$POOL_NICE" -le 19 ] || POOL_NICE=19
+if [ "$POOL_STEPS" -gt 3 ] && [ "$POOL_STATES" = "$POOL_STEPS" ] && [ "$POOL_FOUND" = "1|$POOL_SIGNALS|0|$POOL_NICE" ]; then
+  pass 'surface: beside others a step has a state directory of its own, one job, no slot, and SIGINT as it was'
+else
+  fail 'surface: beside others a step has a state directory of its own, one job, no slot, and SIGINT as it was' \
+       "$POOL_STEPS state directories, and jobs|ignored signals|slots in hand|niceness = 1|$POOL_SIGNALS|0|$POOL_NICE" \
+       "$POOL_STATES state directories, $(tr '\n' ' ' <<< "$POOL_FOUND")"
+fi
+if [ "$(pool_names <(grep '^+' "$WORK/pool-peak.log" | head -n 3) | grep -cxF "$FIRST_STEP_FILE" || true)" = 1 ]; then
+  pass 'surface: the step with the longest deadline starts first'
+else
+  fail 'surface: the step with the longest deadline starts first' \
+       "$FIRST_STEP_FILE, its deadline raised to 9999 s, among the first 3 started" \
+       "$(grep '^+' "$WORK/pool-peak.log" | head -n 3 | cut -d'|' -f1 | tr '\n' ' ')"
+fi
+pool_run 0 refused
+if [ "$POOL_RC" = 2 ] && [ ! -s "$WORK/pool-refused.log" ] && grep -qF 'SDD_TEST_JOBS=0' "$WORK/pool-refused.out"; then
+  pass 'surface: a number of jobs the pool does not take is refused before any step'
+else
+  fail 'surface: a number of jobs the pool does not take is refused before any step' \
+       "rc 2, the value named, no step run" "rc $POOL_RC, $(grep -c '^+' "$WORK/pool-refused.log" || true) step(s) run"
+fi
+# The catalogue brings its own pool of jobs, so it starts when no other step is alive.
+POOL_LONG=check-hat-mcp.sh pool_run 3 catalogue --with-mutation
+if [ "$(grep -n '^+check-mutation.sh|' "$WORK/pool-catalogue.log" | cut -d: -f1)" = \
+     "$(($(grep -c . "$WORK/pool-catalogue.log") - 1))" ]; then
+  pass 'surface: the mutation catalogue runs alone, after every other step ended'
+else
+  fail 'surface: the mutation catalogue runs alone, after every other step ended' \
+       "its start the last but one line of the log, its end the last" \
+       "$(tail -n 4 "$WORK/pool-catalogue.log" | tr '\n' ' ')"
+fi
+# A step killed from outside (the kernel short of memory) leaves no verdict, and that is red.
+export POOL_ORPHAN=check-adr.sh
+pool_run 3 orphan
+unset POOL_ORPHAN
+if grep -qF 'adr allocator and link check died without a verdict' "$WORK/pool-orphan.out" \
+   && ! grep -qF 'died without a verdict' "$WORK/pool-peak.out" \
+   && grep -qE 'suite\(s\) failed' "$WORK/pool-orphan.out"; then
+  pass 'surface: a step killed before its verdict is red by name'
+else
+  fail 'surface: a step killed before its verdict is red by name' \
+       "'adr allocator and link check died without a verdict' only in the world that kills it" \
+       "orphan world: $(grep -E 'died|failed|green' "$WORK/pool-orphan.out" | tr '\n' ' ')"
+fi
+# The slots are files in /tmp, and a cleaner can take them away in the middle of a run. Made again, the
+# run goes on; when they cannot be, it ends red and says why. Waiting for ever is what it must not do:
+# two suites did, left behind by the first version of the interrupt probe below.
+export POOL_WIPE="$FIRST_STEP_FILE"
+POOL_WIPED=''
+for POOL_CASE in gone blocked; do
+  : > "$WORK/pool-$POOL_CASE.log"; POOL_RC=0
+  [ "$POOL_CASE" = gone ] || export POOL_WIPE_FILE=1 POOL_SLOW="$FIRST_STEP_FILE"
+  pool_env 3 "$WORK/pool-$POOL_CASE.log" timeout -k 5 20 "$POOL/tests/run-all.sh" > "$WORK/pool-$POOL_CASE.out" 2>&1 || POOL_RC=$?
+  POOL_WIPED+="$POOL_CASE $POOL_RC $(grep -c '^+' "$WORK/pool-$POOL_CASE.log" || true) $(grep -cF 'no slot can be opened' "$WORK/pool-$POOL_CASE.out" || true),"
+done
+unset POOL_WIPE POOL_WIPE_FILE POOL_SLOW; rm -f "$WORK/pool-slots"
+# The step that took the slots away sleeps 30 s: the end in red takes it along.
+! kill "$(cat "$WORK/pool-blocked.log.pid")" 2>/dev/null || POOL_WIPED+=' and a step left running'
+POOL_STARTED="$(cut -d' ' -f6 <<< "$POOL_WIPED")"
+if [ "$POOL_WIPED" = "gone $POOL_PEAK_RC $POOL_STEPS 0,blocked 1 $POOL_STARTED 1," ] && [ "${POOL_STARTED:-99}" -lt "$POOL_STEPS" ]; then
+  pass 'surface: slots that vanish in the middle of a run are made again, or end it in red'
+else
+  fail 'surface: slots that vanish in the middle of a run are made again, or end it in red' \
+       "gone $POOL_PEAK_RC $POOL_STEPS 0,blocked 1 <fewer than $POOL_STEPS> 1, — as: world, rc, steps started, times it said why" "$POOL_WIPED"
+fi
+
+# An interrupt takes every running step with it, whoever receives it: the group (Ctrl-C at a
+# terminal) or the suite's own pid alone (a supervisor's TERM). Three steps sleep 30 s; the bound is
+# 10. In the HUP world they ignore SIGTERM, so only the SIGKILL that follows ends them.
+pool_signal() { # pool_signal <INT|TERM|HUP> <group|pid> — PUBLISHES POOL_ENDED / POOL_LEFT / POOL_RC
+  local log="$WORK/pool-$1-$2.log" shell pid target
+  local -a left=()
+  : > "$log"; POOL_ENDED=0; POOL_RC=0
+  [ "$1" != HUP ] || local -x POOL_STUBBORN=1
+  POOL_SLOW='check-autonomy.sh check-worker.sh check-gates.sh' pool_env 3 "$log" \
+    setsid env --default-signal=INT "$POOL/tests/run-all.sh" > "$log.out" 2>&1 &
+  shell=$!
+  # The suite leads the session setsid made; $! is only the shell of this sensor that waits for it.
+  for _ in $(seq 1 200); do
+    pid="$(pgrep -P "$shell")" || true
+    [ -z "$pid" ] || mapfile -t left < <(pgrep -s "$pid" -fx 'sleep 30')
+    [ "${#left[@]}" -lt 3 ] || break
+    sleep 0.1
+  done
+  [ "${#left[@]}" -ge 3 ] || broken "pool interrupt probe: ${#left[@]} slow step(s) alive, not 3 — there is nothing to interrupt"
+  target="$pid"; [ "$2" = pid ] || target="-$pid"
+  kill "-$1" -- "$target" 2>/dev/null || true
+  for _ in $(seq 1 100); do kill -0 "$pid" 2>/dev/null || { POOL_ENDED=1; break; }; sleep 0.1; done
+  wait "$shell" 2>/dev/null || POOL_RC=$?
+  POOL_LEFT="$(pgrep -s "$pid" | grep -c . || true)"
+  pkill -KILL -s "$pid" 2>/dev/null || true
+}
+for POOL_CASE in 'INT group' 'INT pid' 'TERM pid' 'HUP pid'; do
+  # shellcheck disable=SC2086  # two words, two arguments
+  pool_signal $POOL_CASE
+  if [ "$POOL_ENDED" = 1 ] && [ "$POOL_RC" != 0 ] && [ "$POOL_LEFT" = 0 ]; then
+    pass "surface: $POOL_CASE stops the suite and every step running beside it"
+  else
+    fail "surface: $POOL_CASE stops the suite and every step running beside it" \
+         "the suite gone within 10 s, rc non-zero, none of its processes left" \
+         "ended: $POOL_ENDED, rc $POOL_RC, $POOL_LEFT process(es) left"
+  fi
+done
+
+# How many at once is the machine's answer: a third of its cores, six at most, and one at a time,
+# said, when memory or disk is short. The machine is three commands on PATH, faked here.
+POOL_BIN="$WORK/pool-bin"; mkdir -p "$POOL_BIN"
+printf '#!/bin/sh\necho "$POOL_CORES"\n' > "$POOL_BIN/nproc"
+printf '#!/bin/sh\necho "               total        used        free      shared  buff/cache   available"\necho "Mem:           32000        1000        1000           1        1000       $POOL_MEM"\n' > "$POOL_BIN/free"
+printf '#!/bin/sh\necho Avail\necho "$POOL_DISK"\n' > "$POOL_BIN/df"
+chmod +x "$POOL_BIN"/*
+pool_jobs() { # pool_jobs <cores> <MiB available> <MiB on disk> [VAR=value…] — "<jobs> <rc> <said: 0|1>"
+  local out rc=0 cores="$1" mem="$2" disk="$3"; shift 3
+  out="$(env -u SDD_TEST_JOBS -u SDD_MUTANT SDD_TEST_SLOTS="$WORK/pool-slots" PATH="$POOL_BIN:$PATH" \
+    POOL_CORES="$cores" POOL_MEM="$mem" POOL_DISK="$disk" "$@" \
+    bash -c '. "$1"; pool_init 2>"$2"; echo "$POOL_JOBS $?"' _ "$ROOT/tests/pool.sh" "$WORK/pool-said" 2>/dev/null)" || rc=$?
+  [ "$rc" = 0 ] || out="broken $rc"
+  if [ -s "$WORK/pool-said" ]; then printf '%s said' "$out"; else printf '%s' "$out"; fi
+}
+printf 'not a directory\n' > "$WORK/pool-file"; ln -s "$WORK" "$WORK/pool-link"; mkdir -m 500 "$WORK/pool-locked"
+POOL_GOT="$(
+  printf 'big %s\n'      "$(pool_jobs 20 16000 90000)"
+  printf 'huge %s\n'     "$(pool_jobs 96 64000 90000)"
+  printf 'eight %s\n'    "$(pool_jobs 8 16000 90000)"
+  printf 'two %s\n'      "$(pool_jobs 2 16000 90000)"
+  printf 'memory %s\n'   "$(pool_jobs 20 5000 90000)"
+  printf 'disk %s\n'     "$(pool_jobs 20 16000 3000)"
+  printf 'blind %s\n'    "$(pool_jobs 20 '' 90000)"
+  printf 'asked %s\n'    "$(pool_jobs 2 16000 90000 SDD_TEST_JOBS=4)"
+  printf 'one %s\n'      "$(pool_jobs 20 16000 90000 SDD_TEST_JOBS=1)"
+  printf 'mutant %s\n'   "$(pool_jobs 20 16000 90000 SDD_MUTANT=1)"
+  printf 'slots %s\n'    "$(pool_jobs 20 16000 90000 SDD_TEST_SLOTS="$WORK/pool-file")"
+  printf 'link %s\n'     "$(pool_jobs 20 16000 90000 SDD_TEST_SLOTS="$WORK/pool-link")"
+  printf 'locked %s\n'   "$(pool_jobs 20 16000 90000 SDD_TEST_SLOTS="$WORK/pool-locked")"
+  printf 'zero %s\n'     "$(pool_jobs 20 16000 90000 SDD_TEST_JOBS=0)"
+  printf 'word %s\n'     "$(pool_jobs 20 16000 90000 SDD_TEST_JOBS=many)"
+)"
+POOL_WANT='big 6 0
+huge 6 0
+eight 2 0
+two 1 0
+memory 1 0 said
+disk 1 0 said
+blind 1 0 said
+asked 4 0
+one 1 0
+mutant 1 0
+slots 1 0 said
+link 1 0 said
+locked 1 0 said
+zero 1 2 said
+word 1 2 said'
+if [ "$POOL_GOT" = "$POOL_WANT" ]; then
+  pass 'surface: the machine decides how many run at once, and a short one runs one at a time and says so'
+else
+  fail 'surface: the machine decides how many run at once, and a short one runs one at a time and says so' \
+       "$(tr '\n' ',' <<< "$POOL_WANT")" "$(tr '\n' ',' <<< "$POOL_GOT")"
+fi
 fi
 
 # ---------------------------------------------------------------------------

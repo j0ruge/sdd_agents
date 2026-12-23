@@ -6,6 +6,9 @@
 #   --with-mutation  also run the mutation catalogue (minutes; see the block below for why it is
 #                    opt-in). `sdd health` is the one caller that asks for it.
 #   --list           print the steps that WOULD run and exit 0, executing none of them.
+#
+# Steps run side by side, as many as tests/pool.sh gives (SDD_TEST_JOBS=1 is one at a time), and are
+# printed whole and in the order of steps(), so the output does not say which way they ran.
 
 set -uo pipefail
 # Before anything runs git: the repository a git-driven caller hands this suite is cleared here,
@@ -33,6 +36,7 @@ fi
 # exercises the real escalation path. Without this, each suite run would inject fixture rows into
 # the developer's ~/.sdd/autonomy-log.jsonl, and the judge would read fixtures as missions. The
 # export lives here, at the top, so it holds for tests that do not exist yet.
+. "$(dirname "${BASH_SOURCE[0]}")/pool.sh" || exit 1
 SDD_TEST_STATE="$(mktemp -d "${TMPDIR:-/tmp}/sdd-suite-state-XXXXXX")"
 export SDD_STATE_DIR="$SDD_TEST_STATE"
 trap 'rm -rf "$SDD_TEST_STATE"' EXIT
@@ -110,6 +114,8 @@ run() { # run <name> <command...>
   case "$PASS" in
     first) [ "$1" = "$SDD_MUTANT_FIRST" ] || return 0 ;;
     rest)  [ "$1" != "$SDD_MUTANT_FIRST" ] || return 0 ;;
+    beside) [ "$1" != "$STEP_NOW" ] || beside "$@"
+            return 0 ;;
   esac
   local name="$1" limit started rc=0
   printf '\n\033[1m▸ %s\033[0m\n' "$name"; shift
@@ -171,7 +177,68 @@ run() { # run <name> <command...>
   fi
 }
 
-# The deadline of every step, in seconds — ONE table, read by run() and by nothing else (issue
+# beside <name> <command...> — run() in the background, in the slot the caller just took, with its
+# output and its verdict in files. A state directory of its own: one at a time, two steps never had
+# the same ledger open. The verdict is the last thing written, so its absence is a step that died.
+beside() {
+  local at="$SDD_TEST_STATE/$STEP_AT"
+  mkdir -p "$at.state"
+  (
+    pool_child
+    rc=0
+    ( PASS=all; fails=0; export SDD_STATE_DIR="$at.state"; run "$@"; exit "$fails" ) {POOL_FD}>&- || rc=$?
+    echo "$rc" > "$at.rc"
+  ) > "$at.log" 2>&1 < /dev/null &
+  POOL_PIDS[STEP_AT]=$!
+}
+
+# steps_done — prints every finished step whose turn it is, in the order of steps(), and counts the red.
+steps_done() {
+  local at rc
+  while [ "$STEP_NEXT" -lt "${#STEPS[@]}" ] && [ -n "${POOL_PIDS[STEP_NEXT]:-}" ]; do
+    ! kill -0 "${POOL_PIDS[STEP_NEXT]}" 2>/dev/null || return 0
+    at="$SDD_TEST_STATE/$STEP_NEXT"; rc=''
+    cat "$at.log"
+    if [ -s "$at.rc" ]; then read -r rc < "$at.rc"; fi
+    case "$rc" in
+      0) ;;
+      1) fails=$((fails + 1)) ;;
+      *) printf '\033[31m  ✗ %s died without a verdict\033[0m\n' "${STEPS[STEP_NEXT]}" >&2; fails=$((fails + 1)) ;;
+    esac
+    STEP_NEXT=$((STEP_NEXT + 1))
+  done
+}
+
+# steps_beside — every step of steps(), side by side. The ones with the longest deadline start first
+# (the table is 8 times the idle time, so it is also the order of size): started last, the longest
+# step would run alone after all the others. A deadline of 0 is the catalogue, which brings its own
+# pool of jobs and so waits for every other step and runs by itself.
+steps_beside() {
+  local limit
+  local -a STEPS=() order=()
+  local STEP_NEXT=0 STEP_AT STEP_NOW
+  mapfile -t STEPS < <(LIST_ONLY=1; steps)
+  mapfile -t order < <(for STEP_AT in "${!STEPS[@]}"; do
+      limit="$(step_timeout "${STEPS[STEP_AT]}")" || limit=1
+      printf '%s %s\n' "$limit" "$STEP_AT"
+    done | sort -s -k1,1nr)
+  trap 'pool_stop; exit 130' INT
+  trap 'pool_stop; exit 143' TERM HUP
+  PASS=beside
+  for STEP_AT in "${order[@]}"; do
+    limit="${STEP_AT% *}"; STEP_AT="${STEP_AT#* }"; STEP_NOW="${STEPS[STEP_AT]}"
+    if [ "$limit" = 0 ]; then
+      while [ "$STEP_NEXT" -lt "$STEP_AT" ]; do steps_done; sleep 0.1; done
+    fi
+    pool_take steps_done
+    steps 2>/dev/null
+    exec {POOL_FD}>&-
+  done
+  while [ "$STEP_NEXT" -lt "${#STEPS[@]}" ]; do steps_done; sleep 0.1; done
+  trap - INT TERM HUP
+}
+
+# The deadline of every step, in seconds — ONE table, read by run() and steps_beside() (issue
 # #112: before it the suite had no deadline anywhere, and a rule that recursed was a TEST_CMD that
 # never answered). The rule: 8 times the step's idle time measured on 2026-10-02, with a floor of
 # 60 s — the same `sdd health` took about 4 times longer under a load of ~28 than under ~4
@@ -275,8 +342,9 @@ run "entry point cannot fall through into itself" "$ROOT/tests/check-entrypoint.
 # tests/isolate-git.sh, sourced by every sensor and run by none (issue #226): 19 -> 20.
 # The campaign worker (ADR 0022) adds its program and its sensor: 20 -> 22.
 # The app fixture and the MCP sensor raise the measured surface to 25.
+# tests/pool.sh, sourced by this file and by check-checkpoint.sh: 26 -> 27.
 LINT_SEVERITY=warning
-LINT_FLOOR=26
+LINT_FLOOR=27
 
 lint_surface() {
   local files=("$ROOT/bin/sdd" "$ROOT/bin/sdd-link-agents" "$ROOT/bin/sdd-worker") f
@@ -442,8 +510,11 @@ return 0
 if [ -n "${SDD_MUTANT:-}" ] && [ -n "${SDD_MUTANT_FIRST:-}" ] && [ "$LIST_ONLY" = 0 ]; then
   PASS=first; steps
   PASS=rest; steps
-else
+elif [ "$LIST_ONLY" = 1 ]; then
   steps
+else
+  pool_init || exit 2
+  if [ "$POOL_JOBS" -gt 1 ]; then steps_beside; else steps; fi
 fi
 
 # Before the verdict, not after: a list that ended in `suite green` would be claiming a run that
