@@ -183,7 +183,7 @@ else:
 
     def action(name, rc=0, diagnostic=None):
         result = subprocess.run(["bash", "-c", blocks[name]], env=env, cwd=primary,
-                                text=True, capture_output=True, timeout=20)
+                                text=True, capture_output=True, timeout=90)
         assert result.returncode == rc, (name, env["WORLD"], result.returncode, result.stderr, result.stdout)
         if diagnostic is not None:
             assert diagnostic in result.stderr, (name, result.stderr)

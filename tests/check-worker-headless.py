@@ -25,7 +25,11 @@ RUNNER = ROOT / "bin/sdd"
 MISSION = "20261201-fixture"
 SLUG = "20261201-headless"
 PAGER_FIELDS = ("SDD_PROJECT", "SDD_MISSION", "SDD_PHASE", "SDD_REASON", "SDD_GATE_WHY")
-COMMAND_TIMEOUT = 15
+# Every wait here returns as soon as what it waits for happens, so a longer one costs only a hang.
+# One copy alone, on 2026-12-23 with a load of 10 to 27 on 20 cores, spent 5.7 s of a 15 s command,
+# 33 s of the 60 s below and 21.6 s of the 45 s that hold EXEC1; six copies side by side went over.
+# Eight times what was measured, the rule of the table in run-all.sh.
+COMMAND_TIMEOUT = 60
 
 
 def wait_for(probe, label, timeout=10):
@@ -699,7 +703,7 @@ def full_codex(box, args):
             assert os.environ["BUDGET_MISSION_USD"] == "3"
             emit_event(box, "exec-start", lot=lot, model=model, cap=3)
             if lot == 1:
-                wait_for((box / "release-exec").exists, "release of EXEC1", 45)
+                wait_for((box / "release-exec").exists, "release of EXEC1", 300)  # longer than running_until, which it outlives
             (checkout / f"effect-L{lot}").write_text(f"validated effect L{lot}\n")
             fixture_git("add", f"effect-L{lot}", env=git_env)
             fixture_git("commit", "-qm", "Apply local effect", env=git_env)
@@ -1049,7 +1053,7 @@ def full_session(box, args):
         assert "TEST_CMD ran green (bash smoke.sh)" in launched.stderr, launched.stderr
         pid = int(launched.stdout.strip())
         if lot == "L1":
-            wait_for(lambda: events(box, "exec-start"), "EXEC1")
+            wait_for(lambda: events(box, "exec-start"), "EXEC1", 20)
         ahead = section("# Lookahead: try the authorized dispatch", worktree=worktree, mission=mission, pid=pid)
         successor = None
         if lot == "L1":
@@ -1062,8 +1066,8 @@ def full_session(box, args):
             assert next_worktree != worktree and successor["lot"] == "L2"
             successor["question"] = answer(next_worktree, successor["mission"])
             (box / "draft-ready").touch()
-        # This block waits for an entire runner, which exceeded 15 seconds under catalogue load.
-        section("# Lookahead: wait for the original launch", pid=pid, timeout=60)
+        # This block waits for an entire runner, the release of EXEC1 included.
+        section("# Lookahead: wait for the original launch", pid=pid, timeout=360)
         runner_result = runner_log.read_text()
         emit_event(box, "exec-return", lot=lot, child=pid)
         assert "PR needs worker publish" in runner_result and runner_result.endswith("sdd run rc=2\n"), runner_result
@@ -1257,7 +1261,7 @@ signed:
         return bool(select.select([fd], [], [], 0)[0])
 
     def running_until(probe, label):
-        wait_for(lambda: probe() or ended(), label, 60)
+        wait_for(lambda: probe() or ended(), label, 270)
         assert probe(), f"{label}: the campaign ended early"
 
     try:
