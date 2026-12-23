@@ -237,6 +237,12 @@ porque o runner lê cada chapéu dali); guarda de kit em quatro portas. No pilot
 [ADR 0030](../../docs/adr/0030-reuse-proven-mutation-verdicts.md), `SDD_MUTATION_REUSE=1` habilita
 o reúso comprovado quando o catálogo mede uma chave nova. Os controles continuam da rodada atual.
 O health executa o catálogo integral por padrão, e `--full` força a execução de todos os mutantes.
+Desde 2026-12-23 as etapas da suíte e os Checks do `--green`/`--red` de missão do kit rodam lado a
+lado, sob um teto só por máquina (`tests/pool.sh`). A saída, a ordem e o rc são os da corrida em série
+(asserção diferencial no `check-health.sh` e no `check-checkpoint.sh`), e com pouca memória ou disco volta
+a um por vez, avisando. Pasta que uma etapa cria na raiz do checkout tem de estar no `.gitignore`: a guarda
+de kit de outra etapa a leria como edição do kit (`checkout_folders`, no `check-health.sh`). Limite: Checks
+de repo-alvo seguem um por vez, porque podem dividir banco ou porta e o kit não tem como saber.
 Desde `20260917-o-numero-do-adr-nao-e-prosa` o
 `gate_PLAN` também cobra o `adr:` sob `ADR_CHECK=block`, e o comentário do gate **nomeia o dono do
 artefato** — `sdd-planner`, com o humano na sala —, que é a segunda metade da régua do princípio 1.

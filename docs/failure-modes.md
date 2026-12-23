@@ -1092,7 +1092,8 @@ and got `kind:kit-touched`, or counted fewer sessions than it expected — and t
 green when the suite runs again with the tree left alone.
 
 **Cause:** the kit was edited while its own suite ran — by you, by an editor saving a buffer, by
-another session. Those two sensors drive `sdd run`, `sdd retry` and `sdd close` with stubbed
+another session, or by a step running beside this one that makes a folder in the checkout and is
+not in `.gitignore` (`check-health.sh` names that folder). Those two sensors drive `sdd run`, `sdd retry` and `sdd close` with stubbed
 sessions and with the kit under test as `SDD_HOME` (`grep -cE '"\$SDD" (run|retry|close)\b'`: 124
 call sites in `check-autonomy.sh`, 47 in `check-gates.sh`), and the kit guard samples that checkout
 around every one of them. A file saved in the middle is, to the guard, the kit moving during a
