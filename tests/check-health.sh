@@ -2268,6 +2268,30 @@ else
   fail 'surface: the machine decides how many run at once, and a short one runs one at a time and says so' \
        "$(tr '\n' ',' <<< "$POOL_WANT")" "$(tr '\n' ',' <<< "$POOL_GOT")"
 fi
+
+# A step that leaves a folder in the checkout, even for a second, stops the `sdd run` another step
+# has going: the kit guard reads this checkout through `git status` and answers kit-touched. One at
+# a time the two never met. Side by side they did on the first measured run (2026-12-23,
+# check-worker.sh against check-autonomy.sh). The folders stay here because a Codex sandbox gives
+# the suite nowhere else outside /tmp to write, so .gitignore hides them and this reads the pair.
+# DECLARED LIMIT: a template built through any other variable is not seen.
+checkout_folders() { # checkout_folders <file>... — the names mktemp makes at the root of the checkout
+  sed -nE '/mktemp/s@.*"(\$ROOT|\$\{ROOT\}|\$\{SDD_MUTATION_FIXTURE_ROOT[^}]*\})/([^"/]*)XXXXXX".*@\2x1@p' "$@" | sort -u
+}
+POOL_IGNORE="$WORK/ignore"; git init -q "$POOL_IGNORE"; cp "$ROOT/.gitignore" "$POOL_IGNORE/"
+pool_ignored() { git -C "$POOL_IGNORE" -c core.excludesFile=/dev/null check-ignore -q "$1/file"; }
+if pool_ignored .sdd-nobody-x1; then broken "checkout folder probe: .gitignore hides a name nobody declared"; fi
+POOL_FOLDERS="$(checkout_folders "$ROOT"/tests/*.sh)"
+[ "$(grep -c . <<< "$POOL_FOLDERS" || true)" -ge 2 ] \
+  || broken "checkout folder probe: read '$POOL_FOLDERS', and the suite makes two such folders"
+POOL_SEEN=""
+while IFS= read -r f; do pool_ignored "$f" || POOL_SEEN+=" $f"; done <<< "$POOL_FOLDERS"
+if [ -z "$POOL_SEEN" ]; then
+  pass 'surface: no step shows the kit guard a folder it makes in the checkout'
+else
+  fail 'surface: no step shows the kit guard a folder it makes in the checkout' \
+       "every folder a step makes at the root of the checkout ignored by .gitignore" "seen by git status:$POOL_SEEN"
+fi
 fi
 
 # ---------------------------------------------------------------------------

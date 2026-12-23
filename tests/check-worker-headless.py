@@ -1146,7 +1146,7 @@ def full(box, world):
     for directory in ("templates", "agents", "config"):
         (kit / directory).symlink_to(ROOT / directory, target_is_directory=True)
     shutil.copy2(ROOT / "commands/sdd-worker.md", kit / "commands")
-    for name in ("check-checkpoint.sh", "isolate-git.sh"):
+    for name in ("check-checkpoint.sh", "isolate-git.sh", "pool.sh"):
         shutil.copy2(ROOT / "tests" / name, kit / "tests")
     stubs = box / "stubs"
     stubs.mkdir()

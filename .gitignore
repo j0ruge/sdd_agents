@@ -38,5 +38,8 @@ docs/qa/evidence/
 # (~1 s, AST only, zero API). `.graphifyignore` stays VERSIONED: it defines the scope.
 graphify-out/
 
-# Writable ledger fixture for the offline test sandbox.
+# Folders a suite step makes in the checkout, the one place an offline test sandbox can write outside
+# /tmp. Ignored so that the kit guard of a step running beside it does not read them as an edit of
+# the kit (check-health.sh, "no step shows the kit guard a folder it makes in the checkout").
 /.sdd-tmpguard-*/
+/.sdd-review-fixture-*/
