@@ -159,6 +159,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
+- [ ] **O README do cadastro de QA omite a verificação de bugs na rota offline** —
+  `docs/qa/README.md:127` (`Status:`) — A regra atribui a edição do status só às skills.
+  A rota offline manda `sdd-qa` registrar `verified` no bug vinculado após o reteste.
+  Direção: documentar no README a exceção da rota offline.
+  Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md`
+  — descoberto por `sdd-qa` na missão `20261221-l8a-os-reincidentes` (2026-12-23)
+
 - [ ] **O zero do cadastro de bugs do F1 da L8a carece da saída da consulta** —
   `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md:168`
   (`cadastro de`) — a frase afirma zero bugs abertos vinculados ao F1 sem registrar a consulta.
