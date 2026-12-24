@@ -827,7 +827,7 @@ mut_RUN_derive_in_subshell() {
 # Since item H of TODO.md the leftovers block rides on the same line; the mutant drops the reason
 # and keeps the block, which is what it always sabotaged.
 mut_BOOT_reason_dropped() {
-  sed -i '/^boot_prompt() {/,/^}/ s@^\$why_line\$leftover_block$@$leftover_block@' "$1"
+  sed -i '/^boot_prompt() {/,/^}/ s@^\$why_line\$leftover_block\$(green_suite_note "\$step")$@$leftover_block$(green_suite_note "$step")@' "$1"
 }
 
 # The boot stops naming the suite the gate has just run green, and EXEC and QA run it again.
@@ -7281,7 +7281,7 @@ mut_RUN_leftovers_in_course_blind() {
 # "the boot prompt names the orphan stream and the dirty tree a dead session left" and "the journal
 # writes LEFTOVER before the session opened over a dead session's leftovers" (check-dry-run.sh).
 mut_RUN_boot_leftovers_unsaid() {
-  sed -i 's@^\$why_line\$leftover_block$@$why_line@' "$1"
+  sed -i 's@^\$why_line\$leftover_block\$(green_suite_note "\$step")$@$why_line$(green_suite_note "$step")@' "$1"
 }
 mut_RUN_leftover_journal_unsaid() {
   sed -i '/^run_phase() {/,/^}/ s@^      pipeline_log_line "\$(date -Iseconds)  LEFTOVER  @      : "$(date -Iseconds)  LEFTOVER  @' "$1"
