@@ -2,10 +2,10 @@
 missao: 20261221-l8a-os-reincidentes
 fase: QA
 status: done
-sessao: 01a2a9bf-b636-7da3-ae17-c0c61f1748d9
-data: 2026-12-24 17:48
-gate: "Em `cca25948b78fcc5b3a0a4877dd9641bbc9dcfb25`, `bash tests/run-all.sh` retornou rc 1 na sonda de HUP. `python3 -B bin/sdd-coordination.py hook 3600 5 'bash tests/run-all.sh'` retornou rc 0 (`suite green`) em 23 etapas. `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` retornou rc 0 nos 24 Checks concluídos, com R10 em `1 1`. Na fixture do F4, `bin/sdd phase 20990300-qa-docs` e `bin/sdd why 20990300-qa-docs DOCS` mantiveram `DOCS` por `pend` nos cinco casos do R10 e devolveram `PR` para as duas tabelas completas. `bin/sdd-worker pr-ready \"$MD\" 412` recusou os cinco casos com rc 1, `pend` e o SHA publicado, e devolveu rc 0 com `ready <sha>` no controle. Os mesmos comandos reproduziram o F7 pendente, com `Status` como falsa pendência entre itens consecutivos. `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` retornou rc 0 e confirmou 50 casos, 12 controles e a #533 aberta."
-qa_tested_head: cca25948b78fcc5b3a0a4877dd9641bbc9dcfb25
+sessao: 01a2aa09-cde8-7420-b69d-959d278be961
+data: 2026-12-24 19:01
+gate: "Em `4b6d699b441dd0c6d69097ab73b64c860ea5e89f`, `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" python3 -B bin/sdd-coordination.py hook 3600 5 'bash tests/run-all.sh'` retornou rc 0 (suite green) em 23 etapas. `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" python3 -B bin/sdd-coordination.py hook 3600 5 'bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md'` retornou rc 0 nos 24 Checks, com R10 em `1 1`. `bin/sdd phase 20990300-qa-docs` e `bin/sdd why 20990300-qa-docs DOCS` mantiveram DOCS com `pend` nos sete casos do R10 e deram PR no controle completo. `bin/sdd-worker pr-ready \"$MD\" 412` devolveu rc 1 com `not-ready docs`, `pend` e o SHA publicado nas sete recusas e rc 0 com `ready <sha>` no controle. Cada roteiro conferiu 13 variantes, incluindo duplicidade e o limite aceito do F7. `bin/sdd why 20261221-l8a-os-reincidentes DOCS` confirmou a checklist completa com uma proposta protegida. `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` retornou rc 0 e confirmou 50 casos, 12 controles e a #533 aberta."
+qa_tested_head: 4b6d699b441dd0c6d69097ab73b64c860ea5e89f
 ---
 
 # Handoff — QA — Os reincidentes
@@ -15,24 +15,24 @@ qa_tested_head: cca25948b78fcc5b3a0a4877dd9641bbc9dcfb25
 
 ## TL;DR
 
-Três jornadas de terminal revalidadas em `cca25948b78fcc5b3a0a4877dd9641bbc9dcfb25` com 24 Checks concluídos verdes.
-O R10 confirmou a recusa por pendência no exemplo ou na checklist real, com o SHA publicado no PR simulado.
-Um achado novo virou F7 pendente para EXEC. Zero specs de navegador e zero decisões humanas.
+Duas jornadas de terminal revalidadas em `4b6d699b441dd0c6d69097ab73b64c860ea5e89f`. A suíte passou em 23 etapas e os 24 Checks passaram.
+O reteste confirmou as recusas do R10 e reproduziu um limite já aceito, o F7. A #533 segue aberta.
+Zero achados novos, specs de navegador, incrementos de fix ou decisões humanas nesta rodada.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado.
-- **Último commit avaliado** `cca25948b78fcc5b3a0a4877dd9641bbc9dcfb25` (`docs(l8a): fecha o R10 pela regra simples e encaminha o reteste de QA`), com `f12c243d` no histórico.
+- **Último commit avaliado** `4b6d699b441dd0c6d69097ab73b64c860ea5e89f` (`docs(l8a): fecha a checklist e registra a proposta para o PR`), com o R10 (`f12c243d`) e a etapa de DOCS.
 - **Árvore de trabalho durante a avaliação** limpa.
-- **Suíte** `bash tests/run-all.sh` → rc 1 na sonda de HUP. A repetição com `python3 -B bin/sdd-coordination.py hook 3600 5 'bash tests/run-all.sh'` retornou rc 0 (`suite green`) em 23 etapas.
+- **Suíte** `bash tests/run-all.sh` sob o coordenador → rc 0 (`suite green`) em 23 etapas. O comando completo está no `gate:`.
 - **E2E** `E2E_CMD` vazio e `APP_URL` ausente. As jornadas usaram terminal, Git local e `gh` simulado.
 
 ## O que foi feito
 
-- **R10 · `f12c243d`** — As duas sondas da célula R10 deram `1 1`. As jornadas de DOCS e do PR simulado repetiram as recusas e o controle completo. [Reteste do R10](#r10--pendências-em-tabelas-de-exemplo-e-na-checklist-legada)
-- **F7** — As duas jornadas reproduziram pendências espúrias com itens consecutivos. O Check pendente exige as duas regressões e que a pendência no segundo exemplo continue bloqueando. [Reprodução do F7](#f7--duas-tabelas-completas-em-itens-consecutivos-bloqueiam-a-docs)
+- **R10 · `f12c243d`** — As duas sondas da célula R10 deram `1 1`. As jornadas de DOCS e do PR simulado repetiram as recusas e o controle completo. [Reteste após DOCS](#revalidação-no-head-com-docs)
+- **F7 · `7c0dec21`** — O dono aceitou a recusa adicional. As duas jornadas repetiram o limite e o controle com pendência real continuou bloqueando. [Reprodução do F7](#f7--duas-tabelas-completas-em-itens-consecutivos-bloqueiam-a-docs)
 
-A rodada anterior mediu os resultados abaixo em `c2eb0ac6c61f139e317f42626e82a1ca4337a667`.
+A revalidação do F6 mediu os resultados abaixo em `c2eb0ac6c61f139e317f42626e82a1ca4337a667`.
 
 | Incremento | Comando executado | Resultado |
 |---|---|---|
@@ -77,9 +77,9 @@ Os nove Checks conferiram, inclusive as duas asserções do F1 (`1 1`).
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | 24 Checks `done` e F7 `pending`. |
+| [checkpoint.md](checkpoint.md) | 24 Checks `done` e replay verde após a DOCS. |
 | [R10](#r10--pendências-em-tabelas-de-exemplo-e-na-checklist-legada) | Reteste do runner e do PR simulado após a decisão de contar todas as tabelas. |
-| [F7](#f7--duas-tabelas-completas-em-itens-consecutivos-bloqueiam-a-docs) | Reprodução e controles das tabelas em itens consecutivos. |
+| [F7](#f7--duas-tabelas-completas-em-itens-consecutivos-bloqueiam-a-docs) | Reprodução do limite aceito em `7c0dec21` e seus controles. |
 | [Revisão r5](40-review-r5.md#achados-da-rodada) | Entradas dos dois casos do R9 que falharam antes do conserto. |
 | [record-I2.md](record-I2.md) | Inventário de 50 casos, 12 controles e lacunas nas saídas originais da R8 da L5b. |
 | [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) | Reprodução e retestes da checklist com status mistos. |
@@ -985,10 +985,10 @@ As duas verificações do F7 deram rc 1 contra o resultado esperado.
 | Linha em branco entre itens, ambos completos | rc 0, `ready` | `e4e3f0a1ff4be73b523406ffe7ec97a0b6fefadb` |
 | Itens consecutivos, segundo com `pend` | rc 1, `not-ready docs`, status `Status` | `b27c0ca020bd9510aa4f28dbd86de569673f311f` |
 
-**Esperado.** As duas versões completas chegam a `PR`, com `drift checklist complete`
+**Esperado na proposta original de F7.** As duas versões completas chegam a `PR`, com `drift checklist complete`
 e `ready <sha>` (rc 0). O segundo item com `pend` mantém `DOCS` por uma única
 pendência, com `Status 'pend'`, e gera `not-ready docs` com `pend` e o SHA publicado
-(rc 1). As sondas de EXEC medem o diagnóstico e a fase, além do rc e do SHA do worker.
+(rc 1). Esse era o critério proposto antes da retirada de F7 em `7c0dec21`.
 
 **Causa localizada.** Depois de normalizar os prefixos de lista, `docs_checklist_rows`
 carrega a posição da coluna `Status` do primeiro item para o segundo. Emite `P|Status`
@@ -997,28 +997,66 @@ para o novo cabeçalho e `P|---` para seu separador. Na variante pendente també
 `table` reconheceu dois itens e três tabelas, incluindo a checklist marcada.
 [Leitor compartilhado](../../../bin/sdd#L2575)
 
+### Revalidação no HEAD com DOCS
+
+Em `4b6d699b441dd0c6d69097ab73b64c860ea5e89f`, os dois roteiros retornaram rc 0. Usei a fixture Git do F4 com
+`bin/sdd phase 20990300-qa-docs` e `bin/sdd why 20990300-qa-docs DOCS`. Publiquei as
+mesmas entradas com `docs_world` e executei `bin/sdd-worker pr-ready "$MD" 412` com
+`gh` simulado. As variantes adicionais constam na matriz da [REVIEW r7](40-review-r7.md#reteste-de-r10-f7-e-duplicidade).
+
+| Entrada | Fase | Resultado de `pr-ready` | SHA publicado no PR simulado |
+|---|---|---|---|
+| Linha temática antes da lista | `DOCS` | 1, `not-ready docs`, `pend` | `f286214ee1f41d93c80baa5142b8a01889571777` |
+| Título Setext antes da lista | `DOCS` | 1, `not-ready docs`, `pend` | `856592f0931d3fbb878735fdc3d57bd8f0fe68ec` |
+| Comentário HTML antes da lista | `DOCS` | 1, `not-ready docs`, `pend` | `fe2f6309551d3527055ddcf9082e2aaa9ec9e211` |
+| Item vazio após Setext, com cerca sem fechamento | `DOCS` | 1, `not-ready docs`, `pend` | `4a73ef6c638db6f32e7c860d4568197fd3e81ad9` |
+| Linha em branco entre a linha temática e a lista | `DOCS` | 1, `not-ready docs`, `pend` | `51351b6d727050a740f98df25aa1f69378fca6f9` |
+| Marca única no exemplo | `DOCS` | 1, `not-ready docs`, `pend` | `0aff07acdcf325bbe316beb7162f60c5c74270fc` |
+| Exemplo pendente e checklist concluída | `DOCS` | 1, `not-ready docs`, `pend` | `be55486d57041386d95af717cadb14159edb587b` |
+| Exemplo e checklist concluídos | `PR` | 0, `ready` | `0fe882280efc257057df16ac608baf918ff1af3b` |
+| F7, itens consecutivos completos | `DOCS` | 1, `not-ready docs`, `Status` | `d7aa1afc991211780db9f4217eab8b200f530a79` |
+| F7, itens completos com linha em branco | `PR` | 0, `ready` | `ec32fdab41cde42d62326621ce9eefadbfc78219` |
+| F7, segundo item com pendência real | `DOCS` | 1, `not-ready docs`, `Status` | `4ca145fc7cfb4719727e92910170b96e8b620572` |
+| Duas linhas marcadas, uma em código recuado | `DOCS` | 1, `not-ready docs`, marca duplicada | `20e4458b8461841b95792991fa13081efe17b804` |
+| Checklist concluída com marca única | `PR` | 0, `ready` | `096122bfbe25d7ca0a589e945fa151a980998f22` |
+
+Com itens consecutivos, o runner contou duas pendências espúrias nos exemplos completos
+e três quando o segundo exemplo trazia `pend`. O SHA publicado foi recusado nos dois
+casos. O controle com linha em branco chegou a `PR` e devolveu `ready` com o SHA correto.
+A decisão registrada em `7c0dec21` aceita esse limite fora da amostra dos 132 relatórios
+reais e preserva o F7 para registro no pós-merge.
+
+Na própria missão, `bin/sdd why 20261221-l8a-os-reincidentes DOCS` devolveu
+`drift checklist complete` e identificou uma proposta ⛔ para `.claude/rules/anatomia-do-agente.md`.
+O verificador de âncoras, `bash tests/check-todo.sh --anchors TODO.md`, confirmou 80 referências.
+A consulta `git grep -n -E '^- \*\*Status:\*\* open([[:space:]]|$)' 4b6d699b441dd0c6d69097ab73b64c860ea5e89f -- docs/qa/bugs`
+devolveu rc 1 e saída vazia. Os F1–F6 apontam para as reproduções deste handoff e não têm
+registro aberto vinculado para marcar como `verified`.
+
 ## Boot da próxima fase
 
-O EXEC começa pelo F7 em [checkpoint.md](checkpoint.md) e pela [reprodução no handoff](#f7--duas-tabelas-completas-em-itens-consecutivos-bloqueiam-a-docs).
-Registre o vermelho em `tests/check-gates.sh` e `tests/check-worker.sh` antes da correção.
-Confira a fase `PR` e o SHA publicado no controle completo, e a recusa com `pend` no
-segundo item. Repita a matriz do R10 nos dois verbos.
-
-Na próxima REVIEW, rode `bin/sdd review-base 20261221-l8a-os-reincidentes` e confira
-o reteste do F7. A #533 conserva as lacunas documentadas no [inventário](record-I2.md).
+Consulte `bin/sdd phase 20261221-l8a-os-reincidentes` para confirmar o próximo ato.
+Para a publicação, comece pelo [checkpoint](checkpoint.md), pelo reteste na
+[REVIEW r7](40-review-r7.md) e pela proposta em [45-docs.md](45-docs.md).
+Leve os três locais e seus trechos ao corpo do PR. Em caso de merge delegado, o
+responsável aplica os trechos e o worker confere a aplicação e as notas da rodada
+no HEAD publicado. A prova dupla de `b2b7cafb` fica na célula I7 para a #567 e a L7e.
 
 ## Pendências / Decisions for a Human
 
-Nenhuma decisão humana nova de QA.
+A aplicação da proposta para a regra protegida cabe ao responsável autorizado no PR.
+Os locais e trechos estão no [handoff de DOCS](45-docs.md).
 
 ## Riscos e não-feitos
 
 - A #533 segue aberta pelas lacunas nas saídas originais da R8 da L5b. [Inventário](record-I2.md#pendências-para-a-rodada-final-de-mutação)
-- A adequação de `.claude/rules/anatomia-do-agente.md` segue para proposta em DOCS conforme o plano.
-- Três casos nativos do Codex exigem o opt-in de `SDD_TEST_NATIVE_CODEX`. A prontidão foi verificada no PR simulado #412.
-- O limite do R10 permanece registrado no leitor. Uma checklist legada sem coluna `Status` ou sem barra inicial pode passar quando há um exemplo completo legível.
-- A sessão de EXEC anterior deixou `EXEC-20261224-154748-202c610e.stream.jsonl` e o `.err` correspondente em `.sdd/logs/20261221-l8a-os-reincidentes/`. O boot indicou ausência de linha de fechamento no diário. O Git listou os dois arquivos como ignorados e a árvore começou limpa.
+- Três casos nativos do Codex ficaram em `skip`. Eles exigem o opt-in de `SDD_TEST_NATIVE_CODEX`. A prontidão foi verificada no PR simulado #412.
+- O leitor aceita um exemplo completo legível enquanto uma checklist legada sem coluna `Status` ou sem barra inicial fica fora da leitura. O limite está declarado no leitor. [Leitor compartilhado](../../../bin/sdd#L2530)
 
 ## Achados fora de escopo
 
-A primeira execução de `bash tests/run-all.sh` em `cca25948b78fcc5b3a0a4877dd9641bbc9dcfb25` terminou com rc 1. A única etapa vermelha foi `sdd health discriminates`. A sonda `HUP pid` registrou `ended: 1, rc 143, 3 process(es) left`. A repetição isolada de `check-health.sh`, com uma impressão adicional de estado em cópia temporária, retornou rc 0 diretamente e sob coleta de processos filhos. O recorte da sonda com três steps simulados passou em três execuções diretas e em uma sob o coordenador. A causa da divergência segue sem confirmação. [TODO.md, Sensores que faltam](../../../TODO.md#sensores-que-faltam)
+- O F7 e a divergência da sonda de HUP vão ao `TODO.md` na limpeza pós-merge pelo
+  worker, conforme `7c0dec21`. [Reprodução do F7](#f7--duas-tabelas-completas-em-itens-consecutivos-bloqueiam-a-docs)
+- No reteste anterior em `cca25948b78fcc5b3a0a4877dd9641bbc9dcfb25`, a primeira suíte
+  devolveu rc 1 com `HUP pid` em `ended: 1, rc 143, 3 process(es) left`. A repetição sob
+  o coordenador passou. A suíte desta rodada também passou. [Registro da REVIEW r7](40-review-r7.md#achados-fora-de-escopo)
