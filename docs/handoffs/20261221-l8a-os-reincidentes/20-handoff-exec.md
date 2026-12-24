@@ -2,9 +2,9 @@
 missao: 20261221-l8a-os-reincidentes
 fase: EXEC
 status: done
-sessao: 01a2a6ca-88f2-7453-af9d-219e0acc8677
-data: 2026-12-24 05:23
-gate: Suíte `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` → rc 0 em 23 etapas, 158 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1055 âncoras válidas no catálogo. A repetição da suíte rodou na árvore limpa de `1767f1b66c8db1b3c36cc7e3ba1f9f9f81b66b4b`. A célula R7 deu `1 1 1` com os scripts completos e no recorte focal. `bash tests/check-todo.sh --anchors TODO.md` conferiu 73 âncoras.
+sessao: 01a2a77e-b4b5-7c62-9359-a880eaa95cc5
+data: 2026-12-24 08:10
+gate: Em `550a44e791c850c4bb3ca0eb8dd8e2f51bf96fb5`, `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` retornou rc 0 (`suite green`) em 23 etapas, com 158 sondas do worker e 1055 âncoras válidas no catálogo. 3 casos nativos do Codex exigiram opt-in. A célula F4 deu `1 1 1` na saída de `bash tests/check-gates.sh`. As três asserções de R7 também deram `1 1 1` na saída das duas etapas da suíte. O bloco F4 da QA retornou rc 0 com as fases `PR`, `DOCS` e `DOCS`. `bash tests/check-todo.sh --anchors TODO.md` conferiu 73 âncoras.
 ---
 
 # Handoff — EXEC — Os reincidentes
@@ -14,17 +14,17 @@ gate: Suíte `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` → rc 0 em 23 
 
 ## TL;DR
 
-A REVIEW r4 devolveu o R7 ao EXEC. DOCS e `pr-ready` agora exigem um separador
-Markdown imediatamente após o cabeçalho da checklist marcada.
-A suíte passou em 23 etapas e o Check R7 deu `1 1 1`. A QA retoma pelo PR simulado #412.
+O F4 exige ao menos uma linha de dados na checklist marcada. Cabeçalho e separador sozinhos
+mantêm a missão em DOCS com diagnóstico de checklist ilegível. A tabela preenchida avança a PR.
+A suíte completa passou e o Check F4 deu `1 1 1`. A QA retoma pelo roteiro de terminal do F4.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado.
-- **Commit do conserto** `1767f1b6` — fix(docs): exige separador na checklist marcada.
-- **Árvore durante a suíte** árvore limpa no commit `1767f1b66c8db1b3c36cc7e3ba1f9f9f81b66b4b`.
+- **Commit do conserto** `550a44e7` — exige linha de dados na checklist marcada.
+- **Árvore durante a suíte** limpa no commit `550a44e791c850c4bb3ca0eb8dd8e2f51bf96fb5`.
 - **Suíte** `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` → rc 0 em 23 etapas, 158 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1055 âncoras válidas no catálogo.
-- **E2E** `E2E_CMD` vazio. O reteste usa o PR simulado #412 e um repositório Git temporário para DOCS.
+- **E2E** `E2E_CMD` vazio. O reteste usa Git local e o PR simulado #412.
 
 ## O que foi feito
 
@@ -126,6 +126,23 @@ A suíte passou em 23 etapas e o Check R7 deu `1 1 1`. A QA retoma pelo PR simul
   o leitor. Os resultados por caso
   estão nas entradas R7 de [checkpoint-notas.md](checkpoint-notas.md).
 
+### Retorno da QA — F4
+
+- `550a44e7` — O leitor compartilhado emite `N|` quando a checklist marcada tem cabeçalho
+  e separador, mas nenhuma linha de dados. A regressão mede o diagnóstico e a fase, além
+  dos controles de tabela preenchida, status em branco e relatório legado sem marca.
+- Na base `f884736905a3e15d40c880ba3185f5a69778b371`, o bloco Bash do F4 do handoff de QA
+  retornou rc 1 e a variante `sem-linhas` avançou para `PR`. Em um recorte da seção DOCS de
+  `bash tests/check-gates.sh` com a fixture Git do F4, as duas novas asserções falharam
+  e o controle preenchido passou.
+- Em `550a44e791c850c4bb3ca0eb8dd8e2f51bf96fb5`, o mesmo bloco retornou rc 0. As variantes
+  `sem-linhas` e `sem-separador` permaneceram em `DOCS` com diagnóstico de checklist ilegível.
+  A variante `completa` avançou para `PR`. O recorte passou e a célula F4 deu `1 1 1`
+  na suíte completa.
+- No PR simulado #412, o reteste de `bin/sdd-worker pr-ready <diretório-da-missão> 412`
+  devolveu `ready <sha>` com rc 0 para a tabela preenchida. As outras duas variantes
+  devolveram rc 1, `not-ready docs`, diagnóstico de checklist ilegível e o SHA publicado.
+
 ## Artefatos
 
 | Arquivo | O que contém |
@@ -157,10 +174,16 @@ retirada simulada em cópia do TODO. Os Checks do checkpoint mediram as provas f
 
 Leia [00-missao.md](00-missao.md), [01-plano.md](01-plano.md) e
 [checkpoint.md](checkpoint.md) nesta ordem. Na raiz do kit, com Bash, Git, Python 3 e jq,
-rode `bash tests/run-all.sh` e
+rode `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` e
 `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md`.
 
-Comece pelo [achado 1 da REVIEW r4](40-review-r4.md#achados-da-rodada). Em
+Comece pelo [F4 do handoff de QA](30-handoff-qa.md#f4--docs-avança-sem-linhas-de-dados-na-checklist-marcada).
+Execute o bloco Bash na raiz. Confira `PR` para `completa` e `DOCS` com diagnóstico de
+checklist ilegível tanto para `sem-linhas` quanto para `sem-separador`. A célula F4 deve
+imprimir `1 1 1`. No PR simulado #412, confira os mesmos três relatórios em `pr-ready`,
+com o SHA publicado em cada resposta.
+
+Para revalidar o R7, consulte o [achado 1 da REVIEW r4](40-review-r4.md#achados-da-rodada). Em
 `bash tests/check-gates.sh`, confirme a recusa da tabela marcada sem separador e a permanência
 em DOCS. Em `bash tests/check-worker.sh`, o mundo `docs-marked-no-separator` deve retornar rc 1
 com `not-ready docs`, `has no readable drift checklist` e o SHA publicado no PR simulado #412.
@@ -227,7 +250,9 @@ O teste usa um repositório Git temporário.
 
 ## Achados fora de escopo
 
-A primeira execução da suíte com o conserto registrou `QA EXEC REVIEW` no teste que exige
+O F4 encerrou sem novos achados fora de escopo.
+
+A primeira execução da suíte com o conserto do R7 registrou `QA EXEC REVIEW` no teste que exige
 `QA EXEC REVIEW DOCS` para verificar o fechamento de QA sem sessão. O recorte repetido três
 vezes com a base e três com o conserto registrou as quatro fases em todas as execuções. A suíte
 completa passou na repetição. O registro está no [TODO.md](../../../TODO.md), em **Sensores que
