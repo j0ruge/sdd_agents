@@ -481,8 +481,9 @@ naming the first that fails:
    proposed excerpt is applied. The checklist starts directly after the standalone
    `<!-- sdd:docs-checklist -->` marker at column zero outside fenced code, allowing blank
    lines in between. The header must be followed by a Markdown separator row with one delimiter
-   cell per column. A second marker line blocks readiness even inside an example. With no
-   marker outside fenced code, the worker skips fenced examples and looks for a table whose
+   cell per column and at least one data row after the separator. A second marker line blocks
+   readiness even inside an example. With no marker outside fenced code, the worker skips
+   fenced examples and looks for a table whose
    header has up to three leading spaces. Fence delimiters follow the same indentation limit. `not-ready docs`
    identifies duplicate markers, unreadable checklists, pending statuses or documents.
    Older missions can omit the report when it is absent throughout the head's history.

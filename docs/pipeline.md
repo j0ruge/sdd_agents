@@ -658,8 +658,9 @@ gate reads the `Status` COLUMN of the table, locating it by header position: eve
 `✅`, `n/a` or a `⛔` with its proposed text, and anything else fails, quoted verbatim in the reason.
 Put `<!-- sdd:docs-checklist -->` alone at column zero directly above the table, with only blank
 lines allowed in between. The header must be followed by a Markdown separator row with one
-delimiter cell per column. An intervening paragraph makes the checklist unreadable. A second
-marker line, even inside a fenced example, blocks the phase with a duplicate-marker reason.
+delimiter cell per column, followed by at least one data row. An intervening paragraph makes
+the checklist unreadable. A second marker line, even inside a fenced example, blocks the phase
+with a duplicate-marker reason.
 A mention in a sentence or table cell has no effect. With no marker outside fenced code, the gate
 skips fenced examples and looks for the first `Status` table with up to three leading spaces in its header.
 Every area touched by the diff gets `✅` with a commit hash or `n/a` with a concrete justification.

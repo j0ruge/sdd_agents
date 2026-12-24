@@ -3789,6 +3789,7 @@ cp "$MDIR/45-docs.md" "$SDD_STATE_FIX/docs-unmarked.md"
 } > "$MDIR/45-docs.md"
 git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist"
 assert_why "DOCS reads the checklist directly under its marker" "DOCS" "drift checklist complete"
+assert_phase "a populated marked checklist advances to PR" "PR"
 cp "$MDIR/45-docs.md" "$SDD_STATE_FIX/docs-marked.md"
 
 sed '/^| :---/d' "$SDD_STATE_FIX/docs-marked.md" > "$MDIR/45-docs.md"
@@ -3799,6 +3800,19 @@ assert_phase "a missing marked checklist separator holds DOCS" "DOCS"
 printf '%s\n' '## Drift checklist' '' "$docs_marker" '| Area | Doc | Status | Evidence |' > "$MDIR/45-docs.md"
 git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist truncated after header"
 assert_why "DOCS refuses a marked checklist that ends at the header" "DOCS" "no drift table the gate can read"
+
+printf '%s\n' '|---|---|---|---|' >> "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist with no data rows"
+assert_why "DOCS refuses a marked checklist without data rows" "DOCS" "no drift table the gate can read"
+assert_phase "a marked checklist without data rows holds DOCS" "DOCS"
+
+printf '%s\n' '| Guide | README | | Missing status |' >> "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist with an empty status"
+assert_why "DOCS reports a blank status in a marked data row as pending" "DOCS" "Status '\(empty\)'"
+
+printf '%s\n' '## Drift checklist' '' '| Area | Doc | Status | Evidence |' '|---|---|---|---|' > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: legacy DOCS checklist with no data rows"
+assert_why "DOCS preserves the legacy result for an unmarked checklist without data rows" "DOCS" "drift checklist complete"
 
 for separator in '| text | --- | --- | --- |' '|---|---|---|'; do
   sed "s/^| :---.*/$separator/" "$SDD_STATE_FIX/docs-marked.md" > "$MDIR/45-docs.md"

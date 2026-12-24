@@ -2519,6 +2519,7 @@ gate_REVIEW() {
 #
 # A standalone checklist marker outside fenced code makes the next nonblank line the only
 # header candidate. Its separator must follow immediately and have the same number of columns.
+# A marked checklist without a data row prints `N|`.
 # Count markers throughout the report, including examples: duplicates emit M|.
 # With no marker outside a fence, search for the first Status table outside fenced or indented code.
 #
@@ -2570,12 +2571,13 @@ docs_checklist_rows() {
         # empty cell: stripped to nothing it would be skipped below as if the row were not there,
         # so it is pending, quoted as written (review r1 of 20260926).
         raw = cell; gsub(/[*`]/, "", cell)
-        if (cell == "" && raw != "") { print "P|" raw; next }
-        if (cell == "") { print "P|(empty)"; next }
         # `:?-+:?` — with a formatter-aligned separator (`|:---:|`) the Status column of the
         # separator row read as a pending Status, and gate_DOCS failed a drift checklist with
         # nothing pending in it. Same regex in checkpoint_rows and gate_REVIEW.
         if (cell ~ /^:?-+:?$/) next
+        has_data_row = 1
+        if (cell == "" && raw != "") { print "P|" raw; next }
+        if (cell == "") { print "P|(empty)"; next }
         has_status = 1
         if (cell == "n/a" || cell == "N/A" || (cell == "✅" && !include_completed)) next
         if (cell == "✅" || cell == "⛔" || cell == "⛔\357\270\217") {
@@ -2601,7 +2603,7 @@ docs_checklist_rows() {
         print "P|" cell
       }
       col && !/^[ \t]*\|/ { exit }   # the table ended
-      END { if (!col || (include_completed && !has_status)) print "N|" }
+      END { if (!col || (marker && !has_data_row) || (include_completed && !has_status)) print "N|" }
     ' <<< "$report" ;;
   esac
 }

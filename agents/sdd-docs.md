@@ -104,7 +104,7 @@ Checklist rules:
   table with only blank lines in between. Put a Markdown separator row immediately after the
   header, with one delimiter cell per column. Write the marker exactly once in the whole report.
   A second marker line inside an example also makes the report ambiguous;
-- **every** area touched by the diff gets a row;
+- include at least one data row after the separator. **Every** area touched by the diff gets a row;
 - `✅` requires the hash of the commit that updated the doc;
 - `n/a` requires a concrete justification (not "not applicable");
 - **no `✗` may be left; `⛔` only with its proposed text** — the runner fails the gate when it
