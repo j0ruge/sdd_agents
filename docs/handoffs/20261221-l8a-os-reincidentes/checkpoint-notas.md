@@ -174,3 +174,200 @@
 - 2026-12-23 19:29 · `R6` · Contrato da marca. O `sdd-docs` escreve `<!-- sdd:docs-checklist -->` sozinha numa linha, na coluna 0, logo acima da tabela. Com uma marca, `docs_checklist_rows` ignora tudo antes dela e lê só a tabela que vem a seguir, com no máximo linhas em branco entre as duas. Outra coisa no lugar da tabela é checklist ilegível (`N|`). Mais de uma marca na coluna 0, mesmo dentro de exemplo, é recusa com motivo próprio em `gate_DOCS` e em `pr-ready`, nunca escolha de uma delas. A marca citada no meio de uma frase ou célula não conta.
 - 2026-12-23 19:29 · `R6` · Sem marca, o relatório é antigo e segue lido como antes, com uma correção: o cabeçalho procurado aceita até três espaços de recuo, a regra que o R5 deu às cercas. Os 134 relatórios `45-docs.md` distintos desta máquina têm todos os cabeçalhos na coluna 0. A marca não é exigida, para não reprovar relatório publicado.
 - 2026-12-23 19:29 · `R6` · Alcance no mesmo commit: `agents/sdd-docs.md` (modelo da § 5 e regra), `docs_checklist_rows` e os leitores dela em `bin/sdd`, `docs_issue` em `bin/sdd-worker`, `docs/pipeline.md` e `docs/worker.md`. Sondas em `tests/check-worker.sh` (com marca, sem marca com a tabela indentada, duas marcas, marca sem tabela, pendência real sob a marca, trecho divergente) e em `tests/check-gates.sh` para `gate_DOCS`. Cada condição nova do leitor ganha mutante no catálogo, provado com `tests/check-mutation.sh --only`. Reancorar o `TODO.md` no commit que deslocar linhas.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2531` com linha removida ou degradada → controle focal verde. A substituição de comando isola marker_lines do escopo de cada chamador.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2532` com linha removida ou degradada → `DOCS reads the checklist directly under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2533` com linha removida ou degradada → `DOCS reads the checklist directly under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2534` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2535` com linha removida ou degradada → `DOCS reports duplicate checklist markers even inside examples` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2536` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2537` com linha removida ou degradada → `DOCS reads the checklist directly under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2538` com linha removida ou degradada → `DOCS reads the checklist directly under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2540` com linha removida ou degradada → `pr-ready ignores fenced checklist examples` falhou, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2542` com linha removida ou degradada → `DOCS reads the checklist directly under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:base:2527` com linha da base reposta → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:base:2529` com linha da base reposta → `pr-ready ignores fenced checklist examples` falhou, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:base:2531` com linha da base reposta → `DOCS reads the checklist directly under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2551` com linha removida ou degradada → `DOCS reports an unreadable checklist after its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2592` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2593` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:base:2580` com linha da base reposta → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:base:2617` com linha da base reposta → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:base:2618` com linha da base reposta → `DOCS reads the checklist directly under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:base:2619` com linha da base reposta → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2646` com linha removida ou degradada → `DOCS reads the checklist directly under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2647` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2648` com linha removida ou degradada → `DOCS reports duplicate checklist markers even inside examples` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2649` com linha removida ou degradada → `DOCS reports duplicate checklist markers even inside examples` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2650` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2651` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2652` com linha removida ou degradada → controle focal verde. A sonda direta do gate abaixo exercita o caso específico.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:2653` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:base:2636` com linha da base reposta → controle focal verde. A atribuição reposta repetiu a mesma leitura do mesmo relatório na fixture.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:3174` com linha removida ou degradada → `gate_PR also refuses duplicate DOCS checklist markers` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:base:3157` com linha da base reposta → controle focal verde. A atribuição reposta repetiu a mesma leitura do mesmo relatório na fixture.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:3176` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:3177` com linha removida ou degradada → controle focal verde. A sonda direta do gate abaixo exercita o caso específico.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:3178` com linha removida ou degradada → `gate_PR also refuses duplicate DOCS checklist markers` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:3179` com linha removida ou degradada → controle focal verde. A sonda direta do gate abaixo exercita o caso específico.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:3180` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd:base:3159` com linha da base reposta → `gate_PR also refuses duplicate DOCS checklist markers` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd-worker:2572` com linha removida ou degradada → `pr-ready ignores fenced checklist examples` falhou, rc 3.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `bin/sdd-worker:2573` com linha removida ou degradada → `pr-ready ignores fenced checklist examples` falhou, rc 3.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2220` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2223` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2224` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2225` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2226` com linha removida ou degradada → controle focal verde. O recorte ainda tinha outra entrada capaz de dar o mesmo veredito, e a variante complementar abaixo mede a linha.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2227` com linha removida ou degradada → controle focal verde. O recorte ainda tinha outra entrada capaz de dar o mesmo veredito, e a variante complementar abaixo mede a linha.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2228` com linha removida ou degradada → controle focal verde. O recorte ainda tinha outra entrada capaz de dar o mesmo veredito, e a variante complementar abaixo mede a linha.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2229` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2230` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2231` com linha removida ou degradada → controle focal verde. O recorte ainda tinha outra entrada capaz de dar o mesmo veredito, e a variante complementar abaixo mede a linha.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2232` com linha removida ou degradada → controle focal verde. O recorte ainda tinha outra entrada capaz de dar o mesmo veredito, e a variante complementar abaixo mede a linha.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2233` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2234` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2235` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2236` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2237` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2238` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2239` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2240` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2241` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2242` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2244` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2245` com linha removida ou degradada → controle focal verde. O recorte ainda tinha outra entrada capaz de dar o mesmo veredito, e a variante complementar abaixo mede a linha.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2246` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2247` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2248` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2249` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2250` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2252` com linha removida ou degradada → o sensor recusou a execução, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2253` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2254` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2255` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2256` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2257` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2258` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2260` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2261` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2262` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2263` com linha removida ou degradada → controle focal verde. O recorte ainda tinha outra entrada capaz de dar o mesmo veredito, e a variante complementar abaixo mede a linha.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2264` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2265` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2266` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2267` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2269` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2270` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2271` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2272` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2274` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2275` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2277` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2278` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2279` com linha removida ou degradada → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2280` com linha removida ou degradada → controle focal verde. O recorte ainda tinha outra entrada capaz de dar o mesmo veredito, e a variante complementar abaixo mede a linha.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3783` com linha removida ou degradada → o recorte perdeu a preparação da fixture, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3784` com linha removida ou degradada → `DOCS reads the checklist directly under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3785` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3786` com linha removida ou degradada → `DOCS reads the checklist directly under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3787` com linha removida ou degradada → `DOCS reads the checklist directly under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3788` com linha removida ou degradada → `DOCS reads the checklist directly under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3789` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3790` com linha removida ou degradada → `DOCS reads the checklist directly under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3791` com linha removida ou degradada → `DOCS reads the checklist directly under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3793` com linha removida ou degradada → `DOCS reports duplicate checklist markers even inside examples` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3794` com linha removida ou degradada → `DOCS reports duplicate checklist markers even inside examples` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3795` com linha removida ou degradada → `DOCS reports duplicate checklist markers even inside examples` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3797` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3798` com linha removida ou degradada → `DOCS reports an unreadable checklist after its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3799` com linha removida ou degradada → controle focal verde. O recorte ainda tinha outra entrada capaz de dar o mesmo veredito, e a variante complementar abaixo mede a linha.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3800` com linha removida ou degradada → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3801` com linha removida ou degradada → `DOCS reports an unreadable checklist after its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3802` com linha removida ou degradada → `DOCS reports an unreadable checklist after its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3804` com linha removida ou degradada → controle focal verde. O recorte ainda tinha outra entrada capaz de dar o mesmo veredito, e a variante complementar abaixo mede a linha.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3805` com linha removida ou degradada → controle focal verde. O recorte ainda tinha outra entrada capaz de dar o mesmo veredito, e a variante complementar abaixo mede a linha.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:4494` com linha removida ou degradada → o recorte perdeu a preparação da fixture, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:4495` com linha removida ou degradada → `gate_PR also refuses duplicate DOCS checklist markers` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:4496` com linha removida ou degradada → `gate_PR also refuses duplicate DOCS checklist markers` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:4497` com linha removida ou degradada → controle focal verde. O recorte ainda tinha outra entrada capaz de dar o mesmo veredito, e a variante complementar abaixo mede a linha.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: motivo do relatório legado degradado em sonda direta do gate → `legacy DOCS retains its drift heading guard` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: leitura do documento ⛔ no PR degradado em sonda direta do gate → `PR still reads blocked documents from the shared reader` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: descarte de registros sem documento no PR degradado em sonda direta do gate → `PR can ignore reader records with no blocked document` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: recusa da falha de leitura no DOCS degradado em sonda direta do gate → `DOCS refuses a failed marker scan` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: recusa da falha de leitura no PR degradado em sonda direta do gate → `PR refuses a failed marker scan` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2226` degradada no recorte complementar → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2227` degradada no recorte complementar → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2228` degradada no recorte complementar → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2231` degradada no recorte complementar → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2232` degradada no recorte complementar → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2245` degradada no recorte complementar → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2263` degradada no recorte complementar → `pr-ready reads the checklist under its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2280` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-worker.sh:2281` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3799` degradada no recorte complementar → `DOCS reports an unreadable checklist after its marker` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3804` degradada no recorte complementar → `DOCS fixture restores the initial report` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:3805` degradada no recorte complementar → `DOCS fixture commits the restored report` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:4494` degradada no recorte complementar → `PR fixture restores the initial report` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-gates.sh:4497` degradada no recorte complementar → `PR fixture restores the initial report` falhou, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:736` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:737` degradada no recorte complementar → `--only DOCS_checklist_marker_ignores_column` recusou a âncora que deixou de aplicar, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:738` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:8221` degradada no recorte complementar → o censo do catálogo recusou a ausência de `DOCS_checklist_marker_ignores_column`, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:739` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:740` degradada no recorte complementar → `--only DOCS_checklist_marker_ignores_suffix` recusou a âncora que deixou de aplicar, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:741` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:8222` degradada no recorte complementar → o censo do catálogo recusou a ausência de `DOCS_checklist_marker_ignores_suffix`, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:742` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:743` degradada no recorte complementar → `--only DOCS_checklist_marker_requires_lf` recusou a âncora que deixou de aplicar, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:744` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:8223` degradada no recorte complementar → o censo do catálogo recusou a ausência de `DOCS_checklist_marker_requires_lf`, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:745` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:746` degradada no recorte complementar → `--only DOCS_checklist_marker_uses_first` recusou a âncora que deixou de aplicar, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:747` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:8224` degradada no recorte complementar → o censo do catálogo recusou a ausência de `DOCS_checklist_marker_uses_first`, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:748` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:749` degradada no recorte complementar → `--only DOCS_checklist_marker_keeps_prefix` recusou a âncora que deixou de aplicar, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:750` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:8225` degradada no recorte complementar → o censo do catálogo recusou a ausência de `DOCS_checklist_marker_keeps_prefix`, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:751` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:752` degradada no recorte complementar → `--only DOCS_checklist_marker_blank_breaks` recusou a âncora que deixou de aplicar, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:753` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:8226` degradada no recorte complementar → o censo do catálogo recusou a ausência de `DOCS_checklist_marker_blank_breaks`, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:754` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:755` degradada no recorte complementar → `--only DOCS_checklist_marker_searches_later` recusou a âncora que deixou de aplicar, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:756` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:8227` degradada no recorte complementar → o censo do catálogo recusou a ausência de `DOCS_checklist_marker_searches_later`, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:757` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:758` degradada no recorte complementar → `--only DOCS_checklist_legacy_fence_ignored` recusou a âncora que deixou de aplicar, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:759` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:8228` degradada no recorte complementar → o censo do catálogo recusou a ausência de `DOCS_checklist_legacy_fence_ignored`, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:760` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:761` degradada no recorte complementar → `--only DOCS_checklist_header_indent_unbounded` recusou a âncora que deixou de aplicar, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:762` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:8229` degradada no recorte complementar → o censo do catálogo recusou a ausência de `DOCS_checklist_header_indent_unbounded`, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:763` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:764` degradada no recorte complementar → `--only DOCS_checklist_duplicate_reason_lost` recusou a âncora que deixou de aplicar, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:765` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:8230` degradada no recorte complementar → o censo do catálogo recusou a ausência de `DOCS_checklist_duplicate_reason_lost`, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:766` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:767` degradada no recorte complementar → `--only PR_checklist_duplicates_pass` recusou a âncora que deixou de aplicar, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:768` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:8231` degradada no recorte complementar → o censo do catálogo recusou a ausência de `PR_checklist_duplicates_pass`, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:769` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:770` degradada no recorte complementar → `--only WORKER_checklist_duplicates_pass` recusou a âncora que deixou de aplicar, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:771` degradada no recorte complementar → Bash recusou a sintaxe, rc 2.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `tests/check-mutation.sh:8232` degradada no recorte complementar → o censo do catálogo recusou a ausência de `WORKER_checklist_duplicates_pass`, rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `DOCS_checklist_marker_ignores_column` aplicado pelo catálogo → `check-worker.sh` focal recusou com rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `DOCS_checklist_marker_ignores_suffix` aplicado pelo catálogo → `check-worker.sh` focal recusou com rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `DOCS_checklist_marker_requires_lf` aplicado pelo catálogo → `check-worker.sh` focal recusou com rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `DOCS_checklist_marker_uses_first` aplicado pelo catálogo → `check-worker.sh` focal recusou com rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `DOCS_checklist_marker_keeps_prefix` aplicado pelo catálogo → `check-worker.sh` focal recusou com rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `DOCS_checklist_marker_blank_breaks` aplicado pelo catálogo → `check-worker.sh` focal recusou com rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `DOCS_checklist_marker_searches_later` aplicado pelo catálogo → `check-worker.sh` focal recusou com rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `DOCS_checklist_legacy_fence_ignored` aplicado pelo catálogo → `check-worker.sh` focal recusou com rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `DOCS_checklist_header_indent_unbounded` aplicado pelo catálogo → `check-worker.sh` focal recusou com rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `DOCS_checklist_duplicate_reason_lost` aplicado pelo catálogo → `check-gates.sh` focal recusou com rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `PR_checklist_duplicates_pass` aplicado pelo catálogo → `check-gates.sh` focal recusou com rc 1.
+- 2026-12-23 21:25 · `R6` · R6 sabotage: `WORKER_checklist_duplicates_pass` aplicado pelo catálogo → `check-worker.sh` focal recusou com rc 1.
+- 2026-12-23 21:25 · `R6` · Os recortes rodaram em cópias isoladas com controle verde antes das sabotagens e após a restauração manual. Cada execução degradada teve grupo próprio, teto de 45 s e 256 MiB de memória virtual. A prosa foi relida com os parágrafos adjacentes no modelo da DOCS, no manual e no guia do worker. As referências deslocadas do TODO foram reancoradas e as 70 âncoras passaram.
+- 2026-12-23 21:25 · `R6` · Em `efd8afbe`, a suíte de base saiu com rc 0. Sobre a mesma base, as novas sondas saíram com rc 1 antes do conserto. No PR simulado #412, a tabela recuada e a tabela anterior à marca causaram falso `pend`. Com a correção, os dois cenários válidos retornaram o SHA publicado e os controles recusaram duplicidade, checklist ilegível, pendência real e trecho divergente. O Check imprimiu `1 1`. A suíte com o diff de `429a8a1e` saiu com rc 0 em 23 etapas, com 156 sondas do worker, 3 casos nativos do Codex pulados por opt-in e 1052 âncoras válidas no catálogo.

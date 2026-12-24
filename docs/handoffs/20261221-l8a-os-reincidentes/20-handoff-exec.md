@@ -2,9 +2,9 @@
 missao: 20261221-l8a-os-reincidentes
 fase: EXEC
 status: done
-sessao: 01a2a3e7-9034-7130-b91c-c495a23ce68d
-data: 2026-12-23 14:57
-gate: "`SDD_MUTATION_FIXTURE_ROOT=$checkout bash tests/run-all.sh` → rc 0 em 23 etapas, 155 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1040 âncoras válidas no catálogo. A suíte rodou numa cópia de `9bca4f44` com diff idêntico ao do conserto `f2eefe97e4002a58e92c43e3258aeefd89ead46d`. `$checkout` aponta para o checkout da missão, fora de `/tmp`. No checkout, o comando da célula R5 em `checkpoint.md` produziu `1 1`. `bash tests/check-todo.sh --anchors TODO.md` conferiu 69 âncoras."
+sessao: 01a2a536-7580-7df2-adf3-f35850570937
+data: 2026-12-23 21:25
+gate: "`SDD_MUTATION_FIXTURE_ROOT=$PWD tests/run-all.sh` → rc 0 em 23 etapas, 156 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1052 âncoras válidas no catálogo. A suíte rodou sobre `efd8afbe` com o diff commitado em `429a8a1e86c2d492a3c776a27b404e001f6850bc`. O comando da célula R6 em `checkpoint.md` imprimiu `1 1`. `bash tests/check-todo.sh --anchors TODO.md` conferiu 70 âncoras."
 ---
 
 # Handoff — EXEC — Os reincidentes
@@ -14,16 +14,16 @@ gate: "`SDD_MUTATION_FIXTURE_ROOT=$checkout bash tests/run-all.sh` → rc 0 em 2
 
 ## TL;DR
 
-O R5 faz o `pr-ready` preservar a checklist DOCS quando exemplos têm delimitadores recuados quatro espaços.
-Os três cenários do PR simulado #412 retornaram `ready` com o SHA publicado. O Check imprimiu `1 1`.
-A QA retoma pelas variantes de abertura e fechamento da REVIEW r3. A #533 segue aberta pelas lacunas na prova original.
+O R6 usa a marca própria da DOCS para ler a tabela certa e preserva relatórios antigos.
+A suíte passou em 23 etapas e o Check imprimiu `1 1`.
+A QA retoma pelo PR simulado #412 e pelos diagnósticos de DOCS e PR. A #533 segue aberta pelas lacunas na prova original.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado.
-- **Commit do conserto** `f2eefe97` — fix(worker): preserva a checklist após exemplos de código recuados.
-- **Árvore durante a suíte** cópia isolada de `9bca4f44` com o diff do R5, conferido com `git diff --binary`. O checkout da missão forneceu o diretório de fixtures porque `/var/tmp` é somente leitura no sandbox.
-- **Suíte** `SDD_MUTATION_FIXTURE_ROOT=$checkout bash tests/run-all.sh` → rc 0 em 23 etapas, 155 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1040 âncoras válidas no catálogo.
+- **Commit do conserto** `429a8a1e` — fix(docs): lê a checklist a partir da marca própria.
+- **Árvore durante a suíte** checkout da missão em `efd8afbe` com o diff de `429a8a1e`. O checkout forneceu o diretório de fixtures porque `/var/tmp` é somente leitura no sandbox.
+- **Suíte** `SDD_MUTATION_FIXTURE_ROOT=$PWD tests/run-all.sh` → rc 0 em 23 etapas, 156 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1052 âncoras válidas no catálogo.
 - **E2E** `E2E_CMD` vazio. As jornadas do kit usam repositórios e PRs simulados.
 
 ## O que foi feito
@@ -84,6 +84,21 @@ A QA retoma pelas variantes de abertura e fechamento da REVIEW r3. A #533 segue 
   espaços passaram e devolveram o SHA publicado. A suíte manteve as recusas de pendência real
   e de aplicação incompleta. As 18 sabotagens do código e da sonda foram detectadas em cópia isolada.
 
+### Retorno da REVIEW r4 — R6
+
+- `429a8a1e` — O modelo de `45-docs.md` escreve `<!-- sdd:docs-checklist -->` na coluna zero.
+  O leitor compartilhado seleciona a tabela logo abaixo, com espaço para linhas em branco.
+  Relatórios legados continuam pela busca da primeira tabela elegível, com até três espaços
+  de recuo no cabeçalho. Duas marcas geram motivo próprio em DOCS, PR e `pr-ready`.
+- Sobre `efd8afbe`, o PR simulado #412 recusou com rc 1 e status `pend` tanto o exemplo
+  indentado no relatório legado quanto a tabela anterior à marca no relatório novo. Os recortes
+  do worker e dos gates retornaram rc 1 antes do conserto e rc 0 depois. Os dois cenários válidos
+  retornaram o SHA publicado. Os controles recusaram marca duplicada, tabela separada por prosa
+  ou sem `Status`, pendência real e trecho divergente no destino publicado.
+- Os 12 mutantes do R6 foram detectados com `bash tests/check-mutation.sh --only <slug> <sensor>`
+  nos respectivos recortes em cópia isolada. O comando da célula R6 imprimiu `1 1` com a sonda
+  completa do worker.
+
 ## Artefatos
 
 | Arquivo | O que contém |
@@ -117,6 +132,14 @@ Leia [00-missao.md](00-missao.md), [01-plano.md](01-plano.md) e
 [checkpoint.md](checkpoint.md) nesta ordem. Na raiz do kit, com Bash, Git, Python 3 e jq,
 rode `bash tests/run-all.sh` e
 `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md`.
+
+Comece pelo R6 no PR simulado #412. Em `bash tests/check-worker.sh`, a asserção
+`pr-ready reads the checklist under its marker` verifica o SHA publicado nos mundos
+`docs-marked` e `docs-legacy-indented-table`. Confira as recusas de duas marcas, de uma marca
+separada da tabela, de status realmente pendente e do segundo trecho divergente de
+`contract.md`. Em `bash tests/check-gates.sh`, confirme a leitura da tabela marcada e o
+motivo de duplicidade em DOCS e em PR, inclusive quando a segunda marca está num exemplo.
+Os dublês de GitHub e os repositórios temporários são montados pelos próprios testes.
 
 No PR simulado #412, repita as duas variantes do achado 1 de
 [40-review-r3.md](40-review-r3.md#achados-da-rodada). Busque em `bash tests/check-worker.sh`
