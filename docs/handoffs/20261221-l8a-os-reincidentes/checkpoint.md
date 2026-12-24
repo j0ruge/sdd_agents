@@ -1,6 +1,6 @@
 ---
 missao: 20261221-l8a-os-reincidentes
-atualizado: 2026-12-24 17:50
+atualizado: 2026-12-24 18:25
 ---
 
 # Checkpoint — Os reincidentes
