@@ -2518,7 +2518,8 @@ gate_REVIEW() {
 # opts into `C|<document>` for ✅ rows so retained proposals can coexist with blocked ones.
 #
 # A standalone checklist marker outside fenced code makes the next nonblank line the only
-# header candidate. Count markers throughout the report, including examples: duplicates emit M|.
+# header candidate. Its separator must follow immediately and have the same number of columns.
+# Count markers throughout the report, including examples: duplicates emit M|.
 # With no marker outside a fence, search for the first Status table outside fenced or indented code.
 #
 # A file with no table whose header has a `Status` cell prints `N|` and nothing else: read as "no
@@ -2548,9 +2549,17 @@ docs_checklist_rows() {
         # $NF (review r5); with the pipe, $NF is the empty field after it and matches nothing.
         for (i = 2; i <= NF; i++) {
           cell = $i; gsub(/^[ \t]+|[ \t]+$/, "", cell); gsub(/[*`]/, "", cell)
-          if (cell == "Status") { col = i; next_is_sep = 1 }
+          if (cell == "Status") col = i
         }
-        if (col) next
+        if (col) {
+          if (marker) {
+            header_width = NF - ($NF ~ /^[ \t\r]*$/)
+            if ((getline) != 1 ||
+                $0 !~ /^ ? ? ?\|([ \t]*:?-+:?[ \t]*\|)*[ \t]*:?-+:?[ \t]*(\|[ \t]*)?\r?$/ ||
+                NF - ($NF ~ /^[ \t\r]*$/) != header_width) { col = 0; exit }
+          }
+          next
+        }
       }
       !col && marker { exit }
       col && /^[ \t]*\|/ {

@@ -480,7 +480,8 @@ naming the first that fails:
    proposals still under verification. A pending checklist status blocks readiness even when every
    proposed excerpt is applied. The checklist starts directly after the standalone
    `<!-- sdd:docs-checklist -->` marker at column zero outside fenced code, allowing blank
-   lines in between. A second marker line blocks readiness even inside an example. With no
+   lines in between. The header must be followed by a Markdown separator row with one delimiter
+   cell per column. A second marker line blocks readiness even inside an example. With no
    marker outside fenced code, the worker skips fenced examples and looks for a table whose
    header has up to three leading spaces. Fence delimiters follow the same indentation limit. `not-ready docs`
    identifies duplicate markers, unreadable checklists, pending statuses or documents.

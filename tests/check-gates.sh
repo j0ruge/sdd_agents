@@ -3785,10 +3785,37 @@ cp "$MDIR/45-docs.md" "$SDD_STATE_FIX/docs-unmarked.md"
 {
   printf '## Drift checklist\n\n| Area | Doc | Status | Evidence |\n|---|---|---|---|\n| example | README | pend | ignored |\n\n'
   printf '%s\n\n' "$docs_marker"
-  sed -n '/^|/p' "$SDD_STATE_FIX/docs-unmarked.md"
+  sed -n '/^|---/s/.*/| :--- | --- | :---: | ---/; /^|/p' "$SDD_STATE_FIX/docs-unmarked.md"
 } > "$MDIR/45-docs.md"
 git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist"
 assert_why "DOCS reads the checklist directly under its marker" "DOCS" "drift checklist complete"
+cp "$MDIR/45-docs.md" "$SDD_STATE_FIX/docs-marked.md"
+
+sed '/^| :---/d' "$SDD_STATE_FIX/docs-marked.md" > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist without separator"
+assert_why "DOCS refuses a marked checklist without a separator" "DOCS" "no drift table the gate can read"
+assert_phase "a missing marked checklist separator holds DOCS" "DOCS"
+
+printf '%s\n' '## Drift checklist' '' "$docs_marker" '| Area | Doc | Status | Evidence |' > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist truncated after header"
+assert_why "DOCS refuses a marked checklist that ends at the header" "DOCS" "no drift table the gate can read"
+
+for separator in '| text | --- | --- | --- |' '|---|---|---|'; do
+  sed "s/^| :---.*/$separator/" "$SDD_STATE_FIX/docs-marked.md" > "$MDIR/45-docs.md"
+  git add -- "$MDIR/45-docs.md" && git commit -qm "chore: malformed marked DOCS separator"
+  assert_why "DOCS refuses malformed marked separator $separator" "DOCS" "no drift table the gate can read"
+done
+
+{
+  printf '## Drift checklist\n\n%s\n| Area | Doc | Status | Evidence |\n\n' "$docs_marker"
+  sed -n '/^|/p' "$SDD_STATE_FIX/docs-unmarked.md"
+} > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: valid table after incomplete marked DOCS checklist"
+assert_why "DOCS never searches for a replacement after an invalid marked separator" "DOCS" "no drift table the gate can read"
+
+sed '/^|---/d' "$SDD_STATE_FIX/docs-unmarked.md" > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: legacy DOCS checklist without separator"
+assert_why "DOCS keeps the legacy reading without a marker" "DOCS" "drift checklist complete"
 
 printf '%s\n\n~~~md\n%s\n~~~\n' "$docs_marker" "$docs_marker" > "$MDIR/45-docs.md"
 git add -- "$MDIR/45-docs.md" && git commit -qm "chore: duplicate DOCS checklist markers"

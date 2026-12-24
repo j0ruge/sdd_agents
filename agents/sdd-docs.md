@@ -101,8 +101,9 @@ row per area the diff touched:
 Checklist rules:
 
 - put `<!-- sdd:docs-checklist -->` alone at column zero outside fenced code, directly above the
-  table with only blank lines in between. Write it exactly once in the whole report. A second
-  such line inside an example also makes the report ambiguous;
+  table with only blank lines in between. Put a Markdown separator row immediately after the
+  header, with one delimiter cell per column. Write the marker exactly once in the whole report.
+  A second marker line inside an example also makes the report ambiguous;
 - **every** area touched by the diff gets a row;
 - `✅` requires the hash of the commit that updated the doc;
 - `n/a` requires a concrete justification (not "not applicable");

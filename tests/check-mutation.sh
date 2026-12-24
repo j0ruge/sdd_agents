@@ -760,6 +760,15 @@ mut_DOCS_checklist_legacy_fence_ignored() {
 mut_DOCS_checklist_header_indent_unbounded() {
   sed -i '/^docs_checklist_rows() {/,/^}/ s@/\^ ? ? ?\\|/@/^[ \\t]*\\|/@' "$1"
 }
+mut_DOCS_marked_checklist_separator_optional() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/^          if (marker) {$/          if (0) {/' "$1"
+}
+mut_DOCS_marked_checklist_separator_accepts_text() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /^[[:space:]]*\$0 !~ .*||$/d; }' "$1"
+}
+mut_DOCS_marked_checklist_separator_width_ignored() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/NF - (\$NF ~ .* != header_width)/0)/' "$1"
+}
 mut_DOCS_checklist_duplicate_reason_lost() {
   sed -i '/^gate_DOCS() {/,/^}/ s@^  if \[\[ "\$rows" == M.*; then$@  if false; then@' "$1"
 }
@@ -8227,6 +8236,9 @@ CATALOG=(
   DOCS_checklist_marker_searches_later
   DOCS_checklist_legacy_fence_ignored
   DOCS_checklist_header_indent_unbounded
+  DOCS_marked_checklist_separator_optional
+  DOCS_marked_checklist_separator_accepts_text
+  DOCS_marked_checklist_separator_width_ignored
   DOCS_checklist_duplicate_reason_lost
   PR_checklist_duplicates_pass
   WORKER_checklist_duplicates_pass

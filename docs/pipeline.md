@@ -657,11 +657,11 @@ lowers its **own** bar instead of stopping, and it records the fact once per run
 gate reads the `Status` COLUMN of the table, locating it by header position: every row must be
 `✅`, `n/a` or a `⛔` with its proposed text, and anything else fails, quoted verbatim in the reason.
 Put `<!-- sdd:docs-checklist -->` alone at column zero directly above the table, with only blank
-lines allowed in between. The gate looks for the table immediately after a marker outside fenced
-code. An intervening paragraph makes the checklist unreadable. A second marker line, even inside
-a fenced example, blocks the phase with a duplicate-marker reason. A mention in a sentence or
-table cell has no effect. With no marker outside fenced code, the gate skips fenced examples and
-looks for the first `Status` table with up to three leading spaces in its header.
+lines allowed in between. The header must be followed by a Markdown separator row with one
+delimiter cell per column. An intervening paragraph makes the checklist unreadable. A second
+marker line, even inside a fenced example, blocks the phase with a duplicate-marker reason.
+A mention in a sentence or table cell has no effect. With no marker outside fenced code, the gate
+skips fenced examples and looks for the first `Status` table with up to three leading spaces in its header.
 Every area touched by the diff gets `✅` with a commit hash or `n/a` with a concrete justification.
 
 **`⛔` is a path the harness refused** ([ADR 0013](adr/0013-o-relatorio-da-missao-e-o-texto-proposto.md)).

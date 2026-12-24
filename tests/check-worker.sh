@@ -2280,6 +2280,16 @@ else
   fail 'pr-ready reads the checklist under its marker' 'only the applicable published checklist determines readiness' "$got"
 fi
 
+got=""
+sed '/^|---|---|---|:---:|$/d' "$BOX/docs-marked.md" > "$BOX/docs-marked-no-separator.md"
+docs_world docs-marked-no-separator "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-marked-no-separator.md"
+ready_is docs-marked-no-separator 1 "not-ready docs: $docs_published_report has no readable drift checklist on $HEADNOW" docs-marked-no-separator
+if [ -z "$got" ]; then
+  pass 'pr-ready refuses a marked checklist without a separator'
+else
+  fail 'pr-ready refuses a marked checklist without a separator' 'unreadable checklist at the published SHA' "$got"
+fi
+
 # A lone marker in a fence leaves the legacy Status table in charge.
 got=""
 cat > "$BOX/docs-fenced-marker.md" <<'DOCS'
