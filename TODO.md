@@ -159,6 +159,20 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
+- [ ] **O bloco de reprodução do F3 da L8a aceita outro motivo de recusa** —
+  `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md:443` (`not-ready docs:`)
+  Com marca duplicada, a variante marcada termina com rc 0 sem verificar a pendência real.
+  Direção: exigir o motivo de pendência e o SHA publicado nas duas variantes da receita.
+  Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/40-review-r4.md`
+  — descoberto por `sdd-reviewer` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
+
+- [ ] **O handoff da L8a não vincula as saídas individuais das sabotagens de R5 e R6** —
+  `docs/handoffs/20261221-l8a-os-reincidentes/20-handoff-exec.md:85` (`18 sabotagens`)
+  O handoff resume os totais. O boot da r4 recupera cinco resultados de R6, sem a saída original por caso.
+  Direção: ligar cada sabotagem e controle à saída original recuperada no SHA medido.
+  Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/40-review-r4.md`
+  — descoberto por `sdd-reviewer` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
+
 - [ ] **O README do cadastro de QA omite a verificação de bugs na rota offline** —
   `docs/qa/README.md:127` (`Status:`) — A regra atribui a edição do status só às skills.
   A rota offline manda `sdd-qa` registrar `verified` no bug vinculado após o reteste.
