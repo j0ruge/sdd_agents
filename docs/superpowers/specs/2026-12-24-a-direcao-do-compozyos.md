@@ -54,23 +54,25 @@ O ledger corta o motivo da parada em 200 caracteres, então **não se sabe quais
 
 ## As cinco adoções, em ordem de ganho
 
-A ordem é inferência, sobre as medidas acima. As cinco cabem em bash, `jq`, Git e no `bin/sdd-codex` que já existe.
+**Aprovadas pelo dono em 2026-12-24**, com o kit sem programa sempre ligado, sem banco e sem telas. Cada uma entra
+sozinha, medida contra o número que ela promete mudar. A ordem é inferência, sobre as medidas acima. As cinco cabem em
+bash, `jq`, Git e no `bin/sdd-codex` que já existe.
 
 1. **Fechar a classe, não o caso.** Antes de cada REVIEW e QA, o runner lista as funções que os commits dos `R<n>` e
    `F<n>` fechados mexeram (o Git dá o nome no cabeçalho do trecho). Com dois consertos ou mais na mesma função, o prompt
    diz que o próximo achado ali vira **um** item que fecha todas as formas.
    - Mede: consertos seguidos na mesma função por missão. Antes: 5. Alvo: no máximo 2.
    - Risco: o nome da função é aproximado. Começa como aviso ao revisor, nunca como parada.
-2. **Reaproveitar a prova da suíte.** Aprovada pelo dono em 2026-12-24. Começa pela EXEC, que hoje repete a suíte que o
-   gate acabou de rodar no mesmo commit.
+2. **Reaproveitar a prova da suíte.** Começa pela EXEC e pela QA, que repetem a suíte que o gate acabou de rodar no
+   mesmo commit ([#645](https://github.com/j0ruge/sdd_agents/pull/645)).
    - Mede: suítes por missão. Antes: 67.
    - Risco: entre fases a árvore muda, porque cada uma commita handoff. Estender o reúso para lá exige provar antes quais
      etapas da suíte leem `docs/`. Só verde vale como prova, nunca vermelho.
 3. **Kit fixo por corrida.** Cada corrida sai de um worktree destacado do kit, no sha escolhido. O L8a já roda assim,
-   montado à mão. É a frente F11 da gaveta e espera decisão do dono.
+   montado à mão. É a frente F11 da gaveta: a direção está aprovada, e o desenho é planejado com o dono.
    - Mede: paradas `kit-touched` por mês. Antes: 21.
    - Risco: o ledger e a janela do juiz precisam registrar o sha fixado.
-   - Passo menor, que não espera a decisão: gravar no ledger, em campo próprio, os caminhos que mudaram.
+   - Passo menor, que não espera o desenho: gravar no ledger, em campo próprio, os caminhos que mudaram.
 4. **Vigiar silêncio, não duração.** O `bin/sdd-codex` guarda a hora do último evento e só encerra depois de 30 min sem
    evento **e** sem comando em andamento. O teto total continua, mais alto, como último recurso.
    - Mede: horas perdidas em sessão morta pelo relógio. Antes: 13.
