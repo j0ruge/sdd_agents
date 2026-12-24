@@ -2517,6 +2517,10 @@ gate_REVIEW() {
 # for a proposal the DOCS gate never saw, or let it skip one the DOCS gate passed. The merge proof
 # opts into `C|<document>` for ✅ rows so retained proposals can coexist with blocked ones.
 #
+# A line holding only the checklist marker makes the next nonblank line the only header
+# candidate. Count markers throughout the report, including examples: duplicates emit M|.
+# Legacy reports still search for the first Status table outside fenced or indented code.
+#
 # A file with no table whose header has a `Status` cell prints `N|` and nothing else: read as "no
 # row pending", a header written `Estado`, or a table without leading pipes, answered "drift
 # checklist complete" over a ✗ (review r4). The header cell is read as written, markup stripped,
@@ -2524,11 +2528,18 @@ gate_REVIEW() {
 # justified n/a or a ⛔, and "nothing" is none of them.
 # The merge proof also emits `N|` when the table has no populated Status cells.
 docs_checklist_rows() {
-  awk -F'|' -v include_completed="${2:-0}" "$FENCE_AWK"'
-      # Skip fenced examples while looking for the checklist header.
-      !col { fence_line($0); if (fence) next }
-      # find the header and remember which column holds Status
-      !col && /^[ \t]*\|/ {
+  local report marker_lines
+  report="$(< "$1")" || return 1
+  marker_lines="$(awk '/^<!-- sdd:docs-checklist -->\r?$/ { print NR }' <<< "$report")" || return 1
+  case "$marker_lines" in
+    *$'\n'*) printf '%s\n' 'M|has multiple sdd:docs-checklist markers' ;;
+    *) awk -F'|' -v include_completed="${2:-0}" -v marker="${marker_lines:-0}" "$FENCE_AWK"'
+      NR <= marker { next }
+      !col && marker && /^[ \t\r]*$/ { next }
+      # Skip fenced examples during the legacy search for a header.
+      !col && !marker { fence_line($0); if (fence) next }
+      # Find the Status column in a table starting with up to three spaces.
+      !col && /^ ? ? ?\|/ {
         # `<= NF`: a Status that is the LAST column of a header written without a trailing pipe is
         # $NF (review r5); with the pipe, $NF is the empty field after it and matches nothing.
         for (i = 2; i <= NF; i++) {
@@ -2537,6 +2548,7 @@ docs_checklist_rows() {
         }
         if (col) next
       }
+      !col && marker { exit }
       col && /^[ \t]*\|/ {
         cell = $col; gsub(/^[ \t]+|[ \t]+$/, "", cell)
         # The value as the author wrote it (yokoten of #50): `✅` in a code span or **n/a** in bold
@@ -2577,7 +2589,8 @@ docs_checklist_rows() {
       }
       col && !/^[ \t]*\|/ { exit }   # the table ended
       END { if (!col || (include_completed && !has_status)) print "N|" }
-    ' "$1"
+    ' <<< "$report" ;;
+  esac
 }
 
 # k8_base_refusal — the reason a mission on the base branch promises a KAIZEN_LOG entry nobody can
@@ -2614,9 +2627,6 @@ gate_DOCS() {
   if [ -n "$(cd "$REPO_ROOT" && git status --porcelain --untracked-files=all -- "$d")" ]; then
     GATE_WHY="45-docs.md is not committed — a DOCS session that died leaves it on disk; the DOCS phase runs again and commits it with the docs it describes"; return 1
   fi
-  if ! grep -qiE 'drift' "$d"; then
-    GATE_WHY="45-docs.md has no drift checklist"; return 1
-  fi
   # Every area touched must be ✅ or a justified n/a — one pending item fails the gate.
   #
   # Reads the `Status` COLUMN of the drift table, locating it by header position. The previous
@@ -2633,7 +2643,14 @@ gate_DOCS() {
   # author wrote it, markup stripped. VS16 (U+FE0F) after the ⛔ is the same value, as some editors
   # write it.
   local rows row pending_cell="" pending_n=0 blocked_docs=() no_status=0
-  rows="$(docs_checklist_rows "$d")"
+  rows="$(docs_checklist_rows "$d")" || { GATE_WHY="could not read 45-docs.md"; return 1; }
+  if [[ "$rows" == M\|* ]]; then
+    GATE_WHY="45-docs.md ${rows#M|}"
+    return 1
+  fi
+  if ! grep -qiE 'drift' "$d"; then
+    GATE_WHY="45-docs.md has no drift checklist"; return 1
+  fi
   # Admission written POSITIVELY (CLAUDE.md): only a `B|` row is a ⛔; every other line the awk
   # prints is pending, tagged or not — an untagged line dropped here would pass the gate in silence,
   # which is how the markup-only branch read the first draft of this loop. And pending is decided on
@@ -3154,9 +3171,13 @@ gate_PR() {
   local docs=() kit_n=0 kit_k=0 blocked_body
   if [ "$pr_live_state" != MERGED ]; then
     if [ -f "$docs_file" ]; then
-      rows="$(docs_checklist_rows "$docs_file")"
+      rows="$(docs_checklist_rows "$docs_file")" || { GATE_WHY="could not read 45-docs.md"; return 1; }
       while IFS= read -r row; do
-        case "$row" in B\|*) doc="${row#B|}" ;; *) continue ;; esac
+        case "$row" in
+          B\|*) doc="${row#B|}" ;;
+          M\|*) GATE_WHY="45-docs.md ${row#M|}"; return 1 ;;
+          *) continue ;;
+        esac
         # An unnamed ⛔ is gate_DOCS's refusal, and an empty pattern would match any body.
         [[ "$doc" =~ [[:alnum:]] ]] || continue
         docs+=("$doc")

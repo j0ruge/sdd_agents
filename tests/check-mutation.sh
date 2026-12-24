@@ -732,6 +732,44 @@ mut_DOCS_marker_unanchored() {                    # the marker quoted in a table
 mut_DOCS_marker_in_fence() {                      # an example of the marker inside a fence counts
   sed -i '/^gate_DOCS() {/,/^}/ s@^        !fence && /^\[\[:space:\]\]\*<!-- sdd:proposed@        /^[[:space:]]*<!-- sdd:proposed@' "$1"
 }
+# The checklist marker and the proposal marker select different parts of the report.
+mut_DOCS_checklist_marker_ignores_column() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@/\^<!-- sdd:docs-checklist@/<!-- sdd:docs-checklist@' "$1"
+}
+mut_DOCS_checklist_marker_ignores_suffix() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\\r?\$/ { print NR }@-->\\r?/ { print NR }@' "$1"
+}
+mut_DOCS_checklist_marker_requires_lf() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\\r?\$/ { print NR }@-->$/ { print NR }@' "$1"
+}
+mut_DOCS_checklist_marker_uses_first() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@{ print NR }@{ print NR; exit }@' "$1"
+}
+mut_DOCS_checklist_marker_keeps_prefix() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /NR <= marker { next }/d; }' "$1"
+}
+mut_DOCS_checklist_marker_blank_breaks() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /!col && marker && .*{ next }/d; }' "$1"
+}
+mut_DOCS_checklist_marker_searches_later() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /!col && marker { exit }/d; }' "$1"
+}
+mut_DOCS_checklist_legacy_fence_ignored() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /!col && !marker { fence_line/d; }' "$1"
+}
+mut_DOCS_checklist_header_indent_unbounded() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@/\^ ? ? ?\\|/@/^[ \\t]*\\|/@' "$1"
+}
+mut_DOCS_checklist_duplicate_reason_lost() {
+  sed -i '/^gate_DOCS() {/,/^}/ s@^  if \[\[ "\$rows" == M.*; then$@  if false; then@' "$1"
+}
+mut_PR_checklist_duplicates_pass() {
+  sed -i '/^gate_PR() {/,/^}/ { /^[[:space:]]*M\\|.*GATE_WHY=/d; }' "$1"
+}
+mut_WORKER_checklist_duplicates_pass() {
+  sed -i '/^def docs_issue():/,/^try:/ { /if record.startswith("M|"):/,+1d; }' "$(dirname "$1")/sdd-worker"
+}
+
 # The fence closes only on its own delimiter (Codex on PR #176): one mutant per condition. Since
 # #239 the conditions live ONCE, in FENCE_AWK, and each of these sabotages the three readers at
 # once — caught by the gate_DOCS loop ("...not its own delimiter: tilde|shorter|info") and by the
@@ -8180,6 +8218,18 @@ CATALOG=(
   DOCS_doc_needs_no_name
   DOCS_marker_unanchored
   DOCS_marker_in_fence
+  DOCS_checklist_marker_ignores_column
+  DOCS_checklist_marker_ignores_suffix
+  DOCS_checklist_marker_requires_lf
+  DOCS_checklist_marker_uses_first
+  DOCS_checklist_marker_keeps_prefix
+  DOCS_checklist_marker_blank_breaks
+  DOCS_checklist_marker_searches_later
+  DOCS_checklist_legacy_fence_ignored
+  DOCS_checklist_header_indent_unbounded
+  DOCS_checklist_duplicate_reason_lost
+  PR_checklist_duplicates_pass
+  WORKER_checklist_duplicates_pass
   FENCE_closes_on_other_char
   FENCE_closes_on_shorter
   FENCE_closes_with_info

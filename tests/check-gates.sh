@@ -3780,6 +3780,30 @@ git add -A && git commit -qm "chore: docs"
 assert_phase "drift checklist complete" "PR"
 assert_why   "PR reports the missing 50-pr.md" "PR" "50-pr.md"
 
+docs_marker='<!-- sdd:docs-checklist -->'
+cp "$MDIR/45-docs.md" "$SDD_STATE_FIX/docs-unmarked.md"
+{
+  printf '## Drift checklist\n\n| Area | Doc | Status | Evidence |\n|---|---|---|---|\n| example | README | pend | ignored |\n\n'
+  printf '%s\n\n' "$docs_marker"
+  sed -n '/^|/p' "$SDD_STATE_FIX/docs-unmarked.md"
+} > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist"
+assert_why "DOCS reads the checklist directly under its marker" "DOCS" "drift checklist complete"
+
+printf '%s\n\n~~~md\n%s\n~~~\n' "$docs_marker" "$docs_marker" > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: duplicate DOCS checklist markers"
+assert_why "DOCS reports duplicate checklist markers even inside examples" "DOCS" "has multiple sdd:docs-checklist markers"
+
+{
+  printf '## Drift checklist\n\n%s\n\nRead this first.\n\n' "$docs_marker"
+  sed -n '/^|/p' "$SDD_STATE_FIX/docs-unmarked.md"
+} > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: DOCS checklist separated from its marker"
+assert_why "DOCS reports an unreadable checklist after its marker" "DOCS" "no drift table the gate can read"
+
+cp "$SDD_STATE_FIX/docs-unmarked.md" "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: restore unmarked DOCS fixture"
+
 # --- a mission on the base branch cannot promise the K8 entry (D20, adapted by D23) -------------
 # A mission whose branch: is the base commits on the base, and the range the K8 anchor reads is
 # empty by construction. Here the fixture stands on main with `branch: main` and no key, and goes on:
@@ -4467,6 +4491,10 @@ assert_eq "gate_PR refuses a PR whose body does not carry a ⛔ of 45-docs.md" "
   "$( cd "$FIX" && "$SDD" phase "$MISSION" 2>&1 )|$(grep -c 'does not carry the ⛔ proposal(s) of 45-docs.md: \.claude/rules/x\.md' <<< "$( cd "$FIX" && "$SDD" why "$MISSION" PR 2>&1 )")"
 printf '## Decisions for a human\n\n- [ ] ⛔ `.claude/rules/x.md` — apply before the merge:\n  > append a line\n' > "$FIX/.sdd/logs/pr-body"
 assert_phase "gate_PR passes once the body carries every ⛔" "DONE"
+cp "$MDIR/45-docs.md" "$SDD_STATE_FIX/docs-before-duplicate.md"
+printf '\n%s\n\n%s\n' "$docs_marker" "$docs_marker" >> "$MDIR/45-docs.md"
+assert_why "gate_PR also refuses duplicate DOCS checklist markers" "PR" "has multiple sdd:docs-checklist markers"
+cp "$SDD_STATE_FIX/docs-before-duplicate.md" "$MDIR/45-docs.md"
 # ...and a body gh could not READ is said as such: "does not carry" would describe a body nobody saw.
 touch "$FIX/.sdd/logs/pr-body-fails"
 assert_eq "gate_PR says it could not read the body, never that the body lacks the ⛔" "PR|1|0" \

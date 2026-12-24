@@ -656,7 +656,12 @@ lowers its **own** bar instead of stopping, and it records the fact once per run
 **Passes when:** `45-docs.md` exists with the drift checklist and **no pending item** in it. The
 gate reads the `Status` COLUMN of the table, locating it by header position: every row must be
 `✅`, `n/a` or a `⛔` with its proposed text, and anything else fails, quoted verbatim in the reason.
-Tables inside fenced code blocks are skipped when locating the checklist.
+Put `<!-- sdd:docs-checklist -->` alone at column zero directly above the table, with only blank
+lines allowed in between. The gate looks for the table immediately after that marker. An
+intervening paragraph makes the checklist unreadable. A second marker line, even inside a
+fenced example, blocks the phase with a duplicate-marker reason. A mention in a sentence or
+table cell has no effect. For older reports without the marker, the gate skips fenced examples
+and looks for the first `Status` table with up to three leading spaces in its header.
 Every area touched by the diff gets `✅` with a commit hash or `n/a` with a concrete justification.
 
 **`⛔` is a path the harness refused** ([ADR 0013](adr/0013-o-relatorio-da-missao-e-o-texto-proposto.md)).

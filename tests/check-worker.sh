@@ -2219,6 +2219,67 @@ else
   fail 'pr-ready preserves the published checklist around indented code' 'ready with the published SHA in each world' "$got"
 fi
 
+# A marked report can lead with an unrelated table, and a legacy report can lead with code.
+got=""
+docs_marker='<!-- sdd:docs-checklist -->'
+{
+  printf '## Checklist example\n\n    ~~~md\n'
+  sed -n 's/^|/    |/p' "$BOX/docs-fenced-example.md"
+  printf '    ~~~\n\n'
+} > "$BOX/docs-indented-table.md"
+{
+  printf '## Drift checklist\n\n'
+  sed -n '/^|/p' "$BOX/docs-fenced-example.md"
+  printf '\nA reference to %s in a sentence.\n\n' "$docs_marker"
+  printf '| Reference | %s |\n\n' "$docs_marker"
+  printf '%s is the marker syntax.\n\n' "$docs_marker"
+  printf '    %s\n\n' "$docs_marker"
+  printf '%s\r\n \t\n' "$docs_marker"
+  sed '1,2d' "$docs_report"
+} > "$BOX/docs-marked.md"
+docs_world docs-marked "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-marked.md"
+ready_is docs-marked 0 "ready $HEADNOW" docs-marked
+[ "$W_OUT" = "ready $HEADNOW" ] || got="${got:+$got; }docs-marked: expected the exact published SHA"
+
+{
+  cat "$BOX/docs-indented-table.md"
+  sed 's/^| Area /   &/' "$docs_report"
+} > "$BOX/docs-legacy-indented-table.md"
+docs_world docs-legacy-indented-table "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-legacy-indented-table.md"
+ready_is docs-legacy-indented-table 0 "ready $HEADNOW" docs-legacy-indented-table
+[ "$W_OUT" = "ready $HEADNOW" ] || got="${got:+$got; }docs-legacy-indented-table: expected the exact published SHA"
+
+docs_published_report="$H/20990300-ready/45-docs.md"
+{
+  cat "$BOX/docs-marked.md"
+  printf '\n~~~md\n%s\n~~~\n' "$docs_marker"
+} > "$BOX/docs-marker-duplicate.md"
+docs_world docs-marker-duplicate "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-marker-duplicate.md"
+ready_is docs-marker-duplicate 1 "not-ready docs: $docs_published_report has multiple sdd:docs-checklist markers on $HEADNOW" docs-marker-duplicate
+
+for obstruction in 'Read this first.' '| Area | Document | Evidence | Estado |'; do
+  {
+    printf '%s\n\n%s\n\n' "$docs_marker" "$obstruction"
+    cat "$docs_report"
+  } > "$BOX/docs-marker-gap.md"
+  docs_world docs-marker-gap "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-marker-gap.md"
+  ready_is "$obstruction" 1 "not-ready docs: $docs_published_report has no readable drift checklist on $HEADNOW" docs-marker-gap
+done
+
+sed '/^| Operations |/a\| Tests | README.md | Awaiting review | pend |' \
+  "$BOX/docs-marked.md" > "$BOX/docs-marked-pending.md"
+docs_world docs-marked-pending "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-marked-pending.md"
+ready_is docs-marked-pending 1 "not-ready docs: $docs_published_report has a pending drift checklist status (pend) on $HEADNOW" docs-marked-pending
+
+docs_world docs-marked-divergent "$docs_first" "$docs_old_second" "$docs_other" "$BOX/docs-marked.md"
+docs_pending docs-marked-divergent "$docs_a (excerpt 2 differs at its published location)" "$docs_b"
+
+if [ -z "$got" ]; then
+  pass 'pr-ready reads the checklist under its marker'
+else
+  fail 'pr-ready reads the checklist under its marker' 'only the applicable published checklist determines readiness' "$got"
+fi
+
 docs_mixed_world() {
   local world="$1" applied
   docs_world "$world-initial" "$docs_first" "$docs_second" "$2"

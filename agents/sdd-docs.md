@@ -90,6 +90,7 @@ row per area the diff touched:
 
 ## Drift checklist
 
+<!-- sdd:docs-checklist -->
 | Area touched by the diff | Corresponding document | Status | Evidence |
 |---|---|---|---|
 | `src/<module>/serializer.ts` | `docs/contracts.md` | ✅ | updated in commit `abc1234` |
@@ -99,6 +100,9 @@ row per area the diff touched:
 
 Checklist rules:
 
+- put `<!-- sdd:docs-checklist -->` alone at column zero immediately above the table, with only
+  blank lines allowed between them. Write it exactly once in the whole report. A second such line
+  inside an example also makes the report ambiguous;
 - **every** area touched by the diff gets a row;
 - `✅` requires the hash of the commit that updated the doc;
 - `n/a` requires a concrete justification (not "not applicable");

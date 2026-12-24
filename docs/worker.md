@@ -478,11 +478,14 @@ naming the first that fails:
    quoted text can be verified at the end of a unique heading's own text. Ambiguous locations
    require an explicit anchor. Proposals retained for documents marked ✅ can coexist with
    proposals still under verification. A pending checklist status blocks readiness even when every
-   proposed excerpt is applied. When locating the checklist, the worker skips fenced examples.
-   A fence delimiter allows up to three leading spaces. `not-ready docs` identifies the pending
-   status, the documents still pending, or the report that lacks a readable checklist. Older
-   missions can omit the report when it is absent throughout the head's history. A disappeared
-   report or an unreadable Git object blocks readiness.
+   proposed excerpt is applied. The checklist starts directly after the standalone
+   `<!-- sdd:docs-checklist -->` marker at column zero, allowing blank lines in between.
+   A second marker line blocks readiness even inside an example. In older reports without
+   the marker, the worker skips fenced examples and looks for a table whose header has up to
+   three leading spaces. Fence delimiters follow the same indentation limit. `not-ready docs`
+   identifies duplicate markers, unreadable checklists, pending statuses or documents.
+   Older missions can omit the report when it is absent throughout the head's history.
+   A disappeared report or an unreadable Git object blocks readiness.
 
 #### Review suite evidence
 

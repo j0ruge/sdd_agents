@@ -2569,6 +2569,8 @@ def docs_issue():
     if "N|" in records:
         return f"{report_path} has no readable drift checklist on {head}"
     for record in records:
+        if record.startswith("M|"):
+            return f"{report_path} {record[2:]} on {head}"
         if record.startswith("P|"):
             return f"{report_path} has a pending drift checklist status ({record[2:]}) on {head}"
     proposals = {line[2:]: [] for line in records if line.startswith("B|")}
