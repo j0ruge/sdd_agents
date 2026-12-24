@@ -673,13 +673,18 @@ lowers its **own** bar instead of stopping, and it records the fact once per run
 **Passes when:** `45-docs.md` exists with the drift checklist and **no pending item** in it. The
 gate reads the `Status` COLUMN of the table, locating it by header position: every row must be
 `✅`, `n/a` or a `⛔` with its proposed text, and anything else fails, quoted verbatim in the reason.
-Put `<!-- sdd:docs-checklist -->` alone at column zero directly above the table, with only blank
-lines allowed in between. The header must be followed by a Markdown separator row with one
-delimiter cell per column, followed by at least one data row. An intervening paragraph makes
-the checklist unreadable. A second marker line, even inside a fenced example, blocks the phase
-with a duplicate-marker reason.
+Put `<!-- sdd:docs-checklist -->` alone outside fenced code directly above the table, with only
+blank lines allowed in between. The gate accepts up to three leading spaces and trailing spaces
+or tabs on the marker. A second marker line, even inside a fence in a list item,
+blocks the phase.
 A mention in a sentence or table cell has no effect. With no marker outside fenced code, the gate
 skips fenced examples and looks for the first `Status` table with up to three leading spaces in its header.
+
+A marked table has exactly one `Status` column, an immediate separator and at least one data row.
+Through the first blank line or end of file, each line starts with `|` after up to three spaces
+and has the header's number of cells. Escape a literal pipe inside a cell as `\|`. A dash in a
+data row's `Status` is pending. If the next nonblank line after the table starts with a pipe, the
+gate reports an unreadable checklist. Precede any later table with a heading or paragraph.
 Every area touched by the diff gets `✅` with a commit hash or `n/a` with a concrete justification.
 
 **`⛔` is a path the harness refused** ([ADR 0013](adr/0013-o-relatorio-da-missao-e-o-texto-proposto.md)).

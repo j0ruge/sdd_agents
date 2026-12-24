@@ -3842,6 +3842,104 @@ assert_why "DOCS reports duplicate checklist markers even inside examples" "DOCS
 git add -- "$MDIR/45-docs.md" && git commit -qm "chore: DOCS checklist separated from its marker"
 assert_why "DOCS reports an unreadable checklist after its marker" "DOCS" "no drift table the gate can read"
 
+# R8 starts each world with a green example and a separate marked checklist.
+closed_checklist_fails=0
+while read -r variant expected_phase expected_reason; do
+  {
+    printf '%s\n\n' '## Drift checklist'
+    example_status=✅
+    case "$variant" in list-fenced-marker|rule-fenced-marker) example_status=pend ;; esac
+    printf '%s\n' '| Area | Doc | Status | Evidence |' '|---|---|---|---|' "| Example | README | $example_status | Example |"
+    printf '\n'
+    case "$variant" in
+      marker-prefix) printf '   %s\n' "$docs_marker" ;;
+      marker-suffix) printf '%s \t\r\n' "$docs_marker" ;;
+      marker-code) printf '    %s\n' "$docs_marker" ;;
+      marker-tab) printf '\t%s\n' "$docs_marker" ;;
+      marker-spelling) printf '%s\n' '<!-- sdd:docs-checklist  -->' ;;
+      list-fenced-marker) printf '%s\n' '- ~~~md' $'\tAn example.' "  $docs_marker" ;;
+      list-dedent-marker) printf '%s\n' '1. ~~~md' '   An unclosed example.' '' "$docs_marker" ;;
+      list-body-dedent-marker) printf '%s\n' '- Example' '  ~~~md' '  An unclosed example.' '' "$docs_marker" ;;
+      paragraph-ordered-marker) printf '%s\n' 'A paragraph' '2. ~~~md' "   $docs_marker" ;;
+      rule-fenced-marker) printf '%s\n' '- - -' '  ~~~md' "$docs_marker" ;;
+      *) printf '%s\n' "$docs_marker" ;;
+    esac
+    case "$variant" in
+      duplicate-status) printf '%s\n' '| Area | **Status** | Status | Evidence |' ;;
+      escaped-header) printf '%s\n' '| Area \| Subarea | Doc | Status | Evidence |' ;;
+      indented-header) printf '%s\n' '    | Area | Doc | Status | Evidence |' ;;
+      list-fenced-marker) printf '%s\n' '  | Area | Doc | Status | Evidence |' ;;
+      *) printf '%s\n' '| Area | Doc | Status | Evidence |' ;;
+    esac
+    if [ "$variant" = list-fenced-marker ]; then
+      printf '%s\n' '  |---|---|---|---|' '  | Guide | README | ✅ | Applied |'
+    else
+      printf '%s\n' '|---|---|---|---|' '| Guide | README | ✅ | Applied |'
+    fi
+    case "$variant" in
+      dash) printf '%s\n' '| Tests | README | - | Awaiting |' ;;
+      dashes) printf '%s\n' '|---|---|---|---|' ;;
+      missing-pipe) printf '%s\n' 'Tests | README | pend | Awaiting |' ;;
+      split) printf '\n \t\n   | Tests | README | pend | Awaiting |\n' ;;
+      comment) printf '%s\n' '<!-- more rows -->' '| Tests | README | pend | Awaiting |' ;;
+      adjacent) printf '%s\n' '| Checks | Status |' '|---|---|' '| Tests | pend |' ;;
+      paired-backslashes) printf '%s\n' '| Tests \\| ✅ | pend | Awaiting |' ;;
+      escaped-pending) printf '%s\n' '| Tests \| More | ✅ | pend | Awaiting |' ;;
+      duplicate-status) printf '%s\n' '| Tests | pend | ✅ | Awaiting |' ;;
+      marker-*) printf '%s\n' '| Tests | README | pend | Awaiting |' ;;
+      list-fenced-marker|rule-fenced-marker) printf '\n  ~~~\n' ;;
+      list-dedent-marker|list-body-dedent-marker|paragraph-ordered-marker) printf '%s\n' '| Tests | README | pend | Awaiting |' ;;
+      short-row) printf '%s\n' '| Tests | README | ✅ |' ;;
+      wide-row) printf '%s\n' '| Tests | README | ✅ | extra | pend |' ;;
+      indented-row) printf '\t| Tests | README | ✅ | Indented |\n' ;;
+      no-trailing-pipe) printf '%s\r\n' '| Guide | README | ✅ | Applied without a trailing pipe' ;;
+      escaped-valid) printf '%s\n' '   | Guide \| Tools | README | ✅ | Applied \|' ;;
+      escaped-header|indented-header) ;;
+      section) printf '\n## Other table\n\n| Area | Status |\n|---|---|\n| Example | pend |\n' ;;
+      paragraph) printf '\nAnother table follows.\n\n| Area | Status |\n|---|---|\n| Example | pend |\n' ;;
+    esac
+  } > "$MDIR/45-docs.md"
+  git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist $variant"
+  docs_phase="$(cd "$FIX" && "$SDD" phase "$MISSION" 2>&1)"
+  docs_reason="$(cd "$FIX" && "$SDD" why "$MISSION" DOCS 2>&1)"
+  if [[ "$docs_phase" != "$expected_phase" || "$docs_reason" != *"$expected_reason"* ]]; then
+    fail "closed DOCS checklist: $variant" "$expected_phase, $expected_reason" "$docs_phase, $docs_reason"
+    closed_checklist_fails=$((closed_checklist_fails + 1))
+  fi
+done <<'CASES'
+dash DOCS Status '-'
+dashes DOCS Status '---'
+missing-pipe DOCS no drift table the gate can read
+split DOCS no drift table the gate can read
+comment DOCS no drift table the gate can read
+adjacent DOCS no drift table the gate can read
+paired-backslashes DOCS Status 'pend'
+escaped-pending DOCS Status 'pend'
+duplicate-status DOCS no drift table the gate can read
+marker-prefix DOCS Status 'pend'
+marker-suffix DOCS Status 'pend'
+marker-code PR drift checklist complete
+marker-tab PR drift checklist complete
+marker-spelling PR drift checklist complete
+list-fenced-marker DOCS Status 'pend'
+list-dedent-marker DOCS Status 'pend'
+list-body-dedent-marker DOCS Status 'pend'
+paragraph-ordered-marker DOCS Status 'pend'
+rule-fenced-marker DOCS Status 'pend'
+short-row DOCS no drift table the gate can read
+wide-row DOCS no drift table the gate can read
+indented-row DOCS no drift table the gate can read
+indented-header DOCS no drift table the gate can read
+no-trailing-pipe PR drift checklist complete
+escaped-valid PR drift checklist complete
+escaped-header PR drift checklist complete
+section PR drift checklist complete
+paragraph PR drift checklist complete
+CASES
+if [ "$closed_checklist_fails" -eq 0 ]; then
+  pass "DOCS refuses a marked checklist that is not one closed table"
+fi
+
 cp "$SDD_STATE_FIX/docs-unmarked.md" "$MDIR/45-docs.md"
 git add -- "$MDIR/45-docs.md" && git commit -qm "chore: restore unmarked DOCS fixture"
 

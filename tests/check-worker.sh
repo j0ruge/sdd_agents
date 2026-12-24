@@ -2321,6 +2321,72 @@ else
   fail 'pr-ready refuses pending DOCS behind a fenced checklist marker' 'the actual pending row blocks both reports' "$got"
 fi
 
+got=""
+for variant in dash split marker-prefix marker-suffix list-fenced-marker list-dedent-marker list-body-dedent-marker escaped-verified; do
+  case "$variant" in
+    dash)
+      sed '/^| Operations |/a\| Tests | README.md | Awaiting review | --- |' "$BOX/docs-marked.md"
+      ;;
+    split)
+      sed '/^| Operations |/a\\n| Tests | README.md | Awaiting review | pend |' "$BOX/docs-marked.md"
+      ;;
+    escaped-verified)
+      sed 's/^| Contract |/| Contract \\| API |/' "$BOX/docs-marked.md"
+      ;;
+    list-fenced-marker)
+      sed '/^| Contract |/s/\*\*⛔\*\*/pend/' "$docs_report"
+      printf '\n'
+      printf '%s\n' '- ~~~md' $'\tAn example.' "  $docs_marker" '  | Area | Document | Status | Evidence |' \
+        '  |---|---|---|---|' '  | Example | README.md | n/a | Example only. |' '' '  ~~~'
+      ;;
+    list-dedent-marker|list-body-dedent-marker)
+      printf '%s\n' '## Example' '' '| Area | Document | Status | Evidence |' \
+        '|---|---|---|---|' '| Example | README.md | n/a | Example only. |' ''
+      if [ "$variant" = list-dedent-marker ]; then
+        printf '%s\n' '1. ~~~md' '   An unclosed example.'
+      else
+        printf '%s\n' '- Example' '  ~~~md' '  An unclosed example.'
+      fi
+      printf '\n%s\n' "$docs_marker"
+      sed '1,2d; /^| Operations |/a\| Tests | README.md | Awaiting review | pend |' "$docs_report"
+      ;;
+    marker-prefix|marker-suffix)
+      printf '%s\n\n' '## Example'
+      printf '%s\n' '| Area | Document | Status | Evidence |' \
+        '|---|---|---|---|' '| Example | README.md | n/a | Example only. |'
+      printf '\n'
+      if [ "$variant" = marker-prefix ]; then
+        printf '   %s\n' "$docs_marker"
+      else
+        printf '%s \t\n' "$docs_marker"
+      fi
+      sed '1,2d; /^| Operations |/a\| Tests | README.md | Awaiting review | pend |' "$docs_report"
+      ;;
+  esac > "$BOX/docs-closed-table.md"
+  docs_world "docs-closed-$variant" "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-closed-table.md"
+  expected_rc=1
+  case "$variant" in
+    escaped-verified) expected_rc=0 ;;
+    dash) expected_reason='has a pending drift checklist status (---)' ;;
+    split) expected_reason='has no readable drift checklist' ;;
+    *) expected_reason='has a pending drift checklist status (pend)' ;;
+  esac
+  if [ "$expected_rc" = 0 ]; then
+    expected="ready $HEADNOW"
+  else
+    expected="not-ready docs: $docs_published_report $expected_reason on $HEADNOW"
+  fi
+  GHFX="$BOX/ghfx/docs-closed-$variant" PATH="$BOX/stub-ready:$PATH" worker pr-ready "$MD" "$PRN"
+  if [[ "$W_RC" != "$expected_rc" || "$W_OUT" != "$expected" ]]; then
+    got="${got:+$got; }$variant: rc $W_RC, $W_OUT (want rc $expected_rc, $expected)"
+  fi
+done
+if [ -z "$got" ]; then
+  pass 'pr-ready refuses a marked checklist that is not one closed table'
+else
+  fail 'pr-ready refuses a marked checklist that is not one closed table' 'refusal for malformed or pending reports and readiness for the valid report at the published SHA' "$got"
+fi
+
 docs_mixed_world() {
   local world="$1" applied
   docs_world "$world-initial" "$docs_first" "$docs_second" "$2"

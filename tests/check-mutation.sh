@@ -734,13 +734,13 @@ mut_DOCS_marker_in_fence() {                      # an example of the marker ins
 }
 # The checklist marker and the proposal marker select different parts of the report.
 mut_DOCS_checklist_marker_ignores_column() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@/\^<!-- sdd:docs-checklist@/<!-- sdd:docs-checklist@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@/\^ ? ? ?<!-- sdd:docs-checklist@/<!-- sdd:docs-checklist@' "$1"
 }
 mut_DOCS_checklist_marker_ignores_suffix() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\\r?\$/ { print (fence ? 0 : NR) }@-->\\r?/ { print (fence ? 0 : NR) }@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\[ \\t\]\*\\r?\$/@-->/@' "$1"
 }
 mut_DOCS_checklist_marker_requires_lf() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\\r?\$/ { print (fence ? 0 : NR) }@-->$/ { print (fence ? 0 : NR) }@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\[ \\t\]\*\\r?\$/@-->[ \\t]*$/@' "$1"
 }
 mut_DOCS_checklist_marker_uses_first() {
   sed -i '/^docs_checklist_rows() {/,/^}/ s@{ print (fence ? 0 : NR) }@{ print (fence ? 0 : NR); exit }@' "$1"
@@ -767,7 +767,67 @@ mut_DOCS_marked_checklist_separator_accepts_text() {
   sed -i '/^docs_checklist_rows() {/,/^}/ { /^[[:space:]]*\$0 !~ .*||$/d; }' "$1"
 }
 mut_DOCS_marked_checklist_separator_width_ignored() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s/NF - (\$NF ~ .* != header_width)/0)/' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/marked_fields(\$0, fields) != header_width/0/' "$1"
+}
+mut_DOCS_checklist_marker_column_zero_only() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@/\^ ? ? ?<!-- sdd:docs-checklist@/^<!-- sdd:docs-checklist@' "$1"
+}
+mut_DOCS_checklist_marker_suffix_exact() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\[ \\t\]\*\\r?\$/@-->\\r?$/@' "$1"
+}
+mut_DOCS_checklist_fenced_marker_activates() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/fence ? 0 : NR/NR/' "$1"
+}
+mut_DOCS_checklist_list_fence_ignored() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/^      while (!fence && match(text, .* {$/      while (0) {/' "$1"
+}
+mut_DOCS_checklist_list_fence_survives_dedent() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /^[[:space:]]*fence = 0$/d; }' "$1"
+}
+mut_DOCS_checklist_list_fence_tab_dedents() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /while (match(line, \/\\t\/))/,+1d; }' "$1"
+}
+mut_DOCS_checklist_list_thematic_break_counts() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /if (text ~ .*break$/d; }' "$1"
+}
+mut_DOCS_checklist_ordered_list_interrupts_paragraph() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /if (paragraph == depth + 1 .*break$/d; }' "$1"
+}
+mut_DOCS_marked_checklist_blank_not_recorded() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/ended = 1; next/next/' "$1"
+}
+mut_DOCS_marked_checklist_split_accepted() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@^      marker && ended .*@      marker \&\& ended { exit }@' "$1"
+}
+mut_DOCS_marked_checklist_row_prefix_optional() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /if (\$0 !~ .*{ col = 0; exit }/d; }' "$1"
+}
+mut_DOCS_marked_checklist_row_width_ignored() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /if (col && width != header_width)/d; }' "$1"
+}
+mut_DOCS_marked_checklist_duplicate_status_accepted() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /if (marker && col) { col = 0; exit }/d; }' "$1"
+}
+mut_DOCS_marked_checklist_dash_status_skipped() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/if (!marker && cell ~/if (cell ~/' "$1"
+}
+mut_DOCS_marked_checklist_escaped_pipe_split() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/if (n > 0 && escaped_pipe(fields\[n\]))/if (0)/' "$1"
+}
+mut_DOCS_marked_checklist_backslash_parity_ignored() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/(length(s) - length(t)) % 2/length(s) - length(t)/' "$1"
+}
+mut_DOCS_marked_checklist_trailing_pipe_required() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/return n - (fields\[n\] == "")/return n - 1/' "$1"
+}
+mut_DOCS_marked_checklist_header_fields_raw() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/cell = marker ? fields\[i\] : \$i/cell = $i/' "$1"
+}
+mut_DOCS_marked_checklist_status_field_raw() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/cell = marker ? fields\[col\] : \$col/cell = $col/' "$1"
+}
+mut_DOCS_marked_checklist_document_field_raw() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/doc = marker ? fields\[3\] : \$3/doc = $3/' "$1"
 }
 mut_DOCS_checklist_duplicate_reason_lost() {
   sed -i '/^gate_DOCS() {/,/^}/ s@^  if \[\[ "\$rows" == M.*; then$@  if false; then@' "$1"
@@ -818,7 +878,7 @@ mut_DOCS_trailing_comma_is_a_name() {             # a stray comma in a ⛔ cell 
   sed -i '/^docs_checklist_rows() {/,/^}/ s@if (one != "") { print@if (1) { print@' "$1"
 }
 mut_DOCS_header_last_column_blind() {             # a Status in the last column, no trailing pipe, is missed
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@for (i = 2; i <= NF; i++)@for (i = 2; i < NF; i++)@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@for (i = 2; i <= last; i++)@for (i = 2; i < last; i++)@' "$1"
 }
 mut_DOCS_header_markup_blind() {                  # a `**Status**` header is not the Status column
   sed -i '/^docs_checklist_rows() {/,/^}/ s@"", cell); gsub(/\[\*`\]/, "", cell)$@"", cell)@' "$1"
@@ -8239,6 +8299,26 @@ CATALOG=(
   DOCS_marked_checklist_separator_optional
   DOCS_marked_checklist_separator_accepts_text
   DOCS_marked_checklist_separator_width_ignored
+  DOCS_checklist_marker_column_zero_only
+  DOCS_checklist_marker_suffix_exact
+  DOCS_checklist_fenced_marker_activates
+  DOCS_checklist_list_fence_ignored
+  DOCS_checklist_list_fence_survives_dedent
+  DOCS_checklist_list_fence_tab_dedents
+  DOCS_checklist_list_thematic_break_counts
+  DOCS_checklist_ordered_list_interrupts_paragraph
+  DOCS_marked_checklist_blank_not_recorded
+  DOCS_marked_checklist_split_accepted
+  DOCS_marked_checklist_row_prefix_optional
+  DOCS_marked_checklist_row_width_ignored
+  DOCS_marked_checklist_duplicate_status_accepted
+  DOCS_marked_checklist_dash_status_skipped
+  DOCS_marked_checklist_escaped_pipe_split
+  DOCS_marked_checklist_backslash_parity_ignored
+  DOCS_marked_checklist_trailing_pipe_required
+  DOCS_marked_checklist_header_fields_raw
+  DOCS_marked_checklist_status_field_raw
+  DOCS_marked_checklist_document_field_raw
   DOCS_checklist_duplicate_reason_lost
   PR_checklist_duplicates_pass
   WORKER_checklist_duplicates_pass
