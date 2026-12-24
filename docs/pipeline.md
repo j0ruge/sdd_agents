@@ -1583,6 +1583,14 @@ the mission whole:
 | 4 · the handoff | "the most recent handoff in `<dir>`" — resolved by the session, then read whole | **named** by the runner (`mission_latest_handoff`) with only `## TL;DR` (capped at 20 lines by the gate of the phase that writes it) and the boot section inlined |
 | 6 · templates | the whole directory, seven files | the templates **this phase** writes from (`phase_templates`) |
 
+The boot also carries what the runner has just measured. A gate that derives the phase runs
+`TEST_CMD`, and the session used to open on the same commit and run it again. When that run was
+green, with nothing uncommitted before it, and HEAD and the clean tree are still the same as the
+prompt is written, the boot of EXEC and QA names the commit and the log (`green_suite_note`), and the
+two hats take it as their baseline. It is a statement and not a gate: every gate still runs
+`TEST_CMD` itself. REVIEW has its own contract ("Review suite evidence", below), a retry that
+resumes a session gets another prompt, and ignored files are not looked at.
+
 A mission started before the split keeps its notes inside `checkpoint.md` and is never migrated:
 the presence of the sibling file is the whole switch. `sdd boot <mission> <PHASE>` prints the
 prompt a phase would get, without a session — it derives the phase first, so its `Why this phase:`

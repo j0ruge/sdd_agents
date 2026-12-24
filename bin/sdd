@@ -998,6 +998,11 @@ declare -A _CHECK_RC=()
 declare -A _CHECK_LOG=()
 LAST_CHECK_LOG=""
 _REVIEW_SUITE_LOG="" _REVIEW_SUITE_ENGINE="" _REVIEW_SUITE_HEAD="" _REVIEW_SUITE_CONTEXT="" _REVIEW_SUITE_SUM=""
+# The commit the last TEST_CMD ran green on, and its log. One setter, run_check_cmd, which clears it
+# before every run of TEST_CMD, and one reader, green_suite_note, which compares it with the tree of
+# the moment. No probe for the clear: a red suite on an unmoved commit leads to the resumed retry,
+# which gets another prompt, or to the stop, so I could not build a fresh boot that reads a stale value.
+GREEN_SUITE_HEAD="" GREEN_SUITE_LOG=""
 # The rc of the last run_check_cmd, on BOTH paths (the execution and the memo), beside
 # LAST_CHECK_LOG: test_cmd_red_why reads it to tell a suite that did not start from a red one.
 LAST_CHECK_RC=0
@@ -1062,7 +1067,8 @@ run_check_cmd() {
   # gate for good, with no rc, from any `sdd run` typed at a terminal. The gates, the E2E_CMD and
   # the preflight all run through here, so this one redirection covers the three.
   local tag; tag="sdd-$(basename "$logfile" .log)"
-  local check_cmd="$cmd" suite_head=""
+  local check_cmd="$cmd" suite_head="" clean_before=""
+  if [ "$cmd" = "$TEST_CMD" ]; then GREEN_SUITE_HEAD="" clean_before="$(clean_head)"; fi
   if [ "${review_suite_capture:-0}" = 1 ] && [ "$PROJECT_NAME" = sdd_agents ] &&
      [ "$cmd" = tests/run-all.sh ] && [ "$cmd" = "$TEST_CMD" ]; then
     suite_head="$(git -C "$REPO_ROOT" rev-parse HEAD)" || suite_head=""
@@ -1084,6 +1090,7 @@ run_check_cmd() {
       _REVIEW_SUITE_LOG="$logfile" _REVIEW_SUITE_ENGINE="${PHASE_ENGINE:-claude}" _REVIEW_SUITE_HEAD="$suite_head"
     fi
   fi
+  if [ "$rc" = 0 ] && [ -n "$clean_before" ]; then GREEN_SUITE_HEAD="$clean_before" GREEN_SUITE_LOG="$logfile"; fi
   _CHECK_TAG[$key]="$tag"
   LAST_CHECK_TAG="$tag"
   _CHECK_RC[$key]="$rc"
@@ -1169,6 +1176,33 @@ test_cmd_red_why() { # test_cmd_red_why [dirty]
 
 # Invalidates the sensor cache — called after any phase that touched the repo.
 invalidate_checks() { _CHECK_RC=(); _CHECK_LOG=(); _REVIEW_SUITE_LOG=""; }
+
+# The HEAD of a checkout with nothing uncommitted, or NOTHING: the one tree a commit names. The two
+# flags are for a repo whose own settings hide a new file or an edited submodule from plain status.
+CLEAN_TREE_FLAGS="--porcelain --untracked-files=all --ignore-submodules=none"
+clean_head() {
+  local dirt
+  # shellcheck disable=SC2086  # three flags, split on purpose
+  dirt="$(GIT_OPTIONAL_LOCKS=0 git -C "$REPO_ROOT" status $CLEAN_TREE_FLAGS 2>/dev/null)" || return 0
+  [ -z "$dirt" ] || return 0
+  git -C "$REPO_ROOT" rev-parse --verify --quiet HEAD || true
+}
+
+# What the runner just measured, told to the session it opens on the same tree. In
+# 20261221-l8a-os-reincidentes every QA session opened on the commit gate_EXEC had just run the
+# suite on, and ran it again: ten suites of ~31 min. Only the phases listed here read it: REVIEW
+# has its own evidence contract (review_suite_offer), and the others run no suite. It is a
+# statement, never a gate: every gate still runs TEST_CMD itself, so a session that misreads it
+# loses its own baseline and buys nothing. Limit: ignored files are not looked at.
+green_suite_note() { # green_suite_note <step>
+  case "$1" in EXEC|QA|QA:*) ;; *) return 0 ;; esac
+  [ -n "$GREEN_SUITE_HEAD" ] && [ "$(clean_head)" = "$GREEN_SUITE_HEAD" ] || return 0
+  printf '\n\nTEST_CMD already ran green on this commit, %s, with nothing uncommitted: the runner ran it to open this phase.\n' "$GREEN_SUITE_HEAD"
+  printf '  its output: %s\n' "$GREEN_SUITE_LOG"
+  printf '%s\n' "That run is your baseline, and evidence you may cite: do not run the full suite again while git rev-parse HEAD" \
+    "still answers that commit and git status $CLEAN_TREE_FLAGS" \
+    "prints nothing. It says nothing about the tree after your first edit."
+}
 
 log_dir() {
   if [ -n "$MISSION" ]; then printf '%s\n' "$REPO_ROOT/.sdd/logs/$MISSION"
@@ -4380,7 +4414,7 @@ before. Read, in this order, before anything else:
   6. $item6
 $handoff_block$notes_block$lang_line
 Your task in this session: $(phase_task "$step").
-$why_line$leftover_block
+$why_line$leftover_block$(green_suite_note "$step")
 $(phase_extra "$step")
 $turn_rule
 
