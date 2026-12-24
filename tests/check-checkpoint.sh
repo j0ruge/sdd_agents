@@ -2283,7 +2283,8 @@ red_wave() {
 # arrays by row number; the loop goes on deciding, judging and printing in table order. A row this pass
 # leaves out is a row the loop runs itself. Two things save time here: Checks run side by side, and in
 # --green one run of a sensor answers every Check that starts with it (red_asks), in this call alone and
-# over a tree with nothing uncommitted. With one slot only the second is left.
+# over a tree with nothing uncommitted. With one slot only the second is left, and every Check still
+# runs here: one left to the loop would run after the shared answers and outside the look at the tree.
 # In a review the evidence is decided here, before anything runs, because an identity taken after the
 # Check would not see what the Check changed.
 # A Check whose subshell died has no answer, nor has one whose sensor died: empty output and rc 137,
@@ -2319,18 +2320,16 @@ red_beside() {
     printf '  (something is not committed, so each Check runs its own sensor)\n' >&2
     sensors=(); asked=()
   fi
+  # With one slot and nothing to share, every row is left to the loop, which goes in table order and
+  # decides the evidence there: the Checks before a row may change its inputs.
+  if [ "$POOL_JOBS" -le 1 ] && [[ "${asked[*]:-}" != *', '* ]]; then DECIDED=(); return 0; fi
   # What runs first: the sensors, and beside them the Checks that start with none.
   for key in ${sensors[@]+"${!sensors[@]}"}; do jobs[sensor$key]="${sensors[key]}"; first+=("sensor$key"); done
   for n in ${cells[@]+"${!cells[@]}"}; do
     red_asks "${cells[n]}"
     if [ "${#sensors[@]}" -gt 0 ] && [ "${#RED_ASKS[@]}" -gt 0 ]; then second+=("$n")
-    elif [ "$POOL_JOBS" -gt 1 ]; then jobs[$n]="${cells[n]}"; first+=("$n")
-    else unset "cells[n]"; fi
+    else jobs[$n]="${cells[n]}"; first+=("$n"); fi
   done
-  # A row left to the loop has its evidence decided there: the Checks before it may change its inputs.
-  if [ "$POOL_JOBS" -le 1 ]; then
-    for n in ${DECIDED[@]+"${!DECIDED[@]}"}; do [ -n "${cells[n]:-}" ] || unset "DECIDED[n]"; done
-  fi
   if [ "${#cells[@]}" -le 1 ] || ! dir="$(mktemp -d "${TMPDIR:-/tmp}/sdd-checks-XXXXXX")"; then
     DECIDED=()
     return 0
@@ -2992,6 +2991,28 @@ beside_fixture() (
       [ "$rc $(grep -c "expected '0', got <empty stdout> (rc 137)" "$box/three")" = '1 2' ]
   done
 
+  # A Check with no sensor of its own that writes what the shared one reads: in table order it comes
+  # first and both Checks after it are red. With one slot too, no answer may come from before the write.
+  echo old > input; echo 'cat input' > tests/check-one.sh
+  # shellcheck disable=SC2016
+  { cp_head "$table"; cp_row "$table" I1 "${bt}echo new > input; echo pass${bt} → ${bt}pass${bt}"
+    for i in 2 3; do cp_row "$table" "I$i" "$bt"'o=$(bash tests/check-one.sh); echo "$o"'"$bt → ${bt}old$bt"; done; }
+  land input
+  replay 1 "$box/one" "$tree/$table" --green; rc_one=$rc; git checkout -q input
+  want 'in table order the Checks after the one that writes are red' [ "$rc $(grep -c "expected 'old', got 'new'" "$box/one")" = '1 2' ]
+  for where in 3 -; do
+    memory 100; replay "$where" "$box/three" "$tree/$table" --green; memory 16000; git checkout -q input
+    want "a Check that writes beside a shared sensor is refused with the way out named ($where)" \
+      [ "$rc $(grep -c 'SDD_TEST_JOBS=1' "$box/three")" = '1 1' ]
+  done
+  # Nothing to share and one slot: the table runs in its own order, as with SDD_TEST_JOBS=1.
+  # shellcheck disable=SC2016
+  { cp_head "$table"; cp_row "$table" I1 "${bt}echo new > input; echo pass${bt} → ${bt}pass${bt}"
+    cp_row "$table" I2 "$bt"'o=$(bash tests/check-one.sh); echo "$o"'"$bt → ${bt}new$bt"; }
+  land alone
+  memory 100; replay - "$box/three" "$tree/$table" --green; memory 16000; git checkout -q input
+  want 'with one slot and no sensor to share the Checks run in table order' [ "$rc" = 0 ]
+
   cp_head "$table"
   for i in 1 2 3; do cp_row "$table" "I$i" "${bt}exec sleep 30${bt} → ${bt}pass${bt}"; done
   for where in INT TERM; do
@@ -3092,8 +3113,8 @@ selective_review_fixture() (
   SDD_TEST_JOBS=3 SDD_TEST_SLOTS="$box/slots" "$kit/tests/check-checkpoint.sh" --green "$checkpoint" \
     --review "$mission" --verified-inputs "$(git rev-parse HEAD):I1,I2,I3,I6,I7" > "$output" 2>&1 || exit 1
   cmp "$box/one" "$output" && [ "$(sort "$witness")" = $'I2\nI3\nI6\nR1' ] || exit 1
-  # With no slot to be had they run one at a time, and a Check may change what a later one declared: the
-  # evidence is decided when its turn comes, as in the serial run.
+  # A Check may change what a later one declared, and the evidence is decided when its turn comes. With no
+  # slot to be had they run one at a time too, but not in table order when two share a sensor: refused.
   cp_row "$box/row" I0 "${bt}echo I0 >> '$witness'; printf 'pass\n\n' > stable; echo pass${bt} → ${bt}pass${bt}"
   # shellcheck disable=SC2016  # the cells carry their own expansions
   for scenario in S1 S2; do cp_row "$box/row" "$scenario" "$bt"'o=$(bash tests/check-tiny.sh) && echo "$o"'"$bt → ${bt}pass$bt"; done
@@ -3102,8 +3123,12 @@ selective_review_fixture() (
   git add . && git commit -qm 'A Check that changes the input of the next one'
   measure_verified $'I0\nI1\nI2\nI3\nI6\nR1' 0 || exit 1
   git checkout -q -- stable
+  SDD_TEST_JOBS=3 SDD_TEST_SLOTS="$box/none/slots" measure_verified $'I0\nI2\nI3\nI6\nR1' 1 || exit 1
+  grep -qF 'run again, with SDD_TEST_JOBS=1 if a Check writes to the tree' "$output" || exit 1
+  git checkout -q -- stable
+  sed -i '/^| S2 /d' "$checkpoint"
+  git add . && git commit -qm 'No two Checks share a sensor'
   SDD_TEST_JOBS=3 SDD_TEST_SLOTS="$box/none/slots" measure_verified $'I0\nI1\nI2\nI3\nI6\nR1' 0 || exit 1
-  grep -qxF '  one run of tests/check-tiny.sh answers S1, S2' "$output" || exit 1
   git checkout -q -- stable
   # Nor is there anything to run it beside when it is the only one left to run.
   sed -i -E '/^\| (I[2356]|R1|S[12]) /d; /^sdd:review-inputs I[236] /d' "$checkpoint"

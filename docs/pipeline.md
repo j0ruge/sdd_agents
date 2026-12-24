@@ -519,8 +519,8 @@ every suite and replay on the machine, and one at a time (it says so) when memor
 The verdicts, their order, the evidence records and the exit code are those of the serial run.
 `SDD_TEST_JOBS=<n>` sets the number, and `SDD_TEST_JOBS=1` is the serial run. The Checks of any other
 project run one at a time unless that variable asks for more, because they may share a database, a
-port or a build folder. A Check that writes to the tree is refused beside others: see
-[failure modes](failure-modes.md#the-checks-or-the-suite-end-red-only-when-they-run-side-by-side).
+port or a build folder. A Check that writes to the tree is refused beside others, and where two
+Checks share a sensor (below) even with one slot: see [failure modes](failure-modes.md#the-checks-or-the-suite-end-red-only-when-they-run-side-by-side).
 
 `--green` also runs a sensor once for all the Checks that start with it, and names them: `one run of
 tests/check-worker.sh answers I3, I5`. This holds inside one call, over a tree with nothing
