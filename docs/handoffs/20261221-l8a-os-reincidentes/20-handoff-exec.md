@@ -2,9 +2,9 @@
 missao: 20261221-l8a-os-reincidentes
 fase: EXEC
 status: done
-sessao: 01a2a870-d6bf-72d2-9df9-034fb26d225b
-data: 2026-12-24 11:43
-gate: No conteúdo de `064ecafd19a4c1ee636d66a7bef2a7677fe40140`, `tests/run-all.sh` deu rc 0 (`suite green`, 23 etapas, 165 sondas do worker e 1075 âncoras do catálogo). Os quatro sensores da célula R9 apareceram uma vez cada na saída das etapas (`1 1 1 1`). `bash tests/check-todo.sh --anchors TODO.md` conferiu 79 âncoras.
+sessao: 01a2a8ac-d76c-7073-af88-e263b6f74ef8
+data: 2026-12-24 12:42
+gate: Em `00a339467cb27fa8ae41a8be3418370778d52d33`, `tests/run-all.sh` deu rc 0 (`suite green`, 23 etapas) e `bash tests/check-todo.sh --anchors TODO.md` conferiu 79 âncoras, com zero desvios.
 ---
 
 # Handoff — EXEC — Os reincidentes
@@ -14,9 +14,9 @@ gate: No conteúdo de `064ecafd19a4c1ee636d66a7bef2a7677fe40140`, `tests/run-all
 
 ## TL;DR
 
-O R9 faz a busca legada ignorar tabelas cercadas em listas e detecta a marca duplicada
-em cercas aninhadas. A suíte passou e a célula R9 deu `1 1 1 1`.
-A QA retoma pelos dois achados da revisão r5 e pelos controles no PR simulado #412.
+O R9 preserva a checklist legada e detecta marcas duplicadas em cercas de listas.
+O commit `00a33946` corrigiu duas referências do TODO deslocadas no reteste de QA.
+A suíte passou em 23 etapas e as 79 âncoras conferiram.
 
 ## Estado do repo
 
@@ -182,6 +182,17 @@ A QA retoma pelos dois achados da revisão r5 e pelos controles no PR simulado #
   do catálogo também fez a sonda legada ler a tabela de exemplo.
 - As duas âncoras do TODO deslocadas pela nova matriz em `tests/check-worker.sh` foram
   reposicionadas. O verificador conferiu as 79 âncoras.
+
+### Revalidação do gate de QA após o R9
+
+- Em `1a02b340b9c04c40970abdb7655a1e131a22372c`, `bash tests/check-todo.sh --anchors TODO.md`
+  encontrou dois desvios. O reteste de QA deslocou a consulta ao cadastro de bugs do F1
+  e a condição da variante marcada do F3 no [handoff de QA](30-handoff-qa.md).
+- `00a33946` — As referências do TODO agora apontam para a linha 197 do F1
+  e a linha 480 do F3. `bash tests/check-todo.sh --anchors TODO.md` conferiu 79 âncoras,
+  sem desvios. `tests/run-all.sh` deu rc 0, com 23 etapas.
+- Os 21 incrementos já estavam em `done`. A avaliação do gate de QA pode retomar
+  com o [reteste registrado](30-handoff-qa.md) e repetir `tests/run-all.sh` na raiz.
 
 ## Artefatos
 
