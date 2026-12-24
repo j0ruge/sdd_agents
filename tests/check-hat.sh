@@ -347,8 +347,8 @@ executor_agent_probes() {
   # conditions waives it over an edited tree.
   local base
   base="$(awk '/^Before touching anything, run `TEST_CMD`/ { on = 1 } on && /^- / { exit } on' <<< "$s2")"
-  if grep -qF 'already ran green on this commit' <<< "$base" && grep -qF 'git rev-parse HEAD' <<< "$base" \
-     && grep -qF 'git status --porcelain' <<< "$base" && grep -qF 'that run is this baseline' <<< "$base"; then
+  if grep -qF 'already ran green on this commit' <<< "$base" && grep -qF 'while the check it gives beside it holds' <<< "$base" \
+     && grep -qF 'that run is this baseline' <<< "$base"; then
     pass "hat: the executor takes the green suite the boot names as its baseline, on the same commit with nothing uncommitted"
   else fail "hat: sdd-executor runs the suite the boot already names green, or waives it without checking the commit and the clean tree"; fi
   # The review of PR #391 (CodeRabbit): the same block said "undo what you did not write", with a
@@ -892,7 +892,7 @@ qa_agent_probes() {
   local s6
   s6="$(awk '/^## 6\. /{s=1; next} s && /^## /{s=0} s' "$ROOT/agents/sdd-qa.md")"
   if grep -qF 'already ran green on this commit' <<< "$s6" && grep -qF 'cite that commit and log' <<< "$s6" \
-     && grep -qF 'git rev-parse HEAD' <<< "$s6" && grep -qF 'git status --porcelain' <<< "$s6"; then
+     && grep -qF 'while the check it gives beside it holds' <<< "$s6"; then
     pass "hat: the qa hat cites the green suite the boot names instead of running it again, on the same commit with nothing uncommitted"
   else fail "hat: sdd-qa runs again the suite the boot already names green, or cites it without checking the commit and the clean tree"; fi
 }

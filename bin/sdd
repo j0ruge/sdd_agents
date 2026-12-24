@@ -1177,10 +1177,13 @@ test_cmd_red_why() { # test_cmd_red_why [dirty]
 # Invalidates the sensor cache — called after any phase that touched the repo.
 invalidate_checks() { _CHECK_RC=(); _CHECK_LOG=(); _REVIEW_SUITE_LOG=""; }
 
-# The HEAD of a checkout with nothing uncommitted, or NOTHING: the one tree a commit names.
+# The HEAD of a checkout with nothing uncommitted, or NOTHING: the one tree a commit names. The two
+# flags are for a repo whose own settings hide a new file or an edited submodule from plain status.
+CLEAN_TREE_FLAGS="--porcelain --untracked-files=all --ignore-submodules=none"
 clean_head() {
   local dirt
-  dirt="$(GIT_OPTIONAL_LOCKS=0 git -C "$REPO_ROOT" status --porcelain --untracked-files=all 2>/dev/null)" || return 0
+  # shellcheck disable=SC2086  # three flags, split on purpose
+  dirt="$(GIT_OPTIONAL_LOCKS=0 git -C "$REPO_ROOT" status $CLEAN_TREE_FLAGS 2>/dev/null)" || return 0
   [ -z "$dirt" ] || return 0
   git -C "$REPO_ROOT" rev-parse --verify --quiet HEAD || true
 }
@@ -1197,7 +1200,8 @@ green_suite_note() { # green_suite_note <step>
   printf '\n\nTEST_CMD already ran green on this commit, %s, with nothing uncommitted: the runner ran it to open this phase.\n' "$GREEN_SUITE_HEAD"
   printf '  its output: %s\n' "$GREEN_SUITE_LOG"
   printf '%s\n' "That run is your baseline, and evidence you may cite: do not run the full suite again while git rev-parse HEAD" \
-    "still answers that commit and git status --porcelain is empty. It says nothing about the tree after your first edit."
+    "still answers that commit and git status $CLEAN_TREE_FLAGS" \
+    "prints nothing. It says nothing about the tree after your first edit."
 }
 
 log_dir() {

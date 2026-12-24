@@ -8005,6 +8005,19 @@ assert_eq "not even when the suite put the tree back" "0 0 no-log" "$(green_note
 GN6="$OUTSIDE/green-suite-writes"
 NW_TEST="echo x > '$OUTSIDE/green-suite-writes/left-behind'" nowork_world "$GN6" "done" '{sha}' 0
 assert_eq "nor is one that left the tree dirty" "0 0 no-log" "$(green_note "$GN6" EXEC)"
+# A submodule configured `ignore = all`, and a repo that hides untracked files: plain `git status`
+# calls both clean (CodeRabbit on #645). The session is handed the command that is not fooled.
+GN10="$OUTSIDE/green-submodule"
+nowork_world "$GN10" "done" '{sha}' 0
+( git init -q "$GN10.dep" && cd "$GN10.dep" && printf 'a\n' > a && git add a \
+  && git -c user.name=F -c user.email=f@example.com commit -qm dep ) >/dev/null 2>&1
+( cd "$GN10" && git -c protocol.file.allow=always submodule --quiet add "$GN10.dep" dep \
+  && git config -f .gitmodules submodule.dep.ignore all && git add -A && git commit -qm "chore: a dependency" ) >/dev/null 2>&1
+assert_eq "a committed submodule is a clean tree" "1 1 log" "$(green_note "$GN10" EXEC)"
+printf 'edited\n' >> "$GN10/dep/a"
+assert_eq "and an edited one is not, whatever its ignore setting" "0 0 no-log" "$(green_note "$GN10" EXEC)"
+assert_eq "the session is handed the runner's own check of a clean tree" "1" \
+  "$( cd "$GN1" && "$SDD" boot "$MISSION" EXEC 2>/dev/null | grep -cF 'git status --porcelain --untracked-files=all --ignore-submodules=none' )"
 GN7="$OUTSIDE/green-suite-commits"
 NW_TEST="git commit --allow-empty -qm moved" nowork_world "$GN7" "done" '{sha}' 0
 assert_eq "nor one that moved HEAD while it ran" "0 0 no-log" "$(green_note "$GN7" EXEC)"

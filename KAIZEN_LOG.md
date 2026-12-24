@@ -21,7 +21,7 @@ não o ganho. O número real sai da próxima missão.
 **Preço.** A sessão confia numa execução que não foi dela. Se ler errado, perde a própria base e não ganha nada:
 todo gate continua rodando a suíte. Arquivo ignorado pelo git não é olhado. A REVIEW fica fora, com o contrato dela.
 
-**Sensores:** `tests/check-autonomy.sh` (11 asserções, cinco mutantes `mut_BOOT_green_suite_*`) e `tests/check-hat.sh`.
+**Sensores:** `tests/check-autonomy.sh` (14 asserções, cinco mutantes `mut_BOOT_green_suite_*`) e `tests/check-hat.sh`.
 
 ## 2026-12-24 — A suíte e os Checks rodam lado a lado
 
