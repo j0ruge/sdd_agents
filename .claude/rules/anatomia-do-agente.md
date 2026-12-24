@@ -175,10 +175,14 @@ Desde `20261119-l1b-a-rodada-delta` ([ADR 0023](../../docs/adr/0023-the-next-rou
 o orçamento vale também para o diff da REVIEW: da segunda rodada em diante o `phase_extra REVIEW`
 (`review_delta_prompt`) escreve a linha do `review_base_line`, e a sessão invoca
 `/codereview:codereview base=<sha>` sobre o `reviewed_head:` da rodada anterior, com essa rodada nomeada
-como a lista dos achados abertos; sem rodada anterior, um `git status` que não diz se a rodada está
-commitada, rodada que o git não carrega (a sessão que a escreveu morreu), sem a chave, chave errada ou
-um merge depois dela, a rodada é inteira e o prompt diz por quê. O delta se impõe pelo argumento da skill, nunca por
-frase (r7 do #414). O mesmo juízo responde por `sdd review-base <missão>`, que o ato `review` do worker
+como a lista dos achados abertos. Sem rodada anterior, com status Git inconclusivo, rodada fora
+do commit ou `reviewed_head:` ausente ou inválido, o prompt pede rodada inteira e diz por quê.
+Pela [ADR 0037](../../docs/adr/0037-review-scope-and-merge-evidence.md), o delta exige o HEAD revisado
+na cadeia de primeiro pai e que cada merge nela tenha dois pais, com o pai integrado no histórico
+da base oficial configurada. Origem alheia ou incerta exige rodada inteira. O briefing informa os
+SHAs das junções elegíveis. A rodada lê `git show --remerge-diff <merge>` para cada SHA e registra
+o resultado, inclusive quando vazio. O argumento da skill impõe o delta (r7 do #414).
+O mesmo juízo responde por `sdd review-base <missão>`, que o ato `review` do worker
 passa ao subagente; ele roda sem a trava do checkout, então o `git status` que toda consulta roda
 para saber se a rodada está commitada leva `GIT_OPTIONAL_LOCKS=0` e não reescreve o índice (r3 da
 missão). O boot delta exibe os SHAs do intervalo que o campo Commit dos `R<n>` concluídos
@@ -217,6 +221,9 @@ missão e válido além dela: `Edit` sem `Read` prévio **passa** em sessão int
 em `claude -p` headless, que é o regime de toda fase — intuição colhida interativamente não
 transfere para a fase (US$ 0,045 para descobrir).
 
+O boot da EXEC e o da QA dizem quando o runner acabou de rodar o `TEST_CMD` verde no mesmo commit, com a árvore
+limpa (`green_suite_note`, lido de `run_check_cmd`): o commit e o log, e a sessão não repete a suíte. É aviso, nunca
+gate; cada gate segue rodando a suíte. Limite: arquivo ignorado pelo git não é olhado.
 O boot da REVIEW pode carregar o resultado integral observado pelo dono da invocação.
 O revisor confirma o mesmo checkout limpo, SHA, comando, modo e insumos antes de usar a prova.
 Quando a conferência falha, executa o `TEST_CMD` integral.
@@ -275,6 +282,11 @@ foge da forma `` `comando` → `esperado` ``. Ele **executa** texto escrito por 
 ferramenta do planner com o humano na sala, **nunca gate**: o runner não o chama, o `run-all.sh`
 também não, e o `gate_PLAN` não poderia — ele é reavaliado a cada derivação, e o Check do I1
 fica verde no instante em que o I1 fecha. Prova "não verde", não "vermelho pelo motivo certo".
+
+Para fechar um item do TODO, o Check liga o título exato ao hash do conserto e à prova funcional.
+Com o item presente, exige a resolução no próprio item. Depois da retirada, exige o vínculo no
+registro histórico e o conserto como ancestrais de HEAD. A ausência do título sozinha deixa o Check
+vermelho. [Receita do planner](../../agents/sdd-planner.md#check-for-closing-a-todo-item).
 Desde `20261012-a-rota-da-qa` (ADR 0018 §1) a sub-etapa da QA lê o `qa: skipped` literal do
 frontmatter do `00-missao.md` e, com interface, vai direto ao `close`: o `sdd-qa` é o dono do
 handoff que o gate exige, e o motivo do `skipped` diz o que o runner leu
@@ -357,11 +369,12 @@ asserção em `tests/check-gates.sh` e um mutante no catálogo (`mut_PR_head_unr
 acrescentou: `git diff a0004df..86e16c0 -- tests/check-mutation.sh | grep -cE '^\+mut_[A-Za-z0-9_]+\(\)'`
 → 28).
 Desde `20261117-o-worker-orquestrador` (ADR 0022 §5) o merge delegado também é gate por artefato,
-fora do runner: `sdd-worker pr-ready` responde `ready <sha>` só com os cinco itens verdadeiros no
-mesmo sha (a rodada mais nova da missão com A em todo critério e um `reviewed_head:` do qual até o
-head só a pasta da missão mudou, o recibo `codex-review-state:v1` do Codex `completed` nesse sha e sem achado aberto, nenhum thread
-aberto, `MERGEABLE`, o `HEAD` local), e nomeia o primeiro que falha. A tabela de notas dele é mais
-estrita que a do `gate_REVIEW` de propósito: nenhuma tolerância de prosa.
+fora do runner. `sdd-worker pr-ready` exige as provas no mesmo HEAD publicado e nomeia o primeiro
+item que falha. A rodada mais nova exige A em todos os critérios. Pela
+[ADR 0037](../../docs/adr/0037-review-scope-and-merge-evidence.md), cada trecho para um documento
+marcado com ⛔ na checklist da DOCS deve constar no local indicado do documento nesse HEAD.
+Se a redação aprovada mudar, atualize a proposta. Conserve-a no corpo do PR depois de aplicar.
+[Requisitos do merge delegado](../../docs/worker.md#pull-request-readiness).
 Desde `20261121-l4-preflight-health-e-sensores` o `sdd preflight` deixa de afirmar o que não
 mediu. A sonda do `Bash` dá `ok` pelo `tool_result` de uma chamada `Bash` que carrega o marcador,
 nunca pela resposta, e o stream que o `jq` não lê tem motivo próprio. O mesmo stream lista os hooks

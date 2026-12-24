@@ -4,6 +4,50 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-24 — A sessão não repete a suíte que o runner acabou de rodar
+
+Pedido do dono: não repetir a suíte à toa. O gate roda o `TEST_CMD` para decidir a fase, e a sessão que ele
+abria no mesmo commit rodava tudo de novo.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Sessões de QA do L8a que repetiram a suíte | 11 de 11; em 10, sem nenhum commit depois da suíte do gate | a medir na próxima missão com esta versão |
+| Preço de cada repetição | mediana de 31 min (21 suítes de gate do L8a); 442 s desde o #643 | zero, quando o commit é o mesmo e a árvore está limpa |
+| O que o boot de EXEC e QA diz sobre a suíte do gate | nada | o commit e o log, em corrida real com sessão simulada |
+
+A suíte da sessão às vezes corria ao lado de outro trabalho dela, então a soma das repetições é o teto do ganho,
+não o ganho. O número real sai da próxima missão.
+
+**Preço.** A sessão confia numa execução que não foi dela. Se ler errado, perde a própria base e não ganha nada:
+todo gate continua rodando a suíte. Arquivo ignorado pelo git não é olhado. A REVIEW fica fora, com o contrato dela.
+
+**Sensores:** `tests/check-autonomy.sh` (14 asserções, cinco mutantes `mut_BOOT_green_suite_*`) e `tests/check-hat.sh`.
+
+---
+
+## 2026-12-24 — Os reincidentes
+
+Missão `20261221-l8a-os-reincidentes`.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Aceite dos oito incrementos | Na base `3a439c4a`, oito Checks divergiam do esperado. | Na REVIEW r7, os 24 Checks concluídos passaram. O I7 confirmou duas provas independentes no mesmo conserto. |
+| R8 da L5b, #533 | O handoff resumia 50 sabotagens, sem ligação individual com a evidência. | O inventário identifica 50 casos e 12 controles. Faltam SHAs executados, rc e saídas originais nos 62 registros. O comando da suíte consta em dois controles. |
+| Pendências em relatórios da DOCS | No diferencial registrado para R10, 27 pendências escapavam em 16 mil relatórios gerados. | Zero pendência escapou no mesmo diferencial. Os dois verbos deram `1 1` no reteste de R10. |
+
+O leitor passou a considerar todas as tabelas com coluna `Status`. A regra já está no agente
+DOCS e no manual. O F7 reproduziu uma recusa a mais com tabelas em itens consecutivos. Esse caso
+ficou fora dos 132 relatórios reais medidos e segue como limite aceito, com registro previsto
+na limpeza pós-merge. A #533 permanece aberta até haver prova por caso e por controle.
+
+[Base e critérios](docs/handoffs/20261221-l8a-os-reincidentes/00-missao.md) ·
+[Checks e commits](docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md) ·
+[Inventário](docs/handoffs/20261221-l8a-os-reincidentes/record-I2.md) ·
+[Decisão sobre o F7](https://github.com/j0ruge/sdd_agents/commit/7c0dec214de11fa8f6b27bb50827e515438e6b31) ·
+[REVIEW r7](docs/handoffs/20261221-l8a-os-reincidentes/40-review-r7.md)
+
+---
+
 ## 2026-12-24 — A suíte e os Checks rodam lado a lado
 
 **PR** #643. Pedido do dono: no L8a, a espera por teste passou do tempo de trabalho.

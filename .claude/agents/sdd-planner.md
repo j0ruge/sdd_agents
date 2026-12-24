@@ -275,6 +275,81 @@ Every increment needs:
 
 The table goes to `checkpoint.md`; the why of each slice stays in `01-plano.md`.
 
+### Check for closing a TODO item
+
+Bind the exact open-item title, the fix commit, and the functional Check in the mission evidence.
+Commit the resolution marker in `TODO_FILE` and record that commit as the receipt. Before the SHAs
+exist, specify how the Check will obtain them from the named mission evidence. After cleanup,
+the receipt still holds the original item and its marker. A Check that sees only the absence of
+the item cannot distinguish a verified closure from an unrecorded deletion.
+
+Run this recipe from the repository root. Set `todo_file` to the repo-relative `TODO_FILE` path,
+`title` to the full bold title without the outer asterisks, `fix` and `record` to the two commit
+SHAs, and `todo_sensor` to the kit's `tests/check-todo.sh`. Supply `functional_check` as a Bash
+array of command arguments. Its exit status must verify the expected behavior, including any
+expected output, so the recipe still measures the fix after cleanup. Expect exactly `resolved`
+with exit status 0. Store a multi-line recipe in a tracked mission sensor and call it from the
+checkpoint cell.
+
+```bash
+python3 - "$todo_file" "$title" "$fix" "$record" "$todo_sensor" "${functional_check[@]}" <<'PY'
+from pathlib import Path
+import re
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+todo, title, fix, record, sensor, *functional = sys.argv[1:]
+
+def git(*args):
+    return subprocess.check_output(["git", *args], text=True).strip()
+
+def commit(sha):
+    if not re.fullmatch(r"[0-9a-f]{7,64}", sha):
+        sys.exit(f"Invalid commit SHA: {sha}")
+    objects = git("rev-parse", f"--disambiguate={sha}").splitlines()
+    if len(objects) != 1 or git("cat-file", "-t", objects[0]) != "commit":
+        sys.exit(f"SHA does not identify a unique commit: {sha}")
+    return objects[0]
+
+def require_resolution(path, *, may_be_absent=False):
+    rows = subprocess.check_output(["bash", sensor, "--resolved", str(path)], text=True)
+    text = path.read_text(encoding="utf-8")
+    open_section = re.split(r"(?m)^<!-- sdd:open -->[ \t]*\n", text, maxsplit=1)[1]
+    open_section = re.split(r"(?m)^## ", open_section, maxsplit=1)[0]
+    item_prefix = f"- [ ] **{title}**"
+    count = sum(line.startswith(item_prefix) for line in open_section.splitlines())
+    if count == 0 and may_be_absent:
+        return
+    matches = [hashes for _, hashes, name in
+               (line.split("\t", 2) for line in rows.splitlines()) if name == title]
+    if count != 1 or len(matches) != 1:
+        sys.exit(f"Missing or ambiguous resolution for {title} in {path}")
+    commits = [commit(sha) for sha in matches[0].split(",")]
+    if fix_oid not in commits:
+        sys.exit(f"Resolution for {title} does not name {fix}")
+    for oid in commits:
+        git("merge-base", "--is-ancestor", oid, "HEAD")
+
+fix_oid, record_oid = commit(fix), commit(record)
+git("merge-base", "--is-ancestor", fix_oid, record_oid)
+git("merge-base", "--is-ancestor", record_oid, "HEAD")
+with TemporaryDirectory() as scratch:
+    snapshot = Path(scratch) / "TODO.md"
+    snapshot.write_text(git("show", f"{record_oid}:{todo}") + "\n", encoding="utf-8")
+    require_resolution(snapshot)
+require_resolution(Path(todo), may_be_absent=True)
+subprocess.run(functional, stdout=sys.stderr, check=True)
+print("resolved")
+PY
+```
+
+Exercise the resolved item before and after authorized removal. Also run the Check with an
+unrecorded removal, a marker on a neighboring item, an unknown SHA, a fix outside HEAD history,
+and the exact title reopened without a resolution. A squash that drops the original fix commit
+from HEAD history fails this recipe. For a workflow that squashes, plan a Check with a verified
+integration proof for that workflow and keep the exact title and resolution receipt.
+
 ## 5. Self-containment test
 
 Before closing, run the real test — do not assume:

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-22
+
+- Preserve the selected mission, the PR procedure arguments, and the full runner stop line
+  when Claude Code renders the worker command with arguments.
+
 ## 2026-11-28
 
 - Run preflight in the mission worktree before launching the runner. In an authorized Codex
