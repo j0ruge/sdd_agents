@@ -2,9 +2,9 @@
 missao: 20261221-l8a-os-reincidentes
 fase: EXEC
 status: done
-sessao: 01a2a8ac-d76c-7073-af88-e263b6f74ef8
-data: 2026-12-24 12:42
-gate: Em `00a339467cb27fa8ae41a8be3418370778d52d33`, `tests/run-all.sh` deu rc 0 (`suite green`, 23 etapas) e `bash tests/check-todo.sh --anchors TODO.md` conferiu 79 âncoras, com zero desvios.
+sessao: 01a2a8d0-aeb1-7f12-bdde-b2a4d15aa46d
+data: 2026-12-24 13:28
+gate: No conteúdo de 4bdd6a0adb1e791b6ff79282873127fdc6455a9e, bash tests/run-all.sh deu rc 0 em 23 etapas e as três asserções da célula F5 deram 1 1 1. bash tests/check-todo.sh --anchors TODO.md conferiu 79 âncoras sem desvios.
 ---
 
 # Handoff — EXEC — Os reincidentes
@@ -14,16 +14,17 @@ gate: Em `00a339467cb27fa8ae41a8be3418370778d52d33`, `tests/run-all.sh` deu rc 0
 
 ## TL;DR
 
-O R9 preserva a checklist legada e detecta marcas duplicadas em cercas de listas.
-O commit `00a33946` corrigiu duas referências do TODO deslocadas no reteste de QA.
-A suíte passou em 23 etapas e as 79 âncoras conferiram.
+O F5 detecta a marca duplicada em uma cerca que inicia um item como `10.`.
+O runner permanece em `DOCS` e o worker recusa a prontidão do PR simulado #412.
+A suíte passou em 23 etapas. QA começa pelo F5 e pelos três controles registrados.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado.
-- **Commit do conserto** `064ecafd` — unifica a leitura das cercas da checklist DOCS.
-- **Árvore durante a suíte** alterações do R9 sobre `04678a15da131db7c07b4210ff49e883c6b6be0c`, commitadas em `064ecafd`.
-- **Suíte** `tests/run-all.sh` → rc 0 em 23 etapas, 165 sondas do worker e 1075 âncoras do catálogo. Os três casos nativos do Codex exigem opt-in.
+- **Commit do conserto** `4bdd6a0a` — detecta marca duplicada após marcador de lista ordenada.
+- **Árvore durante a suíte** alterações do F5 sobre `5e82d3f0feda181f35745c774ab6a6bc149780b0`, commitadas em `4bdd6a0a`.
+- **Suíte** `bash tests/run-all.sh` → rc 0 em 23 etapas, 168 sondas do worker e 1075 âncoras do catálogo.
+  Os três casos nativos do Codex exigem opt-in.
 - **E2E** `E2E_CMD` vazio. As jornadas usaram Git local e o PR simulado #412.
 
 ## O que foi feito
@@ -194,6 +195,21 @@ A suíte passou em 23 etapas e as 79 âncoras conferiram.
 - Os 21 incrementos já estavam em `done`. A avaliação do gate de QA pode retomar
   com o [reteste registrado](30-handoff-qa.md) e repetir `tests/run-all.sh` na raiz.
 
+### Retorno da QA — F5
+
+- `4bdd6a0a` — O leitor compartilhado registra a margem do item quando a linha contém só
+  o marcador ordenado. A cerca que inicia o item entra na contagem de marcas da checklist.
+- Antes da correção, os testes rodaram até a matriz do F5 em `5e82d3f0feda181f35745c774ab6a6bc149780b0`.
+  A fase avançou para `PR`, `why DOCS` informou checklist concluída e
+  `pr-ready` devolveu rc 0 com o SHA simulado. Os recortes retornaram rc 1.
+- Na suíte verde, a fase ficou em `DOCS`. `why DOCS` e `pr-ready` citaram
+  `has multiple sdd:docs-checklist markers`. No PR simulado, o worker retornou rc 1
+  com `not-ready docs` e o SHA publicado. As três asserções da célula F5 deram `1 1 1`.
+- Os controles passaram com a marca duplicada após um item com texto, com a cerca sem
+  marca após `10.` e com a grafia repetida em código recuado fora de lista.
+  O runner também conferiu que um marcador vazio preserva o parágrafo anterior.
+- A atualização das 14 referências deslocadas do TODO deixou as 79 âncoras válidas.
+
 ## Artefatos
 
 | Arquivo | O que contém |
@@ -225,10 +241,16 @@ retirada simulada em cópia do TODO. Os Checks do checkpoint mediram as provas f
 
 Leia [00-missao.md](00-missao.md), [01-plano.md](01-plano.md) e
 [checkpoint.md](checkpoint.md) nesta ordem. Na raiz do kit, com Bash, Git, Python 3 e jq,
-rode `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` e
+rode `bash tests/run-all.sh` e
 `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md`.
 
-Comece pelos [dois achados da REVIEW r5](40-review-r5.md#achados-da-rodada) e pela célula R9.
+Comece pela célula F5 do checkpoint e pelo roteiro da QA. O relatório que começa com
+`10.` e contém duas marcas deve manter a fase em `DOCS`. Confira o diagnóstico em `sdd why` e
+a recusa de `pr-ready` com rc 1 e o SHA do PR simulado #412. Repita também os três
+controles do F5. As fixtures das duas suítes montam os repositórios e o PR localmente.
+[Roteiro do F5](30-handoff-qa.md#f5--marca-duplicada-em-cerca-após-marcador-de-lista-ordenada)
+
+Repita a célula R9 para conferir os [dois achados da REVIEW r5](40-review-r5.md#achados-da-rodada).
 Em `bash tests/check-gates.sh`, confirme a fase `DOCS` e o status `pend` quando a checklist
 legada segue uma tabela de exemplo cercada em lista. Para a dupla marca em cerca aninhada,
 confirme `DOCS` com `multiple sdd:docs-checklist markers`. A checklist legada concluída deve
@@ -325,7 +347,7 @@ O teste usa um repositório Git temporário.
 
 ## Achados fora de escopo
 
-R8 e R9 encerraram sem novos achados fora de escopo.
+F5, R8 e R9 encerraram sem novos achados fora de escopo.
 
 A primeira execução da suíte com o conserto do R7 registrou `QA EXEC REVIEW` no teste que exige
 `QA EXEC REVIEW DOCS` para verificar o fechamento de QA sem sessão. O recorte repetido três
