@@ -139,6 +139,90 @@ class PlannerContractTest(unittest.TestCase):
                 self.assertEqual(marks.stdout.strip(), "3 (recommended) of 9")
 
 
+    def test_resolved_todo_after_cleanup(self):
+        planner = (ROOT / "agents/sdd-planner.md").read_text(encoding="utf-8")
+        recipes = re.findall(r"(?m)^```bash\n(.*?)^```$", planner, re.S)
+        recipe = next((block for block in recipes if 'python3 - "$todo_file" "$title"' in block), "")
+        self.assertTrue(recipe, "The planner must publish an executable TODO closure Check")
+        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+
+        with tempfile.TemporaryDirectory() as scratch:
+            repo = Path(scratch)
+            todo = repo / "TODO.md"
+            title = "Preserve the `TODO.md` closure"
+            header = "Findings follow `<!-- sdd:open -->`.\n\n## Open\n<!-- sdd:open -->\n"
+            item = f"- [ ] **{title}** — pending proof\n"
+            neighbor = f"- [ ] **{title} for a neighbor** — separate proof"
+            footer = "\n## Decided\n<!-- sdd:decided -->\n"
+
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", *args], cwd=repo, env=env, text=True
+                ).strip()
+
+            def commit(message):
+                git("add", ".")
+                git("-c", "user.email=probe@sdd", "-c", "user.name=probe",
+                    "-c", "commit.gpgsign=false", "commit", "-qm", message, "--allow-empty")
+                return git("rev-parse", "HEAD")
+
+            def write_todo(*items):
+                todo.write_text(header + "".join(items) + footer, encoding="utf-8")
+
+            def check(case, fix, record, expected):
+                with self.subTest(case=case):
+                    setup = (
+                        'todo_file=$1\ntitle=$2\nfix=$3\nrecord=$4\ntodo_sensor=$5\n'
+                        'functional_check=(test -f fixed)\n'
+                    )
+                    measured = subprocess.run(
+                        ["bash", "-c", setup + recipe, "todo-closure", "TODO.md", title,
+                         fix, record, str(ROOT / "tests/check-todo.sh")],
+                        cwd=repo, env=env, capture_output=True, text=True,
+                    )
+                    self.assertEqual(measured.returncode, expected, measured.stderr)
+                    self.assertEqual(measured.stdout.strip(), "resolved" if expected == 0 else "")
+
+            git("init", "-q", "--initial-branch=main")
+            write_todo(item, neighbor + "\n")
+            initial = commit("open items")
+            git("switch", "-qc", "other")
+            (repo / "fixed").touch()
+            disconnected = commit("fix on another branch")
+            git("switch", "-q", "main")
+
+            (repo / "fixed").touch()
+            fix = commit("integrated fix")
+            write_todo(neighbor + "\n")
+            check("removed before resolution", fix, initial, 1)
+            write_todo(item, neighbor + f" RESOLVED by {fix[:8]}\n")
+            neighbor_record = commit("neighbor resolved")
+            check("resolution on the neighbor", fix, neighbor_record, 1)
+
+            unknown = "a" * 40
+            write_todo(item.rstrip() + f" RESOLVED by {unknown}\n")
+            unknown_record = commit("unknown resolution hash")
+            check("unknown hash", unknown, unknown_record, 1)
+            write_todo(item.rstrip() + f" RESOLVED by {disconnected[:8]}\n")
+            disconnected_record = commit("disconnected resolution hash")
+            check("fix outside HEAD history", disconnected, disconnected_record, 1)
+
+            write_todo(item.rstrip() + f" RESOLVED by {fix[:8]}\n", neighbor + "\n")
+            record = commit("exact item resolved")
+            check("resolved item retained", fix, record, 0)
+            write_todo(neighbor + "\n")
+            commit("authorized cleanup")
+            check("resolved item removed", fix, record, 0)
+            check("removed with only the neighbor resolved", fix, neighbor_record, 1)
+            (repo / "fixed").unlink()
+            check("functional proof regressed", fix, record, 1)
+            (repo / "fixed").touch()
+            write_todo(item.rstrip() + f" RESOLVED by {initial[:8]}\n", neighbor + "\n")
+            check("same title marked with an unrelated commit", fix, record, 1)
+            write_todo(item, neighbor + "\n")
+            commit("item reopened")
+            check("reopened item", fix, record, 1)
+
     def test_checkout_owner(self):
         env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
 

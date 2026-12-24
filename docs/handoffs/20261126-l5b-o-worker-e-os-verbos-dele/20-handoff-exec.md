@@ -88,6 +88,7 @@ A suíte passou. O próximo gate retesta a revisão com os controles da r13.
   As 16 sabotagens do leitor e as 34 dos sensores foram detectadas em cópias
   descartáveis. Os controles rodaram verdes antes e depois, em grupo próprio, com 256 MiB por processo
   e teto de 12 s por sonda. A jornada de reserva usou 40 s com o mesmo limite de memória.
+  [Inventário de evidências do R8](../20261221-l8a-os-reincidentes/record-I2.md).
 
 ## Correção da REVIEW r6
 

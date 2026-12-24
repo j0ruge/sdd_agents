@@ -698,7 +698,7 @@ mut_REVIEW_alignment_colon_blind() {
 }
 
 mut_DOCS_alignment_colon_blind() {
-  sed -i '/^docs_checklist_rows()/,/^}/ s@cell ~ /\^:?-+:?\$/@cell ~ /^-+$/@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /function separator/ s@:?-+:?@-+@g; }' "$1"
 }
 
 # ⛔ with proposed text (ADR 0013): the one pending value with a way out, and each half of "only
@@ -732,6 +732,92 @@ mut_DOCS_marker_unanchored() {                    # the marker quoted in a table
 mut_DOCS_marker_in_fence() {                      # an example of the marker inside a fence counts
   sed -i '/^gate_DOCS() {/,/^}/ s@^        !fence && /^\[\[:space:\]\]\*<!-- sdd:proposed@        /^[[:space:]]*<!-- sdd:proposed@' "$1"
 }
+# The checklist marker and the proposal marker select different parts of the report.
+mut_DOCS_checklist_marker_ignores_column() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@/\^ ? ? ?<!-- sdd:docs-checklist@/<!-- sdd:docs-checklist@' "$1"
+}
+mut_DOCS_checklist_marker_ignores_suffix() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\[ \\t\]\*\\r?\$/@-->/@' "$1"
+}
+mut_DOCS_checklist_marker_requires_lf() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\[ \\t\]\*\\r?\$/@-->[ \\t]*$/@' "$1"
+}
+mut_DOCS_checklist_marker_repeats_accepted() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/")" -gt 1 \]; then/")" -gt 99 ]; then/' "$1"
+}
+mut_DOCS_checklist_marker_repeats_whole_line_only() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/grep -cF -- /grep -cxF -- /' "$1"
+}
+mut_DOCS_checklist_marker_blank_breaks() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/^        if (blank) {$/        if (blank \&\& marked > 1) {/' "$1"
+}
+mut_DOCS_checklist_marker_searches_later() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/^            if (names != 1) broken = 1$/            if (names != 1) marked = 0/' "$1"
+}
+mut_DOCS_marked_checklist_separator_accepts_text() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /if (marked == 2 .*separator(text)) broken = 1/d; }' "$1"
+}
+mut_DOCS_marked_checklist_separator_width_ignored() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/(marked > 1 \&\& width != header_width)/(marked > 2 \&\& width != header_width)/' "$1"
+}
+mut_DOCS_checklist_marker_column_zero_only() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@/\^ ? ? ?<!-- sdd:docs-checklist@/^<!-- sdd:docs-checklist@' "$1"
+}
+mut_DOCS_checklist_marker_suffix_exact() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\[ \\t\]\*\\r?\$/@-->\\r?$/@' "$1"
+}
+mut_DOCS_marked_checklist_blank_not_recorded() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/if (marked == 4) marked = 5/if (0) marked = 5/' "$1"
+}
+mut_DOCS_marked_checklist_split_accepted() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/^          if (row) broken = 1$/          if (0) broken = 1/' "$1"
+}
+mut_DOCS_checklist_rows_before_marker_dropped() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/{ marked = 1; col = 0; next }/{ marked = 1; col = 0; out = ""; next }/' "$1"
+}
+mut_DOCS_checklist_list_table_ignored() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/^      { text = \$0; sub([^;]*;/      { text = $0;/' "$1"
+}
+mut_DOCS_checklist_reads_first_table_only() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/^      !row { col = 0; next }$/      !row { if (col) exit; next }/' "$1"
+}
+mut_DOCS_marked_checklist_blank_inside_accepted() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/if (marked == 2 || marked == 3) broken = 1/if (0) broken = 1/' "$1"
+}
+mut_DOCS_marked_checklist_without_rows_accepted() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/(marked \&\& marked < 4)/(marked \&\& marked < 3)/' "$1"
+}
+mut_DOCS_marked_checklist_row_prefix_optional() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@\$0 !~ /\^ ? ? ?\\|/ || @@' "$1"
+}
+mut_DOCS_marked_checklist_row_width_ignored() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/(marked > 1 \&\& width != header_width)/(marked == 2 \&\& width != header_width)/' "$1"
+}
+mut_DOCS_marked_checklist_duplicate_status_accepted() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/if (names != 1) broken = 1/if (names < 1) broken = 1/' "$1"
+}
+mut_DOCS_marked_checklist_dash_status_skipped() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/after_header { after_header = 0; if (separator(text)) next }/{ if (separator(text) || fields[col] ~ \/^[ \\t]*:?-+:?[ \\t]*$\/) next }/' "$1"
+}
+mut_DOCS_marked_checklist_escaped_pipe_split() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/if (n > 0 && escaped_pipe(fields\[n\]))/if (0)/' "$1"
+}
+mut_DOCS_marked_checklist_backslash_parity_ignored() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/(length(s) - length(t)) % 2/length(s) - length(t)/' "$1"
+}
+mut_DOCS_marked_checklist_trailing_pipe_required() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/return n - (fields\[n\] == "")/return n - 1/' "$1"
+}
+mut_DOCS_checklist_duplicate_reason_lost() {
+  sed -i '/^gate_DOCS() {/,/^}/ s@^  if \[\[ "\$rows" == M.*; then$@  if false; then@' "$1"
+}
+mut_PR_checklist_duplicates_pass() {
+  sed -i '/^gate_PR() {/,/^}/ { /^[[:space:]]*M\\|.*GATE_WHY=/d; }' "$1"
+}
+mut_WORKER_checklist_duplicates_pass() {
+  sed -i '/^def docs_issue():/,/^try:/ { /if record.startswith("M|"):/,+1d; }' "$(dirname "$1")/sdd-worker"
+}
+
 # The fence closes only on its own delimiter (Codex on PR #176): one mutant per condition. Since
 # #239 the conditions live ONCE, in FENCE_AWK, and each of these sabotages the three readers at
 # once — caught by the gate_DOCS loop ("...not its own delimiter: tilde|shorter|info") and by the
@@ -761,26 +847,26 @@ mut_DOCS_blocked_cell_not_split() {               # a ⛔ cell naming two docume
   sed -i '/^docs_checklist_rows() {/,/^}/ s@nd = split(doc, docs, ",")@nd = split(doc, docs, "^$")@' "$1"
 }
 mut_DOCS_blocked_empty_cell_vanishes() {          # a ⛔ with an empty document cell prints no row
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@^          if (!printed) print "B|"$@          printed = printed@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@^          if (tag == "B" \&\& !printed) .*@          printed = printed@' "$1"
 }
 # Shapes of the drift table that held with nothing measuring them (review r4): one mutant each.
 mut_DOCS_vs16_blind() {                           # ⛔ followed by VS16 reads as a pending Status
   sed -i '/^docs_checklist_rows() {/,/^}/ s@ || cell == "⛔\\357\\270\\217") {@) {@' "$1"
 }
 mut_DOCS_trailing_comma_is_a_name() {             # a stray comma in a ⛔ cell names an empty document
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@if (one != "") { print@if (1) { print@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@if (one != "") { out@if (1) { out@' "$1"
 }
 mut_DOCS_header_last_column_blind() {             # a Status in the last column, no trailing pipe, is missed
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@for (i = 2; i <= NF; i++)@for (i = 2; i < NF; i++)@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@^        for (i = 2; i <= width; i++) {$@        for (i = 2; i < width; i++) {@' "$1"
 }
 mut_DOCS_header_markup_blind() {                  # a `**Status**` header is not the Status column
   sed -i '/^docs_checklist_rows() {/,/^}/ s@"", cell); gsub(/\[\*`\]/, "", cell)$@"", cell)@' "$1"
 }
 mut_DOCS_no_status_column_complete() {            # a table with no Status column reads as complete
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@^      END { if (!col) print "N|" }$@@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@if (!found || broken || @if (broken || @' "$1"
 }
 mut_DOCS_empty_status_skipped() {                 # an empty Status cell is skipped as done
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@^        if (cell == "") { print "P|(empty)"; next }$@@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@^        if (cell == "") { out = @        if (cell == "" \&\& raw == "") next; if (cell == "") { out = @' "$1"
 }
 mut_DOCS_blocked_claude_refused() {               # a ⛔ on .claude/ inside writes: is refused too
   sed -i '/^gate_DOCS() {/,/^}/ s@ && \[\[ "\$doc" != .claude/\* \]\] && @ \&\& @' "$1"
@@ -945,10 +1031,10 @@ mut_QA_bug_open() {           # ignores a bug with Status: open in the registry
 # mutant per reader and one per half of the rule. Measured in SQ-146, where the newest report was
 # SQ-143's and the QA skills never ran.
 mut_QA_report_not_mission_bound() {           # Anchor 1 back on the newest report in the tree
-  sed -i '/^gate_QA() {/,/^}/ s@report="\$(mission_qa_report)"@report="$(latest_matching "$REPO_ROOT/$QA_DOCS_PATH/reports/*.md")"@' "$1"
+  sed -i '/^gate_QA() {/,/^}/ s@report="\$(mission_qa_report)"@report="$(latest_matching "$REPO_ROOT/$QA_DOCS_PATH/reports" "*.md")"@' "$1"
 }
 mut_QA_substep_report_not_mission_bound() {   # the sub-step back on the newest report in the tree
-  sed -i '/^qa_substep() {/,/^}/ s@report="\$(mission_qa_report)"@report="$(latest_matching "$qa/reports/*.md")"@' "$1"
+  sed -i '/^qa_substep() {/,/^}/ s@report="\$(mission_qa_report)"@report="$(latest_matching "$qa/reports" "*.md")"@' "$1"
 }
 # The route of a `qa: skipped` the plan declares (ADR 0018 §1): one mutant per half. Ignored, the
 # sub-step answers exec with an interface again; loose, any value of the key skips a real QA, which
@@ -1600,7 +1686,7 @@ mut_DOCS_backtick_status_kept() {
 # Review r1, finding 5: a Status cell that is ONLY markup (`**`) strips to nothing and is skipped
 # as an empty cell — the row passes the gate as if it were not there. It used to be pending.
 mut_DOCS_markup_only_status_skipped() {
-  sed -i '/^docs_checklist_rows()/,/^}/ s@^        if (cell == "" \&\& raw != "") { print "P|" raw; next }$@        raw = raw@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@^        if (cell == "") { out = @        if (cell == "" \&\& raw != "") next; if (cell == "") { out = @' "$1"
 }
 
 # Issue 115, decision 8 of 20261003-lote-3-a-catraca-desce. The dirty-tree refusal of gate_REVIEW
@@ -7808,7 +7894,7 @@ mut_WORKER_gone_copy_shown() {
 }
 # The comment of cmd_next stops declaring that a merged pull request of an earlier use of the same
 # branch name makes the lot done (achado #5 of the mission's review r6): the limit is kept, and
-# silent. Caught by "reuse: cmd_next and docs/pipeline.md declare that a merged pull request of an
+# silent. Caught by "reuse: cmd_next and docs/worker.md declare that a merged pull request of an
 # earlier use of the branch name makes the lot done, with the measure" (check-worker.sh).
 mut_WORKER_reuse_limit_dropped() {
   sed -i '/^# a merged pull request of an earlier use of the same branch name makes the lot done/d' "${1%/*}/sdd-worker"
@@ -7856,7 +7942,7 @@ mut_WORKER_grill_body_unchecked() {
 # 9.50 left of 200 and a mission cap of 40, budget answers rc 0 and the next run may end past the
 # ceiling. Caught by "ceiling: budget stops on a no room line when what is left of the campaign
 # ceiling, in cents, is below the signed mission cap, opens at an equal one, and the command,
-# docs/pipeline.md, the template and cmd_budget write the rule" (check-worker.sh).
+# docs/worker.md, the template and cmd_budget write the rule" (check-worker.sh).
 mut_WORKER_ceiling_room_unchecked() {
   sed -i '/^cmd_budget() {/,/^}/ s@^  if \[ "\$reached" != true \] && \[ "\$short" = true \]; then$@  if false; then@' "${1%/*}/sdd-worker"
 }
@@ -7954,10 +8040,10 @@ mut_RUN_review_base_commit_unchecked() {
   sed -i '/^review_base_line()/,/^}/ s|\[ -n "$sha" \] \|\| { printf "full|[ -n "$v" ] \|\| { printf "full|' "$1"
 }
 mut_RUN_review_base_ancestry_unchecked() {
-  sed -i '/^review_base_line()/,/^}/ s|if ! git -C "$REPO_ROOT" merge-base --is-ancestor "$sha" HEAD 2>/dev/null; then|if false; then|' "$1"
+  sed -i '/^review_base_line()/,/^}/ s|if ! git -C "$REPO_ROOT" merge-base --is-ancestor "$sha" "$head" 2>/dev/null; then|if false; then|' "$1"
 }
 mut_RUN_review_base_merge_ignored() {
-  sed -i '/^review_base_line()/,/^}/ s|if \[ -n "$merge" \]; then|if false; then|' "$1"
+  sed -i '/^review_base_line()/,/^}/ s|if git -C "$REPO_ROOT" merge-base --is-ancestor "$integrated" "$official" 2>/dev/null; then|if true; then|' "$1"
 }
 # A round git does not carry is a base again: the retry of a session that wrote its round and died
 # reviews only the delta from a head no finished round read (CodeRabbit on PR #452). Caught by
@@ -8180,6 +8266,34 @@ CATALOG=(
   DOCS_doc_needs_no_name
   DOCS_marker_unanchored
   DOCS_marker_in_fence
+  DOCS_checklist_marker_ignores_column
+  DOCS_checklist_marker_ignores_suffix
+  DOCS_checklist_marker_requires_lf
+  DOCS_checklist_marker_repeats_accepted
+  DOCS_checklist_marker_repeats_whole_line_only
+  DOCS_checklist_marker_blank_breaks
+  DOCS_checklist_marker_searches_later
+  DOCS_marked_checklist_separator_accepts_text
+  DOCS_marked_checklist_separator_width_ignored
+  DOCS_checklist_marker_column_zero_only
+  DOCS_checklist_marker_suffix_exact
+  DOCS_marked_checklist_blank_not_recorded
+  DOCS_marked_checklist_split_accepted
+  DOCS_checklist_rows_before_marker_dropped
+  DOCS_checklist_list_table_ignored
+  DOCS_checklist_reads_first_table_only
+  DOCS_marked_checklist_blank_inside_accepted
+  DOCS_marked_checklist_without_rows_accepted
+  DOCS_marked_checklist_row_prefix_optional
+  DOCS_marked_checklist_row_width_ignored
+  DOCS_marked_checklist_duplicate_status_accepted
+  DOCS_marked_checklist_dash_status_skipped
+  DOCS_marked_checklist_escaped_pipe_split
+  DOCS_marked_checklist_backslash_parity_ignored
+  DOCS_marked_checklist_trailing_pipe_required
+  DOCS_checklist_duplicate_reason_lost
+  PR_checklist_duplicates_pass
+  WORKER_checklist_duplicates_pass
   FENCE_closes_on_other_char
   FENCE_closes_on_shorter
   FENCE_closes_with_info
@@ -9132,7 +9246,8 @@ sandbox() { # sandbox <target-dir> — the whole kit the suite needs, and nothin
   # went red on "one series-fields block" — measured, the first --only of that mutant. Like docs/adr
   # it is read whatever the mutant is, never mutated, so it stays out of the stamp key.
   # check-hat.sh also checks three operator guides in the sandbox itself.
-  cp "$ROOT/docs/pipeline.md" "$ROOT/docs/finding-prs.md" "$ROOT/docs/plan-only.md" \
+  # check-worker.sh reads the dedicated guide and follows its links from the pipeline manual.
+  cp "$ROOT/docs/pipeline.md" "$ROOT/docs/worker.md" "$ROOT/docs/finding-prs.md" "$ROOT/docs/plan-only.md" \
     "$ROOT/docs/failure-modes.md" "$1/docs/" || return 1
   # `commands/`, the fifth entry born the same way: check-hat.sh asserts that /sdd-plan shows the
   # plan and asks YES or NO before `sdd approve`, reading commands/sdd-plan.md from its own kit root.
