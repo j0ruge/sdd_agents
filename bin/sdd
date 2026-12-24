@@ -2517,70 +2517,37 @@ gate_REVIEW() {
 # for a proposal the DOCS gate never saw, or let it skip one the DOCS gate passed. The merge proof
 # opts into `C|<document>` for ✅ rows so retained proposals can coexist with blocked ones.
 #
-# A standalone checklist marker outside fenced code makes the next nonblank line the only
-# header candidate. The marked table needs one Status column, an immediate separator and at
-# least one data row. Every line through the first blank line or EOF needs a leading pipe and
-# the header width. A pipe-led continuation after blank lines is unreadable, too.
+# EVERY table with a `Status` column is read, wherever it sits: examples, fences, lists and quotes
+# included (owner's decision of 2026-12-24). Telling an example from the real table took a Markdown
+# parser, and six repairs in a row each found one more shape that hid a pending row. A pending row in
+# an example holds the phase, and its author fixes the example.
+#
+# A standalone checklist marker also holds the table below it to a closed shape: it is the next
+# nonblank line, with one Status column, an immediate separator and at least one data row. Every
+# line through the first blank line or EOF needs a leading pipe and the header width, and a pipe-led
+# continuation after blank lines is refused, too. Any breach prints `N|`.
 # The marker on more than one line, anywhere (example, quote, sentence, table cell), emits M|.
-# DECLARED LIMIT: two markers on one line count as one, and other spellings are ordinary text.
-# With no marker outside a fence, search for the first Status table outside fenced or indented code.
+# DECLARED LIMITS: two markers on one line count as one, and other spellings are ordinary text. An
+# unmarked real table that this reader cannot see (no Status column, no leading pipe) goes unsaid
+# when a complete example has one. Without a marker, a line with no leading pipe ends the table.
 #
 # A file with no table whose header has a `Status` cell prints `N|` and nothing else: read as "no
 # row pending", a header written `Estado`, or a table without leading pipes, answered "drift
 # checklist complete" over a ✗ (review r4). The header cell is read as written, markup stripped,
 # as the Status cells are. An EMPTY Status cell is pending, `P|(empty)`: every row needs ✅, a
 # justified n/a or a ⛔, and "nothing" is none of them.
-# The merge proof also emits `N|` when the table has no populated Status cells.
+# The merge proof also emits `N|` when the tables have no populated Status cells.
 docs_checklist_rows() {
-  local report marker_lines
-  local list_fence_awk='
-    function checklist_fence_line(raw,   line, indent, text) {
-      line = raw
-      while (match(line, /\t/))
-        line = substr(line, 1, RSTART - 1) sprintf("%*s", 4 - (RSTART - 1) % 4, "") substr(line, RSTART + 1)
-      # A list fence ends with its item, like the list fences in the worker grill reader.
-      match(line, /^ */); indent = RLENGTH
-      if (line !~ /^ *\r?$/ && indent < margin[depth]) {
-        fence = 0
-        while (indent < margin[depth]) depth--
-      }
-      text = substr(line, margin[depth] + 1)
-      while (!fence && match(text, /^ ? ? ?([-+*]|[0-9]+[.)])  ? ? ?[^ \r]/)) {
-        if (text ~ /^ ? ? ?(- *- *-[- ]*|\* *\* *\*[* ]*)\r?$/) break
-        if (paragraph == depth + 1 && text ~ /^ ? ? ?[0-9]+[.)] / && text !~ /^ ? ? ?0*1[.)] /) break
-        margin[depth + 1] = margin[depth] + RLENGTH - 1
-        depth++
-        text = substr(line, margin[depth] + 1)
-      }
-      # A bare list item uses one space of padding and cannot interrupt a paragraph.
-      if (!fence && paragraph != depth + 1 && match(text, /^ ? ? ?([-+*]|[0-9]+[.)])/) &&
-          substr(text, RLENGTH + 1) ~ /^ *\r?$/) {
-        margin[depth + 1] = margin[depth] + RLENGTH + 1
-        depth++
-        text = ""
-      }
-      fence_line(text)
-      paragraph = 0
-      if (!fence && text ~ /^ ? ? ?[^ \r]/ && text !~ /^ ? ? ?(#+([ \r]|$)|```|~~~|>|<!--|- *- *-|\* *\* *\*)/)
-        paragraph = depth + 1
-      return fence ? text : raw
-    }
-  '
+  local report
   report="$(< "$1")" || return 1
   # One rule for every repeat: no list, quote or fence has to be parsed to find it.
   if [ "$(grep -cF -- '<!-- sdd:docs-checklist -->' <<< "$report")" -gt 1 ]; then
     printf '%s\n' 'M|has multiple sdd:docs-checklist markers'; return 0
   fi
-  # A fenced marker does not activate a table: 0 selects the legacy search.
-  marker_lines="$(awk "$FENCE_AWK$list_fence_awk"'
-    { $0 = checklist_fence_line($0) }
-    /^ ? ? ?<!-- sdd:docs-checklist -->[ \t]*\r?$/ { print (fence ? 0 : NR) }
-  ' <<< "$report")" || return 1
-  awk -F'|' -v include_completed="${2:-0}" -v marker="${marker_lines:-0}" "$FENCE_AWK$list_fence_awk"'
+  awk -v include_completed="${2:-0}" '
       # Rejoin escaped pipes with the same backslash parity as checkpoint_rows and gate_REVIEW.
-      # Keep indices aligned with the legacy split, where the leading pipe precedes field 2.
       function escaped_pipe(s,   t) { t = s; sub(/\\+$/, "", t); return (length(s) - length(t)) % 2 }
-      function marked_fields(line, fields,   raw, rawn, n, i) {
+      function split_row(line,   raw, rawn, n, i) {
         sub(/[ \t\r]+$/, "", line)
         delete fields
         rawn = split(line, raw, "|")
@@ -2590,43 +2557,46 @@ docs_checklist_rows() {
         }
         return n - (fields[n] == "")
       }
-      NR <= marker { next }
-      !col && marker && /^[ \t\r]*$/ { next }
-      marker && /^[ \t\r]*$/ { ended = 1; next }
-      marker && ended { if ($0 ~ /^[ \t]*\|/) col = 0; exit }
-      marker {
-        if ($0 !~ /^ ? ? ?\|/) { col = 0; exit }
-        width = marked_fields($0, fields)
-        if (col && width != header_width) { col = 0; exit }
+      function separator(line) { return line ~ /^\|([ \t]*:?-+:?[ \t]*\|)*[ \t]*:?-+:?[ \t]*(\|[ \t]*)?\r?$/ }
+      { text = $0; sub(/^([ \t>]|[-+*][ \t]|[0-9]+[.)][ \t])*/, "", text); row = text ~ /^\|/; blank = $0 ~ /^[ \t\r]*$/ }
+      # The marked table: 1 wants the header, 2 the separator, 3 the first row, 4 more rows, 5 ended.
+      /^ ? ? ?<!-- sdd:docs-checklist -->[ \t]*\r?$/ { marked = 1; col = 0; next }
+      marked && marked < 6 {
+        if (blank) {
+          if (marked == 2 || marked == 3) broken = 1
+          if (marked == 4) marked = 5
+        } else if (marked == 5) {
+          if (row) broken = 1
+          marked = 6
+        } else {
+          width = split_row($0)
+          if ($0 !~ /^ ? ? ?\|/ || (marked > 1 && width != header_width)) broken = 1
+          if (marked == 1) {
+            header_width = width; names = 0
+            for (i = 2; i <= width; i++) {
+              cell = fields[i]; gsub(/^[ \t]+|[ \t]+$/, "", cell); gsub(/[*`]/, "", cell)
+              names += cell == "Status"
+            }
+            if (names != 1) broken = 1
+          }
+          if (marked == 2 && !separator(text)) broken = 1
+          if (marked < 4) marked++
+        }
       }
-      # Skip fenced examples during the legacy search for a header.
-      !col && !marker { checklist_fence_line($0); if (fence) next }
-      # Find the Status column in a table starting with up to three spaces.
-      !col && (marker || /^ ? ? ?\|/) {
-        # Include the last cell even when the header omits a trailing pipe (review r5).
-        # The legacy split includes the empty field after a trailing pipe.
-        last = marker ? width : NF
-        for (i = 2; i <= last; i++) {
-          cell = marker ? fields[i] : $i
+      !row { col = 0; next }
+      { width = split_row(text) }
+      !col {
+        for (i = 2; i <= width; i++) {
+          cell = fields[i]
           gsub(/^[ \t]+|[ \t]+$/, "", cell); gsub(/[*`]/, "", cell)
-          if (cell == "Status") {
-            if (marker && col) { col = 0; exit }
-            col = i
-          }
+          if (cell == "Status") { col = i; found = after_header = 1; break }
         }
-        if (col) {
-          if (marker) {
-            header_width = width
-            if ((getline) != 1 ||
-                $0 !~ /^ ? ? ?\|([ \t]*:?-+:?[ \t]*\|)*[ \t]*:?-+:?[ \t]*(\|[ \t]*)?\r?$/ ||
-                marked_fields($0, fields) != header_width) { col = 0; exit }
-          }
-          next
-        }
+        next
       }
-      !col && marker { exit }
-      col && /^[ \t]*\|/ {
-        cell = marker ? fields[col] : $col
+      # Only the line right below the header can be the separator: dashes further down are a Status.
+      after_header { after_header = 0; if (separator(text)) next }
+      {
+        cell = fields[col]
         gsub(/^[ \t]+|[ \t]+$/, "", cell)
         # The value as the author wrote it (yokoten of #50): `✅` in a code span or **n/a** in bold
         # is that value. ASCII class only — mawk is byte-oriented, and a class holding ✅ would
@@ -2634,13 +2604,7 @@ docs_checklist_rows() {
         # empty cell: stripped to nothing it would be skipped below as if the row were not there,
         # so it is pending, quoted as written (review r1 of 20260926).
         raw = cell; gsub(/[*`]/, "", cell)
-        # The legacy reader skips separator cells, including formatter alignment (`|:---:|`).
-        # The marked table consumed its separator
-        # above, so a separator-shaped value on a marked data row is a pending Status.
-        if (!marker && cell ~ /^:?-+:?$/) next
-        has_data_row = 1
-        if (cell == "" && raw != "") { print "P|" raw; next }
-        if (cell == "") { print "P|(empty)"; next }
+        if (cell == "") { out = out "P|" (raw == "" ? "(empty)" : raw) "\n"; next }
         has_status = 1
         if (cell == "n/a" || cell == "N/A" || (cell == "✅" && !include_completed)) next
         if (cell == "✅" || cell == "⛔" || cell == "⛔\357\270\217") {
@@ -2653,21 +2617,23 @@ docs_checklist_rows() {
           # comma splits, so a "document, location" cell yields the location as a document too —
           # sdd-docs is told to keep one document per ⛔ cell and the location in Evidence.
           tag = cell == "✅" ? "C" : "B"
-          doc = marker ? fields[3] : $3
+          doc = fields[3]
           gsub(/[*`]/, "", doc)
           nd = split(doc, docs, ","); printed = 0
           for (k = 1; k <= nd; k++) {
             one = docs[k]; gsub(/^[ \t]+|[ \t]+$/, "", one)
-            if (one != "") { print tag "|" one; printed = 1 }
+            if (one != "") { out = out tag "|" one "\n"; printed = 1 }
           }
-          if (tag == "C") next
-          if (!printed) print "B|"
+          if (tag == "B" && !printed) out = out "B|\n"
           next
         }
-        print "P|" cell
+        out = out "P|" cell "\n"
       }
-      col && !/^[ \t]*\|/ { exit }   # the table ended
-      END { if (!col || (marker && !has_data_row) || (include_completed && !has_status)) print "N|" }
+      END {
+        if (!found || broken || (marked && marked < 4)) { print "N|"; exit }
+        printf "%s", out
+        if (include_completed && !has_status) print "N|"
+      }
     ' <<< "$report"
 }
 

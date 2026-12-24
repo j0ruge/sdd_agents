@@ -698,7 +698,7 @@ mut_REVIEW_alignment_colon_blind() {
 }
 
 mut_DOCS_alignment_colon_blind() {
-  sed -i '/^docs_checklist_rows()/,/^}/ s@cell ~ /\^:?-+:?\$/@cell ~ /^-+$/@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /function separator/ s@:?-+:?@-+@g; }' "$1"
 }
 
 # ⛔ with proposed text (ADR 0013): the one pending value with a way out, and each half of "only
@@ -748,29 +748,17 @@ mut_DOCS_checklist_marker_repeats_accepted() {
 mut_DOCS_checklist_marker_repeats_whole_line_only() {
   sed -i '/^docs_checklist_rows() {/,/^}/ s/grep -cF -- /grep -cxF -- /' "$1"
 }
-mut_DOCS_checklist_marker_keeps_prefix() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ { /NR <= marker { next }/d; }' "$1"
-}
 mut_DOCS_checklist_marker_blank_breaks() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ { /!col && marker && .*{ next }/d; }' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/^        if (blank) {$/        if (blank \&\& marked > 1) {/' "$1"
 }
 mut_DOCS_checklist_marker_searches_later() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ { /!col && marker { exit }/d; }' "$1"
-}
-mut_DOCS_checklist_legacy_fence_ignored() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ { /!col && !marker { checklist_fence_line/d; }' "$1"
-}
-mut_DOCS_checklist_header_indent_unbounded() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@/\^ ? ? ?\\|/@/^[ \\t]*\\|/@' "$1"
-}
-mut_DOCS_marked_checklist_separator_optional() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s/^          if (marker) {$/          if (0) {/' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/^            if (names != 1) broken = 1$/            if (names != 1) marked = 0/' "$1"
 }
 mut_DOCS_marked_checklist_separator_accepts_text() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ { /^[[:space:]]*\$0 !~ .*||$/d; }' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /if (marked == 2 .*separator(text)) broken = 1/d; }' "$1"
 }
 mut_DOCS_marked_checklist_separator_width_ignored() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s/marked_fields(\$0, fields) != header_width/0/' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/(marked > 1 \&\& width != header_width)/(marked > 2 \&\& width != header_width)/' "$1"
 }
 mut_DOCS_checklist_marker_column_zero_only() {
   sed -i '/^docs_checklist_rows() {/,/^}/ s@/\^ ? ? ?<!-- sdd:docs-checklist@/^<!-- sdd:docs-checklist@' "$1"
@@ -778,41 +766,38 @@ mut_DOCS_checklist_marker_column_zero_only() {
 mut_DOCS_checklist_marker_suffix_exact() {
   sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\[ \\t\]\*\\r?\$/@-->\\r?$/@' "$1"
 }
-mut_DOCS_checklist_fenced_marker_activates() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s/fence ? 0 : NR/NR/' "$1"
-}
-mut_DOCS_checklist_list_fence_ignored() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s/^      while (!fence && match(text, .* {$/      while (0) {/' "$1"
-}
-mut_DOCS_checklist_list_fence_survives_dedent() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ { /^[[:space:]]*fence = 0$/d; }' "$1"
-}
-mut_DOCS_checklist_list_fence_tab_dedents() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ { /while (match(line, \/\\t\/))/,+1d; }' "$1"
-}
-mut_DOCS_checklist_list_thematic_break_counts() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ { /if (text ~ .*break$/d; }' "$1"
-}
-mut_DOCS_checklist_ordered_list_interrupts_paragraph() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ { /if (paragraph == depth + 1 .*break$/d; }' "$1"
-}
 mut_DOCS_marked_checklist_blank_not_recorded() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s/ended = 1; next/next/' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/if (marked == 4) marked = 5/if (0) marked = 5/' "$1"
 }
 mut_DOCS_marked_checklist_split_accepted() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@^      marker && ended .*@      marker \&\& ended { exit }@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/^          if (row) broken = 1$/          if (0) broken = 1/' "$1"
+}
+mut_DOCS_checklist_rows_before_marker_dropped() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/{ marked = 1; col = 0; next }/{ marked = 1; col = 0; out = ""; next }/' "$1"
+}
+mut_DOCS_checklist_list_table_ignored() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/^      { text = \$0; sub([^;]*;/      { text = $0;/' "$1"
+}
+mut_DOCS_checklist_reads_first_table_only() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/^      !row { col = 0; next }$/      !row { if (col) exit; next }/' "$1"
+}
+mut_DOCS_marked_checklist_blank_inside_accepted() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/if (marked == 2 || marked == 3) broken = 1/if (0) broken = 1/' "$1"
+}
+mut_DOCS_marked_checklist_without_rows_accepted() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/(marked \&\& marked < 4)/(marked \&\& marked < 3)/' "$1"
 }
 mut_DOCS_marked_checklist_row_prefix_optional() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ { /if (\$0 !~ .*{ col = 0; exit }/d; }' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@\$0 !~ /\^ ? ? ?\\|/ || @@' "$1"
 }
 mut_DOCS_marked_checklist_row_width_ignored() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ { /if (col && width != header_width)/d; }' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/(marked > 1 \&\& width != header_width)/(marked == 2 \&\& width != header_width)/' "$1"
 }
 mut_DOCS_marked_checklist_duplicate_status_accepted() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ { /if (marker && col) { col = 0; exit }/d; }' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/if (names != 1) broken = 1/if (names < 1) broken = 1/' "$1"
 }
 mut_DOCS_marked_checklist_dash_status_skipped() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s/if (!marker && cell ~/if (cell ~/' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/after_header { after_header = 0; if (separator(text)) next }/{ if (separator(text) || fields[col] ~ \/^[ \\t]*:?-+:?[ \\t]*$\/) next }/' "$1"
 }
 mut_DOCS_marked_checklist_escaped_pipe_split() {
   sed -i '/^docs_checklist_rows() {/,/^}/ s/if (n > 0 && escaped_pipe(fields\[n\]))/if (0)/' "$1"
@@ -822,15 +807,6 @@ mut_DOCS_marked_checklist_backslash_parity_ignored() {
 }
 mut_DOCS_marked_checklist_trailing_pipe_required() {
   sed -i '/^docs_checklist_rows() {/,/^}/ s/return n - (fields\[n\] == "")/return n - 1/' "$1"
-}
-mut_DOCS_marked_checklist_header_fields_raw() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s/cell = marker ? fields\[i\] : \$i/cell = $i/' "$1"
-}
-mut_DOCS_marked_checklist_status_field_raw() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s/cell = marker ? fields\[col\] : \$col/cell = $col/' "$1"
-}
-mut_DOCS_marked_checklist_document_field_raw() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s/doc = marker ? fields\[3\] : \$3/doc = $3/' "$1"
 }
 mut_DOCS_checklist_duplicate_reason_lost() {
   sed -i '/^gate_DOCS() {/,/^}/ s@^  if \[\[ "\$rows" == M.*; then$@  if false; then@' "$1"
@@ -871,26 +847,26 @@ mut_DOCS_blocked_cell_not_split() {               # a ⛔ cell naming two docume
   sed -i '/^docs_checklist_rows() {/,/^}/ s@nd = split(doc, docs, ",")@nd = split(doc, docs, "^$")@' "$1"
 }
 mut_DOCS_blocked_empty_cell_vanishes() {          # a ⛔ with an empty document cell prints no row
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@^          if (!printed) print "B|"$@          printed = printed@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@^          if (tag == "B" \&\& !printed) .*@          printed = printed@' "$1"
 }
 # Shapes of the drift table that held with nothing measuring them (review r4): one mutant each.
 mut_DOCS_vs16_blind() {                           # ⛔ followed by VS16 reads as a pending Status
   sed -i '/^docs_checklist_rows() {/,/^}/ s@ || cell == "⛔\\357\\270\\217") {@) {@' "$1"
 }
 mut_DOCS_trailing_comma_is_a_name() {             # a stray comma in a ⛔ cell names an empty document
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@if (one != "") { print@if (1) { print@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@if (one != "") { out@if (1) { out@' "$1"
 }
 mut_DOCS_header_last_column_blind() {             # a Status in the last column, no trailing pipe, is missed
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@for (i = 2; i <= last; i++)@for (i = 2; i < last; i++)@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@^        for (i = 2; i <= width; i++) {$@        for (i = 2; i < width; i++) {@' "$1"
 }
 mut_DOCS_header_markup_blind() {                  # a `**Status**` header is not the Status column
   sed -i '/^docs_checklist_rows() {/,/^}/ s@"", cell); gsub(/\[\*`\]/, "", cell)$@"", cell)@' "$1"
 }
 mut_DOCS_no_status_column_complete() {            # a table with no Status column reads as complete
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@^      END { if (!col || @      END { if (@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@if (!found || broken || @if (broken || @' "$1"
 }
 mut_DOCS_empty_status_skipped() {                 # an empty Status cell is skipped as done
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@^        if (cell == "") { print "P|(empty)"; next }$@@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@^        if (cell == "") { out = @        if (cell == "" \&\& raw == "") next; if (cell == "") { out = @' "$1"
 }
 mut_DOCS_blocked_claude_refused() {               # a ⛔ on .claude/ inside writes: is refused too
   sed -i '/^gate_DOCS() {/,/^}/ s@ && \[\[ "\$doc" != .claude/\* \]\] && @ \&\& @' "$1"
@@ -1710,7 +1686,7 @@ mut_DOCS_backtick_status_kept() {
 # Review r1, finding 5: a Status cell that is ONLY markup (`**`) strips to nothing and is skipped
 # as an empty cell — the row passes the gate as if it were not there. It used to be pending.
 mut_DOCS_markup_only_status_skipped() {
-  sed -i '/^docs_checklist_rows()/,/^}/ s@^        if (cell == "" \&\& raw != "") { print "P|" raw; next }$@        raw = raw@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@^        if (cell == "") { out = @        if (cell == "" \&\& raw != "") next; if (cell == "") { out = @' "$1"
 }
 
 # Issue 115, decision 8 of 20261003-lote-3-a-catraca-desce. The dirty-tree refusal of gate_REVIEW
@@ -8295,24 +8271,19 @@ CATALOG=(
   DOCS_checklist_marker_requires_lf
   DOCS_checklist_marker_repeats_accepted
   DOCS_checklist_marker_repeats_whole_line_only
-  DOCS_checklist_marker_keeps_prefix
   DOCS_checklist_marker_blank_breaks
   DOCS_checklist_marker_searches_later
-  DOCS_checklist_legacy_fence_ignored
-  DOCS_checklist_header_indent_unbounded
-  DOCS_marked_checklist_separator_optional
   DOCS_marked_checklist_separator_accepts_text
   DOCS_marked_checklist_separator_width_ignored
   DOCS_checklist_marker_column_zero_only
   DOCS_checklist_marker_suffix_exact
-  DOCS_checklist_fenced_marker_activates
-  DOCS_checklist_list_fence_ignored
-  DOCS_checklist_list_fence_survives_dedent
-  DOCS_checklist_list_fence_tab_dedents
-  DOCS_checklist_list_thematic_break_counts
-  DOCS_checklist_ordered_list_interrupts_paragraph
   DOCS_marked_checklist_blank_not_recorded
   DOCS_marked_checklist_split_accepted
+  DOCS_checklist_rows_before_marker_dropped
+  DOCS_checklist_list_table_ignored
+  DOCS_checklist_reads_first_table_only
+  DOCS_marked_checklist_blank_inside_accepted
+  DOCS_marked_checklist_without_rows_accepted
   DOCS_marked_checklist_row_prefix_optional
   DOCS_marked_checklist_row_width_ignored
   DOCS_marked_checklist_duplicate_status_accepted
@@ -8320,9 +8291,6 @@ CATALOG=(
   DOCS_marked_checklist_escaped_pipe_split
   DOCS_marked_checklist_backslash_parity_ignored
   DOCS_marked_checklist_trailing_pipe_required
-  DOCS_marked_checklist_header_fields_raw
-  DOCS_marked_checklist_status_field_raw
-  DOCS_marked_checklist_document_field_raw
   DOCS_checklist_duplicate_reason_lost
   PR_checklist_duplicates_pass
   WORKER_checklist_duplicates_pass

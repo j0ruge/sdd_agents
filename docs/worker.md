@@ -479,7 +479,7 @@ naming the first that fails:
    require an explicit anchor. Proposals retained for documents marked ✅ can coexist with
    proposals still under verification. A pending checklist status blocks readiness even when every
    proposed excerpt is applied. The checklist starts directly after the standalone
-   `<!-- sdd:docs-checklist -->` marker outside fenced code, allowing blank lines in between.
+   `<!-- sdd:docs-checklist -->` marker, allowing blank lines in between.
    The marker accepts up to three leading spaces and trailing spaces or tabs. The marker
    on a second line blocks readiness wherever it is: an example, a quote, a sentence or a table
    cell. A marked table has one `Status`
@@ -488,9 +488,8 @@ naming the first that fails:
    inside a cell. A dash in a data row's `Status` is pending. The first blank line or end of file
    ends the table. A pipe-led line directly after the blank lines blocks readiness. Precede any
    later table with a heading or paragraph.
-   With no marker outside fenced code, the worker skips fenced examples and looks for a table
-   whose header has up to three leading spaces. Inside a list, including a nested list, the worker
-   measures the indentation of fence delimiters and fenced markers from the item's content.
+   Every table with a `Status` column counts, marked or not: a pending row inside an example, a
+   fence or a list blocks readiness.
    `not-ready docs`
    identifies duplicate markers, unreadable checklists, pending statuses or documents.
    Older missions can omit the report when it is absent throughout the head's history.

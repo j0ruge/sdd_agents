@@ -100,7 +100,7 @@ row per area the diff touched:
 
 Checklist rules:
 
-- put `<!-- sdd:docs-checklist -->` alone at column zero outside fenced code, directly above the
+- put `<!-- sdd:docs-checklist -->` alone at column zero, directly above the
   table with only blank lines in between. Write the marker exactly once in the whole report.
   A second line with it anywhere, even in an example, a sentence or a table cell, makes the
   gate refuse the report: to mention it, write "the checklist marker";
@@ -109,6 +109,8 @@ Checklist rules:
   `|`, keep the header's number of cells and write `\|` for a literal pipe inside a cell;
 - keep the table contiguous. Start the next section after a blank line with a heading or
   paragraph before any other table;
+- every table with a `Status` column counts, even inside an example or a code fence: a pending row
+  there holds the phase. Write example rows as `✅` or `n/a`;
 - `✅` requires the hash of the commit that updated the doc;
 - `n/a` requires a concrete justification (not "not applicable");
 - **no `✗` may be left; `⛔` only with its proposed text** — the runner fails the gate when it

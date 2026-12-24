@@ -2173,7 +2173,7 @@ cat > "$BOX/docs-fenced-example.md" <<'DOCS'
 ~~~
 | Area | Document | Evidence | Status |
 |---|---|---|---|
-| Example | README.md | Awaiting update | pend |
+| Example | README.md | Example only | ✅ |
 ~~~~
 
 DOCS
@@ -2193,13 +2193,14 @@ sed 's/^~~~~/````/' "$BOX/docs-fenced-example.md" > "$BOX/docs-backtick-example.
 docs_world docs-example-pending "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-example-pending.md"
 ready_is docs-example-pending 1 "not-ready docs: $H/20990300-ready/45-docs.md has a pending drift checklist status (✗) on $HEADNOW" docs-example-pending
 
-docs_world docs-example-only "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-fenced-example.md"
-ready_is docs-example-only 1 "not-ready docs: $H/20990300-ready/45-docs.md has no readable drift checklist on $HEADNOW" docs-example-only
+sed 's/| ✅ |$/| pend |/' "$BOX/docs-with-example.md" > "$BOX/docs-pending-example.md"
+docs_world docs-pending-example "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-pending-example.md"
+ready_is docs-pending-example 1 "not-ready docs: $H/20990300-ready/45-docs.md has a pending drift checklist status (pend) on $HEADNOW" docs-pending-example
 
 if [ -z "$got" ]; then
   pass 'pr-ready ignores fenced checklist examples'
 else
-  fail 'pr-ready ignores fenced checklist examples' 'only the published checklist governs readiness' "$got"
+  fail 'pr-ready ignores fenced checklist examples' 'a complete example leaves readiness to the checklist and a pending one blocks it' "$got"
 fi
 
 got=""
@@ -2297,6 +2298,7 @@ cat > "$BOX/docs-fenced-marker.md" <<'DOCS'
 | Area | Document | Status | Evidence |
 |---|---|---|---|
 | Example | README.md | n/a | Example only. |
+
 ~~~
 
 ## Drift checklist
@@ -2319,6 +2321,7 @@ else
 fi
 
 bare_bullet_checks=0
+boundary_checks=0
 while read -r variant expected_rc expected_reason; do
   {
     case "$variant" in
@@ -2327,6 +2330,23 @@ while read -r variant expected_rc expected_reason; do
         [ "$variant" != legacy-complete ] || example_status=pend
         printf '%s\n' '- ~~~md' '  | Area | Document | Status | Evidence |' '  |---|---|---|---|' \
           "  | Example | README.md | $example_status | Example |" '  ~~~' ''
+        ;;
+      boundary-*)
+        case "$variant" in
+          boundary-setext) printf '%s\n' 'Example' '===' ;;
+          boundary-comment) printf '%s\n' '<!-- a comment' '   end -->' ;;
+          boundary-blank) printf '%s\n' '___' '' ;;
+          boundary-bare-item) printf '%s\n' 'Example' '===' '-' ;;
+          *) printf '%s\n' '___' ;;
+        esac
+        item='2. '
+        [ "$variant" != boundary-bare-item ] || item='  '
+        example_status=✅
+        [ "$variant" != boundary-pending-example ] || example_status=pend
+        printf '%s~~~md\n' "$item"
+        [ "$variant" != boundary-marker ] || printf '   %s\n' "$docs_marker"
+        printf '%s\n' '   | Area | Document | Status | Evidence |' '   |---|---|---|---|' "   | Example | README.md | $example_status | Example |" ''
+        [ "$variant" = boundary-bare-item ] || printf '%s\n' '   ~~~' ''
         ;;
       duplicate-list) printf '%s\n' '- ~~~md' "  $docs_marker" '  ~~~' '' ;;
       duplicate-nested) printf '%s\n' '- Example' '' '  - ~~~md' "    $docs_marker" '    ~~~' '' ;;
@@ -2355,8 +2375,8 @@ while read -r variant expected_rc expected_reason; do
       duplicate-mention) printf '%s\n' "The marker is $docs_marker in this kit." '' ;;
     esac
     case "$variant" in
-      legacy-list|legacy-plain) sed -n '/^## Drift checklist/,$p' "$BOX/docs-fenced-no-marker.md" ;;
-      legacy-complete) sed -n '/^## Drift checklist/,$ { s/| pend |/| ✅ |/; p; }' "$BOX/docs-fenced-no-marker.md" ;;
+      legacy-list|legacy-plain|boundary-setext|boundary-comment|boundary-rule|boundary-blank|boundary-bare-item|boundary-marker) sed -n '/^## Drift checklist/,$p' "$BOX/docs-fenced-no-marker.md" ;;
+      legacy-complete|boundary-*) sed -n '/^## Drift checklist/,$ { s/| pend |/| ✅ |/; p; }' "$BOX/docs-fenced-no-marker.md" ;;
       *) cat "$BOX/docs-marked.md" ;;
     esac
   } > "$BOX/docs-list-fence.md"
@@ -2379,13 +2399,24 @@ while read -r variant expected_rc expected_reason; do
     if [[ "$variant" == duplicate-bare-bullet-* ]]; then
       bare_bullet_checks=$((bare_bullet_checks + 1))
     fi
+    if [[ "$variant" == boundary-* ]]; then
+      boundary_checks=$((boundary_checks + 1))
+    fi
   else
     fail "$label" "rc $expected_rc, $expected" "rc $W_RC, $W_OUT"
   fi
 done <<'CASES'
 legacy-list 1 has a pending drift checklist status (pend)
 legacy-plain 1 has a pending drift checklist status (pend)
-legacy-complete 0
+legacy-complete 1 has a pending drift checklist status (pend)
+boundary-rule 1 has a pending drift checklist status (pend)
+boundary-setext 1 has a pending drift checklist status (pend)
+boundary-comment 1 has a pending drift checklist status (pend)
+boundary-bare-item 1 has a pending drift checklist status (pend)
+boundary-blank 1 has a pending drift checklist status (pend)
+boundary-marker 1 has a pending drift checklist status (pend)
+boundary-pending-example 1 has a pending drift checklist status (pend)
+boundary-complete 0
 duplicate-list 1 has multiple sdd:docs-checklist markers
 duplicate-nested 1 has multiple sdd:docs-checklist markers
 duplicate-bare-ordered 1 has multiple sdd:docs-checklist markers
@@ -2400,6 +2431,12 @@ bullet-with-text 1 has multiple sdd:docs-checklist markers
 clean-bare-bullet 0
 bare-bullet-in-paragraph 1 has multiple sdd:docs-checklist markers
 CASES
+label='pr-ready reads the published legacy checklist after list fences at block boundaries'
+if [ "$boundary_checks" -eq 8 ]; then
+  pass "$label"
+else
+  fail "$label" '8 block boundaries' "$boundary_checks"
+fi
 label='pr-ready refuses duplicate checklist markers in bare bullet items at the published head'
 if [ "$bare_bullet_checks" -eq 3 ]; then
   pass "$label"

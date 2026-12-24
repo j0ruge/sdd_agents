@@ -673,12 +673,13 @@ lowers its **own** bar instead of stopping, and it records the fact once per run
 **Passes when:** `45-docs.md` exists with the drift checklist and **no pending item** in it. The
 gate reads the `Status` COLUMN of the table, locating it by header position: every row must be
 `✅`, `n/a` or a `⛔` with its proposed text, and anything else fails, quoted verbatim in the reason.
-Put `<!-- sdd:docs-checklist -->` alone outside fenced code directly above the table, with only
+Every table with a `Status` column counts, wherever it is: a pending row inside an example, a fence
+or a list holds the phase, so write example rows as `✅` or `n/a`.
+Put `<!-- sdd:docs-checklist -->` alone directly above the table, with only
 blank lines allowed in between. The gate accepts up to three leading spaces and trailing spaces
 or tabs on the marker. The marker on a second line blocks the phase wherever it is: an example,
-a quote, a sentence or a table cell. With no marker outside fenced code, the gate
-skips fenced examples, including those in nested lists, and looks for the first `Status` table with
-up to three leading spaces in its header.
+a quote, a sentence or a table cell. The marker is optional and also holds its table to the shape
+below. Without it, a complete example hides a real table that has no `Status` column.
 
 A marked table has exactly one `Status` column, an immediate separator and at least one data row.
 Through the first blank line or end of file, each line starts with `|` after up to three spaces

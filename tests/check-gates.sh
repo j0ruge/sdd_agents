@@ -3783,14 +3783,18 @@ assert_why   "PR reports the missing 50-pr.md" "PR" "50-pr.md"
 docs_marker='<!-- sdd:docs-checklist -->'
 cp "$MDIR/45-docs.md" "$SDD_STATE_FIX/docs-unmarked.md"
 {
-  printf '## Drift checklist\n\n| Area | Doc | Status | Evidence |\n|---|---|---|---|\n| example | README | pend | ignored |\n\n'
+  printf '## Drift checklist\n\n| Area | Doc | Status | Evidence |\n|---|---|---|---|\n| example | README | ✅ | example |\n\n'
   printf '%s\n\n' "$docs_marker"
   sed -n '/^|---/s/.*/| :--- | --- | :---: | ---/; /^|/p' "$SDD_STATE_FIX/docs-unmarked.md"
 } > "$MDIR/45-docs.md"
 git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist"
 assert_why "DOCS reads the checklist directly under its marker" "DOCS" "drift checklist complete"
 assert_phase "a populated marked checklist advances to PR" "PR"
+sed 's/| example | README | ✅ |/| example | README | pend |/' "$MDIR/45-docs.md" > "$SDD_STATE_FIX/docs-pending-example.md"
 cp "$MDIR/45-docs.md" "$SDD_STATE_FIX/docs-marked.md"
+cp "$SDD_STATE_FIX/docs-pending-example.md" "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: pending example beside a marked DOCS checklist"
+assert_why "DOCS reads a pending row in any Status table, even beside the marked one" "DOCS" "Status 'pend'"
 
 sed '/^| :---/d' "$SDD_STATE_FIX/docs-marked.md" > "$MDIR/45-docs.md"
 git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist without separator"
@@ -3809,6 +3813,10 @@ assert_phase "a marked checklist without data rows holds DOCS" "DOCS"
 printf '%s\n' '| Guide | README | | Missing status |' >> "$MDIR/45-docs.md"
 git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist with an empty status"
 assert_why "DOCS reports a blank status in a marked data row as pending" "DOCS" "Status '\(empty\)'"
+
+printf '%s\n' '## Drift checklist' '' "$docs_marker" '| Area | Doc | Status | Evidence |' '|---|---|---|---|' '' '| Guide | README | pend | Below a blank line |' > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist with a blank line before its rows"
+assert_why "DOCS refuses a marked checklist whose rows sit below a blank line" "DOCS" "no drift table the gate can read"
 
 printf '%s\n' '## Drift checklist' '' '| Area | Doc | Status | Evidence |' '|---|---|---|---|' > "$MDIR/45-docs.md"
 git add -- "$MDIR/45-docs.md" && git commit -qm "chore: legacy DOCS checklist with no data rows"
@@ -3850,6 +3858,7 @@ git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS header witho
 assert_why "DOCS never searches past a marked header without a Status column" "DOCS" "no drift table the gate can read"
 
 bare_bullet_checks=0
+boundary_checks=0
 while read -r variant expected_phase expected_reason; do
   {
     case "$variant" in
@@ -3858,6 +3867,23 @@ while read -r variant expected_phase expected_reason; do
         [ "$variant" != legacy-complete ] || example_status=pend
         printf '%s\n' '- ~~~md' '  | Area | Doc | Status | Evidence |' '  |---|---|---|---|' \
           "  | Example | README | $example_status | Example |" '  ~~~' ''
+        ;;
+      boundary-*)
+        case "$variant" in
+          boundary-setext) printf '%s\n' 'Example' '===' ;;
+          boundary-comment) printf '%s\n' '<!-- a comment' '   end -->' ;;
+          boundary-blank) printf '%s\n' '___' '' ;;
+          boundary-bare-item) printf '%s\n' 'Example' '===' '-' ;;
+          *) printf '%s\n' '___' ;;
+        esac
+        item='2. '
+        [ "$variant" != boundary-bare-item ] || item='  '
+        example_status=✅
+        [ "$variant" != boundary-pending-example ] || example_status=pend
+        printf '%s~~~md\n' "$item"
+        [ "$variant" != boundary-marker ] || printf '   %s\n' "$docs_marker"
+        printf '%s\n' '   | Area | Doc | Status | Evidence |' '   |---|---|---|---|' "   | Example | README.md | $example_status | Example |" ''
+        [ "$variant" = boundary-bare-item ] || printf '%s\n' '   ~~~' ''
         ;;
       duplicate-list) printf '%s\n' '- ~~~md' "  $docs_marker" '  ~~~' '' ;;
       duplicate-nested) printf '%s\n' '- Example' '' '  - ~~~md' "    $docs_marker" '    ~~~' '' ;;
@@ -3890,10 +3916,10 @@ while read -r variant expected_phase expected_reason; do
       lone-suffix) printf '%s\n' "$docs_marker is the marker syntax." '' ;;
     esac
     case "$variant" in
-      legacy-list|legacy-plain)
+      legacy-list|legacy-plain|boundary-setext|boundary-comment|boundary-rule|boundary-blank|boundary-bare-item|boundary-marker)
         sed 's/✅/pend/' "$SDD_STATE_FIX/docs-unmarked.md"
         ;;
-      legacy-complete|lone-*) cat "$SDD_STATE_FIX/docs-unmarked.md" ;;
+      legacy-complete|lone-*|boundary-*) cat "$SDD_STATE_FIX/docs-unmarked.md" ;;
       *) cat "$SDD_STATE_FIX/docs-marked.md" ;;
     esac
   } > "$MDIR/45-docs.md"
@@ -3914,13 +3940,24 @@ while read -r variant expected_phase expected_reason; do
     if [[ "$variant" == duplicate-bare-bullet-* ]]; then
       bare_bullet_checks=$((bare_bullet_checks + 1))
     fi
+    if [[ "$variant" == boundary-* ]]; then
+      boundary_checks=$((boundary_checks + 1))
+    fi
   else
     fail "$label" "$expected_phase, $expected_reason" "$docs_phase, $docs_reason"
   fi
 done <<'CASES'
 legacy-list DOCS Status 'pend'
 legacy-plain DOCS Status 'pend'
-legacy-complete PR drift checklist complete
+legacy-complete DOCS Status 'pend'
+boundary-rule DOCS Status 'pend'
+boundary-setext DOCS Status 'pend'
+boundary-comment DOCS Status 'pend'
+boundary-bare-item DOCS Status 'pend'
+boundary-blank DOCS Status 'pend'
+boundary-marker DOCS Status 'pend'
+boundary-pending-example DOCS Status 'pend'
+boundary-complete PR drift checklist complete
 duplicate-list DOCS has multiple sdd:docs-checklist markers
 duplicate-nested DOCS has multiple sdd:docs-checklist markers
 duplicate-bare-ordered DOCS has multiple sdd:docs-checklist markers
@@ -3942,6 +3979,11 @@ clean-bare-bullet PR drift checklist complete
 bare-bullet-in-paragraph DOCS has multiple sdd:docs-checklist markers
 CASES
 assert_eq 'DOCS holds the phase for duplicate checklist markers in bare bullet items' 3 "$bare_bullet_checks"
+if [ "$boundary_checks" -eq 8 ]; then
+  pass 'DOCS reads the legacy checklist after list fences at block boundaries'
+else
+  fail 'DOCS reads the legacy checklist after list fences at block boundaries' '8 block boundaries' "$boundary_checks"
+fi
 
 # R8 starts each world with a green example and a separate marked checklist.
 closed_checklist_fails=0
@@ -3987,7 +4029,8 @@ while read -r variant expected_phase expected_reason; do
       paired-backslashes) printf '%s\n' '| Tests \\| ✅ | pend | Awaiting |' ;;
       escaped-pending) printf '%s\n' '| Tests \| More | ✅ | pend | Awaiting |' ;;
       duplicate-status) printf '%s\n' '| Tests | pend | ✅ | Awaiting |' ;;
-      marker-*) printf '%s\n' '| Tests | README | pend | Awaiting |' ;;
+      # Only a table under a marker the reader recognizes refuses the short row.
+      marker-*) printf '%s\n' '| Tests | README | ✅ |' ;;
       list-fenced-marker|rule-fenced-marker) printf '\n  ~~~\n' ;;
       list-dedent-marker|list-body-dedent-marker|paragraph-ordered-marker) printf '%s\n' '| Tests | README | pend | Awaiting |' ;;
       short-row) printf '%s\n' '| Tests | README | ✅ |' ;;
@@ -3996,7 +4039,7 @@ while read -r variant expected_phase expected_reason; do
       no-trailing-pipe) printf '%s\r\n' '| Guide | README | ✅ | Applied without a trailing pipe' ;;
       escaped-valid) printf '%s\n' '   | Guide \| Tools | README | ✅ | Applied \|' ;;
       escaped-header|indented-header) ;;
-      section) printf '\n## Other table\n\n| Area | Status |\n|---|---|\n| Example | pend |\n' ;;
+      section) printf '\n## Other table\n\n| Area | Status |\n|---|---|\n| Example | ✅ |\n' ;;
       paragraph) printf '\nAnother table follows.\n\n| Area | Status |\n|---|---|\n| Example | pend |\n' ;;
     esac
   } > "$MDIR/45-docs.md"
@@ -4017,8 +4060,8 @@ adjacent DOCS no drift table the gate can read
 paired-backslashes DOCS Status 'pend'
 escaped-pending DOCS Status 'pend'
 duplicate-status DOCS no drift table the gate can read
-marker-prefix DOCS Status 'pend'
-marker-suffix DOCS Status 'pend'
+marker-prefix DOCS no drift table the gate can read
+marker-suffix DOCS no drift table the gate can read
 marker-code PR drift checklist complete
 marker-tab PR drift checklist complete
 marker-spelling PR drift checklist complete
@@ -4035,7 +4078,7 @@ no-trailing-pipe PR drift checklist complete
 escaped-valid PR drift checklist complete
 escaped-header PR drift checklist complete
 section PR drift checklist complete
-paragraph PR drift checklist complete
+paragraph DOCS Status 'pend'
 CASES
 if [ "$closed_checklist_fails" -eq 0 ]; then
   pass "DOCS refuses a marked checklist that is not one closed table"

@@ -277,14 +277,14 @@ controles do F5. As fixtures das duas suítes montam os repositórios e o PR loc
 Repita a célula R9 para conferir os [dois achados da REVIEW r5](40-review-r5.md#achados-da-rodada).
 Em `bash tests/check-gates.sh`, confirme a fase `DOCS` e o status `pend` quando a checklist
 legada segue uma tabela de exemplo cercada em lista. Para a dupla marca em cerca aninhada,
-confirme `DOCS` com `multiple sdd:docs-checklist markers`. A checklist legada concluída deve
-chegar a PR mesmo quando o exemplo traz `pend`.
+confirme `DOCS` com `multiple sdd:docs-checklist markers`. Um exemplo com `pend` segura a fase,
+mesmo com a checklist concluída. Com o exemplo em `✅`, a checklist concluída chega a PR.
 
 Em `bash tests/check-worker.sh`, os mundos `docs-list-fence-*` exercitam o PR simulado #412.
 Confira as mesmas duas recusas, com rc 1, diagnóstico e SHA publicado. Os controles de
 checklist legada concluída e marca única válida devem retornar exatamente `ready <sha>`.
-Confirme também a recusa da marca duplicada em cerca de primeiro nível e a leitura válida
-com a marca extra em código recuado fora de lista. A célula R9 deve imprimir `1 1 1 1`.
+Confirme também a recusa da marca duplicada em cerca de primeiro nível e em código recuado
+fora de lista. A célula R9 deve imprimir `1 1 1 1`.
 
 Repita a jornada abaixo do F4 depois do R8. Em seguida, confira a célula R8 e os casos
 `closed DOCS checklist` em `tests/check-gates.sh`. Traços e linhas com `pend` citam
