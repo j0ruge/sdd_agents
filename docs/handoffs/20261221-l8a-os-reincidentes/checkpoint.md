@@ -1,6 +1,6 @@
 ---
 missao: 20261221-l8a-os-reincidentes
-atualizado: 2026-12-24 15:47
+atualizado: 2026-12-24 17:10
 ---
 
 # Checkpoint — Os reincidentes
@@ -30,7 +30,7 @@ atualizado: 2026-12-24 15:47
 | R9 | Preservar a checklist legada e detectar marca duplicada quando exemplos cercados aparecem em listas | `g=$(bash tests/check-gates.sh) && w=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    DOCS ignores legacy checklist examples fenced in lists' <<< "$g"; true) && b=$(grep -Fxc '  ok    pr-ready ignores legacy checklist examples fenced in lists' <<< "$w"; true) && c=$(grep -Fxc '  ok    DOCS refuses a duplicate checklist marker in a nested list fence' <<< "$g"; true) && d=$(grep -Fxc '  ok    pr-ready refuses a duplicate checklist marker in a nested list fence' <<< "$w"; true) && echo "$a $b $c $d"` → `1 1 1 1` | done | 064ecafd |
 | F5 | Detectar a marca duplicada em cerca após marcador de lista ordenada, conforme o F5 do `30-handoff-qa.md` | `g=$(bash tests/check-gates.sh) && w=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    DOCS refuses a duplicate marker in a fence after a bare ordered list marker' <<< "$g"; true) && b=$(grep -Fxc '  ok    a duplicate marker after a bare ordered list marker holds DOCS → DOCS' <<< "$g"; true) && c=$(grep -Fxc '  ok    pr-ready refuses a duplicate marker in a fence after a bare ordered list marker' <<< "$w"; true) && echo "$a $b $c"` → `1 1 1` | done | 4bdd6a0a |
 | F6 | Recusar marca duplicada em cerca após marcador de lista não ordenada, conforme o F6 do `30-handoff-qa.md` | `g=$(bash tests/check-gates.sh) && w=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    DOCS holds the phase for duplicate checklist markers in bare bullet items' <<< "$g"; true) && b=$(grep -Fxc '  ok    pr-ready refuses duplicate checklist markers in bare bullet items at the published head' <<< "$w"; true) && echo "$a $b"` → `1 1` | done | cc10ef95 |
-| R10 | Preservar a checklist legada quando uma cerca de lista segue um título Setext, uma linha temática ou um comentário HTML | `g=$(bash tests/check-gates.sh) && w=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    DOCS reads the legacy checklist after list fences at block boundaries' <<< "$g"; true) && b=$(grep -Fxc '  ok    pr-ready reads the published legacy checklist after list fences at block boundaries' <<< "$w"; true) && echo "$a $b"` → `1 1` | pending | — |
+| R10 | Preservar a checklist legada quando uma cerca de lista segue um título Setext, uma linha temática ou um comentário HTML | `g=$(bash tests/check-gates.sh) && w=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    DOCS reads the legacy checklist after list fences at block boundaries' <<< "$g"; true) && b=$(grep -Fxc '  ok    pr-ready reads the published legacy checklist after list fences at block boundaries' <<< "$w"; true) && echo "$a $b"` → `1 1` | done | f12c243d |
 
 ## Insumos dos Checks da REVIEW (opcional)
 

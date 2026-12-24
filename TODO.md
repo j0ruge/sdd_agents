@@ -176,7 +176,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **O roteiro de EXEC da L8a ainda admite a segunda marca em código recuado** —
   `docs/handoffs/20261221-l8a-os-reincidentes/20-handoff-exec.md:286` (`código recuado`)
   Com duas linhas marcadas, o reteste manteve DOCS e o worker recusou com rc 1 por duplicidade.
-  Direção: alinhar o resultado esperado do controle à regra final do reteste da QA.
+  RESOLVED by f12c243d
   Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/40-review-r6.md`
   — descoberto por `sdd-reviewer` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
