@@ -488,8 +488,9 @@ naming the first that fails:
    ends the table. A pipe-led line directly after the blank lines blocks readiness. Precede any
    later table with a heading or paragraph.
    With no marker outside fenced code, the worker skips fenced examples and looks for a table
-   whose header has up to three leading spaces. Fence delimiters follow the same indentation
-   limit. `not-ready docs`
+   whose header has up to three leading spaces. Inside a list, including a nested list, the worker
+   measures the indentation of fence delimiters and fenced markers from the item's content.
+   `not-ready docs`
    identifies duplicate markers, unreadable checklists, pending statuses or documents.
    Older missions can omit the report when it is absent throughout the head's history.
    A disappeared report or an unreadable Git object blocks readiness.

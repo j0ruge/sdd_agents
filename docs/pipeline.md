@@ -678,7 +678,8 @@ blank lines allowed in between. The gate accepts up to three leading spaces and 
 or tabs on the marker. A second marker line, even inside a fence in a list item,
 blocks the phase.
 A mention in a sentence or table cell has no effect. With no marker outside fenced code, the gate
-skips fenced examples and looks for the first `Status` table with up to three leading spaces in its header.
+skips fenced examples, including those in nested lists, and looks for the first `Status` table with
+up to three leading spaces in its header.
 
 A marked table has exactly one `Status` column, an immediate separator and at least one data row.
 Through the first blank line or end of file, each line starts with `|` after up to three spaces

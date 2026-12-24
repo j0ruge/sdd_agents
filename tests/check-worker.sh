@@ -2321,6 +2321,52 @@ else
   fail 'pr-ready refuses pending DOCS behind a fenced checklist marker' 'the actual pending row blocks both reports' "$got"
 fi
 
+while read -r variant expected_rc expected_reason; do
+  {
+    case "$variant" in
+      legacy-list|legacy-complete)
+        example_status=✅
+        [ "$variant" != legacy-complete ] || example_status=pend
+        printf '%s\n' '- ~~~md' '  | Area | Document | Status | Evidence |' '  |---|---|---|---|' \
+          "  | Example | README.md | $example_status | Example |" '  ~~~' ''
+        ;;
+      duplicate-list) printf '%s\n' '- ~~~md' "  $docs_marker" '  ~~~' '' ;;
+      duplicate-nested) printf '%s\n' '- Example' '' '  - ~~~md' "    $docs_marker" '    ~~~' '' ;;
+      marked-indented-code) printf '%s\n' "- $docs_marker" '' ;;
+    esac
+    case "$variant" in
+      legacy-list|legacy-plain) sed -n '/^## Drift checklist/,$p' "$BOX/docs-fenced-no-marker.md" ;;
+      legacy-complete) sed -n '/^## Drift checklist/,$ { s/| pend |/| ✅ |/; p; }' "$BOX/docs-fenced-no-marker.md" ;;
+      *) cat "$BOX/docs-marked.md" ;;
+    esac
+  } > "$BOX/docs-list-fence.md"
+  world="docs-list-fence-$variant"
+  docs_world "$world" "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-list-fence.md"
+  case "$variant" in
+    legacy-list) label='pr-ready ignores legacy checklist examples fenced in lists' ;;
+    duplicate-nested) label='pr-ready refuses a duplicate checklist marker in a nested list fence' ;;
+    *) label="pr-ready checklist list fence control: $variant" ;;
+  esac
+  if [ "$expected_rc" = 0 ]; then
+    expected="ready $HEADNOW"
+  else
+    expected="not-ready docs: $docs_published_report $expected_reason on $HEADNOW"
+  fi
+  GHFX="$BOX/ghfx/$world" PATH="$BOX/stub-ready:$PATH" worker pr-ready "$MD" "$PRN"
+  if [[ "$W_RC" == "$expected_rc" && "$W_OUT" == "$expected" ]]; then
+    pass "$label"
+  else
+    fail "$label" "rc $expected_rc, $expected" "rc $W_RC, $W_OUT"
+  fi
+done <<'CASES'
+legacy-list 1 has a pending drift checklist status (pend)
+legacy-plain 1 has a pending drift checklist status (pend)
+legacy-complete 0
+duplicate-list 1 has multiple sdd:docs-checklist markers
+duplicate-nested 1 has multiple sdd:docs-checklist markers
+marked-indented-code 0
+CASES
+
 got=""
 for variant in dash split marker-prefix marker-suffix list-fenced-marker list-dedent-marker list-body-dedent-marker escaped-verified; do
   case "$variant" in

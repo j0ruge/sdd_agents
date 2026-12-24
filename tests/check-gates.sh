@@ -3842,6 +3842,49 @@ assert_why "DOCS reports duplicate checklist markers even inside examples" "DOCS
 git add -- "$MDIR/45-docs.md" && git commit -qm "chore: DOCS checklist separated from its marker"
 assert_why "DOCS reports an unreadable checklist after its marker" "DOCS" "no drift table the gate can read"
 
+while read -r variant expected_phase expected_reason; do
+  {
+    case "$variant" in
+      legacy-list|legacy-complete)
+        example_status=✅
+        [ "$variant" != legacy-complete ] || example_status=pend
+        printf '%s\n' '- ~~~md' '  | Area | Doc | Status | Evidence |' '  |---|---|---|---|' \
+          "  | Example | README | $example_status | Example |" '  ~~~' ''
+        ;;
+      duplicate-list) printf '%s\n' '- ~~~md' "  $docs_marker" '  ~~~' '' ;;
+      duplicate-nested) printf '%s\n' '- Example' '' '  - ~~~md' "    $docs_marker" '    ~~~' '' ;;
+      marked-indented-code) printf '%s\n' "    $docs_marker" '' "- $docs_marker" '' ;;
+    esac
+    case "$variant" in
+      legacy-list|legacy-plain)
+        sed 's/✅/pend/' "$SDD_STATE_FIX/docs-unmarked.md"
+        ;;
+      legacy-complete) cat "$SDD_STATE_FIX/docs-unmarked.md" ;;
+      *) cat "$SDD_STATE_FIX/docs-marked.md" ;;
+    esac
+  } > "$MDIR/45-docs.md"
+  git add -- "$MDIR/45-docs.md" && git commit -qm "test: prepara checklist DOCS $variant"
+  case "$variant" in
+    legacy-list) label='DOCS ignores legacy checklist examples fenced in lists' ;;
+    duplicate-nested) label='DOCS refuses a duplicate checklist marker in a nested list fence' ;;
+    *) label="DOCS checklist list fence control: $variant" ;;
+  esac
+  docs_phase="$(cd "$FIX" && "$SDD" phase "$MISSION" 2>&1)"
+  docs_reason="$(cd "$FIX" && "$SDD" why "$MISSION" DOCS 2>&1)"
+  if [[ "$docs_phase" == "$expected_phase" && "$docs_reason" == *"$expected_reason"* ]]; then
+    pass "$label"
+  else
+    fail "$label" "$expected_phase, $expected_reason" "$docs_phase, $docs_reason"
+  fi
+done <<'CASES'
+legacy-list DOCS Status 'pend'
+legacy-plain DOCS Status 'pend'
+legacy-complete PR drift checklist complete
+duplicate-list DOCS has multiple sdd:docs-checklist markers
+duplicate-nested DOCS has multiple sdd:docs-checklist markers
+marked-indented-code PR drift checklist complete
+CASES
+
 # R8 starts each world with a green example and a separate marked checklist.
 closed_checklist_fails=0
 while read -r variant expected_phase expected_reason; do

@@ -755,7 +755,7 @@ mut_DOCS_checklist_marker_searches_later() {
   sed -i '/^docs_checklist_rows() {/,/^}/ { /!col && marker { exit }/d; }' "$1"
 }
 mut_DOCS_checklist_legacy_fence_ignored() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ { /!col && !marker { fence_line/d; }' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ { /!col && !marker { checklist_fence_line/d; }' "$1"
 }
 mut_DOCS_checklist_header_indent_unbounded() {
   sed -i '/^docs_checklist_rows() {/,/^}/ s@/\^ ? ? ?\\|/@/^[ \\t]*\\|/@' "$1"
