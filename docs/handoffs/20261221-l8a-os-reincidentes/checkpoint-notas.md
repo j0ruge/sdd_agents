@@ -466,3 +466,19 @@
 - 2026-12-24 10:25 · `R8` · No conteúdo de `7f52e8a583987bcb677d06709920bffd97ed01ef`, a suíte completa deu rc 0 em 23 etapas. As células R8, F4 e R7 deram `1 1 1`. O roteiro F4 de terminal deu rc 0 e registrou as fases `PR DOCS DOCS`. O TODO passou com 79 âncoras.
 - 2026-12-24 10:55 · `F4` · QA repetiu o roteiro após R8 em `450271b9a510ab686fa3c85b3bbebc74c0120c1c`. O runner devolveu PR, DOCS e DOCS. O worker conferiu essas três variantes no SHA publicado do PR simulado #412. A suíte passou em 23 etapas e os 20 Checks passaram, com F4, R7 e R8 em `1 1 1`.
 - 2026-12-24 11:24 · `R9` · REVIEW r5, achados #1 e #2. O runner avançou a PR e o worker devolveu ready no PR simulado #412 com exemplo legado em cerca de lista ou segunda marca em cerca aninhada. Os controles deram pend ou marca duplicada conforme o caso. Quatro asserções no checkpoint.
+- 2026-12-24 11:35 · `R9` · Base `04678a15da131db7c07b4210ff49e883c6b6be0c`: `tests/run-all.sh` rc 0 em 23 etapas. Antes da correção, os recortes F4 com as novas asserções deram rc 3 cada. O runner avançou a PR e o worker no PR simulado #412 deu ready nos dois casos da revisão. No controle inverso, o exemplo pend encobriu a checklist concluída em ambos. Sem exemplo, com duplicata de primeiro nível e com marca em código recuado fora de lista, os resultados esperados se mantiveram.
+- 2026-12-24 11:43 · `R9` · R9 sabotage: renomeia a declaração da função compartilhada → checklist legada pendente após cerca em lista, rc 1.
+- 2026-12-24 11:43 · `R9` · R9 sabotage: troca a linha de entrada por texto vazio → checklist legada pendente após cerca em lista, saída divergente.
+- 2026-12-24 11:43 · `R9` · R9 sabotage: usa a margem absoluta também dentro da cerca → marca duplicada na cerca aninhada, saída divergente.
+- 2026-12-24 11:43 · `R9` · R9 sabotage: usa a margem relativa também fora da cerca → menção inline em item fora da cerca, saída divergente.
+- 2026-12-24 11:43 · `R9` · R9 sabotage: retira a função compartilhada da leitura dos marcadores → checklist legada pendente após cerca em lista, rc 1.
+- 2026-12-24 11:43 · `R9` · R9 sabotage: retira a chamada que normaliza os marcadores → marca duplicada na cerca aninhada, saída divergente.
+- 2026-12-24 11:43 · `R9` · R9 sabotage: retira a função compartilhada da leitura da tabela → checklist legada pendente após cerca em lista, rc 1.
+- 2026-12-24 11:43 · `R9` · R9 sabotage: retira a proteção contra cercas na busca legada → checklist legada pendente após cerca em lista, saída divergente.
+- 2026-12-24 11:43 · `R9` · R9 sabotage: repõe a proteção legada que lê a linha bruta → checklist legada pendente após cerca em lista, saída divergente.
+- 2026-12-24 11:43 · `R9` · R9 sabotage: retira a saída da cerca no dedent → dedent encerra a cerca da lista, saída divergente.
+- 2026-12-24 11:43 · `R9` · R9 sabotage: retira a expansão de tabs → tab alcança a margem da cerca aninhada, saída divergente.
+- 2026-12-24 11:43 · `R9` · R9 sabotage: retira o controle de lista ordenada dentro de parágrafo → item 2 não interrompe o parágrafo, saída divergente.
+- 2026-12-24 11:43 · `R9` · R9 sabotage: mutante do catálogo retira a guarda compartilhada na busca legada → a sonda de pendência lê o exemplo e emite C|README.md.
+- 2026-12-24 11:43 · `R9` · Controles íntegros antes e depois. As cópias foram restauradas por cp. Cada chamada usou grupo próprio, prazo de 8 s e teto de 256 MiB. Aspas e declarações estruturam o programa awk. O sensor de sintaxe e as chamadas do leitor conferiram a montagem.
+- 2026-12-24 11:43 · `R9` · No conteúdo de `064ecafd19a4c1ee636d66a7bef2a7677fe40140`, a suíte deu rc 0 em 23 etapas e 165 sondas do worker. R9 deu 1 1 1 1 na saída das etapas. O F4 repetiu PR DOCS DOCS. A comparação deu zero divergências em 45 relatórios nos dois modos, e o TODO passou com 79 âncoras.

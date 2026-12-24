@@ -2,9 +2,9 @@
 missao: 20261221-l8a-os-reincidentes
 fase: EXEC
 status: done
-sessao: 01a2a81c-ef05-7ab1-9c09-17fea5a89bb2
-data: 2026-12-24 10:25
-gate: No conteúdo de `7f52e8a583987bcb677d06709920bffd97ed01ef`, `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` retornou rc 0 (`suite green`) em 23 etapas, com 159 sondas do worker, 1075 âncoras do catálogo e 3 casos nativos do Codex que exigem opt-in. As células R8, F4 e R7 deram `1 1 1` na saída das etapas da suíte. O roteiro Bash do F4 deu rc 0. `bash tests/check-todo.sh --anchors TODO.md` conferiu 79 âncoras.
+sessao: 01a2a870-d6bf-72d2-9df9-034fb26d225b
+data: 2026-12-24 11:43
+gate: No conteúdo de `064ecafd19a4c1ee636d66a7bef2a7677fe40140`, `tests/run-all.sh` deu rc 0 (`suite green`, 23 etapas, 165 sondas do worker e 1075 âncoras do catálogo). Os quatro sensores da célula R9 apareceram uma vez cada na saída das etapas (`1 1 1 1`). `bash tests/check-todo.sh --anchors TODO.md` conferiu 79 âncoras.
 ---
 
 # Handoff — EXEC — Os reincidentes
@@ -14,19 +14,17 @@ gate: No conteúdo de `7f52e8a583987bcb677d06709920bffd97ed01ef`, `SDD_MUTATION_
 
 ## TL;DR
 
-O R8 faz a DOCS e o `pr-ready` lerem a checklist marcada como uma só tabela.
-Formas ilegíveis mantêm a missão em DOCS e bloqueiam o PR. Um traço na célula de status é pendência.
-A suíte passou, as células R8, F4 e R7 deram `1 1 1` e os 24 mutantes direcionados foram detectados.
-A QA retoma pelo roteiro do F4 e pelas variantes do R8.
+O R9 faz a busca legada ignorar tabelas cercadas em listas e detecta a marca duplicada
+em cercas aninhadas. A suíte passou e a célula R9 deu `1 1 1 1`.
+A QA retoma pelos dois achados da revisão r5 e pelos controles no PR simulado #412.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado.
-- **Commit do conserto** `7f52e8a5` — valida a tabela marcada da DOCS.
-- **Árvore durante a suíte** alteração do R8 sobre `38256810e611c3e2c14520a15ba5932093bd8c6f`. O conteúdo testado foi commitado em `7f52e8a5`.
-- **Suíte** `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` → rc 0 em 23 etapas, 159 sondas do worker, 1075 âncoras do catálogo e 3 casos nativos do Codex pulados por opt-in.
-- **E2E** `E2E_CMD` vazio. Os retestes usaram Git local e o PR simulado #412.
-- **Sessão anterior interrompida** o boot apontou `.sdd/logs/20261221-l8a-os-reincidentes/QA-20261224-084408-73d1360c.stream.jsonl`. O arquivo existia e o Git abriu limpo.
+- **Commit do conserto** `064ecafd` — unifica a leitura das cercas da checklist DOCS.
+- **Árvore durante a suíte** alterações do R9 sobre `04678a15da131db7c07b4210ff49e883c6b6be0c`, commitadas em `064ecafd`.
+- **Suíte** `tests/run-all.sh` → rc 0 em 23 etapas, 165 sondas do worker e 1075 âncoras do catálogo. Os três casos nativos do Codex exigem opt-in.
+- **E2E** `E2E_CMD` vazio. As jornadas usaram Git local e o PR simulado #412.
 
 ## O que foi feito
 
@@ -167,6 +165,24 @@ A QA retoma pelo roteiro do F4 e pelas variantes do R8.
   de até 45 s com o mesmo teto de memória e restauração por cópia. Os casos estão nas
   notas de execução do R8.
 
+### Retorno da REVIEW r5 — R9
+
+- `064ecafd` — A busca legada e a contagem de marcas usam o mesmo leitor de cercas em listas.
+  A tabela do exemplo fica fora da busca legada. A marca em cerca aninhada conta pela
+  margem do item, e duas ocorrências recusam o relatório nos dois verbos.
+- Em `04678a15da131db7c07b4210ff49e883c6b6be0c`, a suíte de base passou. Os recortes F4 com
+  as novas asserções deram rc 3 cada antes da alteração do leitor. Ambos liberaram os
+  dois relatórios do achado e recusaram, no controle inverso, a checklist legada completa
+  precedida de exemplo pendente. Com o conserto os dois recortes deram rc 0.
+- O leitor produziu a mesma saída nos dois modos para os 45 relatórios versionados
+  antes e depois do R9. O roteiro F4 repetiu as fases `PR DOCS DOCS`.
+- As degradações da função compartilhada e da guarda legada usaram cópias protegidas por
+  grupo de processos próprio, prazo de 8 s e teto de 256 MiB por chamada. Os 11 casos
+  passaram no controle íntegro e após a restauração por cópia. O mutante correspondente
+  do catálogo também fez a sonda legada ler a tabela de exemplo.
+- As duas âncoras do TODO deslocadas pela nova matriz em `tests/check-worker.sh` foram
+  reposicionadas. O verificador conferiu as 79 âncoras.
+
 ## Artefatos
 
 | Arquivo | O que contém |
@@ -200,6 +216,18 @@ Leia [00-missao.md](00-missao.md), [01-plano.md](01-plano.md) e
 [checkpoint.md](checkpoint.md) nesta ordem. Na raiz do kit, com Bash, Git, Python 3 e jq,
 rode `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` e
 `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md`.
+
+Comece pelos [dois achados da REVIEW r5](40-review-r5.md#achados-da-rodada) e pela célula R9.
+Em `bash tests/check-gates.sh`, confirme a fase `DOCS` e o status `pend` quando a checklist
+legada segue uma tabela de exemplo cercada em lista. Para a dupla marca em cerca aninhada,
+confirme `DOCS` com `multiple sdd:docs-checklist markers`. A checklist legada concluída deve
+chegar a PR mesmo quando o exemplo traz `pend`.
+
+Em `bash tests/check-worker.sh`, os mundos `docs-list-fence-*` exercitam o PR simulado #412.
+Confira as mesmas duas recusas, com rc 1, diagnóstico e SHA publicado. Os controles de
+checklist legada concluída e marca única válida devem retornar exatamente `ready <sha>`.
+Confirme também a recusa da marca duplicada em cerca de primeiro nível e a leitura válida
+com a marca extra em código recuado fora de lista. A célula R9 deve imprimir `1 1 1 1`.
 
 Repita a jornada abaixo do F4 depois do R8. Em seguida, confira a célula R8 e os casos
 `closed DOCS checklist` em `tests/check-gates.sh`. Traços e linhas com `pend` citam
@@ -286,7 +314,7 @@ O teste usa um repositório Git temporário.
 
 ## Achados fora de escopo
 
-O R8 encerrou sem novos achados fora de escopo.
+R8 e R9 encerraram sem novos achados fora de escopo.
 
 A primeira execução da suíte com o conserto do R7 registrou `QA EXEC REVIEW` no teste que exige
 `QA EXEC REVIEW DOCS` para verificar o fechamento de QA sem sessão. O recorte repetido três
