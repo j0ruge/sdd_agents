@@ -3842,6 +3842,7 @@ assert_why "DOCS reports duplicate checklist markers even inside examples" "DOCS
 git add -- "$MDIR/45-docs.md" && git commit -qm "chore: DOCS checklist separated from its marker"
 assert_why "DOCS reports an unreadable checklist after its marker" "DOCS" "no drift table the gate can read"
 
+bare_bullet_checks=0
 while read -r variant expected_phase expected_reason; do
   {
     case "$variant" in
@@ -3853,6 +3854,18 @@ while read -r variant expected_phase expected_reason; do
         ;;
       duplicate-list) printf '%s\n' '- ~~~md' "  $docs_marker" '  ~~~' '' ;;
       duplicate-nested) printf '%s\n' '- Example' '' '  - ~~~md' "    $docs_marker" '    ~~~' '' ;;
+      duplicate-bare-bullet-*|bullet-with-text|clean-bare-bullet|bare-bullet-in-paragraph)
+        item='-'
+        example="$docs_marker"
+        case "$variant" in
+          duplicate-bare-bullet-plus) item='+' ;;
+          duplicate-bare-bullet-star) item='*' ;;
+          bullet-with-text) item='- Example' ;;
+          clean-bare-bullet) example='Example.' ;;
+          bare-bullet-in-paragraph) printf '%s\n' 'A paragraph'; item='+' ;;
+        esac
+        printf '%s\n' "$item" '    ~~~md' "    $example" '    ~~~' ''
+        ;;
       duplicate-bare-ordered|duplicate-ordered-with-text|clean-bare-ordered|bare-ordered-in-paragraph)
         item='10.'
         example="$docs_marker"
@@ -3887,6 +3900,9 @@ while read -r variant expected_phase expected_reason; do
   fi
   if [[ "$docs_phase" == "$expected_phase" && "$docs_reason" == *"$expected_reason"* ]]; then
     pass "$label"
+    if [[ "$variant" == duplicate-bare-bullet-* ]]; then
+      bare_bullet_checks=$((bare_bullet_checks + 1))
+    fi
   else
     fail "$label" "$expected_phase, $expected_reason" "$docs_phase, $docs_reason"
   fi
@@ -3901,7 +3917,14 @@ duplicate-ordered-with-text DOCS has multiple sdd:docs-checklist markers
 clean-bare-ordered PR drift checklist complete
 bare-ordered-in-paragraph PR drift checklist complete
 marked-indented-code PR drift checklist complete
+duplicate-bare-bullet-dash DOCS has multiple sdd:docs-checklist markers
+duplicate-bare-bullet-plus DOCS has multiple sdd:docs-checklist markers
+duplicate-bare-bullet-star DOCS has multiple sdd:docs-checklist markers
+bullet-with-text DOCS has multiple sdd:docs-checklist markers
+clean-bare-bullet PR drift checklist complete
+bare-bullet-in-paragraph PR drift checklist complete
 CASES
+assert_eq 'DOCS holds the phase for duplicate checklist markers in bare bullet items' 3 "$bare_bullet_checks"
 
 # R8 starts each world with a green example and a separate marked checklist.
 closed_checklist_fails=0

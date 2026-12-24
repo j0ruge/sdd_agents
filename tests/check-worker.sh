@@ -2321,6 +2321,7 @@ else
   fail 'pr-ready refuses pending DOCS behind a fenced checklist marker' 'the actual pending row blocks both reports' "$got"
 fi
 
+bare_bullet_checks=0
 while read -r variant expected_rc expected_reason; do
   {
     case "$variant" in
@@ -2332,6 +2333,18 @@ while read -r variant expected_rc expected_reason; do
         ;;
       duplicate-list) printf '%s\n' '- ~~~md' "  $docs_marker" '  ~~~' '' ;;
       duplicate-nested) printf '%s\n' '- Example' '' '  - ~~~md' "    $docs_marker" '    ~~~' '' ;;
+      duplicate-bare-bullet-*|bullet-with-text|clean-bare-bullet|bare-bullet-in-paragraph)
+        item='-'
+        example="$docs_marker"
+        case "$variant" in
+          duplicate-bare-bullet-plus) item='+' ;;
+          duplicate-bare-bullet-star) item='*' ;;
+          bullet-with-text) item='- Example' ;;
+          clean-bare-bullet) example='Example.' ;;
+          bare-bullet-in-paragraph) printf '%s\n' 'A paragraph'; item='+' ;;
+        esac
+        printf '%s\n' "$item" '    ~~~md' "    $example" '    ~~~' ''
+        ;;
       duplicate-bare-ordered|duplicate-ordered-with-text|clean-bare-ordered)
         item='10.'
         example="$docs_marker"
@@ -2365,6 +2378,9 @@ while read -r variant expected_rc expected_reason; do
   GHFX="$BOX/ghfx/$world" PATH="$BOX/stub-ready:$PATH" worker pr-ready "$MD" "$PRN"
   if [[ "$W_RC" == "$expected_rc" && "$W_OUT" == "$expected" ]]; then
     pass "$label"
+    if [[ "$variant" == duplicate-bare-bullet-* ]]; then
+      bare_bullet_checks=$((bare_bullet_checks + 1))
+    fi
   else
     fail "$label" "rc $expected_rc, $expected" "rc $W_RC, $W_OUT"
   fi
@@ -2378,7 +2394,19 @@ duplicate-bare-ordered 1 has multiple sdd:docs-checklist markers
 duplicate-ordered-with-text 1 has multiple sdd:docs-checklist markers
 clean-bare-ordered 0
 marked-indented-code 0
+duplicate-bare-bullet-dash 1 has multiple sdd:docs-checklist markers
+duplicate-bare-bullet-plus 1 has multiple sdd:docs-checklist markers
+duplicate-bare-bullet-star 1 has multiple sdd:docs-checklist markers
+bullet-with-text 1 has multiple sdd:docs-checklist markers
+clean-bare-bullet 0
+bare-bullet-in-paragraph 0
 CASES
+label='pr-ready refuses duplicate checklist markers in bare bullet items at the published head'
+if [ "$bare_bullet_checks" -eq 3 ]; then
+  pass "$label"
+else
+  fail "$label" '3 bare bullet items refused' "$bare_bullet_checks bare bullet items refused"
+fi
 
 got=""
 for variant in dash split marker-prefix marker-suffix list-fenced-marker list-dedent-marker list-body-dedent-marker escaped-verified; do
