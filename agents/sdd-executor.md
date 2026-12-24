@@ -89,7 +89,10 @@ mark your increment `blocked`, name the paths, and stop; whose change it is, the
 What else you found goes in one line of `checkpoint-notas.md`, and in the handoff when this is the
 last increment.
 
-Before touching anything, run `TEST_CMD`.
+Before touching anything, run `TEST_CMD`. The exception is a boot prompt that says `TEST_CMD`
+already ran green on this commit: while `git rev-parse HEAD` still answers the commit it names and
+`git status --porcelain` is empty, that run is this baseline, and you go straight to § 3. It says
+nothing about the tree after your first edit: the full suite of your increment is still yours to run.
 
 - **Red because of an earlier increment** → you do not fix it and you do not carry on. Mark that
   earlier increment `blocked` in the checkpoint, append what broke to the execution notes,

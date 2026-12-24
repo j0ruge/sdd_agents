@@ -7934,6 +7934,81 @@ assert_eq "the boot prompt carries the phase reason" "1" \
 assert_eq "a phase the runner did not derive says so in the boot" "forced:1 borrowed:0" \
   "forced:$(grep -cF 'Why this phase: forced from the CLI' <<< "$NW4_DOCS") borrowed:$(grep -cF 'still to execute' <<< "$NW4_DOCS")"
 
+echo "== the boot prompt names the suite the gate just ran green on this commit =="
+# In 20261221-l8a-os-reincidentes every QA session opened on the commit gate_EXEC had just run the
+# suite on, and ran it again: ten suites of ~31 min. The runner now says what it measured. Every
+# world but the first is one where the sentence would be false, or where nobody measured anything.
+green_note() { # green_note <dir> <phase> — "<note lines> <names HEAD> <the log it names exists>"
+  local out sha log
+  out="$( cd "$1" && "$SDD" boot "$MISSION" "$2" 2>/dev/null )" || true
+  sha="$(git -C "$1" rev-parse HEAD)"
+  log="$(sed -n 's/^  its output: //p' <<< "$out")"
+  printf '%s %s %s' "$(grep -cF 'TEST_CMD already ran green on this commit' <<< "$out")" \
+    "$(grep -cF "green on this commit, $sha," <<< "$out")" "$([ -n "$log" ] && [ -f "$log" ] && echo log || echo no-log)"
+}
+GN1="$OUTSIDE/green-exec"
+nowork_world "$GN1" "done" '{sha}' 0
+assert_eq "the boot names the suite the gate ran green on this commit, and its log" "1 1 log" "$(green_note "$GN1" EXEC)"
+# QA is the phase that pays: with the handoff in place gate_EXEC passes on its suite and QA opens.
+GN2="$OUTSIDE/green-qa"
+nowork_world "$GN2" "done" '{sha}' 1
+assert_eq "and the QA session opened right after gate_EXEC reads it too" "1 1 log" "$(green_note "$GN2" QA)"
+# REVIEW keeps its own evidence contract (review_suite_offer), and DOCS runs no suite.
+assert_eq "a phase that has another contract or runs no suite is told nothing" "0 0 no-log|0 0 no-log" \
+  "$(green_note "$GN2" REVIEW)|$(green_note "$GN2" DOCS)"
+# The same sentence through a real `sdd run`: what the session is handed, not what `sdd boot` prints.
+cat > "$OUTSIDE/stub/claude" <<STUB
+#!/usr/bin/env bash
+printf '%s\\n' "\$*" > "$OUTSIDE/green-prompt"
+cat "$STREAM_SAMPLE"
+STUB
+chmod +x "$OUTSIDE/stub/claude"
+GN2_SHA="$(git -C "$GN2" rev-parse HEAD)"
+( cd "$GN2" && "$SDD" run "$MISSION" --max-phases 1 ) >/dev/null 2>&1 || true
+assert_eq "and a real run hands it to the QA session" "phase:1 note:1" \
+  "phase:$(grep -cF 'You are in phase QA' "$OUTSIDE/green-prompt") note:$(grep -cF "already ran green on this commit, $GN2_SHA," "$OUTSIDE/green-prompt")"
+# QA opens a fix, and EXEC is next on the commit gate_QA has just measured. With an interface the
+# E2E runs AFTER the suite, so the note has to survive it and still name the suite's own log.
+GN9="$OUTSIDE/green-qa-to-exec"
+NW_E2E="true" nowork_world "$GN9" "done" '{sha}' 1
+cat > "$OUTSIDE/stub/claude" <<STUB
+#!/usr/bin/env bash
+printf '%s\\n' "\$*" > "$OUTSIDE/green-prompt"
+if [ ! -d "$GN9/docs/qa/reports" ]; then
+  mkdir -p "$GN9/docs/qa/charters" "$GN9/docs/qa/reports"
+  printf 'charter\\n' > "$GN9/docs/qa/charters/c1.md"
+  printf -- '- **Started:** 2026-01-01 · **Status:** closed\\n' > "$GN9/docs/qa/reports/2026-01-01-r.md"
+  printf -- '---\\nfase: QA\\nstatus: done\\ngate: walked\\n---\\n\\n## TL;DR\\n\\nOne fix.\\n' > "$GN9/docs/handoffs/$MISSION/30-handoff-qa.md"
+  printf '| F1 | the fix | \`true\` → 0 | pending | — |\\n' >> "$GN9/docs/handoffs/$MISSION/checkpoint.md"
+  git -C "$GN9" add -A && git -C "$GN9" commit -qm "qa: opens F1"
+fi
+cat "$STREAM_SAMPLE"
+STUB
+( cd "$GN9" && "$SDD" run "$MISSION" --max-phases 2 ) >/dev/null 2>&1 || true
+assert_eq "the EXEC session a QA fix opens reads the suite of gate_QA, not its E2E" \
+  "phase:1 note:1 log:gate-qa-test" \
+  "phase:$(grep -cF 'You are in phase EXEC' "$OUTSIDE/green-prompt") note:$(grep -cF "already ran green on this commit, $(git -C "$GN9" rev-parse HEAD)," "$OUTSIDE/green-prompt") log:$(sed -n 's@^  its output: .*/\(gate-[a-z]*-[a-z0-9]*\)-.*@\1@p' "$OUTSIDE/green-prompt")"
+GN3="$OUTSIDE/green-not-run"
+nowork_world "$GN3" pending
+assert_eq "a gate that did not reach the suite says nothing" "0 0 no-log" "$(green_note "$GN3" EXEC)"
+GN4="$OUTSIDE/green-red-suite"
+NW_TEST="exit 1" nowork_world "$GN4" "done" '{sha}' 0
+assert_eq "a red suite is never named as green" "0 0 no-log" "$(green_note "$GN4" EXEC)"
+GN5="$OUTSIDE/green-dirty"
+nowork_world "$GN5" "done" '{sha}' 0
+printf 'edited\n' >> "$GN5/file.txt"
+assert_eq "a suite that ran over uncommitted work is not a suite of the commit" "0 0 no-log" "$(green_note "$GN5" EXEC)"
+GN8="$OUTSIDE/green-suite-restores"
+NW_TEST="git checkout -q -- file.txt" nowork_world "$GN8" "done" '{sha}' 0
+printf 'edited\n' >> "$GN8/file.txt"
+assert_eq "not even when the suite put the tree back" "0 0 no-log" "$(green_note "$GN8" EXEC)"
+GN6="$OUTSIDE/green-suite-writes"
+NW_TEST="echo x > '$OUTSIDE/green-suite-writes/left-behind'" nowork_world "$GN6" "done" '{sha}' 0
+assert_eq "nor is one that left the tree dirty" "0 0 no-log" "$(green_note "$GN6" EXEC)"
+GN7="$OUTSIDE/green-suite-commits"
+NW_TEST="git commit --allow-empty -qm moved" nowork_world "$GN7" "done" '{sha}' 0
+assert_eq "nor one that moved HEAD while it ran" "0 0 no-log" "$(green_note "$GN7" EXEC)"
+
 echo "== no-work: an unreadable checkpoint cell stops the line before any session =="
 # The incident, in its unrecoverable variant: a `done` row whose Commit cell names a commit that
 # does not exist. The phase is EXEC, and no EXEC session can have anything to execute — the stub

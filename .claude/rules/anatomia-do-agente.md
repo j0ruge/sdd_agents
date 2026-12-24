@@ -217,6 +217,9 @@ missão e válido além dela: `Edit` sem `Read` prévio **passa** em sessão int
 em `claude -p` headless, que é o regime de toda fase — intuição colhida interativamente não
 transfere para a fase (US$ 0,045 para descobrir).
 
+O boot da EXEC e o da QA dizem quando o runner acabou de rodar o `TEST_CMD` verde no mesmo commit, com a árvore
+limpa (`green_suite_note`, lido de `run_check_cmd`): o commit e o log, e a sessão não repete a suíte. É aviso, nunca
+gate; cada gate segue rodando a suíte. Limite: arquivo ignorado pelo git não é olhado.
 O boot da REVIEW pode carregar o resultado integral observado pelo dono da invocação.
 O revisor confirma o mesmo checkout limpo, SHA, comando, modo e insumos antes de usar a prova.
 Quando a conferência falha, executa o `TEST_CMD` integral.

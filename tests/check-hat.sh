@@ -341,6 +341,16 @@ executor_agent_probes() {
      && grep -qF 'is not an earlier increment' <<< "$left" && grep -qF 'checkpoint-notas.md' <<< "$left"; then
     pass "hat: the executor reads what an earlier session left before TEST_CMD, and a red the leftovers explain is not an earlier increment's"
   else fail "hat: sdd-executor reads what an earlier session left after TEST_CMD, calls a red the leftovers explain an earlier increment's, or no longer says where the finding goes before the last increment"; fi
+  # The runner tells the session when it has just run the suite green on this commit
+  # (green_suite_note). Read as a BLOCK, from the TEST_CMD line to the list under it: a hat that
+  # still orders the run unconditionally beats the boot, and one that waives it without the two
+  # conditions waives it over an edited tree.
+  local base
+  base="$(awk '/^Before touching anything, run `TEST_CMD`/ { on = 1 } on && /^- / { exit } on' <<< "$s2")"
+  if grep -qF 'already ran green on this commit' <<< "$base" && grep -qF 'git rev-parse HEAD' <<< "$base" \
+     && grep -qF 'git status --porcelain' <<< "$base" && grep -qF 'that run is this baseline' <<< "$base"; then
+    pass "hat: the executor takes the green suite the boot names as its baseline, on the same commit with nothing uncommitted"
+  else fail "hat: sdd-executor runs the suite the boot already names green, or waives it without checking the commit and the clean tree"; fi
   # The review of PR #391 (CodeRabbit): the same block said "undo what you did not write", with a
   # half-written file among the leftovers. While an increment is pending, gate_EXEC answers before
   # it looks at the tree, so a session opens over an uncommitted edit of the human's and was told to
@@ -879,6 +889,12 @@ qa_agent_probes() {
   else
     fail "hat: sdd-qa no longer puts the declared qa: skipped case on both paths of section 0, pointing at the confirmation of section 2"
   fi
+  local s6
+  s6="$(awk '/^## 6\. /{s=1; next} s && /^## /{s=0} s' "$ROOT/agents/sdd-qa.md")"
+  if grep -qF 'already ran green on this commit' <<< "$s6" && grep -qF 'cite that commit and log' <<< "$s6" \
+     && grep -qF 'git rev-parse HEAD' <<< "$s6" && grep -qF 'git status --porcelain' <<< "$s6"; then
+    pass "hat: the qa hat cites the green suite the boot names instead of running it again, on the same commit with nothing uncommitted"
+  else fail "hat: sdd-qa runs again the suite the boot already names green, or cites it without checking the commit and the clean tree"; fi
 }
 
 command_worktree_probes() {

@@ -830,6 +830,31 @@ mut_BOOT_reason_dropped() {
   sed -i '/^boot_prompt() {/,/^}/ s@^\$why_line\$leftover_block$@$leftover_block@' "$1"
 }
 
+# The boot stops naming the suite the gate has just run green, and EXEC and QA run it again.
+mut_BOOT_green_suite_dropped() {
+  sed -i '/^boot_prompt() {/,/^}/ s@^\$why_line\$leftover_block\$(green_suite_note "\$step")$@$why_line$leftover_block@' "$1"
+}
+
+# A red suite is named green: the session starts on a broken tree and is told it has a baseline.
+mut_BOOT_green_suite_red_counts() {
+  sed -i 's@^  if \[ "\$rc" = 0 \] && \[ -n "\$clean_before" \]; then GREEN_SUITE_HEAD@  if [ -n "$clean_before" ]; then GREEN_SUITE_HEAD@' "$1"
+}
+
+# A suite that ran over uncommitted work and put the tree back is named as a suite of the commit.
+mut_BOOT_green_suite_dirty_before() {
+  sed -i 's@GREEN_SUITE_HEAD="" clean_before="\$(clean_head)"; fi$@GREEN_SUITE_HEAD="" clean_before="$(git -C "$REPO_ROOT" rev-parse HEAD)"; fi@' "$1"
+}
+
+# The reader no longer compares: a suite that moved HEAD, or left the tree dirty, is still quoted.
+mut_BOOT_green_suite_uncompared() {
+  sed -i '/^green_suite_note() {/,/^}/ s@ && \[ "\$(clean_head)" = "\$GREEN_SUITE_HEAD" \] || return 0$@ || return 0@' "$1"
+}
+
+# Every phase reads it, REVIEW included, beside the evidence contract that is REVIEW's own.
+mut_BOOT_green_suite_every_phase() {
+  sed -i '/^green_suite_note() {/,/^}/ s@^  case "\$1" in EXEC|QA|QA:\*) ;; \*) return 0 ;; esac$@  :@' "$1"
+}
+
 # Door 1 of no-work goes: cmd_run derives EXEC over an unreadable cell and buys the session, whose
 # no-op commit moves HEAD and buys the next — the incident of issues #54/#55, to the budget ceiling.
 mut_RUN_no_work_door1_blind() {
@@ -8162,6 +8187,11 @@ CATALOG=(
   RUN_phase_reason_unlogged
   RUN_derive_in_subshell
   BOOT_reason_dropped
+  BOOT_green_suite_dropped
+  BOOT_green_suite_red_counts
+  BOOT_green_suite_dirty_before
+  BOOT_green_suite_uncompared
+  BOOT_green_suite_every_phase
   RUN_no_work_door1_blind
   RETRY_no_work_blind
   EXEC_cell_marker_never_armed

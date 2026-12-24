@@ -249,7 +249,10 @@ installs the agents and the config there but never the templates:
   **with interface**: the report name, the count of sessions walked, the `E2E_CMD` output;
   **without interface**: the command of each journey you walked and what you observed, plus the
   `TEST_CMD` output. In this second case the `gate:` is what the runner measures (§0) — empty, and
-  the phase does not close;
+  the phase does not close. When the boot prompt says `TEST_CMD` already ran green on this commit,
+  cite that commit and log instead of running the suite again, while `git rev-parse HEAD` still
+  answers that commit and `git status --porcelain` is empty: a journey you walked, or a spec you
+  wrote, that changed the tree ends the exception;
 - `qa_tested_head`: the full commit SHA obtained from `git rev-parse HEAD` when you assess
   the tree. Record it for a walked journey and for a confirmed skip;
 - **TL;DR** in ≤5 lines: how many journeys walked, how many findings, how many became specs, how

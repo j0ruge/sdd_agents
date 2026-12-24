@@ -4,6 +4,25 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-24 — A sessão não repete a suíte que o runner acabou de rodar
+
+Pedido do dono: não repetir a suíte à toa. O gate roda o `TEST_CMD` para decidir a fase, e a sessão que ele
+abria no mesmo commit rodava tudo de novo.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Sessões de QA do L8a que repetiram a suíte | 11 de 11; em 10, sem nenhum commit depois da suíte do gate | a medir na próxima missão com esta versão |
+| Preço de cada repetição | mediana de 31 min (21 suítes de gate do L8a); 442 s desde o #643 | zero, quando o commit é o mesmo e a árvore está limpa |
+| O que o boot de EXEC e QA diz sobre a suíte do gate | nada | o commit e o log, em corrida real com sessão simulada |
+
+A suíte da sessão às vezes corria ao lado de outro trabalho dela, então a soma das repetições é o teto do ganho,
+não o ganho. O número real sai da próxima missão.
+
+**Preço.** A sessão confia numa execução que não foi dela. Se ler errado, perde a própria base e não ganha nada:
+todo gate continua rodando a suíte. Arquivo ignorado pelo git não é olhado. A REVIEW fica fora, com o contrato dela.
+
+**Sensores:** `tests/check-autonomy.sh` (11 asserções, cinco mutantes `mut_BOOT_green_suite_*`) e `tests/check-hat.sh`.
+
 ## 2026-12-24 — A suíte e os Checks rodam lado a lado
 
 **PR** #643. Pedido do dono: no L8a, a espera por teste passou do tempo de trabalho.
