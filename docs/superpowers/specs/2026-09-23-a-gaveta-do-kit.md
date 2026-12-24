@@ -25,6 +25,7 @@
 | F10 | Reincidência no `TODO.md` | nasceu de um pedido do dono no relay do `/sdd-plan` da 3.4b do `dotp-remake` (2026-10-23): o achado que volta ganha a linha `RECURRED`, medida pelo `tests/check-todo.sh` (regra 6), e a issue espelhada ganha a label `reincidente`; ADR 0020, proposta. [spec](2026-10-23-reincidencia-no-todo-design.md) · [plano](../plans/2026-10-23-reincidencia-no-todo.md), 9 tarefas em duas partes. **Parte 1 (o kit) em execução** no worktree `~/repos/sdd_agents-reincidencia` (`feat/reincidencia-no-todo`), com as Tasks 1–4 feitas: o sensor (`fc69e16`, `5745b51`), o formato e a regra nos escritores (`b0c80aa`, `50cbe96`), o ADR (`a97f21b`, `ed95165`) e a migração das três voltas escritas à mão no `TODO.md` do kit (`a48f7f4`); a revisão final do branch pediu um conserto, feito no mesmo branch (a gramática e a dobra da duplicata no template, a obrigação do `--fix` do espelho no ADR e no Task 7) | o PR da Parte 1 (Task 5) com `@codex review`, o carimbo e o merge humano; a Parte 2 (o espelho e o `retrofit-watch`, em `~/repos/skills`) só abre com a Parte 1 na `main`, e até ela sair o `--fix --write` do espelho não roda num `TODO.md` com `RECURRED` de mais de 120 caracteres | o PR da Parte 1 e a revisão dele |
 | F11 | Vários kits ao mesmo tempo | nasceu de um pedido do dono em 2026-10-24, no fim da 3.4b do `dotp-remake`; desenho não iniciado ([§ F11](#f11--vários-kits-ao-mesmo-tempo)) | planejar com o dono pelo `/sdd-plan`: o que cada corrida fixa, e o que muda no ledger, na guarda do kit e na janela do juiz | **decisão humana** |
 | F12 | Na direção do CompozyOS | nasceu de um pedido do dono em 2026-12-24: o CompozyOS é a fonte de inspiração do kit ([regra](../../../.claude/rules/fonte-de-inspiracao.md), [estudo](2026-12-24-a-direcao-do-compozyos.md)). O estudo escolhe cinco adoções em ordem de ganho, e o dono aprovou as cinco em 2026-12-24, com o kit simples. A 2 está no #645 | a adoção 1 (fechar a classe, não o caso), depois a 4 e a 5, uma por vez e com a medida de cada uma | a 3 é a F11: direção aprovada, desenho com o dono |
+| F13 | O worker sempre ligado | nasceu de um pedido do dono em 2026-12-24: o worker acha sozinho as issues do GitHub e do Jira dos projetos que o dono mandar vigiar, e trata as tarefas que aparecerem; desenho não iniciado ([§ F13](#f13--o-worker-sempre-ligado)) | nada agora: vem depois da fila da campanha, da F11 e das adoções da F12 | **decisão humana** no desenho (`/sdd-plan`) |
 
 Fechados, para ninguém reabrir: o laço do fingerprint (#54–#56 → missão
 `20260922-o-motivo-da-fase`, PR #57, merge `2258e53`); o fluxo `develop → staging → main` com o
@@ -456,6 +457,40 @@ segue adiada: as duas podem acabar no mesmo desenho, e quem planejar decide.
 
 ---
 
+## F13 — O worker sempre ligado
+
+Pedido do dono em 2026-12-24, para depois: o worker vai sozinho às issues do GitHub e do Jira dos projetos que o dono
+mandar vigiar e trata as tarefas que forem aparecendo. A referência é o CompozyOS
+([regra](../../../.claude/rules/fonte-de-inspiracao.md)).
+
+**Como eles fazem** (li os arquivos dos agentes no commit `0807f002`; não executei nada):
+
+- **O modelo não fica perguntando.** O programa consulta o GitHub num intervalo e em horário definido, guarda até onde
+  já leu, e só abre sessão quando há issue nova
+  ([`issue-watch/HEARTBEAT.md`](https://github.com/compozy/compozy/blob/0807f002219452a1cb14dfe6de02f2f3ba2012fa/.compozy/profiles/default/agents/issue-watch/HEARTBEAT.md)). No arquivo lido essa consulta está desligada.
+- **Dois níveis de autonomia.** Um agente só propõe, e o dono manda
+  ([`issue-watch/AGENT.md`](https://github.com/compozy/compozy/blob/0807f002219452a1cb14dfe6de02f2f3ba2012fa/.compozy/profiles/default/agents/issue-watch/AGENT.md)). Outro faz a triagem a cada 5 horas sem ninguém: responde, fecha
+  a inválida ou repetida e passa a tarefa pequena adiante ([`issue-triage/AGENT.md`](https://github.com/compozy/compozy/blob/0807f002219452a1cb14dfe6de02f2f3ba2012fa/.compozy/profiles/default/agents/issue-triage/AGENT.md)).
+- **Um registro do que já foi visto**, uma linha por issue, e a conferência de que ninguém já cuida dela (PR aberto,
+  sessão viva).
+- **O texto da issue é dado, nunca ordem.** Para nós isso é obrigatório: este repositório é público, e qualquer pessoa
+  pode abrir uma issue.
+- **Jira:** não achei nada nos arquivos lidos. Essa parte é nossa.
+
+**O que já temos:** a delegação assinada com níveis e tetos (ADR 0022) e o desenho do `tick` disparado por temporizador
+do sistema (W5 e W6 da F6), deixado de lado sem ser recusado.
+
+**A decidir com o dono no desenho:**
+
+- temporizador do sistema que acorda, olha e sai, ou programa que fica rodando. O primeiro talvez baste (inferência:
+  eles também trabalham por intervalo) e cabe no kit como ele é; o segundo revisa o princípio 6 do `CLAUDE.md`;
+- quais projetos, e que tipo de tarefa ele pode pegar sem perguntar;
+- quem aprova o plano, qual o teto de gasto por dia e como ele avisa.
+
+**Antes disso:** o kit fixo por corrida (F11) e corridas que terminem sem alguém vigiando (adoções 1 e 4 da F12).
+
+---
+
 ## Ordem sugerida
 
 **O que as fontes já decidem:** o worker só voltava com os fluxos limpos (F6; voltou por decisão do
@@ -479,3 +514,4 @@ terminal do humano; e qualquer PR do kit segue abrir → todos os revisores → 
    `20261004-lote-4-a-catraca-zera` ou por decisão escrita (§ F3).
 5. F1-P1 com ADR; depois decidir o F1-P4.
 6. F6 em construção desde 2026-11-17 (ADR 0022); F7 depois do worker.
+7. F13 depois da F11 e das adoções 1 e 4 da F12 (recomendação de 2026-12-24).

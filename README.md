@@ -339,7 +339,9 @@ kit's source of inspiration.
   silent session instead of a long one, a closed format for the contracts a gate reads, and a kit version pinned per
   run.
 
-The kit adapts the ideas and stays a script without a daemon, a database or screens. The
+On the roadmap, with CompozyOS as the reference: a worker that is always on and picks up new GitHub and Jira issues of
+the projects it is asked to watch. Until that is designed, the kit stays a script without a daemon, and it adds no
+database or screens. The
 [study](docs/superpowers/specs/2026-12-24-a-direcao-do-compozyos.md) (in Portuguese) says what was read, what was
 measured and what we chose not to copy.
 

@@ -85,7 +85,8 @@ bash, `jq`, Git e no `bin/sdd-codex` que já existe.
 
 ## O que não copiar
 
-- **Daemon, banco, API e telas.** A sessão que sobrevive ao terminal, a retomada fina e o painel vêm dessas peças. O
+- **Banco, API e telas.** O programa sempre ligado fica para depois: o dono o pôs no roadmap em 2026-12-24 (F13 da
+  [gaveta](2026-09-23-a-gaveta-do-kit.md)). A sessão que sobrevive ao terminal, a retomada fina e o painel vêm dessas peças. O
   preço está escrito lá: reinício com mediana de 50 s e máximo de 874 s
   ([`L-041`](https://github.com/compozy/compozy/blob/0807f002219452a1cb14dfe6de02f2f3ba2012fa/docs/_memory/lessons/L-041-restart-cost-scales-with-change-and-every-phase-is-bounded.md)).
 - **Agente como juiz no lugar do gate**, e merge com `approve-all`.

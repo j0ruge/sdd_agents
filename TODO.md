@@ -116,6 +116,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Contrato e configuração
 
+- [ ] **Ninguém confere de tempos em tempos se o que usamos de terceiros tem versão nova** —
+  `bin/sdd:8828` (`KIT_THIRD_PARTY_SKILLS`) — skills, plugins e ferramentas externas (a lista está em *Credits* do
+  `README.md`) só mudam quando alguém lembra. Direção: conferência periódica, com aviso quando vencer (proposta: a cada
+  30 dias, pelo `sdd health`), que lista o que tem versão nova. Atualizar um de cada vez, lendo o que mudou, com a
+  suíte e o `sdd health` verdes antes e depois, e com a versão anterior guardada para voltar.
+  — descoberto por `Claude`, a pedido do dono (2026-12-24)
+
 - [ ] **A leitura de R3 aceita linhas de blocos HTML** —
   `tests/check-checkpoint.sh:1297` (`markdown_atx(text)`) — Na r9, o leitor emitiu R3 dentro de `<pre>`.
   R20 retirou esse leitor da sonda de saúde. Direção: conferir o encerramento da tabela no replay atual.
