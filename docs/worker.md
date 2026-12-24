@@ -480,9 +480,9 @@ naming the first that fails:
    proposals still under verification. A pending checklist status blocks readiness even when every
    proposed excerpt is applied. The checklist starts directly after the standalone
    `<!-- sdd:docs-checklist -->` marker outside fenced code, allowing blank lines in between.
-   The marker accepts up to three leading spaces and trailing spaces or tabs. A second marker
-   line blocks readiness even inside a fence indented under a bare list marker such as `10.`,
-   `-`, `+` or `*`. A marked table has one `Status`
+   The marker accepts up to three leading spaces and trailing spaces or tabs. The marker
+   on a second line blocks readiness wherever it is: an example, a quote, a sentence or a table
+   cell. A marked table has one `Status`
    column, one separator immediately below the header and at least one data row. Each line starts with `|`
    after up to three spaces and has the header's number of cells. Write `\|` for a literal pipe
    inside a cell. A dash in a data row's `Status` is pending. The first blank line or end of file

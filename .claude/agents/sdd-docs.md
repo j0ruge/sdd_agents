@@ -90,6 +90,7 @@ row per area the diff touched:
 
 ## Drift checklist
 
+<!-- sdd:docs-checklist -->
 | Area touched by the diff | Corresponding document | Status | Evidence |
 |---|---|---|---|
 | `src/<module>/serializer.ts` | `docs/contracts.md` | ✅ | updated in commit `abc1234` |
@@ -99,7 +100,15 @@ row per area the diff touched:
 
 Checklist rules:
 
-- **every** area touched by the diff gets a row;
+- put `<!-- sdd:docs-checklist -->` alone at column zero outside fenced code, directly above the
+  table with only blank lines in between. Write the marker exactly once in the whole report.
+  A second line with it anywhere, even in an example, a sentence or a table cell, makes the
+  gate refuse the report: to mention it, write "the checklist marker";
+- put **every** area touched by the diff in one table with exactly one `Status` column. Write
+  one separator immediately after the header and at least one data row. Start each line with
+  `|`, keep the header's number of cells and write `\|` for a literal pipe inside a cell;
+- keep the table contiguous. Start the next section after a blank line with a heading or
+  paragraph before any other table;
 - `✅` requires the hash of the commit that updated the doc;
 - `n/a` requires a concrete justification (not "not applicable");
 - **no `✗` may be left; `⛔` only with its proposed text** — the runner fails the gate when it
@@ -114,8 +123,8 @@ through the shell (`python`, `sed`, redirection, `tee`, `cp`): the runner reads 
 against your `writes:` and stops the line (`hat-crossed`). Mark the row `⛔`, and write the exact
 text to apply under a section whose next line is `<!-- sdd:proposed -->`, naming the row's
 document (the second column) in it — the gate reads that name, row by row. The publisher carries
-the text into the PR, and the human applies it there. A `⛔` on a document your `writes:` covers
-outside `.claude/` (`README.md`, `docs/**`) is refused: that one is yours to write. Put ONE
+every excerpt into the PR, and the authorized person applies it before the merge. The gate
+refuses a `⛔` on a document your `writes:` covers outside `.claude/` (`README.md`, `docs/**`). Put ONE
 document per `⛔` cell and the location (section, paragraph) in Evidence: the gate splits the cell
 on every comma, so `` `a.md`, `b.md` `` is two documents and `` `a.md`, section X `` would be too.
 
@@ -126,14 +135,22 @@ not worth a new run of the mutation catalogue — record it in the `TODO_FILE`. 
 sends such a finding to an `R<n>` batch for EXEC; when one already carries it, the row is `n/a`
 with that `R<n>`.
 
+Use one block per excerpt. The first line names the repository-relative path and a full, unique
+line that will immediately precede the excerpt in the destination. The anchor may be a heading
+or another literal line. Quote every line of the excerpt with `> ` and use `>` for a blank
+line. Separate blocks with a blank line. Keep commentary outside the marked sections.
+If the approved wording changes, update the proposal to match the text that will be committed.
+
 ```md
 ## Proposed text
 <!-- sdd:proposed -->
 
-In `.claude/rules/techspec.md`, section "Contracts", append:
-
+In `.claude/rules/techspec.md`, after `## Contracts`:
+>
 > <the exact text>
 ```
+
+Keep the descriptor tokens `In` and `after` in every output language.
 
 Close with a section listing the findings-file entries you checked this mission.
 

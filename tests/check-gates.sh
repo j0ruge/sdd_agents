@@ -3842,6 +3842,13 @@ assert_why "DOCS reports duplicate checklist markers even inside examples" "DOCS
 git add -- "$MDIR/45-docs.md" && git commit -qm "chore: DOCS checklist separated from its marker"
 assert_why "DOCS reports an unreadable checklist after its marker" "DOCS" "no drift table the gate can read"
 
+{
+  printf '## Drift checklist\n\n%s\n| Area | Doc | Estado | Evidence |\n\n' "$docs_marker"
+  sed -n '/^|/p' "$SDD_STATE_FIX/docs-unmarked.md"
+} > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS header without a Status column"
+assert_why "DOCS never searches past a marked header without a Status column" "DOCS" "no drift table the gate can read"
+
 bare_bullet_checks=0
 while read -r variant expected_phase expected_reason; do
   {
@@ -3876,13 +3883,17 @@ while read -r variant expected_phase expected_reason; do
         esac
         printf '%s\n' "$item" '    ~~~md' "    $example" '    ~~~' ''
         ;;
-      marked-indented-code) printf '%s\n' "    $docs_marker" '' "- $docs_marker" '' ;;
+      duplicate-indented|lone-indented) printf '%s\n' "    $docs_marker" '' ;;
+      duplicate-list-item) printf '%s\n' "- $docs_marker" '' ;;
+      duplicate-quote) printf '%s\n' '> ~~~md' "> $docs_marker" '> ~~~' '' ;;
+      duplicate-mention|lone-mention) printf '%s\n' "The marker is $docs_marker in this kit." '' ;;
+      lone-suffix) printf '%s\n' "$docs_marker is the marker syntax." '' ;;
     esac
     case "$variant" in
       legacy-list|legacy-plain)
         sed 's/✅/pend/' "$SDD_STATE_FIX/docs-unmarked.md"
         ;;
-      legacy-complete) cat "$SDD_STATE_FIX/docs-unmarked.md" ;;
+      legacy-complete|lone-*) cat "$SDD_STATE_FIX/docs-unmarked.md" ;;
       *) cat "$SDD_STATE_FIX/docs-marked.md" ;;
     esac
   } > "$MDIR/45-docs.md"
@@ -3915,14 +3926,20 @@ duplicate-nested DOCS has multiple sdd:docs-checklist markers
 duplicate-bare-ordered DOCS has multiple sdd:docs-checklist markers
 duplicate-ordered-with-text DOCS has multiple sdd:docs-checklist markers
 clean-bare-ordered PR drift checklist complete
-bare-ordered-in-paragraph PR drift checklist complete
-marked-indented-code PR drift checklist complete
+bare-ordered-in-paragraph DOCS has multiple sdd:docs-checklist markers
+duplicate-indented DOCS has multiple sdd:docs-checklist markers
+duplicate-list-item DOCS has multiple sdd:docs-checklist markers
+duplicate-quote DOCS has multiple sdd:docs-checklist markers
+duplicate-mention DOCS has multiple sdd:docs-checklist markers
+lone-indented PR drift checklist complete
+lone-mention PR drift checklist complete
+lone-suffix PR drift checklist complete
 duplicate-bare-bullet-dash DOCS has multiple sdd:docs-checklist markers
 duplicate-bare-bullet-plus DOCS has multiple sdd:docs-checklist markers
 duplicate-bare-bullet-star DOCS has multiple sdd:docs-checklist markers
 bullet-with-text DOCS has multiple sdd:docs-checklist markers
 clean-bare-bullet PR drift checklist complete
-bare-bullet-in-paragraph PR drift checklist complete
+bare-bullet-in-paragraph DOCS has multiple sdd:docs-checklist markers
 CASES
 assert_eq 'DOCS holds the phase for duplicate checklist markers in bare bullet items' 3 "$bare_bullet_checks"
 

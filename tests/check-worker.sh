@@ -2230,10 +2230,7 @@ docs_marker='<!-- sdd:docs-checklist -->'
 {
   printf '## Drift checklist\n\n'
   sed -n '/^|/p' "$BOX/docs-fenced-example.md"
-  printf '\nA reference to %s in a sentence.\n\n' "$docs_marker"
-  printf '| Reference | %s |\n\n' "$docs_marker"
-  printf '%s is the marker syntax.\n\n' "$docs_marker"
-  printf '    %s\n\n' "$docs_marker"
+  printf '\n'
   printf '%s\r\n \t\n' "$docs_marker"
   sed '1,2d' "$docs_report"
 } > "$BOX/docs-marked.md"
@@ -2354,7 +2351,8 @@ while read -r variant expected_rc expected_reason; do
         esac
         printf '%s\n' "$item" '    ~~~md' "    $example" '    ~~~' ''
         ;;
-      marked-indented-code) printf '%s\n' "- $docs_marker" '' ;;
+      duplicate-list-item) printf '%s\n' "- $docs_marker" '' ;;
+      duplicate-mention) printf '%s\n' "The marker is $docs_marker in this kit." '' ;;
     esac
     case "$variant" in
       legacy-list|legacy-plain) sed -n '/^## Drift checklist/,$p' "$BOX/docs-fenced-no-marker.md" ;;
@@ -2393,13 +2391,14 @@ duplicate-nested 1 has multiple sdd:docs-checklist markers
 duplicate-bare-ordered 1 has multiple sdd:docs-checklist markers
 duplicate-ordered-with-text 1 has multiple sdd:docs-checklist markers
 clean-bare-ordered 0
-marked-indented-code 0
+duplicate-list-item 1 has multiple sdd:docs-checklist markers
+duplicate-mention 1 has multiple sdd:docs-checklist markers
 duplicate-bare-bullet-dash 1 has multiple sdd:docs-checklist markers
 duplicate-bare-bullet-plus 1 has multiple sdd:docs-checklist markers
 duplicate-bare-bullet-star 1 has multiple sdd:docs-checklist markers
 bullet-with-text 1 has multiple sdd:docs-checklist markers
 clean-bare-bullet 0
-bare-bullet-in-paragraph 0
+bare-bullet-in-paragraph 1 has multiple sdd:docs-checklist markers
 CASES
 label='pr-ready refuses duplicate checklist markers in bare bullet items at the published head'
 if [ "$bare_bullet_checks" -eq 3 ]; then

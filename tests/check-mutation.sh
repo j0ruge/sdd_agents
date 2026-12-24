@@ -742,8 +742,11 @@ mut_DOCS_checklist_marker_ignores_suffix() {
 mut_DOCS_checklist_marker_requires_lf() {
   sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\[ \\t\]\*\\r?\$/@-->[ \\t]*$/@' "$1"
 }
-mut_DOCS_checklist_marker_uses_first() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@{ print (fence ? 0 : NR) }@{ print (fence ? 0 : NR); exit }@' "$1"
+mut_DOCS_checklist_marker_repeats_accepted() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/")" -gt 1 \]; then/")" -gt 99 ]; then/' "$1"
+}
+mut_DOCS_checklist_marker_repeats_whole_line_only() {
+  sed -i '/^docs_checklist_rows() {/,/^}/ s/grep -cF -- /grep -cxF -- /' "$1"
 }
 mut_DOCS_checklist_marker_keeps_prefix() {
   sed -i '/^docs_checklist_rows() {/,/^}/ { /NR <= marker { next }/d; }' "$1"
@@ -8290,7 +8293,8 @@ CATALOG=(
   DOCS_checklist_marker_ignores_column
   DOCS_checklist_marker_ignores_suffix
   DOCS_checklist_marker_requires_lf
-  DOCS_checklist_marker_uses_first
+  DOCS_checklist_marker_repeats_accepted
+  DOCS_checklist_marker_repeats_whole_line_only
   DOCS_checklist_marker_keeps_prefix
   DOCS_checklist_marker_blank_breaks
   DOCS_checklist_marker_searches_later

@@ -2521,8 +2521,8 @@ gate_REVIEW() {
 # header candidate. The marked table needs one Status column, an immediate separator and at
 # least one data row. Every line through the first blank line or EOF needs a leading pipe and
 # the header width. A pipe-led continuation after blank lines is unreadable, too.
-# DECLARED LIMIT: other spellings of the marker are ordinary text.
-# Count markers throughout the report, including examples: duplicates emit M|.
+# The marker on more than one line, anywhere (example, quote, sentence, table cell), emits M|.
+# DECLARED LIMIT: two markers on one line count as one, and other spellings are ordinary text.
 # With no marker outside a fence, search for the first Status table outside fenced or indented code.
 #
 # A file with no table whose header has a `Status` cell prints `N|` and nothing else: read as "no
@@ -2567,14 +2567,16 @@ docs_checklist_rows() {
     }
   '
   report="$(< "$1")" || return 1
-  # Count fenced markers at their indentation within the list, without activating them.
+  # One rule for every repeat: no list, quote or fence has to be parsed to find it.
+  if [ "$(grep -cF -- '<!-- sdd:docs-checklist -->' <<< "$report")" -gt 1 ]; then
+    printf '%s\n' 'M|has multiple sdd:docs-checklist markers'; return 0
+  fi
+  # A fenced marker does not activate a table: 0 selects the legacy search.
   marker_lines="$(awk "$FENCE_AWK$list_fence_awk"'
     { $0 = checklist_fence_line($0) }
     /^ ? ? ?<!-- sdd:docs-checklist -->[ \t]*\r?$/ { print (fence ? 0 : NR) }
   ' <<< "$report")" || return 1
-  case "$marker_lines" in
-    *$'\n'*) printf '%s\n' 'M|has multiple sdd:docs-checklist markers' ;;
-    *) awk -F'|' -v include_completed="${2:-0}" -v marker="${marker_lines:-0}" "$FENCE_AWK$list_fence_awk"'
+  awk -F'|' -v include_completed="${2:-0}" -v marker="${marker_lines:-0}" "$FENCE_AWK$list_fence_awk"'
       # Rejoin escaped pipes with the same backslash parity as checkpoint_rows and gate_REVIEW.
       # Keep indices aligned with the legacy split, where the leading pipe precedes field 2.
       function escaped_pipe(s,   t) { t = s; sub(/\\+$/, "", t); return (length(s) - length(t)) % 2 }
@@ -2666,8 +2668,7 @@ docs_checklist_rows() {
       }
       col && !/^[ \t]*\|/ { exit }   # the table ended
       END { if (!col || (marker && !has_data_row) || (include_completed && !has_status)) print "N|" }
-    ' <<< "$report" ;;
-  esac
+    ' <<< "$report"
 }
 
 # k8_base_refusal — the reason a mission on the base branch promises a KAIZEN_LOG entry nobody can

@@ -102,8 +102,8 @@ Checklist rules:
 
 - put `<!-- sdd:docs-checklist -->` alone at column zero outside fenced code, directly above the
   table with only blank lines in between. Write the marker exactly once in the whole report.
-  A second marker line inside an example, including a fence in a list item, also
-  makes the report ambiguous;
+  A second line with it anywhere, even in an example, a sentence or a table cell, makes the
+  gate refuse the report: to mention it, write "the checklist marker";
 - put **every** area touched by the diff in one table with exactly one `Status` column. Write
   one separator immediately after the header and at least one data row. Start each line with
   `|`, keep the header's number of cells and write `\|` for a literal pipe inside a cell;

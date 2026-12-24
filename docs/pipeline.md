@@ -675,9 +675,8 @@ gate reads the `Status` COLUMN of the table, locating it by header position: eve
 `✅`, `n/a` or a `⛔` with its proposed text, and anything else fails, quoted verbatim in the reason.
 Put `<!-- sdd:docs-checklist -->` alone outside fenced code directly above the table, with only
 blank lines allowed in between. The gate accepts up to three leading spaces and trailing spaces
-or tabs on the marker. A second marker line blocks the phase, including inside a fence indented
-under a bare list marker such as `10.`, `-`, `+` or `*`.
-A mention in a sentence or table cell has no effect. With no marker outside fenced code, the gate
+or tabs on the marker. The marker on a second line blocks the phase wherever it is: an example,
+a quote, a sentence or a table cell. With no marker outside fenced code, the gate
 skips fenced examples, including those in nested lists, and looks for the first `Status` table with
 up to three leading spaces in its header.
 
