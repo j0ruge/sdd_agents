@@ -2552,6 +2552,13 @@ docs_checklist_rows() {
         depth++
         text = substr(line, margin[depth] + 1)
       }
+      # A bare ordered item uses one space of padding and cannot interrupt a paragraph.
+      if (!fence && paragraph != depth + 1 && match(text, /^ ? ? ?[0-9]+[.)]/) &&
+          substr(text, RLENGTH + 1) ~ /^ *\r?$/) {
+        margin[depth + 1] = margin[depth] + RLENGTH + 1
+        depth++
+        text = ""
+      }
       fence_line(text)
       paragraph = 0
       if (!fence && text ~ /^ ? ? ?[^ \r]/ && text !~ /^ ? ? ?(#+([ \r]|$)|```|~~~|>|<!--|- *- *-|\* *\* *\*)/)

@@ -3853,6 +3853,16 @@ while read -r variant expected_phase expected_reason; do
         ;;
       duplicate-list) printf '%s\n' '- ~~~md' "  $docs_marker" '  ~~~' '' ;;
       duplicate-nested) printf '%s\n' '- Example' '' '  - ~~~md' "    $docs_marker" '    ~~~' '' ;;
+      duplicate-bare-ordered|duplicate-ordered-with-text|clean-bare-ordered|bare-ordered-in-paragraph)
+        item='10.'
+        example="$docs_marker"
+        case "$variant" in
+          duplicate-ordered-with-text) item='10. Example' ;;
+          clean-bare-ordered) example='Example.' ;;
+          bare-ordered-in-paragraph) printf '%s\n' 'A paragraph'; item='1.' ;;
+        esac
+        printf '%s\n' "$item" '    ~~~md' "    $example" '    ~~~' ''
+        ;;
       marked-indented-code) printf '%s\n' "    $docs_marker" '' "- $docs_marker" '' ;;
     esac
     case "$variant" in
@@ -3867,10 +3877,14 @@ while read -r variant expected_phase expected_reason; do
   case "$variant" in
     legacy-list) label='DOCS ignores legacy checklist examples fenced in lists' ;;
     duplicate-nested) label='DOCS refuses a duplicate checklist marker in a nested list fence' ;;
+    duplicate-bare-ordered) label='DOCS refuses a duplicate marker in a fence after a bare ordered list marker' ;;
     *) label="DOCS checklist list fence control: $variant" ;;
   esac
   docs_phase="$(cd "$FIX" && "$SDD" phase "$MISSION" 2>&1)"
   docs_reason="$(cd "$FIX" && "$SDD" why "$MISSION" DOCS 2>&1)"
+  if [ "$variant" = duplicate-bare-ordered ]; then
+    assert_eq 'a duplicate marker after a bare ordered list marker holds DOCS → DOCS' "$expected_phase" "$docs_phase"
+  fi
   if [[ "$docs_phase" == "$expected_phase" && "$docs_reason" == *"$expected_reason"* ]]; then
     pass "$label"
   else
@@ -3882,6 +3896,10 @@ legacy-plain DOCS Status 'pend'
 legacy-complete PR drift checklist complete
 duplicate-list DOCS has multiple sdd:docs-checklist markers
 duplicate-nested DOCS has multiple sdd:docs-checklist markers
+duplicate-bare-ordered DOCS has multiple sdd:docs-checklist markers
+duplicate-ordered-with-text DOCS has multiple sdd:docs-checklist markers
+clean-bare-ordered PR drift checklist complete
+bare-ordered-in-paragraph PR drift checklist complete
 marked-indented-code PR drift checklist complete
 CASES
 
