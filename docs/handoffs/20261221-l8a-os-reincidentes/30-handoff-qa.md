@@ -2,10 +2,10 @@
 missao: 20261221-l8a-os-reincidentes
 fase: QA
 status: done
-sessao: 01a2a899-3136-79d3-aff5-1a97a62789d6
-data: 2026-12-24 12:21
-gate: "Em `d42fefafa4e910e72813003a0b9cd8f912caa299`, `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" tests/run-all.sh` deu rc 0 (`suite green`, 23 etapas) e `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` deu rc 0 (21 Checks `done`, R9 em `1 1 1 1`). `bin/sdd phase 20990300-qa-docs` manteve `DOCS` com pendência ou marca duplicada e deu `PR` nos controles válidos. `bin/sdd why 20990300-qa-docs DOCS` distinguiu `pend`, marca duplicada e checklist ilegível. `bin/sdd-worker pr-ready $MD 412` deu rc 1 e `not-ready docs` nos mesmos casos e rc 0 com `ready <sha>` nos controles válidos, sempre com o SHA publicado no PR simulado. As reproduções F1 a F4 deram rc 0. `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` deu rc 0, com 50 casos, 12 controles e a #533 aberta."
-qa_tested_head: d42fefafa4e910e72813003a0b9cd8f912caa299
+sessao: 01a2a8be-b2bc-77d3-a8d1-64c018c3ba01
+data: 2026-12-24 13:00
+gate: "Em `b00fe8f05ee769690b57c94e481e06f09ab58068`, `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" tests/run-all.sh` deu rc 0 (`suite green`, 23 etapas) e `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` deu rc 0 nos 21 Checks concluídos (R9 `1 1 1 1`). Na fixture Git, `bin/sdd phase 20990300-qa-docs` e `bin/sdd why 20990300-qa-docs DOCS` mantiveram DOCS com pendência legada ou marca duplicada nos casos do R9 e deram PR nos controles válidos. `bin/sdd-worker pr-ready \"$MD\" 412` recusou os mesmos casos no SHA publicado simulado e devolveu `ready` nesse SHA para os controles válidos. Os roteiros F1 a F4 e R5 deram rc 0. O F5 reproduziu avanço para PR e `ready` quando a segunda marca estava em uma cerca após `10.` sozinho na linha. `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` deu rc 0, com 50 casos, 12 controles e a #533 aberta."
+qa_tested_head: b00fe8f05ee769690b57c94e481e06f09ab58068
 ---
 
 # Handoff — QA — Os reincidentes
@@ -15,14 +15,14 @@ qa_tested_head: d42fefafa4e910e72813003a0b9cd8f912caa299
 
 ## TL;DR
 
-Após o R9, a QA percorreu três jornadas de terminal. O runner e o worker mantiveram a pendência real e recusaram a marca duplicada em lista aninhada.
-A suíte passou em 23 etapas e os 21 Checks ficaram verdes. As reproduções de F1 a F4 também passaram.
-A rodada teve zero novos achados, zero specs de navegador, zero novos incrementos F e zero decisões humanas.
+A QA revalidou três jornadas de terminal. Os casos do R9 e os retestes de F1 a F4 passaram.
+A suíte passou em 23 etapas e os 21 Checks concluídos ficaram verdes. Uma variante de lista ordenada liberou DOCS e `pr-ready` indevidamente.
+Um achado virou o F5, encaminhado ao EXEC. A rodada teve zero specs de navegador e zero decisões humanas.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado.
-- **Último commit avaliado** `d42fefafa4e910e72813003a0b9cd8f912caa299` (`docs(l8a): encerra o R9 e encaminha o reteste`), que contém o conserto `064ecafd`.
+- **Último commit avaliado** `b00fe8f05ee769690b57c94e481e06f09ab58068` (`docs(l8a): registra a revalidação do gate de QA`), que contém o conserto `064ecafd`.
 - **Árvore de trabalho durante a avaliação** limpa.
 - **Suíte** `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` → rc 0, `suite green`, 23 etapas, 165 sondas do worker e 1075 âncoras do catálogo.
 - **E2E** `E2E_CMD` vazio e `APP_URL` ausente. As jornadas usaram terminal, Git local e `gh` simulado.
@@ -40,8 +40,8 @@ A rodada teve zero novos achados, zero specs de navegador, zero novos incremento
 quatro asserções do R9 apareceu uma vez (`1 1 1 1`). `bash tests/check-todo.sh --anchors TODO.md`
 conferiu 79 âncoras, sem desvios.
 
-`git grep -n -E '^- \*\*Status:\*\* open([[:space:]]|$)' d42fefafa4e910e72813003a0b9cd8f912caa299 -- docs/qa/bugs`
-retornou rc 1 e saída vazia. As quatro células F apontam para as reproduções deste
+`git grep -n -E '^- \*\*Status:\*\* open([[:space:]]|$)' b00fe8f05ee769690b57c94e481e06f09ab58068 -- docs/qa/bugs`
+retornou rc 1 e saída vazia. As cinco células F apontam para as reproduções deste
 handoff. O cadastro contém cinco registros `verified` e um `fixed` de missões anteriores.
 
 ### Primeira passagem e reteste anterior
@@ -72,7 +72,7 @@ Os nove Checks conferiram, inclusive as duas asserções do F1 (`1 1`).
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | 21 Checks `done`. A célula R9 deu `1 1 1 1`. |
+| [checkpoint.md](checkpoint.md) | 21 Checks `done`, R9 em `1 1 1 1` e o [F5](#f5--marca-duplicada-em-cerca-após-marcador-de-lista-ordenada) pendente. |
 | [Revisão r5](40-review-r5.md#achados-da-rodada) | Entradas dos dois casos do R9 que falharam antes do conserto. |
 | [record-I2.md](record-I2.md) | Inventário de 50 casos, 12 controles e lacunas nas saídas originais da R8 da L5b. |
 | [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) | Reprodução e retestes da checklist com status mistos. |
@@ -91,13 +91,13 @@ estão em `bash tests/check-gates.sh` e `bash tests/check-worker.sh`, na matriz 
 
 | Entrada | Fase | Resultado de `pr-ready` | SHA publicado no PR simulado |
 |---|---|---|---|
-| Legada pendente após exemplo concluído em lista | `DOCS` | 1, Status `pend` | `ce56fb23fb7f43824d2cd3fb59bef48c701a9447` |
-| Legada pendente sem exemplo | `DOCS` | 1, Status `pend` | `fb65b731074bd7896993ab763d836c23b704909f` |
-| Legada concluída após exemplo pendente em lista | `PR` | 0, `ready <sha>` | `43680957d6bac598e62341247a069b738c422366` |
-| Marca ativa e segunda marca em cerca de lista | `DOCS` | 1, marca duplicada | `d164127f1e6442e58d2b8255ba4a22440c185c13` |
-| Marca ativa e segunda marca em cerca de lista aninhada | `DOCS` | 1, marca duplicada | `c98c07ee4ab313f66a21f2530cf3119402e50eb5` |
-| Tabela marcada válida | `PR` | 0, `ready <sha>` | `e525853760e964cb9ee351c34f85216a61f8ea9e` |
-| Marca ativa e grafia repetida em código recuado fora de lista | `PR` | 0, `ready <sha>` | `6d7ba702caf3c3c43c37cc690eb9baada62a6d6a` |
+| Legada pendente após exemplo concluído em lista | `DOCS` | 1, Status `pend` | `6279355ebe4ee127316dd3aaeb227171d537ffd7` |
+| Legada pendente sem exemplo | `DOCS` | 1, Status `pend` | `52e2f625ff1dab948a5efbf83ef26e721967f163` |
+| Legada concluída após exemplo pendente em lista | `PR` | 0, `ready <sha>` | `0c1d3f87ca62c6c2a1682c101b04a103d07731fb` |
+| Marca ativa e segunda marca em cerca de lista | `DOCS` | 1, marca duplicada | `6850fbc6e1cf06928c992f9ed57614c7d1853ed1` |
+| Marca ativa e segunda marca em cerca de lista aninhada | `DOCS` | 1, marca duplicada | `e62e2bebf1a2a0dac27def3cb5456f489c05bf47` |
+| Tabela marcada válida | `PR` | 0, `ready <sha>` | `f63637552725e2a5fb95876e7e875225d8287e40` |
+| Marca ativa e grafia repetida em código recuado fora de lista | `PR` | 0, `ready <sha>` | `e277f796c94a5f81704378c84c301091b42ae43a` |
 
 Nos dois casos de pendência, `why` citou `Status 'pend'`. Nos dois casos de duplicidade,
 `why` e o worker informaram `has multiple sdd:docs-checklist markers`. Cada recusa do
@@ -237,7 +237,7 @@ pendente: head=4e1d1c19f352282f4ff01e8bf7710200148adee8 rc=1 not-ready docs: .cl
 
 **Reteste após F4 e R8.** Em `450271b9a510ab686fa3c85b3bbebc74c0120c1c`, o bloco retornou rc 0. Controle e aplicação completa deram `ready` no SHA publicado. A comparação de `operations.md` apontou divergência no trecho pendente.
 
-**Reteste após R9.** Em `d42fefafa4e910e72813003a0b9cd8f912caa299`, o bloco retornou rc 0. Controle e status mistos aplicados devolveram `ready <sha>`. A variante pendente devolveu rc 1, com a divergência em `operations.md` no SHA publicado.
+**Reteste após R9.** Em `d42fefafa4e910e72813003a0b9cd8f912caa299` e na revalidação em `b00fe8f05ee769690b57c94e481e06f09ab58068`, o bloco deu rc 0. O controle e os status mistos aplicados retornaram o SHA publicado. O trecho divergente de `operations.md` foi recusado.
 
 ### F2 — pr-ready lê um exemplo cercado como checklist da DOCS
 
@@ -356,7 +356,7 @@ q-applied-example: head=03a99e4657f6dceacf6fdb40f24cbf7517d6c04a rc=0 ready 03a9
 
 **Reteste após F4 e R8.** Em `450271b9a510ab686fa3c85b3bbebc74c0120c1c`, o bloco retornou rc 0. O exemplo cercado e o controle deram `ready` no SHA publicado. Relatório vazio, cabeçalho isolado, `pend` e `✗` foram recusados.
 
-**Reteste após R9.** Em `d42fefafa4e910e72813003a0b9cd8f912caa299`, o bloco retornou rc 0. O relatório aplicado com e sem exemplo cercado devolveu `ready <sha>`. Relatório vazio, só cabeçalho e pendências reais foram recusados.
+**Reteste após R9.** Em `d42fefafa4e910e72813003a0b9cd8f912caa299` e na revalidação em `b00fe8f05ee769690b57c94e481e06f09ab58068`, o bloco deu rc 0. Relatórios aplicados com e sem exemplo devolveram o SHA publicado. Relatório vazio, cabeçalho isolado, `pend` e `✗` foram recusados.
 
 ### R5 — pr-ready com delimitadores recuados
 
@@ -428,7 +428,7 @@ qa-stale-excerpt: head=25da38581de24a2ba7dd10758088341111ec4ace rc=1 not-ready d
 O Check R5 imprimiu `1 1`. Os três relatórios válidos devolveram o SHA publicado e os dois
 controles recusaram o status pendente e o trecho divergente.
 
-**Reteste após R9.** Em `d42fefafa4e910e72813003a0b9cd8f912caa299`, o bloco retornou rc 0. Os três controles de recuo devolveram `ready <sha>`. A pendência real e a divergência no trecho devolveram rc 1.
+**Reteste após R9.** Em `d42fefafa4e910e72813003a0b9cd8f912caa299` e na revalidação em `b00fe8f05ee769690b57c94e481e06f09ab58068`, o bloco deu rc 0. Os três controles de recuo deram `ready` no SHA publicado. A pendência e o trecho divergente foram recusados.
 
 ### F3 — pr-ready aceita a checklist de um exemplo cercado
 
@@ -521,7 +521,7 @@ As variantes com e sem marca cercada deram rc 1 com `not-ready docs`, `pend` e s
 
 **Reteste após F4 e R8.** Em `450271b9a510ab686fa3c85b3bbebc74c0120c1c`, o bloco retornou rc 0. Os relatórios com e sem marca cercada foram recusados pela pendência `pend` no SHA publicado.
 
-**Reteste após R9.** Em `d42fefafa4e910e72813003a0b9cd8f912caa299`, o bloco retornou rc 0. As variantes com e sem marca no exemplo cercado devolveram rc 1, diagnóstico de `pend` na checklist real e o SHA publicado.
+**Reteste após R9.** Em `d42fefafa4e910e72813003a0b9cd8f912caa299` e na revalidação em `b00fe8f05ee769690b57c94e481e06f09ab58068`, o bloco deu rc 0. Os dois relatórios devolveram rc 1, pendência `pend` e seu SHA publicado.
 
 ### F4 — DOCS avança sem linhas de dados na checklist marcada
 
@@ -718,20 +718,86 @@ partida: PR #412 head=0a5e1768e18f4e4029691b0b9c76f80bcdab17f4 rc=1 not-ready do
 barra-escapada: PR #412 head=bcecdfe3211d7e61b02c1ed1f8bfe137d52ac2ce rc=0 ready bcecdfe3211d7e61b02c1ed1f8bfe137d52ac2ce
 ```
 
-**Reteste após R9.** Em `d42fefafa4e910e72813003a0b9cd8f912caa299`, os dois blocos retornaram rc 0. A tabela completa avançou a `PR` e obteve `ready <sha>`. Sem separador ou sem dados, o runner ficou em `DOCS` e o worker devolveu rc 1 com checklist ilegível. Traço e tabela partida bloquearam o PR simulado. A barra escapada preservou a prontidão.
+**Reteste após R9.** Em `d42fefafa4e910e72813003a0b9cd8f912caa299` e na revalidação em `b00fe8f05ee769690b57c94e481e06f09ab58068`, os dois blocos deram rc 0. A tabela completa chegou a `PR` e a `ready`. Sem separador ou sem linhas, permaneceu em `DOCS` e o worker devolveu rc 1 com checklist ilegível. Traço e tabela partida bloquearam o PR simulado. A barra escapada devolveu o SHA publicado.
+
+### F5 — Marca duplicada em cerca após marcador de lista ordenada
+
+**Jornada.** O operador commita `45-docs.md` e consulta a fase do runner. Com revisão e recibo
+válidos no PR simulado #412, consulta também a prontidão pelo worker. A primeira linha, `10.`,
+abre um item cujo primeiro bloco é uma cerca com recuo de quatro espaços. A cerca contém
+uma marca e a checklist ativa contém a segunda.
+
+**Comandos e entrada.** Na fixture Git do primeiro bloco do [F4](#f4--docs-avança-sem-linhas-de-dados-na-checklist-marcada),
+execute a preparação até `report="$mission_dir/45-docs.md"`. No lugar do laço daquele bloco,
+grave e commite este relatório. O comando `realpath "$report"` informa o arquivo para o worker.
+
+```bash
+cat > "$report" <<DOCS
+10.
+    ~~~md
+    <!-- sdd:docs-checklist -->
+    ~~~
+
+## Drift checklist
+
+<!-- sdd:docs-checklist -->
+| Área | Documento | Status | Evidência |
+|---|---|---|---|
+| Guia | README.md | ✅ | Atualizado em $base. |
+DOCS
+git add -- "$report"
+git commit -qm 'Prepara o relatório DOCS com marca duplicada'
+"$kit_root/bin/sdd" phase 20990300-qa-docs
+"$kit_root/bin/sdd" why 20990300-qa-docs DOCS
+realpath "$report"
+```
+
+No segundo bloco do F4, reaproveite a preparação da fixture `docs_world`. Execute o trecho
+abaixo no lugar do roteiro interno e passe o caminho absoluto acima em `QA_F5_REPORT`.
+
+```bash
+docs_world qa-f5 "$docs_first" "$docs_second" "$docs_other" "$QA_F5_REPORT"
+PATH="$BOX/stub-ready:$PATH" GHFX="$BOX/ghfx/qa-f5" worker pr-ready "$MD" 412
+printf 'head=%s rc=%s %s\n' "$HEADNOW" "$W_RC" "$W_OUT"
+```
+
+**Observado.** Em `b00fe8f05ee769690b57c94e481e06f09ab58068`, a variante avançou para `PR`, com
+`DOCS: drift checklist complete`. No PR simulado, retornou rc 0 e `ready 6293837c09e24e03a84d02488b1c31a454e613be`.
+Os roteiros que exigiram recusa nos dois verbos devolveram rc 1. Os controles mediram:
+
+| Variante | Fase | Resultado de `pr-ready` | SHA publicado no PR simulado |
+|---|---|---|---|
+| `10. Exemplo` na primeira linha, com as duas marcas | `DOCS` | rc 1, marca duplicada | `b8d2fccef14c0b72a7c31fef216459a461709c6a` |
+| `10.` e cerca cujo conteúdo é `Exemplo.` | `PR` | rc 0, `ready` | `d07491f302dc6570928f1e4243f190c9feeb4edb` |
+| Grafia repetida em código recuado fora de lista | `PR` | rc 0, `ready` | `61c88a98f6736b5c6197a29f56efca5d253d9c92` |
+
+**Esperado.** O runner fica em `DOCS`. `sdd why` e `pr-ready` citam
+`has multiple sdd:docs-checklist markers`. O worker retorna rc 1 com `not-ready docs`
+e o SHA publicado simulado. Os três controles preservam seus resultados.
+
+**Causa localizada.** Em `checklist_fence_line`, o padrão de abertura exige espaço e
+conteúdo junto ao marcador de lista. A linha `10.` não estabelece a margem de quatro
+espaços antes da cerca e o leitor omite a ocorrência recuada. O `markdown-it-py` no modo
+`commonmark` reconheceu o bloco cercado como conteúdo do item e incluiu a primeira marca
+no corpo da cerca. O controle com `10. Exemplo` exerceu o caminho cuja margem já é registrada.
+[Leitor compartilhado](../../../bin/sdd#L2537)
+
+**Reteste.** Pendente. O Check F5 exige a regressão nas duas suítes e a repetição da
+jornada que mantém a fase em `DOCS`, com o diagnóstico e o SHA esperado no PR simulado.
 
 ## Boot da próxima fase
 
-Na REVIEW, consulte a [célula R9 do checkpoint](checkpoint.md), os
-[achados da r5](40-review-r5.md#achados-da-rodada) e o [reteste acima](#r9--cercas-em-listas-no-runner-e-no-worker).
-Na raiz, `bin/sdd review-base 20261221-l8a-os-reincidentes` informou
-`base=3a49e6246b4169075cf461bc4241fbf7633ac126` pela r5. Confirme a decisão no HEAD da
-rodada e confira as quatro asserções do R9 nos dois verbos. Use os controles do F4 para
-confirmar `PR`, `DOCS` e `DOCS` com tabela completa, sem separador e sem dados.
+O EXEC começa pelo [F5](#f5--marca-duplicada-em-cerca-após-marcador-de-lista-ordenada)
+e sua célula no [checkpoint](checkpoint.md). Repita o relatório com `10.` sozinho na
+linha nos dois verbos. Registre o vermelho das novas asserções no conteúdo avaliado
+antes do conserto. Reaproveite a matriz de cercas em listas em `tests/check-gates.sh` e
+`tests/check-worker.sh` e preserve os três controles do F5. Depois do conserto, repita os
+casos do R9 e os roteiros F1 a F4 no retorno à QA.
 
-Para a #533, execute
-`python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py`.
-O verificador exige a issue aberta enquanto persistirem as lacunas do inventário.
+Na REVIEW, confira o reteste do F5 no próximo veredito de QA. No SHA aqui avaliado,
+`bin/sdd review-base 20261221-l8a-os-reincidentes` indicou
+`base=3a49e6246b4169075cf461bc4241fbf7633ac126` pela r5. A #533 segue sujeita às
+lacunas documentadas em [record-I2.md](record-I2.md).
 
 ## Pendências / Decisions for a Human
 
