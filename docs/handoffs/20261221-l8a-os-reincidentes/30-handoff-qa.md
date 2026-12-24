@@ -2,10 +2,10 @@
 missao: 20261221-l8a-os-reincidentes
 fase: QA
 status: done
-sessao: 01a2a620-1317-7e93-becd-68f9ffd54478
-data: 2026-12-24 01:10
-gate: "Em `7822073840d8aceecf4387cc43e2dd5bdfaa7b30`, `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" bash tests/run-all.sh` retornou rc 0 (`suite green`), 23 etapas, 157 sondas do worker, 1052 âncoras válidas no catálogo e 3 casos nativos do Codex pulados por exigirem opt-in. No PR simulado #412, `bash \"$qa_dir/reproduzir-f3.sh\"` retornou rc 0. Os dois relatórios foram recusados pelo worker com rc 1, `not-ready docs`, `pend` e o SHA publicado de cada um. As duas asserções da célula F3 de `checkpoint.md` deram `1 1` na etapa do worker e no recorte focal. Os blocos `bash \"$qa_dir/repro.sh\"`, `bash \"$qa_dir/reproduzir-f2.sh\"` e `bash \"$qa_dir/reproduzir-r5.sh\"` retornaram rc 0, com o SHA publicado nos casos válidos e diagnósticos de pendência ou trecho divergente nos controles correspondentes. `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` retornou rc 0 com 50 casos, 12 controles e a #533 aberta."
-qa_tested_head: 7822073840d8aceecf4387cc43e2dd5bdfaa7b30
+sessao: 01a2a746-040e-7d52-ba3e-f2ebaea9ccd2
+data: 2026-12-24 06:26
+gate: "Em `0465bb5fd7364eddfd9a0371fb5c8042f1591e78`, `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" tests/run-all.sh` retornou rc 0 (`suite green`), com 23 etapas, 158 sondas do worker, 1055 âncoras do catálogo e 3 casos nativos do Codex pulados por opt-in. A célula R7 deu `1 1 1` nas etapas de `bash tests/check-gates.sh` e `bash tests/check-worker.sh`. No bloco Bash do F4, `bin/sdd phase 20990300-qa-docs` devolveu `PR` no controle e `DOCS` sem separador. `bin/sdd why 20990300-qa-docs DOCS` confirmou o diagnóstico de checklist ilegível. No PR simulado #412, `bin/sdd-worker pr-ready <diretório-da-missão> 412` deu rc 0 com o SHA publicado para a tabela válida e rc 1 com `not-ready docs` para a tabela sem separador. Com separador e zero linhas de dados, o runner avançou a `PR` e o worker recusou o relatório. O F4 registra essa divergência. Os blocos de F1, F2, R5 e F3 retornaram rc 0. `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` retornou rc 0 com 50 casos, 12 controles e a #533 aberta."
+qa_tested_head: 0465bb5fd7364eddfd9a0371fb5c8042f1591e78
 ---
 
 # Handoff — QA — Os reincidentes
@@ -15,35 +15,38 @@ qa_tested_head: 7822073840d8aceecf4387cc43e2dd5bdfaa7b30
 
 ## TL;DR
 
-Duas jornadas de terminal foram revalidadas no HEAD corrigido. A suíte e os 17 Checks passaram.
-O defeito que virou F3 foi retestado. No PR simulado #412, o worker recusou o `pend` real com ou sem a marca cercada.
-Nesta rodada, zero novos achados, zero specs de navegador, zero novos incrementos e zero decisões para o humano.
+Três jornadas de terminal foram percorridas após R7. A suíte passou em 23 etapas e o Check R7 deu `1 1 1`.
+DOCS e `pr-ready` recusaram a checklist marcada sem separador. A checklist completa passou nos dois verbos.
+Um achado virou F4. A tabela com separador e zero linhas de dados ainda deixa o runner avançar a PR.
+Nesta rodada, zero specs de navegador e zero decisões para o humano.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado.
-- **Último commit avaliado** `7822073840d8aceecf4387cc43e2dd5bdfaa7b30` (`docs(exec): entrega a prova do F3 à QA`).
+- **Último commit avaliado** `0465bb5fd7364eddfd9a0371fb5c8042f1591e78` (`docs(exec): entrega a prova do R7 à QA`).
 - **Árvore de trabalho durante a avaliação** limpa.
-- **Suíte** `SDD_MUTATION_FIXTURE_ROOT="$PWD" bash tests/run-all.sh` → rc 0 (`suite green`), 23 etapas, 157 sondas do worker, 1052 âncoras válidas no catálogo e 3 casos nativos do Codex pulados por exigirem opt-in.
+- **Suíte** `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` → rc 0 (`suite green`), 23 etapas, 158 sondas do worker e 1055 âncoras válidas no catálogo.
 - **E2E** `E2E_CMD` vazio e `APP_URL` ausente. As jornadas usaram terminal, Git local e `gh` simulado.
 
 ## O que foi feito
 
-A QA revalidou a prontidão no PR simulado #412 e a consulta ao inventário da R8 em `7822073840d8aceecf4387cc43e2dd5bdfaa7b30`.
-As contagens dos Checks de shell foram conferidas nas etapas de `tests/check-gates.sh` e
-`tests/check-worker.sh` da suíte. Os Checks em Python e as duas sondas F3 também rodaram separadamente.
+As três jornadas foram a passagem de DOCS para PR no runner, a verificação do SHA publicado
+em `pr-ready` no PR simulado #412 e a consulta ao inventário da R8. Todas rodaram em `0465bb5fd7364eddfd9a0371fb5c8042f1591e78`.
+Os `ok` das 18 células `done` foram conferidos nas etapas de `tests/check-gates.sh` e
+`tests/check-worker.sh` da suíte e nos comandos focais em Python do I2, I8, R2 e R4.
 
 | Incremento | Comando ou caso | Resultado |
 |---|---|---|
-| F1 · `dbac33da` | Bloco do [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) | rc 0, Check `1 1`. O controle e o caso com status mistos liberaram o SHA publicado. O trecho divergente de `operations.md` bloqueou o PR. |
+| R7 · `1767f1b6` | `bash tests/check-gates.sh` e `bash tests/check-worker.sh`, executados pela suíte. Bloco do [F4](#f4--docs-avança-sem-linhas-de-dados-na-checklist-marcada) e PR simulado #412. | Check `1 1 1`. Com separador e linha preenchida, fase `PR` e `ready` com o SHA publicado. Sem separador, fase `DOCS` e rc 1 com `not-ready docs` no SHA publicado. |
+| F1 · `dbac33da` | Bloco do [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) | rc 0, Check `1 1`. Status mistos liberaram o SHA publicado com os trechos aplicados. O trecho divergente de `operations.md` bloqueou o PR. |
 | F2 · `ed8b6cf8`, R1 · `89f5f7a5` e R3 · `4c9f4089` | Bloco do [F2](#f2--pr-ready-lê-um-exemplo-cercado-como-checklist-da-docs) | rc 0, três Checks `1 1`. O exemplo cercado sem marca preservou o SHA publicado. Relatório vazio, cabeçalho isolado, `pend` e `✗` foram recusados. |
-| R5 · `f2eefe97` | Bloco do [R5](#r5--pr-ready-com-delimitadores-recuados) | rc 0, Check `1 1`. As variantes com quatro e três espaços liberaram o SHA publicado. Pendência real e trecho divergente deram rc 1. |
+| R5 · `f2eefe97` | Bloco do [R5](#r5--pr-ready-com-delimitadores-recuados) | rc 0, Check `1 1`. Os três controles de recuo devolveram o SHA publicado. Pendência real e trecho divergente deram rc 1. |
 | R6 · `429a8a1e` | Célula R6 do [checkpoint](checkpoint.md) e etapa `gate state machine` | Check `1 1`. A tabela marcada e o controle legado com código indentado liberaram o SHA publicado. O worker, DOCS e PR mantiveram o diagnóstico de duplicidade. |
-| R2 · `d5761ae1` e R4 · `877409a1` | `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` | rc 0. O inventário conferiu 50 casos e 12 controles. A #533 conserva o título aberto sem resolução. |
+| R2 · `d5761ae1` e R4 · `877409a1` | `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` | rc 0. O inventário conferiu 50 casos, 12 controles e sete controles negativos. A #533 conserva o título aberto sem resolução. |
 | F3 · `46973e63` | Bloco do [F3](#f3--pr-ready-aceita-a-checklist-de-um-exemplo-cercado) e célula F3 | rc 0 no bloco, Check `1 1`. O worker recusou o `pend` real no SHA publicado dos dois relatórios. |
 
-A consulta `git grep -n -E '^- \*\*Status:\*\* open([[:space:]]|$)' HEAD -- docs/qa/bugs` retornou rc 1,
-com saída vazia. Os incrementos F1, F2 e F3 remetem às reproduções deste handoff.
+A consulta `git grep -n -E '^- \*\*Status:\*\* open([[:space:]]|$)' HEAD -- docs/qa/bugs`
+retornou rc 1 e saída vazia. F1, F2 e F3 referenciam as reproduções deste handoff.
 
 ### Primeira passagem e reteste anterior
 
@@ -73,11 +76,12 @@ Os nove Checks conferiram, inclusive as duas asserções do F1 (`1 1`).
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | 17 células `done`, incluindo a regressão do F3 e o controle de leitura da marca. |
+| [checkpoint.md](checkpoint.md) | 18 células `done`, com `1 1 1` no R7, e F4 `pending`. |
 | [record-I2.md](record-I2.md) | Inventário de 50 casos, 12 controles e lacunas nas saídas originais da R8. |
 | [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) | Reprodução e reteste da checklist com status mistos. |
 | [F2](#f2--pr-ready-lê-um-exemplo-cercado-como-checklist-da-docs) | Reprodução e reteste do exemplo cercado sem marca. |
 | [F3](#f3--pr-ready-aceita-a-checklist-de-um-exemplo-cercado) | Reprodução do falso `ready` e os dois diagnósticos do reteste. |
+| [F4](#f4--docs-avança-sem-linhas-de-dados-na-checklist-marcada) | Reprodução do avanço indevido de DOCS para PR. |
 | [R5](#r5--pr-ready-com-delimitadores-recuados) | Reprodução e retestes com delimitadores recuados. |
 
 ### F1 — pr-ready com propostas de documentos com status mistos
@@ -210,6 +214,8 @@ pendente: head=4e1d1c19f352282f4ff01e8bf7710200148adee8 rc=1 not-ready docs: .cl
 
 **Reteste após R6.** Em `818e6473a121e1b9035b85225192a0f6ff532190`, `bash "$qa_dir/repro.sh"` retornou rc 0. O Check F1 imprimiu `1 1`. O controle e a variante com status mistos devolveram o SHA publicado. A variante com trecho divergente de `operations.md` deu rc 1 e identificou o local.
 
+**Reteste após R7.** Em `0465bb5fd7364eddfd9a0371fb5c8042f1591e78`, o bloco retornou rc 0 e o Check imprimiu `1 1`. O controle e os status mistos aplicados liberaram o SHA publicado. O trecho divergente de `operations.md` foi recusado.
+
 ### F2 — pr-ready lê um exemplo cercado como checklist da DOCS
 
 **Jornada.** O responsável publica `45-docs.md` com todos os trechos aplicados e um exemplo
@@ -322,6 +328,8 @@ q-applied-example: head=03a99e4657f6dceacf6fdb40f24cbf7517d6c04a rc=0 ready 03a9
 ~~~
 
 **Reteste após R6.** Em `818e6473a121e1b9035b85225192a0f6ff532190`, `bash "$qa_dir/reproduzir-f2.sh"` retornou rc 0. O Check F2 imprimiu `1 1`. O exemplo cercado sem marca conservou o `ready`. Relatório vazio, cabeçalho isolado e os dois status pendentes deram rc 1. O [F3](#f3--pr-ready-aceita-a-checklist-de-um-exemplo-cercado) cobre o novo caso de uma marca dentro da cerca.
+
+**Reteste após R7.** Em `0465bb5fd7364eddfd9a0371fb5c8042f1591e78`, o bloco retornou rc 0 e o Check imprimiu `1 1`. O status real `pend` e o `✗` foram recusados. O exemplo cercado deixou passar a checklist real completa.
 
 ### R5 — pr-ready com delimitadores recuados
 
@@ -479,16 +487,131 @@ A primeira asserção exige o diagnóstico exato de `pend` nas duas variantes. A
 confere a leitura da tabela marcada válida e os controles R6, incluindo a recusa de
 marca duplicada.
 
+**Reteste após R7.** Em `0465bb5fd7364eddfd9a0371fb5c8042f1591e78`, o bloco retornou rc 0 e o Check F3 imprimiu `1 1`.
+As variantes com e sem marca cercada deram rc 1 com `not-ready docs`, `pend` e seus respectivos SHAs publicados.
+
+### F4 — DOCS avança sem linhas de dados na checklist marcada
+
+**Jornada.** O operador commita `45-docs.md` e consulta a fase derivada. Aplique as três
+variantes abaixo sobre a mesma missão Git temporária. A variante `sem-linhas` conserva a
+marca, o cabeçalho com `Status` e o separador de quatro colunas. A única linha de dados
+é retirada. A variante `sem-separador` repete a recusa do R7.
+
+**Comando e entrada.** Na raiz do kit, execute o bloco em Bash. Ele aciona `bin/sdd phase 20990300-qa-docs` e `bin/sdd why 20990300-qa-docs DOCS` pelo mesmo checkout temporário.
+
+```bash
+#!/usr/bin/env bash
+set -eu
+kit_root="$PWD"
+. "$kit_root/tests/isolate-git.sh"
+fixture="$(mktemp -d /tmp/l8a-docs.XXXXXXXX)"
+export SDD_STATE_DIR="$fixture/estado"
+cd "$fixture"
+git init -q -b main
+git config user.name 'Fixture QA'
+git config user.email fixture@example.com
+mission=20990300-qa-docs
+mission_dir="docs/handoffs/$mission"
+mkdir -p .sdd "$mission_dir"
+cat > .sdd/config.sh <<'CONFIG'
+PROJECT_NAME="qa-docs"
+DEFAULT_BRANCH="main"
+JIRA_ENABLED=false
+TEST_CMD="bash -n check.sh"
+CONFIG
+printf '%s\n' ':' > check.sh
+printf '%s\n' '# Guia da missão de teste' > README.md
+git add -- .sdd/config.sh README.md check.sh
+git commit -qm 'Prepara a alteração da missão de teste'
+base="$(git rev-parse HEAD)"
+printf '%s\n' '---' 'branch: main' 'aprovacao: auto' 'kaizen_log: skipped' '---' '# Missão de teste' \
+  > "$mission_dir/00-missao.md"
+printf '%s\n' '# Plano de teste' > "$mission_dir/01-plano.md"
+printf '%s\n' '| ID | Incremento | Check (comando → esperado) | Status | Commit |' \
+  '|---|---|---|---|---|' "| I1 | Prepara a missão | \`bash -n check.sh\` → 0 | done | $base |" \
+  > "$mission_dir/checkpoint.md"
+printf '%s\n' '## TL;DR' '' 'O roteiro de teste executa a verificação de sintaxe.' \
+  > "$mission_dir/20-handoff-exec.md"
+printf '%s\n' '---' 'status: done' 'gate: bash -n check.sh retornou rc 0 na missão de teste.' \
+  '---' '' '## TL;DR' '' 'O roteiro de terminal passou.' > "$mission_dir/30-handoff-qa.md"
+{
+  printf '%s\n' '### Overall Grade' '' '| Criterion | Grade | Rationale |' '|---|---|---|'
+  for criterion in 'Code Quality (Zen)' 'Type Safety' 'Error Handling' Security Performance 'Test Coverage' Documentation Overall; do
+    printf '| %s | A | A verificação de sintaxe passou. |\n' "$criterion"
+  done
+} > "$mission_dir/40-review-r1.md"
+git add -- "$mission_dir"
+git commit -qm 'Prepara as fases anteriores à DOCS'
+report="$mission_dir/45-docs.md"
+failed=0
+for variant in completa sem-separador sem-linhas; do
+  printf '%s\n' '## Drift checklist' '' '<!-- sdd:docs-checklist -->' \
+    '| Área | Documento | Status | Evidência |' > "$report"
+  if [ "$variant" != sem-separador ]; then
+    printf '%s\n' '|---|---|---|---|' >> "$report"
+  fi
+  if [ "$variant" != sem-linhas ]; then
+    printf '%s\n' "| Guia | README.md | ✅ | Atualizado em $base. |" >> "$report"
+  fi
+  git add -- "$report"
+  git commit -qm "DOCS de teste: $variant"
+  phase="$("$kit_root/bin/sdd" phase "$mission")"
+  reason="$("$kit_root/bin/sdd" why "$mission" DOCS)"
+  printf '%s: fase=%s; %s\n' "$variant" "$phase" "$reason"
+  if [ "$variant" = completa ]; then
+    [ "$phase" = PR ] && [ "$reason" = 'DOCS: drift checklist complete' ] || failed=1
+  else
+    [ "$phase" = DOCS ] && [[ "$reason" == 'DOCS: 45-docs.md has no drift table the gate can read'* ]] || failed=1
+  fi
+done
+exit "$failed"
+```
+
+**Observado.** Na árvore `0465bb5fd7364eddfd9a0371fb5c8042f1591e78`, o bloco retornou rc 1 pela fase `PR` em `sem-linhas`.
+
+```text
+completa: fase=PR; DOCS: drift checklist complete
+sem-separador: fase=DOCS; DOCS: 45-docs.md has no drift table the gate can read — a table whose header has a 'Status' cell (the contract token, in English) and whose rows start with '|'
+sem-linhas: fase=PR; DOCS: drift checklist complete
+```
+
+No PR simulado #412, as três variantes de `bin/sdd-worker pr-ready <diretório-da-missão> 412`
+usaram os mundos construídos por `docs_world` em `tests/check-worker.sh`, com todos os trechos
+aplicados e revisão e recibo válidos. Em `docs_report`, ponha a marca entre o heading
+e o cabeçalho. Para os controles, retire a linha `|---|---|---|:---:|` ou as duas linhas de dados `Contract` e
+`Operations`, preservando as propostas. Os SHAs pertencem ao PR simulado.
+
+```text
+completa: head=a9fa8f8c2ada015d8ad31a7efdb0616225f84be4 rc=0 ready a9fa8f8c2ada015d8ad31a7efdb0616225f84be4
+sem-separador: head=39b20d433a424f1ed61305705e09eb8264a82fbd rc=1 not-ready docs: docs/handoffs/20990300-ready/45-docs.md has no readable drift checklist on 39b20d433a424f1ed61305705e09eb8264a82fbd
+sem-linhas: head=e99e345bf605273469bda70236fdbca16a26b9ff rc=1 not-ready docs: docs/handoffs/20990300-ready/45-docs.md has no readable drift checklist on e99e345bf605273469bda70236fdbca16a26b9ff
+```
+
+**Esperado.** `sem-linhas` deve permanecer em `DOCS` com diagnóstico de checklist ilegível,
+assim como `sem-separador`. O controle `completa` deve continuar em `PR`. `sdd why` informa
+seu veredito pela mensagem, com rc 0 tanto na aprovação quanto na recusa.
+
+**Causa localizada.** `docs_checklist_rows` valida o separador e mantém `col` preenchido.
+Ao chegar ao fim sem linha de dados, só emite `N|` na chamada com `include_completed=1`,
+feita pelo worker. `gate_DOCS` usa o padrão e recebe saída vazia. Basta uma regressão no
+runner com o relatório marcado sem linhas e o controle preenchido. Preserve a leitura legada.
+[Leitor da checklist](../../../bin/sdd#L2604)
+
+A instrução de DOCS exige uma linha para cada área tocada. A fixture inclui uma alteração
+no `README.md`. [Regras da checklist](../../../agents/sdd-docs.md#L101)
+
 ## Boot da próxima fase
 
-REVIEW começa pelo [F3](#f3--pr-ready-aceita-a-checklist-de-um-exemplo-cercado) e pela célula
-F3 do [checkpoint.md](checkpoint.md). Na raiz, rode o bloco do F3 para confirmar `not-ready docs`
-com `pend` e o SHA publicado nas duas variantes do PR simulado #412.
+EXEC começa pelo [F4](#f4--docs-avança-sem-linhas-de-dados-na-checklist-marcada) e pela célula
+F4 do [checkpoint.md](checkpoint.md). A partir da raiz, execute o bloco Bash para reproduzir
+o avanço indevido a `PR`. Acrescente a regressão à seção DOCS de `tests/check-gates.sh` e
+observe a falha antes de corrigir. Depois, confira a permanência em `DOCS` com o diagnóstico
+de checklist ilegível, o avanço a `PR` com uma linha válida e as três asserções do R7.
 
-Consulte o alcance com `bin/sdd review-base 20261221-l8a-os-reincidentes`. No delta, confira a
-seleção da tabela quando a única marca está cercada e a recusa de duplicidade em `pr-ready`,
-DOCS e PR. As sondas ficam em `bash tests/check-worker.sh` e `bash tests/check-gates.sh`.
-Para a #533, rode `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py`.
+Na volta à REVIEW, rode `bin/sdd review-base 20261221-l8a-os-reincidentes`. Comece pelo R7 e
+pelo reteste F4, com atenção à emissão de `N|` e aos controles de checklist marcada e legada.
+Para conferir novamente a #533, rode
+`python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py`.
 
 ## Pendências / Decisions for a Human
 
@@ -498,11 +621,9 @@ Zero decisões humanas nesta rodada.
 
 - A #533 segue aberta pelas lacunas nas saídas originais. [Inventário da R8](record-I2.md#pendências-para-a-rodada-final-de-mutação)
 - A adequação de `.claude/rules/anatomia-do-agente.md` segue para proposta em DOCS conforme o plano.
-- A execução avulsa da célula F3 retornou rc 1 porque `check-worker-headless.py full` excedeu
-  o prazo de 100 s à espera do supervisor no cenário `positive`. O recorte F3 e a suíte completa passaram.
 - Três casos nativos do Codex exigem o opt-in de `SDD_TEST_NATIVE_CODEX`.
 
 ## Achados fora de escopo
 
-Zero novos achados fora de escopo. Os registros da missão sobre o cadastro de QA e a busca
-de símbolos órfãos seguem na seção Comentário e registro. [TODO.md](../../../TODO.md)
+Zero novos achados fora de escopo. O cadastro de QA, a busca de símbolos órfãos e a
+intermitência na sonda do fechamento de QA constam no [TODO.md](../../../TODO.md).
