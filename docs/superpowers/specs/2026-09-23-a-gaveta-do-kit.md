@@ -25,7 +25,7 @@
 | F10 | Reincidência no `TODO.md` | nasceu de um pedido do dono no relay do `/sdd-plan` da 3.4b do `dotp-remake` (2026-10-23): o achado que volta ganha a linha `RECURRED`, medida pelo `tests/check-todo.sh` (regra 6), e a issue espelhada ganha a label `reincidente`; ADR 0020, proposta. [spec](2026-10-23-reincidencia-no-todo-design.md) · [plano](../plans/2026-10-23-reincidencia-no-todo.md), 9 tarefas em duas partes. **Parte 1 (o kit) em execução** no worktree `~/repos/sdd_agents-reincidencia` (`feat/reincidencia-no-todo`), com as Tasks 1–4 feitas: o sensor (`fc69e16`, `5745b51`), o formato e a regra nos escritores (`b0c80aa`, `50cbe96`), o ADR (`a97f21b`, `ed95165`) e a migração das três voltas escritas à mão no `TODO.md` do kit (`a48f7f4`); a revisão final do branch pediu um conserto, feito no mesmo branch (a gramática e a dobra da duplicata no template, a obrigação do `--fix` do espelho no ADR e no Task 7) | o PR da Parte 1 (Task 5) com `@codex review`, o carimbo e o merge humano; a Parte 2 (o espelho e o `retrofit-watch`, em `~/repos/skills`) só abre com a Parte 1 na `main`, e até ela sair o `--fix --write` do espelho não roda num `TODO.md` com `RECURRED` de mais de 120 caracteres | o PR da Parte 1 e a revisão dele |
 | F11 | Vários kits ao mesmo tempo | nasceu de um pedido do dono em 2026-10-24, no fim da 3.4b do `dotp-remake`; desenho não iniciado ([§ F11](#f11--vários-kits-ao-mesmo-tempo)) | planejar com o dono pelo `/sdd-plan`: o que cada corrida fixa, e o que muda no ledger, na guarda do kit e na janela do juiz | **decisão humana** |
 | F12 | Na direção do CompozyOS | nasceu de um pedido do dono em 2026-12-24: o CompozyOS é a fonte de inspiração do kit ([regra](../../../.claude/rules/fonte-de-inspiracao.md), [estudo](2026-12-24-a-direcao-do-compozyos.md)). O estudo escolhe cinco adoções em ordem de ganho, e o dono aprovou as cinco em 2026-12-24, com o kit simples. A 2 está no #645 | a adoção 1 (fechar a classe, não o caso), depois a 4 e a 5, uma por vez e com a medida de cada uma | a 3 é a F11: direção aprovada, desenho com o dono |
-| F13 | O worker sempre ligado | nasceu de um pedido do dono em 2026-12-24: o worker acha sozinho as issues do GitHub e do Jira dos projetos que o dono mandar vigiar, e trata as tarefas que aparecerem; desenho não iniciado ([§ F13](#f13--o-worker-sempre-ligado)) | nada agora: vem depois da fila da campanha, da F11 e das adoções da F12 | **decisão humana** no desenho (`/sdd-plan`) |
+| F13 | O `sdd-watcher`, o worker sempre ligado | nasceu de um pedido do dono em 2026-12-24: o worker acha sozinho as issues do GitHub e do Jira dos projetos que o dono mandar vigiar, e trata as tarefas que aparecerem; desenho não iniciado ([§ F13](#f13--o-worker-sempre-ligado)) | nada agora: vem depois da fila da campanha, da F11 e das adoções da F12 | **decisão humana** no desenho (`/sdd-plan`) |
 
 Fechados, para ninguém reabrir: o laço do fingerprint (#54–#56 → missão
 `20260922-o-motivo-da-fase`, PR #57, merge `2258e53`); o fluxo `develop → staging → main` com o
@@ -462,6 +462,9 @@ segue adiada: as duas podem acabar no mesmo desenho, e quem planejar decide.
 Pedido do dono em 2026-12-24, para depois: o worker vai sozinho às issues do GitHub e do Jira dos projetos que o dono
 mandar vigiar e trata as tarefas que forem aparecendo. A referência é o CompozyOS
 ([regra](../../../.claude/rules/fonte-de-inspiracao.md)).
+
+**O nome:** `sdd-watcher`. O dono sugeriu "watcher" ou "watchman", e "watchman" já é uma ferramenta conhecida da Meta. O
+watcher vigia e entrega a tarefa, e o worker a executa. Lá também são dois agentes: um acha a issue, outro a resolve.
 
 **Como eles fazem** (li os arquivos dos agentes no commit `0807f002`; não executei nada):
 
