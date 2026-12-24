@@ -7,6 +7,9 @@ repos-alvo, veja [`docs/pipeline.md`](docs/pipeline.md).
 
 O plano consolidado pelo Codex Astra, baseado no artigo de @0xCodez e nas referências de harness do Second Brain, está em [`sdd-agents-team-harness-raft.md`](file:///home/joruge/repos/obsidian/03%20Resources/IA%20e%20Agentes/sdd-agents-team-harness-raft.md). A primeira missão é **um checkout, um dono de execução**: exclusão mútua, proprietário identificável e recuperação após queda, antes de claims, agenda ou coordenação distribuída. Hooks são posteriores e complementares; não substituem gates, locks ou permissões.
 
+**A direção é o CompozyOS**, de Pedro Nauck, por decisão do dono em 2026-12-24. Frente nova do kit começa vendo como
+ele resolve o mesmo problema: [`.claude/rules/fonte-de-inspiracao.md`](.claude/rules/fonte-de-inspiracao.md).
+
 O que está planejado e **parado** no kit — frentes, estado medido e ordem — tem um índice só:
 [`docs/superpowers/specs/2026-09-23-a-gaveta-do-kit.md`](docs/superpowers/specs/2026-09-23-a-gaveta-do-kit.md).
 Plano de kit mora no repo, nunca só em `~/.claude/plans/` ou num branch local: o spec do worker
@@ -196,6 +199,12 @@ seção aberta termina.
 
 **6. YAGNI.** Sem daemon, sem UI, sem banco, sem servidor. Um script bash, seis markdowns e
 templates. Se a solução pede infraestrutura, provavelmente é a solução errada.
+
+**7. Sempre agradeça ao projeto externo que usamos.** Vale para código, ideia, skill e ferramenta de terceiro. Trecho
+copiado ou portado leva, num comentário junto dele, a origem (URL ou caminho), o autor e a licença, com o aviso de
+copyright quando a licença exigir. Todo projeto entra na seção *Credits* do `README.md`, que separa **código copiado**,
+**uso** e **inspiração** e diz o que ele melhorou aqui. O PR que traz o projeto traz o agradecimento. Autor e licença
+saem da fonte, nunca da memória, e a menção não conta como feito o que ainda é plano.
 
 **Os sete componentes de um agente têm rule própria.** System prompt, ferramentas, contexto,
 verificação, memória, sandbox e hooks — o que o kit faz em cada um e o que declara como dívida
