@@ -478,7 +478,7 @@ naming the first that fails:
    quoted text can be verified at the end of a unique heading's own text. Ambiguous locations
    require an explicit anchor. Proposals retained for documents marked ✅ can coexist with
    proposals still under verification. A pending checklist status blocks readiness even when every
-   proposed excerpt is applied. The checklist starts directly after the standalone
+   proposed excerpt is applied. For new reports, start the checklist directly after the standalone
    `<!-- sdd:docs-checklist -->` marker, allowing blank lines in between.
    The marker accepts up to three leading spaces and trailing spaces or tabs. The marker
    on a second line blocks readiness wherever it is: an example, a quote, a sentence or a table
@@ -489,7 +489,8 @@ naming the first that fails:
    ends the table. A pipe-led line directly after the blank lines blocks readiness. Precede any
    later table with a heading or paragraph.
    Every table with a `Status` column counts, marked or not: a pending row inside an example, a
-   fence or a list blocks readiness.
+   fence or a list blocks readiness. For the closed table required by the marker and the legacy
+   format without it, see [DOCS](pipeline.md#docs--drift-checklist).
    `not-ready docs`
    identifies duplicate markers, unreadable checklists, pending statuses or documents.
    Older missions can omit the report when it is absent throughout the head's history.
