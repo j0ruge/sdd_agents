@@ -10,6 +10,10 @@
 # check-preflight), because the mutations that sabotage the writer have to kill the sandbox suite —
 # guarded, they would score a point for nothing.
 #
+# DECLARED LIMIT (D15), moved here from TODO.md (issue #544): the REVIEW-retry hat probe recorded one
+# session instead of two ONCE (2026-11-30), and never again. A false red. If it returns, print the
+# reason of the first stop before counting the hats.
+#
 # DECLARED LIMIT (D15), moved here from TODO.md: this file was observed red ONCE, intermittently,
 # in a kit mission of 2026-08-16, and the cause recorded then ("log name collision in a
 # repo that versions .sdd/logs/") was refuted — `sdd install` runs before any log exists and

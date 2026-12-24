@@ -22,6 +22,9 @@
 # measured: deleting the `selftest` call AND the SELFTEST_RAN guard that follows it; or neutering
 # check() AND the negative controls that would catch it. Each alone turns this file red.
 #
+# DECLARED LIMIT (D15), moved here from TODO.md (issue #543): a `templates/` that is itself a symlink
+# is copied as the link, and the probes would then append to the original. This repo has none.
+#
 # DECLARED LIMIT, since the r2 finding of `20260901-o-revisor-so-acha`: a run with
 # SDD_TPL_SELFTEST_CHILD set still EXITS 0 when the rules pass. It has to — the end-to-end probe
 # reads its child's rc, and a red child there means templates/ is genuinely broken. What that run no

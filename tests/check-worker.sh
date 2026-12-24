@@ -485,6 +485,10 @@
 # the checkpoint counts them. Inside a mutant (SDD_MUTANT set) fail() ends the sensor at the first red, after printing it;
 # the census in check-health.sh holds that clause.
 #
+# DECLARED LIMIT (D15), moved here from TODO.md (issue #563): the approval probe was red ONCE on a
+# `printf: Broken pipe` (2026-12-09) and green on the next run with no change. A false red, never a
+# false green. If it returns, isolate how that probe closes its pipe.
+#
 # Usage: tests/check-worker.sh   (exit 0 = every verb answers what its rule says)
 set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/isolate-git.sh"

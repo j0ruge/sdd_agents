@@ -138,6 +138,8 @@
 #                                               (validate links without running Checks; required also demands the marker)
 #
 # ── Known limits, stated so nobody re-discovers them as surprises ──────────────────────────────
+#    - (issue #565, D15) the table reader counts a row written inside an HTML block such as `<pre>`.
+#      That adds an increment to measure and never hides one.
 # NOT measured: a Check that reads a sensor WITHOUT merging stderr and greps for the assertion
 # text on stdout alone. That one is already correct — FAIL never reaches the stream it reads —
 # but it is correct by the redirection it omits rather than by the anchor, so a later edit adding

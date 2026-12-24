@@ -4,6 +4,22 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-24 — A lista de achados só guarda o que voltou ou o que mente
+
+Limpeza depois da L8a, com a triagem que o dono aprovou em 2026-12-22.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Achados abertos no `TODO.md` | 81 | 47 |
+
+Saíram 42: 11 consertados, 18 para os decididos (nove viraram limite escrito no cabeçalho do sensor) e 13 para as
+[notas da campanha](docs/superpowers/campaigns/20261117-zerar-as-issues/notas.md). Entraram oito do fim da L8a.
+
+A regra de entrada ficou escrita no `CLAUDE.md` e nos dois modelos de `TODO.md`: incômodo visto uma vez e
+contornado fica nas notas até voltar. Falta medir quantos achados novos a próxima missão traz com ela.
+
+---
+
 ## 2026-12-24 — A sessão não repete a suíte que o runner acabou de rodar
 
 Pedido do dono: não repetir a suíte à toa. O gate roda o `TEST_CMD` para decidir a fase, e a sessão que ele
