@@ -2,9 +2,9 @@
 missao: 20261221-l8a-os-reincidentes
 fase: EXEC
 status: done
-sessao: 01a2a536-7580-7df2-adf3-f35850570937
-data: 2026-12-23 21:25
-gate: "`SDD_MUTATION_FIXTURE_ROOT=$PWD tests/run-all.sh` → rc 0 em 23 etapas, 156 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1052 âncoras válidas no catálogo. A suíte rodou sobre `efd8afbe` com o diff commitado em `429a8a1e86c2d492a3c776a27b404e001f6850bc`. O comando da célula R6 em `checkpoint.md` imprimiu `1 1`. `bash tests/check-todo.sh --anchors TODO.md` conferiu 70 âncoras."
+sessao: 01a2a5ce-d176-7dc0-b1f1-29e5b66cd45f
+data: 2026-12-24 00:05
+gate: "`tests/run-all.sh` → rc 0 em 23 etapas, 157 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1052 âncoras válidas no catálogo. A suíte rodou sobre `c3a32450` com o diff de `46973e6374ac7dd497b8ec4bbebd75dc5718e3b1`. A célula F3 do `checkpoint.md` imprimiu `1 1`. O bloco de reprodução do F3 no `30-handoff-qa.md` retornou rc 0. `bash tests/check-todo.sh --anchors TODO.md` conferiu 70 âncoras."
 ---
 
 # Handoff — EXEC — Os reincidentes
@@ -14,16 +14,16 @@ gate: "`SDD_MUTATION_FIXTURE_ROOT=$PWD tests/run-all.sh` → rc 0 em 23 etapas, 
 
 ## TL;DR
 
-O R6 usa a marca própria da DOCS para ler a tabela certa e preserva relatórios antigos.
-A suíte passou em 23 etapas e o Check imprimiu `1 1`.
-A QA retoma pelo PR simulado #412 e pelos diagnósticos de DOCS e PR. A #533 segue aberta pelas lacunas na prova original.
+O F3 corrige a seleção da checklist quando a única marca está em um exemplo cercado.
+O PR simulado #412 passou a ser recusado pelo status `pend` da tabela real.
+A suíte passou em 23 etapas e o Check F3 imprimiu `1 1`. A QA retoma pelo bloco do F3.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado.
-- **Commit do conserto** `429a8a1e` — fix(docs): lê a checklist a partir da marca própria.
-- **Árvore durante a suíte** checkout da missão em `efd8afbe` com o diff de `429a8a1e`. O checkout forneceu o diretório de fixtures porque `/var/tmp` é somente leitura no sandbox.
-- **Suíte** `SDD_MUTATION_FIXTURE_ROOT=$PWD tests/run-all.sh` → rc 0 em 23 etapas, 156 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1052 âncoras válidas no catálogo.
+- **Commit do conserto** `46973e63` — fix(docs): seleciona a checklist pela marca fora de cercas.
+- **Árvore durante a suíte** checkout da missão em `c3a32450` com o diff de `46973e63`.
+- **Suíte** `tests/run-all.sh` → rc 0 em 23 etapas, 157 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1052 âncoras válidas no catálogo.
 - **E2E** `E2E_CMD` vazio. As jornadas do kit usam repositórios e PRs simulados.
 
 ## O que foi feito
@@ -99,6 +99,18 @@ A QA retoma pelo PR simulado #412 e pelos diagnósticos de DOCS e PR. A #533 seg
   nos respectivos recortes em cópia isolada. O comando da célula R6 imprimiu `1 1` com a sonda
   completa do worker.
 
+### Retorno da QA — F3
+
+- `46973e63` — O leitor compartilhado usa o estado da cerca ao escolher a tabela da DOCS.
+  Uma marca cercada aciona a busca legada quando é a única no relatório. Todas as ocorrências
+  continuam contando para o diagnóstico de duplicidade.
+- Em `c3a32450`, o bloco do F3 no `30-handoff-qa.md` e o recorte da nova sonda retornaram rc 1.
+  Com a marca cercada, o worker devolveu `ready` para o HEAD publicado, apesar do status
+  `pend` na checklist real.
+- No reteste do bloco do F3, as duas variantes retornaram rc 1 com `not-ready docs`, o status
+  `pend` e o SHA publicado de cada versão. O bloco retornou rc 0. O Check do F3 imprimiu
+  `1 1` e os gates DOCS e PR mantiveram o diagnóstico de marca duplicada.
+
 ## Artefatos
 
 | Arquivo | O que contém |
@@ -133,7 +145,12 @@ Leia [00-missao.md](00-missao.md), [01-plano.md](01-plano.md) e
 rode `bash tests/run-all.sh` e
 `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md`.
 
-Comece pelo R6 no PR simulado #412. Em `bash tests/check-worker.sh`, a asserção
+Comece pelo [F3 do handoff de QA](30-handoff-qa.md#f3--pr-ready-aceita-a-checklist-de-um-exemplo-cercado)
+no PR simulado #412. Execute o bloco a partir da raiz. Confira `not-ready docs` com `pend` e
+o SHA publicado tanto em `qa-exemplo-legado` quanto em `qa-exemplo-marcado`. Execute também
+a célula F3, que reúne a regressão e os controles de leitura da marca.
+
+Para o R6 no PR simulado #412, em `bash tests/check-worker.sh`, a asserção
 `pr-ready reads the checklist under its marker` verifica o SHA publicado nos mundos
 `docs-marked` e `docs-legacy-indented-table`. Confira as recusas de duas marcas, de uma marca
 separada da tabela, de status realmente pendente e do segundo trecho divergente de
