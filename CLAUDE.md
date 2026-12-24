@@ -200,6 +200,12 @@ seção aberta termina.
 **6. YAGNI.** Sem daemon, sem UI, sem banco, sem servidor. Um script bash, seis markdowns e
 templates. Se a solução pede infraestrutura, provavelmente é a solução errada.
 
+**7. Sempre agradeça ao projeto externo que usamos.** Vale para código, ideia, skill e ferramenta de terceiro. Trecho
+copiado ou portado leva, num comentário junto dele, a origem (URL ou caminho), o autor e a licença, com o aviso de
+copyright quando a licença exigir. Todo projeto entra na seção *Credits* do `README.md`, que separa **código copiado**,
+**uso** e **inspiração** e diz o que ele melhorou aqui. O PR que traz o projeto traz o agradecimento. Autor e licença
+saem da fonte, nunca da memória, e a menção não conta como feito o que ainda é plano.
+
 **Os sete componentes de um agente têm rule própria.** System prompt, ferramentas, contexto,
 verificação, memória, sandbox e hooks — o que o kit faz em cada um e o que declara como dívida
 está em [`.claude/rules/anatomia-do-agente.md`](.claude/rules/anatomia-do-agente.md), carregada

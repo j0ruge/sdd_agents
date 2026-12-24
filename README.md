@@ -320,21 +320,44 @@ and its own suite calls `sed -i` with no argument and `grep -P`. `sdd preflight`
 behaviours instead of trusting executable names. Installing GNU tools on macOS addresses those
 userland differences, but does not provide the Linux subreaper required for coordinated commands.
 
-## Honorable mention: CompozyOS
+## Credits
+
+This kit stands on other people's work. Thank you to everyone below.
+
+### Honorable mention: CompozyOS
 
 [CompozyOS](https://github.com/compozy/compozy), created by [Pedro Nauck](https://github.com/pedronauck), is this
-kit's source of inspiration. What his work has already improved here:
+kit's source of inspiration.
 
-- **The suite is not run twice for nothing.** CompozyOS keeps the proof of a green test run and skips what already
-  passed ([`gate.sh`](https://github.com/compozy/compozy/blob/0807f002219452a1cb14dfe6de02f2f3ba2012fa/scripts/gate.sh#L218-L276)).
+- **What it has already improved here: the suite is not run twice for nothing.** CompozyOS keeps the proof of a green
+  test run and skips what already passed
+  ([`gate.sh`](https://github.com/compozy/compozy/blob/0807f002219452a1cb14dfe6de02f2f3ba2012fa/scripts/gate.sh#L218-L276)).
   Adapted here, the runner tells the next EXEC or QA session that `TEST_CMD` has just passed on that same commit
   ([#645](https://github.com/j0ruge/sdd_agents/pull/645)). In the mission that motivated it, 10 of the 11 QA sessions
   had repeated a suite of about 31 minutes with no new commit in between.
-- **QA walks journeys like a person.** The `qa-report` and `qa-execution` skills behind `QA:plan` and `QA:exec` are
-  [Pedro Nauck's](https://github.com/pedronauck/skills), installed separately.
+- **What is approved and not built yet:** closing a class of defect instead of one case per round, watching for a
+  silent session instead of a long one, a closed format for the contracts a gate reads, and a kit version pinned per
+  run.
 
-Four more ideas are approved and not built yet: closing a class of defect instead of one case per round, watching for
-a silent session instead of a long one, a closed format for the contracts a gate reads, and a kit version pinned per
-run. The kit adapts the ideas and stays a script without a daemon, a database or screens. The
+The kit adapts the ideas and stays a script without a daemon, a database or screens. The
 [study](docs/superpowers/specs/2026-12-24-a-direcao-do-compozyos.md) (in Portuguese) says what was read, what was
 measured and what we chose not to copy.
+
+### Skills and tools the kit uses
+
+Each one is installed separately, under its own license.
+
+| Project | Author | License | What it does here |
+|---|---|---|---|
+| [`qa-report` and `qa-execution`](https://github.com/pedronauck/skills) | Pedro Nauck | MIT | the `QA:plan` and `QA:exec` sessions: QA walks journeys like a person |
+| [`grilling`, `domain-modeling` and `grill-with-docs`](https://github.com/mattpocock/skills) | Matt Pocock | MIT | the planner's interview, the vocabulary and the ADRs |
+| [`superpowers`](https://github.com/obra/superpowers) | Jesse Vincent | MIT | the shape of the plan `/sdd-plan` renders for approval |
+| [`ponytail`](https://github.com/DietrichGebert/ponytail) | DietrichGebert | MIT | keeps a plan made under `sdd-worker` as small as it can be |
+| [`agent-browser`](https://github.com/vercel-labs/agent-browser) | Vercel Labs | Apache-2.0 | the browser of the QA phase |
+| [ShellCheck](https://github.com/koalaman/shellcheck) | Vidar Holen | GPL-3.0 | the lint step of the kit's own suite |
+
+### Copied excerpts
+
+Fixtures in `tests/` carry a few lines of the report and bug templates of `qa-execution` and `qa-report` (MIT,
+Copyright (c) 2026 Pedro Nauck). A `PROVENANCE` comment beside each one names the source file, and `sdd health`
+compares the two lines the QA gate reads with the installed skills.
