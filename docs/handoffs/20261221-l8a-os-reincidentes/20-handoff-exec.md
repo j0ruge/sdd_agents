@@ -2,9 +2,9 @@
 missao: 20261221-l8a-os-reincidentes
 fase: EXEC
 status: done
-sessao: 01a2a5ce-d176-7dc0-b1f1-29e5b66cd45f
-data: 2026-12-24 00:05
-gate: "`tests/run-all.sh` → rc 0 em 23 etapas, 157 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1052 âncoras válidas no catálogo. A suíte rodou sobre `c3a32450` com o diff de `46973e6374ac7dd497b8ec4bbebd75dc5718e3b1`. A célula F3 do `checkpoint.md` imprimiu `1 1`. O bloco de reprodução do F3 no `30-handoff-qa.md` retornou rc 0. `bash tests/check-todo.sh --anchors TODO.md` conferiu 70 âncoras."
+sessao: 01a2a6ca-88f2-7453-af9d-219e0acc8677
+data: 2026-12-24 05:23
+gate: Suíte `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` → rc 0 em 23 etapas, 158 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1055 âncoras válidas no catálogo. A repetição da suíte rodou na árvore limpa de `1767f1b66c8db1b3c36cc7e3ba1f9f9f81b66b4b`. A célula R7 deu `1 1 1` com os scripts completos e no recorte focal. `bash tests/check-todo.sh --anchors TODO.md` conferiu 73 âncoras.
 ---
 
 # Handoff — EXEC — Os reincidentes
@@ -14,17 +14,17 @@ gate: "`tests/run-all.sh` → rc 0 em 23 etapas, 157 sondas do worker, 3 casos n
 
 ## TL;DR
 
-O F3 corrige a seleção da checklist quando a única marca está em um exemplo cercado.
-O PR simulado #412 passou a ser recusado pelo status `pend` da tabela real.
-A suíte passou em 23 etapas e o Check F3 imprimiu `1 1`. A QA retoma pelo bloco do F3.
+A REVIEW r4 devolveu o R7 ao EXEC. DOCS e `pr-ready` agora exigem um separador
+Markdown imediatamente após o cabeçalho da checklist marcada.
+A suíte passou em 23 etapas e o Check R7 deu `1 1 1`. A QA retoma pelo PR simulado #412.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado.
-- **Commit do conserto** `46973e63` — fix(docs): seleciona a checklist pela marca fora de cercas.
-- **Árvore durante a suíte** checkout da missão em `c3a32450` com o diff de `46973e63`.
-- **Suíte** `tests/run-all.sh` → rc 0 em 23 etapas, 157 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1052 âncoras válidas no catálogo.
-- **E2E** `E2E_CMD` vazio. As jornadas do kit usam repositórios e PRs simulados.
+- **Commit do conserto** `1767f1b6` — fix(docs): exige separador na checklist marcada.
+- **Árvore durante a suíte** árvore limpa no commit `1767f1b66c8db1b3c36cc7e3ba1f9f9f81b66b4b`.
+- **Suíte** `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` → rc 0 em 23 etapas, 158 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1055 âncoras válidas no catálogo.
+- **E2E** `E2E_CMD` vazio. O reteste usa o PR simulado #412 e um repositório Git temporário para DOCS.
 
 ## O que foi feito
 
@@ -111,6 +111,21 @@ A suíte passou em 23 etapas e o Check F3 imprimiu `1 1`. A QA retoma pelo bloco
   `pend` e o SHA publicado de cada versão. O bloco retornou rc 0. O Check do F3 imprimiu
   `1 1` e os gates DOCS e PR mantiveram o diagnóstico de marca duplicada.
 
+### Retorno da REVIEW r4 — R7
+
+- `1767f1b6` — O leitor compartilhado verifica a linha imediatamente após o cabeçalho da
+  checklist marcada e exige uma célula separadora por coluna. A missão permanece em DOCS com
+  diagnóstico de tabela ilegível se o separador faltar, tiver texto ou tiver largura diferente.
+- Em `7920c90793d6ec37e989226503dac3bffd5e397b`, os recortes de `bash tests/check-gates.sh` e
+  `bash tests/check-worker.sh` retornaram rc 5 e rc 1 com as novas sondas. DOCS informou `drift checklist complete`
+  e `pr-ready` devolveu `ready` para a variante sem separador. Com o conserto, o reteste no
+  PR simulado #412 retornou `ready <sha>` para o relatório válido, rc 1 com `pend` para a
+  pendência real e rc 1 com `not-ready docs`, checklist ilegível e SHA para o relatório sem separador.
+- Dez alterações no leitor produziram onze execuções vermelhas. As três reaplicações pelo
+  catálogo também foram detectadas. Os controles íntegros passaram antes e depois de restaurar
+  o leitor. Os resultados por caso
+  estão nas entradas R7 de [checkpoint-notas.md](checkpoint-notas.md).
+
 ## Artefatos
 
 | Arquivo | O que contém |
@@ -145,7 +160,14 @@ Leia [00-missao.md](00-missao.md), [01-plano.md](01-plano.md) e
 rode `bash tests/run-all.sh` e
 `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md`.
 
-Comece pelo [F3 do handoff de QA](30-handoff-qa.md#f3--pr-ready-aceita-a-checklist-de-um-exemplo-cercado)
+Comece pelo [achado 1 da REVIEW r4](40-review-r4.md#achados-da-rodada). Em
+`bash tests/check-gates.sh`, confirme a recusa da tabela marcada sem separador e a permanência
+em DOCS. Em `bash tests/check-worker.sh`, o mundo `docs-marked-no-separator` deve retornar rc 1
+com `not-ready docs`, `has no readable drift checklist` e o SHA publicado no PR simulado #412.
+A sonda `pr-ready reads the checklist under its marker` repete a jornada válida e os controles
+anteriores. As três asserções da célula R7 devem imprimir `1 1 1`.
+
+Em seguida, percorra o [F3 do handoff de QA](30-handoff-qa.md#f3--pr-ready-aceita-a-checklist-de-um-exemplo-cercado)
 no PR simulado #412. Execute o bloco a partir da raiz. Confira `not-ready docs` com `pend` e
 o SHA publicado tanto em `qa-exemplo-legado` quanto em `qa-exemplo-marcado`. Execute também
 a célula F3, que reúne a regressão e os controles de leitura da marca.
@@ -204,6 +226,12 @@ O teste usa um repositório Git temporário.
   de revisão e fechamento, assim como o registro no `KAIZEN_LOG.md`.
 
 ## Achados fora de escopo
+
+A primeira execução da suíte com o conserto registrou `QA EXEC REVIEW` no teste que exige
+`QA EXEC REVIEW DOCS` para verificar o fechamento de QA sem sessão. O recorte repetido três
+vezes com a base e três com o conserto registrou as quatro fases em todas as execuções. A suíte
+completa passou na repetição. O registro está no [TODO.md](../../../TODO.md), em **Sensores que
+faltam**. O ajuste da catraca pertence à etapa da campanha indicada no plano.
 
 O R5 encerrou sem novos achados fora do escopo.
 
