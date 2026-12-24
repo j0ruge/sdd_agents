@@ -130,7 +130,9 @@
 #        tests/check-checkpoint.sh --green <checkpoint> [--review <mission> [--verified-inputs <head>:<ids>]]
 #                                               (run only done Checks from the checkpoint's repository
 #                                                root; report drift with expected and actual stdout
-#                                                and the shell rc; rc 93 when there is no done row)
+#                                                and the shell rc; rc 93 when there is no done row.
+#                                                One run of a sensor answers every Check that starts
+#                                                with it; with SDD_TEST_JOBS=1 each runs its own)
 #
 #        tests/check-checkpoint.sh {--risks|--risks-required} <mission-directory>
 #                                               (validate links without running Checks; required also demands the marker)
@@ -2244,14 +2246,53 @@ red_tree() {
   GIT_OPTIONAL_LOCKS=0 git -C "$top" diff HEAD 2>/dev/null | sha256sum
 }
 
-# red_beside — runs beforehand, side by side, every Check the loop of red_one will ask for, and leaves
-# the answers in arrays by row number; the loop goes on deciding, judging and printing in table order.
-# A row this pass leaves out is a row the loop runs itself. In a review the evidence is decided here,
-# before anything runs, because an identity taken after the Check would not see what the Check changed.
-# A Check whose subshell died has no answer: empty output and rc 137, which no mode reads as green.
+# red_asks <command> — publishes in RED_ASKS the sensors a Check starts with, one or several in a row:
+# `o=$(bash tests/check-worker.sh 2>&1); …`. One run of each can then answer every Check that asks for
+# it. The form is closed on purpose: a `cd`, a variable or an option in front is another run, and a
+# Check that names the same sensor twice compares two runs, so it asks for none. DECLARED LIMIT: a
+# variable of one letter exported by the caller would reach the second sensor of a row.
+SENSOR_RE='^[a-z]=\$\((bash (tests/check-[a-z0-9-]+\.sh)( 2>&1| 2>/dev/null)?)\)( &&|;) (.*)$'
+red_asks() {
+  local rest="$1" script
+  RED_ASKS=()
+  while [[ "$rest" =~ $SENSOR_RE ]]; do
+    RED_ASKS+=("${BASH_REMATCH[1]}"); script="${BASH_REMATCH[2]}"; rest="${BASH_REMATCH[5]}"
+    if [[ "$rest" == *"$script"* ]]; then RED_ASKS=(); return 0; fi
+  done
+}
+
+# red_wave <key>… — runs the commands of `jobs` under those keys, side by side when the pool has more
+# than one slot, and leaves <key>.out and <key>.rc in $dir.
+red_wave() {
+  local key POOL_FD=''
+  POOL_PIDS=()
+  for key in "$@"; do
+    if [ "$POOL_JOBS" -gt 1 ]; then pool_take; fi
+    (
+      pool_child
+      out="$(if [ -n "$POOL_FD" ]; then exec {POOL_FD}>&-; fi; red_run "${jobs[$key]}")"; rc=$?
+      printf '%s\n' "$out" > "$dir/$key.out" && echo "$rc" > "$dir/$key.rc"
+    ) &
+    POOL_PIDS+=("$!")
+    if [ -n "$POOL_FD" ]; then exec {POOL_FD}>&-; else wait "$!"; fi
+  done
+  wait ${POOL_PIDS[@]+"${POOL_PIDS[@]}"}
+}
+
+# red_beside — runs beforehand every Check the loop of red_one will ask for, and leaves the answers in
+# arrays by row number; the loop goes on deciding, judging and printing in table order. A row this pass
+# leaves out is a row the loop runs itself. Two things save time here: Checks run side by side, and in
+# --green one run of a sensor answers every Check that starts with it (red_asks), in this call alone and
+# over a tree with nothing uncommitted. With one slot only the second is left.
+# In a review the evidence is decided here, before anything runs, because an identity taken after the
+# Check would not see what the Check changed.
+# A Check whose subshell died has no answer, nor has one whose sensor died: empty output and rc 137,
+# which no mode reads as green.
 red_beside() {
-  local nf id st chk want declaration identity manifest reason reused n=0 dir before
-  local -a cells=()
+  local nf id st chk want declaration identity manifest reason reused n=0 dir before sensor key replay
+  local -a cells=() sensors=() first=() second=()
+  local -A asked=() numbered=() jobs=()
+  if [ "$POOL_JOBS" -le 1 ] && [ "$mode" != green ]; then return 0; fi
   before="$(red_tree)"
   while IFS=$'\t' read -r nf id st chk; do
     [ "${nf:-0}" -eq 7 ] && [ "$st" = "$target" ] || continue
@@ -2267,31 +2308,62 @@ red_beside() {
       [ "$reused" = 0 ] || continue
     fi
     cells[n]="$RED_CMD"
+    if [ "$mode" != green ]; then continue; fi
+    red_asks "$RED_CMD"
+    for sensor in ${RED_ASKS[@]+"${RED_ASKS[@]}"}; do
+      if [ -z "${asked[$sensor]:-}" ]; then numbered[$sensor]="${#sensors[@]}"; sensors+=("$sensor"); asked[$sensor]="$id"
+      else asked[$sensor]+=", $id"; fi
+    done
   done <<< "$rows"
-  [ "${#cells[@]}" -gt 1 ] || return 0
-  dir="$(mktemp -d "${TMPDIR:-/tmp}/sdd-checks-XXXXXX")" || return 0
+  if [[ "${asked[*]:-}" == *', '* ]] && [ -n "$(GIT_OPTIONAL_LOCKS=0 git -C "$top" status --porcelain --untracked-files=all)" ]; then
+    printf '  (something is not committed, so each Check runs its own sensor)\n' >&2
+    sensors=(); asked=()
+  fi
+  # What runs first: the sensors, and beside them the Checks that start with none.
+  for key in ${sensors[@]+"${!sensors[@]}"}; do jobs[sensor$key]="${sensors[key]}"; first+=("sensor$key"); done
+  for n in ${cells[@]+"${!cells[@]}"}; do
+    red_asks "${cells[n]}"
+    if [ "${#sensors[@]}" -gt 0 ] && [ "${#RED_ASKS[@]}" -gt 0 ]; then second+=("$n")
+    elif [ "$POOL_JOBS" -gt 1 ]; then jobs[$n]="${cells[n]}"; first+=("$n")
+    else unset "cells[n]"; fi
+  done
+  # A row left to the loop has its evidence decided there: the Checks before it may change its inputs.
+  if [ "$POOL_JOBS" -le 1 ]; then
+    for n in ${DECIDED[@]+"${!DECIDED[@]}"}; do [ -n "${cells[n]:-}" ] || unset "DECIDED[n]"; done
+  fi
+  if [ "${#cells[@]}" -le 1 ] || ! dir="$(mktemp -d "${TMPDIR:-/tmp}/sdd-checks-XXXXXX")"; then
+    DECIDED=()
+    return 0
+  fi
   trap 'pool_stop; rm -rf "$dir"; exit 130' INT
   trap 'pool_stop; rm -rf "$dir"; exit 143' TERM HUP
-  for n in "${!cells[@]}"; do
-    pool_take
-    (
-      pool_child
-      out="$(exec {POOL_FD}>&-; red_run "${cells[n]}")"; rc=$?
-      printf '%s\n' "$out" > "$dir/$n.out" && echo "$rc" > "$dir/$n.rc"
-    ) &
-    POOL_PIDS+=("$!")
-    exec {POOL_FD}>&-
+  red_wave "${first[@]}"
+  # Each Check that starts with a sensor now reads what the one run of it said, and its rc.
+  for n in ${second[@]+"${second[@]}"}; do
+    red_asks "${cells[n]}"; jobs[$n]="${cells[n]}"
+    for sensor in "${RED_ASKS[@]}"; do
+      key="${numbered[$sensor]}"
+      if [ ! -s "$dir/sensor$key.rc" ]; then unset "jobs[$n]"; break; fi
+      printf -v replay 'cat %q; exit %s' "$dir/sensor$key.out" "$(cat "$dir/sensor$key.rc")"
+      jobs[$n]=${jobs[$n]/"\$($sensor)"/"\$($replay)"}
+    done
   done
-  wait "${POOL_PIDS[@]}"
+  first=()
+  for n in ${second[@]+"${second[@]}"}; do if [ -n "${jobs[$n]:-}" ]; then first+=("$n"); fi; done
+  red_wave ${first[@]+"${first[@]}"}
   for n in "${!cells[@]}"; do
     BESIDE_OUT[n]=''; BESIDE_RC[n]=137
     if [ -s "$dir/$n.rc" ]; then BESIDE_OUT[n]="$(cat "$dir/$n.out")"; BESIDE_RC[n]="$(cat "$dir/$n.rc")"; fi
   done
   trap - INT TERM HUP
   rm -rf "$dir"
-  [ "$(red_tree)" != "$before" ] || return 0
-  fail "$label: the tree or HEAD changed while the Checks ran side by side, so no answer of theirs counts — run again, with SDD_TEST_JOBS=1 if a Check writes to the tree"
-  return 1
+  if [ "$(red_tree)" != "$before" ]; then
+    fail "$label: the tree or HEAD changed while Checks ran side by side or shared a sensor, so no answer of theirs counts — run again, with SDD_TEST_JOBS=1 if a Check writes to the tree"
+    return 1
+  fi
+  for sensor in ${sensors[@]+"${sensors[@]}"}; do
+    if [[ "${asked[$sensor]}" == *', '* ]]; then printf '  one run of %s answers %s\n' "${sensor#bash }" "${asked[$sensor]}"; fi
+  done
 }
 
 # red_one <checkpoint> [whole | list | only <id>[,<id>…]] — 0 every pending Check is red at HEAD (or
@@ -2368,7 +2440,8 @@ red_one() {
   # their own. The Checks of another project may share a database, a port or a build folder.
   if [ "$mode" != list ] && { [ -n "${SDD_TEST_JOBS:-}" ] || red_same_repo "$top" "$ROOT"; }; then
     pool_init || return 96
-    if [ "$POOL_JOBS" -gt 1 ]; then red_beside || return 1; fi
+    # Asked for one at a time, each Check runs whole and by itself, as the table says.
+    if [ "${SDD_TEST_JOBS:-}" != 1 ]; then red_beside || return 1; fi
   fi
   while IFS=$'\t' read -r nf id st chk; do
     [ -n "$nf" ] || continue
@@ -2797,7 +2870,7 @@ beside_fixture() (
     local jobs="$1" out="$2" path="$3" mode="$4"; shift 4
     local -a with=(SDD_TEST_JOBS="$jobs")
     if [ "$jobs" = - ]; then with=(-u SDD_TEST_JOBS PATH="$bin:$PATH"); fi
-    : > "$log"; rc=0
+    : > "$log"; : > "$box/ran"; rc=0
     env --default-signal=INT,QUIT "${with[@]}" TMPDIR="$box/tmp" SDD_TEST_SLOTS="$box/slots" "$kit/tests/check-checkpoint.sh" "$mode" "$path" "$@" > "$out" 2>&1 || rc=$?
   }
   want() { # want <what it proves> <command…>
@@ -2852,6 +2925,72 @@ beside_fixture() (
   replay 3 "$box/three" "$tree/$table" --green
   want 'a Check killed before its verdict is not green' \
     [ "$rc $(grep -c "I1: expected 'pass', got <empty stdout> (rc 137)" "$box/three")" = '1 1' ]
+
+  # One run of a sensor answers every done Check that starts with it. The sensors write down each run;
+  # what a Check compares two runs of, or runs in another way (I5, I6), it runs itself.
+  runs() { printf '%s %s' "$(grep -c one "$box/ran")" "$(grep -c two "$box/ran")"; }
+  said() { grep -v '^  one run of ' "$1"; }
+  memory() { printf '#!/bin/sh\necho header\necho "Mem: 1 1 1 1 1 %s"\n' "$1" > "$bin/free"; }
+  land() { git add . && git commit -qm "$1" || exit 1; }
+  printf '%s\n' "echo one >> '$box/ran'" "$nap" "echo '  ok    one holds'" 'echo noise >&2' > tests/check-one.sh
+  printf '%s\n' "echo two >> '$box/ran'" "$nap" "echo '  ok    two holds'" 'exit 3' > tests/check-two.sh
+  cp_head "$table"
+  # shellcheck disable=SC2016  # the cells carry their own expansions
+  {
+    cp_row "$table" I1 "$bt"'o=$(bash tests/check-one.sh) && grep -c "one holds" <<< "$o"'"$bt → ${bt}1$bt"
+    cp_row "$table" I2 "$bt"'o=$(bash tests/check-one.sh); echo "$? $(grep -c noise <<< "$o")"'"$bt → ${bt}0 0$bt"
+    cp_row "$table" I3 "$bt"'o=$(bash tests/check-one.sh) && t=$(bash tests/check-two.sh); echo "$? $o $t"'"$bt → ${bt}3 ok one holds ok two holds$bt"
+    cp_row "$table" I4 "$bt"'o=$(bash tests/check-one.sh 2>&1); echo "$o"'"$bt → ${bt}ok one holds noise$bt"
+    cp_row "$table" I5 "$bt"'a=$(bash tests/check-one.sh); b=$(bash tests/check-one.sh); echo "$a$b"'"$bt → ${bt}ok one holds ok one holds$bt"
+    cp_row "$table" I6 "$bt"'cd . && o=$(bash tests/check-one.sh); echo "$o"'"$bt → ${bt}ok one holds$bt"
+    cp_row "$table" I7 "$bt"'o=$(bash tests/check-two.sh); echo "$? wrong"'"$bt → ${bt}pass$bt"
+    for i in 8 9; do cp_row "$table" "I$i" "$bt"'o=$(bash tests/check-one.sh); echo later'"$bt → ${bt}pass$bt" pending; done
+  }
+  land shared
+  for i in '' "--review $mission"; do
+    # shellcheck disable=SC2086  # the option and its value
+    replay 1 "$box/one" "$tree/$table" --green $i; rc_one=$rc
+    want "one at a time each Check runs its own sensor ($i)" \
+      [ "$rc $(runs) $(grep -c '^  one run of ' "$box/one") $(grep -c '^  FAIL  ' "$box/one")" = '1 7 2 0 1' ]
+    for where in 3 -; do
+      memory 100
+      # shellcheck disable=SC2086
+      replay "$where" "$box/three" "$tree/$table" --green $i
+      memory 16000
+      want "a sensor that several Checks start with runs once ($where $i)" [ "$rc $(runs)" = '1 5 1' ]
+      want "the replay names the Checks that one run answers ($where $i)" \
+        [ "$(grep '^  one run of ' "$box/three")" = $'  one run of tests/check-one.sh answers I1, I2, I3\n  one run of tests/check-two.sh answers I3, I7' ]
+      want "a shared run changes nothing the replay says ($where $i)" \
+        cmp -s "$box/one" <(said "$box/three" | grep -v '^  (tests run one at a time: ')
+      want "short of memory a sensor runs with no other beside it ($where $i)" [ "$where $(($(peak) > 1))" != '- 1' ]
+    done
+  done
+  replay 3 "$box/three" "$tree/$table" --red
+  want 'a pending Check runs its own sensor' [ "$rc $(runs)" = '0 2 0' ]
+  echo x > left-behind
+  replay 3 "$box/three" "$tree/$table" --green
+  want 'over a change that is not committed each Check runs its own sensor, and the replay says so' \
+    [ "$rc $(runs) $(grep -c 'not committed, so each Check runs its own sensor' "$box/three")" = '1 7 2 1' ]
+  rm -f left-behind
+
+  # What one run cannot answer: a sensor that wrote to the tree, and one killed before its verdict.
+  # shellcheck disable=SC2016
+  { cp_head "$table"
+    for i in 1 2; do cp_row "$table" "I$i" "$bt"'o=$(bash tests/check-one.sh); grep -c FAIL <<< "$o"'"$bt → ${bt}0$bt"; done; }
+  echo 'echo x > left-behind' > tests/check-one.sh; land writes
+  replay 1 "$box/one" "$tree/$table" --green; rc_one=$rc; rm -f left-behind
+  for where in 3 -; do
+    memory 100; replay "$where" "$box/three" "$tree/$table" --green; memory 16000; rm -f left-behind
+    want "a shared sensor that writes to the tree is refused with the way out named ($where)" \
+      [ "$rc_one $rc $(grep -c 'SDD_TEST_JOBS=1' "$box/three")" = '0 1 1' ]
+  done
+  # shellcheck disable=SC2016
+  echo 'kill -KILL $(ps -o ppid= -p $PPID); sleep 0.2' > tests/check-one.sh; land killed
+  for where in 3 -; do
+    memory 100; replay "$where" "$box/three" "$tree/$table" --green; memory 16000
+    want "no Check of a sensor killed before its verdict is green, not even one that wants no line ($where)" \
+      [ "$rc $(grep -c "expected '0', got <empty stdout> (rc 137)" "$box/three")" = '1 2' ]
+  done
 
   cp_head "$table"
   for i in 1 2 3; do cp_row "$table" "I$i" "${bt}exec sleep 30${bt} → ${bt}pass${bt}"; done
@@ -2953,6 +3092,24 @@ selective_review_fixture() (
   SDD_TEST_JOBS=3 SDD_TEST_SLOTS="$box/slots" "$kit/tests/check-checkpoint.sh" --green "$checkpoint" \
     --review "$mission" --verified-inputs "$(git rev-parse HEAD):I1,I2,I3,I6,I7" > "$output" 2>&1 || exit 1
   cmp "$box/one" "$output" && [ "$(sort "$witness")" = $'I2\nI3\nI6\nR1' ] || exit 1
+  # With no slot to be had they run one at a time, and a Check may change what a later one declared: the
+  # evidence is decided when its turn comes, as in the serial run.
+  cp_row "$box/row" I0 "${bt}echo I0 >> '$witness'; printf 'pass\n\n' > stable; echo pass${bt} → ${bt}pass${bt}"
+  # shellcheck disable=SC2016  # the cells carry their own expansions
+  for scenario in S1 S2; do cp_row "$box/row" "$scenario" "$bt"'o=$(bash tests/check-tiny.sh) && echo "$o"'"$bt → ${bt}pass$bt"; done
+  sed -i "/^|---/r $box/row" "$checkpoint"
+  mkdir tests && echo 'echo pass' > tests/check-tiny.sh
+  git add . && git commit -qm 'A Check that changes the input of the next one'
+  measure_verified $'I0\nI1\nI2\nI3\nI6\nR1' 0 || exit 1
+  git checkout -q -- stable
+  SDD_TEST_JOBS=3 SDD_TEST_SLOTS="$box/none/slots" measure_verified $'I0\nI1\nI2\nI3\nI6\nR1' 0 || exit 1
+  grep -qxF '  one run of tests/check-tiny.sh answers S1, S2' "$output" || exit 1
+  git checkout -q -- stable
+  # Nor is there anything to run it beside when it is the only one left to run.
+  sed -i -E '/^\| (I[2356]|R1|S[12]) /d; /^sdd:review-inputs I[236] /d' "$checkpoint"
+  git add . && git commit -qm 'One Check to run and one to reuse'
+  SDD_TEST_JOBS=3 SDD_TEST_SLOTS="$box/slots" measure_verified $'I0\nI1' 0 || exit 1
+  git checkout -q -- stable
 
   for scenario in cell expected declaration comment transitive rename config reader sensor pool environment missing ambiguous dirty; do
     git switch -q --detach "$delta"

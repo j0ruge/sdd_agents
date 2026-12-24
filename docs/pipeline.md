@@ -516,11 +516,19 @@ derivation and static checkpoint scans execute no cells.
 `--green` and `--red` run the Checks of a kit mission side by side, and so does `tests/run-all.sh`
 with its steps. `tests/pool.sh` decides how many: a third of the cores, six at most, counted across
 every suite and replay on the machine, and one at a time (it says so) when memory or disk is short.
-What is printed, its order, the evidence records and the exit code are those of the serial run.
+The verdicts, their order, the evidence records and the exit code are those of the serial run.
 `SDD_TEST_JOBS=<n>` sets the number, and `SDD_TEST_JOBS=1` is the serial run. The Checks of any other
 project run one at a time unless that variable asks for more, because they may share a database, a
 port or a build folder. A Check that writes to the tree is refused beside others: see
 [failure modes](failure-modes.md#the-checks-or-the-suite-end-red-only-when-they-run-side-by-side).
+
+`--green` also runs a sensor once for all the Checks that start with it, and names them: `one run of
+tests/check-worker.sh answers I3, I5`. This holds inside one call, over a tree with nothing
+uncommitted, and for cells that open with `<letter>=$(bash tests/check-<name>.sh)`, with or without
+`2>&1` or `2>/dev/null`, followed by `;` or `&&`. Each cell still reads the whole output and the exit
+code by itself. The other cells run whole, and so does one that names the same sensor twice, because
+it compares two runs. A test that fails only now and then has fewer chances to show in one replay.
+`SDD_TEST_JOBS=1` gives every Check a run of its own.
 
 The sensor compares normalized stdout. A mismatch names the increment, expected and observed
 output, and command rc. No `done` row means no measurement (rc 93). The reviewer records the

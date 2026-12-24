@@ -304,6 +304,8 @@ saída em [`docs/failure-modes.md`](docs/failure-modes.md).
 ⚠️ **Passos da suíte e Checks do `--green`/`--red` rodam lado a lado** (`tests/pool.sh`: um terço dos
 núcleos, teto de 6 na máquina inteira, um de cada vez com pouca memória ou disco). Sensor novo usa
 pasta própria (`mktemp -d`) e nunca escreve na árvore; `SDD_TEST_JOBS=1` é a corrida em série.
+No `--green`, com tudo commitado, o sensor que várias células pedem roda uma vez só: comece a célula por
+`o=$(bash tests/check-<nome>.sh 2>&1); …`, sem nada antes.
 
 ⚠️ **Os dezessete rodam no `TEST_CMD`, mas o `check-mutation.sh` só pela metade barata (`--anchors`,
 abaixo); o catálogo inteiro é opt-in desde `4c86712`.** Ele verifica CADA mutante rodando a suíte

@@ -1068,11 +1068,12 @@ the suite while a step runs (`timeout --foreground`).
 ## The Checks or the suite end red only when they run side by side
 
 **Symptom:** one of these lines, in `tests/run-all.sh` or in `tests/check-checkpoint.sh --green`:
-`the tree or HEAD changed while the Checks ran side by side`, `<step> died without a verdict`,
+`the tree or HEAD changed while Checks ran side by side or shared a sensor`, `<step> died without a verdict`,
 `no slot can be opened in <dir>`, or a step that is red in the suite and green when run by itself.
 
 **Cause:** steps and Checks run up to six at a time (`tests/pool.sh`). A Check that writes to the
-tree may have changed what the one beside it was reading, so no answer of that run counts. A step
+tree may have changed what the one beside it was reading, so no answer of that run counts. The same
+goes for a sensor whose one run answers several Checks. A step
 without a verdict was killed from outside, almost always by the kernel short of memory. The slots
 are files in `/tmp/.sdd-test-slots-<uid>`, and something took the directory away.
 
