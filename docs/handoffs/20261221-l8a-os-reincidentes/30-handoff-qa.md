@@ -2,10 +2,10 @@
 missao: 20261221-l8a-os-reincidentes
 fase: QA
 status: done
-sessao: 01a2a8e9-b9a2-7353-adf6-39c3ec3180ad
-data: 2026-12-24 13:47
-gate: "Em `87f097cc8e686338165f7cf3a98627dcce218dac`, `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" tests/run-all.sh` deu rc 0 (`suite green`, 23 etapas). `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` deu rc 0 nos 22 Checks concluídos, com F5 em `1 1 1` e R9 em `1 1 1 1`. Na fixture do F5, `bin/sdd phase 20990300-qa-docs` devolveu `DOCS`, `bin/sdd why 20990300-qa-docs DOCS` informou marca duplicada e `bin/sdd-worker pr-ready \"$MD\" 412` devolveu rc 1 com a duplicidade e o SHA publicado simulado. Com `-`, `+` e `*` isolados na primeira linha, os mesmos comandos deram `PR`, `drift checklist complete` e `ready <sha>`. As três variantes formam o F6 pendente. `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` deu rc 0, com 50 casos, 12 controles e a #533 aberta."
-qa_tested_head: 87f097cc8e686338165f7cf3a98627dcce218dac
+sessao: 01a2a93e-7621-73b1-9163-a53d8aaad291
+data: 2026-12-24 15:21
+gate: "Em `c2eb0ac6c61f139e317f42626e82a1ca4337a667`, `tests/run-all.sh` deu rc 0 (`suite green`, 23 etapas). `SDD_MUTATION_FIXTURE_ROOT=\"$PWD\" bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md` deu rc 0 nos 23 Checks, com F6 em `1 1`. Na fixture do F4, `bin/sdd phase 20990300-qa-docs` devolveu `DOCS` para `-`, `+` e `*` isolados com duas marcas. `bin/sdd why 20990300-qa-docs DOCS` informou `has multiple sdd:docs-checklist markers`. `bin/sdd-worker pr-ready \"$MD\" 412` devolveu rc 1, `not-ready docs`, o mesmo diagnóstico e o SHA publicado em cada caso. A cerca sem segunda marca chegou a `PR` e a `ready <sha>`. Uma marca única em exemplo cercado preservou a recusa por `pend` na checklist real. `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` deu rc 0 com 50 casos e 12 controles conferidos e a #533 aberta."
+qa_tested_head: c2eb0ac6c61f139e317f42626e82a1ca4337a667
 ---
 
 # Handoff — QA — Os reincidentes
@@ -15,34 +15,34 @@ qa_tested_head: 87f097cc8e686338165f7cf3a98627dcce218dac
 
 ## TL;DR
 
-Três jornadas de terminal foram revalidadas. A suíte passou em 23 etapas, os 22 Checks concluídos ficaram verdes e o F5 foi confirmado.
-Um achado virou F6. Marcadores de lista não ordenada isolados permitiram avançar para `PR` e obter `ready` com marca duplicada.
-Nesta rodada houve zero specs de navegador e zero decisões humanas.
+Três jornadas de terminal verificadas em `c2eb0ac6c61f139e317f42626e82a1ca4337a667`. A suíte passou em 23 etapas e os 23 Checks ficaram verdes.
+O F6 foi confirmado nos três marcadores e a regra de duplicidade por linha passou nos dois verbos.
+Seis achados da QA viraram correções e foram retestados. Nesta rodada foram zero achados novos, zero specs de navegador e zero decisões humanas.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado.
-- **Último commit avaliado** `87f097cc8e686338165f7cf3a98627dcce218dac` (`docs(l8a): fecha o F5 e encaminha o reteste de QA`), que contém `4bdd6a0a`.
+- **Último commit avaliado** `c2eb0ac6c61f139e317f42626e82a1ca4337a667` (`fix(docs): recusa a marca da checklist repetida em qualquer lugar`).
 - **Árvore de trabalho durante a avaliação** limpa.
-- **Suíte** `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` → rc 0, `suite green`, 23 etapas.
+- **Suíte** `tests/run-all.sh` → rc 0, `suite green`, 23 etapas.
 - **E2E** `E2E_CMD` vazio e `APP_URL` ausente. As jornadas usaram terminal, Git local e `gh` simulado.
 
 ## O que foi feito
 
 | Incremento | Comando executado | Resultado |
 |---|---|---|
-| F5 · `4bdd6a0a` | `bin/sdd phase 20990300-qa-docs` e `bin/sdd why 20990300-qa-docs DOCS` na fixture do F4. `bin/sdd-worker pr-ready "$MD" 412` via `docs_world`. | Marca duplicada após `10.` manteve `DOCS` e gerou `not-ready docs` com rc 1 e o SHA publicado. Os três controles confirmaram o resultado esperado. |
-| R9 · `064ecafd`, R7 · `1767f1b6` e R8 · `7f52e8a5` | `bash tests/check-gates.sh` e `bash tests/check-worker.sh`, executados pela suíte e pelos Checks. | R9 deu `1 1 1 1` e as células de R7 e R8 deram `1 1 1`. |
-| F1 · `dbac33da`, F2 · `ed8b6cf8`, R5 · `f2eefe97`, F3 · `46973e63` e F4 · `550a44e7` | Blocos Bash das reproduções abaixo. | Os seis blocos deram rc 0. A checklist incompleta e as pendências reais foram recusadas com os diagnósticos esperados. Os controles válidos chegaram a `PR` ou devolveram o SHA publicado. |
+| F6 · `cc10ef95` e regra final · `c2eb0ac6` | `bin/sdd phase 20990300-qa-docs` e `bin/sdd why 20990300-qa-docs DOCS` na fixture do F4. `bin/sdd-worker pr-ready "$MD" 412` com `docs_world`. | Os 16 relatórios produziram os resultados esperados nos dois verbos, com o SHA publicado em cada resposta do worker. A célula F6 deu `1 1`. |
+| F5 · `4bdd6a0a` e R9 · `064ecafd` | `bash tests/check-gates.sh` e `bash tests/check-worker.sh` pela suíte e pelos Checks. | F5 deu `1 1 1` e R9 deu `1 1 1 1`. Os controles antes aceitos com duas linhas marcadas receberam o diagnóstico de duplicidade. |
+| F1 · `dbac33da`, F2 · `ed8b6cf8`, R5 · `f2eefe97`, F3 · `46973e63` e F4 · `550a44e7` | Seis blocos Bash das reproduções abaixo. | Todos deram rc 0. As duas variantes do F3 citaram `pend` com o SHA publicado. O F4 repetiu `PR`, `DOCS` e `DOCS`. No PR simulado, tabela completa e barra escapada devolveram `ready <sha>`. |
 | I2 · `24f1523f`, R2 · `d5761ae1` e R4 · `877409a1` | `python3 -B docs/handoffs/20261221-l8a-os-reincidentes/check-r8-record.py` | rc 0, 50 casos, 12 controles e sete controles negativos do verificador. A #533 segue aberta. |
 
 `SDD_MUTATION_FIXTURE_ROOT="$PWD" bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md`
-retornou rc 0 nos 22 Checks `done`. O F5 deu `1 1 1`. `bash tests/check-todo.sh --anchors TODO.md`
-conferiu 79 âncoras, sem desvios, na árvore avaliada.
+retornou rc 0 nos 23 Checks `done`. `bash tests/check-todo.sh --anchors TODO.md` conferiu 79 âncoras
+sem desvios na árvore avaliada.
 
-`git grep -n -E '^- \*\*Status:\*\* open([[:space:]]|$)' 87f097cc8e686338165f7cf3a98627dcce218dac -- docs/qa/bugs`
-retornou rc 1 e saída vazia. As cinco células concluídas de QA apontam para este handoff.
-O cadastro contém cinco registros `verified` e um `fixed` de missões anteriores.
+`git grep -n -E '^- \*\*Status:\*\* open([[:space:]]|$)' c2eb0ac6c61f139e317f42626e82a1ca4337a667 -- docs/qa/bugs`
+retornou rc 1 e saída vazia. O cadastro tem cinco registros `verified` e um `fixed` de missões anteriores.
+Os seis incrementos F1 a F6 apontam para este handoff.
 
 ### Primeira passagem e reteste anterior
 
@@ -72,7 +72,7 @@ Os nove Checks conferiram, inclusive as duas asserções do F1 (`1 1`).
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | 22 Checks `done`, incluindo o [F5](#f5--marca-duplicada-em-cerca-após-marcador-de-lista-ordenada), e [F6](#f6--marca-duplicada-em-cerca-após-marcador-de-lista-não-ordenada) `pending`. |
+| [checkpoint.md](checkpoint.md) | 23 Checks `done`, incluindo o F6. |
 | [Revisão r5](40-review-r5.md#achados-da-rodada) | Entradas dos dois casos do R9 que falharam antes do conserto. |
 | [record-I2.md](record-I2.md) | Inventário de 50 casos, 12 controles e lacunas nas saídas originais da R8 da L5b. |
 | [F1](#f1--pr-ready-com-propostas-de-documentos-com-status-mistos) | Reprodução e retestes da checklist com status mistos. |
@@ -80,6 +80,8 @@ Os nove Checks conferiram, inclusive as duas asserções do F1 (`1 1`).
 | [F3](#f3--pr-ready-aceita-a-checklist-de-um-exemplo-cercado) | Reprodução do falso `ready` e retestes da pendência real. |
 | [F4](#f4--docs-avança-sem-linhas-de-dados-na-checklist-marcada) | Reprodução do avanço indevido e retestes da checklist marcada. |
 | [R5](#r5--pr-ready-com-delimitadores-recuados) | Reprodução e retestes com delimitadores recuados. |
+| [F5](#f5--marca-duplicada-em-cerca-após-marcador-de-lista-ordenada) | Reprodução após marcador ordenado e reteste pela regra atual no F6. |
+| [F6](#f6--marca-duplicada-em-cerca-após-marcador-de-lista-não-ordenada) | Reprodução após marcador não ordenado e reteste da regra de duplicidade por linha. |
 
 ### R9 — Cercas em listas no runner e no worker
 
@@ -771,7 +773,7 @@ Os roteiros que exigiram recusa nos dois verbos devolveram rc 1. Os controles me
 | `10.` e cerca cujo conteúdo é `Exemplo.` | `PR` | rc 0, `ready` | `d07491f302dc6570928f1e4243f190c9feeb4edb` |
 | Grafia repetida em código recuado fora de lista | `PR` | rc 0, `ready` | `61c88a98f6736b5c6197a29f56efca5d253d9c92` |
 
-**Esperado.** O runner fica em `DOCS`. `sdd why` e `pr-ready` citam
+**Esperado no F5 original.** O runner fica em `DOCS`. `sdd why` e `pr-ready` citam
 `has multiple sdd:docs-checklist markers`. O worker retorna rc 1 com `not-ready docs`
 e o SHA publicado simulado. Os três controles preservam seus resultados.
 
@@ -845,33 +847,62 @@ do item, a cerca com quatro espaços é ignorada. O parser `markdown-it-py` 4.2.
 `commonmark` reconheceu a primeira marca dentro de uma cerca filha do item nas três variantes.
 [Leitor compartilhado](../../../bin/sdd#L2537)
 
-**Reteste.** Pendente. As asserções do [F6 no checkpoint](checkpoint.md) devem exigir a fase e o
-diagnóstico no runner e o rc, o motivo e o SHA publicado no worker para os três marcadores.
-A QA repetirá a jornada acima após a correção.
+**Reteste.** Em `c2eb0ac6c61f139e317f42626e82a1ca4337a667`, com `cc10ef95` no histórico, a célula F6 deu `1 1`.
+Repeti os comandos acima com os três marcadores isolados. Usei uma checklist válida com
+`Status` igual a `n/a` justificado. Na fixture do F4, commitei cada `45-docs.md` e consultei
+`phase` e `why DOCS`. Publiquei o mesmo relatório no PR simulado #412 com `docs_world` e
+consultei `pr-ready`. Com a marca literal em mais de uma linha, `why DOCS` informa
+`has multiple sdd:docs-checklist markers`. O worker devolve `not-ready docs` com o mesmo
+motivo e o SHA publicado. Os dois roteiros devolveram rc 0.
+
+| Entrada | Fase | Resultado de `pr-ready` | SHA publicado simulado |
+|---|---|---|---|
+| `-` isolado e marca no exemplo | `DOCS` | 1, marca duplicada | `51496feb7843e5da0a6e5ae2bcdc15b777481d76` |
+| `+` isolado e marca no exemplo | `DOCS` | 1, marca duplicada | `2af4a909a0454f21cf6dd87aae5e937a3e3d3b7b` |
+| `*` isolado e marca no exemplo | `DOCS` | 1, marca duplicada | `bb834eb641dce50e6c3d6f3308e42dda68b1ec6e` |
+| `10.` isolado e marca no exemplo | `DOCS` | 1, marca duplicada | `58806878396c2708f318a4b6f903d6c829da5374` |
+| `- Exemplo` e marca no exemplo | `DOCS` | 1, marca duplicada | `c0f9e7b1fba2a463790805737d44fe2c9673cdb7` |
+| `-` e cerca sem segunda marca | `PR` | 0, `ready` | `643ee1fd800082434c62399807664d5948da497c` |
+| `+` após parágrafo e marca no trecho recuado | `DOCS` | 1, marca duplicada | `462805997a2ea2ec139d4b3a466e39e5e9422d2d` |
+| `10.` após parágrafo e marca no trecho recuado | `DOCS` | 1, marca duplicada | `17c0509e18fe0d026560cb4722e6df6af0e135d0` |
+| Segunda marca em código recuado | `DOCS` | 1, marca duplicada | `627cb3dbe3b3ba629a6376a4144e7b6e3fb52d49` |
+| Segunda marca em citação | `DOCS` | 1, marca duplicada | `e4ca98a83cbb7379ebd73140e1ff5f1d0a28f9ac` |
+| Segunda marca em frase | `DOCS` | 1, marca duplicada | `de07e65dfbe45cbeaf5bd78d514074aa5971f7e8` |
+| Segunda marca em célula | `DOCS` | 1, marca duplicada | `b529b0a27acafd9879533414638831477ac8acd7` |
+| Marca única em frase e tabela legada | `PR` | 0, `ready` | `023e666657c195aaccfc9d8fa4a28e8e62af46e8` |
+| Duas ocorrências na mesma linha e tabela legada | `PR` | 0, `ready` | `abeb06e892604e5a6265e0b68a63af75ff33cd02` |
+| Marca única em cerca dentro de lista e tabela legada com `pend` | `DOCS` | 1, `pend` | `48d2d69bd9b84598da00e629501e978b4acc22e9` |
+| Marca única em cerca fora de lista e tabela legada com `pend` | `DOCS` | 1, `pend` | `511971d2dec47d2855ec62b86ee89f9ce3fc689b` |
+
+A regra de `c2eb0ac6` aplica a decisão do dono registrada no commit. Para reproduzir os controles
+novos, substitua a cerca do F5 por uma linha recuada com a marca, uma linha de citação
+com `> ` ou uma frase contendo a marca. Para a célula, retire a cerca e insira a segunda
+marca na evidência da linha de dados. Para os dois exemplos com marca única, retire a
+marca da checklist real, deixe seu status em `pend` e use uma tabela concluída no
+exemplo cercado. A tabela real continuou governando os dois verbos.
+
+As permissões antigas para `marked-indented-code`, `bare-ordered-in-paragraph` e
+`bare-bullet-in-paragraph` pertencem aos retestes anteriores. Todos passam a recusar
+a repetição em linhas distintas. A cerca sem segunda marca e a leitura legada válida
+continuam liberando a fase e o SHA publicado.
 
 ## Boot da próxima fase
 
-O EXEC começa pelo [F6](#f6--marca-duplicada-em-cerca-após-marcador-de-lista-não-ordenada) no
-[checkpoint](checkpoint.md). Registre o vermelho em `87f097cc` com as novas asserções de
-`bash tests/check-gates.sh` e `bash tests/check-worker.sh` antes da correção. A matriz de cercas
-em listas das duas suítes já monta as fixtures e os controles do F5. Na volta à QA, repita o
-Check e os comandos do F6, inclusive os controles válidos.
-
-Após o reteste do F6, a REVIEW começa pelo novo veredito de QA e por
-`bin/sdd review-base 20261221-l8a-os-reincidentes`. Em `87f097cc`, o comando indicou
-`base=3a49e6246b4169075cf461bc4241fbf7633ac126` pela r5. A #533 segue sujeita às lacunas
-documentadas no [inventário](record-I2.md).
+A REVIEW começa por `bin/sdd review-base 20261221-l8a-os-reincidentes`.
+Em `c2eb0ac6c61f139e317f42626e82a1ca4337a667`, o comando devolveu `base=3a49e6246b4169075cf461bc4241fbf7633ac126` pela r5.
+Confira o conserto `cc10ef95` e a regra final `c2eb0ac6` no [F6](#f6--marca-duplicada-em-cerca-após-marcador-de-lista-não-ordenada).
+Repita a célula F6 do [checkpoint](checkpoint.md) e os controles de marca única e repetida.
+A #533 conserva as lacunas documentadas no [inventário](record-I2.md).
 
 ## Pendências / Decisions for a Human
 
-Nenhuma decisão humana de QA nesta rodada.
+Nenhuma decisão humana nova de QA.
 
 ## Riscos e não-feitos
 
-- O F6 está pendente no checkpoint e volta ao EXEC.
 - A #533 segue aberta pelas lacunas nas saídas originais da R8 da L5b. [Inventário](record-I2.md#pendências-para-a-rodada-final-de-mutação)
 - A adequação de `.claude/rules/anatomia-do-agente.md` segue para proposta em DOCS conforme o plano.
-- Três casos nativos do Codex exigem o opt-in de `SDD_TEST_NATIVE_CODEX`.
+- Três casos nativos do Codex exigem o opt-in de `SDD_TEST_NATIVE_CODEX`. A prontidão foi verificada no PR simulado #412.
 
 ## Achados fora de escopo
 
