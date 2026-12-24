@@ -254,6 +254,10 @@ pendente: head=4e1d1c19f352282f4ff01e8bf7710200148adee8 rc=1 not-ready docs: .cl
 de preenchimento em bloco de código antes da checklist real. O worker deve confirmar o
 HEAD publicado do PR, com revisão e recibo já válidos.
 
+> **Regra atual, desde `f12c243d` (R10).** Uma linha pendente dentro de um exemplo segura a fase, por decisão do
+> dono. Os roteiros de F2 e de R5 abaixo são o registro das medições nos commits que eles citam. No HEAD atual, os casos
+> com `pend` no exemplo (`q-applied-example`, `qa-close` e `qa-three`) dão rc 1 e `not-ready docs`, e esse é o certo.
+
 **Comando e entrada.** Na raiz do kit, execute o bloco para montar o PR simulado #412
 com Git local e `gh` dublê. O caso `q-applied-example` conserva o relatório do controle
 `q-applied` e acrescenta apenas a seção ilustrativa antes de `## Drift checklist`.
