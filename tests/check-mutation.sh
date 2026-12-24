@@ -737,13 +737,13 @@ mut_DOCS_checklist_marker_ignores_column() {
   sed -i '/^docs_checklist_rows() {/,/^}/ s@/\^<!-- sdd:docs-checklist@/<!-- sdd:docs-checklist@' "$1"
 }
 mut_DOCS_checklist_marker_ignores_suffix() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\\r?\$/ { print NR }@-->\\r?/ { print NR }@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\\r?\$/ { print (fence ? 0 : NR) }@-->\\r?/ { print (fence ? 0 : NR) }@' "$1"
 }
 mut_DOCS_checklist_marker_requires_lf() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\\r?\$/ { print NR }@-->$/ { print NR }@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@-->\\r?\$/ { print (fence ? 0 : NR) }@-->$/ { print (fence ? 0 : NR) }@' "$1"
 }
 mut_DOCS_checklist_marker_uses_first() {
-  sed -i '/^docs_checklist_rows() {/,/^}/ s@{ print NR }@{ print NR; exit }@' "$1"
+  sed -i '/^docs_checklist_rows() {/,/^}/ s@{ print (fence ? 0 : NR) }@{ print (fence ? 0 : NR); exit }@' "$1"
 }
 mut_DOCS_checklist_marker_keeps_prefix() {
   sed -i '/^docs_checklist_rows() {/,/^}/ { /NR <= marker { next }/d; }' "$1"

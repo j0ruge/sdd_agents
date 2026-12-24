@@ -2517,9 +2517,9 @@ gate_REVIEW() {
 # for a proposal the DOCS gate never saw, or let it skip one the DOCS gate passed. The merge proof
 # opts into `C|<document>` for ✅ rows so retained proposals can coexist with blocked ones.
 #
-# A line holding only the checklist marker makes the next nonblank line the only header
-# candidate. Count markers throughout the report, including examples: duplicates emit M|.
-# Legacy reports still search for the first Status table outside fenced or indented code.
+# A standalone checklist marker outside fenced code makes the next nonblank line the only
+# header candidate. Count markers throughout the report, including examples: duplicates emit M|.
+# With no marker outside a fence, search for the first Status table outside fenced or indented code.
 #
 # A file with no table whose header has a `Status` cell prints `N|` and nothing else: read as "no
 # row pending", a header written `Estado`, or a table without leading pipes, answered "drift
@@ -2530,7 +2530,11 @@ gate_REVIEW() {
 docs_checklist_rows() {
   local report marker_lines
   report="$(< "$1")" || return 1
-  marker_lines="$(awk '/^<!-- sdd:docs-checklist -->\r?$/ { print NR }' <<< "$report")" || return 1
+  # Keep fenced occurrences for duplicate detection, with 0 selecting the legacy search.
+  marker_lines="$(awk "$FENCE_AWK"'
+    { fence_line($0) }
+    /^<!-- sdd:docs-checklist -->\r?$/ { print (fence ? 0 : NR) }
+  ' <<< "$report")" || return 1
   case "$marker_lines" in
     *$'\n'*) printf '%s\n' 'M|has multiple sdd:docs-checklist markers' ;;
     *) awk -F'|' -v include_completed="${2:-0}" -v marker="${marker_lines:-0}" "$FENCE_AWK"'

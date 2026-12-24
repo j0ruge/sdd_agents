@@ -2280,6 +2280,37 @@ else
   fail 'pr-ready reads the checklist under its marker' 'only the applicable published checklist determines readiness' "$got"
 fi
 
+# A lone marker in a fence leaves the legacy Status table in charge.
+got=""
+cat > "$BOX/docs-fenced-marker.md" <<'DOCS'
+## Checklist example
+
+~~~md
+<!-- sdd:docs-checklist -->
+| Area | Document | Status | Evidence |
+|---|---|---|---|
+| Example | README.md | n/a | Example only. |
+~~~
+
+## Drift checklist
+
+| Area | Document | Status | Evidence |
+|---|---|---|---|
+| Contract | .claude/rules/contract.md | pend | Awaiting review. |
+DOCS
+sed '/^<!-- sdd:docs-checklist -->$/d' "$BOX/docs-fenced-marker.md" > "$BOX/docs-fenced-no-marker.md"
+
+for example in docs-fenced-no-marker docs-fenced-marker; do
+  docs_world "$example" "$docs_first" "$docs_second" "$docs_other" "$BOX/$example.md"
+  ready_is "$example" 1 "not-ready docs: $docs_published_report has a pending drift checklist status (pend) on $HEADNOW" "$example"
+done
+
+if [ -z "$got" ]; then
+  pass 'pr-ready refuses pending DOCS behind a fenced checklist marker'
+else
+  fail 'pr-ready refuses pending DOCS behind a fenced checklist marker' 'the actual pending row blocks both reports' "$got"
+fi
+
 docs_mixed_world() {
   local world="$1" applied
   docs_world "$world-initial" "$docs_first" "$docs_second" "$2"
