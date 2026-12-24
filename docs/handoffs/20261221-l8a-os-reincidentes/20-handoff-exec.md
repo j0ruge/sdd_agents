@@ -2,9 +2,9 @@
 missao: 20261221-l8a-os-reincidentes
 fase: EXEC
 status: done
-sessao: 01a2a77e-b4b5-7c62-9359-a880eaa95cc5
-data: 2026-12-24 08:10
-gate: Em `550a44e791c850c4bb3ca0eb8dd8e2f51bf96fb5`, `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` retornou rc 0 (`suite green`) em 23 etapas, com 158 sondas do worker e 1055 âncoras válidas no catálogo. 3 casos nativos do Codex exigiram opt-in. A célula F4 deu `1 1 1` na saída de `bash tests/check-gates.sh`. As três asserções de R7 também deram `1 1 1` na saída das duas etapas da suíte. O bloco F4 da QA retornou rc 0 com as fases `PR`, `DOCS` e `DOCS`. `bash tests/check-todo.sh --anchors TODO.md` conferiu 73 âncoras.
+sessao: 01a2a81c-ef05-7ab1-9c09-17fea5a89bb2
+data: 2026-12-24 10:25
+gate: No conteúdo de `7f52e8a583987bcb677d06709920bffd97ed01ef`, `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` retornou rc 0 (`suite green`) em 23 etapas, com 159 sondas do worker, 1075 âncoras do catálogo e 3 casos nativos do Codex que exigem opt-in. As células R8, F4 e R7 deram `1 1 1` na saída das etapas da suíte. O roteiro Bash do F4 deu rc 0. `bash tests/check-todo.sh --anchors TODO.md` conferiu 79 âncoras.
 ---
 
 # Handoff — EXEC — Os reincidentes
@@ -14,17 +14,19 @@ gate: Em `550a44e791c850c4bb3ca0eb8dd8e2f51bf96fb5`, `SDD_MUTATION_FIXTURE_ROOT=
 
 ## TL;DR
 
-O F4 exige ao menos uma linha de dados na checklist marcada. Cabeçalho e separador sozinhos
-mantêm a missão em DOCS com diagnóstico de checklist ilegível. A tabela preenchida avança a PR.
-A suíte completa passou e o Check F4 deu `1 1 1`. A QA retoma pelo roteiro de terminal do F4.
+O R8 faz a DOCS e o `pr-ready` lerem a checklist marcada como uma só tabela.
+Formas ilegíveis mantêm a missão em DOCS e bloqueiam o PR. Um traço na célula de status é pendência.
+A suíte passou, as células R8, F4 e R7 deram `1 1 1` e os 24 mutantes direcionados foram detectados.
+A QA retoma pelo roteiro do F4 e pelas variantes do R8.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado.
-- **Commit do conserto** `550a44e7` — exige linha de dados na checklist marcada.
-- **Árvore durante a suíte** limpa no commit `550a44e791c850c4bb3ca0eb8dd8e2f51bf96fb5`.
-- **Suíte** `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` → rc 0 em 23 etapas, 158 sondas do worker, 3 casos nativos do Codex pulados por exigirem opt-in e 1055 âncoras válidas no catálogo.
-- **E2E** `E2E_CMD` vazio. O reteste usa Git local e o PR simulado #412.
+- **Commit do conserto** `7f52e8a5` — valida a tabela marcada da DOCS.
+- **Árvore durante a suíte** alteração do R8 sobre `38256810e611c3e2c14520a15ba5932093bd8c6f`. O conteúdo testado foi commitado em `7f52e8a5`.
+- **Suíte** `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` → rc 0 em 23 etapas, 159 sondas do worker, 1075 âncoras do catálogo e 3 casos nativos do Codex pulados por opt-in.
+- **E2E** `E2E_CMD` vazio. Os retestes usaram Git local e o PR simulado #412.
+- **Sessão anterior interrompida** o boot apontou `.sdd/logs/20261221-l8a-os-reincidentes/QA-20261224-084408-73d1360c.stream.jsonl`. O arquivo existia e o Git abriu limpo.
 
 ## O que foi feito
 
@@ -143,6 +145,28 @@ A suíte completa passou e o Check F4 deu `1 1 1`. A QA retoma pelo roteiro de t
   devolveu `ready <sha>` com rc 0 para a tabela preenchida. As outras duas variantes
   devolveram rc 1, `not-ready docs`, diagnóstico de checklist ilegível e o SHA publicado.
 
+### Retorno da REVIEW — R8
+
+- `7f52e8a5` — A marca aceita recuo de zero a três espaços e espaços ou tabs no fim.
+  A tabela exige uma única coluna `Status`, um separador logo após o cabeçalho e linhas
+  de dados contíguas com a largura do cabeçalho. A barra escapada fica na célula.
+  Cercas em listas preservam o escopo até o fechamento ou a saída do item.
+- Em `38256810e611c3e2c14520a15ba5932093bd8c6f`, a suíte de base passou. Com as novas sondas, o recorte de DOCS deu rc 15
+  e o recorte do worker deu rc 1. No PR simulado #412, o leitor anterior liberou o traço
+  no status, a tabela partida e as marcas com recuo ou espaço final. O leitor corrigido
+  recusou as quatro variantes no SHA publicado. O controle com barra na célula deu `ready`
+  no SHA publicado, com os trechos propostos aplicados. As sondas adicionais também
+  ficaram vermelhas quando a marca dentro da cerca em lista liberava a checklist do
+  exemplo, ou quando a cerca sem fechamento escondia a marca real depois da lista.
+- A matriz adicional mediu 51 relatórios nos dois modos do leitor. Houve 76 divergências
+  na base e zero com o R8. Os 45 relatórios versionados conservaram exatamente a saída
+  nos dois modos. O roteiro F4 repetiu `PR`, `DOCS` e `DOCS`.
+- `tests/check-mutation.sh --only` detectou os 24 mutantes selecionados nos recortes
+  das sondas de DOCS e `pr-ready`, com controle íntegro em cada chamada, grupo próprio,
+  teto de 90 s e 256 MiB de memória virtual. As degradações por linha usaram recortes
+  de até 45 s com o mesmo teto de memória e restauração por cópia. Os casos estão nas
+  notas de execução do R8.
+
 ## Artefatos
 
 | Arquivo | O que contém |
@@ -176,6 +200,17 @@ Leia [00-missao.md](00-missao.md), [01-plano.md](01-plano.md) e
 [checkpoint.md](checkpoint.md) nesta ordem. Na raiz do kit, com Bash, Git, Python 3 e jq,
 rode `SDD_MUTATION_FIXTURE_ROOT="$PWD" tests/run-all.sh` e
 `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md`.
+
+Repita a jornada abaixo do F4 depois do R8. Em seguida, confira a célula R8 e os casos
+`closed DOCS checklist` em `tests/check-gates.sh`. Traços e linhas com `pend` citam
+o status e mantêm a fase em DOCS. Confira também as marcas dentro e depois de cercas
+em listas. Linhas sem barra inicial, tabelas partidas, larguras
+incorretas ou duas colunas `Status` produzem diagnóstico de checklist ilegível. O controle
+com barra escapada e o relatório legado válido chegam a PR.
+
+No `tests/check-worker.sh`, os casos `docs-closed-*` usam o PR simulado #412. Confira rc 1 com
+`not-ready docs` e o SHA publicado, tanto nas pendências quanto na tabela partida e nos casos de cerca em lista. O controle
+`docs-closed-escaped-verified` deve devolver exatamente `ready <sha>`, com rc 0.
 
 Comece pelo [F4 do handoff de QA](30-handoff-qa.md#f4--docs-avança-sem-linhas-de-dados-na-checklist-marcada).
 Execute o bloco Bash na raiz. Confira `PR` para `completa` e `DOCS` com diagnóstico de
@@ -243,6 +278,7 @@ O teste usa um repositório Git temporário.
 
 ## Riscos e não-feitos
 
+- A marca tem grafia literal. Outras grafias continuam como texto comum e a leitura legada continua disponível.
 - A receita de I8 exige o conserto e o registro como ancestrais de HEAD. Fluxos com squash
   precisam de prova de integração adequada ao seu histórico.
 - A DOCS recebe a proposta de adequação de `.claude/rules/anatomia-do-agente.md` para as mudanças
@@ -250,7 +286,7 @@ O teste usa um repositório Git temporário.
 
 ## Achados fora de escopo
 
-O F4 encerrou sem novos achados fora de escopo.
+O R8 encerrou sem novos achados fora de escopo.
 
 A primeira execução da suíte com o conserto do R7 registrou `QA EXEC REVIEW` no teste que exige
 `QA EXEC REVIEW DOCS` para verificar o fechamento de QA sem sessão. O recorte repetido três

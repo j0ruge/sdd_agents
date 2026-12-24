@@ -399,3 +399,68 @@
 - 2026-12-24 09:04 · `R8` · Contrato. Vale só com a marca fora de cerca; sem marca, a leitura antiga não muda. A marca é a linha com até três espaços antes e qualquer espaço ou tab depois. Com quatro espaços ou tab antes é código indentado e não conta. Do cabeçalho até a primeira linha em branco ou o fim do arquivo, toda linha é da tabela: começa com até três espaços e `|`, e tem o número de células do cabeçalho, contando `\|` como texto da célula. O cabeçalho tem uma coluna `Status` só. O separador é a linha logo abaixo do cabeçalho e nenhuma outra: `-` ou `---` no Status de uma linha de dados é pendência (`P|`), com o valor citado. Depois da linha em branco, se a próxima linha com texto começar com `|`, a tabela está partida. O que foge disso é checklist ilegível (`N|`), nunca completa. Tabela separada por título ou parágrafo é outra tabela e segue ignorada, como o R6 decidiu.
 - 2026-12-24 09:04 · `R8` · A forma fechada não recusa relatório bom: os 134 `45-docs.md` distintos desta máquina já a cumprem, sem exceção. O `agents/sdd-docs.md` diz ao `sdd-docs` que toda área vai numa tabela só, sem linha em branco no meio, e que `|` dentro de célula se escreve `\|`. `docs/pipeline.md` e `docs/worker.md` dizem o mesmo no mesmo commit.
 - 2026-12-24 09:04 · `R8` · Sondas: uma tabela de casos em `tests/check-gates.sh`, com cada uma das seis formas e um controle válido que tem `\|` numa célula, e em `tests/check-worker.sh` ao menos (1), (3) e (6) no PR simulado. Cada condição nova do leitor ganha mutante no catálogo, provado com `tests/check-mutation.sh --only`, e a escolha `fence ? 0 : NR` do F3 ganha o seu. Antes de fechar, procure outras formas que ainda saiam como completas e feche-as aqui, não num R9. Limite declarado no comentário do leitor: marca com outra grafia não é a marca.
+- 2026-12-24 10:25 · `R8` · A base `38256810e611c3e2c14520a15ba5932093bd8c6f` passou na suíte. Com as sondas novas, os recortes deram rc 15 em DOCS e rc 1 no worker. A árvore abriu limpa, sem cópia de respaldo ou mutante aplicado. O stream `QA-20261224-084408-73d1360c.stream.jsonl` apontado no boot já existia.
+- 2026-12-24 10:25 · `R8` · Os dois recortes deram rc 1 para a marca dentro de uma cerca em lista e, em nova reprodução, rc 1 para a marca real após uma cerca da lista sem fechamento. Após a correção, as duas variantes apontaram a pendência real no gate e no SHA do PR simulado.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_checklist_marker_ignores_column` → recorte de `check-worker.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_checklist_marker_ignores_suffix` → recorte de `check-worker.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_checklist_marker_requires_lf` → recorte de `check-worker.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_marked_checklist_separator_width_ignored` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_checklist_marker_column_zero_only` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_checklist_marker_suffix_exact` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_checklist_fenced_marker_activates` → recorte de `check-worker.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_marked_checklist_blank_not_recorded` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_marked_checklist_split_accepted` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_marked_checklist_row_prefix_optional` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_marked_checklist_row_width_ignored` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_marked_checklist_duplicate_status_accepted` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_marked_checklist_dash_status_skipped` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_marked_checklist_escaped_pipe_split` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_marked_checklist_backslash_parity_ignored` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_marked_checklist_trailing_pipe_required` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_marked_checklist_header_fields_raw` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_marked_checklist_status_field_raw` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_marked_checklist_document_field_raw` → recorte de `check-worker.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_checklist_list_fence_ignored` → recorte de `check-worker.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_checklist_list_fence_survives_dedent` → recorte de `check-worker.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_checklist_list_fence_tab_dedents` → recorte de `check-worker.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_checklist_list_thematic_break_counts` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: `DOCS_checklist_ordered_list_interrupts_paragraph` → recorte de `check-gates.sh` rc 1, controle íntegro rc 0.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: recuo de tabulação em item de lista → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: encerramento de cerca na saída da lista → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: reconhecimento do item da lista → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: separador temático antes de cerca → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: lista numerada dentro de parágrafo → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: registro do parágrafo da lista → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: leitura de cerca dentro da margem da lista → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: recuo e sufixo na marca → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: paridade de contrabarras do escape → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: espaço ou CR após a barra final → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: divisão da linha em campos → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: inclusão do primeiro campo vazio → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: junção da barra escapada → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: remoção da contrabarra na célula → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: avanço para a próxima célula → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: campo vazio depois da barra final → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: registro da linha em branco → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: linha com barra após a quebra → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: ativação do leitor marcado → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: exigência de barra e recuo na linha → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: largura da linha de dados → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: seleção da tabela pelo cabeçalho → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: limite inferior e superior da busca de Status → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: seleção da largura por variante → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: célula do cabeçalho reagrupada → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: normalização do cabeçalho → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: escopo da guarda de Status duplicado → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: memória da largura do cabeçalho → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: largura exigida do separador → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: status da linha reagrupada → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: tratamento do traço como pendente → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: documento da linha reagrupada → matriz literal, rc 1.
+- 2026-12-24 10:25 · `R8` · R8 sabotage: retirada da limpeza da lista de células → recorte íntegro. Cada chamada sobrescreve as posições lidas e a largura fixa impede acesso a uma célula antiga. A limpeza mantém o leitor isolado entre linhas.
+- 2026-12-24 10:25 · `R8` · Os 24 mutantes de catálogo rodaram em cópias. Cada sensor teve grupo próprio, prazo de 90 s e 256 MiB de memória virtual. As degradações por linha tiveram prazo de 45 s e o mesmo teto. O controle literal passou antes e depois da restauração por cópia.
+- 2026-12-24 10:25 · `R8` · A matriz adicional de 51 relatórios em dois modos passou em 102 verificações. A base divergiu em 76. Os 45 relatórios versionados emitiram a mesma saída nos dois modos antes e depois da mudança. O guia, o manual e a instrução da DOCS foram relidos no contexto das seções atualizadas.
+- 2026-12-24 10:25 · `R8` · Reteste F4 no PR simulado #412 · completa: rc 0, ready fbff1b370aa14c250b0af2d1bbf742c81a8e6a62
+- 2026-12-24 10:25 · `R8` · Reteste F4 no PR simulado #412 · sem-linhas: rc 1, not-ready docs: docs/handoffs/20990300-ready/45-docs.md has no readable drift checklist on bbc2a214b2a5869ab1980a3bdf3a718bde9fd4a5
+- 2026-12-24 10:25 · `R8` · Reteste F4 no PR simulado #412 · sem-separador: rc 1, not-ready docs: docs/handoffs/20990300-ready/45-docs.md has no readable drift checklist on e0d0f99607948012b974e77b866e9daeddd43cc6
+- 2026-12-24 10:25 · `R8` · No conteúdo de `7f52e8a583987bcb677d06709920bffd97ed01ef`, a suíte completa deu rc 0 em 23 etapas. As células R8, F4 e R7 deram `1 1 1`. O roteiro F4 de terminal deu rc 0 e registrou as fases `PR DOCS DOCS`. O TODO passou com 79 âncoras.
