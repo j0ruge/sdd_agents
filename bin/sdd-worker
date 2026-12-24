@@ -1714,6 +1714,11 @@ gh_pr_reviews() {
   fi
   if ! GH_REVIEWS="$(jq -ces '
     def posint: type == "number" and . > 0 and floor == .;
+    def copilot_quota_notice:
+      .state == "COMMENTED" and .user.type == "Bot" and .user.login == "copilot-pull-request-reviewer[bot]" and
+      (.body | gsub("^\\s+|\\s+$"; "") | rtrimstr(".") ==
+        ("Copilot was unable to review this pull request because the user " +
+         "who requested the review has insufficient remaining quota"));
     if length == 0 or any(.[]; type != "array") then error("missing review pages") else add end
     | if any(.[]; (.id | posint | not) or (.body | type) != "string" or
         (.state | IN("PENDING","COMMENTED","APPROVED","CHANGES_REQUESTED","DISMISSED") | not) or
@@ -1727,13 +1732,13 @@ gh_pr_reviews() {
     | (group_by(.user.id) | map(
         map(select(.state | IN("APPROVED","CHANGES_REQUESTED"))) | sort_by(.submitted_at, .id) | last
         | select(.state == "CHANGES_REQUESTED") | .id)) as $requests
-    | map(.id as $id | {
+    | map(.id as $id | copilot_quota_notice as $quota | {
         id: (.id | tostring), body, commit: .commit_id, state, author: .user.login,
         actor: .user.type, authorId: .user.id, activeRequest: ($requests | index($id) != null),
-        finding: (.state != "DISMISSED" and
+        finding: (.state != "DISMISSED" and ($quota | not) and
           (.body | gsub("^\\s+|\\s+$"; "") | ascii_downcase |
             test("^(|lgtm\\.?|looks good\\.?|thanks\\.?|no findings\\.?|approved\\.?|aprovad[oa]\\.?)$") | not))
-      })' 2>/dev/null <<< "$GH_OUT")"; then
+      } + (if $quota then {skipReason: "quota"} else {} end))' 2>/dev/null <<< "$GH_OUT")"; then
     gh_unread "gh api --paginate $endpoint answered invalid review pages"; return 3
   fi
 }
@@ -2224,7 +2229,7 @@ pr_grill_ready() {
 }
 
 # pr-ready <mission-dir> <pr> — whether pull request <pr> meets the owner's bar on its head sha:
-# `ready <sha>` and rc 0 when the eight items hold, else `not-ready <item>: <reason>` and rc 1 for the
+# `ready <sha>` and rc 0 when the nine items hold, else `not-ready <item>: <reason>` and rc 1 for the
 # first that fails, in this order:
 #   review     the newest 40-review-r<N>.md of the mission folder (by number) grades A in every row
 #              of `### Overall Grade` (its header and its separator known by the shape of the line,
@@ -2246,6 +2251,7 @@ pr_grill_ready() {
 #   head       the local HEAD of the mission's checkout is the head;
 #   local/ci   the newest status in this context from the review producer on the head is success;
 #   grill      the pr act published the exact numbered decisions from the committed mission.
+#   docs       every pending DOCS excerpt matches its location in a document committed on the head.
 # rc 3, and nothing on stdout, when gh failed or answered off its contract. The `ready` line carries
 # the sha the caller passes to `gh pr merge --merge --match-head-commit`; the method (a merge commit,
 # never a squash) is the merging command's, not this verb's. A missing review from another bot
@@ -2426,7 +2432,175 @@ cmd_pr_ready() {
     printf 'not-ready local/ci: %s on %s for the review producer\n' "$ci" "$head"; return 1
   fi
   pr_grill_ready "$root" "$pr" "$dir" "$head" || return $?
+  pr_docs_ready "$root" "$prefix" "$head" || return $?
   printf 'ready %s\n' "$head"
+}
+
+pr_docs_ready() {
+  local root="$1" prefix="$2" head="$3" worker reason
+  if ! worker="$(readlink -f -- "${BASH_SOURCE[0]}")"; then
+    printf 'not-ready docs: cannot locate the checklist reader\n'
+    return 1
+  fi
+  if ! reason="$(python3 -I -S - "$root" "$prefix" "$head" "${worker%/*}/sdd" <<'PY'
+import re
+import subprocess
+import sys
+
+root, prefix, head, runner = sys.argv[1:]
+report_path = prefix + "45-docs.md"
+git_command = ["git", "-C", root, "--no-replace-objects", "--literal-pathspecs"]
+
+
+def git(*args):
+    return subprocess.check_output([*git_command, *args], stderr=subprocess.DEVNULL)
+
+
+def blob(path):
+    entry = git("ls-tree", "--full-tree", "--format=%(objectmode) %(objectname)", head, "--", path)
+    if not entry:
+        return None
+    match = re.fullmatch(rb"100(?:644|755) ([0-9a-f]{40}|[0-9a-f]{64})\n", entry)
+    if not match:
+        raise ValueError("expected a regular file")
+    data = git("cat-file", "blob", match[1].decode("ascii"))
+    if b"\0" in data:
+        raise ValueError("expected a text file")
+    return data
+
+
+def lines(data):
+    text = data.decode("utf-8", errors="surrogateescape").removesuffix("\n")
+    return [line.removesuffix("\r") for line in text.split("\n")]
+
+
+def extract(mode, data):
+    return subprocess.check_output([runner, "_docs-proof-input", mode], input=data)
+
+
+def parse_proposals(records, proposals, completed, issues):
+    pos = 0
+    while pos < len(records):
+        line = records[pos]
+        pos += 1
+        if not line.strip():
+            continue
+        header = re.fullmatch(r"In `([^`]+)`, (.+)", line)
+        if not header or (header[1] not in proposals and header[1] not in completed):
+            for path in proposals:
+                issues.setdefault(path, "use explicit paths and locations in the proposed text")
+            return
+        path, location = header.groups()
+        while pos < len(records) and not records[pos].strip():
+            pos += 1
+        excerpt = []
+        while pos < len(records) and (records[pos] == ">" or records[pos].startswith("> ")):
+            excerpt.append(records[pos][2:])
+            pos += 1
+        if path not in proposals:
+            continue
+        anchor = re.fullmatch(r"after `(.+)`:", location)
+        section = re.fullmatch(r'section "(.+)", append:', location)
+        if not (anchor or section) or not any(line.strip() for line in excerpt):
+            issues[path] = "specify the location and quote the complete proposed excerpt"
+            continue
+        proposals[path].append((bool(section), (anchor or section)[1], excerpt))
+
+
+def destination_issue(path, proposals):
+    if not any(char.isalnum() for char in path) or any(part in ("", ".", "..") for part in path.split("/")):
+        return "use a repository-relative document path"
+    if not proposals:
+        return "quote each proposed excerpt with its location"
+    try:
+        data = blob(path)
+    except (subprocess.CalledProcessError, ValueError):
+        return "cannot read the destination blob"
+    if data is None:
+        return "document is absent from the PR head"
+    content = lines(data)
+    headings = {}
+    if any(section for section, _, _ in proposals):
+        for row in extract("headings", data).split():
+            line = int(row) - 1
+            title = content[line].strip(" \t").lstrip("#").strip(" \t")
+            headings[line] = re.sub(r"[ \t]+#+$", "", title)
+
+    used = set()
+    for number, (section, location, excerpt) in enumerate(proposals, 1):
+        candidates = headings.items() if section else enumerate(content)
+        locations = [line for line, text in candidates if text == location]
+        if not locations:
+            return f"excerpt {number} has no matching location"
+        if len(locations) != 1:
+            return f"excerpt {number} has an ambiguous location; use a unique anchor"
+        start = locations[0] + 1
+        end = len(content)
+        if section:
+            # The old append form applies at the end of the heading's own text.
+            end = next((line for line in headings if line >= start), end)
+            last = end
+            while last > start and not content[last - 1].strip():
+                last -= 1
+            excerpt_end = len(excerpt)
+            while not excerpt[excerpt_end - 1].strip():
+                excerpt_end -= 1
+            if last - excerpt_end < start:
+                return f"excerpt {number} differs at its published location"
+            start = last - excerpt_end
+        if start in used or start + len(excerpt) > end or content[start:start + len(excerpt)] != excerpt:
+            return f"excerpt {number} differs at its published location"
+        used.add(start)
+    return None
+
+
+def docs_issue():
+    report = blob(report_path)
+    if report is None:
+        history = git("-c", "log.showSignature=false", "log", "--full-history", "-1",
+                      "--format=%H", head, "--", report_path)
+        if history:
+            return f"{report_path} disappeared before the PR head {head}"
+        if git("rev-parse", "--is-shallow-repository").strip() != b"false":
+            return f"cannot verify the historical absence of {report_path}; fetch the full history"
+        return None
+
+    records = lines(extract("proposals", report))
+    if "N|" in records:
+        return f"{report_path} has no readable drift checklist on {head}"
+    for record in records:
+        if record.startswith("M|"):
+            return f"{report_path} {record[2:]} on {head}"
+        if record.startswith("P|"):
+            return f"{report_path} has a pending drift checklist status ({record[2:]}) on {head}"
+    proposals = {line[2:]: [] for line in records if line.startswith("B|")}
+    if not proposals:
+        return None
+    completed = {line[2:] for line in records if line.startswith("C|")}
+    issues = {}
+    parse_proposals([line[2:] for line in records if line.startswith("L|")], proposals, completed, issues)
+    pending = []
+    for path, excerpts in proposals.items():
+        issue = issues.get(path) or destination_issue(path, excerpts)
+        if issue:
+            pending.append(f"{path or '(unnamed document)'} ({issue})")
+    if pending:
+        return f"{', '.join(pending)} on {head}"
+    return None
+
+
+try:
+    issue = docs_issue()
+except (OSError, subprocess.CalledProcessError, ValueError):
+    issue = f"cannot verify the committed {report_path} on {head}"
+if issue:
+    print(issue)
+    sys.exit(1)
+PY
+  )"; then
+    printf 'not-ready docs: %s\n' "${reason:-cannot verify the DOCS proposals on $head}"
+    return 1
+  fi
 }
 
 headless_grant() {

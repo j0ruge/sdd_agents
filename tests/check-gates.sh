@@ -3243,8 +3243,8 @@ assert_phase "with the blocked round gone the mission is back at DOCS" "DOCS"
 
 # The delta round (ADR 0023, mission 20261119-l1b-a-rodada-delta). `sdd review-base` and the REVIEW
 # boot prompt read ONE judgement, review_base_line: from the second round on, the round reviews
-# base=<the reviewed_head: of the round before>..HEAD; when the key is missing, wrong or a merge
-# entered after it, the round is a full one and the line says why. Every world writes r12, the
+# base=<the reviewed_head: of the round before>..HEAD; a missing or invalid key and merges of
+# unverified provenance make the round full, with the reason on the line (ADR 0037). Every world writes r12, the
 # latest round by version, with the frontmatter of write_r11 and reviewed_head: as its LAST key.
 write_r12() { # write_r12 <reviewed_head value | @absent@>
   local rh="$1" c
@@ -3265,9 +3265,60 @@ write_r12() { # write_r12 <reviewed_head value | @absent@>
 }
 review_base_of() { ( cd "$FIX" && "$SDD" review-base "$MISSION" 2>&1 ) || true; }
 
+review_base_literal_rounds() (
+  set -e
+  local control="$SDD_STATE_FIX/kit a" literal="$SDD_STATE_FIX/kit [a]"
+  local repo mission_dir="docs/handoffs/$MISSION"
+  local control_head r2_head r10_head absent neighbor latest census
+
+  for repo in "$control" "$literal"; do
+    mkdir -p "$repo/.sdd" "$repo/$mission_dir"
+    cp "$FIX/.sdd/config.sh" "$repo/.sdd/config.sh"
+    cd "$repo"
+    git init -qb main
+    git config user.email fixture@example.com
+    git config user.name Fixture
+    git commit -qm "init ${repo##*/}" --allow-empty
+  done
+
+  cd "$control"
+  control_head="$(git rev-parse HEAD)"
+  printf -- '---\nreviewed_head: %s\n---\n' "$control_head" > "$mission_dir/40-review-r11.md"
+  git add -- "$mission_dir"
+  git commit -qm "review r11"
+  neighbor="$("$SDD" review-base "$MISSION")"
+
+  cd "$literal"
+  printf '## TL;DR\n\nActive handoff.\n' > "$mission_dir/20-handoff-exec.md"
+  printf '## TL;DR\n\nRefuted handoff.\n' > "$mission_dir/29-qa-refutada-fixture.md"
+  absent="$("$SDD" review-base "$MISSION")"
+  census="$("$SDD" census "$MISSION")"
+  r2_head="$(git rev-parse HEAD)"
+  printf -- '---\nreviewed_head: %s\n---\n' "$r2_head" > "$mission_dir/40-review-r2.md"
+  git add -- "$mission_dir"
+  git commit -qm "review r2"
+  r10_head="$(git rev-parse HEAD)"
+  printf -- '---\nreviewed_head: %s\n---\n' "$r10_head" > "$mission_dir/40-review-r10.md"
+  git add -- "$mission_dir"
+  git commit -qm "review r10"
+  latest="$("$SDD" review-base "$MISSION")"
+
+  if [[ "$neighbor" == "base=$control_head — 40-review-r11.md "* &&
+        "$absent" == 'full — no earlier round' &&
+        "$latest" == "base=$r10_head — 40-review-r10.md "* ]] &&
+     grep -qE '^  boot bill .* 20-handoff-exec\.md [1-9][0-9]*B' <<< "$census"; then
+    printf 'r10, neighboring checkout, absent round and active handoff\n'
+  else
+    printf 'expected r10 at %s\nneighbor: %s\nabsent: %s\nliteral: %s\n' "$r10_head" "$neighbor" "$absent" "$latest"
+    grep '^  boot bill' <<< "$census"
+  fi
+)
+
 rb_head="$(git rev-parse HEAD)"; write_r12 "$rb_head"; rb_out="$(review_base_of)"
 if [[ "$rb_out" == "base=$rb_head "* ]] && grep -qF '40-review-r12.md' <<< "$rb_out"; then
   pass "review-base: a round with reviewed_head: answers base=<that sha>"
+  assert_eq "latest round uses the literal checkout directory" \
+    "r10, neighboring checkout, absent round and active handoff" "$(review_base_literal_rounds)"
 else fail "review-base: a round with reviewed_head: answers base=<that sha>" "base=$rb_head … 40-review-r12.md" "$rb_out"; fi
 
 write_r12 '@absent@'; rb_out="$(review_base_of)"
@@ -3359,15 +3410,117 @@ else fail "delta base: a git status that fails answers full and names the round,
   "stub rc $rb_rc; without it '$rb_cm'; under it '$rb_out'"; fi
 
 rb_head="$(git rev-parse HEAD)"; write_r12 "$rb_head"
+git update-ref refs/remotes/origin/main "$rb_head"
 git checkout -q -b l1b-side
 echo side > l1b-side.txt; git add -A && git commit -qm "chore: side" >/dev/null
 git checkout -q main
 git merge -q --no-edit --no-ff l1b-side >/dev/null
 git branch -q -D l1b-side
 rb_merge="$(git rev-parse --short HEAD)"; rb_out="$(review_base_of)"
-if [[ "$rb_out" == full* ]] && grep -qF "$rb_merge" <<< "$rb_out"; then
-  pass "review-base: a merge after the reviewed head answers full and names the merge"
-else fail "review-base: a merge after the reviewed head answers full and names the merge" "full — merge $rb_merge …" "$rb_out"; fi
+git update-ref -d refs/remotes/origin/main "$rb_head"
+assert_eq "review-base: a foreign merge after the reviewed head answers full and names the merge"   "full — merge $rb_merge is outside origin/main after 40-review-r12.md" "$rb_out"
+
+review_base_merge_graphs() (
+  set -e
+  local repo="$SDD_STATE_FIX/review-merge-graphs" mission_dir="docs/handoffs/$MISSION"
+  local reviewed round tree upstream trunk topic official later foreign one two mixed_first octopus
+  local foreign_first foreign_last short boot
+
+  mkdir -p "$repo/.sdd" "$repo/$mission_dir"
+  sed 's@^DEFAULT_BRANCH=.*@DEFAULT_BRANCH=release/main@' "$FIX/.sdd/config.sh" > "$repo/.sdd/config.sh"
+  cd "$repo"
+  git init -qb main
+  git config user.email fixture@example.com
+  git config user.name Fixture
+  git commit -qm fork --allow-empty
+  reviewed="$(git rev-parse HEAD)"
+  git switch -qc mission
+  printf -- '---\nreviewed_head: %s\n---\n' "$reviewed" > "$mission_dir/40-review-r12.md"
+  git add . && git commit -qm 'review r12'
+  round="$(git rev-parse HEAD)"
+  tree="$(git rev-parse 'HEAD^{tree}')"
+
+  node() { git commit-tree "$tree" "$@"; }
+  verdict() {
+    local line
+    git switch -q --detach "$2"
+    line="$("$SDD" review-base "$MISSION")"
+    printf '%s: %s\n' "$1" "$line"
+  }
+
+  trunk="$(node -p "$reviewed" -m trunk)"
+  topic="$(node -p "$reviewed" -m 'topic on the base')"
+  upstream="$(node -p "$trunk" -p "$topic" -m 'internal merge on the base')"
+  official="$(node -p "$upstream" -m 'official base tip')"
+  later="$(node -p "$official" -m 'later official base tip')"
+  foreign="$(node -p "$reviewed" -m 'foreign tip')"
+  one="$(node -p "$round" -p "$official" -m 'integrate base')"
+  two="$(node -p "$one" -p "$later" -m 'integrate base again')"
+  foreign_first="$(node -p "$round" -p "$foreign" -m 'Merge branch main')"
+  mixed_first="$(node -p "$foreign_first" -p "$official" -m 'integrate base last')"
+  foreign_last="$(node -p "$one" -p "$foreign" -m 'Merge branch main')"
+  octopus="$(node -p "$round" -p "$official" -p "$later" -m octopus)"
+  git update-ref refs/heads/release/main "$official"
+
+  verdict 'linear' "$round"
+  short="$(git rev-parse --short "$one")"
+  verdict 'uncertain' "$one"
+  git update-ref refs/remotes/origin/release/main "$later"
+  git update-ref refs/heads/release/main "$foreign"
+  verdict 'one' "$one"
+  verdict 'two' "$two"
+  boot="$("$SDD" boot "$MISSION" REVIEW)"
+  if grep -qF "/codereview:codereview base=$reviewed" <<< "$boot" &&
+    grep -qxF "git show --remerge-diff $one" <<< "$boot" &&
+    grep -qxF "git show --remerge-diff $two" <<< "$boot" &&
+    ! grep -qxF "git show --remerge-diff $upstream" <<< "$boot"; then
+    printf 'runner briefing: both mission junctions\n'
+  else
+    printf 'runner briefing: %s\n' "$(grep -E 'FULL round|DELTA round|remerge-diff' <<< "$boot")"
+  fi
+  verdict 'foreign first' "$mixed_first"
+  verdict 'foreign last' "$foreign_last"
+  verdict 'octopus' "$octopus"
+  git() {
+    if [ "${3:-}" = rev-list ] && [ "${4:-}" = --first-parent ]; then return 128; fi
+    command git "$@"
+  }
+  (export -f git; verdict 'walk failure' "$two")
+  unset -f git
+
+  printf -- '---\nreviewed_head: %s\n---\n' "$official" > "$mission_dir/40-review-r12.md"
+  git add . && git commit -qm 'review of second-parent history'
+  verdict 'off first parent' HEAD
+  printf -- '---\nreviewed_head: %s\n---\n' "$foreign" > "$mission_dir/40-review-r12.md"
+  git add . && git commit -qm 'review of divergent head'
+  verdict 'divergent' HEAD
+  printf '%s\n' "$reviewed" > .git/shallow
+  verdict 'shallow' "$two"
+
+  local prefix="base=$reviewed — 40-review-r12.md reviewed this head; its findings are the open ones"
+  cat > "$1" <<WANT
+linear: $prefix
+uncertain: full — merge $short cannot be verified against origin/release/main after 40-review-r12.md
+one: $prefix — integration merges: $one
+two: $prefix — integration merges: $one $two
+runner briefing: both mission junctions
+foreign first: full — merge $(git rev-parse --short "$foreign_first") is outside origin/release/main after 40-review-r12.md
+foreign last: full — merge $(git rev-parse --short "$foreign_last") is outside origin/release/main after 40-review-r12.md
+octopus: full — merge $(git rev-parse --short "$octopus") has more than two parents after 40-review-r12.md
+walk failure: full — cannot read first-parent history after 40-review-r12.md
+off first parent: full — the reviewed_head: of 40-review-r12.md is outside the first-parent chain of HEAD
+divergent: full — the reviewed_head: of 40-review-r12.md ($(git rev-parse --short "$foreign")) is not an ancestor of HEAD
+shallow: full — cannot verify complete history after 40-review-r12.md
+WANT
+)
+rb_expected="$SDD_STATE_FIX/review-merge-expected"
+rb_out="$(review_base_merge_graphs "$rb_expected")"
+rb_graph_rc=$?
+if [ "$rb_graph_rc" -eq 0 ]; then
+  assert_eq 'review base distinguishes official and foreign merges' "$(cat "$rb_expected")" "$rb_out"
+else
+  fail 'review base distinguishes official and foreign merges' 'completed Git fixture' "rc $rb_graph_rc: $rb_out"
+fi
 
 # The REVIEW boot prompt reads the same judgement (I2). r12 is written after the merge, so the merge
 # is outside its interval. The round's name alone proves nothing — item 4 of the boot already names
@@ -3626,6 +3779,313 @@ assert_why "DOCS names the uncommitted 45-docs.md" "DOCS" "45-docs.md is not com
 git add -A && git commit -qm "chore: docs"
 assert_phase "drift checklist complete" "PR"
 assert_why   "PR reports the missing 50-pr.md" "PR" "50-pr.md"
+
+docs_marker='<!-- sdd:docs-checklist -->'
+cp "$MDIR/45-docs.md" "$SDD_STATE_FIX/docs-unmarked.md"
+{
+  printf '## Drift checklist\n\n| Area | Doc | Status | Evidence |\n|---|---|---|---|\n| example | README | ✅ | example |\n\n'
+  printf '%s\n\n' "$docs_marker"
+  sed -n '/^|---/s/.*/| :--- | --- | :---: | ---/; /^|/p' "$SDD_STATE_FIX/docs-unmarked.md"
+} > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist"
+assert_why "DOCS reads the checklist directly under its marker" "DOCS" "drift checklist complete"
+assert_phase "a populated marked checklist advances to PR" "PR"
+sed 's/| example | README | ✅ |/| example | README | pend |/' "$MDIR/45-docs.md" > "$SDD_STATE_FIX/docs-pending-example.md"
+cp "$MDIR/45-docs.md" "$SDD_STATE_FIX/docs-marked.md"
+cp "$SDD_STATE_FIX/docs-pending-example.md" "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: pending example beside a marked DOCS checklist"
+assert_why "DOCS reads a pending row in any Status table, even beside the marked one" "DOCS" "Status 'pend'"
+
+sed '/^| :---/d' "$SDD_STATE_FIX/docs-marked.md" > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist without separator"
+assert_why "DOCS refuses a marked checklist without a separator" "DOCS" "no drift table the gate can read"
+assert_phase "a missing marked checklist separator holds DOCS" "DOCS"
+
+printf '%s\n' '## Drift checklist' '' "$docs_marker" '| Area | Doc | Status | Evidence |' > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist truncated after header"
+assert_why "DOCS refuses a marked checklist that ends at the header" "DOCS" "no drift table the gate can read"
+
+printf '%s\n' '|---|---|---|---|' >> "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist with no data rows"
+assert_why "DOCS refuses a marked checklist without data rows" "DOCS" "no drift table the gate can read"
+assert_phase "a marked checklist without data rows holds DOCS" "DOCS"
+
+printf '%s\n' '| Guide | README | | Missing status |' >> "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist with an empty status"
+assert_why "DOCS reports a blank status in a marked data row as pending" "DOCS" "Status '\(empty\)'"
+
+printf '%s\n' '## Drift checklist' '' "$docs_marker" '| Area | Doc | Status | Evidence |' '|---|---|---|---|' '' '| Guide | README | pend | Below a blank line |' > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist with a blank line before its rows"
+assert_why "DOCS refuses a marked checklist whose rows sit below a blank line" "DOCS" "no drift table the gate can read"
+
+printf '%s\n' '## Drift checklist' '' '| Area | Doc | Status | Evidence |' '|---|---|---|---|' > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: legacy DOCS checklist with no data rows"
+assert_why "DOCS preserves the legacy result for an unmarked checklist without data rows" "DOCS" "drift checklist complete"
+
+for separator in '| text | --- | --- | --- |' '|---|---|---|'; do
+  sed "s/^| :---.*/$separator/" "$SDD_STATE_FIX/docs-marked.md" > "$MDIR/45-docs.md"
+  git add -- "$MDIR/45-docs.md" && git commit -qm "chore: malformed marked DOCS separator"
+  assert_why "DOCS refuses malformed marked separator $separator" "DOCS" "no drift table the gate can read"
+done
+
+{
+  printf '## Drift checklist\n\n%s\n| Area | Doc | Status | Evidence |\n\n' "$docs_marker"
+  sed -n '/^|/p' "$SDD_STATE_FIX/docs-unmarked.md"
+} > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: valid table after incomplete marked DOCS checklist"
+assert_why "DOCS never searches for a replacement after an invalid marked separator" "DOCS" "no drift table the gate can read"
+
+sed '/^|---/d' "$SDD_STATE_FIX/docs-unmarked.md" > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: legacy DOCS checklist without separator"
+assert_why "DOCS keeps the legacy reading without a marker" "DOCS" "drift checklist complete"
+
+printf '%s\n\n~~~md\n%s\n~~~\n' "$docs_marker" "$docs_marker" > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: duplicate DOCS checklist markers"
+assert_why "DOCS reports duplicate checklist markers even inside examples" "DOCS" "has multiple sdd:docs-checklist markers"
+
+{
+  printf '## Drift checklist\n\n%s\n\nRead this first.\n\n' "$docs_marker"
+  sed -n '/^|/p' "$SDD_STATE_FIX/docs-unmarked.md"
+} > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: DOCS checklist separated from its marker"
+assert_why "DOCS reports an unreadable checklist after its marker" "DOCS" "no drift table the gate can read"
+
+{
+  printf '## Drift checklist\n\n%s\n| Area | Doc | Estado | Evidence |\n\n' "$docs_marker"
+  sed -n '/^|/p' "$SDD_STATE_FIX/docs-unmarked.md"
+} > "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS header without a Status column"
+assert_why "DOCS never searches past a marked header without a Status column" "DOCS" "no drift table the gate can read"
+
+bare_bullet_checks=0
+boundary_checks=0
+while read -r variant expected_phase expected_reason; do
+  {
+    case "$variant" in
+      legacy-list|legacy-complete)
+        example_status=✅
+        [ "$variant" != legacy-complete ] || example_status=pend
+        printf '%s\n' '- ~~~md' '  | Area | Doc | Status | Evidence |' '  |---|---|---|---|' \
+          "  | Example | README | $example_status | Example |" '  ~~~' ''
+        ;;
+      boundary-*)
+        case "$variant" in
+          boundary-setext) printf '%s\n' 'Example' '===' ;;
+          boundary-comment) printf '%s\n' '<!-- a comment' '   end -->' ;;
+          boundary-blank) printf '%s\n' '___' '' ;;
+          boundary-bare-item) printf '%s\n' 'Example' '===' '-' ;;
+          *) printf '%s\n' '___' ;;
+        esac
+        item='2. '
+        [ "$variant" != boundary-bare-item ] || item='  '
+        example_status=✅
+        [ "$variant" != boundary-pending-example ] || example_status=pend
+        printf '%s~~~md\n' "$item"
+        [ "$variant" != boundary-marker ] || printf '   %s\n' "$docs_marker"
+        printf '%s\n' '   | Area | Doc | Status | Evidence |' '   |---|---|---|---|' "   | Example | README.md | $example_status | Example |" ''
+        [ "$variant" = boundary-bare-item ] || printf '%s\n' '   ~~~' ''
+        ;;
+      duplicate-list) printf '%s\n' '- ~~~md' "  $docs_marker" '  ~~~' '' ;;
+      duplicate-nested) printf '%s\n' '- Example' '' '  - ~~~md' "    $docs_marker" '    ~~~' '' ;;
+      duplicate-bare-bullet-*|bullet-with-text|clean-bare-bullet|bare-bullet-in-paragraph)
+        item='-'
+        example="$docs_marker"
+        case "$variant" in
+          duplicate-bare-bullet-plus) item='+' ;;
+          duplicate-bare-bullet-star) item='*' ;;
+          bullet-with-text) item='- Example' ;;
+          clean-bare-bullet) example='Example.' ;;
+          bare-bullet-in-paragraph) printf '%s\n' 'A paragraph'; item='+' ;;
+        esac
+        printf '%s\n' "$item" '    ~~~md' "    $example" '    ~~~' ''
+        ;;
+      duplicate-bare-ordered|duplicate-ordered-with-text|clean-bare-ordered|bare-ordered-in-paragraph)
+        item='10.'
+        example="$docs_marker"
+        case "$variant" in
+          duplicate-ordered-with-text) item='10. Example' ;;
+          clean-bare-ordered) example='Example.' ;;
+          bare-ordered-in-paragraph) printf '%s\n' 'A paragraph'; item='1.' ;;
+        esac
+        printf '%s\n' "$item" '    ~~~md' "    $example" '    ~~~' ''
+        ;;
+      duplicate-indented|lone-indented) printf '%s\n' "    $docs_marker" '' ;;
+      duplicate-list-item) printf '%s\n' "- $docs_marker" '' ;;
+      duplicate-quote) printf '%s\n' '> ~~~md' "> $docs_marker" '> ~~~' '' ;;
+      duplicate-mention|lone-mention) printf '%s\n' "The marker is $docs_marker in this kit." '' ;;
+      lone-suffix) printf '%s\n' "$docs_marker is the marker syntax." '' ;;
+    esac
+    case "$variant" in
+      legacy-list|legacy-plain|boundary-setext|boundary-comment|boundary-rule|boundary-blank|boundary-bare-item|boundary-marker)
+        sed 's/✅/pend/' "$SDD_STATE_FIX/docs-unmarked.md"
+        ;;
+      legacy-complete|lone-*|boundary-*) cat "$SDD_STATE_FIX/docs-unmarked.md" ;;
+      *) cat "$SDD_STATE_FIX/docs-marked.md" ;;
+    esac
+  } > "$MDIR/45-docs.md"
+  git add -- "$MDIR/45-docs.md" && git commit -qm "test: prepara checklist DOCS $variant"
+  case "$variant" in
+    legacy-list) label='DOCS ignores legacy checklist examples fenced in lists' ;;
+    duplicate-nested) label='DOCS refuses a duplicate checklist marker in a nested list fence' ;;
+    duplicate-bare-ordered) label='DOCS refuses a duplicate marker in a fence after a bare ordered list marker' ;;
+    *) label="DOCS checklist list fence control: $variant" ;;
+  esac
+  docs_phase="$(cd "$FIX" && "$SDD" phase "$MISSION" 2>&1)"
+  docs_reason="$(cd "$FIX" && "$SDD" why "$MISSION" DOCS 2>&1)"
+  if [ "$variant" = duplicate-bare-ordered ]; then
+    assert_eq 'a duplicate marker after a bare ordered list marker holds DOCS → DOCS' "$expected_phase" "$docs_phase"
+  fi
+  if [[ "$docs_phase" == "$expected_phase" && "$docs_reason" == *"$expected_reason"* ]]; then
+    pass "$label"
+    if [[ "$variant" == duplicate-bare-bullet-* ]]; then
+      bare_bullet_checks=$((bare_bullet_checks + 1))
+    fi
+    if [[ "$variant" == boundary-* ]]; then
+      boundary_checks=$((boundary_checks + 1))
+    fi
+  else
+    fail "$label" "$expected_phase, $expected_reason" "$docs_phase, $docs_reason"
+  fi
+done <<'CASES'
+legacy-list DOCS Status 'pend'
+legacy-plain DOCS Status 'pend'
+legacy-complete DOCS Status 'pend'
+boundary-rule DOCS Status 'pend'
+boundary-setext DOCS Status 'pend'
+boundary-comment DOCS Status 'pend'
+boundary-bare-item DOCS Status 'pend'
+boundary-blank DOCS Status 'pend'
+boundary-marker DOCS Status 'pend'
+boundary-pending-example DOCS Status 'pend'
+boundary-complete PR drift checklist complete
+duplicate-list DOCS has multiple sdd:docs-checklist markers
+duplicate-nested DOCS has multiple sdd:docs-checklist markers
+duplicate-bare-ordered DOCS has multiple sdd:docs-checklist markers
+duplicate-ordered-with-text DOCS has multiple sdd:docs-checklist markers
+clean-bare-ordered PR drift checklist complete
+bare-ordered-in-paragraph DOCS has multiple sdd:docs-checklist markers
+duplicate-indented DOCS has multiple sdd:docs-checklist markers
+duplicate-list-item DOCS has multiple sdd:docs-checklist markers
+duplicate-quote DOCS has multiple sdd:docs-checklist markers
+duplicate-mention DOCS has multiple sdd:docs-checklist markers
+lone-indented PR drift checklist complete
+lone-mention PR drift checklist complete
+lone-suffix PR drift checklist complete
+duplicate-bare-bullet-dash DOCS has multiple sdd:docs-checklist markers
+duplicate-bare-bullet-plus DOCS has multiple sdd:docs-checklist markers
+duplicate-bare-bullet-star DOCS has multiple sdd:docs-checklist markers
+bullet-with-text DOCS has multiple sdd:docs-checklist markers
+clean-bare-bullet PR drift checklist complete
+bare-bullet-in-paragraph DOCS has multiple sdd:docs-checklist markers
+CASES
+assert_eq 'DOCS holds the phase for duplicate checklist markers in bare bullet items' 3 "$bare_bullet_checks"
+if [ "$boundary_checks" -eq 8 ]; then
+  pass 'DOCS reads the legacy checklist after list fences at block boundaries'
+else
+  fail 'DOCS reads the legacy checklist after list fences at block boundaries' '8 block boundaries' "$boundary_checks"
+fi
+
+# R8 starts each world with a green example and a separate marked checklist.
+closed_checklist_fails=0
+while read -r variant expected_phase expected_reason; do
+  {
+    printf '%s\n\n' '## Drift checklist'
+    example_status=✅
+    case "$variant" in list-fenced-marker|rule-fenced-marker) example_status=pend ;; esac
+    printf '%s\n' '| Area | Doc | Status | Evidence |' '|---|---|---|---|' "| Example | README | $example_status | Example |"
+    printf '\n'
+    case "$variant" in
+      marker-prefix) printf '   %s\n' "$docs_marker" ;;
+      marker-suffix) printf '%s \t\r\n' "$docs_marker" ;;
+      marker-code) printf '    %s\n' "$docs_marker" ;;
+      marker-tab) printf '\t%s\n' "$docs_marker" ;;
+      marker-spelling) printf '%s\n' '<!-- sdd:docs-checklist  -->' ;;
+      list-fenced-marker) printf '%s\n' '- ~~~md' $'\tAn example.' "  $docs_marker" ;;
+      list-dedent-marker) printf '%s\n' '1. ~~~md' '   An unclosed example.' '' "$docs_marker" ;;
+      list-body-dedent-marker) printf '%s\n' '- Example' '  ~~~md' '  An unclosed example.' '' "$docs_marker" ;;
+      paragraph-ordered-marker) printf '%s\n' 'A paragraph' '2. ~~~md' "   $docs_marker" ;;
+      rule-fenced-marker) printf '%s\n' '- - -' '  ~~~md' "$docs_marker" ;;
+      *) printf '%s\n' "$docs_marker" ;;
+    esac
+    case "$variant" in
+      duplicate-status) printf '%s\n' '| Area | **Status** | Status | Evidence |' ;;
+      escaped-header) printf '%s\n' '| Area \| Subarea | Doc | Status | Evidence |' ;;
+      indented-header) printf '%s\n' '    | Area | Doc | Status | Evidence |' ;;
+      list-fenced-marker) printf '%s\n' '  | Area | Doc | Status | Evidence |' ;;
+      *) printf '%s\n' '| Area | Doc | Status | Evidence |' ;;
+    esac
+    if [ "$variant" = list-fenced-marker ]; then
+      printf '%s\n' '  |---|---|---|---|' '  | Guide | README | ✅ | Applied |'
+    else
+      printf '%s\n' '|---|---|---|---|' '| Guide | README | ✅ | Applied |'
+    fi
+    case "$variant" in
+      dash) printf '%s\n' '| Tests | README | - | Awaiting |' ;;
+      dashes) printf '%s\n' '|---|---|---|---|' ;;
+      missing-pipe) printf '%s\n' 'Tests | README | pend | Awaiting |' ;;
+      split) printf '\n \t\n   | Tests | README | pend | Awaiting |\n' ;;
+      comment) printf '%s\n' '<!-- more rows -->' '| Tests | README | pend | Awaiting |' ;;
+      adjacent) printf '%s\n' '| Checks | Status |' '|---|---|' '| Tests | pend |' ;;
+      paired-backslashes) printf '%s\n' '| Tests \\| ✅ | pend | Awaiting |' ;;
+      escaped-pending) printf '%s\n' '| Tests \| More | ✅ | pend | Awaiting |' ;;
+      duplicate-status) printf '%s\n' '| Tests | pend | ✅ | Awaiting |' ;;
+      # Only a table under a marker the reader recognizes refuses the short row.
+      marker-*) printf '%s\n' '| Tests | README | ✅ |' ;;
+      list-fenced-marker|rule-fenced-marker) printf '\n  ~~~\n' ;;
+      list-dedent-marker|list-body-dedent-marker|paragraph-ordered-marker) printf '%s\n' '| Tests | README | pend | Awaiting |' ;;
+      short-row) printf '%s\n' '| Tests | README | ✅ |' ;;
+      wide-row) printf '%s\n' '| Tests | README | ✅ | extra | pend |' ;;
+      indented-row) printf '\t| Tests | README | ✅ | Indented |\n' ;;
+      no-trailing-pipe) printf '%s\r\n' '| Guide | README | ✅ | Applied without a trailing pipe' ;;
+      escaped-valid) printf '%s\n' '   | Guide \| Tools | README | ✅ | Applied \|' ;;
+      escaped-header|indented-header) ;;
+      section) printf '\n## Other table\n\n| Area | Status |\n|---|---|\n| Example | ✅ |\n' ;;
+      paragraph) printf '\nAnother table follows.\n\n| Area | Status |\n|---|---|\n| Example | pend |\n' ;;
+    esac
+  } > "$MDIR/45-docs.md"
+  git add -- "$MDIR/45-docs.md" && git commit -qm "chore: marked DOCS checklist $variant"
+  docs_phase="$(cd "$FIX" && "$SDD" phase "$MISSION" 2>&1)"
+  docs_reason="$(cd "$FIX" && "$SDD" why "$MISSION" DOCS 2>&1)"
+  if [[ "$docs_phase" != "$expected_phase" || "$docs_reason" != *"$expected_reason"* ]]; then
+    fail "closed DOCS checklist: $variant" "$expected_phase, $expected_reason" "$docs_phase, $docs_reason"
+    closed_checklist_fails=$((closed_checklist_fails + 1))
+  fi
+done <<'CASES'
+dash DOCS Status '-'
+dashes DOCS Status '---'
+missing-pipe DOCS no drift table the gate can read
+split DOCS no drift table the gate can read
+comment DOCS no drift table the gate can read
+adjacent DOCS no drift table the gate can read
+paired-backslashes DOCS Status 'pend'
+escaped-pending DOCS Status 'pend'
+duplicate-status DOCS no drift table the gate can read
+marker-prefix DOCS no drift table the gate can read
+marker-suffix DOCS no drift table the gate can read
+marker-code PR drift checklist complete
+marker-tab PR drift checklist complete
+marker-spelling PR drift checklist complete
+list-fenced-marker DOCS Status 'pend'
+list-dedent-marker DOCS Status 'pend'
+list-body-dedent-marker DOCS Status 'pend'
+paragraph-ordered-marker DOCS Status 'pend'
+rule-fenced-marker DOCS Status 'pend'
+short-row DOCS no drift table the gate can read
+wide-row DOCS no drift table the gate can read
+indented-row DOCS no drift table the gate can read
+indented-header DOCS no drift table the gate can read
+no-trailing-pipe PR drift checklist complete
+escaped-valid PR drift checklist complete
+escaped-header PR drift checklist complete
+section PR drift checklist complete
+paragraph DOCS Status 'pend'
+CASES
+if [ "$closed_checklist_fails" -eq 0 ]; then
+  pass "DOCS refuses a marked checklist that is not one closed table"
+fi
+
+cp "$SDD_STATE_FIX/docs-unmarked.md" "$MDIR/45-docs.md"
+git add -- "$MDIR/45-docs.md" && git commit -qm "chore: restore unmarked DOCS fixture"
 
 # --- a mission on the base branch cannot promise the K8 entry (D20, adapted by D23) -------------
 # A mission whose branch: is the base commits on the base, and the range the K8 anchor reads is
@@ -4314,6 +4774,10 @@ assert_eq "gate_PR refuses a PR whose body does not carry a ⛔ of 45-docs.md" "
   "$( cd "$FIX" && "$SDD" phase "$MISSION" 2>&1 )|$(grep -c 'does not carry the ⛔ proposal(s) of 45-docs.md: \.claude/rules/x\.md' <<< "$( cd "$FIX" && "$SDD" why "$MISSION" PR 2>&1 )")"
 printf '## Decisions for a human\n\n- [ ] ⛔ `.claude/rules/x.md` — apply before the merge:\n  > append a line\n' > "$FIX/.sdd/logs/pr-body"
 assert_phase "gate_PR passes once the body carries every ⛔" "DONE"
+cp "$MDIR/45-docs.md" "$SDD_STATE_FIX/docs-before-duplicate.md"
+printf '\n%s\n\n%s\n' "$docs_marker" "$docs_marker" >> "$MDIR/45-docs.md"
+assert_why "gate_PR also refuses duplicate DOCS checklist markers" "PR" "has multiple sdd:docs-checklist markers"
+cp "$SDD_STATE_FIX/docs-before-duplicate.md" "$MDIR/45-docs.md"
 # ...and a body gh could not READ is said as such: "does not carry" would describe a body nobody saw.
 touch "$FIX/.sdd/logs/pr-body-fails"
 assert_eq "gate_PR says it could not read the body, never that the body lacks the ⛔" "PR|1|0" \

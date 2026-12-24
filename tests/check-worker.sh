@@ -123,7 +123,7 @@
 #       line reaches the pager as `SDD_GATE_WHY="$…"`, never between single quotes (achados #30 and
 #       #31 of the r5); the pager call itself passes `SDD_PROJECT=` and `SDD_PHASE=`, as the runner's
 #       escalation_hook does (P2 of the Codex on PR #414, over f8e3e02)
-#   R33 docs/pipeline.md writes, under `## The worker`, a call of every verb main() dispatches and the
+#   R33 docs/worker.md writes, under `## The worker`, a call of every verb main() dispatches and the
 #       ladder in order; README.md has a usage line of sdd-worker and a link to that section; the
 #       ON_ESCALATION_CMD row of config/schema.md names the worker and `assisted`, and its
 #       BUDGET_MISSION_USD row the worker; CONTEXT.md has a glossary row for each of the five terms,
@@ -284,8 +284,8 @@
 #   R63 the rc 2 of a mission of the kit, its pull request open and only the stamp missing, goes to
 #       `pr` as the rc 0 does: a row of `## The transitions` found once by its first two cells, the
 #       journal's paragraph of a new session, the run act's paragraph of the rc, `## A mission of
-#       the kit` and the worker's section of docs/pipeline.md each say so (achado #4 of the r6)
-#   R64 the comment right above cmd_next and the paragraph of `next` in docs/pipeline.md declare that
+#       the kit` and the worker's section of docs/worker.md each say so (achado #4 of the r6)
+#   R64 the comment right above cmd_next and the paragraph of `next` in docs/worker.md declare that
 #       a merged pull request of an earlier use of the same branch name makes the lot done, each with
 #       the measure of the reuse (achado #5 of the r6)
 #   R66 the plan act has the session cut the mission's worktree in a target before `/sdd-plan`, the
@@ -302,7 +302,7 @@
 #       of 1.40 (a binary comparison stops it) and 0.10 + 0.70 a cap of 40 under 40.80. The signed cap
 #       is compared, not a stricter one a .sdd/config.sh sets: 12.5 there and 20 left of a signed 40
 #       stop. The command pages that line as `no-room`, apart from `campaign-ceiling`, and its loop
-#       names it; the comment above cmd_budget and docs/pipeline.md write the rule, the signed cap's
+#       names it; the comment above cmd_budget and docs/worker.md write the rule, the signed cap's
 #       reason and the phase the runner may spend past its cap, and templates/delegation.md names the
 #       line (achado #3 and decision 2 of the owner on the r6)
 #   R68 the lot of an act on a mission that exists (run, pr, review, merge, postmerge, approve) is the
@@ -332,8 +332,8 @@
 # to miss nothing, and on copies with one thing taken out, where it has to name exactly that thing.
 # A checker that never misses is decoration. R64, R65 and R67 also read a comment of bin/sdd-worker,
 # which the catalogue does reach (mut_WORKER_reuse_*, mut_WORKER_blind_*, mut_WORKER_ceiling_*); R63
-# and R66 read the command and docs/pipeline.md alone, so their controls are all they have. R68
-# reads the command, docs/pipeline.md and the comment of cmd_allows, and mut_WORKER_derived_* reach
+# and R66 read the command and docs/worker.md alone, so their controls are all they have. R68
+# reads the command, docs/worker.md and the comment of cmd_allows, and mut_WORKER_derived_* reach
 # the code of cmd_allows, never that comment, so its controls are all its prose has.
 #
 # Declared limit, no probe: the review item stops when `git rev-list <reviewed_head>..<head>` does
@@ -461,7 +461,7 @@
 # - templates/delegation.md also writes the cap left unused and the phase the runner may spend past
 #   its own cap, in this repo's OUTPUT_LANG, and this file is English surface (tests/check-lang.sh
 #   refuses those phrases here): only the template's `no room — …` line, under its heading, is read.
-#   The two claims are read in docs/pipeline.md and in the comment above cmd_budget. The campaign.md
+#   The two claims are read in docs/worker.md and in the comment above cmd_budget. The campaign.md
 #   and delegation.md of the kit's own campaign repeat the rule in the same language, unread, and so
 #   does the placeholder of budget_campaign_usd: in the template; the sentence of ADR 0022 §8 is
 #   unread too (each measured in the sabotage pass of the R14: taken out, every probe green).
@@ -1968,6 +1968,582 @@ else
   fail 'pr-ready: all seven true at one sha answers ready with the full sha' "ready $B, rc 0" "$got"
 fi
 
+# Proposed excerpts are checked against the same Git objects as the passing review and receipts.
+got=""
+docs_a=.claude/rules/contract.md
+docs_b=.claude/rules/operations.md
+docs_first=$'## First\nNew first rule.\nSecond line of the first rule.'
+docs_second=$'## Second\nNew second rule.'
+docs_other=$'## Operations\nNew operating rule.\n'
+docs_old_first=$'## First\nOld first rule.'
+docs_old_second=$'## Second\nOld second rule.'
+docs_old_other=$'## Operations\nOld operating rule.'
+docs_report="$BOX/docs-proof.md"
+cat > "$docs_report" <<'DOCS'
+## Drift checklist
+
+| Area | Document | Evidence | **Status** |
+|---|---|---|:---:|
+| Contract | `.claude/rules/contract.md` | Two changes | **⛔** |
+| Operations | `.claude/rules/operations.md` | One change | `⛔️` |
+
+## Example
+
+~~~~md
+<!-- sdd:proposed -->
+In `.claude/rules/contract.md`, after `## Example`:
+> Ignore this fenced example.
+~~~
+<!-- sdd:proposed -->
+~~~~
+
+## Proposed text
+<!-- sdd:proposed -->
+
+In `.claude/rules/contract.md`, after `## First`:
+> New first rule.
+> Second line of the first rule.
+
+In `.claude/rules/contract.md`, after `## Second`:
+> New second rule.
+
+## Another proposal
+<!-- sdd:proposed -->
+
+In `.claude/rules/operations.md`, section "Operations", append:
+> New operating rule.
+>
+
+## Findings
+
+No further changes.
+DOCS
+
+# The outside edits are reviewed before the round is landed, as they must be on a real PR.
+docs_world() {
+  ready_reset
+  mkdir -p "$RR/.claude/rules"
+  printf '%s\n%s\n' "$2" "$3" > "$RR/$docs_a"
+  printf '%s\n' "$4" > "$RR/$docs_b"
+  printf '%s\n%s\n' "$docs_first" "$docs_second" > "$RR/src/contract.md"
+  gitc add -- "$docs_a" "$docs_b" src/contract.md
+  gitc commit -qm 'documentos de destino'
+  round "$MD/40-review-r2.md" "$(gitc rev-parse HEAD)"
+  cp "${5:-$docs_report}" "$MD/45-docs.md"
+  land "$1"
+}
+
+# Check the complete set of documents, including when only one of two excerpts is absent.
+docs_pending() {
+  local world="$1" paths="$2" excluded="${3:-}"
+  ready_is "$world" 1 'not-ready docs: ' "$world"
+  if [[ "$W_OUT" != *"$paths"* || ( -n "$excluded" && "$W_OUT" == *"$excluded"* ) ]]; then
+    got="${got:+$got; }$world: expected '$paths' and excluded '$excluded' in '$W_OUT'"
+  fi
+}
+
+docs_world docs-missing "$docs_old_first" "$docs_old_second" "$docs_old_other"
+docs_pending docs-missing "$docs_a ("
+[[ "$W_OUT" == *"$docs_b ("* ]] || got="${got:+$got; }missing second document in '$W_OUT'"
+
+docs_world docs-partial "$docs_first" "$docs_old_second" "$docs_other"
+docs_pending docs-partial "$docs_a (" "$docs_b"
+
+docs_world docs-short $'## First\nNew first rule.' "$docs_second" "$docs_other"
+docs_pending docs-short "$docs_a (" "$docs_b"
+
+docs_world docs-wrong "$docs_old_first" "$docs_old_second"$'\nNew first rule.\nSecond line of the first rule.\nNew second rule.' "$docs_other"
+docs_pending docs-wrong "$docs_a (" "$docs_b"
+
+docs_world docs-local "$docs_old_first" "$docs_old_second" "$docs_other"
+printf '%s\n%s\n' "$docs_first" "$docs_second" > "$RR/$docs_a"
+docs_pending docs-local "$docs_a (" "$docs_b"
+
+docs_world docs-old "$docs_first" "$docs_second" "$docs_other"
+sed 's/New second rule\./Earlier wording./' "$docs_report" > "$MD/45-docs.md"
+land docs-old
+docs_pending docs-old "$docs_a (" "$docs_b"
+
+docs_world docs-ambiguous "$docs_first" "$docs_second"$'\n## First' "$docs_other"
+docs_pending docs-ambiguous "$docs_a (" "$docs_b"
+[[ "$W_OUT" == *'ambiguous'* ]] || got="${got:+$got; }ambiguous location not explained in '$W_OUT'"
+
+sed 's/, after `## Second`:/, somewhere in the second part:/' "$docs_report" > "$BOX/docs-vague.md"
+docs_world docs-vague "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-vague.md"
+docs_pending docs-vague "$docs_a ("
+
+docs_world docs-applied "$docs_first" "$docs_second" "$docs_other"
+ready_is docs-applied 0 "ready $HEADNOW" docs-applied
+[[ "$W_OUT" == "ready $HEADNOW" ]] || got="${got:+$got; }expected exact ready head '$HEADNOW', got '$W_OUT'"
+
+# A failed tree read cannot masquerade as historical absence.
+mkdir -p "$BOX/docs-git-error"
+SDD_DOCS_REAL_GIT="$(command -v git)"
+export SDD_DOCS_REAL_GIT
+cat > "$BOX/docs-git-error/git" <<'GIT'
+#!/usr/bin/env bash
+for arg; do
+  if [ "$arg" = ls-tree ] && [[ "${!#}" == */45-docs.md ]]; then exit 128; fi
+done
+exec "$SDD_DOCS_REAL_GIT" "$@"
+GIT
+chmod +x "$BOX/docs-git-error/git"
+PATH="$BOX/docs-git-error:$PATH" docs_pending docs-applied '45-docs.md'
+unset SDD_DOCS_REAL_GIT
+
+serve docs-no-receipt "$HEADNOW"
+printf '[]\n' > "$BOX/ghfx/docs-no-receipt/comments.2"
+ready_is docs-no-receipt 1 'not-ready codex: ' docs-no-receipt
+
+serve docs-moved-head "$HEADNOW"
+printf 'later\n' > "$MD/note.md"
+land docs-later
+ready_is docs-moved-head 1 'not-ready head: ' docs-moved-head
+
+printf '%s\n%s\n' "$docs_old_first" "$docs_old_second" > "$RR/$docs_a"
+gitc add -- "$docs_a"
+gitc commit -qm 'reverte os trechos aplicados'
+round "$MD/40-review-r2.md" "$(gitc rev-parse HEAD)"
+land docs-reverted
+docs_pending docs-reverted "$docs_a (" "$docs_b"
+
+gitc rm -q -- "$MD/45-docs.md"
+land docs-disappeared
+docs_pending docs-disappeared '45-docs.md'
+
+sed 's/\*\*⛔\*\*/✅/; s/`⛔️`/n\/a/' "$docs_report" > "$BOX/docs-no-blockers.md"
+docs_world docs-no-blockers "$docs_old_first" "$docs_old_second" "$docs_old_other" "$BOX/docs-no-blockers.md"
+ready_is docs-no-blockers 0 "ready $HEADNOW" docs-no-blockers
+
+sed 's/✅/n\/a/' "$BOX/docs-no-blockers.md" > "$MD/45-docs.md"
+land docs-not-applicable
+ready_is docs-not-applicable 0 "ready $HEADNOW" docs-not-applicable
+ready_reset
+serve docs-legacy
+ready_is docs-legacy 0 "ready $B" docs-legacy
+
+if [ -z "$got" ]; then
+  pass 'pr-ready checks every proposed excerpt at the PR head'
+else
+  fail 'pr-ready checks every proposed excerpt at the PR head' \
+    'all published excerpts verified at their locations, or every pending document named' "$got"
+fi
+
+got=""
+docs_world docs-before-truncation "$docs_old_first" "$docs_old_second" "$docs_old_other"
+docs_pending docs-before-truncation "$docs_a (excerpt 1 differs at its published location), $docs_b ("
+: > "$MD/45-docs.md"
+land docs-empty-report
+ready_is docs-empty-report 1 "not-ready docs: $H/20990300-ready/45-docs.md has no readable drift checklist on $HEADNOW" docs-empty-report
+
+printf '## Drift checklist\n\n| Area | Document | Evidence | Status |\n|---|---|---|---|\n' > "$MD/45-docs.md"
+land docs-header-only
+ready_is docs-header-only 1 "not-ready docs: $H/20990300-ready/45-docs.md has no readable drift checklist on $HEADNOW" docs-header-only
+
+if [ -z "$got" ]; then
+  pass 'pr-ready refuses a published DOCS report without a checklist'
+else
+  fail 'pr-ready refuses a published DOCS report without a checklist' 'both truncated reports refused' "$got"
+fi
+
+got=""
+for status in '✗' pend; do
+  printf '%s\n' '## Drift checklist' '' '| Area | Document | Evidence | Status |' \
+    '|---|---|---|---|' "| Contract | $docs_a | Awaiting update | $status |" > "$BOX/docs-pending.md"
+  docs_world docs-pending "$docs_old_first" "$docs_old_second" "$docs_old_other" "$BOX/docs-pending.md"
+  ready_is "pending status $status" 1 "not-ready docs: $H/20990300-ready/45-docs.md has a pending drift checklist status ($status) on $HEADNOW" docs-pending
+done
+
+sed '/^| Operations |/a\| Tests | README.md | Awaiting review | pend |' "$docs_report" > "$BOX/docs-applied-with-pending.md"
+docs_world docs-applied-with-pending "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-applied-with-pending.md"
+ready_is docs-applied-with-pending 1 "not-ready docs: $H/20990300-ready/45-docs.md has a pending drift checklist status (pend) on $HEADNOW" docs-applied-with-pending
+
+if [ -z "$got" ]; then
+  pass 'pr-ready refuses pending DOCS checklist rows'
+else
+  fail 'pr-ready refuses pending DOCS checklist rows' 'pending statuses refused even with applied excerpts' "$got"
+fi
+
+got=""
+cat > "$BOX/docs-fenced-example.md" <<'DOCS'
+## Checklist example
+
+~~~~md
+```
+~~~
+| Area | Document | Evidence | Status |
+|---|---|---|---|
+| Example | README.md | Example only | ✅ |
+~~~~
+
+DOCS
+cat "$BOX/docs-fenced-example.md" "$docs_report" > "$BOX/docs-with-example.md"
+docs_world docs-with-example "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-with-example.md"
+ready_is docs-with-example 0 "ready $HEADNOW" docs-with-example
+[[ "$W_OUT" == "ready $HEADNOW" ]] || got="${got:+$got; }expected exact ready head '$HEADNOW', got '$W_OUT'"
+
+docs_world docs-example-unapplied "$docs_first" "$docs_second" "$docs_old_other" "$BOX/docs-with-example.md"
+docs_pending docs-example-unapplied "$docs_b (" "$docs_a"
+
+sed 's/^~~~~/````/' "$BOX/docs-fenced-example.md" > "$BOX/docs-backtick-example.md"
+{
+  cat "$BOX/docs-backtick-example.md"
+  sed 's/ | pend |/ | ✗ |/' "$BOX/docs-applied-with-pending.md"
+} > "$BOX/docs-example-pending.md"
+docs_world docs-example-pending "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-example-pending.md"
+ready_is docs-example-pending 1 "not-ready docs: $H/20990300-ready/45-docs.md has a pending drift checklist status (✗) on $HEADNOW" docs-example-pending
+
+sed 's/| ✅ |$/| pend |/' "$BOX/docs-with-example.md" > "$BOX/docs-pending-example.md"
+docs_world docs-pending-example "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-pending-example.md"
+ready_is docs-pending-example 1 "not-ready docs: $H/20990300-ready/45-docs.md has a pending drift checklist status (pend) on $HEADNOW" docs-pending-example
+
+if [ -z "$got" ]; then
+  pass 'pr-ready ignores fenced checklist examples'
+else
+  fail 'pr-ready ignores fenced checklist examples' 'a complete example leaves readiness to the checklist and a pending one blocks it' "$got"
+fi
+
+got=""
+printf '%s\n' '## Example of a Markdown opener' '' '    ~~~md' '' > "$BOX/docs-indented-open.md"
+sed '/^```$/d; /^~~~$/d; /^~~~~md$/a\    ~~~~' "$BOX/docs-fenced-example.md" > "$BOX/docs-indented-close.md"
+sed 's/^~~~~/   ~~~~/' "$BOX/docs-fenced-example.md" > "$BOX/docs-valid-indented-fence.md"
+for example in docs-indented-open docs-indented-close docs-valid-indented-fence; do
+  cat "$BOX/$example.md" "$docs_report" > "$BOX/docs-indented.md"
+  docs_world "$example" "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-indented.md"
+  GHFX="$BOX/ghfx/$example" PATH="$BOX/stub-ready:$PATH" worker pr-ready "$MD" "$PRN"
+  [[ "$W_RC" == 0 && "$W_OUT" == "ready $HEADNOW" ]] \
+    || got="${got:+$got; }$example: rc $W_RC, '$W_OUT' (want ready $HEADNOW)"
+done
+if [ -z "$got" ]; then
+  pass 'pr-ready preserves the published checklist around indented code'
+else
+  fail 'pr-ready preserves the published checklist around indented code' 'ready with the published SHA in each world' "$got"
+fi
+
+# A marked report can lead with an unrelated table, and a legacy report can lead with code.
+got=""
+docs_marker='<!-- sdd:docs-checklist -->'
+{
+  printf '## Checklist example\n\n    ~~~md\n'
+  sed -n 's/^|/    |/p' "$BOX/docs-fenced-example.md"
+  printf '    ~~~\n\n'
+} > "$BOX/docs-indented-table.md"
+{
+  printf '## Drift checklist\n\n'
+  sed -n '/^|/p' "$BOX/docs-fenced-example.md"
+  printf '\n'
+  printf '%s\r\n \t\n' "$docs_marker"
+  sed '1,2d' "$docs_report"
+} > "$BOX/docs-marked.md"
+docs_world docs-marked "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-marked.md"
+ready_is docs-marked 0 "ready $HEADNOW" docs-marked
+[ "$W_OUT" = "ready $HEADNOW" ] || got="${got:+$got; }docs-marked: expected the exact published SHA"
+
+{
+  cat "$BOX/docs-indented-table.md"
+  sed 's/^| Area /   &/' "$docs_report"
+} > "$BOX/docs-legacy-indented-table.md"
+docs_world docs-legacy-indented-table "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-legacy-indented-table.md"
+ready_is docs-legacy-indented-table 0 "ready $HEADNOW" docs-legacy-indented-table
+[ "$W_OUT" = "ready $HEADNOW" ] || got="${got:+$got; }docs-legacy-indented-table: expected the exact published SHA"
+
+docs_published_report="$H/20990300-ready/45-docs.md"
+{
+  cat "$BOX/docs-marked.md"
+  printf '\n~~~md\n%s\n~~~\n' "$docs_marker"
+} > "$BOX/docs-marker-duplicate.md"
+docs_world docs-marker-duplicate "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-marker-duplicate.md"
+ready_is docs-marker-duplicate 1 "not-ready docs: $docs_published_report has multiple sdd:docs-checklist markers on $HEADNOW" docs-marker-duplicate
+
+for obstruction in 'Read this first.' '| Area | Document | Evidence | Estado |'; do
+  {
+    printf '%s\n\n%s\n\n' "$docs_marker" "$obstruction"
+    cat "$docs_report"
+  } > "$BOX/docs-marker-gap.md"
+  docs_world docs-marker-gap "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-marker-gap.md"
+  ready_is "$obstruction" 1 "not-ready docs: $docs_published_report has no readable drift checklist on $HEADNOW" docs-marker-gap
+done
+
+sed '/^| Operations |/a\| Tests | README.md | Awaiting review | pend |' \
+  "$BOX/docs-marked.md" > "$BOX/docs-marked-pending.md"
+docs_world docs-marked-pending "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-marked-pending.md"
+ready_is docs-marked-pending 1 "not-ready docs: $docs_published_report has a pending drift checklist status (pend) on $HEADNOW" docs-marked-pending
+
+docs_world docs-marked-divergent "$docs_first" "$docs_old_second" "$docs_other" "$BOX/docs-marked.md"
+docs_pending docs-marked-divergent "$docs_a (excerpt 2 differs at its published location)" "$docs_b"
+
+if [ -z "$got" ]; then
+  pass 'pr-ready reads the checklist under its marker'
+else
+  fail 'pr-ready reads the checklist under its marker' 'only the applicable published checklist determines readiness' "$got"
+fi
+
+got=""
+sed '/^|---|---|---|:---:|$/d' "$BOX/docs-marked.md" > "$BOX/docs-marked-no-separator.md"
+docs_world docs-marked-no-separator "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-marked-no-separator.md"
+ready_is docs-marked-no-separator 1 "not-ready docs: $docs_published_report has no readable drift checklist on $HEADNOW" docs-marked-no-separator
+if [ -z "$got" ]; then
+  pass 'pr-ready refuses a marked checklist without a separator'
+else
+  fail 'pr-ready refuses a marked checklist without a separator' 'unreadable checklist at the published SHA' "$got"
+fi
+
+# A lone marker in a fence leaves the legacy Status table in charge.
+got=""
+cat > "$BOX/docs-fenced-marker.md" <<'DOCS'
+## Checklist example
+
+~~~md
+<!-- sdd:docs-checklist -->
+| Area | Document | Status | Evidence |
+|---|---|---|---|
+| Example | README.md | n/a | Example only. |
+
+~~~
+
+## Drift checklist
+
+| Area | Document | Status | Evidence |
+|---|---|---|---|
+| Contract | .claude/rules/contract.md | pend | Awaiting review. |
+DOCS
+sed '/^<!-- sdd:docs-checklist -->$/d' "$BOX/docs-fenced-marker.md" > "$BOX/docs-fenced-no-marker.md"
+
+for example in docs-fenced-no-marker docs-fenced-marker; do
+  docs_world "$example" "$docs_first" "$docs_second" "$docs_other" "$BOX/$example.md"
+  ready_is "$example" 1 "not-ready docs: $docs_published_report has a pending drift checklist status (pend) on $HEADNOW" "$example"
+done
+
+if [ -z "$got" ]; then
+  pass 'pr-ready refuses pending DOCS behind a fenced checklist marker'
+else
+  fail 'pr-ready refuses pending DOCS behind a fenced checklist marker' 'the actual pending row blocks both reports' "$got"
+fi
+
+bare_bullet_checks=0
+boundary_checks=0
+while read -r variant expected_rc expected_reason; do
+  {
+    case "$variant" in
+      legacy-list|legacy-complete)
+        example_status=✅
+        [ "$variant" != legacy-complete ] || example_status=pend
+        printf '%s\n' '- ~~~md' '  | Area | Document | Status | Evidence |' '  |---|---|---|---|' \
+          "  | Example | README.md | $example_status | Example |" '  ~~~' ''
+        ;;
+      boundary-*)
+        case "$variant" in
+          boundary-setext) printf '%s\n' 'Example' '===' ;;
+          boundary-comment) printf '%s\n' '<!-- a comment' '   end -->' ;;
+          boundary-blank) printf '%s\n' '___' '' ;;
+          boundary-bare-item) printf '%s\n' 'Example' '===' '-' ;;
+          *) printf '%s\n' '___' ;;
+        esac
+        item='2. '
+        [ "$variant" != boundary-bare-item ] || item='  '
+        example_status=✅
+        [ "$variant" != boundary-pending-example ] || example_status=pend
+        printf '%s~~~md\n' "$item"
+        [ "$variant" != boundary-marker ] || printf '   %s\n' "$docs_marker"
+        printf '%s\n' '   | Area | Document | Status | Evidence |' '   |---|---|---|---|' "   | Example | README.md | $example_status | Example |" ''
+        [ "$variant" = boundary-bare-item ] || printf '%s\n' '   ~~~' ''
+        ;;
+      duplicate-list) printf '%s\n' '- ~~~md' "  $docs_marker" '  ~~~' '' ;;
+      duplicate-nested) printf '%s\n' '- Example' '' '  - ~~~md' "    $docs_marker" '    ~~~' '' ;;
+      duplicate-bare-bullet-*|bullet-with-text|clean-bare-bullet|bare-bullet-in-paragraph)
+        item='-'
+        example="$docs_marker"
+        case "$variant" in
+          duplicate-bare-bullet-plus) item='+' ;;
+          duplicate-bare-bullet-star) item='*' ;;
+          bullet-with-text) item='- Example' ;;
+          clean-bare-bullet) example='Example.' ;;
+          bare-bullet-in-paragraph) printf '%s\n' 'A paragraph'; item='+' ;;
+        esac
+        printf '%s\n' "$item" '    ~~~md' "    $example" '    ~~~' ''
+        ;;
+      duplicate-bare-ordered|duplicate-ordered-with-text|clean-bare-ordered)
+        item='10.'
+        example="$docs_marker"
+        case "$variant" in
+          duplicate-ordered-with-text) item='10. Example' ;;
+          clean-bare-ordered) example='Example.' ;;
+        esac
+        printf '%s\n' "$item" '    ~~~md' "    $example" '    ~~~' ''
+        ;;
+      duplicate-list-item) printf '%s\n' "- $docs_marker" '' ;;
+      duplicate-mention) printf '%s\n' "The marker is $docs_marker in this kit." '' ;;
+    esac
+    case "$variant" in
+      legacy-list|legacy-plain|boundary-setext|boundary-comment|boundary-rule|boundary-blank|boundary-bare-item|boundary-marker) sed -n '/^## Drift checklist/,$p' "$BOX/docs-fenced-no-marker.md" ;;
+      legacy-complete|boundary-*) sed -n '/^## Drift checklist/,$ { s/| pend |/| ✅ |/; p; }' "$BOX/docs-fenced-no-marker.md" ;;
+      *) cat "$BOX/docs-marked.md" ;;
+    esac
+  } > "$BOX/docs-list-fence.md"
+  world="docs-list-fence-$variant"
+  docs_world "$world" "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-list-fence.md"
+  case "$variant" in
+    legacy-list) label='pr-ready ignores legacy checklist examples fenced in lists' ;;
+    duplicate-nested) label='pr-ready refuses a duplicate checklist marker in a nested list fence' ;;
+    duplicate-bare-ordered) label='pr-ready refuses a duplicate marker in a fence after a bare ordered list marker' ;;
+    *) label="pr-ready checklist list fence control: $variant" ;;
+  esac
+  if [ "$expected_rc" = 0 ]; then
+    expected="ready $HEADNOW"
+  else
+    expected="not-ready docs: $docs_published_report $expected_reason on $HEADNOW"
+  fi
+  GHFX="$BOX/ghfx/$world" PATH="$BOX/stub-ready:$PATH" worker pr-ready "$MD" "$PRN"
+  if [[ "$W_RC" == "$expected_rc" && "$W_OUT" == "$expected" ]]; then
+    pass "$label"
+    if [[ "$variant" == duplicate-bare-bullet-* ]]; then
+      bare_bullet_checks=$((bare_bullet_checks + 1))
+    fi
+    if [[ "$variant" == boundary-* ]]; then
+      boundary_checks=$((boundary_checks + 1))
+    fi
+  else
+    fail "$label" "rc $expected_rc, $expected" "rc $W_RC, $W_OUT"
+  fi
+done <<'CASES'
+legacy-list 1 has a pending drift checklist status (pend)
+legacy-plain 1 has a pending drift checklist status (pend)
+legacy-complete 1 has a pending drift checklist status (pend)
+boundary-rule 1 has a pending drift checklist status (pend)
+boundary-setext 1 has a pending drift checklist status (pend)
+boundary-comment 1 has a pending drift checklist status (pend)
+boundary-bare-item 1 has a pending drift checklist status (pend)
+boundary-blank 1 has a pending drift checklist status (pend)
+boundary-marker 1 has a pending drift checklist status (pend)
+boundary-pending-example 1 has a pending drift checklist status (pend)
+boundary-complete 0
+duplicate-list 1 has multiple sdd:docs-checklist markers
+duplicate-nested 1 has multiple sdd:docs-checklist markers
+duplicate-bare-ordered 1 has multiple sdd:docs-checklist markers
+duplicate-ordered-with-text 1 has multiple sdd:docs-checklist markers
+clean-bare-ordered 0
+duplicate-list-item 1 has multiple sdd:docs-checklist markers
+duplicate-mention 1 has multiple sdd:docs-checklist markers
+duplicate-bare-bullet-dash 1 has multiple sdd:docs-checklist markers
+duplicate-bare-bullet-plus 1 has multiple sdd:docs-checklist markers
+duplicate-bare-bullet-star 1 has multiple sdd:docs-checklist markers
+bullet-with-text 1 has multiple sdd:docs-checklist markers
+clean-bare-bullet 0
+bare-bullet-in-paragraph 1 has multiple sdd:docs-checklist markers
+CASES
+label='pr-ready reads the published legacy checklist after list fences at block boundaries'
+if [ "$boundary_checks" -eq 8 ]; then
+  pass "$label"
+else
+  fail "$label" '8 block boundaries' "$boundary_checks"
+fi
+label='pr-ready refuses duplicate checklist markers in bare bullet items at the published head'
+if [ "$bare_bullet_checks" -eq 3 ]; then
+  pass "$label"
+else
+  fail "$label" '3 bare bullet items refused' "$bare_bullet_checks bare bullet items refused"
+fi
+
+got=""
+for variant in dash split marker-prefix marker-suffix list-fenced-marker list-dedent-marker list-body-dedent-marker escaped-verified; do
+  case "$variant" in
+    dash)
+      sed '/^| Operations |/a\| Tests | README.md | Awaiting review | --- |' "$BOX/docs-marked.md"
+      ;;
+    split)
+      sed '/^| Operations |/a\\n| Tests | README.md | Awaiting review | pend |' "$BOX/docs-marked.md"
+      ;;
+    escaped-verified)
+      sed 's/^| Contract |/| Contract \\| API |/' "$BOX/docs-marked.md"
+      ;;
+    list-fenced-marker)
+      sed '/^| Contract |/s/\*\*⛔\*\*/pend/' "$docs_report"
+      printf '\n'
+      printf '%s\n' '- ~~~md' $'\tAn example.' "  $docs_marker" '  | Area | Document | Status | Evidence |' \
+        '  |---|---|---|---|' '  | Example | README.md | n/a | Example only. |' '' '  ~~~'
+      ;;
+    list-dedent-marker|list-body-dedent-marker)
+      printf '%s\n' '## Example' '' '| Area | Document | Status | Evidence |' \
+        '|---|---|---|---|' '| Example | README.md | n/a | Example only. |' ''
+      if [ "$variant" = list-dedent-marker ]; then
+        printf '%s\n' '1. ~~~md' '   An unclosed example.'
+      else
+        printf '%s\n' '- Example' '  ~~~md' '  An unclosed example.'
+      fi
+      printf '\n%s\n' "$docs_marker"
+      sed '1,2d; /^| Operations |/a\| Tests | README.md | Awaiting review | pend |' "$docs_report"
+      ;;
+    marker-prefix|marker-suffix)
+      printf '%s\n\n' '## Example'
+      printf '%s\n' '| Area | Document | Status | Evidence |' \
+        '|---|---|---|---|' '| Example | README.md | n/a | Example only. |'
+      printf '\n'
+      if [ "$variant" = marker-prefix ]; then
+        printf '   %s\n' "$docs_marker"
+      else
+        printf '%s \t\n' "$docs_marker"
+      fi
+      sed '1,2d; /^| Operations |/a\| Tests | README.md | Awaiting review | pend |' "$docs_report"
+      ;;
+  esac > "$BOX/docs-closed-table.md"
+  docs_world "docs-closed-$variant" "$docs_first" "$docs_second" "$docs_other" "$BOX/docs-closed-table.md"
+  expected_rc=1
+  case "$variant" in
+    escaped-verified) expected_rc=0 ;;
+    dash) expected_reason='has a pending drift checklist status (---)' ;;
+    split) expected_reason='has no readable drift checklist' ;;
+    *) expected_reason='has a pending drift checklist status (pend)' ;;
+  esac
+  if [ "$expected_rc" = 0 ]; then
+    expected="ready $HEADNOW"
+  else
+    expected="not-ready docs: $docs_published_report $expected_reason on $HEADNOW"
+  fi
+  GHFX="$BOX/ghfx/docs-closed-$variant" PATH="$BOX/stub-ready:$PATH" worker pr-ready "$MD" "$PRN"
+  if [[ "$W_RC" != "$expected_rc" || "$W_OUT" != "$expected" ]]; then
+    got="${got:+$got; }$variant: rc $W_RC, $W_OUT (want rc $expected_rc, $expected)"
+  fi
+done
+if [ -z "$got" ]; then
+  pass 'pr-ready refuses a marked checklist that is not one closed table'
+else
+  fail 'pr-ready refuses a marked checklist that is not one closed table' 'refusal for malformed or pending reports and readiness for the valid report at the published SHA' "$got"
+fi
+
+docs_mixed_world() {
+  local world="$1" applied
+  docs_world "$world-initial" "$docs_first" "$docs_second" "$2"
+  applied="$(gitc rev-parse HEAD^)" || return 1
+  sed "/^| Contract |/s/Two changes | \\*\\*⛔\\*\\*/Applied in $applied | ✅/" "$docs_report" > "$MD/45-docs.md" || return 1
+  grep -Fq "Applied in $applied | ✅ |" "$MD/45-docs.md" || return 1
+  land "$world"
+}
+
+got=""
+docs_mixed_world docs-mixed-applied "$docs_other" || got='cannot prepare the mixed checklist'
+expected="ready $HEADNOW"
+ready_is docs-mixed-applied 0 "$expected" docs-mixed-applied
+if [ -z "$got" ] && [ "$W_OUT" = "$expected" ]; then
+  pass 'pr-ready accepts applied DOCS with mixed checklist statuses'
+else
+  fail 'pr-ready accepts applied DOCS with mixed checklist statuses' "$expected" "${got:-$W_OUT}"
+fi
+
+got=""
+sed -i '/^In .*after `## First`:/s@`[^`]*`@`unlisted.md`@' "$MD/45-docs.md"
+land docs-mixed-unlisted
+ready_is docs-mixed-unlisted 1 "not-ready docs: $docs_b (use explicit paths and locations in the proposed text) on $HEADNOW" docs-mixed-unlisted
+
+docs_mixed_world docs-mixed-pending "$docs_old_other" || got="${got:+$got; }cannot prepare the mixed checklist"
+expected="not-ready docs: $docs_b (excerpt 1 differs at its published location) on $HEADNOW"
+ready_is docs-mixed-pending 1 "$expected" docs-mixed-pending
+if [ -z "$got" ] && [ "$W_OUT" = "$expected" ]; then
+  pass 'pr-ready still blocks an unapplied DOCS excerpt with mixed checklist statuses'
+else
+  fail 'pr-ready still blocks an unapplied DOCS excerpt with mixed checklist statuses' "$expected" "${got:-$W_OUT}"
+fi
+ready_reset
+
 review_suite_checkout_drift() {
   local reviewed="$1" kit="$ROOT" TEST_CMD=tests/run-all.sh
   local checks_log="$BOX/drift-checks" suite_log="$BOX/drift-suite" saved="$BOX/drift-original"
@@ -2730,8 +3306,9 @@ for world in f-info f-body f-request f-commented f-foreign f-approved f-dismisse
   serve "$world"
 done
 review_fixture() {
-  jq -cn --argjson id "$1" --arg state "$2" --arg body "$3" --arg type "${4:-Bot}" --arg sha "$A" \
-    '[{id:$id,state:$state,body:$body,commit_id:$sha,submitted_at:"2026-01-01T00:00:00Z",user:{id:71,login:"reviewer",type:$type}}]'
+  jq -cn --argjson id "$1" --arg state "$2" --arg body "$3" --arg type "${4:-Bot}" \
+    --arg login "${5:-reviewer}" --arg sha "$A" \
+    '[{id:$id,state:$state,body:$body,commit_id:$sha,submitted_at:"2026-01-01T00:00:00Z",user:{id:71,login:$login,type:$type}}]'
 }
 review_fixture 11 COMMENTED 'Looks good.' > "$BOX/ghfx/f-info/reviews.2"
 review_fixture 11 COMMENTED 'Finding A: validate an empty value.' > "$BOX/ghfx/f-body/reviews.2"
@@ -2781,6 +3358,52 @@ finding_worker() {
   export GHFX="$BOX/ghfx/$1"
   PATH="$BOX/stub-ready:$PATH" worker review-findings "$MD" "$PRN" "${@:2}"
 }
+
+quota_notice='Copilot was unable to review this pull request because the user who requested the review has insufficient remaining quota'
+quota_id=6450909798
+copilot_login='copilot-pull-request-reviewer[bot]'
+findings_got="$got"
+got=""
+for world in quota quota-period quota-mixed quota-user quota-other-bot quota-request quota-approved quota-thread quota-no-receipt; do
+  serve "$world"
+  fx="$BOX/ghfx/$world"
+  body="$quota_notice" state=COMMENTED type=Bot login="$copilot_login"
+  finding=false skip_reason=quota want_rc=0 want="ready $B"
+  case "$world" in
+    quota-period) body="$quota_notice." ;;
+    quota-mixed) body+=$'\n\nFinding: validate an empty value.' ;;
+    quota-user) type=User ;;
+    quota-other-bot) login=reviewer ;;
+    quota-request) state=CHANGES_REQUESTED ;;
+    quota-approved) state=APPROVED ;;
+    quota-thread)
+      thread_fixture Bot "$copilot_login" > "$fx/threads"
+      want_rc=1 want='not-ready threads: 1 of 1 review thread(s) not resolved' ;;
+    quota-no-receipt)
+      printf '[]\n' > "$fx/comments.1"
+      printf '[]\n' > "$fx/comments.2"
+      want_rc=1 want='not-ready codex: no receipt' ;;
+  esac
+  case "$world" in
+    quota-mixed|quota-user|quota-other-bot|quota-request|quota-approved)
+      finding=true skip_reason="" want_rc=1 want="not-ready findings: review $quota_id has no verified disposition" ;;
+  esac
+  [ "$world" != quota-request ] || want="not-ready findings: changes requested by $copilot_login (review $quota_id)"
+  review_fixture "$quota_id" "$state" "$body" "$type" "$login" > "$fx/reviews.2"
+  finding_worker "$world"
+  if [ "$W_RC" != 0 ] || ! jq -e --arg id "$quota_id" --arg body "$body" --argjson finding "$finding" \
+    --arg reason "$skip_reason" 'select(.kind == "review") | .id == $id and .body == $body and
+      .finding == $finding and (.skipReason // "") == $reason' <<< "$W_OUT" >/dev/null; then
+    got="${got:+$got; }$world: inventory rc $W_RC or unexpected classification"
+  fi
+  ready_is "$world" "$want_rc" "$want" "$world"
+done
+if [ -z "$got" ]; then
+  pass 'copilot quota notice needs no disposition'
+else
+  fail 'copilot quota notice needs no disposition' 'inventory classifies the notice and readiness keeps the other blockers' "$got"
+fi
+got="$findings_got"
 record_finding() {
   local id="$1" kind="$2" commit="$3" fingerprint
   fingerprint="$(jq -r --arg id "$id" 'select(.id == $id).fingerprint' <<< "$W_OUT")"
@@ -3204,20 +3827,41 @@ serve_grill_body() {
   jq -cn --arg body "$2" '{body:$body}' > "$BOX/ghfx/$1/body"
 }
 printf '## Summary\nPublished changes.\n' > "$BOX/pr-remainder"
-awk '/^### `pr`$/ { on=1; next } on && /^### / { exit }
-  on && /^\x60\x60\x60bash$/ { code=1; next } code && /^\x60\x60\x60$/ { exit } code' \
-  "$ROOT/commands/sdd-worker.md" > "$BOX/pr-procedure"
-if ! (
+# Reproduce the zero-based substitutions recorded for Claude Code in TODO.md.
+COMMAND="$ROOT/commands/sdd-worker.md"
+rendered_worker_command="$BOX/rendered-worker.md"
+awk -v arguments='campaign-from-command request-word 765 other-body four five six seven eight nine' '
+  BEGIN { count = split(arguments, words, " ") }
+  {
+    for (i = 1; i <= count; i++) gsub("\\$" (i - 1), words[i])
+    if (gsub(/\$ARGUMENTS/, arguments)) has_arguments = 1
+    print
+  }
+  END { if (!has_arguments) print "\nARGUMENTS: " arguments }
+' "$COMMAND" > "$rendered_worker_command" || {
+  printf '%s\n' '  SENSOR-BROKEN  could not render the worker command' >&2
+  exit 94
+}
+publish_fixture_grill() (
+  awk '/^### `pr`$/ { on=1; next } on && /^### / { exit }
+    on && /^\x60\x60\x60bash$/ { code=1; next } code && /^\x60\x60\x60$/ { exit } code' \
+    "$1" > "$BOX/pr-procedure"
   [ -s "$BOX/pr-procedure" ] || exit 1
   # shellcheck disable=SC1090 # Run the exact shell block the worker follows.
   . "$BOX/pr-procedure"
   sdd-worker() { "$WORKER" "$@"; }
-  export GHFX="$BOX/ghfx/grill-good" PATH="$BOX/stub-ready:$PATH"
-  publish_grill "$MD" "$PRN" "$BOX/pr-remainder"
-) || [[ "$(jq -r .body "$BOX/ghfx/grill-good/body" 2>/dev/null)" != "$grill_body"$'\n\n## Summary\nPublished changes.' ]]; then
+  export GHFX="$BOX/ghfx/$2" PATH="$BOX/stub-ready:$PATH"
+  publish_grill "$MD" "$PRN" "$BOX/pr-remainder" &&
+    [[ "$(jq -r .body "$GHFX/body" 2>/dev/null)" == "$grill_body"$'\n\n## Summary\nPublished changes.' ]]
+)
+if ! publish_fixture_grill "$COMMAND" grill-good; then
   got='pr act did not publish the materialized grill and preserve the rest of the body'
   serve_grill_body grill-good "$grill_body"
 fi
+serve grill-rendered "$grill_head"
+rendered_pr_error=
+publish_fixture_grill "$rendered_worker_command" grill-rendered ||
+  rendered_pr_error='published content, PR or mission differed'
 worker pr-grill "$MD"
 [[ "$W_RC" == 0 && "$W_OUT" == "$grill_body" ]] || got="${got:+$got; }publisher: rc $W_RC or decisions changed"
 ready_is 'every published decision matches its receipt' 0 "ready $grill_head" grill-good
@@ -3676,8 +4320,6 @@ fi
 # phrase per markdown line. Each checker prints what the file misses, one item per line; each
 # assertion runs it on the file (nothing missed) and on copies with one thing taken out, built here
 # from the file and anchored on its text, where it has to name that thing.
-COMMAND="$ROOT/commands/sdd-worker.md"
-
 # command_verbs — the verbs bin/sdd-worker dispatches, one per line, read from the case of its
 # main(): the program is the source, so a verb it gains is a verb the command has to name.
 command_verbs() { sed -n '/^main() {$/,/^}$/ s/^    \([a-z][a-z-]*\)) shift; .*cmd_.*/\1/p' "$WORKER"; }
@@ -3967,7 +4609,7 @@ scope_is() (
     printf 'scope\n' >> "$log"
     [ "$*" = 'review-base fixture' ] || return 9
     case "$world" in
-      updated) printf 'full — merge entered after the previous round\n' ;;
+      updated) printf 'base=%s — previous round — integration merges: %s\n' "$B" "$A" ;;
       wrong_delta) printf 'full — unexpected full round\n' ;;
       *) printf 'base=%s — previous round\n' "$A" ;;
     esac
@@ -3997,7 +4639,7 @@ if [ -s "$review_procedure" ]; then
   got="$(
     scope_case delta "${delta_case[@]}"
     scope_case integrate 1 "integrated $A" $'gh\nhead\nstatus\nfetch\nhead\nmerge\nhead'
-    scope_case updated 0 "$A"$'\nfull — merge entered after the previous round' $'gh\nhead\nstatus\nscope'
+    scope_case updated 0 "$A"$'\n'"base=$B — previous round — integration merges: $A" $'gh\nhead\nstatus\nscope'
     scope_case conflict 1 '' $'gh\nhead\nstatus\nfetch\nhead\nmerge'
     scope_case dirty_conflict 1 '' $'gh\nhead\nstatus'
     scope_case dirty_mergeable 1 '' $'gh\nhead\nstatus'
@@ -4026,6 +4668,62 @@ if [ -z "$got" ]; then
   pass 'review preserves the eligible delta'
 else
   fail 'review preserves the eligible delta' 'delta without integration, integrate only on conflict, reread the new head' "$got"
+fi
+
+review_integration_briefing() (
+  set -e
+  local repo="$BOX/review-integration" mission=20260101-fixture-review
+  local mission_dir="$H/$mission" reviewed upstream junction later_junction published scope diff
+  mkdir -p "$repo/$mission_dir" "$repo/.sdd"
+  cd "$repo"
+  git init -qb main
+  git config user.email fixture@example.com
+  git config user.name Fixture
+  printf 'PROJECT_NAME=fixture\nDEFAULT_BRANCH=main\nTEST_CMD=true\nJIRA_ENABLED=false\n' > .sdd/config.sh
+  git add . && git commit -qm fork
+  reviewed="$(git rev-parse HEAD)"
+  git commit -qm 'official change' --allow-empty
+  upstream="$(git rev-parse HEAD)"
+  git update-ref refs/remotes/origin/main "$upstream"
+  git switch -qc mission "$reviewed"
+  printf -- '---\nreviewed_head: %s\n---\n' "$reviewed" > "$mission_dir/40-review-r1.md"
+  git add . && git commit -qm 'review r1'
+  git merge --no-ff -qm 'integrate official base' "$upstream"
+  junction="$(git rev-parse HEAD)"
+  git switch -q main
+  git commit -qm 'later official change' --allow-empty
+  upstream="$(git rev-parse HEAD)"
+  git update-ref refs/remotes/origin/main "$upstream"
+  git switch -q mission
+  git merge --no-ff -qm 'integrate official base again' "$upstream"
+  later_junction="$(git rev-parse HEAD)"
+  git commit -qm 'mission change after integration' --allow-empty
+  published="$(git rev-parse HEAD)"
+
+  gh() {
+    [ "$*" = "pr view $PRN --json state,headRefOid,mergeable,baseRefName" ] || return 9
+    printf '{"state":"OPEN","headRefOid":"%s","mergeable":"MERGEABLE","baseRefName":"main"}\n' "$published"
+  }
+  sdd() { "$ROOT/bin/sdd" "$@"; }
+  # shellcheck disable=SC1090 # Exercise the same review procedure with the real scope reader.
+  . "$review_procedure"
+  scope="$(review_scope "$PRN" "$mission")"
+  diff="$(git show --remerge-diff --format= "$junction" "$later_junction")"
+  if [ -z "$diff" ] &&
+    [[ "$scope" == "$published"$'\n'"base=$reviewed — 40-review-r1.md "*"integration merges: $junction $later_junction" ]] &&
+    grep -qF 'git show --remerge-diff <merge>' <<< "$rsec" &&
+    grep -qF 'including an empty diff' <<< "$rsec" &&
+    grep -qF 'record the scope, the junction SHAs and their results in the round' <<< "$rsec"; then
+    printf 'published head, delta, junctions and round instructions\n'
+  else
+    printf 'scope: %s; junctions: %s; briefing: %s\n' "$scope" "$junction $later_junction" "$(grep -F 'remerge-diff' <<< "$rsec" || true)"
+  fi
+)
+got="$(review_integration_briefing)"
+if [ "$got" = 'published head, delta, junctions and round instructions' ]; then
+  pass 'review briefing names the integration commits'
+else
+  fail 'review briefing names the integration commits' 'published head, delta, junctions and round instructions' "$got"
 fi
 
 # R16: exercise the exact approval, review and merge blocks with local Git and a recording gh.
@@ -4451,10 +5149,10 @@ else
 fi
 
 # --- docs: the documentation and the vocabulary -------------------------------------------------
-# Four documents name the worker, and each is prose no mutant of bin/ reaches, so the checker carries
+# The documents name the worker in prose no mutant of bin/ reaches, so the checker carries
 # its own negative control, like the command's. What each owes is read from the sensor's ladder and
 # from the program's main(), never from a second list written here:
-#   docs/pipeline.md  under `## The worker`, a call of every verb, and the ladder written in order
+#   docs/worker.md    under `## The worker`, a call of every verb, and the ladder written in order
 #   README.md         a line of the usage block starting `sdd-worker `, and a link to that section
 #   config/schema.md  the ON_ESCALATION_CMD row names the worker and `assisted`; the
 #                     BUDGET_MISSION_USD row names the worker
@@ -4462,7 +5160,7 @@ fi
 #                     parentheses (the terms are pt-BR, the identifiers are not); the row of the level
 #                     writes the ladder, and the worker's names the coordination helper, whose Bash
 #                     worker is the other thing called a worker
-DOC_FILES=(docs/pipeline.md README.md config/schema.md CONTEXT.md)
+DOC_FILES=(docs/pipeline.md docs/worker.md README.md config/schema.md CONTEXT.md commands/sdd-worker.md)
 DOC_TERMS=(campaign.md lot: delegation.md level: bin/sdd-worker)
 
 # ladder_line — the five levels as the documents write them: `assisted` < `pr` < ... < `full`.
@@ -4472,20 +5170,20 @@ ladder_line() { local l s=""; for l in "${LEVELS[@]}"; do s="${s:+$s < }\`$l\`";
 # `(<identifier>)` as a code span, the shape of `| **Churn** (`churned`) |` in CONTEXT.md.
 glossary_row() { grep -F "** (\`$2\`) |" "$1" 2>/dev/null | grep -E '^\| \*\*[^*|]+\*\* \(`'; }
 
-# docs_missing <root> — what the four documents under <root> do not write, one item per line. A
+# docs_missing <root> — what the documents under <root> do not write, one item per line. A
 # section that is not there is one item, not one per verb: the copy names its own break.
 docs_missing() {
   local s v row t
-  s="$(section "$1/docs/pipeline.md" 'The worker' 2>/dev/null)"
+  s="$(section "$1/docs/worker.md" 'The worker' 2>/dev/null)"
   if [ -z "$s" ]; then
-    printf 'pipeline: no section\n'
+    printf 'guide: no section\n'
   else
     printf '%s\n' "$s" > "$BOX/docs-section"
-    while IFS= read -r v; do printf 'pipeline: verb %s\n' "$v"; done < <(verbs_missing "$BOX/docs-section")
-    grep -qF "$(ladder_line)" <<< "$s" || printf 'pipeline: ladder\n'
+    while IFS= read -r v; do printf 'guide: verb %s\n' "$v"; done < <(verbs_missing "$BOX/docs-section")
+    grep -qF "$(ladder_line)" <<< "$s" || printf 'guide: ladder\n'
   fi
   grep -qE '^sdd-worker ' "$1/README.md" 2>/dev/null || printf 'readme: command\n'
-  grep -qF '(docs/pipeline.md#the-worker)' "$1/README.md" 2>/dev/null || printf 'readme: link\n'
+  grep -qF '(docs/worker.md#the-worker)' "$1/README.md" 2>/dev/null || printf 'readme: link\n'
   row="$(grep -E '^\| `ON_ESCALATION_CMD` \|' "$1/config/schema.md" 2>/dev/null)"
   { grep -qF 'sdd-worker' <<< "$row" && grep -qF '`assisted`' <<< "$row"; } || printf 'schema: ON_ESCALATION_CMD\n'
   row="$(grep -E '^\| `BUDGET_MISSION_USD` \|' "$1/config/schema.md" 2>/dev/null)"
@@ -4498,7 +5196,7 @@ docs_missing() {
     || printf 'context: coordination\n'
 }
 
-# docs_control <label> <want> <file> <sed script> — runs docs_missing on a copy of the four documents
+# docs_control <label> <want> <file> <sed script> [checker] — runs the checker on a copy of DOC_FILES
 # in which <file> alone was edited by <sed script>; appends to got unless it printed exactly <want>.
 # A sed that stops matching leaves a copy that misses nothing, which is not <want>: red.
 docs_control() {
@@ -4508,7 +5206,7 @@ docs_control() {
     mkdir -p "$(dirname "$copy/$f")" && cp "$ROOT/$f" "$copy/$f" 2>/dev/null
   done
   sed -i "$4" "$copy/$3" 2>/dev/null
-  out="$(docs_missing "$copy")"
+  out="$("${5:-docs_missing}" "$copy")"
   [ "$out" = "$2" ] || got="${got:+$got; }$1: printed '${out//$'\n'/, }' (want '${2//$'\n'/, }')"
 }
 
@@ -4516,19 +5214,19 @@ docs_control() {
 got=""
 m="$(docs_missing "$ROOT")"
 [ -z "$m" ] || got="missing: ${m//$'\n'/, }"
-docs_control 'no section' 'pipeline: no section' docs/pipeline.md 's/^## The worker$/## The workers/'
-docs_control 'next only before the section' 'pipeline: verb next' docs/pipeline.md 's/sdd-worker next/sdd-worker nexts/g
-/^## The kaizen loop$/a\
+docs_control 'no section' 'guide: no section' docs/worker.md 's/^## The worker$/## The workers/'
+docs_control 'next only before the section' 'guide: verb next' docs/worker.md 's/sdd-worker next/sdd-worker nexts/g
+/^## The worker$/i\
 `sdd-worker next`'
 # The ladder, the `assisted` of the pager row and the helper of the worker's row are each written
 # once in their file, so a copy that only takes one out would be missed alike by a checker that reads
 # the whole file instead of its section or row: those controls also put it back somewhere else.
 lad="$(ladder_line)"
-docs_control 'ladder only before the section' 'pipeline: ladder' docs/pipeline.md 's/`plan` < `merge`/`merge` < `plan`/g
-/^## The kaizen loop$/a\
+docs_control 'ladder only before the section' 'guide: ladder' docs/worker.md 's/`plan` < `merge`/`merge` < `plan`/g
+/^## The worker$/i\
 '"$lad"
 docs_control 'no command line' 'readme: command' README.md '/^sdd-worker /d'
-docs_control 'no link' 'readme: link' README.md 's@(docs/pipeline.md#the-worker)@(docs/pipeline.md)@g'
+docs_control 'no link' 'readme: link' README.md 's@(docs/worker.md#the-worker)@(docs/worker.md)@g'
 docs_control 'assisted only in another row' 'schema: ON_ESCALATION_CMD' config/schema.md '/^| `ON_ESCALATION_CMD` |/ s/`assisted`/assisted/g
 /^| `BUDGET_MISSION_USD` |/ s/ |$/ `assisted` |/'
 docs_control 'pager row, no worker' 'schema: ON_ESCALATION_CMD' config/schema.md '/^| `ON_ESCALATION_CMD` |/ s/sdd-worker/the worker/g'
@@ -4546,14 +5244,53 @@ docs_control 'helper only in another row' 'context: coordination' CONTEXT.md '/(
 # line from a copy that only lost the link, docs_control() has to append, or each control passes on
 # anything — the same control R30 runs on control().
 saved="$got"
-docs_control 'the primitive' 'readme: command' README.md 's@(docs/pipeline.md#the-worker)@(docs/pipeline.md)@g'
+docs_control 'the primitive' 'readme: command' README.md 's@(docs/worker.md#the-worker)@(docs/worker.md)@g'
 [ "$got" != "$saved" ] || saved="${saved:+$saved; }docs_control() let a copy printing the link pass as the command"
 got="$saved"
 if [ -z "$got" ]; then
-  pass 'docs: pipeline.md, README.md, schema.md and CONTEXT.md name the worker, its verbs and its five levels'
+  pass 'docs: worker.md, README.md, schema.md and CONTEXT.md name the worker, its verbs and its five levels'
 else
-  fail 'docs: pipeline.md, README.md, schema.md and CONTEXT.md name the worker, its verbs and its five levels' \
+  fail 'docs: worker.md, README.md, schema.md and CONTEXT.md name the worker, its verbs and its five levels' \
     'each document naming what it owes, and each sabotaged copy naming what it lost' "$got"
+fi
+
+worker_guide_links_missing() {
+  local root="$1" source link heading
+  while IFS='|' read -r source link heading; do
+    if ! grep -Fq -- "]($link)" "$root/$source" 2>/dev/null; then
+      printf 'link: %s → %s\n' "$source" "$link"
+    elif ! grep -Fxq -- "$heading" "$root/$(dirname "$source")/${link%%\#*}" 2>/dev/null; then
+      printf 'heading: %s → %s\n' "$source" "$link"
+    fi
+  done <<'LINKS'
+docs/pipeline.md|worker.md#the-worker|## The worker
+docs/pipeline.md|worker.md#codex-campaigns|### Codex campaigns
+docs/pipeline.md|worker.md#a-campaign-directory|### A campaign directory
+docs/pipeline.md|worker.md#the-ladder-and-the-table-of-acts|### The ladder and the table of acts
+docs/pipeline.md|worker.md#the-worker-verbs|### The worker verbs
+docs/pipeline.md|worker.md#pull-request-readiness|#### Pull request readiness
+docs/pipeline.md|worker.md#review-suite-evidence|#### Review suite evidence
+docs/pipeline.md|worker.md#declared-limits-adr-0022|### Declared limits (ADR 0022)
+README.md|docs/worker.md#the-worker|## The worker
+README.md|docs/worker.md#codex-campaigns|### Codex campaigns
+CONTEXT.md|docs/worker.md#the-worker-verbs|### The worker verbs
+CONTEXT.md|docs/worker.md#the-worker|## The worker
+config/schema.md|../docs/worker.md#the-worker|## The worker
+commands/sdd-worker.md|../docs/worker.md#pull-request-readiness|#### Pull request readiness
+docs/worker.md|pipeline.md#checkout-ownership|## Checkout ownership
+LINKS
+}
+
+got="$(worker_guide_links_missing "$ROOT")"
+if [ -z "$got" ]; then
+  docs_control 'readiness heading removed' \
+    $'heading: docs/pipeline.md → worker.md#pull-request-readiness\nheading: commands/sdd-worker.md → ../docs/worker.md#pull-request-readiness' \
+    docs/worker.md '/^#### Pull request readiness$/d' worker_guide_links_missing
+fi
+if [ -z "$got" ]; then
+  pass 'worker guide links resolve to their sections'
+else
+  fail 'worker guide links resolve to their sections' 'each link points to its heading' "$got"
 fi
 
 # --- R35: the campaign's id is its directory's name ---------------------------------------------
@@ -6421,13 +7158,13 @@ fi
 
 # --- R63 to R66: the rc 2 of the kit, the reused branch name, what pr-ready does not read, the cut -
 # Four families of prose and of declared limits (achados #4 and #5 of the review r6, decisions 1 and
-# 4 of the owner on it). What they read lives in the command, in docs/pipeline.md and in the
+# 4 of the owner on it). What they read lives in the command, in docs/worker.md and in the
 # comments of bin/sdd-worker, and no mutant of the catalogue reaches the first two, so each checker
 # carries its own negative control, like `command:` and `docs:`: it runs on the files, where it has
 # to miss nothing, and on a copy of the files with one of them edited, where it has to name exactly
 # what the edit took out. Each checker prints one item per line. The fourth file is R67's: the
 # ceiling's rule is written in the delegation's template too, and the copy carries it for that family.
-R13_FILES=(commands/sdd-worker.md docs/pipeline.md bin/sdd-worker templates/delegation.md)
+R13_FILES=(commands/sdd-worker.md docs/worker.md bin/sdd-worker templates/delegation.md)
 W13=bin/sdd-worker
 
 # squeeze — stdin's lines as one line, every run of blanks one space: a phrase wrapped across two
@@ -6474,8 +7211,8 @@ STAMP_ROW='| `run` of a mission of the kit, rc 2, the pull request open and only
 # stamp_missing <root> — `stamp: row` (the row is not in `## The transitions` exactly once, by its
 # first two cells), `stamp: resume` (the journal's paragraph of a new session does not read the rc 2
 # as a pr still to do), `stamp: run` (the run act's paragraph of the rc does not name it),
-# `stamp: kit` (`## A mission of the kit` does not send it to pr) and `stamp: pipeline` (the
-# worker's section of docs/pipeline.md does not read it as an rc 0).
+# `stamp: kit` (`## A mission of the kit` does not send it to pr) and `stamp: guide` (the
+# worker's section of docs/worker.md does not read it as an rc 0).
 stamp_missing() {
   local c="$1/commands/sdd-worker.md" s
   s="$(section "$c" 'The transitions' 2>/dev/null)"
@@ -6487,7 +7224,7 @@ stamp_missing() {
   grep -qF 'That rc 2 goes to `pr` as an rc 0 does' <<< "$(section "$c" 'A mission of the kit' 2>/dev/null | squeeze)" \
     || printf 'stamp: kit\n'
   grep -qF 'which the worker reads as it reads an rc 0' \
-    <<< "$(section "$1/docs/pipeline.md" 'The worker' 2>/dev/null | squeeze)" || printf 'stamp: pipeline\n'
+    <<< "$(section "$1/docs/worker.md" 'The worker' 2>/dev/null | squeeze)" || printf 'stamp: guide\n'
 }
 got=""
 m="$(stamp_missing "$ROOT")"
@@ -6515,19 +7252,19 @@ tree_control 'kit sentence only in another section' stamp_missing 'stamp: kit' "
 /^## The transitions$/i\
 That rc 2 goes to `pr` as an rc 0 does.\
 '
-tree_control 'pipeline reads ready for review' stamp_missing 'stamp: pipeline' docs/pipeline.md \
+tree_control 'guide reads ready for review' stamp_missing 'stamp: guide' docs/worker.md \
   's/^  worker reads as it reads an rc 0:/  worker reads as "ready for review":/'
-tree_control 'pipeline sentence only before the section' stamp_missing 'stamp: pipeline' docs/pipeline.md \
+tree_control 'guide sentence only before the section' stamp_missing 'stamp: guide' docs/worker.md \
   's/^  worker reads as it reads an rc 0:/  worker reads as "ready for review":/
-/^## The kaizen loop$/a\
+/^## The worker$/i\
 which the worker reads as it reads an rc 0'
 tree_control 'row quoted' stamp_missing 'stamp: row' "$C13" 's/^| `run` of a mission of the kit, rc 2,/> &/'
 tree_primitive stamp_missing 'stamp: row' "$C13" '/^| `run` of a mission of the kit, rc 2,/d
 s/That rc 2 goes to `pr` as an rc 0 does/That rc 2 waits/'
 if [ -z "$got" ]; then
-  pass 'stamp: the rc 2 of a mission of the kit, its pull request open and only the stamp missing, goes to pr as the rc 0 does — in the transitions, the journal, the run act, the kit section and docs/pipeline.md'
+  pass 'stamp: the rc 2 of a mission of the kit, its pull request open and only the stamp missing, goes to pr as the rc 0 does — in the transitions, the journal, the run act, the kit section and docs/worker.md'
 else
-  fail 'stamp: the rc 2 of a mission of the kit, its pull request open and only the stamp missing, goes to pr as the rc 0 does — in the transitions, the journal, the run act, the kit section and docs/pipeline.md' \
+  fail 'stamp: the rc 2 of a mission of the kit, its pull request open and only the stamp missing, goes to pr as the rc 0 does — in the transitions, the journal, the run act, the kit section and docs/worker.md' \
     'each phrase in its section, the row once, and each sabotaged copy naming what it lost' "$got"
 fi
 
@@ -6535,15 +7272,15 @@ fi
 REUSE_LIMIT='a merged pull request of an earlier use of the same branch name makes the lot done'
 REUSE_MEASURE='(^|[^0-9])0 of [0-9]+ merged pull requests'
 # reuse_missing <root> — `reuse: <where> limit` and `reuse: <where> measure`, where is cmd_next (the
-# comment right above it in bin/sdd-worker) or pipeline (the paragraph of `next` in docs/pipeline.md).
+# comment right above it in bin/sdd-worker) or guide (the paragraph of `next` in docs/worker.md).
 reuse_missing() {
   local c p
   c="$(comment_of "$1/bin/sdd-worker" cmd_next)"
-  p="$(para_of "$(section "$1/docs/pipeline.md" 'The worker' 2>/dev/null)" '**`next`** walks the lots')"
+  p="$(para_of "$(section "$1/docs/worker.md" 'The worker' 2>/dev/null)" '**`next`** walks the lots')"
   grep -qF "$REUSE_LIMIT" <<< "$c" || printf 'reuse: cmd_next limit\n'
   grep -qE "$REUSE_MEASURE" <<< "$c" || printf 'reuse: cmd_next measure\n'
-  grep -qF "$REUSE_LIMIT" <<< "$p" || printf 'reuse: pipeline limit\n'
-  grep -qE "$REUSE_MEASURE" <<< "$p" || printf 'reuse: pipeline measure\n'
+  grep -qF "$REUSE_LIMIT" <<< "$p" || printf 'reuse: guide limit\n'
+  grep -qE "$REUSE_MEASURE" <<< "$p" || printf 'reuse: guide measure\n'
 }
 got=""
 m="$(reuse_missing "$ROOT")"
@@ -6558,21 +7295,21 @@ tree_control 'comment: limit only above pr_states' reuse_missing 'reuse: cmd_nex
   '/^# a merged pull request of an earlier use of the same branch name makes the lot done/d
 /^# pr_states <root> <branch>/i\
 # a merged pull request of an earlier use of the same branch name makes the lot done'
-tree_control 'pipeline: no limit' reuse_missing 'reuse: pipeline limit' docs/pipeline.md \
+tree_control 'guide: no limit' reuse_missing 'reuse: guide limit' docs/worker.md \
   's/a merged pull request of an earlier use of the same branch name makes the lot done/a pull request may be read twice/'
-tree_control 'pipeline: no measure' reuse_missing 'reuse: pipeline measure' docs/pipeline.md \
+tree_control 'guide: no measure' reuse_missing 'reuse: guide measure' docs/worker.md \
   's/0 of \([0-9]*\) merged pull requests/none of the \1 merged pull requests/'
-tree_control 'pipeline: limit in a paragraph of its own' reuse_missing $'reuse: pipeline limit\nreuse: pipeline measure' docs/pipeline.md \
+tree_control 'guide: limit in a paragraph of its own' reuse_missing $'reuse: guide limit\nreuse: guide measure' docs/worker.md \
   's/ Declared limit: `--head` matches/\n\n&/'
-tree_control 'pipeline: the measure is not zero' reuse_missing 'reuse: pipeline measure' docs/pipeline.md \
+tree_control 'guide: the measure is not zero' reuse_missing 'reuse: guide measure' docs/worker.md \
   's/ 0 of \([0-9]*\) merged pull requests/ 160 of \1 merged pull requests/'
-tree_primitive reuse_missing 'reuse: pipeline limit' docs/pipeline.md \
+tree_primitive reuse_missing 'reuse: guide limit' docs/worker.md \
   's/a merged pull request of an earlier use of the same branch name makes the lot done/a pull request may be read twice/
 s/0 of \([0-9]*\) merged pull requests/none of the \1 merged pull requests/'
 if [ -z "$got" ]; then
-  pass 'reuse: cmd_next and docs/pipeline.md declare that a merged pull request of an earlier use of the branch name makes the lot done, with the measure'
+  pass 'reuse: cmd_next and docs/worker.md declare that a merged pull request of an earlier use of the branch name makes the lot done, with the measure'
 else
-  fail 'reuse: cmd_next and docs/pipeline.md declare that a merged pull request of an earlier use of the branch name makes the lot done, with the measure' \
+  fail 'reuse: cmd_next and docs/worker.md declare that a merged pull request of an earlier use of the branch name makes the lot done, with the measure' \
     'the limit and its measure in the comment above cmd_next and in the paragraph of next, and each sabotaged copy naming what it lost' "$got"
 fi
 
@@ -6692,28 +7429,28 @@ CEIL_STOP='A `no room — …` line of `budget`'
 CEIL_PIPE='**The campaign ceiling applies to known costs.**'
 # ceiling_missing <root> — what the prose does not write of the rule: `ceiling: loop` (step 1 of the
 # loop names the `no room — …` line), `ceiling: stop` (the paragraph of the stops that opens on that
-# line pages it as `no-room` and says it is not `campaign-ceiling`), `ceiling: pipeline row` (the
-# budget row of the table of verbs names it), `ceiling: pipeline <rule|unused|signed>` (the
+# line pages it as `no-room` and says it is not `campaign-ceiling`), `ceiling: guide row` (the
+# budget row of the table of verbs names it), `ceiling: guide <rule|unused|signed>` (the
 # paragraph CEIL_PIPE of the worker's section writes the line, the cap left unused and why the cap
-# compared is the signed one), `ceiling: pipeline phase` (its declared limits name the phase the
+# compared is the signed one), `ceiling: guide phase` (its declared limits name the phase the
 # runner may spend past its own cap), `ceiling: template rule` (the section under the heading of
 # the ceiling in templates/delegation.md names the line) and `ceiling: cmd_budget
 # <rule|signed|phase>` (the comment right above cmd_budget).
 ceiling_missing() {
-  local c="$1/commands/sdd-worker.md" p="$1/docs/pipeline.md" s
+  local c="$1/commands/sdd-worker.md" p="$1/docs/worker.md" s
   grep -qF '(`no room — …`)' <<< "$(item_of "$(section "$c" 'The loop' 2>/dev/null)" '1. `sdd-worker budget')" \
     || printf 'ceiling: loop\n'
   s="$(para_of "$(section "$c" 'The five stops' 2>/dev/null)" "$CEIL_STOP")"
   { grep -qF 'with `no-room`' <<< "$s" && grep -qF 'is not `campaign-ceiling`' <<< "$s"; } || printf 'ceiling: stop\n'
   s="$(section "$p" 'The worker' 2>/dev/null)"
-  grep -qF '`no room — …`' <<< "$(grep -F '| `sdd-worker budget <campaign-dir>` |' <<< "$s")" || printf 'ceiling: pipeline row\n'
+  grep -qF '`no room — …`' <<< "$(grep -F '| `sdd-worker budget <campaign-dir>` |' <<< "$s")" || printf 'ceiling: guide row\n'
   s="$(para_of "$s" "$CEIL_PIPE")"
-  grep -qF '`no room — campaign US$' <<< "$s" || printf 'ceiling: pipeline rule\n'
-  grep -qF 'up to one mission cap unused' <<< "$s" || printf 'ceiling: pipeline unused\n'
-  grep -qF 'never passes the signed' <<< "$s" || printf 'ceiling: pipeline signed\n'
+  grep -qF '`no room — campaign US$' <<< "$s" || printf 'ceiling: guide rule\n'
+  grep -qF 'up to one mission cap unused' <<< "$s" || printf 'ceiling: guide unused\n'
+  grep -qF 'never passes the signed' <<< "$s" || printf 'ceiling: guide signed\n'
   grep -qF 'a phase may spend past `BUDGET_MISSION_USD`' \
     <<< "$(awk '$0 == "### Declared limits (ADR 0022)" { on = 1; next } on && /^#/ { exit } on' "$p" 2>/dev/null | squeeze)" \
-    || printf 'ceiling: pipeline phase\n'
+    || printf 'ceiling: guide phase\n'
   grep -qF '`no room — …`' <<< "$(section "$1/templates/delegation.md" 'O teto da campanha' 2>/dev/null | squeeze)" \
     || printf 'ceiling: template rule\n'
   s="$(comment_of "$1/bin/sdd-worker" cmd_budget)"
@@ -6742,22 +7479,22 @@ tree_control 'stop: the paragraph only after the section' ceiling_missing 'ceili
 $a\
 \
 A `no room — …` line of `budget` is paged with `no-room`, and it is not `campaign-ceiling`.'
-tree_control 'pipeline: row' ceiling_missing 'ceiling: pipeline row' docs/pipeline.md \
+tree_control 'guide: row' ceiling_missing 'ceiling: guide row' docs/worker.md \
   '/^| `sdd-worker budget <campaign-dir>` |/ s/`no room — …`/a short room/'
-tree_control 'pipeline: the row phrase only in the prose' ceiling_missing 'ceiling: pipeline row' docs/pipeline.md \
+tree_control 'guide: the row phrase only in the prose' ceiling_missing 'ceiling: guide row' docs/worker.md \
   '/^| `sdd-worker budget <campaign-dir>` |/ s/`no room — …`/a short room/
 /^\*\*The campaign ceiling applies to known costs\.\*\*/ s/$/ (`no room — …`)/'
-tree_control 'pipeline: rule' ceiling_missing 'ceiling: pipeline rule' docs/pipeline.md 's/`no room — campaign US\$/`no room US$/'
-tree_control 'pipeline: unused' ceiling_missing 'ceiling: pipeline unused' docs/pipeline.md \
+tree_control 'guide: rule' ceiling_missing 'ceiling: guide rule' docs/worker.md 's/`no room — campaign US\$/`no room US$/'
+tree_control 'guide: unused' ceiling_missing 'ceiling: guide unused' docs/worker.md \
   's/up to one mission cap unused/some money unused/'
-tree_control 'pipeline: signed' ceiling_missing 'ceiling: pipeline signed' docs/pipeline.md \
+tree_control 'guide: signed' ceiling_missing 'ceiling: guide signed' docs/worker.md \
   's/never passes the signed/may pass the signed/'
-tree_control 'pipeline: the paragraph renamed' ceiling_missing \
-  $'ceiling: pipeline rule\nceiling: pipeline unused\nceiling: pipeline signed' docs/pipeline.md \
+tree_control 'guide: the paragraph renamed' ceiling_missing \
+  $'ceiling: guide rule\nceiling: guide unused\nceiling: guide signed' docs/worker.md \
   's/^\*\*The campaign ceiling applies to known costs\.\*\*/**The campaign ceiling.**/'
-tree_control 'pipeline: phase' ceiling_missing 'ceiling: pipeline phase' docs/pipeline.md \
+tree_control 'guide: phase' ceiling_missing 'ceiling: guide phase' docs/worker.md \
   's/a phase may spend past `BUDGET_MISSION_USD`/a phase spends/'
-tree_control 'pipeline: phase only above the limits' ceiling_missing 'ceiling: pipeline phase' docs/pipeline.md \
+tree_control 'guide: phase only above the limits' ceiling_missing 'ceiling: guide phase' docs/worker.md \
   's/a phase may spend past `BUDGET_MISSION_USD`/a phase spends/
 /^\*\*The campaign ceiling applies to known costs\.\*\*/ s/$/ a phase may spend past `BUDGET_MISSION_USD`/'
 tree_control 'template: rule' ceiling_missing 'ceiling: template rule' "$T13" 's/`no room — …`/a stop/'
@@ -6776,9 +7513,9 @@ tree_control 'comment: cut off by a blank line' ceiling_missing \
 tree_primitive ceiling_missing 'ceiling: loop' "$C13" 's/ (`no room — …`)//
 s/with `no-room`/with `campaign-ceiling`/'
 if [ -z "$got" ]; then
-  pass 'ceiling: budget stops on a no room line when what is left of the campaign ceiling, in cents, is below the signed mission cap, opens at an equal one, and the command, docs/pipeline.md, the template and cmd_budget write the rule'
+  pass 'ceiling: budget stops on a no room line when what is left of the campaign ceiling, in cents, is below the signed mission cap, opens at an equal one, and the command, docs/worker.md, the template and cmd_budget write the rule'
 else
-  fail 'ceiling: budget stops on a no room line when what is left of the campaign ceiling, in cents, is below the signed mission cap, opens at an equal one, and the command, docs/pipeline.md, the template and cmd_budget write the rule' \
+  fail 'ceiling: budget stops on a no room line when what is left of the campaign ceiling, in cents, is below the signed mission cap, opens at an equal one, and the command, docs/worker.md, the template and cmd_budget write the rule' \
     'each world its whole line and rc, the signed cap compared, each phrase in its place, and each sabotaged copy naming what it lost' "$got"
 fi
 
@@ -6894,21 +7631,21 @@ derived_is 'approve, a mission of L9' 1 \
   "$d" approve --mission "$m9"
 derived_is 'plan --lot L9' 1 "ask plan needs plan, effective assisted — lot not covered: $d/campaign.md has no row for L9" \
   "$d" plan --lot L9
-# The prose the program does not reach. derived_missing <root> — what the command, docs/pipeline.md
+# The prose the program does not reach. derived_missing <root> — what the command, docs/worker.md
 # and the comment of cmd_allows do not write, one item per line: `derived: <file>: <act> --lot` for
-# each call of allows in the command or in docs/pipeline.md that passes --lot to an act other than
+# each call of allows in the command or in docs/worker.md that passes --lot to an act other than
 # plan (the old spelling, wherever it stands: R31 reads only the line under each act's heading),
-# `derived: loop` (step 3 of the loop writes the call by --mission), `derived: pipeline row` (the
-# allows row of the table of verbs writes it), `derived: pipeline lot` (the paragraph DERIVED_PIPE
+# `derived: loop` (step 3 of the loop writes the call by --mission), `derived: guide row` (the
+# allows row of the table of verbs writes it), `derived: guide lot` (the paragraph DERIVED_PIPE
 # says the lot is the lot: of the mission's 00-missao.md, never a word of the call, and declares
-# that a folder is read where the call points: `derived: pipeline limit`), `derived: merge` (the
+# that a folder is read where the call points: `derived: guide limit`), `derived: merge` (the
 # merge act runs pr-ready on the folder its allows call read, the link that holds the lot to the pull
 # request) and `derived: cmd_allows` (the comment right above cmd_allows says the lot is never a word
 # of the call, and declares the same limit: `derived: cmd_allows limit`).
 DERIVED_CALL='`sdd-worker allows <campaign-dir> <act> --mission <mission-dir>`'
 DERIVED_PIPE='**The lot of an act.**'
 derived_missing() {
-  local c="$1/commands/sdd-worker.md" p="$1/docs/pipeline.md" f a s
+  local c="$1/commands/sdd-worker.md" p="$1/docs/worker.md" f a s
   for f in "$c" "$p"; do
     while read -r a; do
       [ "$a" = plan ] || printf 'derived: %s: %s --lot\n' "${f##*/}" "$a"
@@ -6916,11 +7653,11 @@ derived_missing() {
   done
   grep -qF "$DERIVED_CALL" <<< "$(item_of "$(section "$c" 'The loop' 2>/dev/null)" '3. ')" || printf 'derived: loop\n'
   s="$(section "$p" 'The worker' 2>/dev/null)"
-  grep -qF "$DERIVED_CALL" <<< "$(grep -F '| `sdd-worker allows ' <<< "$s")" || printf 'derived: pipeline row\n'
+  grep -qF "$DERIVED_CALL" <<< "$(grep -F '| `sdd-worker allows ' <<< "$s")" || printf 'derived: guide row\n'
   s="$(para_of "$s" "$DERIVED_PIPE")"
   grep -qF 'the lot is the `lot:` of its `00-missao.md`, never a word of the call' <<< "$s" \
-    || printf 'derived: pipeline lot\n'
-  grep -qF 'The folder is read where the call points' <<< "$s" || printf 'derived: pipeline limit\n'
+    || printf 'derived: guide lot\n'
+  grep -qF 'The folder is read where the call points' <<< "$s" || printf 'derived: guide limit\n'
   grep -qF 'on the folder its `allows` call read' <<< "$(act_of "$c" merge | squeeze)" || printf 'derived: merge\n'
   s="$(comment_of "$1/bin/sdd-worker" cmd_allows)"
   grep -qF 'never a word of the call' <<< "$s" || printf 'derived: cmd_allows\n'
@@ -6935,18 +7672,18 @@ tree_control 'loop: the call only in step 4' derived_missing 'derived: loop' "$C
 s/^4\. The act, as the section below writes it\./4. The act (`sdd-worker allows <campaign-dir> <act> --mission <mission-dir>`)./'
 tree_control 'an act by --lot' derived_missing 'derived: sdd-worker.md: review --lot' "$C13" \
   's/^`sdd-worker allows <campaign-dir> review --mission <mission-dir>`$/`sdd-worker allows <campaign-dir> review --lot <L>`/'
-tree_control 'pipeline: row back to --lot' derived_missing $'derived: pipeline.md: <act> --lot\nderived: pipeline row' docs/pipeline.md \
+tree_control 'guide: row back to --lot' derived_missing $'derived: worker.md: <act> --lot\nderived: guide row' docs/worker.md \
   '/^| `sdd-worker allows / s/`sdd-worker allows <campaign-dir> <act> --mission <mission-dir>`/`sdd-worker allows <campaign-dir> <act> --lot L<n>`/'
-tree_control 'pipeline: the call only in the prose' derived_missing 'derived: pipeline row' docs/pipeline.md \
+tree_control 'guide: the call only in the prose' derived_missing 'derived: guide row' docs/worker.md \
   '/^| `sdd-worker allows / s/`sdd-worker allows <campaign-dir> <act> --mission <mission-dir>`/`sdd-worker allows`/
 s/^\*\*The lot of an act\.\*\* /\*\*The lot of an act.\*\* (`sdd-worker allows <campaign-dir> <act> --mission <mission-dir>`) /'
-tree_control 'pipeline: the paragraph renamed' derived_missing $'derived: pipeline lot\nderived: pipeline limit' docs/pipeline.md \
+tree_control 'guide: the paragraph renamed' derived_missing $'derived: guide lot\nderived: guide limit' docs/worker.md \
   's/^\*\*The lot of an act\.\*\*/**The lot.**/'
-tree_control 'pipeline: the word of the call' derived_missing 'derived: pipeline lot' docs/pipeline.md \
+tree_control 'guide: the word of the call' derived_missing 'derived: guide lot' docs/worker.md \
   's/`00-missao.md`, never a word of the call/`00-missao.md`, or a word of the call/'
-tree_control 'pipeline: the limit dropped' derived_missing 'derived: pipeline limit' docs/pipeline.md \
+tree_control 'guide: the limit dropped' derived_missing 'derived: guide limit' docs/worker.md \
   's/ The folder is read where$//'
-tree_control 'pipeline: the limit only before the paragraph' derived_missing 'derived: pipeline limit' docs/pipeline.md \
+tree_control 'guide: the limit only before the paragraph' derived_missing 'derived: guide limit' docs/worker.md \
   's/ The folder is read where$//
 /^\*\*The lot of an act\.\*\*/i\
 The folder is read where the call points.\
@@ -7752,6 +8489,30 @@ else
     'one decision per verb, same line in journal and pager, distinct run causes and no duplicate page' "$got"
 fi
 
+rendered_stop="$(act_of "$rendered_worker_command" run | stop_example 4)"
+rendered_stop_line='sdd run stop: mission-ceiling — recorded mission budget'
+if ! (
+  [ -n "$rendered_stop" ] || exit 1
+  log="$stop_box/rendered-run.log"
+  printf '%s\n' "$rendered_stop_line" 'sdd run rc=3' > "$log"
+  eval "$rendered_stop" &&
+    [ "$rc" = 3 ] && [ "$reason" = mission-ceiling ] && [ "$why" = "$rendered_stop_line" ]
+); then
+  rendered_pr_error="${rendered_pr_error:+$rendered_pr_error; }stop did not preserve the recorded cause"
+fi
+if [ -z "$rendered_pr_error" ]; then
+  pass 'rendered worker preserves PR arguments and awk input'
+else
+  fail 'rendered worker preserves PR arguments and awk input' \
+    'publish to the requested PR with the mission receipts and report the exact stop line' "$rendered_pr_error"
+fi
+
+if got="$(grep -nE '\$[0-9]' "$COMMAND")"; then
+  fail 'worker command avoids unbraced numeric parameters' 'no bare dollar-digit references' "$got"
+else
+  pass 'worker command avoids unbraced numeric parameters'
+fi
+
 # --- Mission R19: the fields must reach the pager ------------------------------------------------
 pager_call_missing() (
   CDPATH='' cd "$stop_box" || exit 1
@@ -7804,7 +8565,7 @@ case "$*" in
     printf '%s\n' 'fixture preflight' "$PREFLIGHT_MARK"
     if [ "$PREFLIGHT_DRIFT" = yes ]; then printf '# changed during preflight\n' >> .sdd/config.sh; fi
     exit "$PREFLIGHT_RC" ;;
-  'run launch-mission') exit 0 ;;
+  'run launch-mission') [[ "$#" = 2 && "$1" = run && "$2" = launch-mission ]] ;;
   *) exit 92 ;;
 esac
 SHIM
@@ -7816,9 +8577,10 @@ launch_cap="${W_OUT##*mission cap US\$ }"
 [ "$W_RC" -eq 0 ] && [ "$launch_cap" = 40 ] || got="fixture budget: rc $W_RC, $W_OUT"
 # The preflight marker is separate from the sensor's own ok prefix.
 preflight_ok='  ok'
-for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-target restart drift; do
+for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-target restart drift rendered; do
   engine=codex kit_mission=true expected_config_hash=
   preflight_rc=0 marker="$preflight_ok   TEST_CMD ran green (tests/run-all.sh)" drift=no expected_rc=0
+  launch_example="$launch_block"
   printf '\n' > "$launch_worktree/.sdd/config.sh"
   case "$launch_case" in
     claude) engine=claude; marker= ;;
@@ -7829,6 +8591,7 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
     restart|drift)
       expected_config_hash="$(git hash-object --no-filters -- "$launch_worktree/.sdd/config.sh")"
       if [ "$launch_case" = drift ]; then drift=yes; expected_rc=1; fi ;;
+    rendered) launch_example="$(act_of "$rendered_worker_command" run | stop_example 1)" ;;
   esac
   : > "$launch_box/trace"
   rm -f "$launch_box/run.log"
@@ -7857,7 +8620,7 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
         *) return 92 ;;
       esac
     }
-    eval "$launch_block" > "$launch_box/pid" || exit $?
+    eval "$launch_example" > "$launch_box/pid" || exit $?
     pid="$(cat "$launch_box/pid")"
     [[ "$pid" =~ ^[1-9][0-9]*$ ]] && [ "$pid" = "$!" ] && wait "$pid" || exit 92
     [ "$(cat "$log")" = 'sdd run rc=0' ] || exit 92
@@ -7873,9 +8636,18 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
     got="${got:+$got; }$launch_case returned a PID or created a run log on refusal"
   fi
   trace="$(sed -E 's/\|[1-9][0-9]*$//' "$launch_box/trace")"
-  if [ "$launch_rc" != "$expected_rc" ] || [ "$trace" != "$expected" ] ||
-     ! grep -qxF 'fixture preflight' "$launch_box/preflight"; then
-    got="${got:+$got; }$launch_case (rc $launch_rc, calls: $(cut -d '|' -f 1 "$launch_box/trace" | paste -sd ,))"
+  if [ "$launch_rc" = "$expected_rc" ] && [ "$trace" = "$expected" ] &&
+     grep -qxF 'fixture preflight' "$launch_box/preflight"; then
+    if [ "$launch_case" = rendered ]; then
+      pass 'rendered run passes the selected mission'
+    fi
+  else
+    launch_observed="rc $launch_rc, calls: $(cut -d '|' -f 1 "$launch_box/trace" | paste -sd ,)"
+    if [ "$launch_case" = rendered ]; then
+      fail 'rendered run passes the selected mission' 'sdd run launch-mission' "$launch_observed"
+    else
+      got="${got:+$got; }$launch_case ($launch_observed)"
+    fi
   fi
 done
 if [ -z "$got" ]; then

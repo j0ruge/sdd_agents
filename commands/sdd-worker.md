@@ -29,8 +29,8 @@ loop, the stops, and the way to cross a night without spending its own context w
 - `sdd-worker budget <campaign-dir>`: the campaign's spend against its ceiling, and the mission cap.
 - `sdd-worker next <campaign-dir>`: the next act of the campaign, derived from the disk and `gh`.
 - `sdd-worker pr-grill <mission-dir>`: render the committed grill choices for the PR body.
-- `sdd-worker pr-ready <mission-dir> <pr>`: `ready <sha>` only when the merge bar holds on the
-  pull request's head.
+- `sdd-worker pr-ready <mission-dir> <pr>`: `ready <sha>` only when the pull request's head
+  meets [the merge requirements](../docs/worker.md#pull-request-readiness).
 - `sdd-worker review-ci <mission-dir> <pr>`: run the configured suite and publish its status on
   the pushed head, as part of the authorized `review` act.
 - `sdd-worker review-findings <mission-dir> <pr> [--resolve]`: inventory review evidence or
@@ -379,7 +379,7 @@ PHASE_ENGINE="$engine" SDD_EXPECTED_PHASE_ENGINE="$engine" \
   BUDGET_MISSION_USD="$cap" SDD_DELEGATED_MISSION_CAP_USD="$cap" \
   SDD_DELEGATED_RUN_GRANT="$grant_digest" SDD_DELEGATED_CAMPAIGN_DIR="$campaign_dir" \
   setsid -w nohup env -u CLAUDECODE \
-  bash -c 'rc=0; sdd run "$1" || rc=$?; printf "sdd run rc=%s\n" "$rc"' _ "$mission" > "$log" 2>&1 < /dev/null &
+  bash -c 'rc=0; sdd run "${1}" || rc=$?; printf "sdd run rc=%s\n" "$rc"' _ "$mission" > "$log" 2>&1 < /dev/null &
 echo "$!"
 ```
 
@@ -458,7 +458,7 @@ elif [ "$rc" = 3 ]; then
   why="$(awk '
     /^sdd run stop: / {
       n++
-      if ($0 ~ /^sdd run stop: (mission-ceiling|phase-ceiling) — .*[^[:space:]]/) line = $0
+      if ($(0) ~ /^sdd run stop: (mission-ceiling|phase-ceiling) — .*[^[:space:]]/) line = $(0)
     }
     END { if (n == 1) print line }
   ' "$log" 2>/dev/null)" || why=
@@ -528,8 +528,8 @@ Publish with `publish_grill "$mission_dir" "$pr" "$body_file"` so the choices co
 
 ```bash
 publish_grill() (
-  [ "$#" -eq 3 ] && [[ "$2" =~ ^[1-9][0-9]*$ ]] || return 2
-  local mission="$1" pr="$2" remainder="$3" root repo grill body
+  [ "$#" -eq 3 ] && [[ "${2}" =~ ^[1-9][0-9]*$ ]] || return 2
+  local mission="${1}" pr="${2}" remainder="${3}" root repo grill body
   root="$(git -C "$mission" rev-parse --show-toplevel)" || return
   grill="$(sdd-worker pr-grill "$mission")" || return
   body="$(mktemp "${TMPDIR:-/tmp}/sdd-worker-pr.XXXXXX")" || return
@@ -570,8 +570,8 @@ advanced does not on its own require integration.
 
 ```bash
 review_scope() (
-  [[ "$#" -eq 2 && "$1" =~ ^[1-9][0-9]*$ ]] || return 2
-  local pr="$1" mission="$2" view fields head mergeable base scope dirty new_head
+  [[ "$#" -eq 2 && "${1}" =~ ^[1-9][0-9]*$ ]] || return 2
+  local pr="${1}" mission="${2}" view fields head mergeable base scope dirty new_head
   if ! view="$(gh pr view "$pr" --json state,headRefOid,mergeable,baseRefName)" ||
      ! fields="$(jq -ser '
        select(length == 1) | .[0] | select(.state == "OPEN")
@@ -660,14 +660,18 @@ Pass any evidence block directly to the reviewer in this invocation's trusted
 context. The reviewer runs the full configured suite if the block is absent
 or fails verification. Hand the second line of
 `review_scope` to the subagent: on `base=<sha> — <round> …` it invokes `/codereview:codereview base=<sha>`
-and reads that round for the findings it left open; on `full — <reason>` the round is whole (a merge
-of the base after the last round makes it whole, by the same rule). Use `CODEX_MODEL_REVIEW` at `CODEX_EFFORT_REVIEW` from the mission worktree's `.sdd/config.sh`
+and reads that round for the findings it left open. When the verdict carries `integration merges:`,
+focus on the mission changes and run `git show --remerge-diff <merge>` for each listed SHA.
+Have the reviewer record the scope, the junction SHAs and their results in the round,
+including an empty diff.
+On `full — <reason>` the round is whole. Use `CODEX_MODEL_REVIEW` at `CODEX_EFFORT_REVIEW` from the mission worktree's `.sdd/config.sh`
 (defaults `gpt-6.2-sol` and `xhigh`) for the Codex review subagent, and load the installed Codex
 `codereview` skill for that round. Give the subagent the installed `sdd-reviewer` role's
 Check and suite measurement procedure. It runs the mission-aware Check replay and verifies the
 producer's suite evidence or executes the full `TEST_CMD`. It preserves both results even when a
 Check fails and copies the Check evidence into
-the report. The subagent returns only the grade table, each grade with its one-sentence rationale. Write the round as
+the report. The subagent returns the grade table with its one-sentence rationales and the scope and
+junction evidence for the round. Write the round as
 `<HANDOFF_DIR>/<mission>/40-review-r<N>.md`, one above the newest, with `reviewed_head: <sha>` in
 its frontmatter, the `git rev-parse HEAD` the round read, and the suite's result in `gate:`.
 `pr-ready` refuses a round whose rationale or `gate:` is still a fill-in of `templates/review.md`,
@@ -709,12 +713,12 @@ cannot recover what the owner approved. Treat the request as text and never eval
 
 ```bash
 merge_checked() (
-  { [ "$#" -eq 3 ] || [ "$#" -eq 4 ]; } && [[ "$3" =~ ^[1-9][0-9]*$ ]] || return 2
+  { [ "$#" -eq 3 ] || [ "$#" -eq 4 ]; } && [[ "${3}" =~ ^[1-9][0-9]*$ ]] || return 2
   local campaign mission root repo lot
-  local pr="$3" consent="${4:-}" ready sha request command_line instant rc=0
+  local pr="${3}" consent="${4:-}" ready sha request command_line instant rc=0
   local -a command
-  campaign="$(CDPATH='' cd -- "$1" && pwd -P)" || return 2
-  mission="$(CDPATH='' cd -- "$2" && pwd -P)" || return 2
+  campaign="$(CDPATH='' cd -- "${1}" && pwd -P)" || return 2
+  mission="$(CDPATH='' cd -- "${2}" && pwd -P)" || return 2
   root="$(git -C "$mission" rev-parse --show-toplevel)" || return 2
   CDPATH='' cd -- "$root" || return 2
   sdd-worker budget "$campaign" >&2 || return
@@ -751,6 +755,11 @@ The block runs `sdd-worker pr-ready <mission-dir> <pr>`, on the folder its `allo
 the slug, literal campaign ID and lot agree on disk and at that sha. A different identity stops
 the act even in assisted mode. Use a merge commit. A squash or rebase would orphan every
 `RESOLVED by <hash>` the branch wrote. If `pr-ready` names an item, return to the act that fixes it.
+For `not-ready docs`, restore the checklist if the report lacks a readable one and resolve any
+pending status it names. Bring each quoted excerpt to the authorized person to apply at its
+specified location. Clarify ambiguous locations and update proposals to match approved wording.
+Keep them in the PR body. Review destination changes outside the mission folder and obtain the
+suite status and Codex receipt for the new published head.
 Use this block only for the mission PR, with the journal and checkout guards from step 5.
 It writes `intent=pending` before invoking GitHub. An append failure stops the merge.
 After the call, including a lost response or a nonzero exit, reconcile that intent as described
@@ -784,9 +793,9 @@ of its own, from a branch cut from the updated base, never a push to it. Resume 
 
 ```bash
 merge_recovery() {
-  [[ "$#" -eq 3 && "$1" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && "$2" =~ ^[1-9][0-9]*$ &&
-     "$3" =~ ^[0-9a-f]{40}$ ]] || return 2
-  local repo="$1" pr="$2" head="$3" snapshot
+  [[ "$#" -eq 3 && "${1}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && "${2}" =~ ^[1-9][0-9]*$ &&
+     "${3}" =~ ^[0-9a-f]{40}$ ]] || return 2
+  local repo="${1}" pr="${2}" head="${3}" snapshot
   if ! snapshot="$(gh pr view "$pr" --repo "$repo" \
        --json number,state,headRefOid,baseRefName,mergeCommit,isCrossRepository)" ||
      ! jq -ers --argjson pr "$pr" --arg head "$head" '
@@ -813,8 +822,8 @@ merge_recovery() {
 
 ```bash
 postmerge_followup() {
-  [[ "$#" -eq 3 && -n "$1" && -n "$2" && -n "$3" ]] || return 2
-  local repo="$1" base="$2" branch="$3" prs verdict
+  [[ "$#" -eq 3 && -n "${1}" && -n "${2}" && -n "${3}" ]] || return 2
+  local repo="${1}" base="${2}" branch="${3}" prs verdict
   if ! prs="$(gh pr list --repo "$repo" --head "$branch" --state all --limit 2 \
        --json number,url,state,headRefName,baseRefName,isCrossRepository)" ||
      ! verdict="$(jq -ers --arg base "$base" --arg branch "$branch" '

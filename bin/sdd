@@ -1233,11 +1233,11 @@ log_dir() {
 # a claim — it is pinned by its own differential fixture in tests/check-gates.sh, next to this
 # one, which goes red the moment either ordering changes under it.
 latest_matching() {
-  local pattern="$1" exclude="${2:-^$}"
-  # `|| true`: with no match, `ls` fails and `pipefail` would propagate the error into the
-  # caller's assignment — inside a gate that would read as a silent failure instead of "absent".
+  local dir="$1" pattern="$2" exclude="${3:-^$}" IFS=
+  # Expand the filename glob without word splitting. With no match, `ls` fails and
+  # `|| true` keeps the caller's assignment from failing under `pipefail`.
   # shellcheck disable=SC2012,SC2086
-  ls -1d $pattern 2>/dev/null |
+  ls -1d -- "$dir"/$pattern 2>/dev/null |
     SDD_LATEST_EXCLUDE="$exclude" awk '$0 !~ ENVIRON["SDD_LATEST_EXCLUDE"]' | sort -V | tail -1 || true
 }
 
@@ -1424,7 +1424,7 @@ mission_qa_report() {
   # non-empty when `nots` is, so the expansion below never meets an empty array.
   if [ "${#bases[@]}" -eq 0 ] \
       || [ -z "$(git -C "$REPO_ROOT" rev-list -n 1 HEAD --not "${nots[@]}" 2>/dev/null || true)" ]; then
-    latest_matching "$dir/*.md"
+    latest_matching "$dir" '*.md'
     return 0
   fi
   # The mission's commits, parents first: `A <path>` and `R<score> <old> <new>`, NUL-separated.
@@ -1942,16 +1942,14 @@ function placeholder(s,   u, w) {
 # Through ENVIRON and never `awk -v`, for gate_REVIEW's reason: -v runs escape sequences.
 placeholder() { SDD_PLACEHOLDER_TEXT="$1" awk "$PLACEHOLDER_AWK"' BEGIN { exit placeholder(ENVIRON["SDD_PLACEHOLDER_TEXT"]) ? 0 : 1 }'; }
 
-# FENCE_AWK — the one definition of a fenced code block, for the runner's four fence readers:
-# bug_decision_recorded, the genre extractor of gate_QA, and the proposed-text reader and the
-# KAIZEN_LOG entry reader of gate_DOCS.
+# FENCE_AWK — the common definition of a fenced code block for the runner's Markdown readers.
 # A fence opens on a run of three or more backticks or tildes, and closes only on a line of the SAME
 # character, at least as long, with nothing but blanks after it (CommonMark). Toggling on any fence
 # line let a `~~~` inside a backtick fence, a shorter run or a ```bash "close" it: gate_DOCS was
 # fixed alone (Codex on PR #176), the two bug readers were born after it with the loose copy, and a
 # quoted dated `## Decision` counted as the human's call (#239). Three copies of one rule drifted,
 # so the rule lives here once. Each reader concatenates it ahead of its own program, as with
-# PLACEHOLDER_AWK, calls fence_line($0) on every line, and reads the global `fence`: the line that
+# PLACEHOLDER_AWK, calls fence_line($0) while scanning, and reads the global `fence`: the line that
 # opens a fence leaves it set, so the reader skips it with the inside; the closing line leaves it
 # clear and flows on, and no reader rule matches a line that is only a fence run. No return value:
 # the sabotage pass of #239 found one unobservable — `fence { next }` already skips every line it
@@ -1959,12 +1957,12 @@ placeholder() { SDD_PLACEHOLDER_TEXT="$1" awk "$PLACEHOLDER_AWK"' BEGIN { exit p
 # its own function. No apostrophe anywhere inside the string: it is single-quoted shell.
 # A CR before the end of the closing line counts as a blank: in a file written with CRLF the close never
 # came, and the fence swallowed the rest of the file (final review of batch 6).
-# DECLARED LIMITS (D15), none of which a reader has needed: an indent of four or more blanks opens a
-# fence here (an indented code block in CommonMark); a backtick inside the info string of a backtick
-# fence is not refused; a fence that never closes runs to the end of the file, as in CommonMark.
+# Opening and closing delimiters allow up to three leading spaces.
+# DECLARED LIMITS (D15): a backtick fence can open with backticks in its info string.
+# An unclosed fence runs to the end of the file, as in CommonMark.
 FENCE_AWK='
 function fence_line(l,   run, ch, len) {
-  if (!match(l, /^[ \t]*(```+|~~~+)/)) return
+  if (!match(l, /^ ? ? ?(```+|~~~+)/)) return
   run = substr(l, RSTART, RLENGTH); sub(/^[ \t]+/, "", run)
   ch = substr(run, 1, 1); len = length(run)
   if (!fence) { fence = 1; fch = ch; flen = len }
@@ -2082,7 +2080,7 @@ gate_QA() {
     report="$(mission_qa_report)"
     if [ -z "$report" ]; then
       local newest
-      newest="$(latest_matching "$REPO_ROOT/$QA_DOCS_PATH/reports/*.md")"
+      newest="$(latest_matching "$REPO_ROOT/$QA_DOCS_PATH/reports" '*.md')"
       [ -n "$newest" ] || { GATE_WHY="no report in $QA_DOCS_PATH/reports/"; return 1; }
       # "is not one this branch added", and never "was added before the branch": a report git
       # ignores, or one whose name git quotes, lands here too, and the sentence must be true of both.
@@ -2330,7 +2328,7 @@ gate_REVIEW() {
   # the publication below a `return` and this comment stops being true; the reset comes back with it.
   # GATE_HANDOFF_BLOCKED is another global with the OPPOSITE rule: reset here, armed below.
   GATE_HANDOFF_BLOCKED=0
-  local last; last="$(latest_matching "$MISSION_DIR/40-review-r*.md")"
+  local last; last="$(latest_matching "$MISSION_DIR" '40-review-r*.md')"
   # PUBLISHED HERE, as soon as the round file is resolved — and the asymmetry with EXEC's
   # `pending_after`, which is published only after the gate has validated, is deliberate. EXEC's
   # count is a VERDICT because the checkpoint is a label the executor writes about itself (`done`
@@ -2546,45 +2544,104 @@ gate_REVIEW() {
   return 0
 }
 
-# docs_checklist_rows <45-docs.md> — the rows of the drift checklist that are not done, one per line
-# and TAGGED: `P|<status as written>` for a pending cell, `B|<document>` for a ⛔. ONE definition,
-# two readers (codereview of 2026-09-28): gate_DOCS decides on both tags, and gate_PR reads the ⛔
-# documents the PR body has to carry. Two spellings of "which rows are ⛔" would let the PR be asked
-# for a proposal the DOCS gate never saw, or let it skip one the DOCS gate passed.
+# docs_checklist_rows <45-docs.md> [include_completed=0] — one tagged checklist result per line.
+# The default tags are `P|<status as written>` for pending and `B|<document>` for ⛔. gate_DOCS
+# decides on both tags, and gate_PR reads the ⛔ documents the PR body has to carry.
+# Two spellings of "which rows are ⛔" would let the PR be asked
+# for a proposal the DOCS gate never saw, or let it skip one the DOCS gate passed. The merge proof
+# opts into `C|<document>` for ✅ rows so retained proposals can coexist with blocked ones.
+#
+# EVERY table with a `Status` column is read, wherever it sits: examples, fences, lists and quotes
+# included (owner's decision of 2026-12-24). Telling an example from the real table took a Markdown
+# parser, and six repairs in a row each found one more shape that hid a pending row. A pending row in
+# an example holds the phase, and its author fixes the example.
+#
+# A standalone checklist marker also holds the table below it to a closed shape: it is the next
+# nonblank line, with one Status column, an immediate separator and at least one data row. Every
+# line through the first blank line or EOF needs a leading pipe and the header width, and a pipe-led
+# continuation after blank lines is refused, too. Any breach prints `N|`.
+# The marker on more than one line, anywhere (example, quote, sentence, table cell), emits M|.
+# DECLARED LIMITS: two markers on one line count as one, and other spellings are ordinary text. An
+# unmarked real table that this reader cannot see (no Status column, no leading pipe) goes unsaid
+# when a complete example has one. Without a marker, a line with no leading pipe ends the table.
 #
 # A file with no table whose header has a `Status` cell prints `N|` and nothing else: read as "no
 # row pending", a header written `Estado`, or a table without leading pipes, answered "drift
 # checklist complete" over a ✗ (review r4). The header cell is read as written, markup stripped,
 # as the Status cells are. An EMPTY Status cell is pending, `P|(empty)`: every row needs ✅, a
 # justified n/a or a ⛔, and "nothing" is none of them.
+# The merge proof also emits `N|` when the tables have no populated Status cells.
 docs_checklist_rows() {
-  awk -F'|' '
-      # find the header and remember which column holds Status
-      !col && /^[ \t]*\|/ {
-        # `<= NF`: a Status that is the LAST column of a header written without a trailing pipe is
-        # $NF (review r5); with the pipe, $NF is the empty field after it and matches nothing.
-        for (i = 2; i <= NF; i++) {
-          cell = $i; gsub(/^[ \t]+|[ \t]+$/, "", cell); gsub(/[*`]/, "", cell)
-          if (cell == "Status") { col = i; next_is_sep = 1 }
+  local report
+  report="$(< "$1")" || return 1
+  # One rule for every repeat: no list, quote or fence has to be parsed to find it.
+  if [ "$(grep -cF -- '<!-- sdd:docs-checklist -->' <<< "$report")" -gt 1 ]; then
+    printf '%s\n' 'M|has multiple sdd:docs-checklist markers'; return 0
+  fi
+  awk -v include_completed="${2:-0}" '
+      # Rejoin escaped pipes with the same backslash parity as checkpoint_rows and gate_REVIEW.
+      function escaped_pipe(s,   t) { t = s; sub(/\\+$/, "", t); return (length(s) - length(t)) % 2 }
+      function split_row(line,   raw, rawn, n, i) {
+        sub(/[ \t\r]+$/, "", line)
+        delete fields
+        rawn = split(line, raw, "|")
+        for (i = 1; i <= rawn; i++) {
+          if (n > 0 && escaped_pipe(fields[n])) { sub(/\\$/, "|", fields[n]); fields[n] = fields[n] raw[i] }
+          else { fields[++n] = raw[i] }
         }
-        if (col) next
+        return n - (fields[n] == "")
       }
-      col && /^[ \t]*\|/ {
-        cell = $col; gsub(/^[ \t]+|[ \t]+$/, "", cell)
+      function separator(line) { return line ~ /^\|([ \t]*:?-+:?[ \t]*\|)*[ \t]*:?-+:?[ \t]*(\|[ \t]*)?\r?$/ }
+      { text = $0; sub(/^([ \t>]|[-+*][ \t]|[0-9]+[.)][ \t])*/, "", text); row = text ~ /^\|/; blank = $0 ~ /^[ \t\r]*$/ }
+      # The marked table: 1 wants the header, 2 the separator, 3 the first row, 4 more rows, 5 ended.
+      /^ ? ? ?<!-- sdd:docs-checklist -->[ \t]*\r?$/ { marked = 1; col = 0; next }
+      marked && marked < 6 {
+        if (blank) {
+          if (marked == 2 || marked == 3) broken = 1
+          if (marked == 4) marked = 5
+        } else if (marked == 5) {
+          if (row) broken = 1
+          marked = 6
+        } else {
+          width = split_row($0)
+          if ($0 !~ /^ ? ? ?\|/ || (marked > 1 && width != header_width)) broken = 1
+          if (marked == 1) {
+            header_width = width; names = 0
+            for (i = 2; i <= width; i++) {
+              cell = fields[i]; gsub(/^[ \t]+|[ \t]+$/, "", cell); gsub(/[*`]/, "", cell)
+              names += cell == "Status"
+            }
+            if (names != 1) broken = 1
+          }
+          if (marked == 2 && !separator(text)) broken = 1
+          if (marked < 4) marked++
+        }
+      }
+      !row { col = 0; next }
+      { width = split_row(text) }
+      !col {
+        for (i = 2; i <= width; i++) {
+          cell = fields[i]
+          gsub(/^[ \t]+|[ \t]+$/, "", cell); gsub(/[*`]/, "", cell)
+          if (cell == "Status") { col = i; found = after_header = 1; break }
+        }
+        next
+      }
+      # Only the line right below the header can be the separator: dashes further down are a Status.
+      after_header { after_header = 0; if (separator(text)) next }
+      {
+        cell = fields[col]
+        gsub(/^[ \t]+|[ \t]+$/, "", cell)
         # The value as the author wrote it (yokoten of #50): `✅` in a code span or **n/a** in bold
         # is that value. ASCII class only — mawk is byte-oriented, and a class holding ✅ would
         # match its bytes, not the character (CLAUDE.md). A cell that was ONLY markup is not an
         # empty cell: stripped to nothing it would be skipped below as if the row were not there,
         # so it is pending, quoted as written (review r1 of 20260926).
         raw = cell; gsub(/[*`]/, "", cell)
-        if (cell == "" && raw != "") { print "P|" raw; next }
-        if (cell == "") { print "P|(empty)"; next }
-        # `:?-+:?` — with a formatter-aligned separator (`|:---:|`) the Status column of the
-        # separator row read as a pending Status, and gate_DOCS failed a drift checklist with
-        # nothing pending in it. Same regex in checkpoint_rows and gate_REVIEW.
-        if (cell ~ /^:?-+:?$/) next
-        if (cell == "✅" || cell == "n/a" || cell == "N/A") next
-        if (cell == "⛔" || cell == "⛔\357\270\217") {
+        if (cell == "") { out = out "P|" (raw == "" ? "(empty)" : raw) "\n"; next }
+        has_status = 1
+        if (cell == "n/a" || cell == "N/A" || (cell == "✅" && !include_completed)) next
+        if (cell == "✅" || cell == "⛔" || cell == "⛔\357\270\217") {
           # One ⛔ row may name several documents (`a.md`, `.claude/rules/b.md`): each is its own
           # B| line, because the hat may write one and not the other, and the proposal and the PR
           # must name each (review r2 of the codereview fixes). A row that yields no name at all —
@@ -2593,20 +2650,25 @@ docs_checklist_rows() {
           # `printed` state the ⛔ vanished and the gate passed (review r3). DECLARED LIMIT: every
           # comma splits, so a "document, location" cell yields the location as a document too —
           # sdd-docs is told to keep one document per ⛔ cell and the location in Evidence.
-          doc = $3; gsub(/[*`]/, "", doc)
+          tag = cell == "✅" ? "C" : "B"
+          doc = fields[3]
+          gsub(/[*`]/, "", doc)
           nd = split(doc, docs, ","); printed = 0
           for (k = 1; k <= nd; k++) {
             one = docs[k]; gsub(/^[ \t]+|[ \t]+$/, "", one)
-            if (one != "") { print "B|" one; printed = 1 }
+            if (one != "") { out = out tag "|" one "\n"; printed = 1 }
           }
-          if (!printed) print "B|"
+          if (tag == "B" && !printed) out = out "B|\n"
           next
         }
-        print "P|" cell
+        out = out "P|" cell "\n"
       }
-      col && !/^[ \t]*\|/ { exit }   # the table ended
-      END { if (!col) print "N|" }
-    ' "$1"
+      END {
+        if (!found || broken || (marked && marked < 4)) { print "N|"; exit }
+        printf "%s", out
+        if (include_completed && !has_status) print "N|"
+      }
+    ' <<< "$report"
 }
 
 # k8_base_refusal — the reason a mission on the base branch promises a KAIZEN_LOG entry nobody can
@@ -2643,9 +2705,6 @@ gate_DOCS() {
   if [ -n "$(cd "$REPO_ROOT" && git status --porcelain --untracked-files=all -- "$d")" ]; then
     GATE_WHY="45-docs.md is not committed — a DOCS session that died leaves it on disk; the DOCS phase runs again and commits it with the docs it describes"; return 1
   fi
-  if ! grep -qiE 'drift' "$d"; then
-    GATE_WHY="45-docs.md has no drift checklist"; return 1
-  fi
   # Every area touched must be ✅ or a justified n/a — one pending item fails the gate.
   #
   # Reads the `Status` COLUMN of the drift table, locating it by header position. The previous
@@ -2662,7 +2721,14 @@ gate_DOCS() {
   # author wrote it, markup stripped. VS16 (U+FE0F) after the ⛔ is the same value, as some editors
   # write it.
   local rows row pending_cell="" pending_n=0 blocked_docs=() no_status=0
-  rows="$(docs_checklist_rows "$d")"
+  rows="$(docs_checklist_rows "$d")" || { GATE_WHY="could not read 45-docs.md"; return 1; }
+  if [[ "$rows" == M\|* ]]; then
+    GATE_WHY="45-docs.md ${rows#M|}"
+    return 1
+  fi
+  if ! grep -qiE 'drift' "$d"; then
+    GATE_WHY="45-docs.md has no drift checklist"; return 1
+  fi
   # Admission written POSITIVELY (CLAUDE.md): only a `B|` row is a ⛔; every other line the awk
   # prints is pending, tagged or not — an untagged line dropped here would pass the gate in silence,
   # which is how the markup-only branch read the first draft of this loop. And pending is decided on
@@ -3183,9 +3249,13 @@ gate_PR() {
   local docs=() kit_n=0 kit_k=0 blocked_body
   if [ "$pr_live_state" != MERGED ]; then
     if [ -f "$docs_file" ]; then
-      rows="$(docs_checklist_rows "$docs_file")"
+      rows="$(docs_checklist_rows "$docs_file")" || { GATE_WHY="could not read 45-docs.md"; return 1; }
       while IFS= read -r row; do
-        case "$row" in B\|*) doc="${row#B|}" ;; *) continue ;; esac
+        case "$row" in
+          B\|*) doc="${row#B|}" ;;
+          M\|*) GATE_WHY="45-docs.md ${row#M|}"; return 1 ;;
+          *) continue ;;
+        esac
         # An unnamed ⛔ is gate_DOCS's refusal, and an empty pattern would match any body.
         [[ "$doc" =~ [[:alnum:]] ]] || continue
         docs+=("$doc")
@@ -3511,7 +3581,7 @@ qa_substep() {
   # writes `skipped` or, when the diff touched the interface, `blocked`. Literal on purpose: any
   # other spelling keeps the route of today, because a loose reading would skip a real QA.
   if [ "$(frontmatter "$MISSION_DIR/00-missao.md" qa)" = skipped ]; then printf 'close\n'; return 0; fi
-  [ -n "$(latest_matching "$qa/charters/*.md")" ] || { printf 'plan\n'; return 0; }
+  [ -n "$(latest_matching "$qa/charters" '*.md')" ] || { printf 'plan\n'; return 0; }
   report="$(mission_qa_report)"
   if ! report_closed "$report"; then printf 'exec\n'; return 0; fi
   # The retest (ADR 0018 §2): a done F<n> after which the MISSION's report was not rewritten sends
@@ -4073,7 +4143,7 @@ handoff_tldr_ok() {   # handoff_tldr_ok <file> — sets GATE_WHY and returns 1 w
 # reached 40-review-r10.md does not answer 40-review-r2.md.
 mission_latest_handoff() {   # mission_latest_handoff [<mission dir>]
   # The QA archive travels to the publisher. Boot and census use the active handoff.
-  latest_matching "${1:-$MISSION_DIR}/[1-9][0-9]-*.md" '/29-qa-refutada-[^/]*[.]md$'
+  latest_matching "${1:-$MISSION_DIR}" '[1-9][0-9]-*.md' '/29-qa-refutada-[^/]*[.]md$'
 }
 
 # The two sections of a handoff the next phase actually boots on: what happened (`## TL;DR`) and
@@ -7392,7 +7462,7 @@ test_cmd_missing_manifest() {
 # it sorts `-V`, so r10 comes after r3.
 review_rounds_on_disk() {
   local last n
-  last="$(latest_matching "$MISSION_DIR/40-review-r*.md")"
+  last="$(latest_matching "$MISSION_DIR" '40-review-r*.md')"
   [ -n "$last" ] || { printf '0\n'; return 0; }
   n="${last##*/40-review-r}"
   n="${n%.md}"
@@ -14565,6 +14635,7 @@ main() {
     _review-suite-context) shift; review_suite_snapshot "$@" ; return $? ;;
     _review-suite-observe) shift; review_suite_observe "$@" ; return $? ;;
     _review-suite-use) shift; review_suite_use "$@" ; return $? ;;
+    _docs-proof-input) shift; docs_proof_input "$@"; return $? ;;
   esac
   if [ "${1:-}" = _test-cmd-check ]; then
     [ "$#" -eq 2 ] && ! test_cmd_looks_noop "$2"
@@ -15099,7 +15170,7 @@ blocks the transition, say what it is and stop — but do not stop to request pe
   return 1
 }
 
-# review_base_line — the ONE judgement of the delta round (ADR 0023): prints one line, by the first
+# review_base_line — the ONE judgement of the delta round (ADRs 0023 and 0037): one line, by the first
 # rule that matches. The first word is the contract (`base=<full sha>` or `full`); the rest is for
 # the human. Readers: `sdd review-base` (the worker's review act) and review_delta_prompt (phase_extra).
 # Pure: it only prints, publishes no global, and is safe to read through `$( )`. Every git capture
@@ -15109,8 +15180,8 @@ blocks the transition, say what it is and stop — but do not stop to request pe
 #   3. the latest has no reviewed_head:        → full — it has no reviewed_head:
 #   4. not 7–64 hex, or not a commit           → full — it is no commit
 #   5. not an ancestor of HEAD                 → full — not an ancestor
-#   6. a merge in <reviewed_head>..HEAD        → full — the merge would pour the base into the delta
-#   7. otherwise                               → base=<sha>
+#   6. uncertain first-parent history or a merge outside the official base → full, with a reason
+#   7. otherwise                               → base=<sha>, with any integration merge SHAs
 # Rule 2 (CodeRabbit on PR #452): a session that wrote its round and died leaves it on disk, the
 # gate refuses the tree, and the retry would review only the delta from a head no finished round
 # read. Modified, staged, untracked and ignored each print a status line; a status that fails
@@ -15119,8 +15190,9 @@ blocks the transition, say what it is and stop — but do not stop to request pe
 # takes no lock, and a plain git status refreshes the stat it recorded, so it took index.lock and
 # rewrote the index under a session committing in the same checkout. A read writes nothing.
 review_base_line() {
-  local last name v sha="" short merge st
-  last="$(latest_matching "$MISSION_DIR/40-review-r*.md")"
+  local last name v sha="" short st head shallow history previous
+  local commit parent integrated extra base="origin/$DEFAULT_BRANCH" official="" junctions=""
+  last="$(latest_matching "$MISSION_DIR" '40-review-r*.md')"
   [ -n "$last" ] || { printf 'full — no earlier round\n'; return 0; }
   name="$(basename "$last")"
   if ! st="$(GIT_OPTIONAL_LOCKS=0 git -C "$REPO_ROOT" status --porcelain --untracked-files=all --ignored -- "$last" 2>/dev/null)"; then
@@ -15140,15 +15212,55 @@ review_base_line() {
   fi
   [ -n "$sha" ] || { printf "full — the reviewed_head: of %s is no commit ('%s')\n" "$name" "$v"; return 0; }
   short="$(git -C "$REPO_ROOT" rev-parse --short "$sha" 2>/dev/null || true)"
-  if ! git -C "$REPO_ROOT" merge-base --is-ancestor "$sha" HEAD 2>/dev/null; then
+  if ! head="$(git -C "$REPO_ROOT" rev-parse --verify HEAD 2>/dev/null)"; then
+    printf 'full — cannot read HEAD after %s\n' "$name"; return 0
+  fi
+  if ! git -C "$REPO_ROOT" merge-base --is-ancestor "$sha" "$head" 2>/dev/null; then
     printf 'full — the reviewed_head: of %s (%s) is not an ancestor of HEAD\n' "$name" "$short"; return 0
   fi
-  merge="$(git -C "$REPO_ROOT" rev-list --merges -n 1 "$sha..HEAD" 2>/dev/null || true)"
-  if [ -n "$merge" ]; then
-    printf 'full — merge %s entered after %s\n' "$(git -C "$REPO_ROOT" rev-parse --short "$merge" 2>/dev/null || true)" "$name"
-    return 0
+  if ! shallow="$(git -C "$REPO_ROOT" rev-parse --is-shallow-repository 2>/dev/null)" || [ "$shallow" != false ]; then
+    printf 'full — cannot verify complete history after %s\n' "$name"; return 0
   fi
-  printf 'base=%s — %s reviewed this head; its findings are the open ones\n' "$sha" "$name"
+  if ! history="$(git -C "$REPO_ROOT" rev-list --first-parent --parents --reverse "$sha..$head" 2>/dev/null)"; then
+    printf 'full — cannot read first-parent history after %s\n' "$name"; return 0
+  fi
+
+  # The first parent of the oldest entry has to be the reviewed head. An ordinary ancestry
+  # check also accepts a head reachable only through a merge's integrated parent.
+  previous="$sha"
+  while IFS=' ' read -r commit parent integrated extra; do
+    [ -n "$commit" ] || continue
+    if [ "$parent" != "$previous" ]; then
+      printf 'full — the reviewed_head: of %s is outside the first-parent chain of HEAD\n' "$name"; return 0
+    fi
+    previous="$commit"
+    [ -n "$integrated" ] || continue
+    short="$(git -C "$REPO_ROOT" rev-parse --short "$commit" 2>/dev/null)" || short="$commit"
+    if [ -n "$extra" ]; then
+      printf 'full — merge %s has more than two parents after %s\n' "$short" "$name"; return 0
+    fi
+    # The base of the PR is on origin. A divergent local branch cannot establish provenance.
+    if [ -z "$official" ] &&
+       ! official="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "refs/remotes/${base}^{commit}" 2>/dev/null)"; then
+      printf 'full — merge %s cannot be verified against %s after %s\n' "$short" "$base" "$name"; return 0
+    fi
+    if git -C "$REPO_ROOT" merge-base --is-ancestor "$integrated" "$official" 2>/dev/null; then
+      junctions+=" $commit"
+    else
+      if [ "$?" -eq 1 ]; then
+        printf 'full — merge %s is outside %s after %s\n' "$short" "$base" "$name"
+      else
+        printf 'full — merge %s cannot be verified against %s after %s\n' "$short" "$base" "$name"
+      fi
+      return 0
+    fi
+  done <<< "$history"
+  if [ "$previous" != "$head" ]; then
+    printf 'full — cannot read first-parent history after %s\n' "$name"; return 0
+  fi
+  printf 'base=%s — %s reviewed this head; its findings are the open ones' "$sha" "$name"
+  if [ -n "$junctions" ]; then printf ' — integration merges:%s' "$junctions"; fi
+  printf '\n'
 }
 
 # sdd review-base <mission> — print review_base_line for the mission and exit 0 (`full` is an
@@ -15189,7 +15301,8 @@ review_commits_without_increment() {
 # only prints. The two literals the probes read (`/codereview:codereview base=<sha>` and
 # `read <round> for the findings it left open`; `FULL round (<why>)`) each stay on one line.
 review_delta_prompt() {
-  local line sha round unlinked
+  local line sha round unlinked integrations
+  local -a junctions
   line="$(review_base_line)"
   case "${line%% *}" in
     base=*)
@@ -15197,6 +15310,13 @@ review_delta_prompt() {
       round="$(awk '{print $3}' <<< "$line")"
       printf '\nThis is a DELTA round. Invoke /codereview:codereview base=%s — the argument, not this\n' "$sha"
       printf 'sentence, limits the skill to the delta — and read %s for the findings it left open.\n' "$round"
+      integrations="${line##* — integration merges: }"
+      if [[ "$integrations" =~ ^[0-9a-f]{40,64}(\ [0-9a-f]{40,64})*$ ]]; then
+        IFS=' ' read -r -a junctions <<< "$integrations"
+        printf 'Focus on the mission changes and inspect every integration junction:\n'
+        printf 'git show --remerge-diff %s\n' "${junctions[@]}"
+        printf 'Record the scope, junction SHAs and the result of each inspection, including an empty diff.\n'
+      fi
       printf 'A finding in code the delta did not touch goes to the TODO_FILE, never to an R<n>; the one\n'
       printf 'read outside the delta is a grep for the old spelling of an interface the delta changed.\n'
       if ! unlinked="$(review_commits_without_increment "$sha")"; then
@@ -15497,6 +15617,32 @@ review_suite_produce() {
   [ "$(git -C "$REPO_ROOT" rev-parse HEAD)" = "$head" ] || return 1
   printf 'TEST_CMD %s completed on %s (rc 0), see %s\n' "$TEST_CMD" "$head" "$LAST_CHECK_LOG" >&2
   review_suite_offer worker
+}
+
+# The worker supplies Git blobs. Keep the checklist and proposal boundaries of gate_DOCS here.
+docs_proof_input() {
+  [ "$#" = 1 ] || return 2
+  local report rows
+  case "$1" in
+    proposals)
+      report="$(cat)" || return 1
+      rows="$(docs_checklist_rows /dev/stdin 1 <<< "$report")" || return 1
+      printf '%s\n' "$rows"
+      awk "$FENCE_AWK"'
+        { fence_line($0) }
+        !fence && /^[[:space:]]*<!-- sdd:proposed -->[[:space:]]*$/ { on = 1; print "L|"; next }
+        on && !fence && /^## / { on = 0 }
+        on { print "L|" $0 }
+      ' <<< "$report"
+      ;;
+    headings)
+      awk "$FENCE_AWK"'
+        { fence_line($0) }
+        !fence && /^ ? ? ?#+([ \t\r]|$)/ { print NR }
+      '
+      ;;
+    *) return 2 ;;
+  esac
 }
 
 { main "$@"; exit $?; }

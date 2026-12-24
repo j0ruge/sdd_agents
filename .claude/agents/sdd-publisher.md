@@ -112,10 +112,12 @@ target repo. Fill it **from what is in the handoffs**, inventing nothing and sof
 - **decisions for a human** — the union of the open questions from every handoff, as a checklist.
   This section is why the pipeline does not stall on human judgement: it arrives together with the
   code, in the right place to decide. It also carries every `⛔` row of `45-docs.md`, with its
-  proposed text quoted, as a checklist item the human applies before the merge — a path the
+  proposed text and each location quoted, as a checklist item the human applies before the merge — a path the
   harness refused the DOCS session, which only the human may write. One item per document, the
   `⛔` and the document's name on the same line (`- [ ] ⛔ \`<document>\` — …`): the runner reads
-  the body back, and a `⛔` document not named on a `⛔` line fails `gate_PR`. Check each question
+  the body back, and a `⛔` document not named on a `⛔` line fails `gate_PR`. Keep the item and
+  its quoted excerpts in the body after application. If approved wording changes, carry the revised
+  proposal from `45-docs.md` into the same item. Check each question
   of `00-missao.md` against the later handoffs: one a later handoff answered stays in the list,
   ticked (`- [x]`), with the answer in one line and the file that gave it — it never disappears;
   the others stay `- [ ]`;
