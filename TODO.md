@@ -37,12 +37,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Sensores que faltam
 
-- [ ] **A sonda de HUP da suíte pode acusar processos após a saída** —
-  `tests/check-health.sh:2202` (`POOL_LEFT`) — O TEST_CMD deu rc 1 após contar três processos com a suíte já encerrada.
-  O reteste isolado passou. Direção: registrar estado e parentesco dos processos contados quando a sonda falhar.
-  Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md`
-  — descoberto por `sdd-qa` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
-
 - [ ] **A sonda do fechamento de QA perde a sessão esperada de DOCS** —
   `tests/check-autonomy.sh:1816` (`the fixture walked QA`) — Uma execução registrou QA, EXEC e REVIEW.
   O recorte passou três vezes com a base e três com o conserto do R7. Direção: preservar a saída de

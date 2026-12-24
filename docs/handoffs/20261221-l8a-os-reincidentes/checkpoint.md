@@ -1,6 +1,6 @@
 ---
 missao: 20261221-l8a-os-reincidentes
-atualizado: 2026-12-24 17:48
+atualizado: 2026-12-24 17:50
 ---
 
 # Checkpoint — Os reincidentes
@@ -31,7 +31,6 @@ atualizado: 2026-12-24 17:48
 | F5 | Detectar a marca duplicada em cerca após marcador de lista ordenada, conforme o F5 do `30-handoff-qa.md` | `g=$(bash tests/check-gates.sh) && w=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    DOCS refuses a duplicate marker in a fence after a bare ordered list marker' <<< "$g"; true) && b=$(grep -Fxc '  ok    a duplicate marker after a bare ordered list marker holds DOCS → DOCS' <<< "$g"; true) && c=$(grep -Fxc '  ok    pr-ready refuses a duplicate marker in a fence after a bare ordered list marker' <<< "$w"; true) && echo "$a $b $c"` → `1 1 1` | done | 4bdd6a0a |
 | F6 | Recusar marca duplicada em cerca após marcador de lista não ordenada, conforme o F6 do `30-handoff-qa.md` | `g=$(bash tests/check-gates.sh) && w=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    DOCS holds the phase for duplicate checklist markers in bare bullet items' <<< "$g"; true) && b=$(grep -Fxc '  ok    pr-ready refuses duplicate checklist markers in bare bullet items at the published head' <<< "$w"; true) && echo "$a $b"` → `1 1` | done | cc10ef95 |
 | R10 | Preservar a checklist legada quando uma cerca de lista segue um título Setext, uma linha temática ou um comentário HTML | `g=$(bash tests/check-gates.sh) && w=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    DOCS reads the legacy checklist after list fences at block boundaries' <<< "$g"; true) && b=$(grep -Fxc '  ok    pr-ready reads the published legacy checklist after list fences at block boundaries' <<< "$w"; true) && echo "$a $b"` → `1 1` | done | f12c243d |
-| F7 | Reconhecer tabelas em itens consecutivos de lista conforme o F7 do `30-handoff-qa.md` e repetir DOCS e `pr-ready` com as tabelas completas e o segundo exemplo pendente | `g=$(bash tests/check-gates.sh) && w=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    DOCS accepts complete checklists in consecutive list items' <<< "$g"; true) && b=$(grep -Fxc '  ok    pr-ready checks consecutive list-item tables at the published head' <<< "$w"; true) && echo "$a $b"` → `1 1` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
