@@ -91,7 +91,8 @@ O revisor passa `--verified-inputs <sha>:<ids>` com os IDs cuja declaração ele
 contra os insumos completos. O SHA deve ser o HEAD revisado. Sem essa confirmação e uma
 prova compatível, o sensor executa a célula. A chamada `--green <checkpoint>` mede todas
 as linhas concluídas. Nas duas, um sensor pedido por várias células roda uma vez só, quando cada uma
-começa por `o=$(bash tests/check-<nome>.sh 2>&1); …`. Guarde os registros `sdd:check-evidence` produzidos pelo sensor no relatório
+começa por `o=$(bash tests/check-<nome>.sh 2>&1); …`, tudo está commitado e os Checks podem rodar lado a
+lado (no kit, ou com `SDD_TEST_JOBS` acima de 1). Guarde os registros `sdd:check-evidence` produzidos pelo sensor no relatório
 da rodada, entre `<!-- sdd:review-evidence-v1 -->` e `<!-- /sdd:review-evidence-v1 -->`.
 A evidência vincula a rodada ao SHA revisado e usa os arquivos inteiros, incluindo o instrumento.
 

@@ -2214,6 +2214,22 @@ for POOL_CASE in 'INT group' 'INT pid' 'TERM pid' 'HUP pid'; do
   fi
 done
 
+# POOL_PIDS keeps the number of a step that ended, and the system may have given it to a program of
+# somebody else's: here, one that is alive and is no child of the shell that stops the pool.
+sleep 60 & POOL_OTHER=$!
+POOL_GOT="$(timeout 20 bash -c '
+  . "$1"; ( pool_child; exec sleep 61 ) & own=$!
+  POOL_PIDS=("$2" "$own"); pool_stop; wait "$own" 2>/dev/null
+  if kill -0 "$own" 2>/dev/null; then echo "own alive"; else echo "own gone"; fi' _ "$ROOT/tests/pool.sh" "$POOL_OTHER" 2>&1)" || true
+if kill -0 "$POOL_OTHER" 2>/dev/null; then POOL_GOT+=', other alive'; else POOL_GOT+=', other gone'; fi
+kill "$POOL_OTHER" 2>/dev/null || true; wait "$POOL_OTHER" 2>/dev/null || true
+if [ "$POOL_GOT" = 'own gone, other alive' ]; then
+  pass "surface: stopping the pool ends its own steps and no process that took the number of a finished one"
+else
+  fail "surface: stopping the pool ends its own steps and no process that took the number of a finished one" \
+       'own gone, other alive' "$POOL_GOT"
+fi
+
 # How many at once is the machine's answer: a third of its cores, six at most, and one at a time,
 # said, when memory or disk is short. The machine is three commands on PATH, faked here.
 POOL_BIN="$WORK/pool-bin"; mkdir -p "$POOL_BIN"

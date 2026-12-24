@@ -98,11 +98,16 @@ pool_tree() { # pool_tree <pid> — it and every descendant, the deepest first
 }
 
 # pool_stop — ends the subshells in POOL_PIDS and everything below them, by pid: they share the group
-# of whoever called this program. Two seconds to leave, then SIGKILL.
+# of whoever called this program. Two seconds to leave, then SIGKILL. Only what is still a child of this
+# shell: the number of a step that ended may belong to somebody else's program by now.
 pool_stop() {
-  local pid _
+  local pid _ shell=$BASHPID children
   local -a all=()
-  for pid in ${POOL_PIDS[@]+"${POOL_PIDS[@]}"}; do mapfile -t -O "${#all[@]}" all < <(pool_tree "$pid"); done
+  children=" $(pgrep -P "$shell" | tr '\n' ' ')"
+  for pid in ${POOL_PIDS[@]+"${POOL_PIDS[@]}"}; do
+    [[ "$children" == *" $pid "* ]] || continue
+    mapfile -t -O "${#all[@]}" all < <(pool_tree "$pid")
+  done
   [ "${#all[@]}" -gt 0 ] || return 0
   kill -TERM "${all[@]}" 2>/dev/null || true
   for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "${all[@]}" 2>/dev/null || return 0; sleep 0.2; done
