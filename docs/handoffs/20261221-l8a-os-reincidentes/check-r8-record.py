@@ -133,7 +133,7 @@ def verify_open_issue(todo):
     # Depois do merge da L8a o dono tirou a #533 da lista aberta (triagem de 2026-12-22). O registro
     # decidido vale no lugar do item só se nomear a issue e o inventário das lacunas.
     decided = todo.partition("<!-- sdd:decided -->")[2].splitlines()
-    closed = [line for line in decided if "issue #533 " in line and f"{MISSION.name}/{RECORD}" in line]
+    closed = [line for line in decided if line.startswith("- **") and "issue #533 " in line and f"{MISSION.name}/{RECORD}" in line]
     if not matches and len(closed) == 1:
         return "decidida"
     require(len(matches) == 1, "a #533 deve constar uma única vez como item aberto do TODO")
@@ -162,6 +162,7 @@ def selftest_open_issue():
         ("retirado", ""),
         ("resolvido", item + resolution),
         ("decidido sem o inventário", decided + "sem prova (2026-12-24)\n"),
+        ("citado sem registro", "## Decidido\n<!-- sdd:decided -->\n> Referência: issue #533 — " + record),
     ):
         try:
             verify_open_issue(section + body)
