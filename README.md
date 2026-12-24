@@ -319,3 +319,22 @@ the projected TODO for the exact base and head before each push.
 and its own suite calls `sed -i` with no argument and `grep -P`. `sdd preflight` measures these
 behaviours instead of trusting executable names. Installing GNU tools on macOS addresses those
 userland differences, but does not provide the Linux subreaper required for coordinated commands.
+
+## Honorable mention: CompozyOS
+
+[CompozyOS](https://github.com/compozy/compozy), created by [Pedro Nauck](https://github.com/pedronauck), is this
+kit's source of inspiration. What his work has already improved here:
+
+- **The suite is not run twice for nothing.** CompozyOS keeps the proof of a green test run and skips what already
+  passed ([`gate.sh`](https://github.com/compozy/compozy/blob/0807f002219452a1cb14dfe6de02f2f3ba2012fa/scripts/gate.sh#L218-L276)).
+  Adapted here, the runner tells the next EXEC or QA session that `TEST_CMD` has just passed on that same commit
+  ([#645](https://github.com/j0ruge/sdd_agents/pull/645)). In the mission that motivated it, 10 of the 11 QA sessions
+  had repeated a suite of about 31 minutes with no new commit in between.
+- **QA walks journeys like a person.** The `qa-report` and `qa-execution` skills behind `QA:plan` and `QA:exec` are
+  [Pedro Nauck's](https://github.com/pedronauck/skills), installed separately.
+
+Four more ideas are approved and not built yet: closing a class of defect instead of one case per round, watching for
+a silent session instead of a long one, a closed format for the contracts a gate reads, and a kit version pinned per
+run. The kit adapts the ideas and stays a script without a daemon, a database or screens. The
+[study](docs/superpowers/specs/2026-12-24-a-direcao-do-compozyos.md) (in Portuguese) says what was read, what was
+measured and what we chose not to copy.
