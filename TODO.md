@@ -174,7 +174,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Comentário e registro
 
 - [ ] **O bloco de reprodução do F3 da L8a aceita outro motivo de recusa** —
-  `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md:443` (`not-ready docs:`)
+  `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md:480` (`not-ready docs:`)
   Com marca duplicada, a variante marcada termina com rc 0 sem verificar a pendência real.
   Direção: exigir o motivo de pendência e o SHA publicado nas duas variantes da receita.
   Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/40-review-r4.md`
@@ -195,7 +195,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-qa` na missão `20261221-l8a-os-reincidentes` (2026-12-23)
 
 - [ ] **O zero do cadastro de bugs do F1 da L8a carece da saída da consulta** —
-  `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md:168`
+  `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md:197`
   (`cadastro de`) — a frase afirma zero bugs abertos vinculados ao F1 sem registrar a consulta.
   Direção: vincular o comando e seu resultado no SHA avaliado, incluindo o zero.
   Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/40-review-r2.md`
