@@ -173,6 +173,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
+- [ ] **O roteiro de EXEC da L8a ainda admite a segunda marca em código recuado** —
+  `docs/handoffs/20261221-l8a-os-reincidentes/20-handoff-exec.md:286` (`leitura válida`)
+  Com duas linhas marcadas, o reteste manteve DOCS e o worker recusou com rc 1 por duplicidade.
+  Direção: alinhar o resultado esperado do controle à regra final do reteste da QA.
+  Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/40-review-r6.md`
+  — descoberto por `sdd-reviewer` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
+
 - [ ] **O bloco de reprodução do F3 da L8a aceita outro motivo de recusa** —
   `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md:480` (`not-ready docs:`)
   Com marca duplicada, a variante marcada termina com rc 0 sem verificar a pendência real.
