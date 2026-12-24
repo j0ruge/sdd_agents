@@ -1,6 +1,6 @@
 ---
 missao: 20261221-l8a-os-reincidentes
-atualizado: 2026-12-24 08:10
+atualizado: 2026-12-24 09:04
 ---
 
 # Checkpoint — Os reincidentes
@@ -26,6 +26,7 @@ atualizado: 2026-12-24 08:10
 | F3 | Recusar o falso `ready` quando a única marca está no exemplo cercado, conforme o F3 do `30-handoff-qa.md` | `o=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    pr-ready refuses pending DOCS behind a fenced checklist marker' <<< "$o"; true) && b=$(grep -Fxc '  ok    pr-ready reads the checklist under its marker' <<< "$o"; true) && echo "$a $b"` → `1 1` | done | 46973e63 |
 | R7 | Recusar a checklist DOCS marcada sem linha separadora e repetir a jornada com tabela válida | `g=$(bash tests/check-gates.sh) && w=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    DOCS refuses a marked checklist without a separator' <<< "$g"; true) && b=$(grep -Fxc '  ok    pr-ready refuses a marked checklist without a separator' <<< "$w"; true) && c=$(grep -Fxc '  ok    pr-ready reads the checklist under its marker' <<< "$w"; true) && echo "$a $b $c"` → `1 1 1` | done | 1767f1b6 |
 | F4 | Manter DOCS quando a checklist marcada não tem linhas de dados, conforme o F4 do `30-handoff-qa.md` | `o=$(bash tests/check-gates.sh) && a=$(grep -Fxc '  ok    DOCS refuses a marked checklist without data rows' <<< "$o"; true) && b=$(grep -Fxc '  ok    a marked checklist without data rows holds DOCS → DOCS' <<< "$o"; true) && c=$(grep -Fxc '  ok    a populated marked checklist advances to PR → PR' <<< "$o"; true) && echo "$a $b $c"` → `1 1 1` | done | 550a44e7 |
+| R8 | Ler a checklist DOCS marcada como uma tabela fechada e recusar toda forma que fuja dela | `g=$(bash tests/check-gates.sh) && w=$(bash tests/check-worker.sh) && a=$(grep -Fxc '  ok    DOCS refuses a marked checklist that is not one closed table' <<< "$g"; true) && b=$(grep -Fxc '  ok    pr-ready refuses a marked checklist that is not one closed table' <<< "$w"; true) && c=$(grep -Fxc '  ok    pr-ready reads the checklist under its marker' <<< "$w"; true) && echo "$a $b $c"` → `1 1 1` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
