@@ -2,9 +2,9 @@
 missao: 20261221-l8a-os-reincidentes
 fase: EXEC
 status: done
-sessao: 01a2a8d0-aeb1-7f12-bdde-b2a4d15aa46d
-data: 2026-12-24 13:28
-gate: No conteúdo de 4bdd6a0adb1e791b6ff79282873127fdc6455a9e, bash tests/run-all.sh deu rc 0 em 23 etapas e as três asserções da célula F5 deram 1 1 1. bash tests/check-todo.sh --anchors TODO.md conferiu 79 âncoras sem desvios.
+sessao: 01a2a8fb-870d-7de0-9ee1-294eea1d7491
+data: 2026-12-24 14:17
+gate: "No conteúdo de `cc10ef9553c65f1ae36b14b3f77ddb004b0b4ed8`, `bash tests/run-all.sh` deu rc 0 em 23 etapas e as duas asserções da célula F6 deram `1 1` na saída dessas etapas. `bash tests/check-todo.sh --anchors TODO.md` conferiu 79 âncoras sem desvios."
 ---
 
 # Handoff — EXEC — Os reincidentes
@@ -14,16 +14,16 @@ gate: No conteúdo de 4bdd6a0adb1e791b6ff79282873127fdc6455a9e, bash tests/run-a
 
 ## TL;DR
 
-O F5 detecta a marca duplicada em uma cerca que inicia um item como `10.`.
-O runner permanece em `DOCS` e o worker recusa a prontidão do PR simulado #412.
-A suíte passou em 23 etapas. QA começa pelo F5 e pelos três controles registrados.
+O F6 detecta marcas duplicadas em cercas após `-`, `+` e `*` isolados. O runner mantém
+a fase em `DOCS` e o worker recusa o PR simulado #412 com o SHA publicado.
+A suíte passou em 23 etapas. QA começa pelo F6 e pelos controles registrados.
 
 ## Estado do repo
 
 - **Branch** `codex/l8a-os-reincidentes`, sem upstream configurado.
-- **Commit do conserto** `4bdd6a0a` — detecta marca duplicada após marcador de lista ordenada.
-- **Árvore durante a suíte** alterações do F5 sobre `5e82d3f0feda181f35745c774ab6a6bc149780b0`, commitadas em `4bdd6a0a`.
-- **Suíte** `bash tests/run-all.sh` → rc 0 em 23 etapas, 168 sondas do worker e 1075 âncoras do catálogo.
+- **Commit do conserto** `cc10ef95` — detecta marca duplicada após marcador de lista não ordenada.
+- **Árvore durante a suíte** alterações do F6 sobre `1691caaa096b33c5d01bf538be25d34d5fa4c1b4`, commitadas em `cc10ef95`.
+- **Suíte** `bash tests/run-all.sh` → rc 0 em 23 etapas, 175 sondas do worker e 1075 âncoras do catálogo.
   Os três casos nativos do Codex exigem opt-in.
 - **E2E** `E2E_CMD` vazio. As jornadas usaram Git local e o PR simulado #412.
 
@@ -210,6 +210,24 @@ A suíte passou em 23 etapas. QA começa pelo F5 e pelos três controles registr
   O runner também conferiu que um marcador vazio preserva o parágrafo anterior.
 - A atualização das 14 referências deslocadas do TODO deixou as 79 âncoras válidas.
 
+### Retorno da QA — F6
+
+- `cc10ef95` — O leitor compartilhado passa a registrar a margem de um item que começa
+  com `-`, `+` ou `*` isolado. O manual do pipeline e o guia do worker documentam que
+  a checagem de duplicidade inclui cercas nesses itens.
+- No HEAD de partida `1691caaa096b33c5d01bf538be25d34d5fa4c1b4`, os recortes das duas suítes até as asserções do
+  F6 deram rc 1. Os três marcadores produziram fase `PR`, `DOCS: drift checklist complete`
+  e `ready <sha>` com rc 0.
+- Na suíte verde, `phase` devolveu `DOCS` e `why DOCS` informou
+  `has multiple sdd:docs-checklist markers` nas três variantes. O `pr-ready` devolveu
+  rc 1 e `not-ready docs` com o mesmo motivo e o SHA publicado no PR simulado #412.
+  As duas asserções da célula F6 deram `1 1`.
+- Os controles passaram antes e depois do conserto. Um item `- Example` com marca
+  duplicada foi recusado. Um item `-` com cerca sem marca e um `+` isolado após
+  um parágrafo permitiram avançar. Os casos anteriores do F5 também passaram.
+- Duas referências do TODO acompanharam o deslocamento de linhas no teste do worker.
+  O verificador conferiu as 79 âncoras.
+
 ## Artefatos
 
 | Arquivo | O que contém |
@@ -244,7 +262,13 @@ Leia [00-missao.md](00-missao.md), [01-plano.md](01-plano.md) e
 rode `bash tests/run-all.sh` e
 `bash tests/check-checkpoint.sh --green docs/handoffs/20261221-l8a-os-reincidentes/checkpoint.md`.
 
-Comece pela célula F5 do checkpoint e pelo roteiro da QA. O relatório que começa com
+Comece pela célula F6 do checkpoint e pelo roteiro da QA. Confira `DOCS` e o motivo
+de duplicidade em cada variante com `-`, `+` e `*` isolados. Repita a recusa com
+rc 1 e o SHA publicado no PR simulado #412, além dos controles de item com texto,
+cerca sem marca e parágrafo.
+[Roteiro do F6](30-handoff-qa.md#f6--marca-duplicada-em-cerca-após-marcador-de-lista-não-ordenada)
+
+Repita a célula F5 do checkpoint e o roteiro da QA. O relatório que começa com
 `10.` e contém duas marcas deve manter a fase em `DOCS`. Confira o diagnóstico em `sdd why` e
 a recusa de `pr-ready` com rc 1 e o SHA do PR simulado #412. Repita também os três
 controles do F5. As fixtures das duas suítes montam os repositórios e o PR localmente.
