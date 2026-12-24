@@ -170,6 +170,18 @@ Pela régua do dono, só HIGH ou MEDIUM com confiança abre rodada. Os três LOW
 2. `check-r8-record.py`: frase que valha para a #533 aberta e decidida, com o Check do R2 junto.
 3. `notas.md`: repor a linha da sonda de HUP e dizer que a nota veio direto da QA.
 
+Achados dos bots, chegados depois do parecer. Todos menores. Dois pontos do CodeRabbit sobre a regra de entrada, que
+estão só no corpo da revisão dele, também vão para a L9a: dizer onde a próxima missão procura a primeira ocorrência
+(as notas da campanha), e incluir o passo escrito do kit na régua de admissão e na triagem do `sdd-kaizen`.
+
+review-disposition review 6502034292 365448a0146fb2792abe3e316b43c2fd93f1bf29 7ed130c82c30ab42d16b31a529e0f1f2eccdd9b2 Aviso de cota do Copilot. O corpo inteiro diz que o bot não revisou, e não traz achado.
+
+review-disposition review 6502150125 85fca7538d39b557f643b37377e2264625fdbf8e 11aee6051acb6fc2901c9d47f30bb7c3d665e01c Quatro achados. O da citação foi consertado neste commit, com autoteste. Os outros três, sobre a regra de entrada nos chapéus, na busca da primeira ocorrência e na triagem, procedem, não foram consertados aqui e vão para a missão L9a.
+
+review-disposition thread PRRT_kwDOT4v71c7IwttZ 2e016ec9d11ea8735b8f3772d009329ab9ab7ffe 11aee6051acb6fc2901c9d47f30bb7c3d665e01c Procede e não foi consertado aqui. Os chapéus do executor e da QA serão alinhados na missão L9a. Registrado em checkpoint-notas.md neste commit, item a.
+
+review-disposition thread PRRT_kwDOT4v71c7Iwttb 9aeda2bc2fad09154ae4bcbf946690b9fed5365f 11aee6051acb6fc2901c9d47f30bb7c3d665e01c O verificador passou a exigir uma linha de registro, começando por "- **". O autoteste com a citação reprovava antes do conserto e passa depois.
+
 ## Boot da próxima fase
 
 1. Commitar esta rodada sem tocar caminho fora da pasta da missão, ou o `pr-ready` deixa de aceitar o `reviewed_head:`.
