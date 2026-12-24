@@ -1065,6 +1065,26 @@ the suite while a step runs (`timeout --foreground`).
 
 ---
 
+## The Checks or the suite end red only when they run side by side
+
+**Symptom:** one of these lines, in `tests/run-all.sh` or in `tests/check-checkpoint.sh --green`:
+`the tree or HEAD changed while Checks ran side by side or shared a sensor`, `<step> died without a verdict`,
+`no slot can be opened in <dir>`, or a step that is red in the suite and green when run by itself.
+
+**Cause:** steps and Checks run up to six at a time (`tests/pool.sh`). A Check that writes to the
+tree may have changed what the one beside it was reading, so no answer of that run counts. The same
+goes for a sensor whose one run answers several Checks. A step
+without a verdict was killed from outside, almost always by the kernel short of memory. The slots
+are files in `/tmp/.sdd-test-slots-<uid>`, and something took the directory away.
+
+**What you do:** run the same command with `SDD_TEST_JOBS=1`, which is the serial run. If it is green
+there, the step or the Check shares something with another one: give it a fixture of its own. If it
+is red there too, being side by side has nothing to do with it. Do not lower the number for everyone
+to hide one sensor. The note `(tests run one at a time: <reason>)` is not a failure: the machine was
+short of what the reason names, and the run took the slow way.
+
+---
+
 ## The kit's own suite is red with `kit-touched` on an assertion about something else
 
 **Symptom:** `tests/run-all.sh`, run in the kit, goes red in `check-autonomy.sh` or `check-gates.sh` on
@@ -1073,7 +1093,8 @@ and got `kind:kit-touched`, or counted fewer sessions than it expected — and t
 green when the suite runs again with the tree left alone.
 
 **Cause:** the kit was edited while its own suite ran — by you, by an editor saving a buffer, by
-another session. Those two sensors drive `sdd run`, `sdd retry` and `sdd close` with stubbed
+another session, or by a step running beside this one that makes a folder in the checkout and is
+not in `.gitignore` (`check-health.sh` names that folder). Those two sensors drive `sdd run`, `sdd retry` and `sdd close` with stubbed
 sessions and with the kit under test as `SDD_HOME` (`grep -cE '"\$SDD" (run|retry|close)\b'`: 124
 call sites in `check-autonomy.sh`, 47 in `check-gates.sh`), and the kit guard samples that checkout
 around every one of them. A file saved in the middle is, to the guard, the kit moving during a

@@ -124,7 +124,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Contrato e configuração
 
 - [ ] **A leitura de R3 aceita linhas de blocos HTML** —
-  `tests/check-checkpoint.sh:1293` (`markdown_atx(text)`) — Na r9, o leitor emitiu R3 dentro de `<pre>`.
+  `tests/check-checkpoint.sh:1297` (`markdown_atx(text)`) — Na r9, o leitor emitiu R3 dentro de `<pre>`.
   R20 retirou esse leitor da sonda de saúde. Direção: conferir o encerramento da tabela no replay atual.
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r9.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-08)
@@ -163,6 +163,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   manteve a posse do checkout enquanto `gate-qa-test` rodou por 25 min. A posse foi liberada ao sair com rc 0.
   Anunciar o início do gate e mostrar que o runner ainda detém o checkout até a conclusão da rodada.
   — descoberto pela sessão orquestradora na missão `20261217-l7c-contrato-do-planner` (2026-12-17)
+
+- [ ] **O recibo do `delegate` não mostra se o orçamento libera a retomada** —
+  `bin/sdd-worker:321` (`cmd_delegate`) — numa campanha de alvo, a delegação reassinada com os mesmos
+  tetos retornou `level full`, e o `budget` ainda devolveu `no room` (rc 1). A parada só ficou visível
+  na checagem feita pelo worker. Direção: mostrar o veredito de `budget` após assinar uma campanha
+  ativa, como diagnóstico, com o resultado da assinatura preservado.
+  — found by `Codex` na retomada de uma campanha de alvo (2026-12-20)
 
 ### Comentário e registro
 
@@ -216,7 +223,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-reviewer` na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-27)
   RECURRED 1: sdd_agents/20261130-sdd-delta-checks (2026-12-07)
 
-- [ ] **O manual do pipeline acumula o guia completo do worker** — `docs/pipeline.md:2163` (`campaign worker guide`) —
+- [ ] **O manual do pipeline acumula o guia completo do worker** — `docs/pipeline.md:2180` (`campaign worker guide`) —
   A seção do worker tem 507 linhas. Consultar só os verbos ou a prontidão de merge exige navegar pelo manual inteiro.
   Direção: extrair a seção para um guia do worker, manter um link no índice e verificar os links para os headings.
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/45-docs.md` RESOLVED by 01d30f06
@@ -352,7 +359,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
 
 - [ ] **O Check pela marca `✓` conta linhas, e não casos, e fica vermelho quando o runner pinta a marca** —
-  `tests/check-checkpoint.sh:244` (`DECLARED LIMITS of the pass mark`) — a regra 2 aceita
+  `tests/check-checkpoint.sh:246` (`DECLARED LIMITS of the pass mark`) — a regra 2 aceita
   `grep -c '^ *✓ .*REGUA-0[1-6]'`, mas o vitest 3.2.7 monta a linha com o nome completo (arquivo > describe >
   teste): numa saída sintética, essa forma deu 6 com dois ids repetidos e 6 com o id num `describe`. Com
   `FORCE_COLOR` ou `CI` no ambiente, a cor vem antes do `✓` e o Check dá 0 com o incremento certo; o `NO_COLOR`
@@ -361,7 +368,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
 
 - [ ] **Um `>/dev/null 2>&1` fora das capturas põe a regra 2 no modo estrito, e o FAIL não diz por quê** —
-  `tests/check-checkpoint.sh:1101` (`left outside the clean captures`) — num Check que lê o `$o` só por greps
+  `tests/check-checkpoint.sh:1105` (`left outside the clean captures`) — num Check que lê o `$o` só por greps
   ancorados, acrescentar `lint >/dev/null 2>&1; e=$?` faz o `grep -c . <<< "$l"`, que não lê o `$o`, dever
   âncora: "1 of 2 pattern(s) anchored". Com `2>/dev/null` no lugar, passa ("1 under the anchor rule, none
   blind"); reproduzido em quatro células mínimas. Um descarte para `/dev/null` não mistura nada que um grep
@@ -594,6 +601,42 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   e 6 do roadmap e a pasta do L8. Isso poupou ~15 minutos sem perder a prova. Sem correção verificada. Direção:
   revalidar a partir do merge da missão e exigir a medida do delta até a base final no bloco do approve
   — found by `Claude` (2026-12-17)
+
+- [ ] **Com o temporário dentro de um repositório git, a suíte fica vermelha e culpa o kit** —
+  `tests/check-worker-headless.py:1426` (`sdd-worker-full-`) — o fixture nasce no temporário herdado. Numa sessão
+  com `TEMP` e `TMP` em `~/.hermes`, que é um repositório git, o kit de fixture resolveu para esse repositório e o
+  EXEC parou em `the kit working tree at … could not be verified`. A suíte da limpeza da L7d perdeu 24 min nisso.
+  Par controlado no mesmo sha: rc 1 com as duas variáveis, rc 0 sem elas, duas vezes. Limpar só o `TMPDIR` não
+  basta. Direção: o `tests/isolate-git.sh` recusar, nomeando a causa, um temporário dentro de um checkout
+  — found by `Claude` na limpeza da missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
+- [ ] **Um comando do Claude Code durante o `review-suite` apaga a prova, e o verbo não avisa** —
+  `bin/sdd:15470` (`review_suite_observe`) — a foto do ambiente inclui o mtime de cada diretório do `PATH`, e o
+  `~/.claude/rm-guard/<id>` do Claude Code muda a cada chamada de Bash. Com a suíte verde em 26 min, o verbo saiu
+  com rc 0 e nenhum bloco. Medido: a foto muda entre duas chamadas com esse diretório e fica igual sem ele. O
+  revisor sem o bloco repete a suíte inteira. Direção: comparar nome e conteúdo em vez do mtime do diretório, e
+  dizer na stderr por que a prova não saiu
+  — found by `Claude` na limpeza da missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
+- [ ] **O ato `review` roda o `review-ci` antes da resposta dos bots, e a disposição dela refaz a suíte** —
+  `commands/sdd-worker.md:682` (`review-ci <mission-dir> <pr>`) — a ordem escrita é push, `review-ci` e
+  `review-findings --resolve`. No j0ruge/sdd_agents#628, o CodeRabbit respondeu ao `--resolve` retirando o achado, o
+  `pr-ready` cobrou a disposição desse comentário, e o commit dela mudou o head: mais 34 min de suíte. As revisões
+  do push também chegam depois dele. Sem correção verificada. Direção: esperar os bots, dispor, resolver, esperar a
+  resposta e só então rodar o `review-ci`
+  — found by `Claude` na limpeza da missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
+- [ ] **O tempo máximo de um turno do Codex é fixo no código, e o config não o muda** —
+  `bin/sdd-codex:40` (`MAX_TURN_SECONDS`) — o limite de 3600 s vale para toda fase, e o
+  `SDD_CODEX_MAX_TURN_SECONDS` só o reduz. O diário da campanha `20261117-zerar-as-issues` registra cinco sessões
+  mortas por ele (L5e, L7b e L7d), com os commits ainda no sandbox perdidos. Na L7d, um incremento que terminou
+  levou 55 min. No L8a, o dono autorizou 7200 s, e foi preciso editar a cópia do kit. Direção: uma chave no
+  `.sdd/config.sh`, com 3600 de default, validada no `load_config` e descrita no `config/schema.md`
+  — found by `Claude`, a pedido do dono, na missão `20261221-l8a-os-reincidentes` (2026-12-22)
+- [ ] **O lançamento do `/sdd-worker` só confere a missão selecionada depois do preflight inteiro** —
+  `commands/sdd-worker.md:338` (`preflight_output`) — no L8a, o `sdd preflight` rodou 26 min até `preflight ok`, e
+  só então o `next` recusou: `Run selection changed: approve L8a`. A causa era uma cópia da missão, ainda sem
+  aprovação, deixada num worktree ligado para medir os Checks: o `next` exige toda cópia aprovada, de propósito.
+  O `next`, o `run-grant` e o `codex-run` juntos levaram menos de 2 min. Direção: rodar os dois primeiros também
+  antes do preflight, manter a conferência de depois, e avisar no ato `approve` que a cópia de medição conta
+  — found by `Claude` no lançamento da missão `20261221-l8a-os-reincidentes` (2026-12-22)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->

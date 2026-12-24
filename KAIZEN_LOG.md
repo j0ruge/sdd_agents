@@ -4,6 +4,29 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-24 — A suíte e os Checks rodam lado a lado
+
+**PR** #643. Pedido do dono: no L8a, a espera por teste passou do tempo de trabalho.
+
+| Medida, na mesma máquina de 20 núcleos | Antes | Depois |
+|---|---|---|
+| Suíte inteira, 23 etapas | mediana de 31 min nas 20 conferências entre fases do L8a | 562, 421 e 442 s, rc 0 nas três |
+| Checks do L8a (`--green`) | até 82 min, em série | 1002 s lado a lado (15 Checks), 499 s com o sensor compartilhado (19 Checks), todos verdes |
+| Execuções de `check-worker.sh` e `check-gates.sh` numa leva do L8a | 17 | 2 |
+
+Em dois dias, o L8a rodou a suíte ao menos 67 vezes: 20 nas conferências e 47 dentro das sessões, contadas
+pelos comandos nos registros do harness. As medidas de 442 e 499 s são de `03c4f365`, com a máquina quase livre.
+
+Duas das cinco medidas dos Checks deram vermelho falso por prazo curto, com a máquina cheia (carga de 46 e 57).
+As esperas foram medidas de novo em `bc658e86` e `80dbee35`. As medidas seguintes passaram, mas com carga de até 24:
+o prazo novo ainda não foi provado sob carga maior.
+
+**Preço.** Um travamento de verdade no `check-worker.sh` leva até uma hora para aparecer, contra 11 min antes.
+Um teste que falha só às vezes tem menos execuções numa leva para aparecer. `SDD_TEST_JOBS=1` volta à corrida em série.
+
+**Sensores:** `tests/check-health.sh` (suíte, vagas e saída igual à da corrida em série) e `tests/check-checkpoint.sh`
+(Checks, sensor compartilhado e recusa de quem escreve na árvore).
+
 ## 2026-12-21 — L7d esclarece quando retomar e quando aguardar
 
 **Missão** `20261220-l7d-execucao-coordenacao-retomada`.
