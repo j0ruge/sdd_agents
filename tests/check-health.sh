@@ -2278,6 +2278,8 @@ link 1 0 said
 locked 1 0 said
 zero 1 2 said
 word 1 2 said'
+# Mode 500 does not stop root, who gets the slot and so the six.
+if [ "$(id -u)" = 0 ]; then POOL_WANT="${POOL_WANT/locked 1 0 said/locked 6 0}"; fi
 if [ "$POOL_GOT" = "$POOL_WANT" ]; then
   pass 'surface: the machine decides how many run at once, and a short one runs one at a time and says so'
 else
