@@ -4750,7 +4750,7 @@ r16_approval() (
   local worktree="$BOX/approval-$1" mission=fixture-approval lot=L2 base=main campaign_dir="$BOX/campaign"
   local ref="refs/remotes/origin/$base" kit="$worktree/kit" mission_dir="$worktree/$H/$mission" predecessor_merge="$A" rc=0
   mkdir -p "$mission_dir" "$worktree/.sdd" "$kit/tests"
-  touch "$mission_dir/checkpoint.md" "$worktree/.sdd/config.sh"
+  touch "$mission_dir/00-missao.md" "$mission_dir/checkpoint.md" "$worktree/.sdd/config.sh"
   printf '%s\n' "$A" > "$worktree/base"
   printf '%s\n' "$B" > "$worktree/head"
   cat > "$kit/tests/check-checkpoint.sh" <<'CHECK'
@@ -4786,7 +4786,12 @@ CHECK
       *) return 9 ;;
     esac
   }
-  sdd() { printf '%s\n' "$*" >> "$worktree/approved"; }
+  sdd() {
+    local answer
+    [ "$*" = "approve $mission" ] || return 9
+    IFS= read -r answer && [ "$answer" = y ] || return 9
+    printf '%s\n' "$*" >> "$worktree/approved"
+  }
   approval="$(awk '/^### `approve`$/ { on=1; next } on && /^### / { exit }
     on && /^\x60\x60\x60bash$/ { code=1; next } code && /^\x60\x60\x60$/ { exit } code' "$COMMAND")"
   [ -n "$approval" ] || exit 9
