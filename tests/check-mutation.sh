@@ -936,9 +936,19 @@ mut_BOOT_green_suite_uncompared() {
   sed -i '/^green_suite_note() {/,/^}/ s@ && \[ "\$(clean_head)" = "\$GREEN_SUITE_HEAD" \] || return 0$@ || return 0@' "$1"
 }
 
-# Every phase reads it, REVIEW included, beside the evidence contract that is REVIEW's own.
+# Every phase reads it, even phases that do not use the suite as their baseline.
 mut_BOOT_green_suite_every_phase() {
-  sed -i '/^green_suite_note() {/,/^}/ s@^  case "\$1" in EXEC|QA|QA:\*) ;; \*) return 0 ;; esac$@  :@' "$1"
+  sed -i '/^green_suite_note() {/,/^}/ s@^  case "\$1" in EXEC|QA|QA:\*|REVIEW) ;; \*) return 0 ;; esac$@  :@' "$1"
+}
+
+# REVIEW loses the note and repeats the suite that just ran green.
+mut_BOOT_green_suite_review_dropped() {
+  sed -i '/^green_suite_note() {/,/^}/ s@EXEC|QA|QA:\*|REVIEW)@EXEC|QA|QA:*)@' "$1"
+}
+
+# The worker runs the suite but no longer passes the note to the reviewer.
+mut_RUN_review_suite_note_dropped() {
+  sed -i '/^review_suite_produce() {/,/^}/ s@^  green_suite_note REVIEW$@  :@' "$1"
 }
 
 # Door 1 of no-work goes: cmd_run derives EXEC over an unreadable cell and buys the session, whose
@@ -8278,6 +8288,7 @@ CATALOG=(
   BOOT_green_suite_dirty_before
   BOOT_green_suite_uncompared
   BOOT_green_suite_every_phase
+  BOOT_green_suite_review_dropped
   RUN_no_work_door1_blind
   RETRY_no_work_blind
   EXEC_cell_marker_never_armed
@@ -8529,6 +8540,7 @@ CATALOG=(
   RUN_ignores_output_lang
   RUN_budget_single_ceiling
   RUN_review_ceiling_in_memory
+  RUN_review_suite_note_dropped
   RUN_autonomy_ignores_dry_run
   RUN_autonomy_null_moved_as_zero
   RUN_moved_never_true

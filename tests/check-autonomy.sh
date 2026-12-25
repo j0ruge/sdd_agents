@@ -7957,9 +7957,12 @@ assert_eq "the boot names the suite the gate ran green on this commit, and its l
 GN2="$OUTSIDE/green-qa"
 nowork_world "$GN2" "done" '{sha}' 1
 assert_eq "and the QA session opened right after gate_EXEC reads it too" "1 1 log" "$(green_note "$GN2" QA)"
-# REVIEW keeps its own evidence contract (review_suite_offer), and DOCS runs no suite.
-assert_eq "a phase that has another contract or runs no suite is told nothing" "0 0 no-log|0 0 no-log" \
+# REVIEW reads the same note, while DOCS does not need a suite baseline.
+assert_eq "the REVIEW session reads the green suite note too" "1 1 log|0 0 no-log" \
   "$(green_note "$GN2" REVIEW)|$(green_note "$GN2" DOCS)"
+reviewer="$ROOT/agents/sdd-reviewer.md"
+assert_eq "the runner carries no REVIEW suite evidence mechanism" "0 1 0 1" \
+  "$(grep -cE 'review_suite_(context|snapshot|observe|offer|use)|_review-suite-(context|observe|use)|_REVIEW_SUITE_|review_suite_capture' "$SDD") $(grep -cE '^review_suite_produce\(\)' "$SDD") $(grep -cE 'review_suite|_review-suite-use|sdd:review-suite' "$reviewer") $(grep -cFx '<!-- sdd:review-measurement -->' "$reviewer")"
 # The same sentence through a real `sdd run`: what the session is handed, not what `sdd boot` prints.
 cat > "$OUTSIDE/stub/claude" <<STUB
 #!/usr/bin/env bash

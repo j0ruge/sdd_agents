@@ -534,9 +534,9 @@ The sensor compares normalized stdout. A mismatch names the increment, expected 
 output, and command rc. No `done` row means no measurement (rc 93). The reviewer records the
 command, SHA, decision and reason for each Check, and preserves the sensor's evidence block
 with the original execution identified on reuse. The reviewer records the suite result even
-when a Check diverges. It can reuse a verified full run offered by the producer of the current
-invocation. When proof is missing or fails verification, the reviewer runs the configured suite
-in full. See [suite evidence verification](#review-suite-evidence). The executor fixes reported
+when a Check diverges. The green suite note lets the reviewer reuse the full suite for the same
+commit while Git reports a clean tree. Without an applicable note, the reviewer runs the configured
+suite in full. See [review suite evidence](#review-suite-evidence). The executor fixes reported
 drift or demonstrates in the `R<n>` commit that an updated expectation still proves the original property. The worker
 runs `TEST_CMD` independently for `local/ci` on the published PR head.
 For missions declaring `risk_links: v1`, the reviewer also compares every linked mitigation
@@ -1586,10 +1586,10 @@ the mission whole:
 The boot also carries what the runner has just measured. A gate that derives the phase runs
 `TEST_CMD`, and the session used to open on the same commit and run it again. When that run was
 green, with nothing uncommitted before it, and HEAD and the clean tree are still the same as the
-prompt is written, the boot of EXEC and QA names the commit and the log (`green_suite_note`), and the
-two hats take it as their baseline. It is a statement and not a gate: every gate still runs
-`TEST_CMD` itself. REVIEW has its own contract ("Review suite evidence", below), a retry that
-resumes a session gets another prompt, and ignored files are not looked at.
+prompt is written, the boots of EXEC, QA and REVIEW name the commit and the log
+(`green_suite_note`). The three hats take that run as their baseline. Every gate still runs
+`TEST_CMD` itself. A retry that resumes a session gets another prompt. Git status omits
+ignored files.
 
 A mission started before the split keeps its notes inside `checkpoint.md` and is never migrated:
 the presence of the sibling file is the whole switch. `sdd boot <mission> <PHASE>` prints the

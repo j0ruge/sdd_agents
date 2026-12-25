@@ -23,7 +23,7 @@ Esta rodada não conserta: o que ela entrega é a nota, os achados e os incremen
 ## Nota da rodada
 
 Em `gate:`, informe o comando integral de suíte, SHA, rc e se a suíte executou ou foi
-reaproveitada. No reúso, cite o produtor da rodada e o log original. Registre o resultado
+reaproveitada. No reúso, cite o commit e o log original indicados no aviso da suíte verde. Registre o resultado
 da suíte mesmo quando um Check divergir.
 
 Antes da nota, registre o comando `tests/check-checkpoint.sh --green <checkpoint> --review <missão>`,

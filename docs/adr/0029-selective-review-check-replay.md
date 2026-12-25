@@ -3,6 +3,8 @@
 - **Status**: accepted (—, 2026-12-06)
 - **Spec**: docs/handoffs/20261130-sdd-delta-checks/00-missao.md
 - **Related**: ADR 0023, ADR 0024, ADR 0027, ADR 0028
+- **Amended by**: [0038](0038-the-gate-suite-answers-review-and-checks.md) §1 and §2 replace
+  the full suite proof with the green suite note.
 
 ## Context
 

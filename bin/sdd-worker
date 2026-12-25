@@ -66,7 +66,7 @@ usage: sdd-worker <verb> <args>
   next     <campaign-dir>                      the next act of the campaign
   pr-grill <mission-dir>                       render the committed grill choices for the PR body
   pr-ready <mission-dir> <pr>                  whether the pull request is ready on its head sha
-  review-suite <mission-dir> <head>            run TEST_CMD before review and offer same-invocation evidence
+  review-suite <mission-dir> <head>            run TEST_CMD before review and print the green suite note
   review-ci <mission-dir> <pr>                 run TEST_CMD and publish local/ci for the PR head
   review-findings <mission-dir> <pr> [--resolve]  list findings or reply to and resolve verified bot threads
 USAGE
