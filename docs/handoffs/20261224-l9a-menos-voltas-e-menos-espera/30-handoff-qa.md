@@ -2,10 +2,10 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: QA
 status: done
-sessao: 01a2abfb-8e89-7f52-80e8-efcb00d17774
-data: 2026-12-25 04:00
-gate: 'Em 4c1f42dba6260604084b9edb54f035b30d9b1faa, bash tests/run-all.sh no gate EXEC terminou com suite green, 23 passos e 1.081 âncoras válidas em .sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-exec-test-20261225-034737-AibY23.log. Na fixture, "$kit/bin/sdd" status --no-gates x rejeitou o teto 0 no arquivo e ignorou a chave no ambiente. python3 -B bin/sdd-plan-readback.py check "$copia" aceitou a nova linha F e recusou a edição do Check. "$kit/bin/sdd" boot "$mission" REVIEW imprimiu o aviso e gravou o recibo com HEAD e produtor. bash tests/check-checkpoint.sh retornou rc 0. As contagens deram F1=1, R1=1, R2=1 1 e F2=1. Na fixture F2, bash "$kit/bin/sdd-worker" review-suite "$dir" "$(git rev-parse HEAD)" produziu o log do mesmo HEAD. SDD_TEST_JOBS=1 bash "$kit/tests/check-checkpoint.sh" --green "$table" --review "$mission", com e sem --suite-log "$log", deu 1 0, rc agregado 1, executed, testemunha a e prova stale. O controle integral de F1 com --suite-log deu 1 1, rc 0, suite e testemunha vazia.'
-qa_tested_head: 4c1f42dba6260604084b9edb54f035b30d9b1faa
+sessao: 01a2ac3d-7148-7663-99bc-0704bff9a59e
+data: 2026-12-25 05:13
+gate: 'Em 8a1a922844c9b4234de2a531bc6b2dc0ba16be3c, bash tests/run-all.sh no gate EXEC terminou com suite green, 23 passos e 1081 âncoras válidas em .sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-exec-test-20261225-045932-jLMyNU.log. Em repositórios temporários, "$kit/bin/sdd" status --no-gates x rejeitou teto 0 no arquivo e ignorou a chave só no ambiente. python3 -B bin/sdd-plan-readback.py check "$copia" aceitou a linha de fix em duas posições e recusou a edição de um Check. "$kit/bin/sdd" boot "$mission" REVIEW imprimiu o aviso e gravou o recibo da suíte parcial. bash tests/check-checkpoint.sh terminou com rc 0 e as contagens deram F1=1, R1=1, R2=1 1, F2=1, R3=1 e R4=1. bash "$kit/bin/sdd-worker" review-suite "$dir" "$(git rev-parse HEAD)" produziu os recibos das demais suítes de teste. SDD_TEST_JOBS=1 bash "$kit/tests/check-checkpoint.sh" --green "$table" --review "$mission", com e sem --suite-log "$log", confirmou F1 e F2 e preservou a ordem no R3. Com SDD_TEST_JOBS=2, o mesmo Check confirmou no R4 duas células divergentes com 0, decisão executed, rc agregado 1 e só uma chamada a A com e sem o log. A terceira célula manteve suite com o log.'
+qa_tested_head: 8a1a922844c9b4234de2a531bc6b2dc0ba16be3c
 ---
 
 # Handoff — QA — Menos voltas e menos espera
@@ -15,50 +15,51 @@ qa_tested_head: 4c1f42dba6260604084b9edb54f035b30d9b1faa
 
 ## TL;DR
 
-Quatro jornadas de terminal percorridas. Os dois achados da QA viraram os consertos F1 e F2.
-O Check de F2 imprimiu `1` e a célula reprovou como esperado com e sem o log.
-O controle integral de F1 continuou respondendo pelo log. Zero specs de navegador e zero decisões novas para o humano.
+Quatro jornadas de terminal revalidadas após R4. Os dois achados da QA seguem corrigidos em F1 e F2.
+R3 preservou a ordem dos sensores e R4 voltou a fazer uma única chamada ao sensor partilhado com dois slots.
+Os onze Checks devolveram os valores esperados. Zero achados novos, specs de navegador ou decisões novas para o humano.
 
 ## Estado do repo
 
 - **Branch** `feat/l9a-menos-voltas-e-menos-espera`, sem upstream configurado.
-- **Commit avaliado** `4c1f42dba6260604084b9edb54f035b30d9b1faa`, `docs(missao): registra a conclusão de F2`.
+- **Commit avaliado** `8a1a922844c9b4234de2a531bc6b2dc0ba16be3c`, `docs(missao): registra o encerramento do R4`.
 - A árvore de trabalho estava limpa durante os retestes.
-- **Suíte** `bash tests/run-all.sh` do gate EXEC terminou com `suite green`, 23 passos e 1.081 âncoras de mutação válidas. [Log do gate](../../../.sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-exec-test-20261225-034737-AibY23.log)
+- **Suíte** `bash tests/run-all.sh` do gate EXEC terminou com `suite green`, 23 passos e 1.081 âncoras de mutação válidas. [Log do gate](../../../.sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-exec-test-20261225-045932-jLMyNU.log)
 - **E2E** `E2E_CMD` está vazio e `APP_URL` está ausente. As jornadas foram percorridas no terminal.
 
 ## O que foi feito
 
 1. **Teto do Codex (`d97fe224`).** Num Git temporário, `"$kit/bin/sdd" status --no-gates x`
-   retornou rc 1 e `CODEX_MAX_TURN_SECONDS must be between 1 and 14400` com valor `0` no arquivo.
-   Com a chave ausente no arquivo, o valor `0` no ambiente e o controle retornaram rc 1 e a mesma
-   mensagem `PROJECT_NAME is empty`.
+   retornou rc 1 e `CODEX_MAX_TURN_SECONDS must be between 1 and 14400` ao ler `0` do arquivo.
+   Com o arquivo vazio, `CODEX_MAX_TURN_SECONDS=0` no ambiente e o controle sem a variável
+   retornaram rc 1 e a mesma mensagem `PROJECT_NAME is empty`.
 2. **Recibo do plano (`d97fe224`).** `python3 -B bin/sdd-plan-readback.py check "$copia"`
    retornou rc 0 para a cópia original, para uma linha em branco seguida de `F98` ao fim do
-   checkpoint e para `F98` após a linha em branco existente antes do título seguinte.
-   Alterar o valor esperado de I1 retornou rc 1 com `the receipt does not attest to this version of the plan`.
+   checkpoint e para `F98` antes do título seguinte, após a linha em branco existente.
+   A edição do valor esperado de I1 retornou rc 1 com `the receipt does not attest to this version of the plan`.
 3. **Aviso e recibo no boot (`85e840c1`, `c9ffc12c`).** `"$kit/bin/sdd" boot "$mission" REVIEW`
-   imprimiu o aviso e o caminho do log verde na fixture de F1. O recibo continha
-   `<HEAD da fixture> tests/run-all.sh` e a suíte parcial deixou `a` na testemunha.
-4. **Reúso dos Checks (`5f0bd15b`, `c9ffc12c`, `7ec3d723`, `7d058128`).**
-   `bash tests/check-checkpoint.sh` devolveu rc 0. As contagens ancoradas do checkpoint
-   deram F1 `1`, R1 `1`, R2 `1 1` e F2 `1`. Os percursos de F1 e F2 abaixo confirmaram a
-   decisão registrada, a saída da célula e os efeitos observáveis.
+   imprimiu o aviso e o caminho do log verde na fixture de F1. O recibo continha o HEAD limpo
+   da fixture e o produtor `tests/run-all.sh`. Apenas A rodou na suíte parcial.
+4. **Leitura do log e execução ao vivo (`5f0bd15b`, `c9ffc12c`, `7ec3d723`, `7d058128`, `15f4f006`, `60398543`).**
+   `bash tests/check-checkpoint.sh` retornou rc 0. As contagens ancoradas deram F1 `1`,
+   R1 `1`, R2 `1 1`, F2 `1`, R3 `1` e R4 `1`. Os percursos de F1, F2, R3 e R4
+   confrontaram a saída da célula, a decisão registrada e a testemunha de execução.
 
-Na QA sobre `d40a56d21e2fbb4ae2d5efc07d3a78c61c09a985`, o reteste de R1 com o produtor incompatível
-deu `0`, rc 1, `executed` e testemunha `a`. Em R2, o caso de ordem e o de fallback deram
-`1 0`, rc 1 e `executed`, com testemunhas `a` e `a fim`. O caminho indireto com cobertura parcial
-deu `1 1`, rc 0, `executed` e testemunha `a b`. Os resultados foram iguais com e sem log.
-Os Checks de R1 e R2 também passaram no SHA deste fechamento.
+`bash tests/check-checkpoint.sh --check docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/checkpoint.md`
+validou as onze linhas e suas âncoras. Aplicando as contagens de I1 a I5 às saídas dos respectivos
+passos do gate e aos arquivos versionados, os valores foram I1 `1 1 1 1 1`, I2 `1 1 1`,
+I3 `1 1 1 1 1`, I4 `1 1 1 1 1` e I5 `1 1 1`.
+As contagens de F1, F2 e R1 a R4 vieram da execução avulsa do sensor.
 
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Nove incrementos em `done`, incluindo F2 em `7d058128`. |
-| [Sensor de regressão](../../../tests/check-checkpoint.sh) | Asserção ancorada de F2 e controles de F1, R1 e R2. |
+| [Checkpoint](checkpoint.md) | Onze incrementos em `done`, com R3 em `15f4f006` e R4 em `60398543`. |
+| [Sensor de regressão](../../../tests/check-checkpoint.sh) | Asserções de F1, F2, R1 a R4 e fixtures dos percursos. |
 | [F1](#f1--reúso-parcial-em-uma-célula-com-dois-sensores) | Reprodução da cobertura parcial e reteste com cobertura parcial e integral. |
 | [F2](#f2--falso-verde-ao-contar-a-prova-que-o-sensor-atualiza) | Reprodução do falso verde e reteste com o log genuíno e ao vivo. |
+| [R3 e R4](#retestes-de-r3-e-r4) | Resultados das comparações de ordem e partilha com e sem o log. |
 
 F1 e F2 usam as reproduções deste handoff como registro dos achados.
 
@@ -163,6 +164,8 @@ O controle integral imprimiu `1 1`, retornou rc 0, registrou `suite` e deixou a 
 
 Para repetir o controle integral, na fixture mova `x=…` para depois de `b=…` na célula e
 acrescente `run "second" "$ROOT/tests/check-b.sh"` após o primeiro passo em `tests/run-all.sh`.
+Imprima `sdd:suite-order-v1 serial` antes do primeiro cabeçalho de passo. A ordem serial
+e a ausência de um passo intermediário permitem a projeção das duas capturas.
 Commite os dois arquivos na fixture, produza o novo log com
 `bash "$kit/bin/sdd-worker" review-suite "$directory" "$(git rev-parse HEAD)"`, confira o recibo
 e zere a testemunha antes de rodar o Check com o novo `--suite-log`.
@@ -257,13 +260,37 @@ conferiu com o HEAD da fixture e com `tests/run-all.sh`. Nos dois caminhos, o ve
 registrou `executed`, leu `1 0`, retornou rc agregado 1 e deixou `a` na testemunha e
 `stale` em `proof.txt`. A comparação confirma o conserto de `7d058128`.
 
+### Retestes de R3 e R4
+
+Os dois percursos usaram recibos reais de `bash "$kit/bin/sdd-worker" review-suite "$dir" "$(git rev-parse HEAD)"`.
+O comando verificado foi `SDD_TEST_JOBS=<slots> bash "$kit/tests/check-checkpoint.sh" --green "$table" --review "$mission"`,
+também com `--suite-log "$log"`. A testemunha registra as chamadas ao vivo após a produção do log.
+
+| Caso | Slots | Sem o log | Com o log |
+|---|---:|---|---|
+| R3. Check A→B sobre suíte B→A, ou sobre A→reset→B | 1 | `1 0`, rc 1, `executed`, testemunha `a b` | `1 0`, rc 1, `executed`, testemunha `a b` |
+| R3. Check B→A e suíte serial B→A em passos adjacentes | 1 | `1 1`, rc 0, `executed`, testemunha `b a` | `1 1`, rc 0, `suite`, testemunha vazia |
+| R4. Duas células esperam rótulos ausentes e uma terceira espera a contagem zero de A | 2 | `0` nas três, rc agregado 1, todas `executed`, testemunha `a` | `0` nas três, rc agregado 1, duas `executed` e terceira `suite`, testemunha `a` |
+| R4. As mesmas três células, com execução serial explícita | 1 | — | `0` nas três, rc agregado 1, duas `executed` e terceira `suite`, testemunha `a a` |
+
+Em R3, A escreve `stale` e B só imprime a linha esperada se ler `ready`. O passo
+intermediário da suíte restaura `ready`. O sensor de regressão também cobre o log
+de passos cuja saída foi impressa posteriormente na ordem declarada.
+Em R4, A imprime apenas `  ok    first` e as duas células divergentes contam `absent` e
+`other`, ambas com esperado `1`. O rc agregado 1 confirma a rejeição das células divergentes.
+
+As fixtures permanentes estão em `suite_sensor_order_fixture` e
+`suite_projection_sharing_fixture` no sensor de checkpoint. A execução avulsa do sensor
+e as medições desta sessão estão em `/tmp/sdd-qa-l9a.Orzk9Q/`.
+
 ## Boot da próxima fase
 
-Leia o [checkpoint](checkpoint.md), o [reteste de F2](#f2--falso-verde-ao-contar-a-prova-que-o-sensor-atualiza)
-e a [rodada r1](40-review-r1.md). Comece pelo diff de `7d058128` em `tests/check-checkpoint.sh`.
-Compare a contagem em arquivo, que precisa ler a prova atualizada ao vivo, com o controle integral
-de F1, que conta apenas linhas da saída dos sensores. Para repetir os dois percursos, use as
-fixtures deste handoff. A `REVIEW` recebe a evidência de sua própria árvore pelo gate.
+Leia o [checkpoint](checkpoint.md) e a [rodada r2](40-review-r2.md). Comece pelos diffs
+de `15f4f006` e `60398543` em `tests/check-checkpoint.sh` e pelo [reteste](#retestes-de-r3-e-r4).
+Para repetir as asserções de ordem e de partilha, rode `bash tests/check-checkpoint.sh` e confira
+as linhas `suite replay preserves sensor order with dependent captures` e
+`suite projection mismatches share a live sensor run`. O gate da REVIEW fornece a prova da
+suíte para a árvore que a próxima sessão receber.
 
 ## Pendências / Decisions for a Human
 
@@ -272,10 +299,12 @@ fixtures deste handoff. A `REVIEW` recebe a evidência de sua própria árvore p
 
 ## Riscos e não-feitos
 
-- O log do gate de abertura sustenta a evidência da suíte no SHA avaliado. O recibo para medir
-  a decisão de reúso veio das suítes das fixtures, pois o log de abertura chegou sem `.head`.
-- Os tempos históricos de 8 min 42,19 s com log na primeira QA e 7 min 33,49 s sem log na r1
-  medem árvores diferentes. A comparação de campo cabe à primeira missão sobre o kit mergeado.
+- O log de abertura veio sem `.head`. Ele sustenta a evidência de suíte no SHA avaliado.
+  As decisões de reúso foram verificadas com recibos que o próprio kit produziu nas fixtures.
+- As contagens de I1 a I5 usaram a saída do gate. Os percursos com `--green` usaram
+  checkpoints isolados para observar a decisão e as chamadas aos sensores.
+- A primeira QA mediu 8 min 42,19 s com log e a r1 mediu 7 min 33,49 s sem log, em árvores
+  diferentes. A comparação de campo depende da primeira missão sobre o kit mergeado.
   [Métrica](00-missao.md#métrica)
 
 ## Achados fora de escopo
