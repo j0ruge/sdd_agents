@@ -63,3 +63,5 @@
 - 2026-12-25 01:20 · `F1` · A QA reproduziu o reúso parcial de uma célula e registrou o comando, a testemunha e o reteste na entrada F1 de `30-handoff-qa.md`.
 - 2026-12-25 01:39 · `F1` · A sonda falhou com rc 90 antes do conserto. Na árvore de `5f0bd15b`, o Check deu `1`, a reprodução com log parcial registrou `executed`, saída `1 1` e testemunha `a b`. A suíte terminou com `suite green`, 23 passos e 1081 âncoras de mutação válidas.
 - 2026-12-25 01:50 · `F1` · A QA retestou `2c7e6c6`. O Check deu `1`. Com log parcial, a célula deu `1 1`, decisão `executed` e testemunha `a b`. O controle de cobertura integral deu `suite` com testemunha vazia. Evidência em `30-handoff-qa.md`.
+- 2026-12-25 02:15 · `R1` · REVIEW r1, achado 1. Log genuíno de outro TEST_CMD emprestou a saída do sensor B ao Check de A e mudou rc 1 para rc 0.
+- 2026-12-25 02:15 · `R2` · REVIEW r1, achado 2. O reúso adiantou uma célula, repetiu o efeito de outra no fallback e aceitou cobertura parcial por caminho indireto.
