@@ -217,8 +217,12 @@ rc 0 depois, e `tests/run-all.sh` deu rc 0.
 
 ## Boot da próxima fase
 
-Reteste R11 e F6 pelo verbo público. Para R11, use `.sdd/logs` como arquivo versionado (espere rc 0 e
-`SUITE_OK` em stderr) e duas chamadas sobrepostas num alvo que não ignora o log (espere rc 0 nas duas).
+Reteste R11 e F6 pelo verbo público. Para R11, use `.sdd/logs` como arquivo versionado e espere rc 0
+com `SUITE_OK` em stderr. Num alvo que não ignora o log, mantenha a primeira chamada na consulta
+de exclusão e execute uma segunda chamada independente. Espere rc 75 com `CHECKOUT-BUSY` na segunda
+e árvore limpa durante a sobreposição. Após a primeira terminar com rc 0, repita a segunda e
+espere rc 0. A sonda automatizada também cobre a chamada aninhada sob a mesma admissão, com rc 0
+nas duas. Veja o [reteste de QA](30-handoff-qa.md#r11--destino-do-log-e-concorrência).
 
 Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md).
 Rode `bash tests/check-worker.sh` na raiz do kit e confira a asserção do Check F6. Repita o

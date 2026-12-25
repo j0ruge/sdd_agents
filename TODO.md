@@ -75,7 +75,8 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **O exemplo de F no chapéu de QA passa no lint e falha ao executar o Check** —
   `agents/sdd-qa.md:134` (`green AND re-walk`) — o esperado do exemplo fica fora das crases. A célula em `done`
   passa em `--check`, mas `--green` dá rc 1 antes de executar o comando. Direção: mostrar um Check executável com
-  a regressão e a jornada e verificar a célula no leitor. A reprodução está na r5 do L9a.
+  a regressão e a jornada e verificar a célula no leitor.
+  Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r5.md`
   — descoberto por `sdd-reviewer` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
 - [ ] **Ninguém confere de tempos em tempos se o que usamos de terceiros tem versão nova** —
@@ -110,7 +111,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-reviewer` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
 - [ ] **O handoff da EXEC atribui o mesmo retorno a chamadas sobrepostas de review-suite** —
-  `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/20-handoff-exec.md:221` (`espere rc 0 nas duas`)
+  `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/20-handoff-exec.md:222` (`segunda chamada independente`)
   — no sdd_agents, a segunda chamada independente dá rc 75 com CHECKOUT-BUSY. Na aninhada, ambas dão rc 0.
   Direção: nomear a forma de chamada e registrar o resultado esperado de cada reteste.
   Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r8.md`
@@ -134,6 +135,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   verde de 444 s. O dono autorizou aproveitar o resultado (mesmo commit, árvore limpa, só verde). O I3 do L9a
   tentou ler o trecho do sensor no log e saiu depois de 11 consertos em 7 h (`ff563bf3` a `553e967f`, revertidos).
   Direção, pedida pelo dono: voltar mais simples, sem interpretar a célula do Check nem recortar o log
+  Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r4.md`
   — descoberto por `claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
 ### Sem seção — chegaram depois da última classificação

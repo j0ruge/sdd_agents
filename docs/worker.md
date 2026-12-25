@@ -510,8 +510,11 @@ by Git settings such as `core.filemode=false`. The round's `gate:` records the s
 and the commit and original log when reused, independently of the Check verdict.
 Runner gates revalidate after the phase.
 
-The mission directory argument accepts a trailing slash or `/.`. When Git does not ignore the
-generated log path, the worker sends the suite output and the reason for the missing note to stderr.
+The mission directory argument accepts a trailing slash or `/.`. The worker checks Git's
+ignore rules for the log name pattern before creating a log. When Git does not ignore that path,
+the worker runs the full suite, sends its output and the reason for the missing note to stderr,
+and returns the suite's exit code. A second independent call on the same checkout returns
+`CHECKOUT-BUSY` (rc 75) while the first holds it. Retry after the checkout is released.
 
 After pushing the round, request `@codex review` on the published head, wait for its receipt and the other bot reviews, then read the findings.
 If a disposition commit changes only the mission folder, push it, request `@codex review` again, wait for reviews on that head and reread the findings before `review-ci`.

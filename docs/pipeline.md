@@ -690,6 +690,10 @@ data row's `Status` is pending. If the next nonblank line after the table starts
 gate reports an unreadable checklist. Precede any later table with a heading or paragraph.
 Every area touched by the diff gets `✅` with a commit hash or `n/a` with a concrete justification.
 
+For kit contributors, `tests/check-gates.sh` runs the fixed-seed checklist generator when
+`markdown-it-py` is installed. A pending row that escapes fails the test. Extra refusals are
+counted, and the generator step reports a skip when the parser is missing.
+
 **`⛔` is a path the harness refused** ([ADR 0013](adr/0013-o-relatorio-da-missao-e-o-texto-proposto.md)).
 Headless `claude -p` denies `Edit`/`Write` under `.claude/`, and `.claude/rules/**` is out of the
 `sdd-docs` hat's `writes:` — so a session that routes around the refusal through Bash stops the line
