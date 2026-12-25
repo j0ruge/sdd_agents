@@ -72,6 +72,19 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Contrato e configuração
 
+- [ ] **A regra de entrada do `TODO.md` ficou pela metade nos chapéus** — `agents/sdd-executor.md:176`
+  (`TODO_FILE`) — sete lugares ainda mandam registrar todo achado fora de escopo: executor, QA, revisor, DOCS,
+  planner, kaizen e o `commands/sdd-plan.md`. Nada diz onde procurar a primeira ocorrência de um achado visto uma
+  vez. Apontado pelo CodeRabbit no PR #647. Direção: na mesma mudança, escrever nos chapéus as regras do dono de
+  2026-12-25, menor mudança primeiro e achado sem projeto real se ignora
+  — found by `sdd-planner` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-24)
+
+- [ ] **O `pr-ready` só aceita a conversa fechada que diz "Fixed in", até quando nada foi consertado** —
+  `bin/sdd-worker:2039` (`review_reply_body`) — no #646 e no #657, achado recusado com motivo teve de levar a frase de
+  consertado, e a resposta com o motivo real deu `changed after its disposition`. Direção: uma segunda frase fixa,
+  para o tratado sem conserto, no mesmo leitor
+  — found by `Claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
+
 - [ ] **O exemplo de F no chapéu de QA passa no lint e falha ao executar o Check** —
   `agents/sdd-qa.md:134` (`green AND re-walk`) — o esperado do exemplo fica fora das crases. A célula em `done`
   passa em `--check`, mas `--green` dá rc 1 antes de executar o comando. Direção: mostrar um Check executável com
@@ -102,20 +115,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Saída humana e cosmética
 
 ### Comentário e registro
-
-- [ ] **O handoff da EXEC aponta um commit anterior ao desbloqueio** —
-  `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/20-handoff-exec.md:25` (`HEAD do reteste do gate EXEC`)
-  — no SHA da r7 (`edbf8281`), o estado citava `263a1387`. O desbloqueio `5b97cc57` tem como pai `6958b9ef`.
-  O handoff passou a citar seu pai imediato, `f2c5de1f`. RESOLVED by 88862c15
-  Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r7.md`
-  — descoberto por `sdd-reviewer` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
-
-- [ ] **O handoff da EXEC atribui o mesmo retorno a chamadas sobrepostas de review-suite** —
-  `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/20-handoff-exec.md:235` (`segunda chamada independente`)
-  — no sdd_agents, a segunda chamada independente dá rc 75 com CHECKOUT-BUSY. Na aninhada, ambas dão rc 0.
-  Direção: nomear a forma de chamada e registrar o resultado esperado de cada reteste. RESOLVED by bb5cad2a
-  Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r8.md`
-  — descoberto por `sdd-reviewer` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
 - [ ] **Documentar as quatro verificações da retro do worker Codex** —
   `commands/sdd-worker.md:502` (`before pushing`) — o piloto de j0ruge/skills#12 mostrou quatro lacunas.
@@ -243,12 +242,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `DESIGN.md`, e o item marcado deu âncora fora do alvo. O contorno foi reapontar a âncora para o que o conserto
   escreveu (`b20d48e`). Direção: o lint medir a âncora do item `RESOLVED by` no pai do hash, ou o ciclo de vida
   do template mandar reapontar no mesmo commit — found by `Claude` (2026-12-16)
-- [ ] **Fora do kit, o `review-suite` não deixa bloco de evidência, e o revisor roda a suíte de novo** —
-  `bin/sdd:15445` (`review_suite_produce`) — o `review_suite_produce` só oferece o bloco quando o projeto é o
-  `sdd_agents` com `TEST_CMD=tests/run-all.sh`; num alvo ele roda o `TEST_CMD` e devolve só o rc. No L4 do
-  `expiry_guardian`, as rodadas r3 a r6 rodaram o gate duas vezes cada, uns 3 min a mais por rodada, e os logs do
-  verbo não têm `sdd:review-suite`. Direção: oferecer o bloco também no alvo, ou o verbo dizer que o revisor
-  vai repetir a suíte RESOLVED by 85e840c1 — found by `Claude` (2026-12-16)
 
 - [ ] **O `sdd approve` aceita só o ADR do `adr:`, e um plano com dois ADRs precisa de três commits à mão** —
   `bin/sdd:10934` (`approval_check_changes`) — a aprovação recusa mudança fora da pasta da missão e do arquivo do
@@ -341,28 +334,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   recibo, e quem casa pela hora repete a M13. Sem correção verificada. Direção: um verbo `sdd-worker codex-wait
   <mission-dir> <pr>` que relê o corpo e devolve `receipt <sha>` ou `no-receipt` — found by `Claude` (2026-12-17)
 
-- [ ] **Um comando do Claude Code durante o `review-suite` apaga a prova, e o verbo não avisa** —
-  `bin/sdd:15445` (`review_suite_produce`) — a foto do ambiente inclui o mtime de cada diretório do `PATH`, e o
-  `~/.claude/rm-guard/<id>` do Claude Code muda a cada chamada de Bash. Com a suíte verde em 26 min, o verbo saiu
-  com rc 0 e nenhum bloco. Medido: a foto muda entre duas chamadas com esse diretório e fica igual sem ele. O
-  revisor sem o bloco repete a suíte inteira. Direção: comparar nome e conteúdo em vez do mtime do diretório, e
-  dizer na stderr por que a prova não saiu RESOLVED by 85e840c1
-  — found by `Claude` na limpeza da missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
-  RECURRED 1: sdd_agents/20261221-l8a-os-reincidentes (2026-12-22)
-- [ ] **O ato `review` roda o `review-ci` antes da resposta dos bots, e a disposição dela refaz a suíte** —
-  `commands/sdd-worker.md:699` (`review-ci <mission-dir> <pr>`) — a ordem escrita é push, `review-ci` e
-  `review-findings --resolve`. No j0ruge/sdd_agents#628, o CodeRabbit respondeu ao `--resolve` retirando o achado, o
-  `pr-ready` cobrou a disposição desse comentário, e o commit dela mudou o head: mais 34 min de suíte. As revisões
-  do push também chegam depois dele. Sem correção verificada. Direção: esperar os bots, dispor, resolver, esperar a
-  resposta e só então rodar o `review-ci` RESOLVED by 85e840c1
-  — found by `Claude` na limpeza da missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
-- [ ] **O tempo máximo de um turno do Codex é fixo no código, e o config não o muda** —
-  `bin/sdd-codex:41` (`MAX_TURN_SECONDS`) — o limite de 3600 s vale para toda fase, e o
-  `SDD_CODEX_MAX_TURN_SECONDS` só o reduz. O diário da campanha `20261117-zerar-as-issues` registra cinco sessões
-  mortas por ele (L5e, L7b e L7d), com os commits ainda no sandbox perdidos. Na L7d, um incremento que terminou
-  levou 55 min. No L8a, o dono autorizou 7200 s, e foi preciso editar a cópia do kit. Direção: uma chave no
-  `.sdd/config.sh`, com 3600 de default, validada no `load_config` e descrita no `config/schema.md` RESOLVED by d97fe224
-  — found by `Claude`, a pedido do dono, na missão `20261221-l8a-os-reincidentes` (2026-12-22)
 - [ ] **O lançamento do `/sdd-worker` só confere a missão selecionada depois do preflight inteiro** —
   `commands/sdd-worker.md:338` (`preflight_output`) — no L8a, o `sdd preflight` rodou 26 min até `preflight ok`, e
   só então o `next` recusou: `Run selection changed: approve L8a`. A causa era uma cópia da missão, ainda sem
@@ -371,30 +342,11 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   antes do preflight, manter a conferência de depois, e avisar no ato `approve` que a cópia de medição conta
   — found by `Claude` no lançamento da missão `20261221-l8a-os-reincidentes` (2026-12-22)
 
-- [ ] **O recibo do plano recusa um checkpoint que só ganhou uma linha em branco antes do `F<n>`** —
-  `bin/sdd-plan-readback.py:48` (`normalized_checkpoint`) — ele descarta a linha `F` ou `R` e conserva a linha em
-  branco em volta. No L8a a QA pôs o F1 sob outro título, depois de uma linha em branco, e o `sdd run` parou no PLAN
-  com rc 2. Direção: ignorar as linhas em branco que separam os incrementos acrescentados. RESOLVED by d97fe224
-  — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
-
-- [ ] **O reaproveitamento da suíte na REVIEW nunca funcionou com o Codex** — `bin/sdd:15445`
-  (`review_suite_produce`) — em 38 suítes de gate de L7b a L8a, nenhuma prova foi gravada, e a REVIEW do L8a repetiu
-  a suíte cinco vezes. A gravação exige o `HOME` temporário vazio, e o `check-preflight.sh` deixa `.npm` lá; a
-  conferência abre o sandbox do Codex dentro do sandbox da sessão, e falha. Direção: lote L9a, usar o aviso simples
-  do #645 e apagar o mecanismo. RESOLVED by 85e840c1
-  — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
-
 - [ ] **Duas tabelas completas em itens seguidos de lista fazem o leitor da DOCS recusar à toa** —
   `bin/sdd:2563` (`docs_checklist_rows`) — a segunda tabela é lida como continuação da primeira, e o cabeçalho
   dela vira um status inválido. Nada pendente escapa. Aceito pelo dono em 2026-12-24 como limite do L8a. Direção:
   o marcador de lista encerra a tabela anterior.
   Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md`
-  — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
-
-- [ ] **A QA é reaberta pelo registro que ela mesma, a REVIEW ou a DOCS escreve** —
-  `bin/sdd:3522` (`qa_review_ahead_of`) — ele compara a árvore toda fora da pasta da missão. No L8a, um achado no
-  `TODO.md` e os textos da DOCS pediram outra QA, com cerca de 28 min na última. Direção: lote L9a, comparar só o
-  que a QA testa, sem abrir brecha para código novo. RESOLVED by 4eff86fd
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
 - [ ] **O `pr-ready` localiza mal a proposta na primeira linha e sob título sublinhado** — `bin/sdd-worker:2510`
@@ -465,4 +417,4 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - **A contagem de credenciais da r15 ficaria sem o resultado bruto** — decidido: a saída original não existe mais, e handoff de missão encerrada não se reescreve, issue #566 — `docs/handoffs/20261130-sdd-delta-checks/40-review-r15.md` (2026-12-24)
 - **O handoff da R8 da L5b ficaria sem a saída de cada sabotagem** — decidido: o inventário do L8a diz o que há e o que falta em 50 casos e 12 controles, e as saídas originais não existem mais; as lacunas vão à rodada final de mutação, issue #533 — `docs/handoffs/20261221-l8a-os-reincidentes/record-I2.md` (2026-12-24)
 - **A revalidação do plano adiantado poderia dispensar o pós-merge do antecessor** — decidido: não é defeito; esperar é a regra segura, e o atalho pouparia uns 15 min afrouxando a conferência, issue #623 — `commands/sdd-worker.md` (2026-12-24)
-- **Quatro registros da L8a ficariam sem a saída original da medição (F3, R5 e R6, F1 e r1)** — decidido: handoff e rodada de missão encerrada não se reescrevem, o mesmo caso da #533 e da #566 — `docs/handoffs/20261221-l8a-os-reincidentes/40-review-r8.md` (2026-12-24)
+- **Quatro registros da L8a ficariam sem prova completa da medição (F3, R5 e R6, F1 e r1)** — decidido: handoff e rodada de missão encerrada não se reescrevem, o mesmo caso da #533 e da #566 — `docs/handoffs/20261221-l8a-os-reincidentes/40-review-r2.md` (F1 e r1) e `40-review-r4.md` (F3, R5 e R6) (2026-12-24)
