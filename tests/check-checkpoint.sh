@@ -135,7 +135,8 @@
 #                                                with it; with SDD_TEST_JOBS=1 each runs its own
 #                                                unless answered by the suite log)
 #
-# With --suite-log, only a clean checkpoint repository at the commit in <log>.head is eligible.
+# With --suite-log, the checkpoint repository must be clean and <log>.head must bind its commit
+# to the tests/run-all.sh producer. A receipt with only the commit requires a live Check.
 # The log must end in suite green. Only `x=$(bash tests/check-S.sh 2>&1)` and plain, unambiguous
 # steps in the checkout's tests/run-all.sh are replayed. If a row lacks a slice for any of its
 # leading sensors, still names a sensor after substitution, or disagrees with the log, it runs as
@@ -2350,7 +2351,7 @@ red_suite() {
   [[ "$suite_log" == /* ]] || suite_log="$PWD/$suite_log"
   [ -f "$suite_log" ] && [ -r "$suite_log" ] && [ -f "$suite_log.head" ] || return 0
   suite_head="$(git -C "$top" rev-parse --verify HEAD 2>/dev/null)" || return 0
-  [ "$(cat -- "$suite_log.head" 2>/dev/null)" = "$suite_head" ] || return 0
+  [ "$(cat -- "$suite_log.head" 2>/dev/null)" = "$suite_head tests/run-all.sh" ] || return 0
   dirt="$(GIT_OPTIONAL_LOCKS=0 git -C "$top" status --porcelain --untracked-files=all --ignore-submodules=none)" || return 0
   [ -z "$dirt" ] || return 0
   [ -f "$top/tests/run-all.sh" ] || return 0
@@ -2719,7 +2720,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=496
+PROBE_FLOOR=497
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -2731,7 +2732,7 @@ fail_rc() { [ "$SELFTEST_RC" -eq 0 ] && SELFTEST_RC="$1"; return 0; }
 # selftest green (the sabotage pass of lote 8, 2026-10-15). Tight, like PROBE_FLOOR, and the same
 # shape as rule_end in check-todo.sh.
 RULE_LINES=0
-RULE_FLOOR=14
+RULE_FLOOR=15
 rule_ok() { pass "rule: $1"; RULE_LINES=$((RULE_LINES + 1)); }
 
 probe() { # probe <desc> <want_rc> <want_text|-> <target> [mode [arg…]]
@@ -3369,7 +3370,7 @@ suite_log_fixture() (
   both='o=$(bash tests/check-a.sh 2>&1); p=$(bash tests/check-b.sh 2>&1); a=$(grep -c "^  ok    first$" <<< "$o"); b=$(grep -c "^  ok    second$" <<< "$p"); echo "$a $b"'
   publish() {
     git add -A && git commit --allow-empty -qm fixture && sha="$(git rev-parse HEAD)" &&
-      printf '%s\n' "$sha" > "$log.head" || exit 1
+      printf '%s tests/run-all.sh\n' "$sha" > "$log.head" || exit 1
   }
   header() { printf '\n\033[1m▸ %s\033[0m\n' "$1"; }
   verdict() { printf '\n\033[32m\033[1msuite green\033[0m\n'; }
@@ -3428,10 +3429,11 @@ suite_log_fixture() (
   replay 'a previously executed Check keeps its reuse decision' 0 '' 1 \
     --review "$mission" --verified-inputs "$sha:I1" --suite-log "$log"
   grep -qF '"decision":"reused"' "$output" || { cat "$output"; exit 1; }
-  for scenario in old missing dirty unfinished duplicate successor plain unmerged mismatch; do
+  for scenario in old legacy missing dirty unfinished duplicate successor plain unmerged mismatch; do
     green_log
     case "$scenario" in
-      old) git rev-parse HEAD^ > "$log.head" ;;
+      old) printf '%s tests/run-all.sh\n' "$(git rev-parse HEAD^)" > "$log.head" ;;
+      legacy) printf '%s\n' "$sha" > "$log.head" ;;
       missing) mv "$log.head" "$box/previous-head" ;;
       dirty) printf 'untracked\n' > dirt ;;
       unfinished) printf 'extra line\n' >> "$log" ;;
@@ -3446,7 +3448,7 @@ suite_log_fixture() (
       dirty) mv dirt "$box/previous-dirt" ;;
       plain|unmerged) git checkout -q HEAD^ -- tests/run-all.sh "$table"; publish ;;
     esac
-    printf '%s\n' "$sha" > "$log.head"
+    printf '%s tests/run-all.sh\n' "$sha" > "$log.head"
   done
   cp_head "$table"; cp_row "$table" I1 "${bt}$both${bt} → ${bt}1 1${bt}"
   publish
@@ -3479,6 +3481,59 @@ suite_log_fixture() (
   green_log
   replay 'an earlier Check can only dirty the tree of later live runs' 0 '' 1 --suite-log "$log"
   [ -f dirt ] || exit 1
+)
+
+suite_provenance_fixture() (
+  local box="$1" repo="$1/repo" witness="$1/ran" mission=20260101-provenance
+  local dir table cmd sha note log output rc want_rc decision got pattern suite_ran check_ran
+  dir="docs/handoffs/$mission"; table="$dir/checkpoint.md"
+  mkdir -p "$repo/$dir" "$repo/tests" "$repo/.sdd" || exit 1
+  CDPATH='' cd "$repo" || exit 1
+  git init -q -b main && git config user.name Fixture &&
+    git config user.email fixture@example.invalid && git config core.hooksPath /dev/null || exit 1
+  printf '%s\n' '/.sdd/logs/' > .gitignore
+  printf "echo a >> %q\nprintf '  ok    other\\\\n'\n" "$witness" > tests/check-a.sh
+  printf "echo b >> %q\nprintf '  ok    first\\\\n'\n" "$witness" > tests/check-b.sh
+  cat > tests/run-all.sh <<'SUITE'
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$PWD"
+run() { printf '\n\033[1m▸ %s\033[0m\n' "$1"; bash "$2"; }
+run "first" "$ROOT/tests/check-a.sh"
+printf '\n\033[32m\033[1msuite green\033[0m\n'
+SUITE
+  sed 's/check-a\.sh/check-b.sh/' tests/run-all.sh > tests/ci.sh
+  chmod +x tests/run-all.sh || exit 1
+
+  for cmd in 'bash tests/ci.sh' 'bash tests/ci.sh # tests/run-all.sh' tests/run-all.sh 'bash tests/run-all.sh'; do
+    want_rc=0 decision=suite got=1 pattern=other suite_ran=a check_ran=''
+    if [[ "$cmd" == 'bash tests/ci.sh'* ]]; then
+      want_rc=1 decision=executed got=0 pattern=first suite_ran=b check_ran=a
+    fi
+    printf 'PROJECT_NAME=fixture\nDEFAULT_BRANCH=main\nTEST_CMD="%s"\n' "$cmd" > .sdd/config.sh
+    cp_head "$table"
+    cp_row "$table" I1 "\`o=\$(bash tests/check-a.sh 2>&1); grep -c '^  ok    ${pattern}$' <<< \"\$o\"\` → \`1\`"
+    git add -A && git commit -qm fixture && sha="$(git rev-parse HEAD)" || exit 1
+    : > "$witness"
+    note="$(bash "$ROOT/bin/sdd-worker" review-suite "$dir" "$sha" 2>"$box/producer")" ||
+      { cat "$box/producer"; exit 1; }
+    log="$(sed -n 's/^  its output: //p' <<< "$note")"
+    if [ ! -f "$log.head" ] || ! grep -qF "already ran green on this commit, $sha," <<< "$note" ||
+       [ "$(cat "$witness")" != "$suite_ran" ]; then
+      printf 'suite provenance %s: missing suite evidence or incorrect sensor run\n%s\n' "$cmd" "$note"
+      exit 1
+    fi
+
+    : > "$witness"
+    rc=0
+    output="$(SDD_TEST_JOBS=1 bash "$SELF_PATH" --green "$table" --review "$mission" --suite-log "$log" 2>&1)" || rc=$?
+    if [ "$rc" != "$want_rc" ] || [ "$(cat "$witness")" != "$check_ran" ] ||
+       ! grep -qF "\"decision\":\"$decision\"" <<< "$output" || ! grep -qF "\"got\":\"$got\"" <<< "$output"; then
+      printf 'suite provenance %s: expected rc %s and runs [%s], got rc %s and runs [%s]\n%s\n' \
+        "$cmd" "$want_rc" "$check_ran" "$rc" "$(cat "$witness")" "$output"
+      exit 1
+    fi
+  done
 )
 
 selftest() {
@@ -5192,6 +5247,14 @@ ARGV
   else
     fail 'rule: --green --suite-log answers a merged-output sensor from the green suite of this commit'
     fail 'rule: partial suite coverage reruns the whole Check and records execution'
+    FAILS=$((FAILS + 1)); fail_rc 90
+  fi
+
+  PROBES=$((PROBES + 1))
+  if suite_provenance_fixture "$box/provenance"; then
+    rule_ok 'suite log provenance matches the compatible producer'
+  else
+    fail 'rule: suite log provenance matches the compatible producer'
     FAILS=$((FAILS + 1)); fail_rc 90
   fi
 

@@ -1083,7 +1083,11 @@ run_check_cmd() {
   fi
   if [ "$rc" = 0 ] && [ -n "$clean_before" ]; then
     GREEN_SUITE_HEAD="$clean_before" GREEN_SUITE_LOG="$logfile"
-    printf '%s\n' "$clean_before" > "$logfile.head" || warn "could not write suite receipt: $logfile.head"
+    local receipt="$clean_before"
+    case "$cmd" in
+      tests/run-all.sh|'bash tests/run-all.sh') receipt+=" tests/run-all.sh" ;;
+    esac
+    printf '%s\n' "$receipt" > "$logfile.head" || warn "could not write suite receipt: $logfile.head"
   fi
   _CHECK_TAG[$key]="$tag"
   LAST_CHECK_TAG="$tag"

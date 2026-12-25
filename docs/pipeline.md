@@ -514,7 +514,9 @@ original execution. An altered input, an incomplete chain or an uncertain identi
 Check run from the checkpoint repository's root unless the gate log can answer it. When the
 boot names a green suite, QA and REVIEW append `--suite-log <log>`. The log can answer a Check
 that starts with `x=$(bash tests/check-S.sh 2>&1)` for a plain suite step when `<log>.head` names
-the current commit, the tree is clean and the log ends in `suite green`. Every leading sensor
+the current commit and the `tests/run-all.sh` producer, the tree is clean and the log ends
+in `suite green`. The runner marks that producer for the exact commands `tests/run-all.sh`
+and `bash tests/run-all.sh`. A commit-only receipt makes the Check run live. Every leading sensor
 must have a complete slice, and the Check must produce the expected value. If a sensor path
 remains in the command after substitution, the entire Check runs live. The review
 record then says `suite` and names the commit and log. A later round cannot reuse that record.

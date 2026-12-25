@@ -42,11 +42,15 @@ session opens on, with the log path. It is a statement, never a gate.
    `run_check_cmd` and its test worlds. Validity is: green, the same commit, nothing uncommitted.
    The effective context is no longer compared.
 3. **A green suite leaves a receipt.** When `TEST_CMD` ends green over a clean tree, the runner
-   writes the commit in a file beside the log. Nothing else writes it, and a red suite leaves none.
+   writes the commit in `<log>.head`. For the exact commands `tests/run-all.sh` and
+   `bash tests/run-all.sh`, the receipt has the form `<head> tests/run-all.sh`. Other commands
+   leave a commit-only receipt and their green suite note remains available. A red suite leaves
+   no receipt.
 4. **A Check in the merged-output form may read that log.** `tests/check-checkpoint.sh --green …
    --suite-log <log>` answers `x=$(bash tests/check-S.sh 2>&1)` with the part of the log that
-   belongs to that sensor when the receipt names `HEAD`, the tree is clean, the log ends in
-   `suite green`, and the suite runs the sensor as a plain step whose header appears once and is
+   belongs to that sensor when the receipt names `HEAD` and the `tests/run-all.sh` producer,
+   the tree is clean, the log ends in `suite green`, and the suite runs the sensor as a plain
+   step whose header appears once and is
    followed, as the next header line of the log, by the unique header of the next step of the
    suite. The last step in the suite file ends at the final `suite green` line and must have no
    intervening header. A header-shaped line a sensor prints itself would otherwise cut the part short, and a Check that
