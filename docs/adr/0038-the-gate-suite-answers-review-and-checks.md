@@ -59,10 +59,11 @@ session opens on, with the log path. It is a statement, never a gate.
    projection. It accepts contiguous captures with complete slices, followed by literal `grep -c`
    counts of captured output and an optional `echo` of variables. Multiple captures require a
    suite that records `sdd:suite-order-v1 serial` before the first step and consecutive steps in
-   capture order. It evaluates the counts when
-   the row is reached. Counting lines in a file requires live execution because the sensor
+   capture order. It evaluates the counts before scheduling live Checks.
+   Counting lines in a file requires live execution because the sensor
    can update the file before the count.
-   Other cells and projections that differ from the expected value run the whole Check live.
+   Other cells and projections that differ from the expected value follow the same live execution
+   path, sharing sensor runs when enabled.
    A red verdict always comes from a real run. The output names what the log answered,
    and in a mission-aware replay the evidence record of such a Check says `suite`, with the commit
    and the log, never `executed`. A later round does not reuse that record.

@@ -522,8 +522,9 @@ are literal `grep -c` counts of captured output, optionally followed by `echo` o
 When a Check captures multiple sensors, the log must carry `sdd:suite-order-v1 serial` before
 the first step, and the captures must follow consecutive suite steps in execution order.
 A Check that counts lines in a file runs live so it can see any file updates made by its sensor.
-The counts are evaluated when the Check is reached. If the entire form is ineligible
-or the projected output differs from the expected value, the Check runs live as a whole.
+The reader compares the projected counts with the expected output before scheduling live Checks.
+Ineligible Checks and divergent projections follow the same live execution path, including
+sensor sharing when enabled.
 A review record answered by the log says `suite` and names the commit and log. A later round cannot
 reuse that record.
 Without either form of evidence, the sensor executes the Check. Status, phase derivation and

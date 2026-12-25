@@ -141,8 +141,8 @@
 # steps in the checkout's tests/run-all.sh are replayed. The whole row must be a projection:
 # contiguous sensor captures, then literal grep counts of captured output and optionally an echo
 # of their results. File counts require a live run because the sensor can update the file.
-# Other rows and projections that disagree with the expected output run as usual. The initial tree
-# is sampled once before any Check runs.
+# Other rows and divergent projections enter the same live scheduler, including sensor sharing.
+# The initial tree is sampled once before any Check runs.
 #
 #        tests/check-checkpoint.sh {--risks|--risks-required} <mission-directory>
 #                                               (validate links without running Checks; required also demands the marker)
@@ -2358,11 +2358,11 @@ suite_count_tail() {
   [[ "$tail" =~ ^$count$ || "$tail" =~ $echo_counts ]]
 }
 
-# Prepare replacement commands without running any part of a Check. The receipt, commit and tree
-# describe the point before the first Check can change them.
+# Evaluate projections before scheduling live Checks. Only matching results are kept, so
+# divergent projections can share a live sensor run with the other rows that need it.
 red_suite() {
   local ranges dirt script first last nf id st chk n=0 cmd sensor key replay cleanup
-  local order serial previous_last
+  local order serial previous_last out rc got
   local -A available=() sliced=()
   [[ "$suite_log" == /* ]] || suite_log="$PWD/$suite_log"
   [ -f "$suite_log" ] && [ -r "$suite_log" ] && [ -f "$suite_log.head" ] || return 0
@@ -2409,7 +2409,10 @@ red_suite() {
       printf -v replay 'cat -- %q' "$suite_dir/$key"
       cmd=${cmd/"\$($sensor)"/"\$($replay)"}
     done
-    SUITE_CMD[n]="$cmd"
+    out="$(red_run "$cmd")"; rc=$?
+    got="$(red_norm "$out")"
+    [ -n "$got" ] && [ "$got" = "$(red_norm "$RED_EXP")" ] || continue
+    SUITE_OUT[n]="$out"; SUITE_RC[n]="$rc"
   done <<< "$rows"
 }
 
@@ -2432,7 +2435,7 @@ red_beside() {
   while IFS=$'\t' read -r nf id st chk; do
     [ "${nf:-0}" -eq 7 ] && [ "$st" = "$target" ] || continue
     n=$((n + 1))
-    [ -z "${SUITE_CMD[n]:-}" ] || continue
+    [ -z "${SUITE_RC[n]:-}" ] || continue
     if [ "$mode" = only ]; then red_named || continue; fi
     red_cell "$chk" || continue
     if [ -n "$mission" ]; then
@@ -2514,7 +2517,8 @@ red_one() {
   local suite_log="${6-}" suite_head suite_dir='' sensor decision
   local -A SUITE_ASKED=()
   local n=0 k=0 bad=0 i p hit target=pending option=--red shown reused=0
-  local -a named=() pend=() DECIDED=() DECLARED=() IDENTITY=() MANIFEST=() REASON=() ORIGIN=() BESIDE_OUT=() BESIDE_RC=() SUITE_CMD=()
+  local -a named=() pend=() DECIDED=() DECLARED=() IDENTITY=() MANIFEST=() REASON=() ORIGIN=()
+  local -a BESIDE_OUT=() BESIDE_RC=() SUITE_OUT=() SUITE_RC=()
   if [ -z "$path" ] || [ ! -r "$path" ]; then
     fail "checkpoint not readable: ${path:-<none>}"
     return 94
@@ -2626,15 +2630,13 @@ red_one() {
       fi
     fi
     decision=executed
-    if [ -n "${SUITE_CMD[n]:-}" ]; then
-      out="$(red_run "${SUITE_CMD[n]}")"; rc=$?
-      if [ -n "$want" ] && [ "$(red_norm "$out")" = "$want" ]; then
-        decision=suite; reason="suite at $suite_head, $suite_log"; identity=''; manifest=''
-        red_asks "$RED_CMD"
-        for sensor in "${RED_ASKS[@]}"; do
-          SUITE_ASKED[$sensor]="${SUITE_ASKED[$sensor]:+${SUITE_ASKED[$sensor]}, }$id"
-        done
-      fi
+    if [ -n "${SUITE_RC[n]:-}" ]; then
+      out="${SUITE_OUT[n]}"; rc="${SUITE_RC[n]}"
+      decision=suite; reason="suite at $suite_head, $suite_log"; identity=''; manifest=''
+      red_asks "$RED_CMD"
+      for sensor in "${RED_ASKS[@]}"; do
+        SUITE_ASKED[$sensor]="${SUITE_ASKED[$sensor]:+${SUITE_ASKED[$sensor]}, }$id"
+      done
     fi
     if [ "$decision" = executed ]; then
       if [ -n "${BESIDE_RC[n]:-}" ]; then out="${BESIDE_OUT[n]}"; rc="${BESIDE_RC[n]}"
@@ -2742,7 +2744,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=501
+PROBE_FLOOR=502
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -2754,7 +2756,7 @@ fail_rc() { [ "$SELFTEST_RC" -eq 0 ] && SELFTEST_RC="$1"; return 0; }
 # selftest green (the sabotage pass of lote 8, 2026-10-15). Tight, like PROBE_FLOOR, and the same
 # shape as rule_end in check-todo.sh.
 RULE_LINES=0
-RULE_FLOOR=19
+RULE_FLOOR=20
 rule_ok() { pass "rule: $1"; RULE_LINES=$((RULE_LINES + 1)); }
 
 probe() { # probe <desc> <want_rc> <want_text|-> <target> [mode [arg…]]
@@ -3758,6 +3760,45 @@ suite_sensor_order_fixture() (
     done
   done
   exit "$failed"
+)
+
+suite_projection_sharing_fixture() (
+  local box="$1" mission=20260101-projection-sharing
+  local table log="$1/suite.log" witness="$1/ran" sha scenario slots runs decision rc output records expected
+  local -a args=()
+  table="docs/handoffs/$mission/checkpoint.md"
+  mkdir -p "$box/repo/$(dirname "$table")" "$box/repo/tests" || exit 1
+  CDPATH='' cd "$box/repo" || exit 1
+  git init -q -b main && git config user.name Fixture &&
+    git config user.email fixture@example.invalid && git config core.hooksPath /dev/null || exit 1
+  printf "echo a >> %q\nprintf '  ok    first\\n'\n" "$witness" > tests/check-a.sh
+  {
+    printf '%s\n' 'ROOT="$PWD"' 'run() { printf "\n\033[1m▸ %s\033[0m\n" "$1"; bash "$2"; }'
+    printf '%s\n' 'run "first" "$ROOT/tests/check-a.sh"' 'printf "\nsuite green\n"'
+  } > tests/run-all.sh
+  cp_head "$table"
+  cp_row "$table" I1 '`o=$(bash tests/check-a.sh 2>&1); grep -c "^  ok    absent$" <<< "$o"` → `1`'
+  cp_row "$table" I2 '`o=$(bash tests/check-a.sh 2>&1); grep -c "^  ok    other$" <<< "$o"` → `1`'
+  cp_row "$table" I3 '`o=$(bash tests/check-a.sh 2>&1); grep -c "^  ok    absent$" <<< "$o"` → `0`'
+  git add -A && git commit -qm fixture && sha="$(git rev-parse HEAD)" || exit 1
+  bash tests/run-all.sh > "$log" || exit 1
+  printf '%s tests/run-all.sh\n' "$sha" > "$log.head"
+  for scenario in live suite serial; do
+    args=(); slots=2; runs=a; decision=executed; rc=0
+    if [ "$scenario" != live ]; then args=(--suite-log "$log"); decision=suite; fi
+    if [ "$scenario" = serial ]; then slots=1; runs=$'a\na'; fi
+    : > "$witness"
+    output="$(SDD_TEST_JOBS="$slots" SDD_TEST_SLOTS="$box/slots" \
+      bash "$SELF_PATH" --green "$table" --review "$mission" ${args[@]+"${args[@]}"} 2>&1)" || rc=$?
+    records="$(sed -n 's/^<!-- sdd:check-evidence \(.*\) -->$/\1/p' <<< "$output" |
+      jq -r '[.id, .decision, .got, .rc] | @tsv')" || exit 1
+    printf -v expected 'I1\texecuted\t0\t1\nI2\texecuted\t0\t1\nI3\t%s\t0\t1' "$decision"
+    if [ "$rc" != 1 ] || [ "$(cat "$witness")" != "$runs" ] || [ "$records" != "$expected" ]; then
+      printf 'suite projection sharing %s: expected rc 1 and runs [%s], got rc %s and runs [%s]\n%s\n' \
+        "$scenario" "$runs" "$rc" "$(cat "$witness")" "$output"
+      exit 1
+    fi
+  done
 )
 
 selftest() {
@@ -5511,6 +5552,14 @@ ARGV
     rule_ok 'suite replay preserves sensor order with dependent captures'
   else
     fail 'rule: suite replay preserves sensor order with dependent captures'
+    FAILS=$((FAILS + 1)); fail_rc 90
+  fi
+
+  PROBES=$((PROBES + 1))
+  if suite_projection_sharing_fixture "$box/projection-sharing"; then
+    rule_ok 'suite projection mismatches share a live sensor run'
+  else
+    fail 'rule: suite projection mismatches share a live sensor run'
     FAILS=$((FAILS + 1)); fail_rc 90
   fi
 
