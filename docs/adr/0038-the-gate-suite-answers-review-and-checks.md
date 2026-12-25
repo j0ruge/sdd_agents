@@ -57,7 +57,9 @@ session opens on, with the log path. It is a statement, never a gate.
    expects a zero would pass on what is left. The receipt, `HEAD` and the tree are read once,
    before any Check of that call runs. The reader validates the entire cell before preparing a
    projection. It accepts contiguous captures with complete slices, followed by literal `grep -c`
-   counts and an optional `echo` of variables. It evaluates the counts when the row is reached.
+   counts of captured output and an optional `echo` of variables. It evaluates the counts when
+   the row is reached. Counting lines in a file requires live execution because the sensor
+   can update the file before the count.
    Other cells and projections that differ from the expected value run the whole Check live.
    A red verdict always comes from a real run. The output names what the log answered,
    and in a mission-aware replay the evidence record of such a Check says `suite`, with the commit

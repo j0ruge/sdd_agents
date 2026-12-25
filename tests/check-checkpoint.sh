@@ -139,10 +139,10 @@
 # to the tests/run-all.sh producer. A receipt with only the commit requires a live Check.
 # The log must end in suite green. Only `x=$(bash tests/check-S.sh 2>&1)` and plain, unambiguous
 # steps in the checkout's tests/run-all.sh are replayed. The whole row must be a projection:
-# contiguous sensor captures, then literal grep counts and optionally an echo of their results.
+# contiguous sensor captures, then literal grep counts of captured output and optionally an echo
+# of their results. File counts require a live run because the sensor can update the file.
 # Other rows and projections that disagree with the expected output run as usual. The initial tree
-# is sampled once before any Check runs. File counts in a projection run when its row is reached,
-# so an earlier Check can change what those counts see without changing the captured suite output.
+# is sampled once before any Check runs.
 #
 #        tests/check-checkpoint.sh {--risks|--risks-required} <mission-directory>
 #                                               (validate links without running Checks; required also demands the marker)
@@ -2342,32 +2342,25 @@ suite_ranges() {
     }' "$1" "$2"
 }
 
-# Admit only counts with anchored literal patterns and literal inputs. A double-quoted pattern
-# may end in a dollar anchor but cannot expand anything. A file must be regular when it is read.
+# Admit only counts of captured output with anchored literal patterns. A double-quoted pattern
+# may end in a dollar anchor but cannot expand anything.
 suite_count_tail() {
-  local tail="$1" file
+  local tail="$1"
   local single="'\\^[^']*'" double='"\^[^"$`\\]*\$?"'
-  local source='(<<< "\$[a-z]"|([A-Za-z0-9_][A-Za-z0-9_./-]*))'
+  local source='<<< "\$[a-z]"'
   local count="grep -c ($single|$double) $source"
   local assign="^[a-z]=\\\$\\($count\\); (.*)$"
   local echo_counts='^echo "\$[a-z]( \$[a-z])*"$'
-  SUITE_GUARDS=''
   while [[ "$tail" =~ $assign ]]; do
-    file="${BASH_REMATCH[3]}"; tail="${BASH_REMATCH[4]}"
-    if [ -n "$file" ]; then SUITE_GUARDS+="[ -f $file ] || exit 1; "; fi
+    tail="${BASH_REMATCH[2]}"
   done
-  if [[ "$tail" =~ ^$count$ ]]; then
-    file="${BASH_REMATCH[3]}"
-    if [ -n "$file" ]; then SUITE_GUARDS+="[ -f $file ] || exit 1; "; fi
-  else
-    [[ "$tail" =~ $echo_counts ]] || return 1
-  fi
+  [[ "$tail" =~ ^$count$ || "$tail" =~ $echo_counts ]]
 }
 
 # Prepare replacement commands without running any part of a Check. The receipt, commit and tree
 # describe the point before the first Check can change them.
 red_suite() {
-  local ranges dirt script first last nf id st chk n=0 cmd sensor key replay cleanup SUITE_GUARDS
+  local ranges dirt script first last nf id st chk n=0 cmd sensor key replay cleanup
   local -A available=() sliced=()
   [[ "$suite_log" == /* ]] || suite_log="$PWD/$suite_log"
   [ -f "$suite_log" ] && [ -r "$suite_log" ] && [ -f "$suite_log.head" ] || return 0
@@ -2407,7 +2400,7 @@ red_suite() {
       printf -v replay 'cat -- %q' "$suite_dir/$key"
       cmd=${cmd/"\$($sensor)"/"\$($replay)"}
     done
-    SUITE_CMD[n]="$SUITE_GUARDS$cmd"
+    SUITE_CMD[n]="$cmd"
   done <<< "$rows"
 }
 
@@ -2740,7 +2733,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=499
+PROBE_FLOOR=500
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -2752,7 +2745,7 @@ fail_rc() { [ "$SELFTEST_RC" -eq 0 ] && SELFTEST_RC="$1"; return 0; }
 # selftest green (the sabotage pass of lote 8, 2026-10-15). Tight, like PROBE_FLOOR, and the same
 # shape as rule_end in check-todo.sh.
 RULE_LINES=0
-RULE_FLOOR=17
+RULE_FLOOR=18
 rule_ok() { pass "rule: $1"; RULE_LINES=$((RULE_LINES + 1)); }
 
 probe() { # probe <desc> <want_rc> <want_text|-> <target> [mode [arg…]]
@@ -3520,6 +3513,7 @@ suite_projection_fixture() (
   case "$group" in
     ordered) cases=(order fallback file-order) ;;
     coverage) cases=(indirect literal duplicate integral empty literal-pattern expansion suffix file-count file-kind final-file-kind) ;;
+    proof) cases=(proof-write) ;;
     *) exit 1 ;;
   esac
   for scenario in "${cases[@]}"; do
@@ -3528,6 +3522,7 @@ suite_projection_fixture() (
       printf '%s\n' 'ROOT="$PWD"' 'run() { printf "\n\033[1m▸ %s\033[0m\n" "$1"; bash "$2"; }'
       printf '%s\n' 'run "first" "$ROOT/tests/check-a.sh"'
       if [ "$scenario" = integral ]; then printf '%s\n' 'run "last" "$ROOT/tests/check-b.sh"'; fi
+      if [ "$scenario" = proof-write ]; then printf '%s\n' 'git restore -- proof.txt'; fi
       printf '%s\n' 'printf "\n\033[32m\033[1msuite green\033[0m\n"'
     } > tests/run-all.sh
     : > proof.txt
@@ -3567,6 +3562,11 @@ suite_projection_fixture() (
       file-count)
         ran=a; printf 'ready\n' > proof.txt
         cmd="$a; "'m=$(grep -c "^ready$" proof.txt); echo "$n $m"' ;;
+      proof-write)
+        expected_rc=1; got='1 0'; ran=a
+        printf 'ready\n' > proof.txt
+        printf '%s\n' 'printf "stale\n" > proof.txt' >> tests/check-a.sh
+        cmd="$a; "'m=$(grep -c "^ready$" proof.txt); echo "$n $m"' ;;
       file-kind)
         ran=a; got=1
         cmd="$a; "'m=$(grep -c "^ready$" tests); echo "$n"'
@@ -3593,11 +3593,14 @@ suite_projection_fixture() (
       if [ "$option" = suite ]; then
         args=(--suite-log "$log")
         case "$scenario" in
-          integral|empty|literal-pattern|file-count) decision=suite; ran='' ;;
+          integral|empty|literal-pattern) decision=suite; ran='' ;;
           indirect|literal) slots=3 ;;
         esac
       fi
       if [ "$scenario" = file-order ]; then printf 'ready\n' > proof.txt; fi
+      if [ "$scenario" = proof-write ]; then
+        git restore -- proof.txt && [ -z "$(git status --porcelain --untracked-files=all --ignore-submodules=none)" ] || exit 1
+      fi
       : > "$witness"; : > "$state"; rc=0
       output="$(CDPATH='' cd "$box" && STATE="$state" WITNESS="$witness" TMPDIR=tmp SDD_TEST_JOBS="$slots" SDD_TEST_SLOTS="$box/slots" \
         bash "$SELF_PATH" --green "$repo/$table" --review "$mission" "${args[@]}" 2>&1)" || rc=$?
@@ -3605,6 +3608,10 @@ suite_projection_fixture() (
          ! grep -q "\"id\":\"$row\".*\"decision\":\"$decision\".*\"got\":\"$got\"" <<< "$output"; then
         printf 'suite projection %s %s: expected rc %s and runs [%s], got rc %s and runs [%s]\n%s\n' \
           "$scenario" "$option" "$expected_rc" "$ran" "$rc" "$(cat "$witness")" "$output"
+        exit 1
+      fi
+      if [ "$scenario" = proof-write ] && [ "$(cat proof.txt)" != stale ]; then
+        printf 'suite projection %s: the sensor did not update the proof\n' "$option"
         exit 1
       fi
       if compgen -G "$box/tmp/sdd-suite-checks-*" >/dev/null; then
@@ -5403,6 +5410,14 @@ ARGV
     rule_ok 'suite replay rejects indirect partial coverage'
   else
     fail 'rule: suite replay rejects indirect partial coverage'
+    FAILS=$((FAILS + 1)); fail_rc 90
+  fi
+
+  PROBES=$((PROBES + 1))
+  if suite_projection_fixture "$box/projection-proof" proof; then
+    rule_ok 'suite replay reruns a Check that reads proof written by a sensor'
+  else
+    fail 'rule: suite replay reruns a Check that reads proof written by a sensor'
     FAILS=$((FAILS + 1)); fail_rc 90
   fi
 

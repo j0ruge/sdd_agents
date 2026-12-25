@@ -518,8 +518,9 @@ the current commit and the `tests/run-all.sh` producer, the tree is clean and th
 in `suite green`. The runner marks that producer for the exact commands `tests/run-all.sh`
 and `bash tests/run-all.sh`. A commit-only receipt makes the Check run live. The eligible Check
 starts with contiguous merged-output captures, each with a complete slice. Its remaining commands
-are literal `grep -c` counts of captured output or regular files, optionally followed by `echo`
-of variables. The counts are evaluated when the Check is reached. If the entire form is ineligible
+are literal `grep -c` counts of captured output, optionally followed by `echo` of variables.
+A Check that counts lines in a file runs live so it can see any file updates made by its sensor.
+The counts are evaluated when the Check is reached. If the entire form is ineligible
 or the projected output differs from the expected value, the Check runs live as a whole.
 A review record answered by the log says `suite` and names the commit and log. A later round cannot
 reuse that record.
