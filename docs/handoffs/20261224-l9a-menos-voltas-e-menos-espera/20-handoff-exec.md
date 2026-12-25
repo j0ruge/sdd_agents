@@ -2,9 +2,9 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
 status: done
-sessao: 01a2ace2-8999-70a3-beda-f63414e39c9d
-data: 2026-12-25 08:19
-gate: "SDD_TEST_JOBS=6 SDD_TEST_SLOTS=/tmp/sdd-f4.acobE2FG/final-slots bash tests/run-all.sh na árvore d4e6e7c2ae1386cd6d667e7b9b53a74aa69770e1 do commit 553e967f10e899c6913eaab24cda74c20d482fc3 deu rc 0, suite green, 23 passos e 1081 âncoras válidas. Os Checks de R5, F3, R6, R7 e F4 imprimiram 1 cada na saída da suíte. Saída em /tmp/sdd-f4.acobE2FG/suite-green.log."
+sessao: 01a2ad1e-2f5e-7d33-8394-438cedae151a
+data: 2026-12-25 09:23
+gate: "SDD_TEST_JOBS=6 SDD_TEST_SLOTS=/tmp/sdd-f5.48GU0SLy/slots bash tests/run-all.sh na árvore 1b72a8667e6618a200810b3e697a927bba0a61bd do commit 93b70039713dbfe8a7f8b0f2ed601b248c02f6e8 deu rc 0, suite green em 23 passos e 1080 âncoras válidas. O Check de F5 imprimiu 1. Saída em /tmp/sdd-f5.48GU0SLy/suite-green.log."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -14,23 +14,22 @@ gate: "SDD_TEST_JOBS=6 SDD_TEST_SLOTS=/tmp/sdd-f4.acobE2FG/final-slots bash test
 
 ## TL;DR
 
-F4 impede que uma linha emitida pelo produtor após o sensor conte como saída do sensor.
-Os dois casos da QA passaram a executar o sensor ao vivo e os dois controles mantiveram o reúso.
-A suíte passou. A QA deve repetir a jornada de F4 com e sem o log.
+F5 permite incluir um conserto com uma nova linha em branco após a separação já aprovada.
+O reteste da QA deu os códigos `0 0 0 1 1` e a suíte completa passou.
+A QA deve repetir a jornada de F5 e registrar o SHA avaliado.
 
 ## Estado do repo
 
 - Branch `feat/l9a-menos-voltas-e-menos-espera`.
-- Último commit de implementação `553e967f`.
-- Árvore de trabalho limpa ao fechar o EXEC.
-- Suíte `tests/run-all.sh` → `suite green`, 23 passos.
-- `E2E_CMD` está vazio. A jornada desta missão é de linha de comando.
+- Último commit de implementação `93b70039`.
+- Suíte `tests/run-all.sh` → `suite green`, 23 passos e 1080 âncoras válidas.
+- `E2E_CMD` está vazio. A jornada desta missão usa a linha de comando.
 
 ## O que foi feito
 
 - `85e840c1` — I1. A REVIEW recebe o aviso da suíte e o worker espera os bots antes do `review-ci`.
 - `d97fe224` — I2. O recibo aceita a linha em branco antes do conserto e o teto do Codex vira configuração.
-- `ff563bf3` — I3. O log da suíte verde pode responder aos Checks compatíveis do mesmo commit.
+- `ff563bf3` — I3, revertido por R8. Os registros de F1 a F4 e R1 a R7 nesta seção são históricos.
 - `c67c3b67` — I4. O boot indica consertos repetidos e o gerador verifica a checklist da DOCS.
 - `4eff86fd` — I5. A QA preserva o veredito para os registros listados. Código novo, mudanças em subpastas de `docs/` e arquivos dentro de `README.md/` reabrem a QA.
 
@@ -120,49 +119,38 @@ A suíte passou. A QA deve repetir a jornada de F4 com e sem o log.
   `executed` e testemunha `a`. Os testes anteriores reinicializam suas entradas
   fora do produtor para que continuem medindo as regras de ordem e de leitura de arquivos.
 
+### Retorno da REVIEW — R8
+
+- `0839c968` — Retirou I3 e seus consertos conforme a decisão 11 da missão. Os Checks voltaram
+  a executar os sensores e o leitor voltou a recusar `--suite-log`.
+
+### Retorno da QA — F5
+
+- `93b70039` — A verificação do recibo também tenta retirar uma única linha em branco por
+  bloco de consertos. A sonda `bash tests/check-codex-runner.sh` deu rc 1 antes do conserto
+  por recusar a entrada de F5. Na suíte final, a asserção passou e o Check imprimiu `1`.
+  A jornada em [F5](30-handoff-qa.md#f5--o-recibo-recusa-um-fix-após-uma-linha-em-branco-já-aprovada)
+  deu `0 0 0 1 1` para o recibo original, F5 após a linha aprovada, F5 após as duas linhas,
+  a edição do Check e a linha em branco acrescentada sozinha, respectivamente.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Dezesseis incrementos concluídos e respectivos Checks. |
-| [Proposta de regra](proposta-anatomia-do-agente.md) | Texto dos cinco incrementos para aplicação no PR. |
-| `tests/check-gates.sh` | Controles de preservação e reabertura do veredito, incluindo a volta após reverter cada mudança. |
-| `tests/check-mutation.sh` | Mutantes que retiram as exceções e ampliam a exclusão para toda a árvore de `docs/`. |
-| `/tmp/sdd-f4.acobE2FG/qa-red.log` e `/tmp/sdd-f4.acobE2FG/sensor-red.log` | Reprodução e regressão de F4 antes do conserto. |
-| `/tmp/sdd-f4.acobE2FG/qa-green.log` e `/tmp/sdd-f4.acobE2FG/suite-green.log` | Reteste de F4 e suíte após o conserto. |
+| [Checkpoint](checkpoint.md) | Seis incrementos concluídos e respectivos Checks. |
+| [Proposta de regra](proposta-anatomia-do-agente.md) | Texto para avaliação no PR, sujeito à decisão 11 da missão. |
+| `tests/check-codex-runner.sh` | Regressão de F5 e controles do recibo com `snapshot`, `record` e `check`. |
+| `/tmp/sdd-f5.48GU0SLy/sensor-red.log` e `/tmp/sdd-f5.48GU0SLy/qa-red.log` | Falha do sensor e reprodução antes do conserto. |
+| `/tmp/sdd-f5.48GU0SLy/qa-green.log` e `/tmp/sdd-f5.48GU0SLy/suite-green.log` | Reteste da jornada e suíte após o conserto. |
 
 ## Boot da próxima fase
 
-Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md). Comece
-pelo [bloco de F4](30-handoff-qa.md#f4--falso-verde-ao-contar-saída-do-produtor-depois-do-sensor)
-na raiz do kit. Compare a decisão, a contagem, o rc e a testemunha dos quatro cenários com
-e sem o recibo genuíno de `sdd-worker review-suite`. Confira o Check de F4 na saída de
-`bash tests/check-checkpoint.sh`.
-
-Para retestar as regras de ordem e preparo anterior, use a [reprodução de F3](30-handoff-qa.md#f3--falso-verde-com-uma-captura-após-preparo-da-suíte).
-Execute o bloco da jornada na raiz do kit. Em `prep-one`, confira `0`, rc agregado 1,
-`executed` e testemunha `b` com e sem o log. Em `clean-one`, confira `1` e rc 0 nos
-dois percursos. Com o log, a decisão deve ser `suite` e a testemunha deve ficar vazia.
-Rode `bash tests/check-checkpoint.sh` e confira os Checks de F3, R5, R6 e R7.
-A sonda `suite_gate_preflight_fixture` usa `sdd-worker review-suite` para obter recibo
-genuíno da suíte serial e compara a decisão, a contagem e a testemunha. Compare o
-controle serial com os cenários paralelo e de preparo anterior. A mudança é visível
-no replay por linha de comando e na ordem da lista de passos em `tests/run-all.sh --list`.
-
-- R5. Com e sem o log no cenário `prep`, confira `1 0`, rc agregado 1, `executed` e
-  testemunha `a b`. No cenário `control`, confira `1 1`, rc agregado 0, `suite` e
-  testemunha vazia com o log.
-
-- R3. Use a célula com sensores dependentes. Confira `1 0`, rc 1, `executed` e testemunha
-  `a b` quando a ordem difere ou existe um passo intermediário. O controle em ordem serial
-  compatível deve dar `1 1`, rc 0 e `suite` com testemunha vazia.
-- R4. Com `SDD_TEST_JOBS=2`, confira as duas células com `0`, rc agregado 1, `executed`
-  e uma chamada a A com e sem `--suite-log`. O controle serial usa `SDD_TEST_JOBS=1`
-  e faz uma chamada por célula divergente.
-
-O percurso anterior de F2 está no [handoff de QA](30-handoff-qa.md#f2--falso-verde-ao-contar-a-prova-que-o-sensor-atualiza).
-Siga a seção Verificação end-to-end do plano com o `./bin/sdd` deste worktree. O kit usa
-fixtures locais e dispensa subir uma aplicação.
+Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md).
+Na raiz do kit, repita o [bloco de F5](30-handoff-qa.md#f5--o-recibo-recusa-um-fix-após-uma-linha-em-branco-já-aprovada)
+e compare os códigos `0 0 0 1 1`. Rode `bash tests/check-codex-runner.sh` para confirmar
+a asserção de F5 e registre o SHA avaliado no handoff da QA. A jornada usa uma pasta temporária
+e dispensa subir uma aplicação. Para o escopo ativo dos Checks, siga a decisão 11 de
+[00-missao.md](00-missao.md#decisões-do-grill-não-re-litigar).
 
 ## Pendências / Decisions for a Human
 
@@ -170,17 +158,10 @@ fixtures locais e dispensa subir uma aplicação.
 
 ## Riscos e não-feitos
 
-- A projeção aceita capturas contíguas e contagens literais sobre a saída capturada.
-  Um comando do produtor que o leitor desconhece invalida o trecho aberto e os passos seguintes.
-  Células que também contam linhas de arquivos executam os sensores ao vivo, inclusive
-  os Checks I1 a I5 deste checkpoint que conferem registros versionados.
-  A exceção do kit cobre o sensor de checkpoint imediatamente após as duas checagens
-  de sintaxe. Suítes paralelas e versões divergentes dos arquivos auditados seguem pela
-  execução ao vivo. Mudanças nesses arquivos exigem revisar o prefixo antes de atualizar
-  os hashes do leitor.
-- Um comando errado em um documento da lista pode passar após o veredito da QA. Os gates continuam executando a suíte.
+- Combinações em que blocos de consertos diferentes exigem tratamentos distintos de espaçamento
+  ainda podem exigir a retirada da linha acrescentada ou uma nova leitura independente.
 - A medida de campo depende da primeira missão sobre o kit mergeado. O worker registra o resultado da campanha.
 
 ## Achados fora de escopo
 
-- Nenhum achado fora de escopo identificado no retorno da QA para F4.
+- Nenhum achado fora de escopo identificado no retorno da QA para F5.
