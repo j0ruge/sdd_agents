@@ -2,9 +2,9 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
 status: done
-sessao: 01a2ac7f-b4f4-7a83-ad8b-bfd6485c560d
-data: 2026-12-25 06:31
-gate: "tests/run-all.sh na árvore 2677f0bb3aeead6164ce1912697876da6d1a278d do commit 523baa6ef22460cda3b9710a75088c73ff2f0eb9 deu rc 0, suite green, 23 passos e 1081 âncoras válidas. Os Checks de F3, R5, R4 e R3 imprimiram 1 cada. Saídas em /tmp/sdd-f3.hVK8Zn/suite-green.log e /tmp/sdd-f3.hVK8Zn/replay-green.log."
+sessao: 01a2acb8-d282-7a10-8625-d7f2e612f77d
+data: 2026-12-25 07:43
+gate: "SDD_TEST_JOBS=6 SDD_TEST_SLOTS=/tmp/sdd-r7.DZy9Tw/final-slots bash tests/run-all.sh na árvore 598660b188065e3c46af798434d90bba40fffed7 do commit 5b8fe3628568c7a7c41595e5ef7f490168689616 deu rc 0, suite green, 23 passos e 1081 âncoras válidas. Os Checks de R5, F3, R6 e R7 imprimiram 1 cada. Saída em /tmp/sdd-r7.DZy9Tw/suite-green.log."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -14,14 +14,14 @@ gate: "tests/run-all.sh na árvore 2677f0bb3aeead6164ce1912697876da6d1a278d do c
 
 ## TL;DR
 
-F3 aplica a regra de início da suíte serial também à captura única.
-Ao repetir a jornada da QA, a captura após preparo executou B com e sem o recibo.
-A suíte passou. A QA deve retestar o preparo anterior, o controle e R5.
+R6 força execução ao vivo quando o produtor prepara a entrada fora dos passos registrados.
+R7 recupera o reúso do sensor de checkpoint no produtor serial do kit, após as duas checagens de sintaxe.
+A suíte passou. A QA deve repetir os controles de R6 e R7 com recibo genuíno.
 
 ## Estado do repo
 
 - Branch `feat/l9a-menos-voltas-e-menos-espera`.
-- Último commit de implementação `523baa6e`.
+- Último commit de implementação `5b8fe362`.
 - Árvore de trabalho limpa ao fechar o EXEC.
 - Suíte `tests/run-all.sh` → `suite green`, 23 passos.
 - `E2E_CMD` está vazio. A jornada desta missão é de linha de comando.
@@ -93,11 +93,27 @@ A suíte passou. A QA deve retestar o preparo anterior, o controle e R5.
   com e sem recibo. Com o log, `clean-one` deu `1`, rc 0, `suite` e testemunha vazia.
   O reteste percorreu também `prep-two` e `clean-two`, os controles de R5.
 
+### Retorno da REVIEW — rodada r4
+
+- `f4875715` — R6 recusa o reúso se houver preparo fora dos passos declarados ou registrados.
+  Os controles do produtor com preparo invisível dão `1 0` ou `0`, rc agregado 1,
+  decisão `executed` e testemunha dos sensores. A suíte serial sem preparo preserva
+  `suite`, as contagens esperadas e a testemunha vazia.
+- `5b8fe362` — R7 posiciona o sensor de checkpoint depois de `bash -n` e da análise
+  sintática do Python. O leitor só abre essa exceção para o conteúdo auditado do
+  produtor e dos dois auxiliares, com os dois cabeçalhos presentes uma vez e na ordem
+  esperada. Antes do conserto o replay genuíno deu `1`, rc 0, `executed` e testemunha
+  `checkpoint`. Depois deu `1`, rc 0, `suite` e testemunha vazia. A suíte paralela
+  e os controles com cabeçalho ausente, duplicado ou extra dão `1`, `executed` e
+  testemunha `checkpoint`. Preparo introduzido em cada arquivo auditado dá `0`, rc 1
+  e `executed` com a mesma testemunha. A fixture usa o worker e os três arquivos do
+  produtor reais, com substitutos para os sensores da suíte.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Treze incrementos concluídos e respectivos Checks. |
+| [Checkpoint](checkpoint.md) | Quinze incrementos concluídos e respectivos Checks. |
 | [Proposta de regra](proposta-anatomia-do-agente.md) | Texto dos cinco incrementos para aplicação no PR. |
 | `tests/check-gates.sh` | Controles de preservação e reabertura do veredito, incluindo a volta após reverter cada mudança. |
 | `tests/check-mutation.sh` | Mutantes que retiram as exceções e ampliam a exclusão para toda a árvore de `docs/`. |
@@ -109,7 +125,11 @@ pela [reprodução de F3](30-handoff-qa.md#f3--falso-verde-com-uma-captura-após
 Execute o bloco da jornada na raiz do kit. Em `prep-one`, confira `0`, rc agregado 1,
 `executed` e testemunha `b` com e sem o log. Em `clean-one`, confira `1` e rc 0 nos
 dois percursos. Com o log, a decisão deve ser `suite` e a testemunha deve ficar vazia.
-Rode `bash tests/check-checkpoint.sh` e confira os Checks de F3, R5, R4 e R3.
+Rode `bash tests/check-checkpoint.sh` e confira os Checks de F3, R5, R6 e R7.
+A sonda `suite_gate_preflight_fixture` usa `sdd-worker review-suite` para obter recibo
+genuíno da suíte serial e compara a decisão, a contagem e a testemunha. Compare o
+controle serial com os cenários paralelo e de preparo anterior. A mudança é visível
+no replay por linha de comando e na ordem da lista de passos em `tests/run-all.sh --list`.
 
 - R5. Com e sem o log no cenário `prep`, confira `1 0`, rc agregado 1, `executed` e
   testemunha `a b`. No cenário `control`, confira `1 1`, rc agregado 0, `suite` e
@@ -135,10 +155,10 @@ fixtures locais e dispensa subir uma aplicação.
 - A projeção aceita capturas contíguas e contagens literais sobre a saída capturada.
   Células que também contam linhas de arquivos executam os sensores ao vivo, inclusive
   os Checks I1 a I5 deste checkpoint que conferem registros versionados.
-  Toda célula que começa depois do primeiro passo declarado ou registrado, ou usa log sem
-  o marcador serial, executa ao vivo. `tests/run-all.sh --list` mostra que a suíte atual do
-  kit começa com a checagem de sintaxe do runner. Como esse passo não é um sensor elegível,
-  os Checks do kit executam ao vivo mesmo quando recebem o log dessa suíte.
+  A exceção do kit cobre o sensor de checkpoint imediatamente após as duas checagens
+  de sintaxe. Suítes paralelas e versões divergentes dos arquivos auditados seguem pela
+  execução ao vivo. Mudanças nesses arquivos exigem revisar o prefixo antes de atualizar
+  os hashes do leitor.
 - Um comando errado em um documento da lista pode passar após o veredito da QA. Os gates continuam executando a suíte.
 - A medida de campo depende da primeira missão sobre o kit mergeado. O worker registra o resultado da campanha.
 

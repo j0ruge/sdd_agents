@@ -638,3 +638,54 @@
 - 2026-12-25 07:21 · `R6` · A suíte de abertura passou em 360d915d. Antes do conserto, o selftest devolveu rc 90. Com recibo genuíno, o replay reproduziu 1 1 em duas capturas e 1 em uma, rc agregado 0, decisão suite e testemunha vazia.
 - 2026-12-25 07:21 · `R6` · Depois do conserto, os preparos invisíveis devolveram 1 0 ou 0, rc agregado 1, executed e testemunha A/B ou B, com e sem recibo. Os controles de uma e duas capturas preservaram a decisão suite e a testemunha vazia. O nome dinâmico exigiu execução ao vivo.
 - 2026-12-25 07:21 · `R6` · As sabotagens rodaram em cópia isolada, em grupos próprios, com 512 MiB por processo e teto de 55 s. Os controles passaram sob os mesmos tetos. A suíte final deu suite green, 23 passos e 1081 âncoras válidas. Os Checks de R5, F3 e R6 imprimiram 1 cada. Evidência em /tmp/sdd-r6.kuIwGK/. O reconhecimento do preflight do produtor real fica para R7.
+- 2026-12-25 07:43 · `R7` · R7 sabotage: desativada a exceção para as duas checagens de sintaxe → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removida a verificação do dispatcher → o controle com preparo em run-all.sh reutilizou o log indevidamente (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removida a verificação de pool.sh → o controle com preparo no pool reutilizou o log indevidamente (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removida a verificação de isolate-git.sh → o controle com preparo no auxiliar reutilizou o log indevidamente (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removida a seleção do sensor depois do prefixo auditado → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: admitido o primeiro passo mesmo sem auditoria → a sonda de preparo fora dos passos registrados de R6 reprovou (rc 90).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: ignorado o primeiro cabeçalho da ordem → o controle com cabeçalho extra deixou de executar o sensor (rc 1 da sonda). A primeira rodada não o detectou, pois o controle com cabeçalho ausente ainda era barrado pela contagem.
+- 2026-12-25 07:43 · `R7` · R7 sabotage: aceita a duplicação de cabeçalho de sintaxe → o controle de duplicata deixou de executar o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removido o avanço entre cabeçalhos → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: exigida a captura na posição anterior às checagens → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removida a exigência de execução serial → o controle paralelo reutilizou o log indevidamente (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removido o contador do registro da sonda → o piso de sondas reprovou (rc 92).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: invertido o veredito de registro da sonda → a regra de reúso após a sintaxe reprovou (rc 90).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removida a escrita da testemunha da suíte → a sonda recusou a evidência do produtor (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: invertida a decisão esperada no controle serial → a sonda rejeitou a decisão (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: alterada a contagem esperada no controle serial → a sonda rejeitou a contagem (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: invertida a expectativa da testemunha no controle serial → a sonda rejeitou a testemunha (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: desarmado o preparo no produtor → a sonda recusou a evidência do produtor (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: retirado o sensor do produtor real e recalculado o hash → a sonda recusou a evidência de execução (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: reposta a chamada antiga do sensor junto com a nova e recalculado o hash → a testemunha acusou a execução duplicada (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removida a guarda do modo de mutação → o controle da lista dos passos encontrou o sensor fora do contrato (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removido o comando do ramo verde da sonda → o shell recusou o ramo vazio (rc 2). A troca semântica sem contabilização foi medida à parte.
+- 2026-12-25 07:43 · `R7` · R7 sabotage: omitida .sdd da fixture → o produtor não encontrou a configuração (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: mudado o diretório de entrada para um caminho ausente → a fixture recusou o preparo (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: retirado o log da regra de exclusão do Git → a sonda recusou a evidência sem recibo (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: retirada a exclusão do arquivo de prova → o worker recusou a árvore suja (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: trocado TEST_CMD pela listagem dos passos → a sonda recusou a evidência do produtor (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: retirada a permissão de execução dos sensores de fixture → o produtor reprovou (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: escrita sintaxe inválida no substituto do auxiliar Python → a checagem de sintaxe reprovou (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: mudada a célula para contar saída ausente → a sonda rejeitou a contagem e o retorno (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: executado em paralelo o controle serial → a sonda observou nova execução indevida no controle positivo (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: serializado o controle paralelo → a sonda observou reúso indevido no controle negativo (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: deslocado o preparo do pool para um sensor posterior → a sonda recusou a evidência do produtor (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: omitida a limpeza da testemunha antes do produtor → a sonda encontrou resíduo de execução anterior (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: omitida a limpeza da testemunha antes do replay → a sonda detectou a testemunha indevida no controle serial (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: exigida outra grafia do comando no recibo → a sonda recusou a evidência genuína (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: preservada a entrada preparada na suíte antes de rodar o replay → a sonda rejeitou o verde indevido no controle de preparo (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: preservado o cabeçalho no controle de ausência → a sonda rejeitou o reúso indevido nesse controle (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: omitido o log no replay → a sonda detectou a execução ao vivo no controle serial (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: invertido o retorno esperado no controle serial → a sonda rejeitou o retorno (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: impressa a regra verde sem incrementar o contador → o piso de regras reprovou (rc 92).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: omitida a passagem do tamanho do prefixo ao awk → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: encurtada a verificação dos passos de sintaxe → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: substituída a ordem declarada pela posição final do log → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: trocado o início da cadeia pelo último cabeçalho do log → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: verificados os hashes fora do diretório do produtor → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · As sabotagens rodaram em cópias isoladas, com grupos próprios, 512 MiB por processo e tetos de 35 s para as sondas focadas ou 240 s para o selftest. Os controles íntegros passaram sob os mesmos tetos. Logs em /tmp/sdd-r7.DZy9Tw/.
+- 2026-12-25 07:43 · `R7` · Os pisos sobem juntos com o registro da sonda e da regra. Baixar só os números mantém a quantidade de sondas e o resultado, por isso a medição desativa os registros. Comentários, mensagens de diagnóstico e caminhos temporários da fixture descrevem ou isolam o teste. A prova funcional mede os comandos que criam o cenário, a evidência do produtor e o resultado do leitor.
+- 2026-12-25 07:43 · `R7` · A suíte de abertura passou em 1c8d594d. A sonda corrigida falhou com o leitor anterior (rc 90): o Check deu 1, rc 0, decisão executed e testemunha checkpoint. Com o conserto, o controle serial deu 1, rc 0, decisão suite e testemunha vazia.
+- 2026-12-25 07:43 · `R7` · Com o produtor paralelo e os cabeçalhos ausente, duplicado ou extra, o leitor executou o sensor. Os três controles que mudaram um arquivo auditado prepararam a entrada na suíte e deram 0, rc 1, executed e testemunha checkpoint ao vivo.
+- 2026-12-25 07:43 · `R7` · A suíte final deu suite green, 23 passos e 1081 âncoras válidas. Os Checks de R5, F3, R6 e R7 imprimiram 1 cada. Evidência em /tmp/sdd-r7.DZy9Tw/suite-green.log.
