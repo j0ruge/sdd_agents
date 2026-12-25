@@ -323,3 +323,137 @@
 - 2026-12-25 04:19 ·  · Achado 2 da r2. Duas projeções divergentes repetiram o sensor ao vivo. Sem log e no leitor de c9ffc12c houve uma execução compartilhada. O Check exige a mesma contagem no fallback.
 - 2026-12-25 04:19 · `R3` · Registro completo do achado 1 da r2. A célula retornou `1 0`, rc agregado 1, ao vivo e `1 1`, rc 0, com o log genuíno. O Check exige preservar a ordem efetiva entre sensores.
 - 2026-12-25 04:19 · `R4` · Registro completo do achado 2 da r2. Duas projeções divergentes repetiram o sensor. O percurso sem log e o leitor de `c9ffc12c` fizeram uma execução compartilhada. O Check mede essa contagem no fallback.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2294 removida → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 2294 reposta → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2321 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2341 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 2340 reposta → o quarto campo da linha nova prevalece sobre a saída extra anterior.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2365 removida → as três variáveis continuam atribuídas antes do uso neste chamador.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2382 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2383 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2384 removida → ordem serial invertida, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2385 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 2380 reposta → a leitura nova sobrescreve as faixas da leitura anterior.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2392 removida → ordem serial invertida, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 2387 reposta → a atribuição nova sobrescreve a atribuição reposta.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2396 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2397 removida → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2398 removida → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2399 removida → ordem serial invertida, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2400 removida → ordem serial invertida, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 2393 reposta → a atribuição reposta repete os mesmos limites.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2745 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 2736 reposta → o novo piso de sondas sobrescreve a atribuição anterior reposta.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2757 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 2748 reposta → o novo piso de regras sobrescreve a atribuição anterior reposta.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3400 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3401 removida → controle de reúso de sensores em células separadas (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 3391 reposta → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3533 removida → controle da projeção integral (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3687 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3688 removida → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3689 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3690 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3691 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3692 removida → as variáveis ainda ficam confinadas ao subshell da fixture.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3693 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3694 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3695 removida → a atribuição args=() ainda cria o array no subshell.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3696 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3697 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3698 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3699 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3700 removida → a fixture isolada não tem hooks e o ambiente do teste já fornece identidade.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3701 removida → prova do produtor para ordem serial invertida (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3702 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3703 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3704 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3705 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3706 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3707 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3708 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3709 removida → prova do produtor para o passo intermediário (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3710 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3711 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3712 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3713 removida → prova do produtor para ordem serial invertida (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3714 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3715 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3716 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3717 removida → prova do produtor para ordem serial invertida (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3718 removida → prova do produtor para ordem serial invertida (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3719 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3720 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3721 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3722 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3723 removida → prova do produtor para ordem serial invertida (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3724 removida → prova do produtor para ordem serial invertida (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3725 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3726 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3727 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3728 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3729 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3730 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3731 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3732 removida → ordem mascarada pelos cabeçalhos, ao vivo (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3733 removida → ordem serial invertida, ao vivo (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3734 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3735 removida → prova do produtor para saída agrupada (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3736 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3737 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3738 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3739 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3740 removida → sonda da testemunha do produtor (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3741 removida → sonda da testemunha do produtor (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3742 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3743 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3744 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3745 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3746 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3747 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3748 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3749 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3750 removida → ordem serial invertida, ao vivo (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3751 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3752 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3753 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3754 removida → sonda de ordem com projeção deliberadamente incorreta (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3755 removida → sonda de ordem com projeção deliberadamente incorreta (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3756 removida → sonda de ordem com projeção deliberadamente incorreta (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3757 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3758 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3759 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3760 removida → sonda de ordem com projeção deliberadamente incorreta (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5509 removida → contagem de sondas ou despacho verde da regressão (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5510 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5511 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5512 removida → contagem de sondas ou despacho verde da regressão (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5513 removida → despacho vermelho da regressão (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5514 removida → despacho vermelho da regressão (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5515 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5516 removida → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: run-all.sh, linha 522 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: run-all.sh, linha 523 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: run-all.sh, linha 524 removida → produtor não marcou a suíte serial (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: run-all.sh, linha 525 removida → produtor não marcou a suíte serial (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: run-all.sh, linha 526 removida → saída dos passos divergiu (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: run-all.sh, linha 527 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: run-all.sh, linha anterior 522 reposta → produtor não marcou a suíte serial (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha 2008 removida → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha anterior 2008 reposta → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha 2069 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha 2070 removida → comparação da suíte aceitou marca serial inválida (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha 2071 removida → comparação da suíte aceitou saída divergente (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha anterior 2069 reposta → comparação das saídas da suíte reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha 2076 removida → altera só o diagnóstico da comparação quando ela falha.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha 2077 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha anterior 2074 reposta → altera só o diagnóstico da comparação quando ela falha.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha anterior 2075 reposta → altera só o diagnóstico da comparação quando ela falha.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, aceitar marca dentro de saída de sensor → ordem mascarada pelos cabeçalhos, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, aceitar passos sem prova serial → ordem mascarada pelos cabeçalhos, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, aceitar passos fora de sequência → ordem serial invertida, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, comparar só ordem crescente sem exigir adjacência → passo intermediário, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, pular só a captura e manter a projeção parcial → ordem serial invertida, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, reduzir o piso de sondas a 500 → contagem de sondas ou despacho verde da regressão (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, reduzir o piso de regras a 18 → contagem de sondas ou despacho verde da regressão (rc 1).
+- 2026-12-25 04:39 · `R3` · A suíte de abertura passou em `7ee0ecd5`. A regressão falhou com rc 90 nessa base: os dois casos da r2 e o passo intermediário deram `1 1`, rc 0, como `suite`. Em `15f4f006`, os três deram `1 0`, rc 1, `executed` e testemunha `a b`, com e sem log. O controle serial compatível deu `1 1`, rc 0, `suite` e testemunha vazia. Das 133 variantes finais, 112 reprovaram e 21 preservaram o comportamento medido pelas razões registradas acima. Os controles passaram em grupo próprio, com prazo de 25 s e 512 MiB de memória virtual. O Check deu `1` e `tests/run-all.sh` terminou com `suite green`, 23 passos e 1081 âncoras válidas.
