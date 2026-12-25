@@ -138,7 +138,8 @@
 # With --suite-log, only a clean checkpoint repository at the commit in <log>.head is eligible.
 # The log must end in suite green. Only `x=$(bash tests/check-S.sh 2>&1)` and plain, unambiguous
 # steps in the checkout's tests/run-all.sh are replayed. If a row lacks a slice for any of its
-# sensors or disagrees with the log, it runs as usual. The initial tree is sampled once before
+# leading sensors, still names a sensor after substitution, or disagrees with the log, it runs as
+# usual. The initial tree is sampled once before
 # any Check runs. A later Check can change what subsequent live runs see, without changing the
 # tree the suite already measured.
 #
@@ -2340,7 +2341,7 @@ suite_ranges() {
     }' "$1" "$2"
 }
 
-# Run the Check with log output only when every sensor it starts with has a usable slice.
+# Run the Check with log output only when every named sensor has been replaced with a usable slice.
 # Sample the receipt, commit and tree once, before the first Check can change them.
 red_suite() {
   local ranges dirt dir script first last nf id st chk n=0 cmd sensor key replay out rc
@@ -2380,6 +2381,9 @@ red_suite() {
       printf -v replay 'cat -- %q' "$dir/$key"
       cmd=${cmd/"\$($sensor)"/"\$($replay)"}
     done
+    # An intervening command ends the prefix red_asks can replay. A sensor name left in the
+    # command makes the whole row ineligible for suite reuse.
+    [[ "$cmd" =~ tests/check-[a-z0-9-]+\.sh ]] && continue
     want="$(red_norm "$RED_EXP")"
     if [ -n "$mission" ]; then
       review_decide || continue
@@ -2727,7 +2731,7 @@ fail_rc() { [ "$SELFTEST_RC" -eq 0 ] && SELFTEST_RC="$1"; return 0; }
 # selftest green (the sabotage pass of lote 8, 2026-10-15). Tight, like PROBE_FLOOR, and the same
 # shape as rule_end in check-todo.sh.
 RULE_LINES=0
-RULE_FLOOR=13
+RULE_FLOOR=14
 rule_ok() { pass "rule: $1"; RULE_LINES=$((RULE_LINES + 1)); }
 
 probe() { # probe <desc> <want_rc> <want_text|-> <target> [mode [arg…]]
@@ -3450,6 +3454,18 @@ suite_log_fixture() (
   replay 'all sensors in one row' 0 '' 1 --suite-log "$log"
   { header 'first [a]'; printf '  ok    first\n'; header last; printf '  ok    second\n'; header alien; verdict; } > "$log"
   replay 'only part of a row is available' 0 $'a\nb' 3 --suite-log "$log"
+  cp_head "$table"
+  cp_row "$table" I1 '`o=$(bash tests/check-a.sh 2>&1); a=$(grep -c "^  ok    first$" <<< "$o"); p=$(bash tests/check-b.sh 2>&1); b=$(grep -c "^  ok    second$" <<< "$p"); echo "$a $b"` → `1 1`'
+  printf '%s\n' 'run "first [a]" "$ROOT/tests/check-a.sh"' > tests/run-all.sh
+  publish
+  { header 'first [a]'; printf '  ok    first\nlate\n'; verdict; } > "$log"
+  for jobs in - 1 3; do
+    replay "partial coverage after an intervening count with jobs=$jobs" 0 $'a\nb' "$jobs" \
+      --review "$mission" --suite-log "$log"
+    grep -qF '"decision":"executed"' "$output" &&
+      ! grep -qF '"decision":"suite"' "$output" || { cat "$output"; exit 1; }
+  done
+  printf '%s\n' 'run "first [a]" "$ROOT/tests/check-a.sh"' 'run "last" "$ROOT/tests/check-b.sh"' > tests/run-all.sh
   cp_head "$table"
   cp_row "$table" I1 '`o=$(bash tests/check-a.sh 2>&1); grep -c "^late$" <<< "$o"` → `0`'
   publish
@@ -5172,8 +5188,10 @@ ARGV
   PROBES=$((PROBES + 1))
   if suite_log_fixture "$box/suite"; then
     rule_ok '--green --suite-log answers a merged-output sensor from the green suite of this commit'
+    rule_ok 'partial suite coverage reruns the whole Check and records execution'
   else
     fail 'rule: --green --suite-log answers a merged-output sensor from the green suite of this commit'
+    fail 'rule: partial suite coverage reruns the whole Check and records execution'
     FAILS=$((FAILS + 1)); fail_rc 90
   fi
 
