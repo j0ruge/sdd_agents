@@ -519,7 +519,12 @@ elif [ "$LIST_ONLY" = 1 ]; then
   steps
 else
   pool_init || exit 2
-  if [ "$POOL_JOBS" -gt 1 ]; then steps_beside; else steps; fi
+  if [ "$POOL_JOBS" -gt 1 ]; then
+    steps_beside
+  else
+    printf '%s\n' 'sdd:suite-order-v1 serial'
+    steps
+  fi
 fi
 
 # Before the verdict, not after: a list that ended in `suite green` would be claiming a run that
