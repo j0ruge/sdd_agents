@@ -1,6 +1,6 @@
 ---
 missao: 20261224-l9a-menos-voltas-e-menos-espera
-atualizado: 2026-12-25 15:13
+atualizado: 2026-12-25 16:33
 ---
 
 # Checkpoint — Menos voltas e menos espera
