@@ -37,7 +37,9 @@ CODE_HOSTS = ("github.com", "githubusercontent.com", "gitlab.com", "bitbucket.or
               "azure.com", "visualstudio.com", "codeberg.org", "sr.ht", "gitea.com")
 DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.ASCII)
 REQUIRED_FLAGS = ("--json", "--strict-config", "--ignore-user-config", "--ignore-rules")
-MAX_TURN_SECONDS = 3600
+DEFAULT_TURN_SECONDS = 3600
+MAX_TURN_SECONDS = 14400
+TURN_SECONDS = re.compile(r"[1-9][0-9]{0,4}")
 MCP_PAYLOAD_CHUNK_BYTES = 32768
 OID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
 GIT_ENV_KEEP = {"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM",
@@ -51,14 +53,20 @@ def git_environment():
             if not key.startswith("GIT_") or key in GIT_ENV_KEEP}
 
 
-def turn_timeout():
+def turn_limit(value):
+    if not TURN_SECONDS.fullmatch(value) or int(value) > MAX_TURN_SECONDS:
+        raise argparse.ArgumentTypeError(f"must be between 1 and {MAX_TURN_SECONDS}")
+    return int(value)
+
+
+def turn_timeout(ceiling):
     """Use GNU timeout to bound the provider process group without changing USD accounting."""
     binary = shutil.which("timeout")
     if not binary:
         raise ValueError("Codex requires GNU timeout on PATH")
-    value = os.environ.get("SDD_CODEX_MAX_TURN_SECONDS", str(MAX_TURN_SECONDS))
-    if not re.fullmatch(r"[1-9][0-9]{0,3}", value) or int(value) > MAX_TURN_SECONDS:
-        raise ValueError(f"SDD_CODEX_MAX_TURN_SECONDS must be between 1 and {MAX_TURN_SECONDS}")
+    value = os.environ.get("SDD_CODEX_MAX_TURN_SECONDS", str(ceiling))
+    if not TURN_SECONDS.fullmatch(value) or int(value) > ceiling:
+        raise ValueError(f"SDD_CODEX_MAX_TURN_SECONDS must be between 1 and {ceiling}")
     return binary, int(value)
 
 
@@ -705,6 +713,7 @@ def main():
     parser.add_argument("--hat", choices=HATS)
     parser.add_argument("--model")
     parser.add_argument("--effort", default="")
+    parser.add_argument("--max-turn-seconds", type=turn_limit, default=DEFAULT_TURN_SECONDS)
     parser.add_argument("--resume")
     parser.add_argument("--read-only", action="store_true")
     parser.add_argument("--qa-host")
@@ -718,7 +727,7 @@ def main():
         return 127
     if args.preflight:
         try:
-            turn_timeout()
+            turn_timeout(args.max_turn_seconds)
         except ValueError as error:
             print(f"sdd-codex: {error}", file=sys.stderr)
             return 1
@@ -761,7 +770,7 @@ def main():
         cmd.append("resume")
     try:
         with ExitStack() as stack:
-            timeout_bin, timeout_seconds = turn_timeout()
+            timeout_bin, timeout_seconds = turn_timeout(args.max_turn_seconds)
             if args.qa_host is not None:
                 allowed_domains = (qa_app_host(args.qa_host),)
             mcp_servers = phase_mcp(args.mcp_config)

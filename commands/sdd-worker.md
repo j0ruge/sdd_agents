@@ -128,7 +128,7 @@ act still passes its own `allows` call (step 3):
 | `run` of a mission of the kit, rc 2, the pull request open and only the stamp missing | `pr` | the kit's `gate_PR` waits for the mutation stamp, which a mission's pull request of the kit merges without: the run left what an rc 0 leaves |
 | Codex `run`, rc 2 and `PR needs worker publish` | `pr` | publish under the signed `pr` act before continuing |
 | `pr` | `review` | the body is written, and the round comes next |
-| `review`, every criterion A and the Codex receipt on the head | `merge`: `allows … merge`, then `pr-ready` | `next` answers `review` again for an open pull request; an rc 1 of `pr-ready` names the act that fixes its item |
+| `review`, every criterion A, the Codex receipt and green `review-ci` on the head | `merge`: `allows … merge`, then `pr-ready` | `next` answers `review` again for an open pull request; an rc 1 of `pr-ready` names the act that fixes its item |
 | mission `merge`, confirmed, with `followup=pending` | `postmerge` | `next` sees the lot as merged, but does not know its follow-up |
 | follow-up PR with `review=pending` | `review` on that PR, then `merge` under its own gates | the mission PR's review does not cover the follow-up |
 | every wait: the owner's yes, a bot, a deadline, a run | step 1, `budget` | the ceiling read before the wait, and the delegation, may have moved since |
@@ -656,9 +656,9 @@ Run `sdd-worker review-suite <mission-dir> <head>` before opening the round.
 It runs the configured full suite and confirms the checkout is clean at the
 selected PR head on both sides of the call. If the command fails, discard the
 scope and start again through the loop. If it succeeds, proceed with the round.
-Pass any evidence block directly to the reviewer in this invocation's trusted
-context. The reviewer runs the full configured suite if the block is absent
-or fails verification. Hand the second line of
+Pass the green suite note to the reviewer in this invocation's trusted context.
+The reviewer checks the commit and clean tree before using it, and runs the
+configured suite when the note is absent or no longer applies. Hand the second line of
 `review_scope` to the subagent: on `base=<sha> — <round> …` it invokes `/codereview:codereview base=<sha>`
 and reads that round for the findings it left open. When the verdict carries `integration merges:`,
 focus on the mission changes and run `git show --remerge-diff <merge>` for each listed SHA.
@@ -667,8 +667,8 @@ including an empty diff.
 On `full — <reason>` the round is whole. Use `CODEX_MODEL_REVIEW` at `CODEX_EFFORT_REVIEW` from the mission worktree's `.sdd/config.sh`
 (defaults `gpt-6.2-sol` and `xhigh`) for the Codex review subagent, and load the installed Codex
 `codereview` skill for that round. Give the subagent the installed `sdd-reviewer` role's
-Check and suite measurement procedure. It runs the mission-aware Check replay and verifies the
-producer's suite evidence or executes the full `TEST_CMD`. It preserves both results even when a
+Check and suite measurement procedure. It runs the mission-aware Check replay and reads the
+green suite note or executes the full `TEST_CMD`. It preserves both results even when a
 Check fails and copies the Check evidence into
 the report. The subagent returns the grade table with its one-sentence rationales and the scope and
 junction evidence for the round. Write the round as
@@ -678,23 +678,31 @@ its frontmatter, the `git rev-parse HEAD` the round read, and the suite's result
 and one whose grade table leaves out the row of any of its eight criteria.
 The runner's REVIEW rounds write `reviewed_head:` too, but a commit after it outside the mission
 folder (the DOCS phase's) leaves `pr-ready` waiting for this one. Fix what the round finds and review
-again, until every criterion is A. Commit and push the round, then run
-`sdd-worker review-ci <mission-dir> <pr>` in its worktree. The earlier suite run does not count as
-evidence on the pushed head. The worker runs the committed suite in a temporary checkout of that
-head and carries over ignored inputs such as installed dependencies. Use the same authenticated
-GitHub account for this step and for `pr-ready`, with permission to write commit statuses. If the
-suite fails or never completes, the head moves, or publication fails, record the diagnostic and
-stop the act. Do not proceed on a previously read verdict. After a successful publication, run
-`sdd-worker review-findings <mission-dir> <pr> --resolve`
-from the same clean checkout. The verb uses the published round to reply with the fix commit.
+again, until every criterion is A. Commit and push the round.
+After pushing the round, request `@codex review` on the published head, wait for its receipt and the other bot reviews, then read the findings.
+If a disposition commit changes only the mission folder, push it, request `@codex review` again, wait for reviews on that head and reread the findings before `review-ci`.
+If any commit after `reviewed_head` touches a path outside the mission folder, restart the review round as for a code fix, with the new head as its input.
+
+Inventory the findings with `sdd-worker review-findings <mission-dir> <pr>`.
+Fix what the bots find in code and restart the review round on the new head.
+Record dispositions in the round and account for any resulting commits as described above.
+Run `sdd-worker review-findings <mission-dir> <pr> --resolve` from the clean published checkout
+and wait for the bots' responses. The verb uses the published round to reply with the fix commit.
 It fetches the thread again and checks the unchanged finding, the exact worker reply and the
 open PR head before resolving the thread, including when reusing a reply from a previous attempt.
 It reads the resolution back and only handles a single bot finding with no other reply.
 Its final decision uses a fresh inventory of reviews and threads on the open PR head.
-Do not resolve human, unhandled or ambiguous threads. On unreadable evidence, an unverified write or remaining findings,
-record the reason and stop the act. Otherwise ask `@codex review` on the pull request, always,
-and wait for its receipt on the new head. Re-read findings if a review arrives during the wait.
-The merge act still requires `pr-ready` on the published head with both receipts.
+Leave human, unhandled and ambiguous threads for the authorized reviewer. On unreadable evidence,
+an unverified write or remaining findings, record the reason and stop the act.
+Re-read findings when a bot responds and repeat the applicable disposition step.
+
+Once the Codex receipt is completed on this head with no unresolved findings and all other findings are cleared, run `sdd-worker review-ci <mission-dir> <pr>` once on the head that will be merged.
+The worker runs the committed suite in a temporary checkout of that head and carries over
+ignored inputs such as installed dependencies. Use the same authenticated GitHub account
+for this step and for `pr-ready`, with permission to write commit statuses. If the suite fails
+or never completes, the head moves, or publication fails, record the diagnostic and stop the
+act. After publication, keep the head fixed for the merge act's `pr-ready`, which reads the
+Codex receipt and green `local/ci` on that head.
 
 ### `merge`
 

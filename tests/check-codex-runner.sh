@@ -115,24 +115,8 @@ if [ -f "$FIX/review-fixture" ]; then
     cp "$FIX/review-witness" "$FIX/review-control-witness"
     : > "$FIX/review-witness"
   fi
-  review_suite=()
-  suite_source=executed
-  suite_offer="$(sed -n '/^<!-- sdd:review-suite -->$/,/^<!-- \/sdd:review-suite -->$/p' "$FIX/prompt" |
-    sed '/^<!-- /d')"
-  if [ -n "$suite_offer" ]; then eval "$suite_offer"; fi
-  suite_world="$(cat "$FIX/suite-world" 2>/dev/null || true)"
-  if [ -n "$suite_world" ]; then
-    test -n "${review_suite[0]-}"
-    case "$suite_world" in
-      missing) review_suite=() ;;
-      log) printf 'truncated\n' > "${review_suite[4]}" ;;
-      mode) review_suite[1]=claude ;;
-      command) review_suite[3]='tests/run-all.sh --list' ;;
-      head) git commit -qm 'Move the fixture head' --allow-empty; head="$(git rev-parse HEAD)" ;;
-      dirty) touch unrelated ;;
-      tool) printf '# Change the active tool\n' >> "$FIX/path/awk" ;;
-    esac
-  fi
+  suite_note_head="$(sed -n 's/^TEST_CMD already ran green on this commit, \([a-f0-9]*\),.*/\1/p' "$FIX/prompt")"
+  suite_note_log="$(sed -n 's/^  its output: //p' "$FIX/prompt")"
   if [ -n "$contract" ]; then
     verified_inputs="$head:I1,I2"
     eval "$contract"
@@ -143,9 +127,7 @@ if [ -f "$FIX/review-fixture" ]; then
     "$kit/tests/check-checkpoint.sh" --green "$checkpoint" > "$checks_log" 2>&1 || check_rc=$?
     (eval "$TEST_CMD") > "$suite_log" 2>&1 || suite_rc=$?
   fi
-  if [ "$suite_world" = dirty ]; then rm -f unrelated; fi
   printf '%s %s %s\n' "$head" "$check_rc" "$suite_rc" > "$FIX/review-result"
-  printf '%s\n' "$suite_source" > "$FIX/review-suite-source"
   dir="${checkpoint%/*}"
   round=1
   while [ -f "$dir/40-review-r$round.md" ]; do round=$((round + 1)); done
@@ -306,7 +288,7 @@ rc=0; SDD_DELEGATED_RUN_GRANT=0123456789ab SDD_DELEGATED_CAMPAIGN_DIR=fixture ru
 assert 'Codex sends the run grant to both worker checks without passing it to the provider' \
   test "$(cat "$FIX/guard-grants")" = $'\n0123456789ab\n0123456789ab'
 assert 'a successful harness response without artifacts fails the actual gate' test "$rc" -eq 3
-assert 'first invocation uses the target checkout, model, effort and reflog label' grep -Eq "^$REPO\\|--model gpt-6\\.2-sol --effort medium --hat sdd-executor\\|sdd:EXEC:" "$FIX/provider"
+assert 'first invocation uses the target checkout, model, effort and reflog label' grep -Eq "^$REPO\\|--model gpt-6\\.2-sol --effort medium --hat sdd-executor --max-turn-seconds 3600\\|sdd:EXEC:" "$FIX/provider"
 assert 'inline retry resumes the actual native thread' grep -Fq -- '--resume 3a80f12a-8f18-4077-8358-558cd54c75ff' "$FIX/provider"
 assert 'runner hands the executor role to the provider' grep -Fq 'You execute **one increment**' "$FIX/prompt"
 assert 'runner hands the failing gate to the retry' grep -Fq 'Fix exactly that.' "$FIX/prompt"
@@ -520,7 +502,6 @@ CONFIG
 #!/usr/bin/env bash
 set -eu
 git rev-parse HEAD >> "$FIX/review-suites"
-printf '%s %s\n' "${SDD_CHECK_TAG:-reviewer}" "$(git rev-parse HEAD)" >> "$FIX/review-suite-producers"
 test -f affected
 echo 'suite complete'
 SUITE
@@ -552,7 +533,7 @@ CHECKPOINT
   review_round() {
     local expected="$1" check_rc="$2" head run_rc=0 start
     : > "$FIX/prompt"; : > "$FIX/review-witness"; : > "$FIX/review-suites"
-    rm -f -- "$FIX/review-result" "$FIX/review-checks" "$FIX/review-suite" "$FIX/review-suite-source"
+    rm -f -- "$FIX/review-result" "$FIX/review-checks" "$FIX/review-suite"
     start="$SECONDS"
     run --phase REVIEW --max-phases 1 || run_rc=$?
     head="$(git rev-parse HEAD^)"
@@ -626,56 +607,42 @@ CHECKPOINT
     esac
   done
   printf '  ok    review rounds preserve original evidence and exact-head integration\n'
-  printf '%s\n' '#!/usr/bin/env bash' 'exec /usr/bin/awk "$@"' > "$FIX/path/awk"
-  chmod +x "$FIX/path/awk"
-  local qa_tested_head world_head reviewed want_source want_check
-  for world in valid missing log mode command head dirty tool failing; do
-    git reset -q --hard "$head2"
-    if [ "$world" = failing ]; then
-      printf 'different\n' > affected
-      git add affected && git commit -qm 'Expose an affected Check failure'
-    fi
-    # These cases derive the phase. Record QA after preparing the candidate inputs
-    # so the runner reaches the REVIEW suite-reuse check on that tree.
-    qa_tested_head="$(git rev-parse HEAD)"
-    sed -i "/^status: done$/a qa_tested_head: $qa_tested_head" "$MDIR/30-handoff-qa.md"
-    git add "$MDIR/30-handoff-qa.md" && git commit -qm 'Record QA of the review candidate'
-    world_head="$(git rev-parse HEAD)"
-    : > "$FIX/review-suites"; : > "$FIX/review-witness"; : > "$FIX/prompt"
-    : > "$FIX/review-suite-producers"
-    rm -f -- "$FIX/review-result" "$FIX/review-checks" "$FIX/review-suite" "$FIX/review-suite-source"
-    case "$world" in
-      valid|failing) rm -f "$FIX/suite-world"; want_source=reused ;;
-      *) printf '%s\n' "$world" > "$FIX/suite-world"; want_source=executed ;;
-    esac
-    # The fixture measures nominal reuse, even when the surrounding sensor runs in the catalogue.
-    SDD_MUTANT='' SDD_MUTANT_FIRST='' run --max-phases 1 || :
-    reviewed="$(git rev-parse HEAD^)"
-    want_check=0
-    if [ "$world" = failing ]; then want_check=1; fi
-    assert "$world: Check and suite verdicts are independent" \
-      grep -Fxq "$reviewed $want_check 0" "$FIX/review-result"
-    assert "$world: selected suite source" grep -Fxq "$want_source" "$FIX/review-suite-source"
-    assert "$world: earlier gate ran the full suite" \
-      grep -Eq "^sdd-gate-exec-test-.* $world_head$" "$FIX/review-suite-producers"
-    if [ "$want_source" = executed ]; then
-      assert "$world: reviewer ran its own full suite" \
-        grep -Fxq "reviewer $reviewed" "$FIX/review-suite-producers"
-    else
-      assert "$world: only the producer ran the suite on the reviewed head" \
-        test "$(grep -Fxc "$reviewed" "$FIX/review-suites")" = 1
-    fi
-    if [ "$want_check" = 0 ]; then
-      assert "$world: runner revalidates the suite on the report commit" \
-        grep -Eq "^sdd-gate-review-test-.* $(git rev-parse HEAD)$" "$FIX/review-suite-producers"
-    fi
-    printf '  suite fixture: world=%s head=%s producer_head=%s source=%s check_rc=%s same_head_calls=%s\n' \
-      "$world" "$reviewed" "$world_head" "$want_source" "$want_check" "$(grep -Fxc "$reviewed" "$FIX/review-suites")"
-  done
-  printf '  ok    review reuses only a verified full suite on the same head\n'
-
 )
 review_rounds
+
+(
+  export SDD_STATE_DIR="$FIX/turn-limit-state"
+  git switch -qc turn-limit-fixture "$(git rev-list --max-parents=0 HEAD)"
+  sed -i 's/^branch:.*/branch: turn-limit-fixture/' "$MDIR/00-missao.md"
+  git add "$MDIR" && git commit -qm 'Prepare the turn limit fixture'
+  touch "$FIX/signed"
+
+  turn_limit_matches() {
+    local expected="$1"
+    : > "$FIX/provider"
+    run --phase EXEC --max-phases 1 &&
+      grep -Eq -- "--max-turn-seconds $expected([ |]|$)" "$FIX/provider"
+  }
+
+  default_ok=0; turn_limit_matches 3600 && default_ok=1
+  inherited_ok=0; CODEX_MAX_TURN_SECONDS=7200 turn_limit_matches 3600 && inherited_ok=1
+  printf '%s\n' CODEX_MAX_TURN_SECONDS=7200 >> .sdd/config.sh
+  git add .sdd/config.sh && git commit -qm 'Set the turn limit in the fixture config'
+  configured_ok=0; turn_limit_matches 7200 && configured_ok=1
+
+  # Without PROJECT_NAME, the turn limit still produces the first diagnostic.
+  invalid_ok=1
+  for invalid in '' 0 14401 abc; do
+    printf 'CODEX_MAX_TURN_SECONDS=%s\n' "$invalid" > .sdd/config.sh
+    rc=0; "$SDD" status --no-gates "$MISSION" > "$FIX/out" 2>&1 || rc=$?
+    if [ "$rc" -ne 1 ] || ! grep -Fq 'error: CODEX_MAX_TURN_SECONDS' "$FIX/out"; then
+      invalid_ok=0
+    fi
+  done
+  git show HEAD:.sdd/config.sh > .sdd/config.sh
+  assert 'Codex turn limit follows CODEX_MAX_TURN_SECONDS' \
+    test "$default_ok $inherited_ok $configured_ok $invalid_ok" = '1 1 1 1'
+)
 
 # The live worker validates the signed cap. Only the model and host checks are fixtures.
 (
@@ -783,6 +750,119 @@ review_rounds
   assert 'mismatched cap opens no further Codex session' test "$(cat "$FIX/provider-caps")" = $'60\n40'
   printf '  ok    delegated sessions respect cap changes\n'
 )
+
+plan="$FIX/readback-plan"
+readback=(python3 -B "$ROOT/bin/sdd-plan-readback.py")
+mkdir "$plan"
+cat > "$plan/00-missao.md" <<'MISSION'
+---
+branch: develop
+plan_readback: v1
+---
+## Gate PLAN-AUTO
+| c | Independent reading | done |
+MISSION
+: > "$plan/01-plano.md"
+cat > "$FIX/readback-checkpoint" <<'CHECKPOINT'
+| I1 | slice one | true | pending | — |
+
+## Fix increments
+CHECKPOINT
+cp "$FIX/readback-checkpoint" "$plan/checkpoint.md"
+fingerprint="$("${readback[@]}" snapshot "$plan" | jq -er .fingerprint)"
+printf 'APTO\nI1 was checked.\n' | "${readback[@]}" record "$plan" "$fingerprint" > "$FIX/out" 2>&1
+fix_row='| F1 | repair | true | pending | — |'
+
+readback_handles_fix_spacing() {
+  local rc=0
+  sed "/^## Fix increments/i $fix_row" "$FIX/readback-checkpoint" > "$plan/checkpoint.md"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || return 1
+  sed 's/| true |/| false |/' "$FIX/readback-checkpoint" > "$plan/checkpoint.md"
+  printf '\n%s\n' "$fix_row" >> "$plan/checkpoint.md"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] && grep -Fq 'the receipt does not attest' "$FIX/out" || return 1
+  cp "$FIX/readback-checkpoint" "$plan/checkpoint.md"
+  printf '\n' >> "$plan/checkpoint.md"
+  rc=0; "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] && grep -Fq 'the receipt does not attest' "$FIX/out" || return 1
+  printf '%s\n' "$fix_row" >> "$plan/checkpoint.md"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1
+}
+assert 'plan readback ignores a blank line before fix rows' readback_handles_fix_spacing
+
+readback_preserves_approved_fix_spacing() {
+  local approved="$FIX/readback-approved-spacing" approved_fingerprint rc=0
+  cp "$FIX/readback-checkpoint" "$approved"
+  printf '\n' >> "$approved"
+  cp "$approved" "$plan/checkpoint.md"
+  approved_fingerprint="$("${readback[@]}" snapshot "$plan" | jq -er .fingerprint)" || return 1
+  printf 'APTO\nI1 was checked.\n' | "${readback[@]}" record "$plan" "$approved_fingerprint" > "$FIX/out" 2>&1 || return 1
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || return 1
+  printf '%s\n' "$fix_row" >> "$plan/checkpoint.md"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || return 1
+
+  cp "$approved" "$plan/checkpoint.md"
+  printf '\n' >> "$plan/checkpoint.md"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] && grep -Fq 'the receipt does not attest' "$FIX/out" || return 1
+  sed 's/| true |/| false |/' "$approved" > "$plan/checkpoint.md"
+  printf '\n%s\n' "$fix_row" >> "$plan/checkpoint.md"
+  rc=0; "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] && grep -Fq 'the receipt does not attest' "$FIX/out" || return 1
+  cp "$approved" "$plan/checkpoint.md"
+  printf '\n%s\n' "$fix_row" >> "$plan/checkpoint.md"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1
+}
+assert 'plan readback accepts a fix after one approved and one added blank line' readback_preserves_approved_fix_spacing
+
+readback_rejects_spacing_before_existing_fix() {
+  local checkpoint="$plan/checkpoint.md" approved="$FIX/readback-existing-fix"
+  local id spacing approved_fingerprint rc
+  for id in F5 R8; do
+    for spacing in '' $'\n'; do
+      cp "$FIX/readback-checkpoint" "$approved"
+      printf '%s| %s | repair | true | pending | — |\n' "$spacing" "$id" >> "$approved"
+      cp "$approved" "$checkpoint"
+      approved_fingerprint="$("${readback[@]}" snapshot "$plan" | jq -er .fingerprint)" || return 1
+      printf 'APTO\nI1 was checked.\n' | "${readback[@]}" record "$plan" "$approved_fingerprint" > "$FIX/out" 2>&1 || return 1
+      "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || return 1
+
+      sed "/^| $id /i \\"$'\n' "$approved" > "$checkpoint"
+      rc=0; "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || rc=$?
+      [ "$rc" -eq 1 ] && grep -Fq 'the receipt does not attest' "$FIX/out" || return 1
+
+      printf '| F9 | another repair | true | pending | — |\n' >> "$checkpoint"
+      rc=0; "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || rc=$?
+      [ "$rc" -eq 1 ] && grep -Fq 'the receipt does not attest' "$FIX/out" || return 1
+
+      cp "$approved" "$checkpoint"
+      printf '\n| F9 | another repair | true | pending | — |\n' >> "$checkpoint"
+      "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || return 1
+    done
+  done
+}
+assert 'plan readback rejects a blank line added before an existing fix row' readback_rejects_spacing_before_existing_fix
+
+readback_keeps_receipt_versions_distinct() {
+  local receipt="$plan/03-leitura-independente.md" rc=0
+  cp "$FIX/readback-checkpoint" "$plan/checkpoint.md"
+  printf 'APTO\nI1 was checked.\n' | "${readback[@]}" record "$plan" "$fingerprint" > "$FIX/out" 2>&1 || return 1
+  sed -i '/^approved_fixes:/d' "$receipt"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] && grep -Fq 'the receipt does not attest' "$FIX/out" || return 1
+
+  printf '# Leitura independente\n\nplan_sha256: %s\nverdict: APTO\n\nI1 was checked.\n' "$fingerprint" > "$receipt"
+  printf '\n%s\n' "$fix_row" >> "$plan/checkpoint.md"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1
+}
+assert 'plan readback distinguishes new receipts from legacy receipts' readback_keeps_receipt_versions_distinct
+
+# The receipt was issued by 1cb63dc0. Its checkpoint includes an approved trailing blank line.
+legacy_plan="$FIX/readback-before-inventory"
+cp -R "$ROOT/tests/fixtures/plan-readback-before-inventory" "$legacy_plan"
+assert 'plan readback verifies the original receipt without a fix inventory' "${readback[@]}" check "$legacy_plan"
+printf '\n%s\n' "$fix_row" >> "$legacy_plan/checkpoint.md"
+assert 'plan readback verifies receipts issued before the fix inventory' "${readback[@]}" check "$legacy_plan"
 
 python3 "$ROOT/tests/check-codex-adapter.py"
 python3 "$ROOT/tests/check-codex-planner.py"

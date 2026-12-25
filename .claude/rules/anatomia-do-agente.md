@@ -224,9 +224,19 @@ transfere para a fase (US$ 0,045 para descobrir).
 O boot da EXEC e o da QA dizem quando o runner acabou de rodar o `TEST_CMD` verde no mesmo commit, com a árvore
 limpa (`green_suite_note`, lido de `run_check_cmd`): o commit e o log, e a sessão não repete a suíte. É aviso, nunca
 gate; cada gate segue rodando a suíte. Limite: arquivo ignorado pelo git não é olhado.
-O boot da REVIEW pode carregar o resultado integral observado pelo dono da invocação.
-O revisor confirma o mesmo checkout limpo, SHA, comando, modo e insumos antes de usar a prova.
-Quando a conferência falha, executa o `TEST_CMD` integral.
+
+A REVIEW lê o mesmo aviso de suíte verde que a EXEC e a QA. O aviso vem do boot do runner ou
+da saída de `sdd-worker review-suite`, que o imprime quando o Git ignora o diretório de logs.
+O revisor cita o commit e o log do aviso quando o `HEAD` continua nesse commit e
+`git status --porcelain --untracked-files=all --ignore-submodules=none` retorna vazio.
+Sem aviso válido, executa o `TEST_CMD` integral. Cada gate continua executando a suíte.
+O Git não inclui arquivos ignorados nessa verificação.
+
+A QA e a REVIEW recebem no boot até cinco lugares tocados por dois ou mais consertos concluídos.
+O aviso lista os IDs por arquivo e pelo nome aproximado do cabeçalho de hunk do Git. A pasta da
+missão, os arquivos Markdown e os caminhos reconhecidos como testes ficam fora. Antes de abrir
+outro conserto no mesmo lugar, o relatório identifica o que os anteriores têm em comum e qual
+estado ainda falta cobrir. O aviso é consultivo e independe do resultado dos gates.
 
 ## 4. Mecanismos de verificação — como checa o próprio trabalho
 
@@ -298,8 +308,13 @@ leitores; reescrito = bytes que nenhuma versão até o conserto teve, trazidos p
 O `gate_QA` cobra o frescor pela mesma `qa_fix_ahead_of`, nos dois caminhos: um
 `30-handoff-qa.md` não reescrito depois do último `F<n>` feito reprova, nomeando o F.
 Desde `20261215-l6d-qa-pos-review`, o handoff registra em `qa_tested_head` a árvore avaliada.
-Um `R<n>` concluído reabre a QA quando a árvore muda fora da pasta de handoff desta missão e a
-evidência anterior fica defasada. O relatório da jornada ativa e o handoff de fechamento têm
+
+Depois de um `R<n>` concluído, a comparação com a árvore avaliada exclui a pasta de handoff
+da missão, o `TODO_FILE` configurado, a catraca `tests/health-baseline.txt`, os arquivos de raiz
+`README.md`, `CONTEXT.md` e `KAIZEN_LOG.md` e os arquivos `.md` diretamente em `docs/`.
+Qualquer outro caminho, inclusive em subpastas de `docs/` ou recém-criado, reabre a QA quando
+a evidência anterior fica defasada.
+O relatório da jornada ativa e o handoff de fechamento têm
 provas de frescor independentes. A comparação com a árvore atual inclui commits posteriores ao
 último reteste. Com `qa: skipped` no plano ou sem interface, o `close`
 reavalia o veredito. O `qa-execution` retesta a jornada ativa quando o relatório exige atualização.
@@ -617,6 +632,12 @@ e desativa MCP, conectores e hooks. A sessão usa o sandbox nativo e a guarda do
 escritas e os commits do mesmo checkout ao fim da fase. O preflight testa um comando dentro desse
 sandbox. Uma falha ali impede o aceite da campanha naquele ambiente. A configuração
 `CODEX_TEST_LOOPBACK=on` usa o perfil de `127.0.0.1` para `TEST_CMD` nos gates e no preflight.
+
+Os turnos lançados pelo runner têm teto de 3 600 segundos por padrão. O projeto pode configurá-lo de 1 a 14 400 segundos
+pela chave `CODEX_MAX_TURN_SECONDS` em `.sdd/config.sh`. O runner desconsidera a variável
+homônima herdada do ambiente e passa o valor ao adaptador por `--max-turn-seconds`.
+`SDD_CODEX_MAX_TURN_SECONDS` permite ao operador reduzir o teto em vigor. PLAN, preflight
+e a sonda do sandbox conservam o comportamento anterior.
 
 O retry usa o ID nativo que veio no stream. O grill usa outro registro, por missão e worktree,
 na área de metadados do Git. Cada resposta referencia a pergunta pendente. O ledger guarda o uso,

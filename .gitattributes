@@ -1,0 +1,8 @@
+*.sh diff=bash
+bin/sdd diff=bash
+bin/sdd-worker diff=bash
+bin/sdd-link-agents diff=bash
+*.py diff=python
+bin/sdd-codex diff=python
+bin/sdd-plan-codex diff=python
+bin/sdd-worker-ahead diff=python

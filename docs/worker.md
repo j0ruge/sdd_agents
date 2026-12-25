@@ -70,9 +70,13 @@ cannot verify a signed hard ceiling on ChatGPT subscription usage. The hard ceil
 applies to the known charges. With incomplete billing, the normal budget total uses
 `campaign known US$`. An inline Codex retry resumes the native thread ID recorded in its journal. A restarted
 runner or explicit `sdd retry` starts a fresh phase session from the on-disk artifacts.
-The adapter uses GNU `timeout` to enforce a one-hour wall-clock limit on each provider invocation, including PLAN.
-An operator can lower it with `SDD_CODEX_MAX_TURN_SECONDS` (1–3600). A timed-out turn fails and
-does not promote private commits. The time limit is not a token quota or a billing ceiling.
+The adapter uses GNU `timeout` to enforce a wall-clock limit on each provider turn.
+The default is 3600 seconds. For turns launched by the phase runner, set
+`CODEX_MAX_TURN_SECONDS` to an integer between 1 and 14400 in `.sdd/config.sh`.
+The runner ignores an inherited variable of that name. `SDD_CODEX_MAX_TURN_SECONDS`
+can lower the active ceiling. PLAN, preflight, and the sandbox probe are unaffected by the project
+setting. A timed-out turn fails and does not promote private commits. The time limit is not a token
+quota or a billing ceiling.
 
 This route uses the existing role instructions in a Codex sandbox and checks the recorded edits
 against the role's write scope. Most roles run offline. The QA proxy allows only the eligible
@@ -285,7 +289,7 @@ stderr and leaves rc 2 for ordinary calls. A Codex guard can refuse an unavailab
 | `sdd-worker next <campaign-dir>` | `<act> <lot> <mission or -> — <reason>`, and `ahead plan <lot>` when the lot after a run or a review has no mission yet | 0; 1 on a `stop` line (`stop - - — unread: …` when the checkouts or the base do not read); 3 when `gh` did not answer |
 | `sdd-worker pr-grill <mission-dir>` | numbered grill decisions from the committed mission, or no output when there are none | 0 rendered; 1 unreadable mission or choices; 2 invalid arguments |
 | `sdd-worker pr-ready <mission-dir> <pr>` | `ready <full head sha>`, or `not-ready <item>: <reason>` | 0 ready; 1 not ready; 3 when `gh` did not answer |
-| `sdd-worker review-suite <mission-dir> <head>` | admits the checkout, verifies the resolved mission directory, runs the full configured suite and may emit evidence after the final checkout check | 0 suite passed on that checkout; nonzero admission, suite or checkout check failed |
+| `sdd-worker review-suite <mission-dir> <head>` | admits the checkout, verifies the resolved mission directory, runs the full configured suite and prints the green suite note when Git ignores the generated log path | 0 suite passed on that checkout; nonzero admission, suite or checkout check failed |
 | `sdd-worker review-ci <mission-dir> <pr>` | suite output and `local/ci <head sha> <result> (TEST_CMD rc <code>)` after publication | 0 suite passed and status published; 1 refused or suite failed; 3 GitHub evidence unreadable or write unverified |
 | `sdd-worker review-findings <mission-dir> <pr> [--resolve]` | review, thread and follow-up comment records as JSON lines, or a reason why findings remain | 0 complete inventory or no findings left after resolution; 1 refused or pending; 3 incomplete GitHub evidence or unverified write |
 
@@ -498,20 +502,30 @@ naming the first that fails:
 
 #### Review suite evidence
 
-A REVIEW can reuse the full kit suite only from the runner's current boot or the worker's
-`review-suite` result for that invocation. Evidence production is enabled for `sdd_agents` with
-`TEST_CMD=tests/run-all.sh`. Other configurations run the configured suite without an offer.
-The mission directory argument accepts a trailing
-slash or `/.`. The reviewer verifies the producer's original log
-against the same clean checkout, HEAD, configuration, command and execution environment.
-Verification includes the actual bytes and modes of tracked files. Ignored files outside
-`.sdd/logs` prevent a reusable proof.
-Missing or changed evidence makes the reviewer run the full configured suite. The round's
-`gate:` records the suite's rc and original producer and log when reused, independently of the
-Check verdict. Runner gates revalidate after the phase.
+A REVIEW can reuse the configured suite from the green suite note in the runner's current
+boot or the worker's `review-suite` output. The note gives the commit and log path. The reviewer
+checks that Git reports a clean tree at that commit and runs the full configured suite when
+the note is absent or no longer applies. Git status omits ignored files and changes hidden
+by Git settings such as `core.filemode=false`. The round's `gate:` records the suite's rc
+and the commit and original log when reused, independently of the Check verdict.
+Runner gates revalidate after the phase.
 
-The `review` act supplies this status with `sdd-worker review-ci <mission-dir> <pr>` after pushing
-the finished round. It checks that the open PR head equals the clean local checkout, writes
+The mission directory argument accepts a trailing slash or `/.`. The worker checks Git's
+ignore rules for the log name pattern before creating a log. When Git does not ignore that path,
+the worker runs the full suite, sends its output and the reason for the missing note to stderr,
+and returns the suite's exit code. A second independent call on the same checkout returns
+`CHECKOUT-BUSY` (rc 75) while the first holds it. Retry after the checkout is released.
+
+After pushing the round, request `@codex review` on the published head, wait for its receipt and the other bot reviews, then read the findings.
+If a disposition commit changes only the mission folder, push it, request `@codex review` again, wait for reviews on that head and reread the findings before `review-ci`.
+If any commit after `reviewed_head` touches a path outside the mission folder, restart the review round as for a code fix, with the new head as its input.
+Fixes to code restart the round on the new head. After recording dispositions, run
+`sdd-worker review-findings <mission-dir> <pr> --resolve`, wait for the bots' responses
+and reread the findings.
+Once the Codex receipt is completed on this head with no unresolved findings and all other findings are cleared, run `sdd-worker review-ci <mission-dir> <pr>` once on the head that will be merged.
+Keep that head fixed through `pr-ready`, which reads both the Codex receipt and green `local/ci`.
+
+`review-ci` checks that the open PR head equals the clean local checkout, writes
 `pending` to that sha, and runs the committed `TEST_CMD` in a temporary detached checkout of that
 sha, with ignored inputs copied from the local checkout. When `/var/tmp` is unavailable, the kit's
 ledger probe uses `SDD_MUTATION_FIXTURE_ROOT` for its external witness. The worker defaults it to the

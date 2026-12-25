@@ -1,0 +1,786 @@
+# Notas de execução — Menos voltas e menos espera
+
+> **Append-only.** Uma linha por evento; nunca reescreva o arquivo, nunca o releia inteiro.
+>
+> Este arquivo nasceu em `20260904-a-dieta-de-contexto`, separado do `checkpoint.md` por medição:
+> as notas eram **69% daquele arquivo** (67 166 B de 97 865 B em `20260901-o-revisor-so-acha`), e
+> aquele arquivo era **44,7% de tudo que a missão releu** — 160 leituras, 1 114 571 B. Enquanto
+> tabela e notas dividiam o arquivo havia um piso mecânico: em sessão headless o `Edit` exige um
+> `Read` prévio, então toda sessão que atualizasse a tabela pagava o arquivo inteiro. Separadas,
+> escrever nota é `>>` e custa **zero leitura**.
+>
+> O prompt de boot **inlina as últimas 10 notas** (`BOOT_NOTES_TAIL` no `bin/sdd`) e manda
+> explicitamente **não abrir este arquivo**. Se você precisa de uma nota mais antiga, ela é
+> história — e história se lê no `git log`, não no boot de toda sessão.
+
+## Notas de execução
+
+> Uma linha por evento relevante: bloqueio, decisão tomada, desvio do plano com justificativa.
+> É o que a próxima sessão lê para não repetir um erro que já custou caro.
+
+
+> **Toda vez que um humano precisou entrar na linha** — um `sdd retry`, um conserto à mão, um
+> `BLOCKED` assumido — sai uma linha com o marcador `intervention:`. É a **narrativa** do que o
+> humano fez. O **número** de intervenções o `sdd autonomy --by-mission` lê do ledger, em
+> `launch(es)` (`run_id` distintos — cada `sdd run`/`sdd retry`), e imprime estas notas ao lado
+> como `intervention note(s)`. Medido em 2026-08-28: a missão de três lançamentos tinha zero
+> notas — o contador não pode depender de alguém lembrar de escrever; a narrativa, sim, e é a
+> única fonte que diz o que o humano *fez*.
+>
+> ⚠️ O marcador é **inglês e minúsculo**, como `pending`/`done`/`blocked`: é contrato, não prosa.
+> O texto depois dos dois-pontos vai no idioma do `OUTPUT_LANG`, como o resto deste arquivo.
+> Só conta quando abre a linha — `intervention` no meio de uma frase é prosa e não é contado.
+>
+> Desde 2026-09-03 o **runner escreve a linha sozinho** quando é ele quem recebe a mão do humano —
+> `sdd run --phase X`, `sdd retry`, `--budget-override` — **e só na volta que abre sessão** (uma
+> volta parada antes dela, por PLAN, carimbo, teto ou no-work, não grava nota), e a commita sozinha,
+> na hora, para a árvore chegar limpa ao gate da fase seguinte. A linha escrita à mão continua valendo para o que
+> o runner não vê: conserto manual, `BLOCKED` assumido. Fase feita à mão tem comando:
+> `sdd note-manual <missão> <FASE>` escreve a nota e a linha `manual` do ledger, que não gradua
+> nada — escrita só aqui, a fase não existe para o ledger. `sdd approve` não
+> escreve nenhuma: aprovar o plano é o gate humano desenhado, não uma entrada na linha. A nota
+> diz o que o runner **sabe** ("forçada pela CLI"), nunca quem estava na CLI: outro agente com
+> shell entra pela mesma porta, e o runner não distingue — medido em 2026-09-03.
+>
+> O exemplo abaixo mora **dentro** desta citação de propósito: o `>` quebra o casamento com
+> `^[[:space:]]*-`, e sem ele o exemplo era contado verbatim — todo checkpoint recém-instanciado
+> nascia devendo uma intervenção fantasma ao instrumento que mede autonomia. Copie a forma para
+> fora da citação ao registrar uma intervenção de verdade.
+>
+> - intervention: <o que o humano teve de fazer> — <fase> — <custo, se houver>
+
+
+- 2026-12-24 22:47 · worker · I1: na leitura independente, a regra do caminho fora da pasta da missão vale para QUALQUER commit depois do `reviewed_head`, não só o de disposição (o da própria rodada pode levar `TODO.md`). A terceira frase do comando deve dizer isso.
+- 2026-12-24 22:47 · worker · I1: antes do `review-ci`, o recibo do Codex no head tem de estar completo E sem achado aberto, senão o `pr-ready` recusa (`bin/sdd-worker:2388`). A linha de transição para o merge em `commands/sdd-worker.md:131` precisa citar o `review-ci` verde.
+- 2026-12-24 22:47 · worker · I1: o aviso sai em repositório cuja pasta de logs é ignorada, como dizem a ADR 0038 e o plano; o `qualquer repositório` da decisão 4 lê-se assim.
+- 2026-12-24 22:47 · worker · I2: `CODEX_MAX_TURN_SECONDS=` vazio no arquivo é erro que nomeia a chave, como no modelo `CODEX_TEST_LOOPBACK`.
+- 2026-12-24 22:47 · worker · I3: se só parte dos sensores de um Check está no log, a linha inteira roda de verdade. Árvore limpa usa as flags de `CLEAN_TREE_FLAGS`. A Decision 4 da ADR 0038 ganha a exceção do último passo, fechado por `suite green`.
+- 2026-12-24 23:26 · `I1` · As quatro sondas do Check falharam antes da implementação. A árvore de `85e840c1` terminou `tests/run-all.sh` com `suite green`, 23 passos e 1.075 âncoras de mutação válidas. As saídas dos sensores e a proposta deram `1 1 1 1 1`.
+- 2026-12-24 23:43 · `I2` · As sondas do runner, do recibo e do adaptador falharam na base. O Check deu `1 1 1`. A suíte da árvore de `d97fe224` terminou com `suite green`, 23 passos e 1.076 âncoras válidas. O sensor do Codex detectou o mutante `RUN_codex_turn_limit_unpassed`. Os recibos normal, legado e com ticket atribuído mantiveram a compatibilidade.
+- 2026-12-25 00:12 · `I3` · As quatro sondas falharam na base e o Check completo deu `1 1 1 1 1`. A projeção passou a aceitar o recibo ao lado do log, e `RUN_gate_log_in_tree` continuou reprovando. A árvore de `ff563bf3` terminou `tests/run-all.sh` com `suite green`, 23 passos e 1077 âncoras de mutação válidas. A rodada final usou a memória padrão do ambiente após o ShellCheck esgotar o teto de uma rodada anterior. O selftest do leitor reprovou as 15 variantes e a sonda do recibo detectou `RUN_green_suite_receipt_dropped` e `BOOT_green_suite_red_counts`.
+- 2026-12-25 00:31 · `I4` · As sondas isoladas falharam na base. O Check deu `1 1 1 1 1` e `tests/run-all.sh` terminou com `suite green`, 23 passos e 1.079 âncoras de mutação válidas na árvore de `c67c3b67`. O gerador conferiu 2.500 documentos, contou 54 recusas a mais e viu zero pendências escaparem. No controle afrouxado, escaparam 24 em 64. Os dois mutantes do aviso foram detectados com controles verdes. O boot sem consertos coincidiu com a base após normalizar o caminho do kit.
+- 2026-12-25 01:02 · `I5` · As duas sondas da célula falharam na base e o Check terminou com `1 1 1` na árvore de `4eff86fd`. A suíte terminou com `suite green`, 23 passos e 1081 âncoras de mutação válidas. Os dois mutantes foram detectados com controles verdes. O pathspec exato foi medido com a troca de `README.md` por um diretório com código, que reabriu a QA.
+- 2026-12-25 01:20 · `F1` · A QA reproduziu o reúso parcial de uma célula e registrou o comando, a testemunha e o reteste na entrada F1 de `30-handoff-qa.md`.
+- 2026-12-25 01:39 · `F1` · A sonda falhou com rc 90 antes do conserto. Na árvore de `5f0bd15b`, o Check deu `1`, a reprodução com log parcial registrou `executed`, saída `1 1` e testemunha `a b`. A suíte terminou com `suite green`, 23 passos e 1081 âncoras de mutação válidas.
+- 2026-12-25 01:50 · `F1` · A QA retestou `2c7e6c6`. O Check deu `1`. Com log parcial, a célula deu `1 1`, decisão `executed` e testemunha `a b`. O controle de cobertura integral deu `suite` com testemunha vazia. Evidência em `30-handoff-qa.md`.
+- 2026-12-25 02:15 · `R1` · REVIEW r1, achado 1. Log genuíno de outro TEST_CMD emprestou a saída do sensor B ao Check de A e mudou rc 1 para rc 0.
+- 2026-12-25 02:15 · `R2` · REVIEW r1, achado 2. O reúso adiantou uma célula, repetiu o efeito de outra no fallback e aceitou cobertura parcial por caminho indireto.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: esvaziar o HEAD do recibo → o controle de reúso do produtor compatível executou A.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: comparar a seleção do produtor com um comando vazio → o controle de reúso do produtor compatível executou A.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: aceitar a marca por substring → o controle com outro comando e comentário coincidente voltou ao falso verde.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: omitir a marca do produtor → o controle de reúso do produtor compatível executou A.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: retirar a invocação direta da seleção → o controle de `tests/run-all.sh` executou A durante o Check.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: retirar a invocação com Bash da seleção → o controle de `bash tests/run-all.sh` executou A durante o Check.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: retirar o fechamento do `case` → a sonda do produtor reprovou com erro de sintaxe.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: omitir a gravação do recibo → a sonda do worker reprovou por falta do recibo ao lado do log.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: repor a escrita só do HEAD → o controle de reúso do produtor compatível executou A.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: ignorar o conteúdo do recibo no leitor → o controle com outro produtor voltou ao falso verde.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: repor a leitura só do HEAD → o controle com outro produtor voltou ao falso verde.
+- 2026-12-25 02:42 · `R1` · A regressão deu rc 90 na base. Em `c9ffc12c`, o Check deu `1`. Com outro produtor, a saída foi `0`, rc agregado 1, decisão `executed` e testemunha `a`. As duas invocações compatíveis deram `suite` com testemunha vazia durante o Check. O controle das 11 sabotagens passou sob grupo próprio, prazo de 20 s e 512 MiB de memória virtual. Após reancorar dez referências do TODO.md, `tests/run-all.sh` terminou com `suite green`, 23 passos e 1081 âncoras de mutação válidas.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2268 do leitor (nova) → controle verde. o escopo de script fica isolado nos pontos de chamada e recebe o valor antes de cada uso.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2269 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2270 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2271 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2272 do leitor (nova) → controle verde na primeira passada. A forma degradada foi retestada com sonda específica.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2268 do leitor (anterior) → controle verde. a variável rest antiga fica sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2269 do leitor (anterior) → controle verde. a reinicialização duplicada ocorre antes do primeiro preenchimento.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2270 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2271 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2272 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2347 do leitor (nova) → controle funcional do leitor reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2348 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2349 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2350 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2351 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2352 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2353 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2354 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2355 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2356 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2357 do leitor (nova) → sonda de contagem de diretório em atribuição reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2358 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2359 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2360 do leitor (nova) → sonda de reúso e fallback do log reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2361 do leitor (nova) → controle verde na primeira passada. A forma degradada foi retestada com sonda específica.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2362 do leitor (nova) → sonda de execução única do fallback reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2363 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2364 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2365 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2370 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2371 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2348 do leitor (anterior) → controle verde. a segunda declaração local só acrescenta nomes sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2349 do leitor (anterior) → controle verde. os dados da rodada passaram ao laço que emite o resultado.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2350 do leitor (anterior) → controle verde. os mapas ainda estão vazios quando são declarados pela segunda vez.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2381 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2382 do leitor (nova) → controle verde na primeira passada. A forma degradada foi retestada com sonda específica.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2360 do leitor (anterior) → sonda de ordem das linhas reprovou por deixar fatias temporárias.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2361 do leitor (anterior) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2389 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2368 do leitor (anterior) → controle verde. a guarda combinada já rejeita o prefixo vazio.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2397 do leitor (nova) → controle verde na primeira passada. A forma degradada foi retestada com sonda específica.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2376 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2399 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2378 do leitor (anterior) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2403 do leitor (nova) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2382 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2406 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2387 do leitor (anterior) → controle verde na primeira passada. A forma degradada foi retestada com sonda específica.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2388 do leitor (anterior) → controle verde. o laço recalcula o esperado antes de emitir o resultado.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2389 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2390 do leitor (anterior) → sonda de reúso e fallback do log reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2391 do leitor (anterior) → controle verde. a decisão seletiva ainda ocorre antes da projeção no laço de execução.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2392 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2393 do leitor (anterior) → controle verde. o resultado descartado do trecho admissível preservou valor e testemunha. A antecipação com resultado usado reprovou file-order.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2394 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2395 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2396 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2397 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2398 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2399 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2401 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2402 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2403 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2404 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2429 do leitor (nova) → sonda de reúso e fallback do log reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2426 do leitor (anterior) → controle verde. o vetor antigo fica ausente e a guarda atual decide pela projeção preparada.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2503 do leitor (nova) → controle funcional do leitor reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2500 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2508 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2509 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2505 do leitor (anterior) → controle verde. a redeclaração local preserva os valores atuais.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2511 do leitor (nova) → controle verde. o subshell já isola os vetores e os consumidores toleram entradas ausentes.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2507 do leitor (anterior) → controle verde. o vetor antigo fica sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2569 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2570 do leitor (nova) → sonda de ordem das linhas reprovou por deixar fatias temporárias.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2571 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2572 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2565 do leitor (anterior) → sonda de ordem das linhas reprovou por deixar fatias temporárias.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2611 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2604 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2625 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2626 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2627 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2628 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2629 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2630 do leitor (nova) → controle funcional do leitor reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2631 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2632 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2633 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2634 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2635 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2636 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2637 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2638 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2639 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2618 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2619 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2622 do leitor (anterior) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2623 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2624 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2625 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2674 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2675 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2676 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2689 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2670 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, aceitar qualquer cauda → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, permitir expansão no padrão do grep → sonda de expansão dentro do padrão reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, aceitar comandos depois do echo → sonda de comando depois da impressão reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, contar arquivo antes das linhas anteriores → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2268 do leitor (nova) → controle verde. o escopo de script fica isolado nos pontos de chamada e recebe o valor antes de cada uso.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2272 do leitor (nova) → sonda de capturas repetidas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2268 do leitor (anterior) → controle verde. a variável rest antiga fica sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2269 do leitor (anterior) → controle verde. a reinicialização duplicada ocorre antes do primeiro preenchimento.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2361 do leitor (nova) → sonda de contagem final em arquivo especial reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2348 do leitor (anterior) → controle verde. a segunda declaração local só acrescenta nomes sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2349 do leitor (anterior) → controle verde. os dados da rodada passaram ao laço que emite o resultado.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2350 do leitor (anterior) → controle verde. os mapas ainda estão vazios quando são declarados pela segunda vez.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2382 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2368 do leitor (anterior) → controle verde. a guarda combinada já rejeita o prefixo vazio.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2397 do leitor (nova) → sonda de fatia vazia com separador condicional reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2387 do leitor (anterior) → sonda de caminho literal dentro do padrão da contagem reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2388 do leitor (anterior) → controle verde. o laço recalcula o esperado antes de emitir o resultado.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2391 do leitor (anterior) → controle verde. a decisão seletiva ainda ocorre antes da projeção no laço de execução.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2393 do leitor (anterior) → controle verde. o resultado descartado do trecho admissível preservou valor e testemunha. A antecipação com resultado usado reprovou file-order.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2426 do leitor (anterior) → controle verde. o vetor antigo fica ausente e a guarda atual decide pela projeção preparada.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2505 do leitor (anterior) → controle verde. a redeclaração local preserva os valores atuais.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2511 do leitor (nova) → controle verde. o subshell já isola os vetores e os consumidores toleram entradas ausentes.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2507 do leitor (anterior) → controle verde. o vetor antigo fica sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, aceitar qualquer cauda → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, permitir expansão no padrão do grep → sonda de expansão dentro do padrão reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, aceitar comandos depois do echo → sonda de comando depois da impressão reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, contar arquivo antes das linhas anteriores → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · A primeira execução integral reprovou a interrupção por TERM. A limpeza das fatias passou ao tratador de saída do processo original e a sonda de sinais voltou a passar.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2268 do leitor (nova) → controle verde. o escopo de script fica isolado nos pontos de chamada e recebe o valor antes de cada uso.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2269 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2270 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2271 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2272 do leitor (nova) → sonda de capturas repetidas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2268 do leitor (anterior) → controle verde. a variável rest antiga fica sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2269 do leitor (anterior) → controle verde. a reinicialização duplicada ocorre antes do primeiro preenchimento.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2270 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2271 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2272 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2347 do leitor (nova) → controle funcional do leitor reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2348 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2349 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2350 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2351 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2352 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2353 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2354 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2355 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2356 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2357 do leitor (nova) → sonda de contagem de diretório em atribuição reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2358 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2359 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2360 do leitor (nova) → sonda de fatia vazia com separador condicional reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2361 do leitor (nova) → sonda de contagem final em arquivo especial reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2362 do leitor (nova) → sonda de execução única do fallback reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2363 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2364 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2365 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2370 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2371 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2348 do leitor (anterior) → controle verde. a segunda declaração local só acrescenta nomes sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2349 do leitor (anterior) → controle verde. os dados da rodada passaram ao laço que emite o resultado.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2350 do leitor (anterior) → controle verde. os mapas ainda estão vazios quando são declarados pela segunda vez.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2381 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2382 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2385 do leitor (nova) → sonda de ordem das linhas reprovou por deixar fatias temporárias.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2386 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2360 do leitor (anterior) → sonda de ordem das linhas reprovou por deixar fatias temporárias.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2361 do leitor (anterior) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2393 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2368 do leitor (anterior) → controle verde. a guarda combinada já rejeita o prefixo vazio.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2401 do leitor (nova) → sonda de fatia vazia com separador condicional reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2376 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2403 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2378 do leitor (anterior) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2407 do leitor (nova) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2382 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2410 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2387 do leitor (anterior) → sonda de caminho literal dentro do padrão da contagem reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2388 do leitor (anterior) → controle verde. o laço recalcula o esperado antes de emitir o resultado.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2389 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2390 do leitor (anterior) → sonda de reúso e fallback do log reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2391 do leitor (anterior) → controle verde. a decisão seletiva ainda ocorre antes da projeção no laço de execução.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2392 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2393 do leitor (anterior) → controle verde. o resultado descartado do trecho admissível preservou valor e testemunha. A antecipação com resultado usado reprovou file-order.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2394 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2395 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2396 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2397 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2398 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2399 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2401 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2402 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2403 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2404 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2433 do leitor (nova) → sonda de reúso e fallback do log reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2426 do leitor (anterior) → controle verde. o vetor antigo fica ausente e a guarda atual decide pela projeção preparada.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2512 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2513 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2505 do leitor (anterior) → controle verde. a redeclaração local preserva os valores atuais.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2515 do leitor (nova) → controle verde. a CLI executa cada leitura em processo próprio e os consumidores toleram vetores ausentes.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2507 do leitor (anterior) → controle verde. o vetor antigo fica sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2612 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2604 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2626 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2627 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2628 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2629 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2630 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2631 do leitor (nova) → controle funcional do leitor reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2632 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2633 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2634 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2635 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2636 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2637 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2638 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2639 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2640 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2618 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2619 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2622 do leitor (anterior) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2623 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2624 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2625 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2675 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2676 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2677 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: aceitar qualquer cauda → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: permitir expansão no padrão do grep → sonda de expansão dentro do padrão reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: aceitar comandos depois do echo → sonda de comando depois da impressão reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: contar arquivo antes das linhas anteriores → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor subshell nas medições → prazo de 25 s atingido no grupo da sonda.
+- 2026-12-25 03:10 · `R2` · A regressão saiu com rc 90 na base. Em `7ec3d723`, o Check deu `1 1`. Ordem e fallback deram `1 0`, rc 1, com testemunhas `a` e `a fim`. O log parcial com caminho indireto registrou `executed` e `a b`. O reúso integral registrou `suite` com testemunha vazia. Das 104 variantes finais, 90 reprovaram e 14 preservaram o comportamento medido, com justificativas acima. Os controles passaram sob grupo próprio, prazo de 25 s e 512 MiB de memória virtual. `tests/run-all.sh` concluiu com `suite green`, 23 passos e 1081 âncoras válidas.
+- 2026-12-25 03:25 · `F2` · A QA reproduziu o falso verde em 30-handoff-qa.md, seção F2. Com log do mesmo HEAD, o Check deu `1 1` como `suite`; ao vivo, deu `1 0`, rc 1, com uma única execução de A. F1, R1 e R2 passaram no reteste.
+- 2026-12-25 03:47 · `F2` · A sonda reprovou na implementação de `c350ab9a` com `1 1`, rc 0 e decisão `suite`. Em `7d058128`, o Check imprimiu `1`; o percurso com e sem log deu `1 0`, rc 1, decisão `executed`, testemunha `a` e prova `stale`. O controle integral de F1 deu `1 1` como `suite`, com testemunha vazia. `bash tests/run-all.sh` terminou com `suite green`, 23 passos e 1081 âncoras válidas. Uma chamada avulsa da fixture herdou o Git do harness e gerou um commit temporário, retirado da branch antes do reteste, com a configuração local restaurada.
+- 2026-12-25 04:00 · `F2` · A QA confirmou em 4c1f42db que o Check imprime 1 e que o percurso de 30-handoff-qa.md devolve 1 0, rc 1, executed, testemunha a e prova stale com e sem o log. O controle integral de F1 devolveu 1 1 como suite, com a testemunha vazia. A suíte de abertura terminou com suite green e 23 passos.
+- 2026-12-25 04:19 ·  · Achado 1 da r2. A célula de dois sensores retornou , rc 1, ao vivo e , rc 0, com o log genuíno. O Check exige preservar a ordem efetiva dos sensores.
+- 2026-12-25 04:19 ·  · Achado 2 da r2. Duas projeções divergentes repetiram o sensor ao vivo. Sem log e no leitor de c9ffc12c houve uma execução compartilhada. O Check exige a mesma contagem no fallback.
+- 2026-12-25 04:19 · `R3` · Registro completo do achado 1 da r2. A célula retornou `1 0`, rc agregado 1, ao vivo e `1 1`, rc 0, com o log genuíno. O Check exige preservar a ordem efetiva entre sensores.
+- 2026-12-25 04:19 · `R4` · Registro completo do achado 2 da r2. Duas projeções divergentes repetiram o sensor. O percurso sem log e o leitor de `c9ffc12c` fizeram uma execução compartilhada. O Check mede essa contagem no fallback.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2294 removida → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 2294 reposta → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2321 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2341 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 2340 reposta → o quarto campo da linha nova prevalece sobre a saída extra anterior.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2365 removida → as três variáveis continuam atribuídas antes do uso neste chamador.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2382 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2383 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2384 removida → ordem serial invertida, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2385 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 2380 reposta → a leitura nova sobrescreve as faixas da leitura anterior.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2392 removida → ordem serial invertida, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 2387 reposta → a atribuição nova sobrescreve a atribuição reposta.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2396 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2397 removida → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2398 removida → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2399 removida → ordem serial invertida, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2400 removida → ordem serial invertida, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 2393 reposta → a atribuição reposta repete os mesmos limites.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2745 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 2736 reposta → o novo piso de sondas sobrescreve a atribuição anterior reposta.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 2757 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 2748 reposta → o novo piso de regras sobrescreve a atribuição anterior reposta.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3400 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3401 removida → controle de reúso de sensores em células separadas (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha anterior 3391 reposta → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3533 removida → controle da projeção integral (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3687 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3688 removida → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3689 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3690 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3691 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3692 removida → as variáveis ainda ficam confinadas ao subshell da fixture.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3693 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3694 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3695 removida → a atribuição args=() ainda cria o array no subshell.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3696 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3697 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3698 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3699 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3700 removida → a fixture isolada não tem hooks e o ambiente do teste já fornece identidade.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3701 removida → prova do produtor para ordem serial invertida (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3702 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3703 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3704 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3705 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3706 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3707 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3708 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3709 removida → prova do produtor para o passo intermediário (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3710 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3711 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3712 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3713 removida → prova do produtor para ordem serial invertida (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3714 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3715 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3716 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3717 removida → prova do produtor para ordem serial invertida (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3718 removida → prova do produtor para ordem serial invertida (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3719 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3720 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3721 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3722 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3723 removida → prova do produtor para ordem serial invertida (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3724 removida → prova do produtor para ordem serial invertida (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3725 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3726 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3727 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3728 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3729 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3730 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3731 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3732 removida → ordem mascarada pelos cabeçalhos, ao vivo (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3733 removida → ordem serial invertida, ao vivo (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3734 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3735 removida → prova do produtor para saída agrupada (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3736 removida → preparação do produtor ou leitura do recibo reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3737 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3738 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3739 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3740 removida → sonda da testemunha do produtor (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3741 removida → sonda da testemunha do produtor (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3742 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3743 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3744 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3745 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3746 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3747 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3748 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3749 removida → controle serial compatível, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3750 removida → ordem serial invertida, ao vivo (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3751 removida → execução da sonda falhou ao preparar ou medir a fixture (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3752 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3753 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3754 removida → sonda de ordem com projeção deliberadamente incorreta (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3755 removida → sonda de ordem com projeção deliberadamente incorreta (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3756 removida → sonda de ordem com projeção deliberadamente incorreta (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3757 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3758 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3759 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 3760 removida → sonda de ordem com projeção deliberadamente incorreta (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5509 removida → contagem de sondas ou despacho verde da regressão (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5510 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5511 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5512 removida → contagem de sondas ou despacho verde da regressão (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5513 removida → despacho vermelho da regressão (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5514 removida → despacho vermelho da regressão (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5515 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, linha 5516 removida → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: run-all.sh, linha 522 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: run-all.sh, linha 523 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: run-all.sh, linha 524 removida → produtor não marcou a suíte serial (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: run-all.sh, linha 525 removida → produtor não marcou a suíte serial (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: run-all.sh, linha 526 removida → saída dos passos divergiu (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: run-all.sh, linha 527 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: run-all.sh, linha anterior 522 reposta → produtor não marcou a suíte serial (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha 2008 removida → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha anterior 2008 reposta → mudança de comentário ou separação visual sem efeito executável.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha 2069 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha 2070 removida → comparação da suíte aceitou marca serial inválida (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha 2071 removida → comparação da suíte aceitou saída divergente (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha anterior 2069 reposta → comparação das saídas da suíte reprovou (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha 2076 removida → altera só o diagnóstico da comparação quando ela falha.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha 2077 removida → validação de sintaxe reprovou.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha anterior 2074 reposta → altera só o diagnóstico da comparação quando ela falha.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-health.sh, linha anterior 2075 reposta → altera só o diagnóstico da comparação quando ela falha.
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, aceitar marca dentro de saída de sensor → ordem mascarada pelos cabeçalhos, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, aceitar passos sem prova serial → ordem mascarada pelos cabeçalhos, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, aceitar passos fora de sequência → ordem serial invertida, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, comparar só ordem crescente sem exigir adjacência → passo intermediário, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, pular só a captura e manter a projeção parcial → ordem serial invertida, com log (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, reduzir o piso de sondas a 500 → contagem de sondas ou despacho verde da regressão (rc 1).
+- 2026-12-25 04:39 · `R3` · R3 sabotage: check-checkpoint.sh, reduzir o piso de regras a 18 → contagem de sondas ou despacho verde da regressão (rc 1).
+- 2026-12-25 04:39 · `R3` · A suíte de abertura passou em `7ee0ecd5`. A regressão falhou com rc 90 nessa base: os dois casos da r2 e o passo intermediário deram `1 1`, rc 0, como `suite`. Em `15f4f006`, os três deram `1 0`, rc 1, `executed` e testemunha `a b`, com e sem log. O controle serial compatível deu `1 1`, rc 0, `suite` e testemunha vazia. Das 133 variantes finais, 112 reprovaram e 21 preservaram o comportamento medido pelas razões registradas acima. Os controles passaram em grupo próprio, com prazo de 25 s e 512 MiB de memória virtual. O Check deu `1` e `tests/run-all.sh` terminou com `suite green`, 23 passos e 1081 âncoras válidas.
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2413 degradada (`got="$(red_norm "$out")"`) → o controle de reúso, proveniência ou testemunha do log reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2412 degradada (`out="$(red_run "$cmd")"; rc=$?`) → o controle de reúso, proveniência ou testemunha do log reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2415 degradada (`SUITE_OUT[n]="$out"; SUITE_RC[n]="$rc"`) → o controle de reúso, proveniência ou testemunha do log reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2414 degradada (`[ -n "$got" ] && [ "$got" = "$(red_norm "$RED_EXP")" ] || continue`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2438 degradada (`[ -z "${SUITE_RC[n]:-}" ] || continue`) → o controle de reúso, proveniência ou testemunha do log reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2365 degradada (`local order serial previous_last out rc got`) → comportamento medido preservado, as atribuições recriam as variáveis e o chamador sobrescreve os valores antes de usá-los.
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha anterior 2365 reposta (`local order serial previous_last`) → comportamento medido preservado, a declaração reposta só repete nomes locais já declarados.
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha anterior 2412 reposta (`SUITE_CMD[n]="$cmd"`) → comportamento medido preservado, o vetor antigo ficou sem leitor.
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha anterior 2435 reposta (`[ -z "${SUITE_CMD[n]:-}" ] || continue`) → comportamento medido preservado, o vetor antigo não é preenchido e a guarda reposta deixa passar as mesmas linhas.
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2633 degradada (`if [ -n "${SUITE_RC[n]:-}" ]; then`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2634 degradada (`out="${SUITE_OUT[n]}"; rc="${SUITE_RC[n]}"`) → o controle de reúso, proveniência ou testemunha do log reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2635 degradada (`decision=suite; reason="suite at $suite_head, $suite_log"; identity=''; manifest=''`) → o controle de reúso, proveniência ou testemunha do log reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2636 degradada (`red_asks "$RED_CMD"`) → o Check de atribuição das respostas do log aos sensores reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2637 degradada (`for sensor in "${RED_ASKS[@]}"; do`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2638 degradada (`SUITE_ASKED[$sensor]="${SUITE_ASKED[$sensor]:+${SUITE_ASKED[$sensor]}, }$id"`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2639 degradada (`done`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha anterior 2629 reposta (`if [ -n "${SUITE_CMD[n]:-}" ]; then`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2521 degradada (`local -a BESIDE_OUT=() BESIDE_RC=() SUITE_OUT=() SUITE_RC=()`) → comportamento medido preservado, as atribuições recriam os vetores e as leituras de entradas ausentes usam valor padrão.
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha anterior 2631 reposta (`if [ -n "$want" ] && [ "$(red_norm "$out")" = "$want" ]; then`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2520 degradada (`local -a named=() pend=() DECIDED=() DECLARED=() IDENTITY=() MANIFEST=() REASON=() ORIGIN=()`) → comportamento medido preservado, as coleções são preenchidas antes da leitura e o processo chama red_one uma vez.
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha anterior 2517 reposta (`local -a named=() pend=() DECIDED=() DECLARED=() IDENTITY=() MANIFEST=() REASON=() ORIGIN=() BESIDE_OUT=() BESIDE_RC=() SUITE_CMD=()`) → comportamento medido preservado, a declaração reposta é seguida pela inicialização usada pelo leitor.
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha anterior 2634 reposta (`for sensor in "${RED_ASKS[@]}"; do`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha anterior 2635 reposta (`SUITE_ASKED[$sensor]="${SUITE_ASKED[$sensor]:+${SUITE_ASKED[$sensor]}, }$id"`) → o controle de reúso, proveniência ou testemunha do log reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha anterior 2636 reposta (`done`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha anterior 2637 reposta (`fi`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha anterior 2632 reposta (`decision=suite; reason="suite at $suite_head, $suite_log"; identity=''; manifest=''`) → o controle de reúso, proveniência ou testemunha do log reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha anterior 2630 reposta (`out="$(red_run "${SUITE_CMD[n]}")"; rc=$?`) → comportamento medido preservado, a leitura do vetor antigo não tem entrada e a saída e o rc são sobrescritos.
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha anterior 2633 reposta (`red_asks "$RED_CMD"`) → comportamento medido preservado, a extração reposta repete uma operação sem efeitos externos.
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2747 degradada (`PROBE_FLOOR=502`) → a comparação do piso com o censo efetivo reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3763 degradada (`)`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3765 degradada (`suite_projection_sharing_fixture() (`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha anterior 2745 reposta (`PROBE_FLOOR=501`) → a comparação do piso com o censo efetivo reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 2759 degradada (`RULE_FLOOR=20`) → a comparação do piso com o censo efetivo reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3766 degradada (`local box="$1" mission=20260101-projection-sharing`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3767 degradada (`local table log="$1/suite.log" witness="$1/ran" sha scenario slots runs decision rc output records expected`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha anterior 2757 reposta (`RULE_FLOOR=19`) → a comparação do piso com o censo efetivo reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3768 degradada (`local -a args=()`) → comportamento medido preservado, a atribuição do laço já inicializa o vetor local ao subshell da fixture.
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3769 degradada (`table="docs/handoffs/$mission/checkpoint.md"`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3770 degradada (`mkdir -p "$box/repo/$(dirname "$table")" "$box/repo/tests" || exit 1`) → a fixture de partilha não conseguiu entrar no repositório (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3771 degradada (`CDPATH='' cd "$box/repo" || exit 1`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3775 degradada (`{`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3772 degradada (`git init -q -b main && git config user.name Fixture &&`) → a fixture de partilha não conseguiu inicializar o repositório (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3773 degradada (`git config user.email fixture@example.invalid && git config core.hooksPath /dev/null || exit 1`) → comportamento medido preservado, o ambiente de teste já fornece identidade Git e a fixture não contém hooks.
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3774 degradada (`printf "echo a >> %q\nprintf '  ok    first\\n'\n" "$witness" > tests/check-a.sh`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3778 degradada (`} > tests/run-all.sh`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3776 degradada (`printf '%s\n' 'ROOT="$PWD"' 'run() { printf "\n\033[1m▸ %s\033[0m\n" "$1"; bash "$2"; }'`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3777 degradada (`printf '%s\n' 'run "first" "$ROOT/tests/check-a.sh"' 'printf "\nsuite green\n"'`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3780 degradada (``cp_row "$table" I1 '`o=$(bash tests/check-a.sh 2>&1); grep -c "^  ok    absent$" <<< "$o"` → `1`'``) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3781 degradada (``cp_row "$table" I2 '`o=$(bash tests/check-a.sh 2>&1); grep -c "^  ok    other$" <<< "$o"` → `1`'``) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3779 degradada (`cp_head "$table"`) → comportamento medido preservado, a fixture ainda tem as três células válidas e o leitor aceita tabelas sem cabeçalho.
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3782 degradada (``cp_row "$table" I3 '`o=$(bash tests/check-a.sh 2>&1); grep -c "^  ok    absent$" <<< "$o"` → `0`'``) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3786 degradada (`for scenario in live suite serial; do`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3783 degradada (`git add -A && git commit -qm fixture && sha="$(git rev-parse HEAD)" || exit 1`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3784 degradada (`bash tests/run-all.sh > "$log" || exit 1`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3785 degradada (`printf '%s tests/run-all.sh\n' "$sha" > "$log.head"`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3787 degradada (`args=(); slots=2; runs=a; decision=executed; rc=0`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3791 degradada (`output="$(SDD_TEST_JOBS="$slots" SDD_TEST_SLOTS="$box/slots" \`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3792 degradada (`bash "$SELF_PATH" --green "$table" --review "$mission" ${args[@]+"${args[@]}"} 2>&1)" || rc=$?`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3793 degradada (`records="$(sed -n 's/^<!-- sdd:check-evidence \(.*\) -->$/\1/p' <<< "$output" |`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3794 degradada (`jq -r '[.id, .decision, .got, .rc] | @tsv')" || exit 1`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3788 degradada (`if [ "$scenario" != live ]; then args=(--suite-log "$log"); decision=suite; fi`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3796 degradada (`if [ "$rc" != 1 ] || [ "$(cat "$witness")" != "$runs" ] || [ "$records" != "$expected" ]; then`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3790 degradada (`: > "$witness"`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3789 degradada (`if [ "$scenario" = serial ]; then slots=1; runs=$'a\na'; fi`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3795 degradada (`printf -v expected 'I1\texecuted\t0\t1\nI2\texecuted\t0\t1\nI3\t%s\t0\t1' "$decision"`) → a sonda de replay ou sua fixture reprovou (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3800 degradada (`fi`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3801 degradada (`done`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3797 degradada (`printf 'suite projection sharing %s: expected rc 1 and runs [%s], got rc %s and runs [%s]\n%s\n' \`) → o controle que reproduz a duplicação perdeu o diagnóstico ou a falha (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 5559 degradada (`if suite_projection_sharing_fixture "$box/projection-sharing"; then`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 5560 degradada (`rule_ok 'suite projection mismatches share a live sensor run'`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3798 degradada (`"$scenario" "$runs" "$rc" "$(cat "$witness")" "$output"`) → o controle que reproduz a duplicação perdeu o diagnóstico ou a falha (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 3799 degradada (`exit 1`) → o controle que reproduz a duplicação perdeu o diagnóstico ou a falha (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 5558 degradada (`PROBES=$((PROBES + 1))`) → o censo de sondas reprovou (rc 92).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 5564 degradada (`fi`) → bash -n reprovou a estrutura da linha (rc 2).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 5561 degradada (`else`) → a regra de partilha do fallback reprovou (rc 90).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 5562 degradada (`fail 'rule: suite projection mismatches share a live sensor run'`) → o controle vermelho da regressão perdeu a linha de falha ou o rc 90 exigido (rc 1).
+- 2026-12-25 04:59 · `R4` · R4 sabotage: check-checkpoint.sh, linha 5563 degradada (`FAILS=$((FAILS + 1)); fail_rc 90`) → o controle vermelho da regressão perdeu a linha de falha ou o rc 90 exigido (rc 1).
+- 2026-12-25 04:59 · `R4` · A suíte de abertura passou em `84d868d2`. Nesse código, a nova sonda falhou com rc 90. A reprodução da r2 confirmou duas chamadas com o log e uma sem ele. Após o conserto, ambas as células deram `0`, rc agregado 1, decisão `executed` e uma chamada a A nos dois modos. A terceira célula da sonda conservou `suite` com o log. Com um slot explícito, as duas células divergentes fizeram duas chamadas. O Check imprimiu `1`.
+- 2026-12-25 04:59 · `R4` · Sabotagem em cópias isoladas com grupo próprio, teto de 512 MiB e prazos de 55 s ou 210 s. Os controles passaram nos mesmos tetos. Os comentários e os dois parágrafos de documentação foram conferidos com a ordem real do agendamento. A suíte final deu `suite green`, 23 passos e 1081 âncoras válidas. Os logs estão em `/tmp/sdd-r4.GvZP81/`.
+- 2026-12-25 05:37 · `R5` · REVIEW r3, achado 1. Com recibo genuíno, o passo anterior mudou a prova lida por duas capturas adjacentes. Ao vivo deu `1 0`, rc agregado 1 e `executed`. Pelo log deu `1 1`, rc 0 e `suite`. R5 exige equivalência com o replay ao vivo e preserva o controle serial sem preparo.
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2342 degradada (`printf "%s\t%d\t%d\t%d\n", sensor, start[step], end[step], (serial && i == 1 && following[""] == step)`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2341 reposta (`printf "%s\t%d\t%d\t%d\n", sensor, start[step], end[step], serial`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2366 degradada (`local starts_suite serial_start='' previous_last out rc got`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2365 reposta (`local order serial previous_last out rc got`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2383 degradada (`while IFS=$'\t' read -r script first last starts_suite; do`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2382 reposta (`while IFS=$'\t' read -r script first last order; do`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2385 degradada (`if [ "$starts_suite" = 1 ]; then serial_start="$script"; fi`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2384 reposta (`serial="$order"`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2394 degradada (`if [ "${#RED_ASKS[@]}" -gt 1 ] &&`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2395 degradada (`[ "${RED_ASKS[0]}" != "bash $serial_start 2>&1" ]; then continue; fi`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2401 degradada (`if [ -n "$previous_last" ] && (( first != previous_last + 2 )); then continue 2; fi`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2399 reposta (`if [ -n "$previous_last" ] && (( serial != 1 || first != previous_last + 2 )); then continue 2; fi`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2749 degradada (`PROBE_FLOOR=503`) → o controle do censo perdeu o rc 92 exigido.
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2747 reposta (`PROBE_FLOOR=502`) → o controle do censo perdeu o rc 92 exigido.
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2761 degradada (`RULE_FLOOR=21`) → o controle do censo perdeu o rc 92 exigido.
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 2759 reposta (`RULE_FLOOR=20`) → o controle do censo perdeu o rc 92 exigido.
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3700 degradada (`shift`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3705 reposta (`printf 'echo a >> %q\necho stale > proof.txt\necho "  ok    first"\n' "$witness" > tests/check-a.sh`) → reposição equivalente. A escrita anterior ao laço é substituída em cada cenário antes de o arquivo ser lido.
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3710 degradada (`for scenario in "$@"; do`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3708 reposta (`for scenario in reversed buffered gap compatible; do`) → o controle vermelho deixou de reprovar R5 quando o laço voltou aos casos de R3.
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3712 degradada (`printf 'echo a >> %q\necho "  ok    first"\n' "$witness" > tests/check-a.sh`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3713 degradada (`printf 'ready\n' > proof.txt`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3715 degradada (`prep|prep-unlisted|prep-silent)`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3716 degradada (`producer_runs=$'prepare\na\nb'; printf 'stale\n' > proof.txt ;;`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3717 degradada (`control) producer_runs=$'a\nb'; got='1 1'; expected_rc=0 ;;`) → a sonda de R5 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3718 degradada (`*) printf '%s\n' 'echo stale > proof.txt' >> tests/check-a.sh ;;`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3719 degradada (`esac`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3720 degradada (`case "$scenario" in`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3721 degradada (`gap) producer_runs=$'a\nprepare\nb' ;;`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3711 reposta (`gap) producer_runs=$'a\nb' ;;`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3733 degradada (`case "$scenario" in`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3734 degradada (`prep) printf '%s\n' 'run "prepare" "$ROOT/tests/reset.sh"' ;;`) → a sonda de R5 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3735 degradada (`prep-unlisted) printf '%s\n' 'run prepare "$ROOT/tests/reset.sh"' ;;`) → a sonda de R5 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3736 degradada (`prep-silent) printf '%s\n' 'run "prepare" "$ROOT/tests/reset.sh" >/dev/null' ;;`) → a sonda de R5 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3737 degradada (`esac`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3738 degradada (`if [[ "$scenario" == prep* || "$scenario" == control ]]; then`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3739 degradada (`printf '%s\n' 'run "first" "$ROOT/tests/check-a.sh"' 'run "last" "$ROOT/tests/check-b.sh"'`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3740 degradada (`elif [ "$scenario" = gap ]; then`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3723 reposta (`if [ "$scenario" = gap ]; then`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3749 degradada (`printf 'echo prepare >> %q\necho ready > proof.txt\n' "$witness" > tests/reset.sh`) → a sonda de R5 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3732 reposta (`printf '%s\n' 'echo ready > proof.txt' > tests/reset.sh`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3733 reposta (`printf 'ready\n' > proof.txt`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3757 degradada (`if [ "$(cat "$log.head" 2>/dev/null)" != "$sha tests/run-all.sh" ] ||`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3758 degradada (`[ "$(cat "$witness")" != "$producer_runs" ]; then`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3741 reposta (`if [ ! -f "$log.head" ] || [ "$(cat "$witness")" != "$producer_runs" ]; then`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3766 degradada (`if [ "$scenario" = compatible ] || [ "$scenario" = control ]; then decision=suite; ran=''; fi`) → a sonda de R3 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3749 reposta (`if [ "$scenario" = compatible ]; then decision=suite; ran=''; fi`) → a sonda de R5 reprovou os replays ou a prova do produtor (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3772 degradada (`! grep -qF "\"decision\":\"$decision\"" <<< "$output" || ! grep -qF "\"got\":\"$got\",\"rc\":0" <<< "$output"; then`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 3755 reposta (`! grep -qF "\"decision\":\"$decision\"" <<< "$output" || ! grep -qF "\"got\":\"$got\"" <<< "$output"; then`) → o controle vermelho deixou de detectar rc adulterado.
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 5568 degradada (`if suite_sensor_order_fixture "$box/sensor-order" reversed buffered gap compatible; then`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 5551 reposta (`if suite_sensor_order_fixture "$box/sensor-order"; then`) → o controle vermelho sem prova serial deixou de reprovar R3 quando a chamada perdeu os casos.
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 5572 degradada (`FAILS=$((FAILS + 1)); fail_rc 90`) → o controle vermelho de R3 perdeu o rc 90 e só o censo devolveu rc 92.
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 5573 degradada (`fi`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 5575 degradada (`PROBES=$((PROBES + 1))`) → o censo de sondas ou asserções reprovou (rc 92).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 5576 degradada (`if suite_sensor_order_fixture "$box/sensor-prefix" prep prep-unlisted prep-silent control; then`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 5577 degradada (`rule_ok 'suite replay rejects state prepared before captured sensors'`) → bash -n reprovou a estrutura (rc 2).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 5578 degradada (`else`) → o controle vermelho perdeu o diagnóstico ou o rc 90 exigido.
+- 2026-12-25 05:59 · `R5` · R5 sabotage: check-checkpoint.sh, linha 5579 degradada (`fail 'rule: suite replay rejects state prepared before captured sensors'`) → o controle vermelho perdeu o diagnóstico ou o rc 90 exigido.
+- 2026-12-25 05:59 · `R5` · R5 sabotage: cláusula de `serial && i == 1 && following[""] == step` degradada → R5 reprovou sem exigir o primeiro passo declarado (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: cláusula de `serial && i == 1 && following[""] == step` degradada → R5 reprovou sem exigir o primeiro cabeçalho do log (rc 90).
+- 2026-12-25 05:59 · `R5` · R5 sabotage: cláusula de `serial && i == 1 && following[""] == step` degradada → R3 reprovou ao aceitar a saída serial sem marcador (rc 90).
+- 2026-12-25 05:59 · `R5` · A suíte de abertura passou em cb83ef4d. A sonda focada falhou com rc 90 antes do conserto. Com recibo genuíno, os três preparos devolveram 1 1, rc agregado 0 e decisão suite. Ao vivo devolveram 1 0, rc agregado 1 e executed.
+- 2026-12-25 05:59 · `R5` · Depois do conserto, o cenário prep deu 1 0, rc agregado 1, executed e testemunha a b com ou sem recibo. Com o log, o controle sem preparo deu 1 1, rc agregado 0, suite e testemunha vazia. Os Checks de R3, R4 e R5 imprimiram 1 cada.
+- 2026-12-25 05:59 · `R5` · As sabotagens rodaram em cópias isoladas, com grupo próprio, 512 MiB por processo e prazo de 55 s. Os controles passaram com os mesmos limites. A ADR, o guia e o cabeçalho do sensor foram relidos com a regra em execução. A suíte final deu suite green, 23 passos e 1081 âncoras válidas. Evidência em /tmp/sdd-r5.zDI1KZ/.
+- 2026-12-25 06:11 · `F3` · Reprodução em 30-handoff-qa.md, seção F3. Com uma captura após preparo, o log dá 1 e rc 0 com decisão suite. Ao vivo, o Check dá 0 e rc 1 com decisão executed. R5 e os retestes de F1 e F2 passaram.
+- 2026-12-25 06:31 · `F3` · A regressão deu rc 90 antes do conserto. Depois, prep-one deu 0, rc agregado 1, executed e testemunha b com e sem recibo. O controle clean-one reutilizou o log com 1, rc 0 e testemunha vazia. O reteste de R5 passou. A suíte terminou em suite green, com 23 passos e 1081 âncoras válidas. Evidência em /tmp/sdd-f3.hVK8Zn/.
+- 2026-12-25 06:42 · `F3` · QA retestou no HEAD limpo `a3fc6fcd`. O Check imprimiu 1. Com e sem recibo, prep-one deu 0, rc agregado 1, executed e testemunha b. Com o log, clean-one deu 1, rc 0, suite e testemunha vazia. R5 também passou. Evidência em /tmp/sdd-qa-l9a-close.ZU5Cffwr/replay.log.
+- 2026-12-25 07:02 · `R6` · Achado 1 da r4. Preparo fora dos passos registrados deu falso verde com recibo genuíno em uma e duas capturas. Reprodução e critérios no relatório.
+- 2026-12-25 07:02 · `R7` · Achado 2 da r4. O primeiro passo do produtor do kit elimina o reúso. A fixture com a mesma checagem de sintaxe passou de suite para executed no mesmo log.
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirada a declaração literal de opções do shell → o controle de duas capturas rodou ao vivo e a sonda reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirada a declaração literal de ROOT → o controle de duas capturas rodou ao vivo e a sonda reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirada a declaração literal do marcador serial → o controle de duas capturas rodou ao vivo e a sonda reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirada a definição literal de run → o controle de duas capturas rodou ao vivo e a sonda reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: comentários e linhas vazias deixaram de ser ignorados → o controle de proveniência perdeu o reúso e reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: toda linha foi classificada como passo simples → prep-direct voltou a dar falso verde e a sonda reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: removida a marca de prefixo desconhecido → prep-direct voltou a dar falso verde e a sonda reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: desativada a leitura das declarações run → o controle de duas capturas perdeu o reúso e reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirada a exigência de prefixo reconhecido da captura → prep-direct voltou a dar falso verde e a sonda reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: permitida expansão no nome do passo → dynamic-one reutilizou o log e reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: restaurada a atribuição de continued → o controle ficou verde (rc 0), pois o valor deixou de ser lido. A linha de continuação fora da gramática já marca o prefixo como desconhecido.
+- 2026-12-25 07:21 · `R6` · R6 sabotage: cenário novo excluído do estado inicial stale → prep-direct reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: dynamic-one excluído do controle de prova ready → a sonda de captura única reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: testemunha esperada de prep-gap sem a ordem A, preparo, B → a sonda reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: expectativa de captura única restrita ao cenário antigo → prep-direct-one reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirado o preparo direto da fixture → a testemunha do produtor de prep-direct reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirado o preparo silencioso da fixture → a testemunha do produtor de prep-hidden reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: desativado o cenário de nome dinâmico → dynamic-one reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: trocado o comando do passo de nome dinâmico por um nome literal → dynamic-one reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: desativada a seleção de captura única → a testemunha do produtor reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: desativada a seleção de preparo entre capturas → a testemunha do produtor de prep-gap reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirada a chamada de preparo entre capturas → a testemunha do produtor de prep-gap reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: trocado o segundo sensor de prep-gap pelo primeiro → a testemunha do produtor reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirado o valor de step_name no produtor → a fixture de nome dinâmico reprovou (rc 90). A troca por last foi redundante, pois a divergência de cabeçalhos já força execução ao vivo.
+- 2026-12-25 07:21 · `R6` · R6 sabotage: removido o incremento do contador de sondas → a sonda de registro reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: removida a linha verde da regra → a sonda de registro reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: desviado o veredito da fixture para o ramo de falha → a sonda de registro reprovou (rc 90). Baixar só os pisos do selftest preserva o grupo e seu resultado, por isso os pisos são medidos contra a perda do registro.
+- 2026-12-25 07:21 · `R6` · R6 sabotage: restaurada a grafia anterior do marcador na fixture de proveniência → o controle de recibo genuíno reprovou por executar ao vivo (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: restaurada a grafia anterior do wrapper na fixture de proveniência → o controle de recibo genuíno reprovou por executar ao vivo (rc 1).
+- 2026-12-25 07:21 · `R6` · A suíte de abertura passou em 360d915d. Antes do conserto, o selftest devolveu rc 90. Com recibo genuíno, o replay reproduziu 1 1 em duas capturas e 1 em uma, rc agregado 0, decisão suite e testemunha vazia.
+- 2026-12-25 07:21 · `R6` · Depois do conserto, os preparos invisíveis devolveram 1 0 ou 0, rc agregado 1, executed e testemunha A/B ou B, com e sem recibo. Os controles de uma e duas capturas preservaram a decisão suite e a testemunha vazia. O nome dinâmico exigiu execução ao vivo.
+- 2026-12-25 07:21 · `R6` · As sabotagens rodaram em cópia isolada, em grupos próprios, com 512 MiB por processo e teto de 55 s. Os controles passaram sob os mesmos tetos. A suíte final deu suite green, 23 passos e 1081 âncoras válidas. Os Checks de R5, F3 e R6 imprimiram 1 cada. Evidência em /tmp/sdd-r6.kuIwGK/. O reconhecimento do preflight do produtor real fica para R7.
+- 2026-12-25 07:43 · `R7` · R7 sabotage: desativada a exceção para as duas checagens de sintaxe → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removida a verificação do dispatcher → o controle com preparo em run-all.sh reutilizou o log indevidamente (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removida a verificação de pool.sh → o controle com preparo no pool reutilizou o log indevidamente (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removida a verificação de isolate-git.sh → o controle com preparo no auxiliar reutilizou o log indevidamente (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removida a seleção do sensor depois do prefixo auditado → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: admitido o primeiro passo mesmo sem auditoria → a sonda de preparo fora dos passos registrados de R6 reprovou (rc 90).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: ignorado o primeiro cabeçalho da ordem → o controle com cabeçalho extra deixou de executar o sensor (rc 1 da sonda). A primeira rodada não o detectou, pois o controle com cabeçalho ausente ainda era barrado pela contagem.
+- 2026-12-25 07:43 · `R7` · R7 sabotage: aceita a duplicação de cabeçalho de sintaxe → o controle de duplicata deixou de executar o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removido o avanço entre cabeçalhos → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: exigida a captura na posição anterior às checagens → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removida a exigência de execução serial → o controle paralelo reutilizou o log indevidamente (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removido o contador do registro da sonda → o piso de sondas reprovou (rc 92).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: invertido o veredito de registro da sonda → a regra de reúso após a sintaxe reprovou (rc 90).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removida a escrita da testemunha da suíte → a sonda recusou a evidência do produtor (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: invertida a decisão esperada no controle serial → a sonda rejeitou a decisão (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: alterada a contagem esperada no controle serial → a sonda rejeitou a contagem (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: invertida a expectativa da testemunha no controle serial → a sonda rejeitou a testemunha (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: desarmado o preparo no produtor → a sonda recusou a evidência do produtor (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: retirado o sensor do produtor real e recalculado o hash → a sonda recusou a evidência de execução (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: reposta a chamada antiga do sensor junto com a nova e recalculado o hash → a testemunha acusou a execução duplicada (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removida a guarda do modo de mutação → o controle da lista dos passos encontrou o sensor fora do contrato (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: removido o comando do ramo verde da sonda → o shell recusou o ramo vazio (rc 2). A troca semântica sem contabilização foi medida à parte.
+- 2026-12-25 07:43 · `R7` · R7 sabotage: omitida .sdd da fixture → o produtor não encontrou a configuração (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: mudado o diretório de entrada para um caminho ausente → a fixture recusou o preparo (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: retirado o log da regra de exclusão do Git → a sonda recusou a evidência sem recibo (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: retirada a exclusão do arquivo de prova → o worker recusou a árvore suja (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: trocado TEST_CMD pela listagem dos passos → a sonda recusou a evidência do produtor (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: retirada a permissão de execução dos sensores de fixture → o produtor reprovou (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: escrita sintaxe inválida no substituto do auxiliar Python → a checagem de sintaxe reprovou (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: mudada a célula para contar saída ausente → a sonda rejeitou a contagem e o retorno (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: executado em paralelo o controle serial → a sonda observou nova execução indevida no controle positivo (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: serializado o controle paralelo → a sonda observou reúso indevido no controle negativo (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: deslocado o preparo do pool para um sensor posterior → a sonda recusou a evidência do produtor (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: omitida a limpeza da testemunha antes do produtor → a sonda encontrou resíduo de execução anterior (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: omitida a limpeza da testemunha antes do replay → a sonda detectou a testemunha indevida no controle serial (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: exigida outra grafia do comando no recibo → a sonda recusou a evidência genuína (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: preservada a entrada preparada na suíte antes de rodar o replay → a sonda rejeitou o verde indevido no controle de preparo (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: preservado o cabeçalho no controle de ausência → a sonda rejeitou o reúso indevido nesse controle (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: omitido o log no replay → a sonda detectou a execução ao vivo no controle serial (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: invertido o retorno esperado no controle serial → a sonda rejeitou o retorno (rc 1).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: impressa a regra verde sem incrementar o contador → o piso de regras reprovou (rc 92).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: omitida a passagem do tamanho do prefixo ao awk → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: encurtada a verificação dos passos de sintaxe → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: substituída a ordem declarada pela posição final do log → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: trocado o início da cadeia pelo último cabeçalho do log → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · R7 sabotage: verificados os hashes fora do diretório do produtor → o controle serial executou o sensor (rc 1 da sonda).
+- 2026-12-25 07:43 · `R7` · As sabotagens rodaram em cópias isoladas, com grupos próprios, 512 MiB por processo e tetos de 35 s para as sondas focadas ou 240 s para o selftest. Os controles íntegros passaram sob os mesmos tetos. Logs em /tmp/sdd-r7.DZy9Tw/.
+- 2026-12-25 07:43 · `R7` · Os pisos sobem juntos com o registro da sonda e da regra. Baixar só os números mantém a quantidade de sondas e o resultado, por isso a medição desativa os registros. Comentários, mensagens de diagnóstico e caminhos temporários da fixture descrevem ou isolam o teste. A prova funcional mede os comandos que criam o cenário, a evidência do produtor e o resultado do leitor.
+- 2026-12-25 07:43 · `R7` · A suíte de abertura passou em 1c8d594d. A sonda corrigida falhou com o leitor anterior (rc 90): o Check deu 1, rc 0, decisão executed e testemunha checkpoint. Com o conserto, o controle serial deu 1, rc 0, decisão suite e testemunha vazia.
+- 2026-12-25 07:43 · `R7` · Com o produtor paralelo e os cabeçalhos ausente, duplicado ou extra, o leitor executou o sensor. Os três controles que mudaram um arquivo auditado prepararam a entrada na suíte e deram 0, rc 1, executed e testemunha checkpoint ao vivo.
+- 2026-12-25 07:43 · `R7` · A suíte final deu suite green, 23 passos e 1081 âncoras válidas. Os Checks de R5, F3, R6 e R7 imprimiram 1 cada. Evidência em /tmp/sdd-r7.DZy9Tw/suite-green.log.
+- 2026-12-25 07:56 · `F4` · QA revalidou R6 e R7 no SHA f8c38fa9ca870e857e1a9a885917e93f3b48cc7b e reproduziu o falso verde da saída do produtor após o sensor. A entrada F4 de 30-handoff-qa.md contém os quatro cenários para o EXEC e o reteste.
+- 2026-12-25 08:19 · `F4` · Antes do conserto, a sonda deu rc 90 e reproduziu dois falsos verdes. No reteste com e sem log genuíno, os casos do produtor deram 0, rc 1, executed e testemunha a. Os controles deram 1, rc 0 e suite com log e executed sem log. A suíte final deu suite green, 23 passos e 1081 âncoras válidas. Evidências em /tmp/sdd-f4.acobE2FG/.
+- 2026-12-25 08:30 · `R8` · O worker parou a corrida a pedido do dono e reverteu o I3 e os consertos F1 a F4 e R1 a R7 (decisão 11 do 00-missao.md). Os arquivos só do I3 voltaram idênticos aos de `53b8f274`. As linhas retiradas do checkpoint estão em `e0d2c5e2`.
+- 2026-12-25 08:38 · `R8` · Suíte inteira verde em `61bb3dd2` (rodada pelo worker), árvore limpa. A catraca foi de 47 a 48 pelo item novo do `TODO.md` que traz o I3 de volta; onde o `01-plano.md` diz que ela não se move, vale isto.
+- 2026-12-25 08:38 · `R8` · Para QA e REVIEW: ignorem o boot do `30-handoff-qa.md` sobre o F4 e o da r4 sobre R6 e R7, porque o código deles foi revertido. Os próximos ids são `F5` e `R9`. A QA percorre I1, I2 e a recusa do `--suite-log`; I4 e I5 ficam pelos Checks.
+- 2026-12-25 08:38 · `R8` · Texto velho do I3 coberto pela decisão 11: "Cinco incrementos", "a forma do Check nos três chapéus" e o recibo como contrato novo, no `00-missao.md`; "os chapéus já dizem" e "custa segundos", no `01-plano.md`. O arquivo da ADR 0038 conserva o nome antigo.
+- 2026-12-25 09:04 · `F5` · QA revalidou R8 em a0d9961546e29ac61e152d7c66d61ab05066783e e registrou em 30-handoff-qa.md a recusa do recibo com uma linha em branco já aprovada e outra acrescentada antes de um único F5. O checkpoint encaminha o cenário para EXEC.
+- 2026-12-25 09:23 · `F5` · A sonda em tests/check-codex-runner.sh falhou com rc 1 antes do conserto. Após 93b70039, o reteste da QA deu 0 0 0 1 1, o Check imprimiu 1 e tests/run-all.sh deu suite green. Evidências em /tmp/sdd-f5.48GU0SLy/.
+- 2026-12-25 09:34 · `F5` · QA fechou o reteste em 5c03996b39389fc69cf238b0abc356ff88382891. A jornada de 30-handoff-qa.md deu 0 0 0 1 1, o Check imprimiu 1 e a suíte do gate EXEC deu suite green. Evidências em /tmp/sdd-qa-l9a-close.Qd7P8l/.
+2026-12-25 09:52 · `R9` · A r5 reproduziu rc 0 após acrescentar apenas uma linha em branco antes de um F ou R já registrado. O Check encaminha a recusa dessa edição e a preservação do percurso F5 para EXEC.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 15 → snapshot ou emissão do recibo falhou.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 49 → snapshot ou emissão do recibo falhou.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 48 → snapshot ou emissão do recibo falhou.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 57 → plan readback ignores a blank line before fix rows.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 59 → snapshot ou emissão do recibo falhou.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 60 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 61 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 62 → plan readback rejects a blank line added before an existing fix row.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 63 → plan readback rejects a blank line added before an existing fix row.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 57 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 65 → plan readback rejects a blank line added before an existing fix row.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 59 → plan readback rejects a blank line added before an existing fix row.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 83 → snapshot ou emissão do recibo falhou.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 84 → snapshot ou emissão do recibo falhou.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 77 → snapshot ou emissão do recibo falhou.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 88 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 89 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 81 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 92 → plan readback distinguishes new receipts from legacy receipts.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 114 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 115 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 112 → a atribuição de cabeçalho restaurada ficou sem uso.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 126 → plan readback records LACUNA with the snapshot fingerprint.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 114 → plan readback records LACUNA with the snapshot fingerprint.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 128 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 129 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 130 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 131 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 132 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 116 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 144 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 145 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 152 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 133 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 155 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 136 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reativação da emissão do cabeçalho antigo → a sonda de R9 falhou. Evidência em /tmp/sdd-r9.WPurmgtY/sabotage/antiga-112-ativa.log.
+- 2026-12-25 10:14 · `R9` · Implementação `1f539c8d`. O reteste de R9 deu 0 1 com F5 e R8, a matriz de F5 deu 0 0 0 1 1 e o Check de R9 imprimiu 1. `tests/run-all.sh` deu suite green, 23 passos e 1080 âncoras válidas. Evidências em /tmp/sdd-r9.WPurmgtY/.
+- 2026-12-25 10:46 · `EXEC` · Gate da suíte recuperado em `c0da4c4f`. A sonda reproduziu o pipe quebrado na aprovação estável também na base `27063132`. A fixture agora lê a confirmação e mantém as recusas por mudança de SHA. `tests/run-all.sh` deu suite green em 23 passos, com 1080 âncoras válidas. Evidências em `/tmp/sdd-l9a-gate.SaqOJ9Bp/`.
+- 2026-12-25 10:59 · `QA` · Revalidação de R9 em `e1478b58d7a4eed14625350c6d39651e90cd3f95`. As fixtures de F5 e R8 deram 0 1, a matriz F5 deu 0 0 0 1 1 e os dois Checks imprimiram 1. Quatro jornadas de terminal e suíte de abertura verdes. Evidências em `/tmp/sdd-qa-l9a-r9.xhBc2j8M/`.
+- 2026-12-25 11:19 · `R10` · r6 achado 1. Fixar no sensor um recibo anterior a R9. Uma mudança de formatação fez esse recibo dar rc 1 com as quatro sondas verdes.
+- 2026-12-25 11:37 · `R10` · R10 sabotage: `tests/check-codex-runner.sh:860` sem comentário de proveniência → só texto, sem efeito na execução.
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/check-codex-runner.sh:861 → execução interrompida (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/check-codex-runner.sh:862 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada da verificação original → contagem da asserção original caiu de 1 para 0.
+- 2026-12-25 11:37 · `R10` · R10 sabotage: separador sem conserto em tests/check-codex-runner.sh:864 → FAIL  plan readback verifies receipts issued before the fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada da verificação após o conserto → Check de R10 caiu de 1 para 0.
+- 2026-12-25 11:37 · `R10` · R10 sabotage: `tests/check-codex-runner.sh:866` sem linha em branco separadora → só layout do script, sem efeito na execução.
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/00-missao.md:1 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/00-missao.md:2 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/00-missao.md:3 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/00-missao.md:4 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/00-missao.md:5 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/00-missao.md:6 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/01-plano.md:1 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/03-leitura-independente.md:1 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/03-leitura-independente.md:2 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/03-leitura-independente.md:3 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/03-leitura-independente.md:4 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/03-leitura-independente.md:5 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/03-leitura-independente.md:6 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/checkpoint.md:1 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/checkpoint.md:2 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/checkpoint.md:3 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/checkpoint.md:4 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/checkpoint.md:5 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/checkpoint.md:6 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: mudança de formatação da r6 na cópia do leitor → recibo original recusado pela nova sonda, rc 1.
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada das variantes de espaçamento para o recibo antigo com conserto após dois separadores → original aceito e segunda asserção recusada, rc 1.
+- 2026-12-25 11:37 · `R10` · Implementação `17fc305b`. F5, R9 e R10 deram 1 cada. Suíte inicial e final verdes. A final teve 23 passos e 1080 âncoras válidas. O aviso de linha em branco no fim da fixture é esperado, pois ela integra o recibo histórico. Evidências em `/tmp/sdd-r10.2tiQBcJi/`.
+- 2026-12-25 11:52 · `F6` · QA retestou F5, R9 e R10 em `5b716549123310f39333170848223e2e1f66ebdc` e abriu F6. Reprodução em `30-handoff-qa.md`, seção F6, com `review-suite` devolvendo rc 1 após a própria suíte passar.
+- 2026-12-25 12:16 · `F6` · Implementação `822105a1`. A sonda isolada deu rc 1 antes do conserto. No reteste público, os dois alvos ficaram limpos e deram rc 0. O Check deu 1 e a suíte final ficou verde em 23 passos, com 1080 âncoras válidas. Evidências em `/tmp/sdd-f6.k2jJgvzb/`.
+- 2026-12-25 12:34 · `F6` · `blocked`. O gate EXEC reprovou porque o commit da fixture em `tests/check-worker.sh:2736` depende de identidade Git. A sonda isolada deu rc 1 com `Author identity unknown` e rc 0 com identidade fictícia só no processo. A suíte na sessão deu rc 0. Evidências em `/tmp/sdd-f6-gate.JvH0GzbM/`.
+- 2026-12-25 14:23 · `F6` · Desbloqueado pelo worker, com o sim do dono. `6958b9ef` dá autor fictício ao commit da sonda, e a suíte inteira passou nele sem configuração Git pessoal.
+- 2026-12-25 14:51 · `F6` · QA confirmou o Check e o reteste público em `5b97cc57cfa20ede63dad82eed94033e2f341ddd`. Os dois alvos deram rc 0 e terminaram limpos. O percurso e a suíte de abertura estão no `30-handoff-qa.md`.
+- 2026-12-25 15:13 · `R11` · REVIEW r7 abriu o incremento a partir dos achados 1 e 2. A reserva do log impede a suíte quando o destino é indisponível e faz uma segunda chamada recusar o checkout durante a consulta de exclusão. Os nove Checks e a suíte passaram no HEAD revisado.
+- 2026-12-25 15:45 · `R11` · Feito pelo worker em `f2c5de1f`, por ordem do dono, com a corrida parada às 15:27. O conserto do F6 mexia no `run_check_cmd`, que todo gate usa, e criou os achados 1 e 2 da r7. A troca do nome conferido na guarda fecha F6 e R11, e o `run_check_cmd` voltou ao que era. O trabalho do executor, sem commit, foi descartado.
+- 2026-12-25 15:45 · `QA e REVIEW` · Decisão do dono: "Se não atinge nenhum projeto real, podemos ignorar, voltamos a isso quando de fato for um problema, KISS e YAGNI". Antes de abrir `F<n>` ou `R<n>`, ou de baixar nota, nomeie o projeto que usa o kit e o uso normal que o achado atinge. Cenário só montado para o teste não abre conserto, não baixa nota e não vai ao `TODO.md`: basta uma linha no relatório. Continuam abrindo conserto a falha de segurança, a perda de dado e o gate que aprova o que não mediu.
+- 2026-12-25 16:14 · `QA` · Revalidação em `88862c1581981fc761e5cc551d0936a33488ecf6` após `f2c5de1f`. F6 deu 1 e R11 deu 1 1 nos Checks. O percurso público preservou a árvore nos quatro alvos e na sobreposição. F5, R9 e R10 passaram. A suíte de abertura ficou verde e a QA fechou sem novo incremento.
+- 2026-12-25 16:33 · `REVIEW` · r8 em `d2958145`. F6 e R11 passaram no verbo público e nos Checks. Os dez Checks e a suíte passaram. Critérios técnicos em A e prosa em B. A expectativa de concorrência do handoff da EXEC foi registrada no backlog.
+- 2026-12-25 16:52 · `QA` · Revalidado em `4c36e9bd70d1e45167e76f9fb2038ab0db0cae7e` após R11. A suíte de abertura ficou verde em 23 passos. F6 e R11 passaram nos Checks e no verbo público. F5, R9 e R10 passaram nos Checks e no reteste do recibo. Veredito em `30-handoff-qa.md`, sem novo incremento.
+- 2026-12-25 17:12 · `DOCS` · Manuais e handoff da EXEC sincronizados em `bb5cad2a`. A suíte deu rc 0 em 23 passos, com 1080 âncoras válidas. O backlog e as medidas foram conferidos em `26325865`. Checklist e proposta protegida em `45-docs.md`.
+- 2026-12-25 17:45 · `EXEC` · O lint atingiu 680 s no log do gate. O reteste de `tests/run-all.sh` em `12be613c` deu rc 0, com 23 passos e 1080 âncoras válidas. Os dez incrementos já estavam concluídos. Evidência em `/tmp/sdd-l9a-exec.GdYwwLDN/`.
+- 2026-12-25 18:10 · `EXEC` · O gate e a suíte em `5a88ff6b` reprovaram duas referências do `TODO.md` ao handoff da EXEC. Após reancorá-las, o sensor confirmou 51 âncoras no alvo e `tests/run-all.sh` deu rc 0 em 23 passos. Evidências em `/tmp/sdd-l9a-anchors.I6dJzW/`.
+- 2026-12-25 18:28 · `QA` · Revalidado em `4fbb82501f137cd635e2d6b9b305be48880e3ade`: suíte de abertura verde em 23 passos e 1080 âncoras válidas. F6 e R11 passaram nos Checks e no verbo público. F5, R9 e R10 passaram nos Checks e no recibo. Cinco percursos de terminal, sem novo incremento. Veredito em `30-handoff-qa.md`.

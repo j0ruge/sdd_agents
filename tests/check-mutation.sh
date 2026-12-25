@@ -548,6 +548,10 @@ mut_PLAN_readback_ignored() {
   sed -i '/^gate_PLAN() {/,/^}/ s@^  plan_readback_ready || return 1$@  :@' "$1"
 }
 
+mut_RUN_codex_turn_limit_unpassed() {
+  sed -i 's/^      --max-turn-seconds "\$CODEX_MAX_TURN_SECONDS")$/      )/' "$1"
+}
+
 # A new approval with no frontmatter marker skips the anchor receipt.
 mut_APPROVE_plan_anchor_marker_opt_out() {
   sed -i '/^plan_anchor_action() {$/a\  if [ "$1" = record ] \&\& ! frontmatter_has "$MISSION_DIR/00-missao.md" plan_anchors; then return 0; fi' "$1"
@@ -913,12 +917,21 @@ mut_RUN_derive_in_subshell() {
 # Since item H of TODO.md the leftovers block rides on the same line; the mutant drops the reason
 # and keeps the block, which is what it always sabotaged.
 mut_BOOT_reason_dropped() {
-  sed -i '/^boot_prompt() {/,/^}/ s@^\$why_line\$leftover_block\$(green_suite_note "\$step")$@$leftover_block$(green_suite_note "$step")@' "$1"
+  sed -i '/^boot_prompt() {/,/^}/ s@^\$why_line\$leftover_block\$(green_suite_note "\$step")\$(fix_places_note "\$step")$@$leftover_block$(green_suite_note "$step")$(fix_places_note "$step")@' "$1"
 }
 
 # The boot stops naming the suite the gate has just run green, and EXEC and QA run it again.
 mut_BOOT_green_suite_dropped() {
-  sed -i '/^boot_prompt() {/,/^}/ s@^\$why_line\$leftover_block\$(green_suite_note "\$step")$@$why_line$leftover_block@' "$1"
+  sed -i '/^boot_prompt() {/,/^}/ s@^\$why_line\$leftover_block\$(green_suite_note "\$step")\$(fix_places_note "\$step")$@$why_line$leftover_block$(fix_places_note "$step")@' "$1"
+}
+
+# The boot loses the advisory, or counts a place one fix item touched as repeated.
+mut_BOOT_fix_places_dropped() {
+  sed -i '/^boot_prompt() {/,/^}/ s@\$why_line\$leftover_block\$(green_suite_note "\$step")\$(fix_places_note "\$step")$@$why_line$leftover_block$(green_suite_note "$step")@' "$1"
+}
+
+mut_BOOT_fix_places_single_counts() {
+  sed -i '/^fix_places_note() {/,/^}/ s@^        if (count\[place\] >= 2) {$@        if (count[place] >= 1) {@' "$1"
 }
 
 # A red suite is named green: the session starts on a broken tree and is told it has a baseline.
@@ -936,9 +949,19 @@ mut_BOOT_green_suite_uncompared() {
   sed -i '/^green_suite_note() {/,/^}/ s@ && \[ "\$(clean_head)" = "\$GREEN_SUITE_HEAD" \] || return 0$@ || return 0@' "$1"
 }
 
-# Every phase reads it, REVIEW included, beside the evidence contract that is REVIEW's own.
+# Every phase reads it, even phases that do not use the suite as their baseline.
 mut_BOOT_green_suite_every_phase() {
-  sed -i '/^green_suite_note() {/,/^}/ s@^  case "\$1" in EXEC|QA|QA:\*) ;; \*) return 0 ;; esac$@  :@' "$1"
+  sed -i '/^green_suite_note() {/,/^}/ s@^  case "\$1" in EXEC|QA|QA:\*|REVIEW) ;; \*) return 0 ;; esac$@  :@' "$1"
+}
+
+# REVIEW loses the note and repeats the suite that just ran green.
+mut_BOOT_green_suite_review_dropped() {
+  sed -i '/^green_suite_note() {/,/^}/ s@EXEC|QA|QA:\*|REVIEW)@EXEC|QA|QA:*)@' "$1"
+}
+
+# The worker runs the suite but no longer passes the note to the reviewer.
+mut_RUN_review_suite_note_dropped() {
+  sed -i '/^review_suite_produce() {/,/^}/ s@^  green_suite_note REVIEW$@  :@' "$1"
 }
 
 # Door 1 of no-work goes: cmd_run derives EXEC over an unreadable cell and buys the session, whose
@@ -1161,6 +1184,12 @@ mut_QA_handoff_freshness_ignored() {          # a handoff older than the last do
 }
 mut_QA_fix_ahead_reads_the_directory() {      # the whole reports/ directory instead of the mission's report
   sed -i '/^qa_substep() {/,/^}/ s@qa_fix_ahead_of "\${report#"\$REPO_ROOT"/}"@qa_fix_ahead_of "$QA_DOCS_PATH/reports/"@' "$1"
+}
+mut_QA_review_records_reopen() {
+  sed -i '/^qa_review_ahead_of() {/,/^}/ s@^[[:space:]]*candidate_scope+=(.*@        :@' "$1"
+}
+mut_QA_review_docs_subtree_ignored() {
+  sed -i '/^qa_review_ahead_of() {/,/^}/ s@docs/\*\.md@docs/**@' "$1"
 }
 # The report is the mission's by three facts (review r4 of the codereview fixes rewrote the reader
 # around them): the mission's COMMITS are HEAD --not the local and remote base; a NEW path is absent
@@ -7367,7 +7396,7 @@ mut_RUN_leftovers_in_course_blind() {
 # "the boot prompt names the orphan stream and the dirty tree a dead session left" and "the journal
 # writes LEFTOVER before the session opened over a dead session's leftovers" (check-dry-run.sh).
 mut_RUN_boot_leftovers_unsaid() {
-  sed -i 's@^\$why_line\$leftover_block\$(green_suite_note "\$step")$@$why_line$(green_suite_note "$step")@' "$1"
+  sed -i 's@^\$why_line\$leftover_block\$(green_suite_note "\$step")\$(fix_places_note "\$step")$@$why_line$(green_suite_note "$step")$(fix_places_note "$step")@' "$1"
 }
 mut_RUN_leftover_journal_unsaid() {
   sed -i '/^run_phase() {/,/^}/ s@^      pipeline_log_line "\$(date -Iseconds)  LEFTOVER  @      : "$(date -Iseconds)  LEFTOVER  @' "$1"
@@ -8241,6 +8270,7 @@ CATALOG=(
   AUTONOMY_close_remainder_silent
   AUTONOMY_close_key_subsequence
   PLAN_readback_ignored
+  RUN_codex_turn_limit_unpassed
   APPROVE_plan_anchor_marker_opt_out
   EXEC_plan_anchor_drift_ignored
   PLAN_empty_approval
@@ -8273,11 +8303,14 @@ CATALOG=(
   RUN_phase_reason_unlogged
   RUN_derive_in_subshell
   BOOT_reason_dropped
+  BOOT_fix_places_dropped
+  BOOT_fix_places_single_counts
   BOOT_green_suite_dropped
   BOOT_green_suite_red_counts
   BOOT_green_suite_dirty_before
   BOOT_green_suite_uncompared
   BOOT_green_suite_every_phase
+  BOOT_green_suite_review_dropped
   RUN_no_work_door1_blind
   RETRY_no_work_blind
   EXEC_cell_marker_never_armed
@@ -8356,6 +8389,8 @@ CATALOG=(
   QA_fix_ahead_any_carrier
   QA_fix_ahead_reads_the_directory
   QA_handoff_freshness_ignored
+  QA_review_records_reopen
+  QA_review_docs_subtree_ignored
   DOCS_k8_ignored
   DOCS_k8_presence_is_enough
   DOCS_k8_reads_deleted_lines
@@ -8529,6 +8564,7 @@ CATALOG=(
   RUN_ignores_output_lang
   RUN_budget_single_ceiling
   RUN_review_ceiling_in_memory
+  RUN_review_suite_note_dropped
   RUN_autonomy_ignores_dry_run
   RUN_autonomy_null_moved_as_zero
   RUN_moved_never_true
@@ -9291,7 +9327,9 @@ sandbox() { # sandbox <target-dir> — the whole kit the suite needs, and nothin
   # red on 2c and every --only against check-autonomy.sh answered HARNESS-BROKEN — measured on PR
   # #237, before its `sdd health`, with the regime born in the final review of the same branch.
   # Read, never mutated: out of the stamp key.
-  cp "$ROOT/.gitignore" "$1/"
+  cp "$ROOT/.gitignore" "$1/" || return 1
+  # check-autonomy.sh also copies the kit's hunk-header drivers into its fixture.
+  cp "$ROOT/.gitattributes" "$1/" || return 1
   # ⚠️ DECLARED LIMIT, paid twice now: NOTHING compares the `"$ROOT/…"` paths the sensors read with
   # the list copied above. A sensor that starts reading a new file from its own kit root breaks this
   # sandbox in silence until a control run goes red — `commands/` was found by the first health of

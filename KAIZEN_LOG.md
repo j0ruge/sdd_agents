@@ -4,6 +4,33 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-25 — Menos voltas e menos espera
+
+Missão `20261224-l9a-menos-voltas-e-menos-espera`.
+
+| Medida | Antes | Nesta missão |
+|---|---|---|
+| Volta de conserto | L8a R8 levou 1h31, com 7 suítes e 4 levas de Checks | A medir na primeira missão sobre o kit mergeado. Alvos de até 5 suítes e menos de 1h31 |
+| Suíte integral na REVIEW | 38 suítes de gate do L7b ao L8a sem prova gravada pelo Codex. Na L8a, a REVIEW repetiu a suíte 5 vezes | O aviso cita commit e log. A REVIEW usa a execução quando o commit coincide e a árvore está limpa. Os gates continuam executando a suíte |
+| QA reaberta só por registro | 2 reaberturas na L8a, de 684 s e 1 629 s | A sonda aceita os seis grupos de registros previstos e reabre para caminhos como subpastas de `docs/`, agentes e código. Alvo em campo de 0 reaberturas só por registro |
+| Corridas de `review-ci` por rodada de bots | Até 3 no PR #647. Uma repetição de 34 min no PR #628 | O ato espera recibos, achados e respostas antes de rodar no head final. Alvo em campo de 1 corrida |
+| Consertos no mesmo lugar | 11 dos 16 consertos da L8a tocaram `docs_checklist_rows` | O boot da QA e da REVIEW avisa a partir de 2 consertos no mesmo lugar e mostra até 5 locais. Alvo em campo de no máximo 2 consertos adicionais no mesmo lugar |
+
+A prova antiga da suíte saiu com cinco funções, em um bloco de 135 linhas do `bin/sdd`.
+Na r4, os 13 Checks consumiram 630,89 s depois de uma suíte de 444,46 s. A tentativa de
+responder Checks pelo log custou 11 consertos em 7 h. O R8 a retirou e os Checks voltaram a executar as células ou usar o replay seletivo já existente, conforme
+o contrato da REVIEW. O problema de custo segue no [TODO](TODO.md#custo-e-escala) para um desenho
+mais simples. O aviso de suíte e a prova geradora da checklist são as medidas adotadas nesta
+missão para a duplicação de suíte e os escapes de pendências.
+
+QA revalidou a suíte de abertura em 23 passos e REVIEW r8 registrou os dez Checks verdes.
+O worker mede o resultado de campo na primeira missão que rodar sobre o kit mergeado.
+[Antes e alvos](docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/00-missao.md#métrica) ·
+[Evidência de QA](docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/30-handoff-qa.md) ·
+[REVIEW r8](docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r8.md)
+
+---
+
 ## 2026-12-24 — A lista de achados só guarda o que voltou ou o que mente
 
 Limpeza depois da L8a, com a triagem que o dono aprovou em 2026-12-22.

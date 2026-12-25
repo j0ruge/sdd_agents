@@ -61,11 +61,11 @@ in a checkpoint does not attest to its own coverage. Run from the repository roo
 the report or editing the checkpoint. Set `kit` to the trusted kit root named
 in the boot, `checkpoint` to this mission's checkpoint and `mission` to its ID. Create
 `checks_log` and `suite_log` paths outside the checkout and load the configured `TEST_CMD`.
-Keep the Check rc and suite rc independent, and wait for both before grading. Initialize
-`review_suite=()`. Use the array only when it comes from the producer's
-`sdd:review-suite` block in the trusted boot for this invocation. Use that block verbatim.
-Omit it to force an independent full suite. If it is missing or cannot be verified,
-run the configured full suite.
+Keep the Check rc and suite rc independent, and wait for both before grading. Set
+`suite_note_head` and `suite_note_log` to the commit and log named by the green suite note
+in the trusted boot or worker output for this invocation. Leave both empty when there is no
+note. Reuse the suite when the note names the reviewed HEAD and Git reports a clean tree.
+Otherwise run the configured full suite.
 
 <!-- sdd:review-measurement -->
 ```bash
@@ -80,9 +80,12 @@ if [ -z "${test_suite//[[:space:]]/}" ]; then
   suite_source=unconfigured
   suite_rc=1
   printf '%s\n' 'TEST_CMD is unconfigured' > "$suite_log"
-elif [ -n "${review_suite[0]-}" ] &&
-   "$kit/bin/sdd" _review-suite-use "$mission" "${review_suite[@]}" > "$suite_log" 2>/dev/null; then
+elif [ -n "${suite_note_head:-}" ] && [ -n "${suite_note_log:-}" ] &&
+     [ "$(git rev-parse --verify HEAD)" = "$suite_note_head" ] &&
+     suite_status="$(GIT_OPTIONAL_LOCKS=0 git status --porcelain --untracked-files=all --ignore-submodules=none)" &&
+     [ -z "$suite_status" ]; then
   suite_source=reused
+  printf 'TEST_CMD ran green on %s, see %s\n' "$suite_note_head" "$suite_note_log" > "$suite_log"
 else
   (eval "$test_suite") < /dev/null > "$suite_log" 2>&1 || suite_rc=$?
 fi
@@ -215,8 +218,8 @@ ordering a fix for what was not broken is worse than the original finding — an
 whole EXEC session as well.
 
 Record the full `TEST_CMD` command, reviewed SHA, rc and whether the suite ran or was
-reused in `gate:`. For reuse, include the producer and original log named by the boot
-(`review_suite[0]` and `review_suite[4]`). Record the result even when a Check failed. Report an empty or unset command as unconfigured.
+reused in `gate:`. For reuse, cite the commit and original log from the runner's green
+suite note. Record the result even when a Check failed. Report an empty or unset command as unconfigured.
 
 ### Two ways this session dies, both measured, both avoidable
 

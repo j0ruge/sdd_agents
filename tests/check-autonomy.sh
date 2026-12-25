@@ -7938,6 +7938,74 @@ assert_eq "the boot prompt carries the phase reason" "1" \
 assert_eq "a phase the runner did not derive says so in the boot" "forced:1 borrowed:0" \
   "forced:$(grep -cF 'Why this phase: forced from the CLI' <<< "$NW4_DOCS") borrowed:$(grep -cF 'still to execute' <<< "$NW4_DOCS")"
 
+echo "== the boot prompt points to places revisited by fixes =="
+FP="$OUTSIDE/fix-places"
+nowork_world "$FP" pending
+FP_CHECKPOINT="$FP/docs/handoffs/$MISSION/checkpoint.md"
+(
+  cd "$FP" || exit 1
+  if [ -f "$ROOT/.gitattributes" ]; then cp "$ROOT/.gitattributes" .; fi
+  mkdir -p tests bin
+  cat > work.sh <<'FIXTURE'
+shared_place() {
+  echo old
+}
+single_place() {
+  echo once
+}
+FIXTURE
+  cp work.sh tests/excluded.sh
+  cp work.sh notes.md
+  cp work.sh "docs/handoffs/$MISSION/excluded.sh"
+  cp work.sh bin/sdd
+  cat > bin/sdd-codex <<'FIXTURE'
+def python_place():
+    return "old"
+
+def python_neighbor():
+    return "once"
+FIXTURE
+  git add -A && git commit -qm "chore: places fixture"
+  sed -i 's/old/new/' work.sh tests/excluded.sh notes.md "docs/handoffs/$MISSION/excluded.sh" bin/sdd bin/sdd-codex
+  if [ -f .gitattributes ]; then
+    git check-attr diff -- bin/sdd bin/sdd-codex
+    git diff -U0 -- bin/sdd bin/sdd-codex | awk '/^@@ /'
+  fi
+  git add -A && git commit -qm "fix: first visit"
+) > "$OUTSIDE/fix-attrs"
+fp_attrs="$(cat "$OUTSIDE/fix-attrs")"
+assert_eq "the kit names bash and python functions in its hunk headers" "1 1 1 1" \
+  "$(grep -cFx 'bin/sdd: diff: bash' <<< "$fp_attrs") $(grep -cFx 'bin/sdd-codex: diff: python' <<< "$fp_attrs") $(grep -cE '^@@ .* @@ shared_place' <<< "$fp_attrs") $(grep -cE '^@@ .* @@ def python_place' <<< "$fp_attrs")"
+fp_first="$(git -C "$FP" rev-parse --short HEAD)"
+fp_before="$( cd "$FP" && "$SDD" boot "$MISSION" REVIEW )"
+(
+  cd "$FP" || exit 1
+  sed -i 's/new/newer/' work.sh tests/excluded.sh notes.md "docs/handoffs/$MISSION/excluded.sh"
+  git add -A && git commit -qm "fix: second visit"
+)
+fp_second="$(git -C "$FP" rev-parse --short HEAD)"
+(
+  cd "$FP" || exit 1
+  sed -i 's/once/once-more/' work.sh
+  git add -A && git commit -qm "fix: single visit"
+)
+fp_third="$(git -C "$FP" rev-parse --short HEAD)"
+cat >> "$FP_CHECKPOINT" <<EOF
+| F1 | first | \`true\` → 0 | done | $fp_first |
+| R1 | second | \`true\` → 0 | done | $fp_second |
+| R2 | third | \`true\` → 0 | done | $fp_third |
+| R3 | pending | \`true\` → 0 | pending | $fp_third |
+| R4 | missing commit | \`true\` → 0 | done | fffffff |
+EOF
+fp_review="$( cd "$FP" && "$SDD" boot "$MISSION" REVIEW )"
+fp_qa="$( cd "$FP" && "$SDD" boot "$MISSION" QA )"
+fp_exec="$( cd "$FP" && "$SDD" boot "$MISSION" EXEC )"
+fp_docs="$( cd "$FP" && "$SDD" boot "$MISSION" DOCS )"
+fp_expected_line='work\.sh.*shared_place.*F1, R1$'
+fp_hidden='single_place|excluded\.sh|notes\.md|bin/sdd-codex.*python_place|R[234].*single_place'
+assert_eq "REVIEW and QA are told the places two or more fix items touched" "1 1 0 0" \
+  "$(grep -cE "$fp_expected_line" <<< "$fp_review") $(grep -cE "$fp_expected_line" <<< "$fp_qa") $(grep -cE "$fp_hidden" <<< "$fp_review"$'\n'"$fp_qa") $(grep -cF 'Repeated fix locations' <<< "$fp_before"$'\n'"$fp_exec"$'\n'"$fp_docs")"
+
 echo "== the boot prompt names the suite the gate just ran green on this commit =="
 # In 20261221-l8a-os-reincidentes every QA session opened on the commit gate_EXEC had just run the
 # suite on, and ran it again: ten suites of ~31 min. The runner now says what it measured. Every
@@ -7957,9 +8025,12 @@ assert_eq "the boot names the suite the gate ran green on this commit, and its l
 GN2="$OUTSIDE/green-qa"
 nowork_world "$GN2" "done" '{sha}' 1
 assert_eq "and the QA session opened right after gate_EXEC reads it too" "1 1 log" "$(green_note "$GN2" QA)"
-# REVIEW keeps its own evidence contract (review_suite_offer), and DOCS runs no suite.
-assert_eq "a phase that has another contract or runs no suite is told nothing" "0 0 no-log|0 0 no-log" \
+# REVIEW reads the same note, while DOCS does not need a suite baseline.
+assert_eq "the REVIEW session reads the green suite note too" "1 1 log|0 0 no-log" \
   "$(green_note "$GN2" REVIEW)|$(green_note "$GN2" DOCS)"
+reviewer="$ROOT/agents/sdd-reviewer.md"
+assert_eq "the runner carries no REVIEW suite evidence mechanism" "0 1 0 1" \
+  "$(grep -cE 'review_suite_(context|snapshot|observe|offer|use)|_review-suite-(context|observe|use)|_REVIEW_SUITE_|review_suite_capture' "$SDD") $(grep -cE '^review_suite_produce\(\)' "$SDD") $(grep -cE 'review_suite|_review-suite-use|sdd:review-suite' "$reviewer") $(grep -cFx '<!-- sdd:review-measurement -->' "$reviewer")"
 # The same sentence through a real `sdd run`: what the session is handed, not what `sdd boot` prints.
 cat > "$OUTSIDE/stub/claude" <<STUB
 #!/usr/bin/env bash

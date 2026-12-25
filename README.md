@@ -174,10 +174,10 @@ follows `commands/sdd-worker.md` and takes a queue of missions through plan, app
 run, review and merge inside a delegation the owner signed with `sdd-worker delegate` — a file with
 a level (`assisted` < `pr` < `plan` < `merge` < `full`), the lots it covers, an end and two
 ceilings. The read verbs report the effective level, whether an act fits it, the spend, the next
-act, and whether a pull request meets the merge bar. The review act uses `review-ci` to publish the
-suite result as `local/ci` on the tested PR head and `review-findings --resolve` to post replies
-and mark verified bot threads resolved on GitHub. `pr-ready` requires success from the worker's
-GitHub account on that same PR head. An absent, unsigned, expired
+act, and whether a pull request meets the merge bar. The review act uses `review-findings --resolve`
+to post replies and mark verified bot threads resolved on GitHub. Once the bot reviews are complete
+and all findings are cleared, `review-ci` publishes the suite result as `local/ci` on the tested
+PR head. `pr-ready` requires success from the worker's GitHub account on that same PR head. An absent, unsigned, expired
 or illegible delegation answers `assisted`, and then the worker does nothing alone. With the
 `bin/` directory on the `PATH`, `sdd-worker` is there too; with only `sdd` symlinked, link
 `sdd-worker` as well, or call it by the path `commands/sdd-worker.md` resolves:
@@ -272,7 +272,7 @@ the directory `docs/handoffs/<YYYYMMDD>-<slug>/`.
 |---|---|
 | [`docs/pipeline.md`](docs/pipeline.md) | state machine, gates per phase, what each agent reads and writes |
 | [Campaign worker guide](docs/worker.md#the-worker) | delegation, Codex campaigns, worker verbs and pull request readiness |
-| [REVIEW evidence](docs/pipeline.md#review--grade-a-where-a-sensor-exists-b-tolerated-on-prose) | selective Check replay, full replay, and suite evidence reuse |
+| [REVIEW evidence](docs/pipeline.md#review--grade-a-where-a-sensor-exists-b-tolerated-on-prose) | selective and full Check replay, plus the green suite note |
 | [`docs/failure-modes.md`](docs/failure-modes.md) | what breaks, how the kit reacts, how to get unstuck |
 | [`docs/plan-only.md`](docs/plan-only.md) | adopting the planning half alone, and setting up a new project for it |
 | [`docs/finding-prs.md`](docs/finding-prs.md) | merging a queue of PRs that only register `TODO.md` findings, and the post-merge chore |
@@ -357,6 +357,7 @@ Each one is installed separately, under its own license.
 | [`superpowers`](https://github.com/obra/superpowers) | Jesse Vincent | MIT | the shape of the plan `/sdd-plan` renders for approval |
 | [`ponytail`](https://github.com/DietrichGebert/ponytail) | DietrichGebert | MIT | keeps a plan made under `sdd-worker` as small as it can be |
 | [`agent-browser`](https://github.com/vercel-labs/agent-browser) | Vercel Labs | Apache-2.0 | the browser of the QA phase |
+| [markdown-it-py](https://github.com/executablebooks/markdown-it-py) | Chris Sewell (Executable Books Project) | MIT | the optional reference parser for generated DOCS checklists |
 | [ShellCheck](https://github.com/koalaman/shellcheck) | Vidar Holen | GPL-3.0 | the lint step of the kit's own suite |
 
 ### Copied excerpts

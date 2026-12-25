@@ -12,6 +12,7 @@ import tempfile
 
 RECEIPT = "03-leitura-independente.md"
 FILES = ("00-missao.md", "01-plano.md", "checkpoint.md")
+FIX_ROW = re.compile(r"^[ \t]*\|[ \t]*([FR][0-9]+)[ \t]*\|")
 
 
 def read_plain(path):
@@ -45,15 +46,26 @@ def normalized_mission(text, *, ticket_assigned=False, legacy=False):
     return frontmatter + "---\n" + before + heading + table + separator + rest
 
 
-def normalized_checkpoint(text, *, legacy=False):
+def normalized_checkpoint(text, *, legacy=False, fix_spacing="keep", approved_fixes=()):
     if not legacy:
         sections = text.split("---\n", 2)
         if len(sections) == 3 and not sections[0]:
             frontmatter = re.sub(r"(?m)^[ \t]*atualizado:[^\n]*\n", "", sections[1])
             text = "---\n" + frontmatter + "---\n" + sections[2]
+    source_lines = text.splitlines(keepends=True)
     lines = []
-    for line in text.splitlines(keepends=True):
-        if re.match(r"^[ \t]*\|[ \t]*[FR][0-9]+[ \t]*\|", line):
+    protected_until = 0
+    for index, line in enumerate(source_lines):
+        fix = FIX_ROW.match(line)
+        if fix:
+            if fix[1] in approved_fixes:
+                protected_until = len(lines)
+                continue
+            if fix_spacing == "all":
+                while len(lines) > protected_until and not lines[-1].strip():
+                    lines.pop()
+            elif fix_spacing == "one" and index and not source_lines[index - 1].strip():
+                lines.pop()
             continue
         if re.match(r"^[ \t]*\|[ \t]*I[0-9]+[ \t]*\|", line):
             cells = line.rsplit("|", 3)
@@ -68,13 +80,16 @@ def read_plan(folder):
     return {name: read_plain(folder / name) for name in FILES}
 
 
-def fingerprint(artifacts, *, ticket_assigned=False, legacy=False):
+def fingerprint(artifacts, *, ticket_assigned=False, legacy=False, fix_spacing="keep", fix_inventory=""):
+    approved_fixes = fix_inventory.removeprefix("approved_fixes: ").strip().split(",")
     checks = (
         lambda text: normalized_mission(text, ticket_assigned=ticket_assigned, legacy=legacy),
         lambda text: text,
-        lambda text: normalized_checkpoint(text, legacy=legacy),
+        lambda text: normalized_checkpoint(text, legacy=legacy, fix_spacing=fix_spacing,
+                                           approved_fixes=approved_fixes),
     )
     digest = hashlib.sha256()
+    digest.update(fix_inventory.encode("ascii"))
     for name, normalize in zip(FILES, checks):
         value = normalize(artifacts[name]).encode("utf-8")
         digest.update(name.encode("ascii"))
@@ -96,6 +111,10 @@ def replace_file(path, text):
             pending.unlink(missing_ok=True)
 
 
+def receipt_header(digest, fix_inventory=""):
+    return f"# Leitura independente\n\nplan_sha256: {digest}\n{fix_inventory}verdict: "
+
+
 def record(folder, expected, assessment):
     verdict, _, proof = assessment.strip().partition("\n")
     if verdict not in {"APTO", "LACUNA"} or (verdict == "APTO" and not proof.strip()):
@@ -103,11 +122,14 @@ def record(folder, expected, assessment):
     artifacts = read_plan(folder)
     if fingerprint(artifacts) != expected:
         raise ValueError("the plan changed during the independent reading")
-    header = f"# Leitura independente\n\nplan_sha256: {expected}\nverdict: {verdict}\n"
     if verdict == "LACUNA":
-        replace_file(folder / RECEIPT, header)
+        replace_file(folder / RECEIPT, receipt_header(expected) + "LACUNA\n")
         return False
-    receipt = f"{header}\n{proof.strip()}\n"
+    fix_ids = sorted({fix[1] for line in artifacts["checkpoint.md"].splitlines()
+                      if (fix := FIX_ROW.match(line))})
+    fix_inventory = f"approved_fixes: {','.join(fix_ids)}\n"
+    digest = fingerprint(artifacts, fix_inventory=fix_inventory)
+    receipt = f"{receipt_header(digest, fix_inventory)}APTO\n\n{proof.strip()}\n"
     replace_file(folder / RECEIPT, receipt)
     verify(folder)
     return True
@@ -119,11 +141,18 @@ def verify(folder, *, ticket_assigned=False):
     if not receipt.is_file():
         raise ValueError(f"missing {RECEIPT}; obtain a fresh independent reading of I1")
     text = read_plain(receipt)
-    expected = [fingerprint(artifacts), fingerprint(artifacts, legacy=True)]
+    inventory = re.match(r"# Leitura independente\n\nplan_sha256: [0-9a-f]{64}\n(approved_fixes: [FR0-9,]*\n)", text)
+    fix_inventory = inventory[1] if inventory else ""
+    modes = [{}, {"legacy": True}]
     if ticket_assigned:
-        expected.append(fingerprint(artifacts, ticket_assigned=True))
+        modes.append({"ticket_assigned": True})
+    # Only fix rows added since approval can have a new separator. Legacy receipts have no inventory.
+    # Try keeping the spacing, removing all blank lines, or removing one before each new fix block.
+    # Some mixed layouts still require removing the added spacing or recording a new receipt.
+    expected = [fingerprint(artifacts, fix_spacing=spacing, fix_inventory=fix_inventory, **mode)
+                for spacing in ("keep", "all", "one") for mode in modes]
     for digest in expected:
-        header = f"# Leitura independente\n\nplan_sha256: {digest}\nverdict: "
+        header = receipt_header(digest, fix_inventory)
         if text.startswith(header + "LACUNA\n"):
             raise ValueError("the independent reading reported LACUNA; repair the draft and obtain a new reading")
         passed = header + "APTO\n\n"

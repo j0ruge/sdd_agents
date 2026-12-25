@@ -2548,39 +2548,39 @@ else
 fi
 ready_reset
 
-review_suite_checkout_drift() {
-  local reviewed="$1" kit="$ROOT" TEST_CMD=tests/run-all.sh
-  local checks_log="$BOX/drift-checks" suite_log="$BOX/drift-suite" saved="$BOX/drift-original"
-  local contract drift path expected status check_rc suite_rc suite_source failed=0
+review_measurement() (
+  local reviewed="$1" note_log="$2" kit="$ROOT" TEST_CMD='bash src/review-suite.sh'
+  local checks_log="$BOX/measurement-checks" suite_log="$BOX/measurement-suite"
+  local contract world check_rc suite_rc suite_source
+  local suite_note_head suite_note_log expected_source expected_witness
+  export GHFX="$BOX/ghfx/review-measurement"
+  mkdir -p -- "$GHFX" || return 1
+  cd "$RR" || return 1
   contract="$(sed -n '/^<!-- sdd:review-measurement -->$/,/^<!-- \/sdd:review-measurement -->$/p' "$kit/agents/sdd-reviewer.md" |
     sed '/^<!-- /d; /^```/d')" || return 1
   [ -n "$contract" ] || return 1
-  for drift in mode bytes input; do
-    path="$TEST_CMD"
-    if [ "$drift" = input ]; then path='src/suite input.txt'; fi
-    cp -p -- "$path" "$saved" || return 1
-    case "$drift" in
-      mode) chmod a-x -- "$path" || return 1; expected=126 ;;
-      bytes|input)
-        sed 's/$/\r/' "$saved" > "$path" && gitc add -- "$path" || return 1
-        expected=127
-        if [ "$drift" = input ]; then expected=1; fi
-        ;;
+  for world in same missing other dirty; do
+    suite_note_head="$reviewed" suite_note_log="$note_log"
+    expected_source=executed expected_witness="$reviewed"
+    case "$world" in
+      same) expected_source=reused expected_witness='' ;;
+      missing) suite_note_head='' suite_note_log='' ;;
+      other) suite_note_head="$(gitc rev-parse HEAD^)" || return 1 ;;
+      dirty) touch -- review-measurement-dirt || return 1 ;;
     esac
-    status="$(gitc status --porcelain)" || return 1
-    [ "$(gitc rev-parse HEAD)" = "$reviewed" ] && [ -z "$status" ] ||
-      { printf 'Fixture drift %s must keep HEAD and Git status unchanged\n' "$drift"; return 1; }
+    : > "$GHFX/events" || return 1
     eval "$contract" || return 1
-    [ "$check_rc" = 0 ] || { cat "$checks_log"; return 1; }
-    if [ "$suite_source" != executed ] || [ "$suite_rc" != "$expected" ]; then
-      printf 'Suite drift %s: expected executed rc %s, got %s rc %s\n' "$drift" "$expected" "$suite_source" "$suite_rc"
-      cat "$suite_log"
-      failed=1
+    if [ "$world" = dirty ]; then unlink -- review-measurement-dirt || return 1; fi
+    if [ "$check_rc" != 0 ] || [ "$suite_rc" != 0 ] || [ "$suite_source" != "$expected_source" ] ||
+       [ "$(cat "$GHFX/events")" != "$expected_witness" ]; then
+      printf 'Measurement %s: Check rc=%s, suite rc=%s, source=%s, witness=%q, note=%q %q\n' \
+        "$world" "$check_rc" "$suite_rc" "$suite_source" "$(cat "$GHFX/events")" "$suite_note_head" "$suite_note_log"
+      printf '  TEST_CMD: %s\n' "$TEST_CMD"
+      cat "$checks_log" "$suite_log"
+      return 1
     fi
-    cp -p -- "$saved" "$path" && gitc add -- "$path" || return 1
   done
-  return "$failed"
-}
+)
 
 exact_review_integration() {
   # Measure selection in a plain checkout while the round reader has a backlog item for bracketed paths.
@@ -2590,7 +2590,7 @@ exact_review_integration() {
   RR_REAL="$(CDPATH='' cd "$RR" && pwd -P)" || return 1
   MD="$RR/$H/20990300-ready"
   local checkpoint="$MD/checkpoint.md" mission="${MD##*/}" origin reviewed r3 r4 mode rc want
-  local evidence="$BOX/exact-review-evidence" cp_short start
+  local evidence="$BOX/exact-review-evidence" cp_short start note_log measurement_rc
   serve exact-review
   export GHFX="$BOX/ghfx/exact-review"
   cp_short="$(gitc rev-parse --short HEAD)" || return 1
@@ -2605,13 +2605,10 @@ sdd:review-inputs I1 src/old-check.txt @cat
 sdd:review-inputs I2 src/app.txt @cat
 <!-- /sdd:review-inputs-v1 -->
 CHECKPOINT
-  printf '%s\n' 'PROJECT_NAME=sdd_agents' 'DEFAULT_BRANCH=main' 'TEST_CMD=tests/run-all.sh' >> "$RR/.sdd/config.sh"
+  printf '%s\n' 'PROJECT_NAME=review_fixture' 'DEFAULT_BRANCH=main' 'TEST_CMD="bash src/review-suite.sh"' >> "$RR/.sdd/config.sh"
   printf '.sdd/logs/\n' >> "$RR/.gitignore"
-  mkdir -p "$RR/tests"
-  printf '%s\n' '#!/usr/bin/env bash' ': "${FIXTURE_REVIEW_SUITE_RC:=0}"' 'if [ "$FIXTURE_REVIEW_SUITE_RC" != 0 ]; then exit "$FIXTURE_REVIEW_SUITE_RC"; fi' \
-    "grep -qx ok 'src/suite input.txt' || exit 1" 'exec bash src/test-ci.sh' > "$RR/tests/run-all.sh"
-  chmod +x "$RR/tests/run-all.sh"
-  printf 'ok\n' > "$RR/src/suite input.txt"
+  printf '%s\n' '#!/usr/bin/env bash' 'if [ "${FIXTURE_REVIEW_SUITE_RC:-0}" != 0 ]; then exit "$FIXTURE_REVIEW_SUITE_RC"; fi' \
+    'exec bash src/test-ci.sh' > "$RR/src/review-suite.sh"
   printf 'pass\n' > "$RR/src/old-check.txt"
   mkdir -p -- "$RR/other/$mission" || return 1
   : > "$RR/other/$mission/.keep" || return 1
@@ -2648,29 +2645,33 @@ CHECKPOINT
       grep -Fq "\"origin_head\":\"$origin\"" "$evidence" &&
       grep -Fq 'I2 executed: inputs changed' "$evidence" || { sed -n '/^  /p' "$evidence"; return 1; }
     if [ "$mode" = reuse ]; then
-      gitc config core.filemode false && gitc config core.autocrlf true || return 1
       FIXTURE_REVIEW_SUITE_RC=7 worker review-suite "$MD" "$reviewed"
       if [ "$W_RC" != 7 ] || [ -n "$W_OUT" ]; then
-        printf 'Expected a failed producer with no proof, got rc %s and %s\n' "$W_RC" "$W_OUT"
+        printf 'Expected a failed producer with no note, got rc %s and %s\n' "$W_RC" "$W_OUT"
         return 1
       fi
-      (
-        # Both sides of the nominal proof must measure the same environment.
-        unset SDD_MUTANT SDD_MUTANT_FIRST
-        worker review-suite "$MD" "$reviewed"
-        [ "$W_RC" = 0 ] && [ -n "$W_OUT" ] || { printf '%s\n' "$W_ERR"; return 1; }
-        cd "$RR" || exit 1
-        local review_suite=() offer
-        offer="$(sed '/^<!-- /d' <<< "$W_OUT")"
-        eval "$offer"
-        "$ROOT/bin/sdd" _review-suite-use "$mission" "${review_suite[@]}" &&
-          review_suite_checkout_drift "$reviewed"
-      ) || return 1
+      worker review-suite "$MD" "$reviewed"
+      note_log="$(sed -n 's/^  its output: //p' <<< "$W_OUT")"
+      if [ "$W_RC" = 0 ] && grep -Fq "TEST_CMD already ran green on this commit, $reviewed," <<< "$W_OUT" &&
+         [ -f "$note_log" ] && [ "$(cat "$GHFX/events")" = "$reviewed" ]; then
+        pass 'worker review-suite prints the green suite note in any repo'
+      else
+        fail 'worker review-suite prints the green suite note in any repo' \
+          "one suite run and a note naming $reviewed and its log" "rc=$W_RC stdout=$W_OUT stderr=$W_ERR"
+      fi
+      measurement_rc=0
+      review_measurement "$reviewed" "$note_log" || measurement_rc=$?
+      if [ "$measurement_rc" = 0 ]; then
+        pass 'reviewer measurement runs the suite unless the green suite note names the reviewed head'
+      else
+        fail 'reviewer measurement runs the suite unless the green suite note names the reviewed head' \
+          'reuse only for the same HEAD with a clean tree' 'see the measurement diagnostic above'
+      fi
       if review_suite_equivalent_paths "$MD" "$reviewed"; then
         pass 'worker review-suite accepts equivalent mission directory paths'
       else
         fail 'worker review-suite accepts equivalent mission directory paths' \
-          "one suite run and an offer on $reviewed for each path" 'see the path diagnostic above'
+          "one suite run and a note on $reviewed for each path" 'see the path diagnostic above'
       fi
       if review_suite_admission "$reviewed"; then
         pass 'worker review-suite respects checkout ownership and mission identity'
@@ -2718,15 +2719,63 @@ CHECKPOINT
   done
 }
 
+review_suite_log_paths() (
+  local scenario repo mission_dir head note_log
+  for scenario in "$@"; do
+    repo="$BOX/review-suite-log-$scenario"
+    mission_dir="$repo/docs/handoffs/20990300-review-log"
+    git init -q --template= "$repo" &&
+      mkdir -p -- "$repo/.sdd" "$mission_dir" || return 1
+    printf '%s\n' 'PROJECT_NAME=review_log_fixture' 'DEFAULT_BRANCH=develop' 'TEST_CMD="echo SUITE_OK"' > "$repo/.sdd/config.sh"
+    printf '# Fixture mission\n' > "$mission_dir/00-missao.md"
+    case "$scenario" in
+      directory) printf '/.sdd/logs/\n' ;;
+      legacy_filename) printf '/.sdd/logs/*/review-test.log\n' ;;
+      worker_filename) printf '/.sdd/logs/*/worker-review-test-*.log\n' ;;
+      log_parent_file) printf 'a file in place of the log directory\n' > "$repo/.sdd/logs" ;;
+    esac > "$repo/.gitignore"
+    git -C "$repo" add . &&
+      git -C "$repo" -c user.name=fixture -c user.email=fixture@example.com commit -qm 'Configure review suite logging' || return 1
+    head="$(git -C "$repo" rev-parse HEAD)" || return 1
+    worker review-suite "$mission_dir" "$head"
+    if [ "$W_RC" != 0 ] || [ -n "$(git -C "$repo" status --porcelain --untracked-files=all)" ]; then
+      printf '  review-suite %s: rc=%s\n%s\n%s\n' "$scenario" "$W_RC" "$W_OUT" "$W_ERR" >&2
+      return 1
+    fi
+    if [[ "$scenario" =~ ^(legacy_filename|log_parent_file|no_ignore)$ ]]; then
+      [ -z "$W_OUT" ] && grep -qxF SUITE_OK <<< "$W_ERR" || return 1
+    else
+      grep -Fq "TEST_CMD already ran green on this commit, $head," <<< "$W_OUT" || return 1
+      note_log="$(sed -n 's/^  its output: //p' <<< "$W_OUT")"
+      [ -f "$note_log" ] && grep -qxF SUITE_OK "$note_log" || return 1
+    fi
+  done
+)
+
+# A second call reads the same status the first one shows while Git decides whether the log is ignored.
+review_suite_overlap() (
+  local shim="$BOX/review-suite-overlap"
+  mkdir -p -- "$shim" || return 1
+  cat > "$shim/git" <<'GIT'
+#!/usr/bin/env bash
+[ "${3:-}" != check-ignore ] || "$REAL_GIT" -C "$2" status --porcelain --untracked-files=all > "${0%/*}/status"
+exec "$REAL_GIT" "$@"
+GIT
+  chmod +x "$shim/git" || return 1
+  REAL_GIT="$(command -v git)"; export REAL_GIT
+  PATH="$shim:$PATH"
+  review_suite_log_paths no_ignore || return 1
+  [ -f "$shim/status" ] && [ ! -s "$shim/status" ]
+)
+
 review_suite_equivalent_paths() (
   local mission_dir="$1" head="$2" path
   export GHFX="$BOX/ghfx/review-suite-paths"
   mkdir -p -- "$GHFX" || return 1
-  unset SDD_MUTANT SDD_MUTANT_FIRST
   for path in "$mission_dir" "$mission_dir/" "$mission_dir/."; do
     : > "$GHFX/events" || return 1
     worker review-suite "$path" "$head"
-    if [ "$W_RC" != 0 ] || ! grep -Fxq '<!-- sdd:review-suite -->' <<< "$W_OUT" ||
+    if [ "$W_RC" != 0 ] || ! grep -Fq "TEST_CMD already ran green on this commit, $head," <<< "$W_OUT" ||
        [ "$(cat "$GHFX/events")" != "$head" ]; then
       printf '  review-suite %s: rc=%s, suite witness=%q\n%s\n' \
         "$path" "$W_RC" "$(cat "$GHFX/events")" "$W_ERR" >&2
@@ -2772,10 +2821,30 @@ got=""
 if exact_review_integration && [ -z "$got" ]; then
   pass 'worker measures review integration on the exact PR head'
   pass 'worker keeps published head testing independent of review reuse'
-  pass 'worker rejects suite proof after checkout mode or byte drift'
 else
   fail 'worker measures review integration on the exact PR head' \
     'complete TEST_CMD on the published head, plus the corresponding status and receipt' "${got:-review evidence or suite witness missing}"
+fi
+
+if review_suite_log_paths directory legacy_filename worker_filename; then
+  pass 'worker review-suite preserves a clean checkout when only the old log name is ignored'
+else
+  fail 'worker review-suite preserves a clean checkout when only the old log name is ignored' \
+    'a clean checkout and a green note only for an ignored log path' 'see the review-suite log scenarios above'
+fi
+
+if review_suite_log_paths log_parent_file; then
+  pass 'worker review-suite runs when the log directory cannot be created'
+else
+  fail 'worker review-suite runs when the log directory cannot be created' \
+    'rc 0 and the suite output on stderr' 'see the review-suite log scenario above'
+fi
+
+if review_suite_overlap; then
+  pass 'overlapping worker review-suite calls do not expose unignored logs'
+else
+  fail 'overlapping worker review-suite calls do not expose unignored logs' \
+    'an empty git status while Git decides about the log path' "$(cat "$BOX/review-suite-overlap/status" 2>/dev/null)"
 fi
 
 # The supplier writes to the pinned head, and the consumer reads the newest applicable result.
@@ -4495,7 +4564,7 @@ fi
 TRANSITION_ROWS=(
   'run|| `run`, rc 0 | `pr` |'
   'pr|| `pr` | `review` |'
-  'merge|| `review`, every criterion A and the Codex receipt on the head | `merge`: `allows … merge`, then `pr-ready` |'
+  'merge|| `review`, every criterion A, the Codex receipt and green `review-ci` on the head | `merge`: `allows … merge`, then `pr-ready` |'
   "wait|| every wait: the owner's yes, a bot, a deadline, a run | step 1, \`budget\` |"
 )
 
@@ -4555,6 +4624,21 @@ if grep -qF 'sdd review-base' <<< "$rsec" && ! grep -qF 'carry no `reviewed_head
 else
   fail 'command: the review act passes the line of sdd review-base to its subagent' \
     'the ### `review` subsection names sdd review-base and drops "carry no `reviewed_head:`"' "$rsec"
+fi
+
+# Read each transition on one Markdown line, in order inside the review act.
+review_order="$(awk '
+  /^After pushing the round,.*@codex review.*wait for its receipt/ { first=NR; a++ }
+  /^If a disposition commit changes only the mission folder,.*push.*@codex review.*before.*review-ci/ { second=NR; b++ }
+  /^If any commit after .*reviewed_head.*touches a path outside the mission folder,.*restart the review round/ { third=NR; c++ }
+  /^Once the Codex receipt.*completed.*no unresolved findings.*run .*review-ci.*once.*on the head.*merged/ { fourth=NR; d++ }
+  END { print a == 1 && b == 1 && c == 1 && d == 1 && first < second && second < third && third < fourth ? "ordered" : "missing or out of order" }
+' <<< "$rsec")"
+if [ "$review_order" = ordered ]; then
+  pass 'command: the review act waits for the bots before review-ci'
+else
+  fail 'command: the review act waits for the bots before review-ci' \
+    'initial bot wait, mission-only disposition, outside-path restart, then review-ci on the merge head' "$review_order"
 fi
 
 # Select the block defining review_scope, not the earlier lookahead command.
@@ -4736,7 +4820,7 @@ r16_approval() (
   local worktree="$BOX/approval-$1" mission=fixture-approval lot=L2 base=main campaign_dir="$BOX/campaign"
   local ref="refs/remotes/origin/$base" kit="$worktree/kit" mission_dir="$worktree/$H/$mission" predecessor_merge="$A" rc=0
   mkdir -p "$mission_dir" "$worktree/.sdd" "$kit/tests"
-  touch "$mission_dir/checkpoint.md" "$worktree/.sdd/config.sh"
+  touch "$mission_dir/00-missao.md" "$mission_dir/checkpoint.md" "$worktree/.sdd/config.sh"
   printf '%s\n' "$A" > "$worktree/base"
   printf '%s\n' "$B" > "$worktree/head"
   cat > "$kit/tests/check-checkpoint.sh" <<'CHECK'
@@ -4772,7 +4856,12 @@ CHECK
       *) return 9 ;;
     esac
   }
-  sdd() { printf '%s\n' "$*" >> "$worktree/approved"; }
+  sdd() {
+    local answer
+    [ "$*" = "approve $mission" ] || return 9
+    IFS= read -r answer && [ "$answer" = y ] || return 9
+    printf '%s\n' "$*" >> "$worktree/approved"
+  }
   approval="$(awk '/^### `approve`$/ { on=1; next } on && /^### / { exit }
     on && /^\x60\x60\x60bash$/ { code=1; next } code && /^\x60\x60\x60$/ { exit } code' "$COMMAND")"
   [ -n "$approval" ] || exit 9

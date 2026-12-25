@@ -479,8 +479,10 @@ using the revised QA and publisher instructions. A diff with no user-facing chan
 #### Review corrections and QA evidence
 
 The QA closer records the assessed commit in `qa_tested_head`. After a done `R<n>`, the runner
-compares the assessed tree with the current candidate. Changes restricted to this mission's handoff
-folder can keep the existing verdict. A change beyond that folder reopens QA when the evidence is stale.
+compares the assessed tree with the current candidate. The comparison excludes this mission's
+handoff folder, the configured `TODO_FILE`, `tests/health-baseline.txt`, the root files `README.md`,
+`CONTEXT.md` and `KAIZEN_LOG.md`, and Markdown files directly under `docs/`. Every other path
+reopens QA when the evidence is stale, including new paths and files in subfolders of `docs/`.
 The comparison also covers later commits made after a successful retest and close.
 A plan that declares `qa: skipped`, or a project without an interface, returns to `QA:close` to
 reassess the verdict. With an active journey, `QA:exec` retests the affected journeys and updates
@@ -534,9 +536,9 @@ The sensor compares normalized stdout. A mismatch names the increment, expected 
 output, and command rc. No `done` row means no measurement (rc 93). The reviewer records the
 command, SHA, decision and reason for each Check, and preserves the sensor's evidence block
 with the original execution identified on reuse. The reviewer records the suite result even
-when a Check diverges. It can reuse a verified full run offered by the producer of the current
-invocation. When proof is missing or fails verification, the reviewer runs the configured suite
-in full. See [suite evidence verification](#review-suite-evidence). The executor fixes reported
+when a Check diverges. The green suite note lets the reviewer reuse the full suite for the same
+commit while Git reports a clean tree. Without an applicable note, the reviewer runs the configured
+suite in full. See [review suite evidence](#review-suite-evidence). The executor fixes reported
 drift or demonstrates in the `R<n>` commit that an updated expectation still proves the original property. The worker
 runs `TEST_CMD` independently for `local/ci` on the published PR head.
 For missions declaring `risk_links: v1`, the reviewer also compares every linked mitigation
@@ -687,6 +689,10 @@ and has the header's number of cells. Escape a literal pipe inside a cell as `\|
 data row's `Status` is pending. If the next nonblank line after the table starts with a pipe, the
 gate reports an unreadable checklist. Precede any later table with a heading or paragraph.
 Every area touched by the diff gets `✅` with a commit hash or `n/a` with a concrete justification.
+
+For kit contributors, `tests/check-gates.sh` runs the fixed-seed checklist generator when
+`markdown-it-py` is installed. A pending row that escapes fails the test. Extra refusals are
+counted, and the generator step reports a skip when the parser is missing.
 
 **`⛔` is a path the harness refused** ([ADR 0013](adr/0013-o-relatorio-da-missao-e-o-texto-proposto.md)).
 Headless `claude -p` denies `Edit`/`Write` under `.claude/`, and `.claude/rules/**` is out of the
@@ -1586,10 +1592,12 @@ the mission whole:
 The boot also carries what the runner has just measured. A gate that derives the phase runs
 `TEST_CMD`, and the session used to open on the same commit and run it again. When that run was
 green, with nothing uncommitted before it, and HEAD and the clean tree are still the same as the
-prompt is written, the boot of EXEC and QA names the commit and the log (`green_suite_note`), and the
-two hats take it as their baseline. It is a statement and not a gate: every gate still runs
-`TEST_CMD` itself. REVIEW has its own contract ("Review suite evidence", below), a retry that
-resumes a session gets another prompt, and ignored files are not looked at.
+prompt is written, the boots of EXEC, QA and REVIEW name the commit and the log
+(`green_suite_note`). The three hats take that run as their baseline. Every gate still runs
+`TEST_CMD` itself. A retry that resumes a session gets another prompt. Git status omits
+ignored files. The QA and REVIEW boots also list up to five locations shared by two or more
+completed fix items, with their IDs and approximate Git hunk names, to prompt a look at what
+the prior fixes had in common.
 
 A mission started before the split keeps its notes inside `checkpoint.md` and is never migrated:
 the presence of the sibling file is the whole switch. `sdd boot <mission> <PHASE>` prints the
