@@ -3,8 +3,8 @@ missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
 status: done
 sessao: 01a2adcf-5f0a-7b02-a12b-929a7132a68c
-data: 2026-12-25 14:23
-gate: "tests/run-all.sh em 6958b9ef deu rc 0 (suite green) sem configuração Git pessoal, rodada pelo worker. A sonda de F6 passou de rc 1 a rc 0 nesse ambiente."
+data: 2026-12-25 15:45
+gate: "tests/run-all.sh em f2c5de1f deu rc 0 (suite green) sem configuração Git pessoal, rodada pelo worker. As duas sondas de R11 reprovam com o bin/sdd de dc8e012a e passam em f2c5de1f."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -14,16 +14,16 @@ gate: "tests/run-all.sh em 6958b9ef deu rc 0 (suite green) sem configuração Gi
 
 ## TL;DR
 
-F6 está feito. O conserto é `822105a1`, e `6958b9ef` deu autor fictício ao commit da sonda dele.
-O dono autorizou o worker a aplicar essa linha e a relançar a corrida em 2026-12-25.
-A suíte inteira passou em `6958b9ef` sem configuração Git pessoal.
+R11 está feito em `f2c5de1f`, que também substitui o conserto do F6 (`822105a1`).
+O dono mandou parar a corrida e trocar pela versão de uma linha em 2026-12-25.
+`run_check_cmd` voltou ao que era antes do F6, e a guarda do `review-suite` confere o nome atual do log.
+A suíte inteira passou em `f2c5de1f` sem configuração Git pessoal.
 
 ## Estado do repo
 
 - Branch `feat/l9a-menos-voltas-e-menos-espera`.
-- Último commit da EXEC antes deste registro `263a1387`.
-- `tests/run-all.sh` em `263a1387835462b9baba81ec5e2f90cf3f24841e` no ambiente da sessão deu rc 0
-  (`suite green`, 23 passos e 1080 âncoras válidas). O gate EXEC falhou ao criar o commit da fixture.
+- Último commit da EXEC antes deste registro `f2c5de1f`.
+- `tests/run-all.sh` em `f2c5de1f` deu rc 0 (`suite green`), sem configuração Git pessoal.
 - `E2E_CMD` está vazio. A jornada desta missão usa a linha de comando.
 
 ## O que foi feito
@@ -189,6 +189,12 @@ Os logs e códigos de saída estão em `/tmp/sdd-f6-gate.JvH0GzbM/`.
 `GIT_CONFIG_GLOBAL=/dev/null` e `GIT_CONFIG_NOSYSTEM=1`, `tests/check-worker.sh` deu rc 1 antes e
 rc 0 depois, e `tests/run-all.sh` deu rc 0.
 
+### Retorno da REVIEW, rodada r7, R11
+
+- `f2c5de1f` tira do `run_check_cmd` a reserva do log e troca, na guarda de `review_suite_produce`, o nome
+  conferido (`review-test.log` por `worker-review-test-probe.log`). Nada é criado antes da resposta do Git.
+  A matriz e a sobreposição da r7 deram rc 0 em todos os alvos de suíte verde.
+
 ## Artefatos
 
 | Arquivo | O que contém |
@@ -211,7 +217,8 @@ rc 0 depois, e `tests/run-all.sh` deu rc 0.
 
 ## Boot da próxima fase
 
-F6 está desbloqueado e a suíte está verde. Siga o percurso abaixo.
+Reteste R11 e F6 pelo verbo público. Para R11, use `.sdd/logs` como arquivo versionado (espere rc 0 e
+`SUITE_OK` em stderr) e duas chamadas sobrepostas num alvo que não ignora o log (espere rc 0 nas duas).
 
 Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md).
 Rode `bash tests/check-worker.sh` na raiz do kit e confira a asserção do Check F6. Repita o
