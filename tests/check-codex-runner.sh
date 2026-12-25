@@ -815,6 +815,48 @@ readback_preserves_approved_fix_spacing() {
 }
 assert 'plan readback accepts a fix after one approved and one added blank line' readback_preserves_approved_fix_spacing
 
+readback_rejects_spacing_before_existing_fix() {
+  local checkpoint="$plan/checkpoint.md" approved="$FIX/readback-existing-fix"
+  local id spacing approved_fingerprint rc
+  for id in F5 R8; do
+    for spacing in '' $'\n'; do
+      cp "$FIX/readback-checkpoint" "$approved"
+      printf '%s| %s | repair | true | pending | — |\n' "$spacing" "$id" >> "$approved"
+      cp "$approved" "$checkpoint"
+      approved_fingerprint="$("${readback[@]}" snapshot "$plan" | jq -er .fingerprint)" || return 1
+      printf 'APTO\nI1 was checked.\n' | "${readback[@]}" record "$plan" "$approved_fingerprint" > "$FIX/out" 2>&1 || return 1
+      "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || return 1
+
+      sed "/^| $id /i \\"$'\n' "$approved" > "$checkpoint"
+      rc=0; "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || rc=$?
+      [ "$rc" -eq 1 ] && grep -Fq 'the receipt does not attest' "$FIX/out" || return 1
+
+      printf '| F9 | another repair | true | pending | — |\n' >> "$checkpoint"
+      rc=0; "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || rc=$?
+      [ "$rc" -eq 1 ] && grep -Fq 'the receipt does not attest' "$FIX/out" || return 1
+
+      cp "$approved" "$checkpoint"
+      printf '\n| F9 | another repair | true | pending | — |\n' >> "$checkpoint"
+      "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || return 1
+    done
+  done
+}
+assert 'plan readback rejects a blank line added before an existing fix row' readback_rejects_spacing_before_existing_fix
+
+readback_keeps_receipt_versions_distinct() {
+  local receipt="$plan/03-leitura-independente.md" rc=0
+  cp "$FIX/readback-checkpoint" "$plan/checkpoint.md"
+  printf 'APTO\nI1 was checked.\n' | "${readback[@]}" record "$plan" "$fingerprint" > "$FIX/out" 2>&1 || return 1
+  sed -i '/^approved_fixes:/d' "$receipt"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] && grep -Fq 'the receipt does not attest' "$FIX/out" || return 1
+
+  printf '# Leitura independente\n\nplan_sha256: %s\nverdict: APTO\n\nI1 was checked.\n' "$fingerprint" > "$receipt"
+  printf '\n%s\n' "$fix_row" >> "$plan/checkpoint.md"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1
+}
+assert 'plan readback distinguishes new receipts from legacy receipts' readback_keeps_receipt_versions_distinct
+
 python3 "$ROOT/tests/check-codex-adapter.py"
 python3 "$ROOT/tests/check-codex-planner.py"
 python3 -B "$ROOT/tests/test_planner_contract.py"
