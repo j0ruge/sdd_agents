@@ -1,10 +1,10 @@
 ---
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
-status: done
-sessao: 01a2adb8-8b5e-7ac1-8ddb-0a3ca0bb351b
-data: 2026-12-25 12:16
-gate: "tests/run-all.sh na árvore de 822105a1381d5eadf5467bafc065f5cf7efa4b04 deu rc 0, suite green em 23 passos e 1080 âncoras válidas. A asserção do Check F6 apareceu uma vez. Saída em /tmp/sdd-f6.k2jJgvzb/suite-final.log."
+status: blocked
+sessao: 01a2adcf-5f0a-7b02-a12b-929a7132a68c
+data: 2026-12-25 12:34
+gate: "Gate EXEC vermelho na sonda de F6, com Author identity unknown. A sonda isolada deu rc 1 sem identidade Git e rc 0 com identidade de fixture. A repetição local de tests/run-all.sh em 263a1387835462b9baba81ec5e2f90cf3f24841e deu rc 0 com 23 passos registrados."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -14,15 +14,16 @@ gate: "tests/run-all.sh na árvore de 822105a1381d5eadf5467bafc065f5cf7efa4b04 d
 
 ## TL;DR
 
-F6 faz o worker conferir se o Git ignora o caminho de log que acabou de gerar.
-Quando só o nome antigo é ignorado, a suíte escreve em stderr e o checkout permanece limpo.
-O reteste pelo verbo público e a suíte completa passaram. A QA deve repetir a jornada de F6.
+F6 está bloqueado. O Git recusou o commit de preparação da fixture no gate EXEC.
+A sonda isolada reproduziu a falha e passou com uma identidade fictícia de teste.
+Para retomar a QA, a fixture precisa criar o commit em um ambiente sem configuração Git pessoal.
 
 ## Estado do repo
 
 - Branch `feat/l9a-menos-voltas-e-menos-espera`.
-- Último commit da EXEC antes deste registro `822105a1`.
-- Suíte `tests/run-all.sh` → `suite green`, 23 passos e 1080 âncoras válidas.
+- Último commit da EXEC antes deste registro `263a1387`.
+- `tests/run-all.sh` em `263a1387835462b9baba81ec5e2f90cf3f24841e` no ambiente da sessão deu rc 0
+  (`suite green`, 23 passos e 1080 âncoras válidas). O gate EXEC falhou ao criar o commit da fixture.
 - `E2E_CMD` está vazio. A jornada desta missão usa a linha de comando.
 
 ## O que foi feito
@@ -171,6 +172,19 @@ O reteste pelo verbo público e a suíte completa passaram. A QA deve repetir a 
   A primeira corrida da suíte completa registrou `kit-touched` durante o ajuste das âncoras do TODO.
   A corrida com a árvore estabilizada passou em 23 passos e validou as 1080 âncoras.
 
+### Bloqueio do gate EXEC após F6
+
+O passo `the worker answers from artifacts` reprovou no log
+`gate-exec-test-20261225-121706-327DA4.log`. A função `review_suite_log_paths` em
+`tests/check-worker.sh:2736` tenta criar o commit no repositório temporário.
+O Git devolveu `Author identity unknown` antes de a sonda chamar `review-suite`.
+
+A mesma função, extraída para `/tmp/sdd-f6-gate.JvH0GzbM/probe.sh`, deu rc 1 com
+`GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1` e sem identidade de autor ou committer
+no ambiente. A repetição com identidade fictícia fornecida só ao processo deu rc 0 nos três
+cenários. A repetição local da suíte também aprovou a asserção de F6.
+Os logs e códigos de saída estão em `/tmp/sdd-f6-gate.JvH0GzbM/`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
@@ -192,6 +206,9 @@ O reteste pelo verbo público e a suíte completa passaram. A QA deve repetir a 
 | `/tmp/sdd-f6.k2jJgvzb/suite-final.log` | Suíte completa na árvore estabilizada. |
 
 ## Boot da próxima fase
+
+A retomada depende do desbloqueio de F6. Configure a identidade fictícia no commit da fixture e
+repita a sonda sem configuração Git pessoal. Depois do gate EXEC verde, siga o percurso abaixo.
 
 Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md).
 Rode `bash tests/check-worker.sh` na raiz do kit e confira a asserção do Check F6. Repita o
