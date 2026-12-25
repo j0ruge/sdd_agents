@@ -59,11 +59,14 @@ session opens on, with the log path. It is a statement, never a gate.
    projection. It accepts contiguous captures with complete slices, followed by literal `grep -c`
    counts of captured output and an optional `echo` of variables. Even a single capture requires
    a suite that records `sdd:suite-order-v1 serial` before the first step. The first capture must
-   match the first declared and logged step. Any additional captures must follow consecutive
-   steps in capture order. The reader accepts only literal setup declarations and plain sensor
-   calls before a capture. An unrecognized command requires live execution even when it leaves
-   no header. Earlier or concurrent commands can prepare inputs the Check would not see during
-   live execution.
+   match the first declared and logged step. The audited kit dispatcher and its two sourced
+   helpers allow one specific exception: the checkpoint sensor can follow the two read-only
+   syntax checks. This exception requires the reviewed contents of all three files and both
+   syntax headers exactly once in order before the sensor. Any additional captures must follow
+   consecutive steps in capture order. For other producers, the reader accepts only literal
+   setup declarations and plain sensor calls before a capture. An unrecognized command requires
+   live execution even when it leaves no header. Earlier or concurrent commands can prepare
+   inputs the Check would not see during live execution.
    The reader evaluates the counts before scheduling live Checks.
    Counting lines in a file requires live execution because the sensor
    can update the file before the count.

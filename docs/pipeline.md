@@ -521,10 +521,15 @@ starts with contiguous merged-output captures, each with a complete slice. Its r
 are literal `grep -c` counts of captured output, optionally followed by `echo` of variables.
 Even for a single capture, the log must carry `sdd:suite-order-v1 serial` before the first step.
 The first capture must match the first step declared by the suite and recorded in the log.
-Additional captures must follow consecutive steps in execution order. The reader only accepts
-literal setup declarations and plain sensor calls before a capture. An unrecognized source
-command requires live execution even when it leaves no header. Earlier or concurrent commands
-can prepare state that the Check would never see when run on its own.
+The kit's serial suite can also answer `tests/check-checkpoint.sh` immediately after its Bash
+and Python syntax checks. That path verifies the checksums of the suite dispatcher and both
+sourced helpers, and requires both syntax headers exactly once and in order before the sensor.
+Refresh those checksums only after reviewing the serial prefix and its setup for changes to
+sensor inputs. Additional captures must follow consecutive steps in execution order, with a
+complete slice for each. Other producers establish the prefix through literal setup declarations
+and plain sensor calls. An unrecognized source command requires live execution even when it
+leaves no header. Earlier or concurrent commands can prepare state that the Check would never
+see when run on its own.
 A Check that counts lines in a file runs live so it can see any file updates made by its sensor.
 The reader compares the projected counts with the expected output before scheduling live Checks.
 Ineligible Checks and divergent projections follow the same live execution path, including

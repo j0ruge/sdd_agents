@@ -299,7 +299,15 @@ steps() {
 run "runner syntax (bash -n)" bash -n "$ROOT/bin/sdd"
 run "coordination helper syntax" python3 -c 'import ast, pathlib, sys; ast.parse(pathlib.Path(sys.argv[1]).read_text())' "$ROOT/bin/sdd-coordination.py"
 
-# Beside the syntax check because it measures the same thing — bin/sdd as a FILE — and needs no
+# The serial replay can capture this step immediately after the read-only syntax checks.
+# Use the same guard as check-todo: it reads docs/handoffs/, which the mutation
+# sandbox does not copy, and it tests no gate, so it could never score a legitimate mutant point.
+# What it DOES cover is the Check column of every checkpoint — the increment's own sensor, which
+# the QA phase measured answering "the assertion exists" where the mission's metric promised
+# "the assertion passed".
+[ -n "${SDD_MUTANT:-}" ] || run "checkpoint Checks cannot read a red assertion as green" "$ROOT/tests/check-checkpoint.sh"
+
+# Like the syntax check, this measures bin/sdd as a FILE and needs no
 # fixture. Deliberately NOT guarded by SDD_MUTANT: it is the only thing that catches
 # mut_RUN_entrypoint_unguarded, and it reads nothing the mutation sandbox does not copy.
 run "entry point cannot fall through into itself" "$ROOT/tests/check-entrypoint.sh"
@@ -426,14 +434,6 @@ fi
 # that shape: `anchor README.md names no file of this repository`). It also tests no gate, so
 # it could never score a legitimate one.
 [ -n "${SDD_MUTANT:-}" ] || run "findings file holds its shape" "$ROOT/tests/check-todo.sh"
-
-# Same guard and same two reasons as check-todo above: it reads docs/handoffs/, which the mutation
-# sandbox does not copy, and it tests no gate, so it could never score a legitimate mutant point.
-# What it DOES cover is the Check column of every checkpoint — the increment's own sensor, which
-# the QA phase measured answering "the assertion exists" where the mission's metric promised
-# "the assertion passed".
-[ -n "${SDD_MUTANT:-}" ] || run "checkpoint Checks cannot read a red assertion as green" \
-  "$ROOT/tests/check-checkpoint.sh"
 
 # ⚠️ DECLARED LIMIT (D15), moved here from TODO.md in 20261003-lote-3-a-catraca-desce: a step guarded
 # out of the mutant is a blind spot of the catalogue for whatever only it would catch. The bet

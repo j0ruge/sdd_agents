@@ -2293,12 +2293,23 @@ red_wave() {
   wait ${POOL_PIDS[@]+"${POOL_PIDS[@]}"}
 }
 
-# suite_ranges <run-all.sh> <log> — path, inclusive range and first serial step flag per usable step.
-# Only a literal prologue and plain sensor calls prove the prefix. An unrecognized source line
-# can prepare state silently, so no capture after it is eligible. Other run calls mark boundaries.
+# suite_ranges <run-all.sh> <log> — path, inclusive range and serial start flag per usable step.
+# A literal prologue and plain sensor calls prove a generic prefix. The kit has a separate,
+# audited prefix: the two syntax checks read files, then the checkpoint sensor runs in serial.
+# Verify the dispatcher and both sourced helpers as a unit. An edit requires auditing the prefix
+# before refreshing these checksums, since setup can change sensor inputs without a log header.
 # Use the full ANSI header, as killer_of does in the mutation catalogue.
 suite_ranges() {
-  awk -v esc=$'\033' '
+  local preflight=0
+  if (CDPATH='' cd -- "${1%/*}" && sha256sum --check --status 2>/dev/null <<'EOF'
+4d68fe7a84f8cd23b05992262f3d209b80791401372ed277a4fe83fd73f14413  run-all.sh
+b5f105934d9d0cdc567cce9ed686b49bffaefee9a589cdbd8d088aff0661a36b  pool.sh
+f7954b0584a924314f0e4a855b2e20b66b5d49bcd0ded7a45654cffbcbcaa1c4  isolate-git.sh
+EOF
+  ); then
+    preflight=2
+  fi
+  awk -v esc=$'\033' -v preflight="$preflight" '
     BEGIN {
       prefix = esc "[1m▸ "; suffix = esc "[0m"
       green = esc "[32m" esc "[1msuite green" suffix
@@ -2316,7 +2327,7 @@ suite_ranges() {
         sub(/^.*run "/, "", step); sub(/"$/, "", step)
         order[++steps] = step
         declared[step]++
-        if (!unproven && plain) {
+        if ((!unproven && plain) || (preflight && steps == preflight + 1)) {
           sensor = $0
           sub(/^.*"\$ROOT\//, "", sensor); sub(/"[ \t]*$/, "", sensor)
           sensors[steps] = sensor
@@ -2340,6 +2351,12 @@ suite_ranges() {
     END {
       if (last != green && last != "suite green") exit 1
       end[previous] = FNR - 1
+      before = ""
+      for (i = 1; i <= preflight; i++) {
+        step = order[i]
+        if (following[before] != step || seen[step] != 1) serial = 0
+        before = step
+      }
       for (i = 1; i <= steps; i++) {
         step = order[i]; sensor = sensors[i]
         if (!sensor || occurrences[sensor] != 1 || declared[step] != 1 || seen[step] != 1) continue
@@ -2347,7 +2364,7 @@ suite_ranges() {
           next_step = order[i + 1]
           if (following[step] != next_step || seen[next_step] != 1) continue
         } else if (step != previous) continue
-        printf "%s\t%d\t%d\t%d\n", sensor, start[step], end[step], (serial && i == 1 && following[""] == step)
+        printf "%s\t%d\t%d\t%d\n", sensor, start[step], end[step], (serial && i == preflight + 1 && following[before] == step)
       }
     }' "$1" "$2"
 }
@@ -2753,7 +2770,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=505
+PROBE_FLOOR=506
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -2765,7 +2782,7 @@ fail_rc() { [ "$SELFTEST_RC" -eq 0 ] && SELFTEST_RC="$1"; return 0; }
 # selftest green (the sabotage pass of lote 8, 2026-10-15). Tight, like PROBE_FLOOR, and the same
 # shape as rule_end in check-todo.sh.
 RULE_LINES=0
-RULE_FLOOR=23
+RULE_FLOOR=24
 rule_ok() { pass "rule: $1"; RULE_LINES=$((RULE_LINES + 1)); }
 
 probe() { # probe <desc> <want_rc> <want_text|-> <target> [mode [arg…]]
@@ -3805,6 +3822,76 @@ suite_sensor_order_fixture() (
     done
   done
   exit "$failed"
+)
+
+suite_gate_preflight_fixture() (
+  local box="$1" mission=20260101-gate-preflight
+  local dir="docs/handoffs/$mission" table scenario file sha note log jobs decision want runs output rc replay_rc
+  local witness="$box/ran"
+  table="$dir/checkpoint.md"
+  mkdir -p "$box/repo"/{.sdd,bin,tests,"$dir"} || exit 1
+  CDPATH='' cd "$box/repo" || exit 1
+  git init -q -b main && git config user.name Fixture &&
+    git config user.email fixture@example.invalid && git config core.hooksPath /dev/null || exit 1
+  printf '%s\n' '/.sdd/logs/' '/proof.txt' > .gitignore
+  printf '%s\n' 'PROJECT_NAME=fixture' 'DEFAULT_BRANCH=main' 'TEST_CMD="tests/run-all.sh"' > .sdd/config.sh
+  for file in "$ROOT"/tests/*.sh "$ROOT"/bin/{sdd,sdd-worker,sdd-link-agents}; do
+    printf '%s\n' '#!/usr/bin/env bash' ':' > "${file#"$ROOT"/}" || exit 1
+    chmod +x "${file#"$ROOT"/}" || exit 1
+  done
+  printf '%s\n' 'pass' > bin/sdd-coordination.py
+  printf '#!/usr/bin/env bash\necho checkpoint >> %q\nif grep -qx ready proof.txt; then echo "  ok    eligible"; fi\n' \
+    "$witness" > tests/check-checkpoint.sh
+  cp_head "$table"
+  cp_row "$table" I1 '`o=$(bash tests/check-checkpoint.sh 2>&1); grep -c "^  ok    eligible$" <<< "$o"` → `1`'
+  for scenario in serial parallel missing-syntax duplicate-syntax extra-syntax changed-runner changed-pool changed-isolation; do
+    cp "$ROOT"/tests/{run-all,pool,isolate-git}.sh tests/ || exit 1
+    jobs=1; decision=suite; want=1; runs=''; rc=0
+    case "$scenario" in
+      parallel) jobs=2; decision=executed; runs=checkpoint ;;
+      *-syntax) decision=executed; runs=checkpoint ;;
+      changed-*)
+        case "$scenario" in
+          changed-runner) file=tests/run-all.sh ;;
+          changed-pool) file=tests/pool.sh ;;
+          changed-isolation) file=tests/isolate-git.sh ;;
+        esac
+        sed -i '2i printf "ready\\n" > proof.txt' "$file" || exit 1
+        decision=executed; want=0; runs=checkpoint; rc=1 ;;
+    esac
+    git add -A && git commit -qm fixture --allow-empty && sha="$(git rev-parse HEAD)" || exit 1
+    printf 'ready\n' > proof.txt
+    if [[ "$scenario" == changed-* ]]; then printf 'stale\n' > proof.txt; fi
+    : > "$witness"
+    note="$(SDD_TEST_JOBS="$jobs" SDD_TEST_SLOTS="$box/slots" bash "$ROOT/bin/sdd-worker" review-suite "$dir" "$sha" 2>"$box/producer")" ||
+      { cat "$box/producer"; exit 1; }
+    log="$(sed -n 's/^  its output: //p' <<< "$note")"
+    if [ "$(cat "$log.head" 2>/dev/null)" != "$sha tests/run-all.sh" ] ||
+       [ "$(cat "$witness")" != checkpoint ] || ! grep -Fxq '  ok    eligible' "$log"; then
+      printf 'gate preflight %s: invalid producer evidence\n%s\n' "$scenario" "$note"
+      exit 1
+    fi
+    if [[ "$scenario" == changed-* ]]; then printf 'stale\n' > proof.txt; fi
+    case "$scenario" in
+      missing-syntax) sed -i '/▸ runner syntax (bash -n)/d' "$log" || exit 1 ;;
+      duplicate-syntax)
+        awk '/▸ runner syntax \(bash -n\)/ { header = $0 } /suite green/ { print header } { print }' \
+          "$log" > "$log.duplicate" && cp "$log.duplicate" "$log" || exit 1 ;;
+      extra-syntax)
+        awk '/▸ runner syntax \(bash -n\)/ { print "\033[1m▸ unexpected setup\033[0m" } { print }' \
+          "$log" > "$log.extra" && cp "$log.extra" "$log" || exit 1 ;;
+    esac
+    : > "$witness"
+    replay_rc=0
+    output="$(SDD_TEST_JOBS=1 bash "$SELF_PATH" --green "$table" --review "$mission" --suite-log "$log" 2>&1)" || replay_rc=$?
+    if [ "$replay_rc" != "$rc" ] || [ "$(cat "$witness")" != "$runs" ] ||
+       ! grep -qF "\"decision\":\"$decision\"" <<< "$output" ||
+       ! grep -qF "\"got\":\"$want\",\"rc\":$rc" <<< "$output"; then
+      printf 'gate preflight %s: expected rc %s and runs [%s], got rc %s and runs [%s]\n%s\n' \
+        "$scenario" "$rc" "$runs" "$replay_rc" "$(cat "$witness")" "$output"
+      exit 1
+    fi
+  done
 )
 
 suite_projection_sharing_fixture() (
@@ -5623,6 +5710,14 @@ ARGV
     rule_ok 'suite replay rejects preparation outside recorded steps'
   else
     fail 'rule: suite replay rejects preparation outside recorded steps'
+    FAILS=$((FAILS + 1)); fail_rc 90
+  fi
+
+  PROBES=$((PROBES + 1))
+  if suite_gate_preflight_fixture "$box/gate-preflight"; then
+    rule_ok 'the gate suite answers eligible Checks after its syntax preflight'
+  else
+    fail 'rule: the gate suite answers eligible Checks after its syntax preflight'
     FAILS=$((FAILS + 1)); fail_rc 90
   fi
 
