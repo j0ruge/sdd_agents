@@ -1,6 +1,6 @@
 ---
 missao: 20261224-l9a-menos-voltas-e-menos-espera
-atualizado: 2026-12-25 11:37
+atualizado: 2026-12-25 11:52
 ---
 
 # Checkpoint — Menos voltas e menos espera
@@ -15,6 +15,7 @@ atualizado: 2026-12-25 11:37
 | F5 | Preservar a linha em branco já aprovada no recibo ao acrescentar um conserto. Reprodução e re-walk em [F5](30-handoff-qa.md#f5--o-recibo-recusa-um-fix-após-uma-linha-em-branco-já-aprovada) | `o=$(bash tests/check-codex-runner.sh 2>&1); grep -c '^  ok    plan readback accepts a fix after one approved and one added blank line$' <<< "$o"` → `1` | done | 93b70039 |
 | R9 | Recusar uma linha em branco acrescentada antes de um conserto já registrado, conforme o achado 1 de [r5](40-review-r5.md#reprodução-de-r9) | `o=$(bash tests/check-codex-runner.sh 2>&1); grep -c '^  ok    plan readback rejects a blank line added before an existing fix row$' <<< "$o"` → `1` | done | 1f539c8d |
 | R10 | Testar a leitura de um recibo emitido antes do inventário com entrada legada fixa, conforme o achado 1 de [r6](40-review-r6.md#reprodução-do-achado-1) | `o=$(bash tests/check-codex-runner.sh 2>&1) && grep -c '^  ok    plan readback verifies receipts issued before the fix inventory$' <<< "$o"` → `1` | done | 17fc305b |
+| F6 | Preservar o checkout quando a configuração ignora só o nome antigo do log. Reprodução e novo percurso pelo verbo público em [F6](30-handoff-qa.md#f6--o-log-do-review-suite-suja-o-checkout-e-reprova-uma-suíte-verde) | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker review-suite preserves a clean checkout when only the old log name is ignored$' <<< "$o"` → `1` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
 

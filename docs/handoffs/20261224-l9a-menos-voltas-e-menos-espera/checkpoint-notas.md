@@ -769,3 +769,4 @@
 - 2026-12-25 11:37 · `R10` · R10 sabotage: mudança de formatação da r6 na cópia do leitor → recibo original recusado pela nova sonda, rc 1.
 - 2026-12-25 11:37 · `R10` · R10 sabotage: retirada das variantes de espaçamento para o recibo antigo com conserto após dois separadores → original aceito e segunda asserção recusada, rc 1.
 - 2026-12-25 11:37 · `R10` · Implementação `17fc305b`. F5, R9 e R10 deram 1 cada. Suíte inicial e final verdes. A final teve 23 passos e 1080 âncoras válidas. O aviso de linha em branco no fim da fixture é esperado, pois ela integra o recibo histórico. Evidências em `/tmp/sdd-r10.2tiQBcJi/`.
+- 2026-12-25 11:52 · `F6` · QA retestou F5, R9 e R10 em `5b716549123310f39333170848223e2e1f66ebdc` e abriu F6. Reprodução em `30-handoff-qa.md`, seção F6, com `review-suite` devolvendo rc 1 após a própria suíte passar.
