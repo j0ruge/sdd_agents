@@ -63,7 +63,7 @@ Uma volta de conserto do kit custa caro, e a missão anterior deu muitas voltas.
 
 ## Métrica
 
-Fatos binários, um por incremento: os cinco Checks do `checkpoint.md` imprimem o valor esperado.
+Fatos binários, um por incremento: os Checks do `checkpoint.md` imprimem o valor esperado.
 
 Medida de campo, na **primeira missão que rodar sobre o kit já mergeado**, contra a tabela da volta
 do R8 (esta missão não se beneficia das próprias mudanças: o `sdd` do PATH é o checkout principal,
@@ -72,7 +72,7 @@ que ela não edita):
 | O que se conta | Antes (L8a) | Alvo |
 |---|---|---|
 | Suítes numa volta de conserto | 7 | 5 ou menos (a REVIEW não roda a sua; a QA já não roda desde o #645) |
-| Levas de Checks que rodam sensor numa volta | 4 | 2 (as da EXEC; a QA e a REVIEW leem a suíte do gate) |
+| Levas de Checks que rodam sensor numa volta | 4 | sem alvo nesta missão: o reúso saiu (decisão 11) |
 | Reaberturas da QA só por registro | 2 na missão | 0 |
 | Corridas do `review-ci` por rodada de bots | até 3 | 1 |
 | Consertos seguidos na mesma função depois do segundo | 9 | no máximo 2 (alvo do lote; o aviso não para a linha) |
@@ -81,9 +81,8 @@ que ela não edita):
 ## Resultado esperado
 
 A REVIEW abre sabendo que a suíte já passou naquele commit, pelo mesmo aviso simples que a EXEC e a
-QA leem, e o mecanismo antigo de prova deixa de existir. Um Check escrito na forma
-`x=$(bash tests/check-S.sh 2>&1); …` é respondido pela saída que a suíte verde do gate gravou no
-mesmo commit, com a árvore limpa; em qualquer outro caso o sensor roda de verdade. A QA não é
+QA leem, e o mecanismo antigo de prova deixa de existir. Os Checks continuam
+rodando os sensores de verdade (decisão 11). A QA não é
 reaberta por `TODO.md`, catraca, `README.md`, `CONTEXT.md`, `KAIZEN_LOG.md` nem pelos documentos do
 primeiro nível de `docs/`. A REVIEW e a QA são avisadas quando dois consertos caíram no mesmo
 lugar, e o leitor da checklist da DOCS ganha uma prova geradora. O ato `review` do worker roda o
@@ -100,6 +99,8 @@ plano aceita a linha em branco antes do `F<n>`.
 - **Reaproveitar a suíte entre o commit do código e o commit da rodada.** Não cabe sem afrouxar
   prova: no kit, o arquivo da rodada é lido pela própria suíte. Fica a medida (443 s por corrida).
 - **Reaproveitamento na EXEC.** O executor mede antes do commit, com a árvore suja.
+- **Checks respondidos pelo log da suíte (era o I3).** Retirado em 2026-12-25 pela decisão 11. Volta em
+  outra missão, com desenho mais simples; o item está no `TODO.md`.
 - **Mudar `--review` e `--verified-inputs`** do `tests/check-checkpoint.sh` (ADR 0029, a parte dos
   Checks).
 - **O L9b**: kit fixo por corrida e checklist da DOCS em formato fechado. É decidido com o dono.
@@ -129,7 +130,7 @@ Qualquer ✗ → `aprovacao` fica vazio e o runner para pedindo aprovação huma
 | # | Item | Status | Nota |
 |---|---|---|---|
 | K1 | Gemba — fui ver onde o trabalho acontece | ✅ | Li o código das cinco frentes, o ledger de autonomia (551 sessões do Codex), o `pipeline.log` e o checkpoint do L8a, um log real de suíte de gate, e medi os cabeçalhos de hunk dos 16 consertos do L8a |
-| K2 | Problema declarado com métrica | ✅ | Tabela da volta do R8 como antes; cinco Checks binários e a tabela de campo acima |
+| K2 | Problema declarado com métrica | ✅ | Tabela da volta do R8 como antes; um Check binário por incremento e a tabela de campo acima |
 | K3 | Desperdícios identificados e cortados | ✅ | Sai um mecanismo de 37 linhas de referência no `bin/sdd` que nunca funcionou; o vigia de silêncio, o reúso entre dois commits e a regra do `TODO.md` ficaram fora; oito incrementos viraram cinco |
 | K4 | Fatiamento incremental, cada fatia verificável | ✅ | Cinco incrementos, cada um com Check próprio e reversível sozinho; o que apaga vem primeiro |
 | K5 | Check por artefato (rótulo ≠ artefato) | ✅ | Cada Check lê a linha `ok` de uma sonda durável, ancorada em `^  ok    `, nunca o "passou" da sessão |
@@ -234,6 +235,15 @@ Qualquer ✗ → `aprovacao` fica vazio e o runner para pedindo aprovação huma
     É a direção já escrita no item do `TODO.md`; a ordem antiga custou 34 min
     no #628 e três suítes no #647.
 
+11. **O I3 sai desta missão (emenda de 2026-12-25; substitui as decisões 1 e 7 aqui).** O dono decidiu
+    na conversa: "Pode tirar, depois ele o i3 volta mais simples". Por quê: os cinco incrementos
+    ficaram prontos em 2 h, e as 7 h seguintes foram 11 consertos (`F1` a `F4`, `R1` a `R7`), todos no
+    reúso do log pelo `tests/check-checkpoint.sh`; quase todo conserto abriu outro caso de verde
+    indevido, e a r4 deu nota geral C. O `R8` reverte o I3 e os 11 consertos. As linhas deles saem do
+    `checkpoint.md`, porque os Checks mediam código que não existe mais; os commits, as rodadas r1 a
+    r4 e as notas ficam como histórico. O I1, o I2, o I4 e o I5 não mudam. Onde o texto desta pasta
+    ainda citar o reúso do log, vale esta decisão.
+
 ## Pendências para o humano
 
 Tudo abaixo vai para o corpo do PR, para o aceite do dono. Nada bloqueia o pipeline.
@@ -249,7 +259,7 @@ Tudo abaixo vai para o corpo do PR, para o aceite do dono. Nada bloqueia o pipel
 - **Aviso de mesmo lugar** e o `.gitattributes` novo do kit, com os riscos da decisão 5.
 - **Prova geradora dentro da suíte** e o crédito ao `markdown-it-py` no `README.md`, com os riscos
   da decisão 6.
-- **Checks respondidos pela suíte do gate**, com os riscos da decisão 7.
+- **O I3 foi retirado** (decisão 11): os Checks seguem repetindo os sensores, uns 10 min na r4.
 - **Rule protegida.** O texto novo de `.claude/rules/anatomia-do-agente.md` sai como proposta em
   `proposta-anatomia-do-agente.md`, nesta pasta; a DOCS o leva ao `45-docs.md`, e quem aplica é o
   worker ou o dono, no PR (ADR 0037 §3: o `pr-ready` espera a aplicação).

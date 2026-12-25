@@ -251,26 +251,20 @@ sdd:plan-anchor tests/run-all.sh:530
 - **`mawk` é byte a byte, `printf … | grep -q` inverte sob `pipefail`, função lida por `$(f)` perde as globais, e `cd` relativo dentro de `$(…)` leva `CDPATH=''`.** Estão no `CLAUDE.md` do kit; valem para tudo que entrar no `bin/sdd`.
 - **Um sensor novo ou arquivo novo em `tests/` mexe em censo.** Rode `bash tests/check-health.sh` e `bash tests/check-lang.sh` sozinhos antes da suíte.
 
+## Emenda de 2026-12-25 — o I3 saiu
+
+Decisão 11 do `00-missao.md`. O reúso do log da suíte pelos Checks foi revertido no `R8`, com os 11
+consertos dele. Restam I1, I2, I4 e I5, já feitos e sem mudança. As âncoras do contexto verificado
+descrevem o ponto de partida `27063132`, não o código depois dos incrementos.
+
 ## Arquitetura da mudança
 
 Nada novo vira gate. Todo gate continua rodando o `TEST_CMD`; o que muda é o que a sessão repete
-depois dele. Três contratos:
+depois dele. Um contrato:
 
 1. **Um aviso para três fases.** A `green_suite_note` responde também à REVIEW, e a
    `review_suite_produce` imprime o mesmo aviso para o worker entregar ao revisor. O bloco de prova
    da ADR 0029 some do runner, do worker, do chapéu do revisor e dos testes.
-2. **Um recibo ao lado do log.** Quando o `run_check_cmd` marca a suíte verde sobre árvore limpa,
-   grava o commit em `<log>.head`. É o único escritor, e suíte vermelha não grava.
-3. **O sensor de Checks lê o log.** Com `--suite-log <log>`, para cada sensor pedido na forma
-   `x=$(bash tests/check-S.sh 2>&1)`: se o recibo nomeia o `HEAD`, a árvore está limpa, o log termina
-   em `suite green`, a suíte roda o sensor como passo simples, o cabeçalho dele aparece uma vez e a linha de
-   cabeçalho seguinte é a do próximo passo da suíte, a resposta é o trecho do log entre os dois, com
-   rc 0. Um Check cuja resposta
-   assim obtida não bate com o esperado roda de verdade: o vermelho sempre vem de uma execução real.
-   O resto roda como hoje.
-   A regra vale em todo caminho do `--green`: no kit, num repositório de fixture e com
-   `SDD_TEST_JOBS=1`. Um Check respondido pelo log nunca é dado como executado: a saída o nomeia
-   e, no replay da REVIEW, o registro leva a decisão `suite`.
 
 O aviso de mesmo lugar, a prova geradora, a lista da QA, a chave do teto e a linha em branco do
 recibo são mudanças locais, descritas nos incrementos. O ato `review` do worker muda só de ordem, em
@@ -476,84 +470,10 @@ expressão de hoje recusa); e 14401 no ambiente com a flag em 14400 é recusado.
 **Sensor durável:** os dois `assert` e os testes do adaptador, na suíte, e o mutante.
 **Reversível por:** `git revert`; a chave ausente volta ao default de 3600.
 
-### I3 — Os Checks leem a suíte verde do gate
+### I3 — retirado
 
-**O quê:** (a) o `run_check_cmd` grava o commit em `<log>.head` na mesma condição em que arma o
-`GREEN_SUITE_HEAD`; (b) `tests/check-checkpoint.sh --green` aceita `--suite-log <log>` como último
-par de argumentos, depois de qualquer forma de hoje, e aplica a regra do item 3 da arquitetura; o
-nome do passo de cada sensor sai do `tests/run-all.sh` da raiz do checkpoint, pela linha
-`run "<nome>" "$ROOT/tests/check-S.sh"`, e o commit e a árvore são os dessa raiz; o cabeçalho é
-lido pela linha inteira, com os escapes, como o `killer_of` do catálogo já faz, e o trecho de um
-sensor só vale quando a primeira linha nessa forma depois do cabeçalho dele é o cabeçalho do passo
-seguinte (a próxima ocorrência de `run "<nome>"` no arquivo, que é a ordem do `--list`) e esse
-também aparece uma vez só no log; para o último passo escrito, quando nenhuma linha nessa forma vem
-antes da linha final `suite green`. Sem isso um `▸` impresso pelo próprio sensor cortaria o trecho,
-e um Check de ausência (`grep -c` → `0`) passaria sobre a metade que sobrou; a saída diz,
-no formato da linha `one run of … answers …`, quais itens a suíte respondeu e de qual commit. A
-regra não mora na `red_beside`, que só é chamada no repositório do kit ou com `SDD_TEST_JOBS` posto
-e diferente de 1 e ainda volta cedo em três linhas: é uma passada própria do `red_one`, antes dessa
-chamada, e vale em todo repositório e com qualquer `SDD_TEST_JOBS`, inclusive 1, porque ler o log
-não roda nada lado a lado. Ela entrega a resposta das linhas que o log responde com o esperado nos
-vetores `BESIDE_OUT` e `BESIDE_RC`, que o laço já lê, e marca cada uma; a `red_beside` e o laço
-deixam essas linhas como estão, e a linha que o log não responde, ou cuja resposta não bate, roda
-como hoje. As condições do commit (o recibo nomeia o `HEAD`, a árvore está limpa, o log
-termina em `suite green`) são conferidas uma vez, no começo da passada, antes de qualquer Check
-desta chamada rodar: o log responde pelo commit como a suíte o mediu. Um Check que rode depois, no
-laço, e suje a árvore não desfaz o que o log já respondeu; só as linhas que rodam de verdade
-depois dele veem a árvore que ele deixou, como hoje. É limite declarado no cabeçalho do sensor. No replay da REVIEW (`--review <missão>`), a linha respondida pelo log sai no registro
-`sdd:check-evidence` com a decisão `suite` e o motivo nomeando o commit e o log, nunca `executed`:
-nada rodou nessa chamada. A `review_record` não responde nada para uma decisão que não conhece,
-então a rodada seguinte não reaproveita esse registro: lê o log de novo ou roda. Uma linha que a
-rodada anterior já responde continua `reused`; (c) no
-bloco de medida do chapéu do revisor, o `check_command` ganha `--suite-log "$suite_note_log"`
-quando a variável do I1 não está vazia (quem confere o recibo é o sensor, não o chapéu);
-o chapéu da QA, quando o boot traz o aviso e os Checks a confirmar estão na forma mesclada, mede com `"$kit/tests/check-checkpoint.sh" --green <checkpoint>
---suite-log <log>` e, fora disso, roda o Check de regressão como hoje; os dois escrevem `R<n>` e
-`F<n>` na forma mesclada; o chapéu do revisor e o `templates/review.md` passam a dizer os três
-estados de um Check na rodada: rodou, foi reaproveitado de uma rodada, ou foi respondido pela suíte
-do gate, com o commit e o log;
-o chapéu do planner e o `templates/checkpoint.md` dizem que é essa a forma que a suíte responde. Limite declarado no cabeçalho do sensor: só responde onde os Checks rodam
-`bash tests/check-S.sh` e a suíte é um `tests/run-all.sh` com um cabeçalho por passo, que hoje é o
-kit; num alvo sem essa forma tudo roda de verdade.
-**Onde:** fase EXEC — `bin/sdd` (uma linha no `run_check_cmd`), `tests/check-checkpoint.sh`,
-`agents/sdd-reviewer.md`, `agents/sdd-qa.md`, `agents/sdd-planner.md` (e `./bin/sdd install
---force`), `templates/checkpoint.md`, `templates/review.md` (a frase da
-linha 31, sem asserção nova), `docs/pipeline.md` (o parágrafo do replay de Checks),
-`tests/check-autonomy.sh`, `tests/check-hat.sh`, `tests/check-templates.sh`,
-`tests/check-mutation.sh`, `TODO.md` se alguma âncora se mover, e a seção `## I3` da proposta da
-rule (§ 4).
-**Como (TDD):** no selftest do `tests/check-checkpoint.sh`, um grupo de sondas que só imprime a
-linha `rule: --green --suite-log answers a merged-output sensor from the green suite of this commit`
-quando todas passam (e o `RULE_FLOOR` e o `PROBE_FLOOR` sobem com elas). O mundo: um repositório de
-fixture com um `tests/run-all.sh` de dois passos simples, sensores que deixam uma testemunha
-quando rodam, um log com os cabeçalhos e a linha final nos escapes ANSI de verdade, e o recibo. Verde: o
-Check sai certo e a testemunha não existe (sonda `notran`). Cada controle roda o sensor de verdade
-(sonda `ran`): recibo de outro commit, sem recibo, árvore suja, log sem `suite green` no fim, sensor
-fora da forma de passo simples, cabeçalho duas vezes no log, Check na forma `$(bash S)` sem `2>&1`,
-trecho do log cuja resposta não bate com o esperado, cabeçalho do passo seguinte duas vezes no log,
-e um sensor que imprime no meio da própria saída uma linha na forma de cabeçalho, com um Check de
-ausência (`grep -c` → `0`) sobre uma linha que ele imprime depois dela: o sensor roda e o Check sai
-vermelho, onde o trecho cortado daria zero. O mundo verde responde pelos dois passos: o primeiro
-fechado pelo cabeçalho do segundo, o último pela linha final. O mundo verde roda quatro vezes, e o log
-responde nas quatro: sem `SDD_TEST_JOBS` (o repositório de fixture não passa pela `red_beside`),
-com `SDD_TEST_JOBS=1` (é como todo passo roda dentro da suíte), com `SDD_TEST_JOBS=3`, e com um
-checkpoint de uma linha só. Com `--review`, o registro da linha respondida traz
-`"decision":"suite"` e nenhum `executed`, e uma segunda rodada sobre esse relatório não a dá
-como `reused`. No `tests/check-autonomy.sh`, um mundo `green_note`: `a green suite leaves its commit beside its log`
-— o arquivo `<log>.head` do log que o aviso nomeia contém o `HEAD`; com suíte vermelha ou árvore
-suja antes dela, nenhum `.head` novo aparece. No `tests/check-hat.sh`:
-`hat: the planner, the reviewer and the QA write Checks in the form the suite log answers`, lida por
-seção de cada chapéu; a do revisor lê também a frase dos três estados.
-No `tests/check-templates.sh`:
-`check checkpoint.md '<regex>' 'the merged-output Check form is the one the suite log answers'`. Mutante: `mut_RUN_green_suite_receipt_dropped`; o
-`mut_BOOT_green_suite_red_counts` tem de continuar aplicando e passar a ser pego também pela sonda
-do recibo.
-**Check:** a célula I3 → `1 1 1 1 1`. Antes, no HEAD: `0 0 0 0`, vermelho (`tests/check-checkpoint.sh --red`, 2026-12-24).
-**Sensor durável:** o grupo de sondas do selftest, a sonda do recibo, as duas de prosa e o mutante.
-O `check-checkpoint.sh` mede markdown e o catálogo não o alcança: a passada de sabotagem do grupo
-novo (afrouxar cada condição e exigir o selftest vermelho) é parte do incremento.
-**Reversível por:** `git revert`; sem `--suite-log` o sensor se comporta como hoje, e um `.head`
-órfão em `.sdd/logs/` é ignorado pelo git.
+Era o reúso do log da suíte pelos Checks. Saiu pela decisão 11 do `00-missao.md`; o que ele fazia está
+no histórico (`ff563bf3`) e volta em outra missão, pelo item do `TODO.md`.
 
 ### I4 — Aviso de mesmo lugar e prova geradora do leitor da DOCS
 
@@ -680,16 +600,13 @@ corrida, três corridas no PR #647); o reúso na EXEC; `--review` e `--verified-
 | Uma disposição vira commit depois do `review-ci` e compra outra suíte, ou toca caminho fora da pasta da missão depois da rodada e o `pr-ready` recusa o merge | média | a sonda do comando lê, antes da frase do `review-ci`, a frase da disposição só na pasta da missão e a da que toca caminho fora dela | I1 |
 | O recibo do plano passa a aceitar uma mudança de verdade, ou recusa um checkpoint que vale hoje | baixa | o mesmo `assert` exige a recusa de uma linha em branco sem conserto depois e de um Check editado, e o aceite da linha de conserto colada no título seguinte | I2 |
 | O teto do Codex aceita valor fora da faixa, não chega ao adaptador ou sobe pelo ambiente | média | a sonda mede o argumento entregue ao adaptador, o valor do ambiente ignorado e as três recusas que nomeiam a chave; o teste do adaptador mede o `timeout` | I2 |
-| O log da suíte responde verde a um Check que rodaria vermelho | média | a regra só sai com os dez controles rodando o sensor de verdade, o do Check de ausência cortado por um cabeçalho do próprio sensor incluído, e resposta que não bate roda de novo | I3 |
-| O recibo é gravado para suíte vermelha ou sobre árvore suja | baixa | a sonda do recibo exige nenhum `.head` novo nos dois casos | I3 |
-| Um Check respondido pelo log sai como executado, ou a regra só roda dentro da `red_beside` | média | a regra só sai com o mundo verde respondido nos quatro caminhos e com a decisão `suite` no registro, que a rodada seguinte não reaproveita | I3 |
 | A prova geradora reprova a suíte por erro do oráculo, ou passa sem medir nada | média | a linha `ok` exige zero escapes, o piso de documentos aceitos e o controle sabotado com escape | I4 |
 | A sonda do `.gitattributes` deixa vermelho o controle do catálogo de mutação | média | a sonda mede num repositório temporário, com a cópia do arquivo que a cópia do catálogo passa a levar | I4 |
 | A lista da QA deixa passar código novo sem reteste | média | a sonda reabre a QA para subpasta de `docs/`, `agents/`, código e `CHANGELOG.md` | I5 |
 
 ## Verificação end-to-end
 
-Com os cinco incrementos `done`, na raiz do worktree:
+Com os quatro incrementos e o `R8` `done`, na raiz do worktree:
 
 1. `bash tests/check-checkpoint.sh --green docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/checkpoint.md` → cada Check imprime o esperado.
 2. `bash tests/run-all.sh` → a última linha é `suite green`; `bash tests/check-mutation.sh --anchors` → verde.
@@ -701,13 +618,9 @@ pelos `tests/` do worktree, e sem tocar o checkout principal:
 
 - Numa pasta de rascunho fora do repositório, com `git init` e um `.sdd/config.sh` de uma linha, `CODEX_MAX_TURN_SECONDS=0`: `<worktree>/bin/sdd status --no-gates x` → `error:` nomeando a chave, rc 1. Com o arquivo sem a chave e `CODEX_MAX_TURN_SECONDS=0` só no ambiente, a saída é a mesma de sem a variável (`error: PROJECT_NAME is empty in …`): o ambiente não entra. É o contrato do I2, não um defeito: a variável no ambiente do worktree não mata nada.
 - Numa cópia temporária desta pasta inteira, fora do repositório, com o `03-leitura-independente.md`: `python3 -B bin/sdd-plan-readback.py check <cópia>` → rc 0 de saída; rc 0 depois de acrescentar uma linha em branco e uma linha `| F1 | … |` no fim do `checkpoint.md`; rc 0 com a `F1` posta depois da linha em branco que já existia, colada no título seguinte; e rc diferente de 0 depois de editar uma célula de Check.
-- Com a árvore limpa, `./bin/sdd boot 20261224-l9a-menos-voltas-e-menos-espera REVIEW`. O comando deriva a fase, então roda a suíte uma vez (é a única suíte que a QA desta missão roda). O prompt traz o aviso com o commit e o log, e `<log>.head` contém o `HEAD`. Se responder `CHECKOUT-BUSY`, registre e use as sondas do sensor como evidência, sem insistir.
-- Com esse log, `time bash tests/check-checkpoint.sh --green docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/checkpoint.md --suite-log <log>`: cada Check imprime o esperado, a saída nomeia os itens que a suíte respondeu, e o tempo vai para o handoff.
-
-O "antes" desse tempo é o `--green` sem o log, que a REVIEW desta missão roda de qualquer jeito (o
-runner do PATH ainda não lhe dá o aviso): o revisor anota a duração na rodada. Os dois tempos são a
-medida unitária da entrada do `KAIZEN_LOG.md`.
+- Com a árvore limpa, `./bin/sdd boot 20261224-l9a-menos-voltas-e-menos-espera REVIEW`. O comando deriva a fase, então roda a suíte uma vez (é a única suíte que a QA desta missão roda). O prompt traz o aviso com o commit e o log. Se responder `CHECKOUT-BUSY`, registre e use as sondas do sensor como evidência, sem insistir.
+- `bash tests/check-checkpoint.sh --green <checkpoint> --suite-log x` → recusado: a opção não existe mais.
 
 A medida de campo da seção Métrica do `00-missao.md` é da primeira missão que rodar sobre o kit
 mergeado; a entrada do `KAIZEN_LOG.md` desta missão leva o antes (a volta do R8), as linhas que
-saíram do `bin/sdd` e os dois tempos acima, e diz que o depois de campo está pendente.
+saíram do `bin/sdd` e a retirada do I3 com o que ela custou, e diz que o depois de campo está pendente.
