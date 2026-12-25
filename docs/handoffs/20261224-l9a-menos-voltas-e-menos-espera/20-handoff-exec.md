@@ -62,7 +62,7 @@ A suíte do gate EXEC passou em 23 passos após a correção das duas referênci
   e testemunha vazia. Depois do conserto, o percurso da QA com recibo genuíno do mesmo HEAD
   deu `1 0`, rc 1, com decisão `executed`, testemunha `a` e conteúdo `stale` em `proof.txt`.
   O controle integral do F1, com A e B cobertos, deu `1 1`, rc 0, como `suite`, com a
-  testemunha vazia. [Percurso da QA](30-handoff-qa.md#f2--falso-verde-ao-contar-a-prova-que-o-sensor-atualiza).
+  testemunha vazia. [Percurso da QA](https://github.com/j0ruge/sdd_agents/blob/c350ab9a87a5da3c3b4b7b213ab5d975916f8bc1/docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/30-handoff-qa.md#f2--falso-verde-ao-contar-a-prova-que-o-sensor-atualiza).
 
 ### Retorno da REVIEW — rodada r2
 
