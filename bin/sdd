@@ -1020,7 +1020,7 @@ declare -A _CHECK_TAG=()
 CHECK_ANNOUNCE=0
 
 run_check_cmd() {
-  local cmd="$1" label="${2:-check}" log_policy="${3:-}" logfile rc=0
+  local cmd="$1" label="${2:-check}" logfile rc=0
   [ -n "$cmd" ] || return 0
   local key="$cmd" check_hostport="" check_host=""
   if [ "${PHASE_ENGINE:-claude}" = codex ]; then
@@ -1064,15 +1064,8 @@ run_check_cmd() {
   # subshell just wrote under. Measured on the fixture in tests/check-autonomy.sh: four executions,
   # three files. mktemp creates the file atomically and assumes no shared state at all, which is
   # the only property that survives being called from inside a substitution.
-  mkdir -p "$(log_dir)" || return 1
-  logfile="$(mktemp "$(log_dir)/${label}-$(date +%Y%m%d-%H%M%S)-XXXXXX.log")" || return 1
-  if [ "$log_policy" = ignored-only ] && ! git -C "$REPO_ROOT" check-ignore -q -- "$logfile"; then
-    rm -- "$logfile" || return 1
-    LAST_CHECK_LOG=""
-    printf 'No green suite note: Git does not ignore the log path %s. Running TEST_CMD without a log file.\n' "$logfile" >&2
-    ( CDPATH='' cd -- "$REPO_ROOT" && eval "$cmd" ) </dev/null >&2
-    return $?
-  fi
+  mkdir -p "$(log_dir)"
+  logfile="$(mktemp "$(log_dir)/${label}-$(date +%Y%m%d-%H%M%S)-XXXXXX.log")"
   # stdin is /dev/null, whatever the caller holds (gap 3 of portability): a test runner that reads
   # a terminal as "interactive" — vitest 3 turns watch mode on when stdin is a TTY — would hang the
   # gate for good, with no rc, from any `sdd run` typed at a terminal. The gates, the E2E_CMD and
@@ -15445,7 +15438,7 @@ review_later_code_ok() {
 review_suite_produce() {
   [ "$#" = 2 ] || return 2
   local selected_dir="$1" head="$2" PHASE_ENGINE=claude
-  local resolved_dir status rc=0
+  local resolved_dir status
   load_config
   PHASE_ENGINE=claude
   resolve_mission "${selected_dir##*/}"
@@ -15463,11 +15456,15 @@ review_suite_produce() {
     printf '%s\n' 'TEST_CMD is unconfigured' >&2
     return 1
   fi
-  run_check_cmd "$TEST_CMD" worker-review-test ignored-only || rc=$?
-  [ -n "$LAST_CHECK_LOG" ] || return "$rc"
-  if [ "$rc" != 0 ]; then
-    printf 'TEST_CMD failed (rc %s), see %s\n' "$rc" "$LAST_CHECK_LOG" >&2
-    return "$rc"
+  # Ask about the name run_check_cmd will give the log (its label), and create nothing before the answer.
+  if ! git -C "$REPO_ROOT" check-ignore -q -- "$(log_dir)/worker-review-test-probe.log"; then
+    printf 'No green suite note: Git does not ignore the log directory %s. Running TEST_CMD without a log file.\n' "$(log_dir)" >&2
+    ( CDPATH='' cd -- "$REPO_ROOT" && eval "$TEST_CMD" ) </dev/null >&2
+    return $?
+  fi
+  if ! run_check_cmd "$TEST_CMD" worker-review-test; then
+    printf 'TEST_CMD failed (rc %s), see %s\n' "$LAST_CHECK_RC" "$LAST_CHECK_LOG" >&2
+    return "$LAST_CHECK_RC"
   fi
   [ "$(git -C "$REPO_ROOT" rev-parse HEAD)" = "$head" ] || return 1
   printf 'TEST_CMD %s completed on %s (rc 0), see %s\n' "$TEST_CMD" "$head" "$LAST_CHECK_LOG" >&2

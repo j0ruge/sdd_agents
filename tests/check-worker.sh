@@ -2721,7 +2721,7 @@ CHECKPOINT
 
 review_suite_log_paths() (
   local scenario repo mission_dir head note_log
-  for scenario in directory legacy_filename worker_filename; do
+  for scenario in "$@"; do
     repo="$BOX/review-suite-log-$scenario"
     mission_dir="$repo/docs/handoffs/20990300-review-log"
     git init -q --template= "$repo" &&
@@ -2732,6 +2732,7 @@ review_suite_log_paths() (
       directory) printf '/.sdd/logs/\n' ;;
       legacy_filename) printf '/.sdd/logs/*/review-test.log\n' ;;
       worker_filename) printf '/.sdd/logs/*/worker-review-test-*.log\n' ;;
+      log_parent_file) printf 'a file in place of the log directory\n' > "$repo/.sdd/logs" ;;
     esac > "$repo/.gitignore"
     git -C "$repo" add . &&
       git -C "$repo" -c user.name=fixture -c user.email=fixture@example.com commit -qm 'Configure review suite logging' || return 1
@@ -2741,7 +2742,7 @@ review_suite_log_paths() (
       printf '  review-suite %s: rc=%s\n%s\n%s\n' "$scenario" "$W_RC" "$W_OUT" "$W_ERR" >&2
       return 1
     fi
-    if [ "$scenario" = legacy_filename ]; then
+    if [[ "$scenario" =~ ^(legacy_filename|log_parent_file|no_ignore)$ ]]; then
       [ -z "$W_OUT" ] && grep -qxF SUITE_OK <<< "$W_ERR" || return 1
     else
       grep -Fq "TEST_CMD already ran green on this commit, $head," <<< "$W_OUT" || return 1
@@ -2749,6 +2750,22 @@ review_suite_log_paths() (
       [ -f "$note_log" ] && grep -qxF SUITE_OK "$note_log" || return 1
     fi
   done
+)
+
+# A second call reads the same status the first one shows while Git decides whether the log is ignored.
+review_suite_overlap() (
+  local shim="$BOX/review-suite-overlap"
+  mkdir -p -- "$shim" || return 1
+  cat > "$shim/git" <<'GIT'
+#!/usr/bin/env bash
+[ "${3:-}" != check-ignore ] || "$REAL_GIT" -C "$2" status --porcelain --untracked-files=all > "${0%/*}/status"
+exec "$REAL_GIT" "$@"
+GIT
+  chmod +x "$shim/git" || return 1
+  REAL_GIT="$(command -v git)"; export REAL_GIT
+  PATH="$shim:$PATH"
+  review_suite_log_paths no_ignore || return 1
+  [ -f "$shim/status" ] && [ ! -s "$shim/status" ]
 )
 
 review_suite_equivalent_paths() (
@@ -2809,11 +2826,25 @@ else
     'complete TEST_CMD on the published head, plus the corresponding status and receipt' "${got:-review evidence or suite witness missing}"
 fi
 
-if review_suite_log_paths; then
+if review_suite_log_paths directory legacy_filename worker_filename; then
   pass 'worker review-suite preserves a clean checkout when only the old log name is ignored'
 else
   fail 'worker review-suite preserves a clean checkout when only the old log name is ignored' \
     'a clean checkout and a green note only for an ignored log path' 'see the review-suite log scenarios above'
+fi
+
+if review_suite_log_paths log_parent_file; then
+  pass 'worker review-suite runs when the log directory cannot be created'
+else
+  fail 'worker review-suite runs when the log directory cannot be created' \
+    'rc 0 and the suite output on stderr' 'see the review-suite log scenario above'
+fi
+
+if review_suite_overlap; then
+  pass 'overlapping worker review-suite calls do not expose unignored logs'
+else
+  fail 'overlapping worker review-suite calls do not expose unignored logs' \
+    'an empty git status while Git decides about the log path' "$(cat "$BOX/review-suite-overlap/status" 2>/dev/null)"
 fi
 
 # The supplier writes to the pinned head, and the consumer reads the newest applicable result.
