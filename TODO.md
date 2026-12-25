@@ -102,6 +102,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
+- [ ] **O handoff da EXEC aponta um commit anterior ao desbloqueio** —
+  `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/20-handoff-exec.md:24` (`Último commit da EXEC`)
+  — no L9a, o Estado do repo cita `263a1387`. O registro de desbloqueio `5b97cc57` tem como pai `6958b9ef`.
+  Direção: identificar o SHA do reteste de cada estado da EXEC e preservar os SHAs dos registros históricos.
+  Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r7.md`
+  — descoberto por `sdd-reviewer` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
+
 - [ ] **Documentar as quatro verificações da retro do worker Codex** —
   `commands/sdd-worker.md:502` (`before pushing`) — o piloto de j0ruge/skills#12 mostrou quatro lacunas.
   Em revisão pontual, `--max-phases 1` saiu 0 com REVIEW em B. Ler o veredito de `sdd why <missão> REVIEW`.

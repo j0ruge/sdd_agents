@@ -1,6 +1,6 @@
 ---
 missao: 20261224-l9a-menos-voltas-e-menos-espera
-atualizado: 2026-12-25 12:34
+atualizado: 2026-12-25 15:13
 ---
 
 # Checkpoint — Menos voltas e menos espera
@@ -16,6 +16,7 @@ atualizado: 2026-12-25 12:34
 | R9 | Recusar uma linha em branco acrescentada antes de um conserto já registrado, conforme o achado 1 de [r5](40-review-r5.md#reprodução-de-r9) | `o=$(bash tests/check-codex-runner.sh 2>&1); grep -c '^  ok    plan readback rejects a blank line added before an existing fix row$' <<< "$o"` → `1` | done | 1f539c8d |
 | R10 | Testar a leitura de um recibo emitido antes do inventário com entrada legada fixa, conforme o achado 1 de [r6](40-review-r6.md#reprodução-do-achado-1) | `o=$(bash tests/check-codex-runner.sh 2>&1) && grep -c '^  ok    plan readback verifies receipts issued before the fix inventory$' <<< "$o"` → `1` | done | 17fc305b |
 | F6 | Preservar o checkout quando a configuração ignora só o nome antigo do log. Reprodução e novo percurso pelo verbo público em [F6](30-handoff-qa.md#f6--o-log-do-review-suite-suja-o-checkout-e-reprova-uma-suíte-verde) | `o=$(bash tests/check-worker.sh 2>&1) && grep -c '^  ok    worker review-suite preserves a clean checkout when only the old log name is ignored$' <<< "$o"` → `1` | done | 822105a1 |
+| R11 | Executar a suíte quando o destino do log não está disponível e preservar a árvore durante chamadas sobrepostas, conforme os achados 1 e 2 da [r7](40-review-r7.md#achados-da-rodada) | `o=$(bash tests/check-worker.sh 2>&1) && { a=$(grep -c '^  ok    worker review-suite runs when the log directory cannot be created$' <<< "$o"); b=$(grep -c '^  ok    overlapping worker review-suite calls do not expose unignored logs$' <<< "$o"); echo "$a $b"; }` → `1 1` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
