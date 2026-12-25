@@ -2,9 +2,9 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
 status: done
-sessao: 01a2ad43-2b7e-7a43-96d4-51512d5ec84f
-data: 2026-12-25 10:14
-gate: "SDD_TEST_JOBS=6 SDD_TEST_SLOTS=/tmp/sdd-r9.WPurmgtY/slots tests/run-all.sh na árvore 51e16dd558858014ddc5b839d8cb3f9472051a7d do commit 1f539c8d38c26a73930225e0139c9a579e06b2dd deu rc 0, suite green em 23 passos e 1080 âncoras válidas. O Check de R9 imprimiu 1. Saída em /tmp/sdd-r9.WPurmgtY/suite-green.log."
+sessao: 01a2ad62-836a-7121-b889-798e30f491b8
+data: 2026-12-25 10:46
+gate: "tests/run-all.sh na árvore do commit c0da4c4f7f380ba4aa53fbfba03229002756d8bb deu rc 0, suite green em 23 passos, com 1080 âncoras válidas. Saída em /tmp/sdd-l9a-gate.SaqOJ9Bp/suite-fixed.log."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -16,12 +16,13 @@ gate: "SDD_TEST_JOBS=6 SDD_TEST_SLOTS=/tmp/sdd-r9.WPurmgtY/slots tests/run-all.s
 
 R9 recusa a linha em branco acrescentada antes de F ou R já presente no recibo.
 O reteste de F5 manteve `0 0 0 1 1`. O Check de R9 imprimiu `1` e a suíte completa passou.
+A simulação de aprovação do worker agora lê a confirmação enviada pelo procedimento.
 A QA deve repetir R9 e F5 e registrar o SHA avaliado.
 
 ## Estado do repo
 
 - Branch `feat/l9a-menos-voltas-e-menos-espera`.
-- Último commit de implementação `1f539c8d`.
+- Último commit da EXEC antes deste registro `c0da4c4f`.
 - Suíte `tests/run-all.sh` → `suite green`, 23 passos e 1080 âncoras válidas.
 - `E2E_CMD` está vazio. A jornada desta missão usa a linha de comando.
 
@@ -139,6 +140,16 @@ A QA deve repetir R9 e F5 e registrar o SHA avaliado.
   A reprodução de R9 passou de `0 0` a `0 1` para cada tipo de conserto, com o recibo original aceito primeiro. F5 manteve `0 0 0 1 1`.
   Das 36 sabotações de código, 35 deram vermelho. A reposição isolada da atribuição antiga de cabeçalho ficou sem uso. Reativar a emissão pelo cabeçalho antigo fez a sonda de R9 falhar.
 
+### Reteste do gate EXEC após R9
+
+- `c0da4c4f` — A fixture de aprovação delegada inclui o arquivo da missão e faz o
+  substituto de `sdd approve` ler e validar o `y` recebido pela entrada padrão. O log do
+  gate registrou um pipe quebrado quando o substituto encerrou antes da escrita. A prova
+  isolada reproduziu a falha no caso estável também na base `27063132`. Com a correção,
+  o caso estável aprovou e os casos com base ou HEAD alterado continuaram recusados.
+  A suíte inicial passou no commit `d117ea03`, confirmando a intermitência. A suíte
+  após o conserto deu suite green em 23 passos, com 1080 âncoras válidas. A alteração ficou no sensor.
+
 ## Artefatos
 
 | Arquivo | O que contém |
@@ -150,6 +161,8 @@ A QA deve repetir R9 e F5 e registrar o SHA avaliado.
 | `/tmp/sdd-f5.48GU0SLy/qa-green.log` e `/tmp/sdd-f5.48GU0SLy/suite-green.log` | Reteste da jornada e suíte após o conserto. |
 | `/tmp/sdd-r9.WPurmgtY/probe-red.log` e `/tmp/sdd-r9.WPurmgtY/suite-green.log` | Sonda de R9 antes do conserto e suíte após o conserto. |
 | `/tmp/sdd-r9.WPurmgtY/review-green.log`, `/tmp/sdd-r9.WPurmgtY/f5-green.log` e `/tmp/sdd-r9.WPurmgtY/sabotage.log` | Retestes de R9 e F5 e resultados das sabotações. |
+| `/tmp/sdd-l9a-gate.SaqOJ9Bp/red.log`, `/tmp/sdd-l9a-gate.SaqOJ9Bp/red-base.log` e `/tmp/sdd-l9a-gate.SaqOJ9Bp/green.log` | Reprodução da aprovação estável e controles antes e depois da correção. |
+| `/tmp/sdd-l9a-gate.SaqOJ9Bp/suite-fixed.log` | Suíte completa após a correção da fixture. |
 
 ## Boot da próxima fase
 

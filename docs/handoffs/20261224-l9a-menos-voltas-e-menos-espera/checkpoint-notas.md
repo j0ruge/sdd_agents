@@ -737,3 +737,4 @@
 - 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 136 → snapshot ou emissão recusado, rc 1.
 - 2026-12-25 10:14 · `R9` · R9 sabotage: reativação da emissão do cabeçalho antigo → a sonda de R9 falhou. Evidência em /tmp/sdd-r9.WPurmgtY/sabotage/antiga-112-ativa.log.
 - 2026-12-25 10:14 · `R9` · Implementação `1f539c8d`. O reteste de R9 deu 0 1 com F5 e R8, a matriz de F5 deu 0 0 0 1 1 e o Check de R9 imprimiu 1. `tests/run-all.sh` deu suite green, 23 passos e 1080 âncoras válidas. Evidências em /tmp/sdd-r9.WPurmgtY/.
+- 2026-12-25 10:46 · `EXEC` · Gate da suíte recuperado em `c0da4c4f`. A sonda reproduziu o pipe quebrado na aprovação estável também na base `27063132`. A fixture agora lê a confirmação e mantém as recusas por mudança de SHA. `tests/run-all.sh` deu suite green em 23 passos, com 1080 âncoras válidas. Evidências em `/tmp/sdd-l9a-gate.SaqOJ9Bp/`.
