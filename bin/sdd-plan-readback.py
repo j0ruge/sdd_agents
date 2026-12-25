@@ -45,7 +45,7 @@ def normalized_mission(text, *, ticket_assigned=False, legacy=False):
     return frontmatter + "---\n" + before + heading + table + separator + rest
 
 
-def normalized_checkpoint(text, *, legacy=False):
+def normalized_checkpoint(text, *, legacy=False, trim_fix_spacing=False):
     if not legacy:
         sections = text.split("---\n", 2)
         if len(sections) == 3 and not sections[0]:
@@ -54,6 +54,9 @@ def normalized_checkpoint(text, *, legacy=False):
     lines = []
     for line in text.splitlines(keepends=True):
         if re.match(r"^[ \t]*\|[ \t]*[FR][0-9]+[ \t]*\|", line):
+            if trim_fix_spacing:
+                while lines and not lines[-1].strip():
+                    lines.pop()
             continue
         if re.match(r"^[ \t]*\|[ \t]*I[0-9]+[ \t]*\|", line):
             cells = line.rsplit("|", 3)
@@ -68,11 +71,11 @@ def read_plan(folder):
     return {name: read_plain(folder / name) for name in FILES}
 
 
-def fingerprint(artifacts, *, ticket_assigned=False, legacy=False):
+def fingerprint(artifacts, *, ticket_assigned=False, legacy=False, trim_fix_spacing=False):
     checks = (
         lambda text: normalized_mission(text, ticket_assigned=ticket_assigned, legacy=legacy),
         lambda text: text,
-        lambda text: normalized_checkpoint(text, legacy=legacy),
+        lambda text: normalized_checkpoint(text, legacy=legacy, trim_fix_spacing=trim_fix_spacing),
     )
     digest = hashlib.sha256()
     for name, normalize in zip(FILES, checks):
@@ -119,9 +122,14 @@ def verify(folder, *, ticket_assigned=False):
     if not receipt.is_file():
         raise ValueError(f"missing {RECEIPT}; obtain a fresh independent reading of I1")
     text = read_plain(receipt)
-    expected = [fingerprint(artifacts), fingerprint(artifacts, legacy=True)]
+    modes = [{}, {"legacy": True}]
     if ticket_assigned:
-        expected.append(fingerprint(artifacts, ticket_assigned=True))
+        modes.append({"ticket_assigned": True})
+    # Keep the original receipt shapes, and also try removing blank lines before fix rows.
+    # Mixed spacing can match neither shape when one fix follows an original blank line and
+    # another follows an added one. Remove the added blank line or record a new receipt.
+    expected = [fingerprint(artifacts, trim_fix_spacing=trim, **mode)
+                for trim in (False, True) for mode in modes]
     for digest in expected:
         header = f"# Leitura independente\n\nplan_sha256: {digest}\nverdict: "
         if text.startswith(header + "LACUNA\n"):

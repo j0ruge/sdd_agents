@@ -288,7 +288,7 @@ rc=0; SDD_DELEGATED_RUN_GRANT=0123456789ab SDD_DELEGATED_CAMPAIGN_DIR=fixture ru
 assert 'Codex sends the run grant to both worker checks without passing it to the provider' \
   test "$(cat "$FIX/guard-grants")" = $'\n0123456789ab\n0123456789ab'
 assert 'a successful harness response without artifacts fails the actual gate' test "$rc" -eq 3
-assert 'first invocation uses the target checkout, model, effort and reflog label' grep -Eq "^$REPO\\|--model gpt-6\\.2-sol --effort medium --hat sdd-executor\\|sdd:EXEC:" "$FIX/provider"
+assert 'first invocation uses the target checkout, model, effort and reflog label' grep -Eq "^$REPO\\|--model gpt-6\\.2-sol --effort medium --hat sdd-executor --max-turn-seconds 3600\\|sdd:EXEC:" "$FIX/provider"
 assert 'inline retry resumes the actual native thread' grep -Fq -- '--resume 3a80f12a-8f18-4077-8358-558cd54c75ff' "$FIX/provider"
 assert 'runner hands the executor role to the provider' grep -Fq 'You execute **one increment**' "$FIX/prompt"
 assert 'runner hands the failing gate to the retry' grep -Fq 'Fix exactly that.' "$FIX/prompt"
@@ -610,6 +610,40 @@ CHECKPOINT
 )
 review_rounds
 
+(
+  export SDD_STATE_DIR="$FIX/turn-limit-state"
+  git switch -qc turn-limit-fixture "$(git rev-list --max-parents=0 HEAD)"
+  sed -i 's/^branch:.*/branch: turn-limit-fixture/' "$MDIR/00-missao.md"
+  git add "$MDIR" && git commit -qm 'Prepare the turn limit fixture'
+  touch "$FIX/signed"
+
+  turn_limit_matches() {
+    local expected="$1"
+    : > "$FIX/provider"
+    run --phase EXEC --max-phases 1 &&
+      grep -Eq -- "--max-turn-seconds $expected([ |]|$)" "$FIX/provider"
+  }
+
+  default_ok=0; turn_limit_matches 3600 && default_ok=1
+  inherited_ok=0; CODEX_MAX_TURN_SECONDS=7200 turn_limit_matches 3600 && inherited_ok=1
+  printf '%s\n' CODEX_MAX_TURN_SECONDS=7200 >> .sdd/config.sh
+  git add .sdd/config.sh && git commit -qm 'Set the turn limit in the fixture config'
+  configured_ok=0; turn_limit_matches 7200 && configured_ok=1
+
+  # Without PROJECT_NAME, the turn limit still produces the first diagnostic.
+  invalid_ok=1
+  for invalid in '' 0 14401 abc; do
+    printf 'CODEX_MAX_TURN_SECONDS=%s\n' "$invalid" > .sdd/config.sh
+    rc=0; "$SDD" status --no-gates "$MISSION" > "$FIX/out" 2>&1 || rc=$?
+    if [ "$rc" -ne 1 ] || ! grep -Fq 'error: CODEX_MAX_TURN_SECONDS' "$FIX/out"; then
+      invalid_ok=0
+    fi
+  done
+  git show HEAD:.sdd/config.sh > .sdd/config.sh
+  assert 'Codex turn limit follows CODEX_MAX_TURN_SECONDS' \
+    test "$default_ok $inherited_ok $configured_ok $invalid_ok" = '1 1 1 1'
+)
+
 # The live worker validates the signed cap. Only the model and host checks are fixtures.
 (
   export SDD_STATE_DIR="$FIX/cap-state"
@@ -716,6 +750,45 @@ review_rounds
   assert 'mismatched cap opens no further Codex session' test "$(cat "$FIX/provider-caps")" = $'60\n40'
   printf '  ok    delegated sessions respect cap changes\n'
 )
+
+plan="$FIX/readback-plan"
+readback=(python3 -B "$ROOT/bin/sdd-plan-readback.py")
+mkdir "$plan"
+cat > "$plan/00-missao.md" <<'MISSION'
+---
+branch: develop
+plan_readback: v1
+---
+## Gate PLAN-AUTO
+| c | Independent reading | done |
+MISSION
+: > "$plan/01-plano.md"
+cat > "$FIX/readback-checkpoint" <<'CHECKPOINT'
+| I1 | slice one | true | pending | — |
+
+## Fix increments
+CHECKPOINT
+cp "$FIX/readback-checkpoint" "$plan/checkpoint.md"
+fingerprint="$("${readback[@]}" snapshot "$plan" | jq -er .fingerprint)"
+printf 'APTO\nI1 was checked.\n' | "${readback[@]}" record "$plan" "$fingerprint" > "$FIX/out" 2>&1
+fix_row='| F1 | repair | true | pending | — |'
+
+readback_handles_fix_spacing() {
+  local rc=0
+  sed "/^## Fix increments/i $fix_row" "$FIX/readback-checkpoint" > "$plan/checkpoint.md"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || return 1
+  sed 's/| true |/| false |/' "$FIX/readback-checkpoint" > "$plan/checkpoint.md"
+  printf '\n%s\n' "$fix_row" >> "$plan/checkpoint.md"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] && grep -Fq 'the receipt does not attest' "$FIX/out" || return 1
+  cp "$FIX/readback-checkpoint" "$plan/checkpoint.md"
+  printf '\n' >> "$plan/checkpoint.md"
+  rc=0; "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] && grep -Fq 'the receipt does not attest' "$FIX/out" || return 1
+  printf '%s\n' "$fix_row" >> "$plan/checkpoint.md"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1
+}
+assert 'plan readback ignores a blank line before fix rows' readback_handles_fix_spacing
 
 python3 "$ROOT/tests/check-codex-adapter.py"
 python3 "$ROOT/tests/check-codex-planner.py"

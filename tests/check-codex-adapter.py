@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -107,7 +108,7 @@ class AdapterTests(unittest.TestCase):
     def invoke(self, *args, events=None, rc=0, sandbox_rc=0, linked=False, remote=None,
                execute_sandbox=False, model_commit=False, git_override=False, mission_branch="mission",
                local_ignore=False, staged_gitlink=False, deadline=None, preflight_writable=False,
-               checkout_skills=True, mcp_selection=None):
+               checkout_skills=True, mcp_selection=None, timeout_log=None):
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)
             git_env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
@@ -162,9 +163,20 @@ class AdapterTests(unittest.TestCase):
             }
             if model_commit:
                 env["FAKE_MODEL_COMMIT"] = str(model_commit)
+            env.pop("SDD_CODEX_MAX_TURN_SECONDS", None)
             if deadline is not None:
                 env["SDD_CODEX_MAX_TURN_SECONDS"] = str(deadline)
-                env["FAKE_PAUSE"] = "3"
+                if timeout_log is None:
+                    env["FAKE_PAUSE"] = "3"
+            if timeout_log is not None:
+                timeout = base / "timeout"
+                timeout.write_text(
+                    '#!/bin/bash\nprintf "%s\\n" "$@" > "$FAKE_TIMEOUT_ARGS"\n'
+                    'exec "$FAKE_REAL_TIMEOUT" "$@"\n'
+                )
+                timeout.chmod(0o755)
+                env["FAKE_TIMEOUT_ARGS"] = str(timeout_log)
+                env["FAKE_REAL_TIMEOUT"] = shutil.which("timeout")
             if preflight_writable:
                 env["FAKE_PREFLIGHT_WRITABLE"] = "1"
             if git_override:
@@ -623,6 +635,36 @@ class AdapterTests(unittest.TestCase):
         self.assertNotEqual(rc, 0)
         self.assertIn("wall-clock limit", events[-1]["result"])
         self.assertIsNone(events[-1]["estimated_cost_usd"])
+
+    def test_model_turn_limit_configuration(self):
+        cases = (
+            (None, None, 3600),
+            (7200, None, 7200),
+            (7200, 600, 600),
+            (14400, None, 14400),
+            (14400, 14400, 14400),
+            (7200, 9000, "SDD_CODEX_MAX_TURN_SECONDS"),
+            (14400, 14401, "SDD_CODEX_MAX_TURN_SECONDS"),
+            (0, None, "--max-turn-seconds"),
+            (14401, None, "--max-turn-seconds"),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            for index, (limit, deadline, expected) in enumerate(cases):
+                with self.subTest(limit=limit, deadline=deadline):
+                    timeout_log = Path(directory) / f"timeout-{index}"
+                    flags = () if limit is None else ("--max-turn-seconds", str(limit))
+                    rc, events, _, stderr = self.run_hat(
+                        "--read-only", *flags, deadline=deadline, timeout_log=timeout_log,
+                    )
+                    if isinstance(expected, int):
+                        self.assertEqual(rc, 0, stderr or events)
+                        self.assertEqual(timeout_log.read_text().splitlines()[:2], ["--kill-after=5s", f"{expected}s"])
+                    else:
+                        self.assertNotEqual(rc, 0)
+                        diagnostic = stderr or events[-1]["result"]
+                        self.assertIn(expected, diagnostic)
+                        self.assertIn("must be between 1 and ", diagnostic)
+                        self.assertFalse(timeout_log.exists())
 
     def test_model_shell_uses_an_allowlist_without_inheriting_operator_variables(self):
         for read_only in (False, True):

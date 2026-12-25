@@ -147,8 +147,8 @@ load_config() {
   [ -f "$CONFIG_FILE" ] \
     || die "$CONFIG_FILE does not exist. Run 'sdd install' at the root of the target repo."
   bash -n "$CONFIG_FILE" || die "$CONFIG_FILE has a bash syntax error"
-  # Only the selected checkout's config may opt its test suite in.
-  unset CODEX_TEST_LOOPBACK
+  # Only the selected checkout's config can opt its test suite in or set the turn ceiling.
+  unset CODEX_TEST_LOOPBACK CODEX_MAX_TURN_SECONDS
   # shellcheck disable=SC1090
   source "$CONFIG_FILE"
 
@@ -187,6 +187,11 @@ load_config() {
     *) die "CODEX_TEST_LOOPBACK must be off or on" ;;
   esac
   : "${CODEX_TEST_LOOPBACK:=off}"
+  if [[ ! "${CODEX_MAX_TURN_SECONDS-3600}" =~ ^[1-9][0-9]{0,4}$ ]] ||
+      (( ${CODEX_MAX_TURN_SECONDS-3600} > 14400 )); then
+    die "CODEX_MAX_TURN_SECONDS must be between 1 and 14400"
+  fi
+  : "${CODEX_MAX_TURN_SECONDS:=3600}"
   : "${MODEL_EXEC:=opus}"; : "${MODEL_QA:=opus}"; : "${MODEL_REVIEW:=opus}"
   : "${MODEL_DOCS:=opus}"; : "${MODEL_PUBLISH:=sonnet}"; : "${MODEL_TICKET:=sonnet}"
   : "${MODEL_KAIZEN:=opus}"
@@ -6689,7 +6694,8 @@ $role_context"
     agent="$hat"
     mcp_mode="${mcp:-<none: Codex adapter>}"
     cmd=(env "${HARNESS_ENV_UNSET[@]}" "GIT_REFLOG_ACTION=$LAST_PHASE_GIT_LABEL"
-      "$SDD_HOME/bin/sdd-codex" --model "$model" --effort "$effort" --hat "$hat")
+      "$SDD_HOME/bin/sdd-codex" --model "$model" --effort "$effort" --hat "$hat"
+      --max-turn-seconds "$CODEX_MAX_TURN_SECONDS")
     if [ "$hat" = sdd-qa ] && [ -n "$APP_URL" ]; then
       app_hostport="$(app_url_hostport "$APP_URL")" || die "Codex QA needs APP_URL with an HTTP(S) host and port"
       cmd+=(--qa-host "${app_hostport%% *}")

@@ -70,9 +70,13 @@ cannot verify a signed hard ceiling on ChatGPT subscription usage. The hard ceil
 applies to the known charges. With incomplete billing, the normal budget total uses
 `campaign known US$`. An inline Codex retry resumes the native thread ID recorded in its journal. A restarted
 runner or explicit `sdd retry` starts a fresh phase session from the on-disk artifacts.
-The adapter uses GNU `timeout` to enforce a one-hour wall-clock limit on each provider invocation, including PLAN.
-An operator can lower it with `SDD_CODEX_MAX_TURN_SECONDS` (1–3600). A timed-out turn fails and
-does not promote private commits. The time limit is not a token quota or a billing ceiling.
+The adapter uses GNU `timeout` to enforce a wall-clock limit on each provider turn.
+The default is 3600 seconds. For turns launched by the phase runner, set
+`CODEX_MAX_TURN_SECONDS` to an integer between 1 and 14400 in `.sdd/config.sh`.
+The runner ignores an inherited variable of that name. `SDD_CODEX_MAX_TURN_SECONDS`
+can lower the active ceiling. PLAN, preflight, and the sandbox probe are unaffected by the project
+setting. A timed-out turn fails and does not promote private commits. The time limit is not a token
+quota or a billing ceiling.
 
 This route uses the existing role instructions in a Codex sandbox and checks the recorded edits
 against the role's write scope. Most roles run offline. The QA proxy allows only the eligible

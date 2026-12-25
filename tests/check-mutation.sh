@@ -548,6 +548,10 @@ mut_PLAN_readback_ignored() {
   sed -i '/^gate_PLAN() {/,/^}/ s@^  plan_readback_ready || return 1$@  :@' "$1"
 }
 
+mut_RUN_codex_turn_limit_unpassed() {
+  sed -i 's/^      --max-turn-seconds "\$CODEX_MAX_TURN_SECONDS")$/      )/' "$1"
+}
+
 # A new approval with no frontmatter marker skips the anchor receipt.
 mut_APPROVE_plan_anchor_marker_opt_out() {
   sed -i '/^plan_anchor_action() {$/a\  if [ "$1" = record ] \&\& ! frontmatter_has "$MISSION_DIR/00-missao.md" plan_anchors; then return 0; fi' "$1"
@@ -8251,6 +8255,7 @@ CATALOG=(
   AUTONOMY_close_remainder_silent
   AUTONOMY_close_key_subsequence
   PLAN_readback_ignored
+  RUN_codex_turn_limit_unpassed
   APPROVE_plan_anchor_marker_opt_out
   EXEC_plan_anchor_drift_ignored
   PLAN_empty_approval
