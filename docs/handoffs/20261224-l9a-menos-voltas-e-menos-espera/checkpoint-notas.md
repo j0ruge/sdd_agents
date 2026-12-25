@@ -606,3 +606,35 @@
 - 2026-12-25 06:42 · `F3` · QA retestou no HEAD limpo `a3fc6fcd`. O Check imprimiu 1. Com e sem recibo, prep-one deu 0, rc agregado 1, executed e testemunha b. Com o log, clean-one deu 1, rc 0, suite e testemunha vazia. R5 também passou. Evidência em /tmp/sdd-qa-l9a-close.ZU5Cffwr/replay.log.
 - 2026-12-25 07:02 · `R6` · Achado 1 da r4. Preparo fora dos passos registrados deu falso verde com recibo genuíno em uma e duas capturas. Reprodução e critérios no relatório.
 - 2026-12-25 07:02 · `R7` · Achado 2 da r4. O primeiro passo do produtor do kit elimina o reúso. A fixture com a mesma checagem de sintaxe passou de suite para executed no mesmo log.
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirada a declaração literal de opções do shell → o controle de duas capturas rodou ao vivo e a sonda reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirada a declaração literal de ROOT → o controle de duas capturas rodou ao vivo e a sonda reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirada a declaração literal do marcador serial → o controle de duas capturas rodou ao vivo e a sonda reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirada a definição literal de run → o controle de duas capturas rodou ao vivo e a sonda reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: comentários e linhas vazias deixaram de ser ignorados → o controle de proveniência perdeu o reúso e reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: toda linha foi classificada como passo simples → prep-direct voltou a dar falso verde e a sonda reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: removida a marca de prefixo desconhecido → prep-direct voltou a dar falso verde e a sonda reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: desativada a leitura das declarações run → o controle de duas capturas perdeu o reúso e reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirada a exigência de prefixo reconhecido da captura → prep-direct voltou a dar falso verde e a sonda reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: permitida expansão no nome do passo → dynamic-one reutilizou o log e reprovou (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: restaurada a atribuição de continued → o controle ficou verde (rc 0), pois o valor deixou de ser lido. A linha de continuação fora da gramática já marca o prefixo como desconhecido.
+- 2026-12-25 07:21 · `R6` · R6 sabotage: cenário novo excluído do estado inicial stale → prep-direct reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: dynamic-one excluído do controle de prova ready → a sonda de captura única reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: testemunha esperada de prep-gap sem a ordem A, preparo, B → a sonda reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: expectativa de captura única restrita ao cenário antigo → prep-direct-one reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirado o preparo direto da fixture → a testemunha do produtor de prep-direct reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirado o preparo silencioso da fixture → a testemunha do produtor de prep-hidden reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: desativado o cenário de nome dinâmico → dynamic-one reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: trocado o comando do passo de nome dinâmico por um nome literal → dynamic-one reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: desativada a seleção de captura única → a testemunha do produtor reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: desativada a seleção de preparo entre capturas → a testemunha do produtor de prep-gap reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirada a chamada de preparo entre capturas → a testemunha do produtor de prep-gap reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: trocado o segundo sensor de prep-gap pelo primeiro → a testemunha do produtor reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: retirado o valor de step_name no produtor → a fixture de nome dinâmico reprovou (rc 90). A troca por last foi redundante, pois a divergência de cabeçalhos já força execução ao vivo.
+- 2026-12-25 07:21 · `R6` · R6 sabotage: removido o incremento do contador de sondas → a sonda de registro reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: removida a linha verde da regra → a sonda de registro reprovou (rc 90).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: desviado o veredito da fixture para o ramo de falha → a sonda de registro reprovou (rc 90). Baixar só os pisos do selftest preserva o grupo e seu resultado, por isso os pisos são medidos contra a perda do registro.
+- 2026-12-25 07:21 · `R6` · R6 sabotage: restaurada a grafia anterior do marcador na fixture de proveniência → o controle de recibo genuíno reprovou por executar ao vivo (rc 1).
+- 2026-12-25 07:21 · `R6` · R6 sabotage: restaurada a grafia anterior do wrapper na fixture de proveniência → o controle de recibo genuíno reprovou por executar ao vivo (rc 1).
+- 2026-12-25 07:21 · `R6` · A suíte de abertura passou em 360d915d. Antes do conserto, o selftest devolveu rc 90. Com recibo genuíno, o replay reproduziu 1 1 em duas capturas e 1 em uma, rc agregado 0, decisão suite e testemunha vazia.
+- 2026-12-25 07:21 · `R6` · Depois do conserto, os preparos invisíveis devolveram 1 0 ou 0, rc agregado 1, executed e testemunha A/B ou B, com e sem recibo. Os controles de uma e duas capturas preservaram a decisão suite e a testemunha vazia. O nome dinâmico exigiu execução ao vivo.
+- 2026-12-25 07:21 · `R6` · As sabotagens rodaram em cópia isolada, em grupos próprios, com 512 MiB por processo e teto de 55 s. Os controles passaram sob os mesmos tetos. A suíte final deu suite green, 23 passos e 1081 âncoras válidas. Os Checks de R5, F3 e R6 imprimiram 1 cada. Evidência em /tmp/sdd-r6.kuIwGK/. O reconhecimento do preflight do produtor real fica para R7.
