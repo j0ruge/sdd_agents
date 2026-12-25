@@ -2733,7 +2733,8 @@ review_suite_log_paths() (
       legacy_filename) printf '/.sdd/logs/*/review-test.log\n' ;;
       worker_filename) printf '/.sdd/logs/*/worker-review-test-*.log\n' ;;
     esac > "$repo/.gitignore"
-    git -C "$repo" add . && git -C "$repo" commit -qm 'Configure review suite logging' || return 1
+    git -C "$repo" add . &&
+      git -C "$repo" -c user.name=fixture -c user.email=fixture@example.com commit -qm 'Configure review suite logging' || return 1
     head="$(git -C "$repo" rev-parse HEAD)" || return 1
     worker review-suite "$mission_dir" "$head"
     if [ "$W_RC" != 0 ] || [ -n "$(git -C "$repo" status --porcelain --untracked-files=all)" ]; then
