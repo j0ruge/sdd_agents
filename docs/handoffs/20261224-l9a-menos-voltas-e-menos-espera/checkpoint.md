@@ -1,6 +1,6 @@
 ---
 missao: 20261224-l9a-menos-voltas-e-menos-espera
-atualizado: 2026-12-25 04:39
+atualizado: 2026-12-25 04:59
 ---
 
 # Checkpoint — Menos voltas e menos espera
@@ -17,7 +17,7 @@ atualizado: 2026-12-25 04:39
 | R2 | Preservar ordem, efeitos e cobertura integral ao projetar uma célula pelo log, conforme o achado #2 de r1 | `o=$(bash tests/check-checkpoint.sh 2>&1); a=$(grep -c '^  ok    rule: suite replay respects ordered Check inputs and single execution$' <<< "$o"); b=$(grep -c '^  ok    rule: suite replay rejects indirect partial coverage$' <<< "$o"); echo "$a $b"` → `1 1` | done | 7ec3d723 |
 | F2 | Executar a célula que conta a prova atualizada pelo sensor e repetir a jornada F2 em 30-handoff-qa.md | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: suite replay reruns a Check that reads proof written by a sensor$' <<< "$o"` → `1` | done | 7d058128 |
 | R3 | Preservar a ordem efetiva entre os sensores respondidos pela suíte, conforme o achado 1 da r2 | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: suite replay preserves sensor order with dependent captures$' <<< "$o"` → `1` | done | 15f4f006 |
-| R4 | Compartilhar a execução do sensor no fallback de projeções divergentes, conforme o achado 2 da r2 | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: suite projection mismatches share a live sensor run$' <<< "$o"` → `1` | pending | — |
+| R4 | Compartilhar a execução do sensor no fallback de projeções divergentes, conforme o achado 2 da r2 | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: suite projection mismatches share a live sensor run$' <<< "$o"` → `1` | done | 60398543 |
 
 ## Insumos dos Checks da REVIEW (opcional)
 

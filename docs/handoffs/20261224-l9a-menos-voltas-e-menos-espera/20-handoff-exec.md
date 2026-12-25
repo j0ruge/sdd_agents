@@ -2,9 +2,9 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
 status: done
-sessao: 01a2abe9-fbd0-7342-888b-5f1f777c87f8
-data: 2026-12-25 03:47
-gate: "bash tests/run-all.sh na árvore de 7d058128ccc4b901dcd9e72bc9837a722cd47d6b concluiu com suite green, 23 passos e 1081 âncoras válidas. O Check de F2 imprimiu 1. Saída em /tmp/sdd-l9a-f2.uY2rJs/suite.log."
+sessao: 01a2ac23-f7bb-7000-a638-0e26c8cc94f0
+data: 2026-12-25 04:59
+gate: "tests/run-all.sh na árvore de 60398543f6f0e4a4240514a7f929eb7d884296f4 concluiu com rc 0, suite green, 23 passos e 1081 âncoras válidas. O Check de R4 imprimiu 1. Saída em /tmp/sdd-r4.GvZP81/suite.log."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -14,14 +14,14 @@ gate: "bash tests/run-all.sh na árvore de 7d058128ccc4b901dcd9e72bc9837a722cd47
 
 ## TL;DR
 
-F2 executa ao vivo os Checks que contam linhas de arquivos. No reteste, o sensor de F2
-rodou uma vez e atualizou a prova, mesmo com o log da suíte disponível. O controle integral
-de F1 respondeu pelo log. A suíte passou e a QA volta ao percurso de F2.
+R3 exige ordem serial comprovada e passos consecutivos para reutilizar dois ou mais sensores.
+R4 agrupa as células com projeções divergentes na mesma execução ao vivo quando o replay permite partilha.
+A suíte passou. A QA deve repetir os percursos de R3 e R4 com e sem o log.
 
 ## Estado do repo
 
 - Branch `feat/l9a-menos-voltas-e-menos-espera`.
-- Último commit de implementação `7d058128`.
+- Último commit de implementação `60398543`.
 - Árvore de trabalho limpa ao fechar o EXEC.
 - Suíte `tests/run-all.sh` → `suite green`, 23 passos.
 - `E2E_CMD` está vazio. A jornada desta missão é de linha de comando.
@@ -64,28 +64,42 @@ de F1 respondeu pelo log. A suíte passou e a QA volta ao percurso de F2.
   O controle integral do F1, com A e B cobertos, deu `1 1`, rc 0, como `suite`, com a
   testemunha vazia. [Percurso da QA](30-handoff-qa.md#f2--falso-verde-ao-contar-a-prova-que-o-sensor-atualiza).
 
+### Retorno da REVIEW — rodada r2
+
+- `15f4f006` — R3 confere a ordem serial efetiva e exige passos consecutivos. Com ordem invertida,
+  cabeçalhos impressos ao fim ou um passo intermediário, o Check deu `1 0`, rc 1, decisão
+  `executed` e testemunha `a b`. O controle serial compatível deu `1 1`, rc 0, decisão
+  `suite` e testemunha vazia.
+- `60398543` — R4 avalia as projeções antes de agendar os Checks ao vivo. Na reprodução da r2,
+  as duas células deram `0` e decisão `executed`, com rc agregado 1. Com `SDD_TEST_JOBS=2`,
+  houve uma chamada ao sensor com ou sem o log. A sonda também conferiu uma terceira célula
+  respondida pelo log como `suite` e duas chamadas ao vivo com `SDD_TEST_JOBS=1`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Nove incrementos concluídos e respectivos Checks. |
+| [Checkpoint](checkpoint.md) | Onze incrementos concluídos e respectivos Checks. |
 | [Proposta de regra](proposta-anatomia-do-agente.md) | Texto dos cinco incrementos para aplicação no PR. |
 | `tests/check-gates.sh` | Controles de preservação e reabertura do veredito, incluindo a volta após reverter cada mudança. |
 | `tests/check-mutation.sh` | Mutantes que retiram as exceções e ampliam a exclusão para toda a árvore de `docs/`. |
 
 ## Boot da próxima fase
 
-Comece pelo [percurso F2](30-handoff-qa.md#f2--falso-verde-ao-contar-a-prova-que-o-sensor-atualiza).
-Rode `bash tests/check-checkpoint.sh` e confirme a asserção ancorada do checkpoint. Repita o
-bloco de terminal do F2 com e sem o log e confira `1 0`, rc 1, `executed`, testemunha `a` e
-prova `stale` nos dois caminhos. Repita o controle integral do F1 com o log, esperando `1 1`,
-rc 0, `suite` e testemunha vazia. As fixtures criam os repositórios e a suíte de teste local.
+Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md). Comece
+pelas [reproduções da r2](40-review-r2.md#reprodução). Rode `bash tests/check-checkpoint.sh`
+e confira as asserções ancoradas de R3 e R4. As sondas criam os repositórios e os logs locais.
 
-Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md). Siga a seção Verificação end-to-end com o `./bin/sdd` deste worktree. O kit usa fixtures locais e dispensa subir uma aplicação.
+- R3. Use a célula com sensores dependentes. Confira `1 0`, rc 1, `executed` e testemunha
+  `a b` quando a ordem difere ou existe um passo intermediário. O controle em ordem serial
+  compatível deve dar `1 1`, rc 0 e `suite` com testemunha vazia.
+- R4. Com `SDD_TEST_JOBS=2`, confira as duas células com `0`, rc agregado 1, `executed`
+  e uma chamada a A com e sem `--suite-log`. O controle serial usa `SDD_TEST_JOBS=1`
+  e faz uma chamada por célula divergente.
 
-Rode `./bin/sdd boot 20261224-l9a-menos-voltas-e-menos-espera REVIEW` em árvore limpa e confira o aviso, o log da suíte e o recibo `<log>.head`. Meça `time bash tests/check-checkpoint.sh --green docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/checkpoint.md --suite-log <log>` com o caminho recebido no aviso. Se o boot responder `CHECKOUT-BUSY`, registre o resultado e use as sondas dos sensores como evidência.
-
-No I5, `bash tests/check-gates.sh` com apenas as novas sondas sobre `9fba652a` saiu com rc 1. Na árvore de `4eff86fd`, os seis registros preservaram o veredito e `docs/adr/x.md`, `agents/x.md`, `review-behavior.txt`, `CHANGELOG.md` e `README.md/nested.sh` reabriram a QA. O catálogo detectou os dois mutantes do incremento com os controles verdes.
+O percurso anterior de F2 está no [handoff de QA](30-handoff-qa.md#f2--falso-verde-ao-contar-a-prova-que-o-sensor-atualiza).
+Siga a seção Verificação end-to-end do plano com o `./bin/sdd` deste worktree. O kit usa
+fixtures locais e dispensa subir uma aplicação.
 
 ## Pendências / Decisions for a Human
 
@@ -101,4 +115,4 @@ No I5, `bash tests/check-gates.sh` com apenas as novas sondas sobre `9fba652a` s
 
 ## Achados fora de escopo
 
-- Nenhum achado fora de escopo no I5.
+- Nenhum achado fora de escopo no I5 ou no R4.
