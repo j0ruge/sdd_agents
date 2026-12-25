@@ -181,11 +181,23 @@ Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md`
 ## A sonda de HUP da suíte pode acusar processos após a saída
 
 **Situação.** **A sonda de HUP da suíte pode acusar processos após a saída** —
-`tests/check-health.sh` (`POOL_LEFT`) — O TEST_CMD deu rc 1 após contar três processos com a suíte já encerrada.
+`tests/check-health.sh:2202` (`POOL_LEFT`) — O TEST_CMD deu rc 1 após contar três processos com a suíte já encerrada.
 O reteste isolado passou. Direção: registrar estado e parentesco dos processos contados quando a sonda falhar.
 Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md`
 — descoberto por `sdd-qa` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
 **Lição.** Se voltar, registrar o estado e o pai de cada processo contado antes de repetir.
 
-**Confiança.** baixa, visto uma vez.
+**Confiança.** baixa, visto uma vez. Esta nota veio direto do handoff da QA e nunca esteve no `TODO.md`.
+
+## Passo da suíte que estoura o tempo é lido como código reprovado
+
+**Situação.** Em 2026-12-25 o lint da suíte passou dos 680 s às 17:23, com zero teste reprovado e a máquina sem
+memória livre. O `gate_EXEC` leu suíte vermelha e abriu uma sessão de EXEC sem nada a consertar. A nota que ela
+escreveu deslocou uma âncora do `TODO.md`, e a suíte seguinte reprovou por isso. Custo: cerca de 50 min.
+Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r9.md`
+— descoberto por `Claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
+
+**Lição.** Repetir só o passo que estourou, uma vez, antes de abrir sessão. Vai à missão curta antes da L9b.
+
+**Confiança.** média: o estouro está no log do gate, e a falta de memória é a causa provável, sem prova.
