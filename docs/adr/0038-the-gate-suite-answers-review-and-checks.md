@@ -58,8 +58,10 @@ session opens on, with the log path. It is a statement, never a gate.
    before any Check of that call runs. The reader validates the entire cell before preparing a
    projection. It accepts contiguous captures with complete slices, followed by literal `grep -c`
    counts of captured output and an optional `echo` of variables. Multiple captures require a
-   suite that records `sdd:suite-order-v1 serial` before the first step and consecutive steps in
-   capture order. It evaluates the counts before scheduling live Checks.
+   suite that records `sdd:suite-order-v1 serial` before the first step. The captures must
+   start at the first declared and logged step, then follow consecutive steps in capture
+   order. A preceding step can prepare inputs the Check would not see during live execution.
+   The reader evaluates the counts before scheduling live Checks.
    Counting lines in a file requires live execution because the sensor
    can update the file before the count.
    Other cells and projections that differ from the expected value follow the same live execution

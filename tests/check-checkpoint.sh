@@ -140,7 +140,8 @@
 # The log must end in suite green. Only `x=$(bash tests/check-S.sh 2>&1)` and plain, unambiguous
 # steps in the checkout's tests/run-all.sh are replayed. The whole row must be a projection:
 # contiguous sensor captures, then literal grep counts of captured output and optionally an echo
-# of their results. File counts require a live run because the sensor can update the file.
+# of their results. Multiple captures must start at the first serial suite step and follow
+# consecutive steps. File counts require a live run because the sensor can update the file.
 # Other rows and divergent projections enter the same live scheduler, including sensor sharing.
 # The initial tree is sampled once before any Check runs.
 #
@@ -2291,7 +2292,7 @@ red_wave() {
   wait ${POOL_PIDS[@]+"${POOL_PIDS[@]}"}
 }
 
-# suite_ranges <run-all.sh> <log> — path, inclusive range and serial flag per usable step.
+# suite_ranges <run-all.sh> <log> — path, inclusive range and first serial step flag per usable step.
 # The simple source form allows a sensor to be replayed. Other run calls only mark step boundaries.
 # Use the full ANSI header, as killer_of does in the mutation catalogue.
 suite_ranges() {
@@ -2338,7 +2339,7 @@ suite_ranges() {
           next_step = order[i + 1]
           if (following[step] != next_step || seen[next_step] != 1) continue
         } else if (step != previous) continue
-        printf "%s\t%d\t%d\t%d\n", sensor, start[step], end[step], serial
+        printf "%s\t%d\t%d\t%d\n", sensor, start[step], end[step], (serial && i == 1 && following[""] == step)
       }
     }' "$1" "$2"
 }
@@ -2362,7 +2363,7 @@ suite_count_tail() {
 # divergent projections can share a live sensor run with the other rows that need it.
 red_suite() {
   local ranges dirt script first last nf id st chk n=0 cmd sensor key replay cleanup
-  local order serial previous_last out rc got
+  local starts_suite serial_start='' previous_last out rc got
   local -A available=() sliced=()
   [[ "$suite_log" == /* ]] || suite_log="$PWD/$suite_log"
   [ -f "$suite_log" ] && [ -r "$suite_log" ] && [ -f "$suite_log.head" ] || return 0
@@ -2379,9 +2380,9 @@ red_suite() {
   # shellcheck disable=SC2064
   trap "$cleanup" EXIT
   suite_dir="$(realpath -e -- "$suite_dir")" || return 0
-  while IFS=$'\t' read -r script first last order; do
+  while IFS=$'\t' read -r script first last starts_suite; do
     available["$script"]="$first,$last"
-    serial="$order"
+    if [ "$starts_suite" = 1 ]; then serial_start="$script"; fi
   done <<< "$ranges"
   while IFS=$'\t' read -r nf id st chk; do
     [ "${nf:-0}" -eq 7 ] && [ "$st" = "done" ] || continue
@@ -2389,14 +2390,15 @@ red_suite() {
     red_cell "$chk" || continue
     red_asks "$RED_CMD"
     [ "${#RED_ASKS[@]}" -gt 0 ] && suite_count_tail "$RED_TAIL" || continue
+    # A preceding suite step can change the inputs even when the captures are adjacent.
+    if [ "${#RED_ASKS[@]}" -gt 1 ] &&
+       [ "${RED_ASKS[0]}" != "bash $serial_start 2>&1" ]; then continue; fi
     cmd="$RED_CMD"; previous_last=''
     for sensor in "${RED_ASKS[@]}"; do
       key="${sensor#bash }"; script="${key% 2>&1}"
       if [ "$key" = "$script" ] || [ -z "${available[$script]:-}" ]; then continue 2; fi
       first="${available[$script]%,*}"; last="${available[$script]#*,}"
-      # A buffered log retains declaration order. Only adjacent serial steps
-      # establish the order of the Check without an intervening suite step.
-      if [ -n "$previous_last" ] && (( serial != 1 || first != previous_last + 2 )); then continue 2; fi
+      if [ -n "$previous_last" ] && (( first != previous_last + 2 )); then continue 2; fi
       previous_last="$last"
       key="${script##*/}"
       if [ -z "${sliced[$key]:-}" ]; then
@@ -2744,7 +2746,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=502
+PROBE_FLOOR=503
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -2756,7 +2758,7 @@ fail_rc() { [ "$SELFTEST_RC" -eq 0 ] && SELFTEST_RC="$1"; return 0; }
 # selftest green (the sabotage pass of lote 8, 2026-10-15). Tight, like PROBE_FLOOR, and the same
 # shape as rule_end in check-todo.sh.
 RULE_LINES=0
-RULE_FLOOR=20
+RULE_FLOOR=21
 rule_ok() { pass "rule: $1"; RULE_LINES=$((RULE_LINES + 1)); }
 
 probe() { # probe <desc> <want_rc> <want_text|-> <target> [mode [arg…]]
@@ -3695,6 +3697,7 @@ suite_sensor_order_fixture() (
   local a='o=$(bash tests/check-a.sh 2>&1)' b='p=$(bash tests/check-b.sh 2>&1)'
   local counts='x=$(grep -c "^  ok    first$" <<< "$o"); y=$(grep -c "^  ok    second$" <<< "$p"); echo "$x $y"'
   local -a args
+  shift
   dir="docs/handoffs/$mission"; table="$dir/checkpoint.md"
   mkdir -p "$repo/$dir" "$repo/tests" "$repo/.sdd" || exit 1
   CDPATH='' cd "$repo" || exit 1
@@ -3702,13 +3705,20 @@ suite_sensor_order_fixture() (
     git config user.email fixture@example.invalid && git config core.hooksPath /dev/null || exit 1
   printf '%s\n' '/.sdd/logs/' > .gitignore
   printf '%s\n' 'PROJECT_NAME=fixture' 'DEFAULT_BRANCH=main' 'TEST_CMD="bash tests/run-all.sh"' > .sdd/config.sh
-  printf 'echo a >> %q\necho stale > proof.txt\necho "  ok    first"\n' "$witness" > tests/check-a.sh
   printf 'echo b >> %q\nif grep -qx ready proof.txt; then echo "  ok    second"; else echo "  ok    other"; fi\n' \
     "$witness" > tests/check-b.sh
-  for scenario in reversed buffered gap compatible; do
+  for scenario in "$@"; do
     captures="$a; $b"; producer_runs=$'b\na'; live_runs=$'a\nb'; got='1 0'; expected_rc=1
+    printf 'echo a >> %q\necho "  ok    first"\n' "$witness" > tests/check-a.sh
+    printf 'ready\n' > proof.txt
     case "$scenario" in
-      gap) producer_runs=$'a\nb' ;;
+      prep|prep-unlisted|prep-silent)
+        producer_runs=$'prepare\na\nb'; printf 'stale\n' > proof.txt ;;
+      control) producer_runs=$'a\nb'; got='1 1'; expected_rc=0 ;;
+      *) printf '%s\n' 'echo stale > proof.txt' >> tests/check-a.sh ;;
+    esac
+    case "$scenario" in
+      gap) producer_runs=$'a\nprepare\nb' ;;
       compatible) captures="$b; $a"; live_runs=$'b\na'; got='1 1'; expected_rc=0 ;;
     esac
     {
@@ -3720,7 +3730,14 @@ suite_sensor_order_fixture() (
       else
         printf '%s\n' 'echo "sdd:suite-order-v1 serial"' \
           'run() { printf "\n\033[1m▸ %s\033[0m\n" "$1"; bash "$2"; }'
-        if [ "$scenario" = gap ]; then
+        case "$scenario" in
+          prep) printf '%s\n' 'run "prepare" "$ROOT/tests/reset.sh"' ;;
+          prep-unlisted) printf '%s\n' 'run prepare "$ROOT/tests/reset.sh"' ;;
+          prep-silent) printf '%s\n' 'run "prepare" "$ROOT/tests/reset.sh" >/dev/null' ;;
+        esac
+        if [[ "$scenario" == prep* || "$scenario" == control ]]; then
+          printf '%s\n' 'run "first" "$ROOT/tests/check-a.sh"' 'run "last" "$ROOT/tests/check-b.sh"'
+        elif [ "$scenario" = gap ]; then
           printf '%s\n' 'run "first" "$ROOT/tests/check-a.sh"' 'run "reset" "$ROOT/tests/reset.sh"' \
             'run "last" "$ROOT/tests/check-b.sh"'
         else
@@ -3729,8 +3746,7 @@ suite_sensor_order_fixture() (
       fi
       printf '%s\n' 'git restore -- proof.txt' 'printf "\n\033[32m\033[1msuite green\033[0m\n"'
     } > tests/run-all.sh
-    printf '%s\n' 'echo ready > proof.txt' > tests/reset.sh
-    printf 'ready\n' > proof.txt
+    printf 'echo prepare >> %q\necho ready > proof.txt\n' "$witness" > tests/reset.sh
     cp_head "$table"
     cp_row "$table" I1 "\`$captures; $counts\` → \`1 1\`"
     git add -A && git commit -qm fixture && sha="$(git rev-parse HEAD)" || exit 1
@@ -3738,7 +3754,8 @@ suite_sensor_order_fixture() (
     note="$(bash "$ROOT/bin/sdd-worker" review-suite "$dir" "$sha" 2>"$box/producer")" ||
       { cat "$box/producer"; exit 1; }
     log="$(sed -n 's/^  its output: //p' <<< "$note")"
-    if [ ! -f "$log.head" ] || [ "$(cat "$witness")" != "$producer_runs" ]; then
+    if [ "$(cat "$log.head" 2>/dev/null)" != "$sha tests/run-all.sh" ] ||
+       [ "$(cat "$witness")" != "$producer_runs" ]; then
       printf 'suite sensor order %s: incorrect producer evidence\n%s\n' "$scenario" "$note"
       exit 1
     fi
@@ -3746,13 +3763,13 @@ suite_sensor_order_fixture() (
       args=(); decision=executed; ran="$live_runs"; rc=0
       if [ "$option" = suite ]; then
         args=(--suite-log "$log")
-        if [ "$scenario" = compatible ]; then decision=suite; ran=''; fi
+        if [ "$scenario" = compatible ] || [ "$scenario" = control ]; then decision=suite; ran=''; fi
       fi
       git restore -- proof.txt || exit 1
       : > "$witness"
       output="$(SDD_TEST_JOBS=1 bash "$SELF_PATH" --green "$table" --review "$mission" "${args[@]}" 2>&1)" || rc=$?
       if [ "$rc" != "$expected_rc" ] || [ "$(cat "$witness")" != "$ran" ] ||
-         ! grep -qF "\"decision\":\"$decision\"" <<< "$output" || ! grep -qF "\"got\":\"$got\"" <<< "$output"; then
+         ! grep -qF "\"decision\":\"$decision\"" <<< "$output" || ! grep -qF "\"got\":\"$got\",\"rc\":0" <<< "$output"; then
         printf 'suite sensor order %s %s: expected rc %s and runs [%s], got rc %s and runs [%s]\n%s\n' \
           "$scenario" "$option" "$expected_rc" "$ran" "$rc" "$(cat "$witness")" "$output"
         failed=1
@@ -5548,10 +5565,18 @@ ARGV
   fi
 
   PROBES=$((PROBES + 1))
-  if suite_sensor_order_fixture "$box/sensor-order"; then
+  if suite_sensor_order_fixture "$box/sensor-order" reversed buffered gap compatible; then
     rule_ok 'suite replay preserves sensor order with dependent captures'
   else
     fail 'rule: suite replay preserves sensor order with dependent captures'
+    FAILS=$((FAILS + 1)); fail_rc 90
+  fi
+
+  PROBES=$((PROBES + 1))
+  if suite_sensor_order_fixture "$box/sensor-prefix" prep prep-unlisted prep-silent control; then
+    rule_ok 'suite replay rejects state prepared before captured sensors'
+  else
+    fail 'rule: suite replay rejects state prepared before captured sensors'
     FAILS=$((FAILS + 1)); fail_rc 90
   fi
 

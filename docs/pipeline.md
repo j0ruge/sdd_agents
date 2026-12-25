@@ -520,7 +520,9 @@ and `bash tests/run-all.sh`. A commit-only receipt makes the Check run live. The
 starts with contiguous merged-output captures, each with a complete slice. Its remaining commands
 are literal `grep -c` counts of captured output, optionally followed by `echo` of variables.
 When a Check captures multiple sensors, the log must carry `sdd:suite-order-v1 serial` before
-the first step, and the captures must follow consecutive suite steps in execution order.
+the first step. The captures must start at the first step declared by the suite and recorded
+in the log, then follow consecutive steps in execution order. A preceding step can prepare
+state that the Check would never see when run on its own.
 A Check that counts lines in a file runs live so it can see any file updates made by its sensor.
 The reader compares the projected counts with the expected output before scheduling live Checks.
 Ineligible Checks and divergent projections follow the same live execution path, including
