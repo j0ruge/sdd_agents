@@ -2,9 +2,9 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
 status: done
-sessao: 01a2ad94-69b3-7e92-9dfe-0f3bebfd8f38
-data: 2026-12-25 11:37
-gate: "tests/run-all.sh na árvore de 17fc305bd5ee79a105faead363b3fdd54d23006f deu rc 0, suite green em 23 passos e 1080 âncoras válidas. Checks F5, R9 e R10 deram 1 cada. Saída em /tmp/sdd-r10.2tiQBcJi/suite.log."
+sessao: 01a2adb8-8b5e-7ac1-8ddb-0a3ca0bb351b
+data: 2026-12-25 12:16
+gate: "tests/run-all.sh na árvore de 822105a1381d5eadf5467bafc065f5cf7efa4b04 deu rc 0, suite green em 23 passos e 1080 âncoras válidas. A asserção do Check F6 apareceu uma vez. Saída em /tmp/sdd-f6.k2jJgvzb/suite-final.log."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -14,15 +14,14 @@ gate: "tests/run-all.sh na árvore de 17fc305bd5ee79a105faead363b3fdd54d23006f d
 
 ## TL;DR
 
-R10 fixa uma amostra de recibo emitido antes do inventário de consertos.
-O sensor confirma o aceite do recibo original e o aceite após acrescentar um conserto.
-O controle com a alteração de formatação da r6 falha na nova sonda. F5, R9 e a suíte passaram.
-A QA deve repetir os três Checks no mesmo sensor e registrar o SHA avaliado.
+F6 faz o worker conferir se o Git ignora o caminho de log que acabou de gerar.
+Quando só o nome antigo é ignorado, a suíte escreve em stderr e o checkout permanece limpo.
+O reteste pelo verbo público e a suíte completa passaram. A QA deve repetir a jornada de F6.
 
 ## Estado do repo
 
 - Branch `feat/l9a-menos-voltas-e-menos-espera`.
-- Último commit da EXEC antes deste registro `17fc305b`.
+- Último commit da EXEC antes deste registro `822105a1`.
 - Suíte `tests/run-all.sh` → `suite green`, 23 passos e 1080 âncoras válidas.
 - `E2E_CMD` está vazio. A jornada desta missão usa a linha de comando.
 
@@ -159,11 +158,24 @@ A QA deve repetir os três Checks no mesmo sensor e registrar o SHA avaliado.
   suíte aceitou a entrada e também a versão com uma linha de conserto precedida por um separador.
   Os Checks F5, R9 e R10 imprimiram `1` cada.
 
+### Retorno da QA — F6
+
+- `822105a1` — O worker consulta o Git sobre o caminho reservado antes de gravar a saída.
+  Quando o caminho aparece no status, descarta o arquivo vazio e encaminha a saída da suíte para stderr.
+  A sonda isolada falhou com rc 1 antes do conserto e passou depois. O reteste pelo verbo público deu
+  rc 0 e checkout limpo com a pasta ignorada e com a regra restrita a `review-test.log`.
+  O primeiro alvo publicou o aviso com o SHA e um log que contém `SUITE_OK`. O segundo imprimiu
+  `SUITE_OK` em stderr, com stdout vazia. A sonda também passou com uma regra só para
+  `worker-review-test-*.log`. Na execução sem log, uma suíte com rc 7 preservou esse código
+  e uma suíte que criou arquivo não rastreado foi recusada com rc 1.
+  A primeira corrida da suíte completa registrou `kit-touched` durante o ajuste das âncoras do TODO.
+  A corrida com a árvore estabilizada passou em 23 passos e validou as 1080 âncoras.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Oito incrementos concluídos e respectivos Checks. |
+| [Checkpoint](checkpoint.md) | Nove incrementos concluídos e respectivos Checks. |
 | [Proposta de regra](proposta-anatomia-do-agente.md) | Texto para avaliação no PR, sujeito à decisão 11 da missão. |
 | `tests/check-codex-runner.sh` | Regressões de F5, R9 e R10 e controles do recibo com `snapshot`, `record` e `check`. |
 | `/tmp/sdd-f5.48GU0SLy/sensor-red.log` e `/tmp/sdd-f5.48GU0SLy/qa-red.log` | Falha do sensor e reprodução antes do conserto. |
@@ -175,10 +187,18 @@ A QA deve repetir os três Checks no mesmo sensor e registrar o SHA avaliado.
 | `tests/fixtures/plan-readback-before-inventory/` | Os quatro arquivos históricos usados por R10. |
 | `/tmp/sdd-r10.2tiQBcJi/suite.log` | Suíte com os três Checks de recibo verdes. |
 | `/tmp/sdd-r10.2tiQBcJi/probe-mutant.log` e `/tmp/sdd-r10.2tiQBcJi/sabotage.log` | Controle de formatação da r6 e sabotações por linha. |
+| `tests/check-worker.sh` | Regressão de F6 com três regras de exclusão do Git. |
+| `/tmp/sdd-f6.k2jJgvzb/probe-red.log`, `/tmp/sdd-f6.k2jJgvzb/qa-red.log` e `/tmp/sdd-f6.k2jJgvzb/qa-green.log` | Falha da sonda e percurso público antes e depois do conserto. |
+| `/tmp/sdd-f6.k2jJgvzb/suite-final.log` | Suíte completa na árvore estabilizada. |
 
 ## Boot da próxima fase
 
 Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md).
+Rode `bash tests/check-worker.sh` na raiz do kit e confira a asserção do Check F6. Repita o
+[percurso de F6](30-handoff-qa.md#f6--o-log-do-review-suite-suja-o-checkout-e-reprova-uma-suíte-verde) pelo verbo público em alvos temporários.
+Espere rc 0 e checkout limpo nos dois alvos. Com a pasta ignorada, confira o aviso com SHA e log.
+Com só `review-test.log` ignorado, confira `SUITE_OK` em stderr e stdout vazia.
+
 Na raiz do kit, rode `bash tests/check-codex-runner.sh` e confirme as três asserções dos Checks F5, R9 e R10.
 Para percorrer R10 pelo terminal, copie `tests/fixtures/plan-readback-before-inventory/` para uma pasta
 temporária e rode `python3 -B bin/sdd-plan-readback.py check <cópia>`. Espere rc 0. Acrescente ao
