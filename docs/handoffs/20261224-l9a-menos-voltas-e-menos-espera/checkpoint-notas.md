@@ -740,3 +740,32 @@
 - 2026-12-25 10:46 · `EXEC` · Gate da suíte recuperado em `c0da4c4f`. A sonda reproduziu o pipe quebrado na aprovação estável também na base `27063132`. A fixture agora lê a confirmação e mantém as recusas por mudança de SHA. `tests/run-all.sh` deu suite green em 23 passos, com 1080 âncoras válidas. Evidências em `/tmp/sdd-l9a-gate.SaqOJ9Bp/`.
 - 2026-12-25 10:59 · `QA` · Revalidação de R9 em `e1478b58d7a4eed14625350c6d39651e90cd3f95`. As fixtures de F5 e R8 deram 0 1, a matriz F5 deu 0 0 0 1 1 e os dois Checks imprimiram 1. Quatro jornadas de terminal e suíte de abertura verdes. Evidências em `/tmp/sdd-qa-l9a-r9.xhBc2j8M/`.
 - 2026-12-25 11:19 · `R10` · r6 achado 1. Fixar no sensor um recibo anterior a R9. Uma mudança de formatação fez esse recibo dar rc 1 com as quatro sondas verdes.
+- 2026-12-25 11:37 · `R10` · R10 sabotage: `tests/check-codex-runner.sh:860` sem comentário de proveniência → só texto, sem efeito na execução.
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/check-codex-runner.sh:861 → execução interrompida (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/check-codex-runner.sh:862 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada da verificação original → contagem da asserção original caiu de 1 para 0.
+- 2026-12-25 11:37 · `R10` · R10 sabotage: separador sem conserto em tests/check-codex-runner.sh:864 → FAIL  plan readback verifies receipts issued before the fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada da verificação após o conserto → Check de R10 caiu de 1 para 0.
+- 2026-12-25 11:37 · `R10` · R10 sabotage: `tests/check-codex-runner.sh:866` sem linha em branco separadora → só layout do script, sem efeito na execução.
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/00-missao.md:1 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/00-missao.md:2 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/00-missao.md:3 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/00-missao.md:4 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/00-missao.md:5 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/00-missao.md:6 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/01-plano.md:1 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/03-leitura-independente.md:1 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/03-leitura-independente.md:2 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/03-leitura-independente.md:3 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/03-leitura-independente.md:4 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/03-leitura-independente.md:5 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/03-leitura-independente.md:6 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/checkpoint.md:1 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/checkpoint.md:2 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/checkpoint.md:3 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/checkpoint.md:4 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/checkpoint.md:5 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada de tests/fixtures/plan-readback-before-inventory/checkpoint.md:6 → FAIL  plan readback verifies the original receipt without a fix inventory (rc 1).
+- 2026-12-25 11:37 · `R10` · R10 sabotage: mudança de formatação da r6 na cópia do leitor → recibo original recusado pela nova sonda, rc 1.
+- 2026-12-25 11:37 · `R10` · R10 sabotage: retirada das variantes de espaçamento para o recibo antigo com conserto após dois separadores → original aceito e segunda asserção recusada, rc 1.
+- 2026-12-25 11:37 · `R10` · Implementação `17fc305b`. F5, R9 e R10 deram 1 cada. Suíte inicial e final verdes. A final teve 23 passos e 1080 âncoras válidas. O aviso de linha em branco no fim da fixture é esperado, pois ela integra o recibo histórico. Evidências em `/tmp/sdd-r10.2tiQBcJi/`.

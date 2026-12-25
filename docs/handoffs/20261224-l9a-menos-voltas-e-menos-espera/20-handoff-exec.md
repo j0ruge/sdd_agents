@@ -2,9 +2,9 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
 status: done
-sessao: 01a2ad62-836a-7121-b889-798e30f491b8
-data: 2026-12-25 10:46
-gate: "tests/run-all.sh na árvore do commit c0da4c4f7f380ba4aa53fbfba03229002756d8bb deu rc 0, suite green em 23 passos, com 1080 âncoras válidas. Saída em /tmp/sdd-l9a-gate.SaqOJ9Bp/suite-fixed.log."
+sessao: 01a2ad94-69b3-7e92-9dfe-0f3bebfd8f38
+data: 2026-12-25 11:37
+gate: "tests/run-all.sh na árvore de 17fc305bd5ee79a105faead363b3fdd54d23006f deu rc 0, suite green em 23 passos e 1080 âncoras válidas. Checks F5, R9 e R10 deram 1 cada. Saída em /tmp/sdd-r10.2tiQBcJi/suite.log."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -14,15 +14,15 @@ gate: "tests/run-all.sh na árvore do commit c0da4c4f7f380ba4aa53fbfba0322900275
 
 ## TL;DR
 
-R9 recusa a linha em branco acrescentada antes de F ou R já presente no recibo.
-O reteste de F5 manteve `0 0 0 1 1`. O Check de R9 imprimiu `1` e a suíte completa passou.
-A simulação de aprovação do worker agora lê a confirmação enviada pelo procedimento.
-A QA deve repetir R9 e F5 e registrar o SHA avaliado.
+R10 fixa uma amostra de recibo emitido antes do inventário de consertos.
+O sensor confirma o aceite do recibo original e o aceite após acrescentar um conserto.
+O controle com a alteração de formatação da r6 falha na nova sonda. F5, R9 e a suíte passaram.
+A QA deve repetir os três Checks no mesmo sensor e registrar o SHA avaliado.
 
 ## Estado do repo
 
 - Branch `feat/l9a-menos-voltas-e-menos-espera`.
-- Último commit da EXEC antes deste registro `c0da4c4f`.
+- Último commit da EXEC antes deste registro `17fc305b`.
 - Suíte `tests/run-all.sh` → `suite green`, 23 passos e 1080 âncoras válidas.
 - `E2E_CMD` está vazio. A jornada desta missão usa a linha de comando.
 
@@ -150,26 +150,45 @@ A QA deve repetir R9 e F5 e registrar o SHA avaliado.
   A suíte inicial passou no commit `d117ea03`, confirmando a intermitência. A suíte
   após o conserto deu suite green em 23 passos, com 1080 âncoras válidas. A alteração ficou no sensor.
 
+### Retorno da REVIEW — rodada r6
+
+- `17fc305b` — R10. A suíte copia os três artefatos e o recibo da reprodução para uma pasta temporária.
+  O recibo foi emitido pelo leitor de `1cb63dc0`. A linha em branco final do checkpoint integra a amostra.
+  As quatro sondas da versão anterior passaram mesmo com a alteração de formatação da r6. Com a
+  entrada fixa, essa alteração fez a verificação original falhar com rc 1. O leitor em execução na
+  suíte aceitou a entrada e também a versão com uma linha de conserto precedida por um separador.
+  Os Checks F5, R9 e R10 imprimiram `1` cada.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Sete incrementos concluídos e respectivos Checks. |
+| [Checkpoint](checkpoint.md) | Oito incrementos concluídos e respectivos Checks. |
 | [Proposta de regra](proposta-anatomia-do-agente.md) | Texto para avaliação no PR, sujeito à decisão 11 da missão. |
-| `tests/check-codex-runner.sh` | Regressões de R9 e F5 e controles do recibo com `snapshot`, `record` e `check`. |
+| `tests/check-codex-runner.sh` | Regressões de F5, R9 e R10 e controles do recibo com `snapshot`, `record` e `check`. |
 | `/tmp/sdd-f5.48GU0SLy/sensor-red.log` e `/tmp/sdd-f5.48GU0SLy/qa-red.log` | Falha do sensor e reprodução antes do conserto. |
 | `/tmp/sdd-f5.48GU0SLy/qa-green.log` e `/tmp/sdd-f5.48GU0SLy/suite-green.log` | Reteste da jornada e suíte após o conserto. |
 | `/tmp/sdd-r9.WPurmgtY/probe-red.log` e `/tmp/sdd-r9.WPurmgtY/suite-green.log` | Sonda de R9 antes do conserto e suíte após o conserto. |
 | `/tmp/sdd-r9.WPurmgtY/review-green.log`, `/tmp/sdd-r9.WPurmgtY/f5-green.log` e `/tmp/sdd-r9.WPurmgtY/sabotage.log` | Retestes de R9 e F5 e resultados das sabotações. |
 | `/tmp/sdd-l9a-gate.SaqOJ9Bp/red.log`, `/tmp/sdd-l9a-gate.SaqOJ9Bp/red-base.log` e `/tmp/sdd-l9a-gate.SaqOJ9Bp/green.log` | Reprodução da aprovação estável e controles antes e depois da correção. |
 | `/tmp/sdd-l9a-gate.SaqOJ9Bp/suite-fixed.log` | Suíte completa após a correção da fixture. |
+| `tests/fixtures/plan-readback-before-inventory/` | Os quatro arquivos históricos usados por R10. |
+| `/tmp/sdd-r10.2tiQBcJi/suite.log` | Suíte com os três Checks de recibo verdes. |
+| `/tmp/sdd-r10.2tiQBcJi/probe-mutant.log` e `/tmp/sdd-r10.2tiQBcJi/sabotage.log` | Controle de formatação da r6 e sabotações por linha. |
 
 ## Boot da próxima fase
 
 Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md).
-Na raiz do kit, repita a [reprodução de R9](40-review-r5.md#reprodução-de-r9) com F5 e R8.
-Em cada caso, `python3 -B bin/sdd-plan-readback.py check <pasta>` deve dar rc 0 no original e rc 1 após acrescentar somente a linha em branco.
-Repita o [bloco de F5](30-handoff-qa.md#f5--o-recibo-recusa-um-fix-após-uma-linha-em-branco-já-aprovada) e confirme `0 0 0 1 1`. Rode `bash tests/check-codex-runner.sh` para confirmar as duas asserções e registre o SHA avaliado no handoff da QA. As jornadas usam pastas temporárias. Para o escopo ativo, siga a decisão 11 de [00-missao.md](00-missao.md#decisões-do-grill-não-re-litigar).
+Na raiz do kit, rode `bash tests/check-codex-runner.sh` e confirme as três asserções dos Checks F5, R9 e R10.
+Para percorrer R10 pelo terminal, copie `tests/fixtures/plan-readback-before-inventory/` para uma pasta
+temporária e rode `python3 -B bin/sdd-plan-readback.py check <cópia>`. Espere rc 0. Acrescente ao
+`checkpoint.md` da cópia uma linha em branco seguida de `| F1 | repair | true | pending | — |`
+e rode o mesmo comando. Espere rc 0. Para R9, repita a
+[reprodução da r5](40-review-r5.md#reprodução-de-r9) com F5 e R8 e espere rc 0 no original e rc 1 com
+o separador extra antes do conserto já aprovado. Para F5, repita a
+[jornada de QA](30-handoff-qa.md#f5--o-recibo-recusa-um-fix-após-uma-linha-em-branco-já-aprovada)
+e espere `0 0 0 1 1`. Registre o SHA avaliado no handoff da QA. Para o escopo ativo, siga a
+decisão 11 de [00-missao.md](00-missao.md#decisões-do-grill-não-re-litigar).
 
 ## Pendências / Decisions for a Human
 
