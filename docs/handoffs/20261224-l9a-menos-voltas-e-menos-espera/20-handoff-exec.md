@@ -1,10 +1,10 @@
 ---
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
-status: blocked
+status: done
 sessao: 01a2adcf-5f0a-7b02-a12b-929a7132a68c
-data: 2026-12-25 12:34
-gate: "Gate EXEC vermelho na sonda de F6, com Author identity unknown. A sonda isolada deu rc 1 sem identidade Git e rc 0 com identidade de fixture. A repetição local de tests/run-all.sh em 263a1387835462b9baba81ec5e2f90cf3f24841e deu rc 0 com 23 passos registrados."
+data: 2026-12-25 14:23
+gate: "tests/run-all.sh em 6958b9ef deu rc 0 (suite green) sem configuração Git pessoal, rodada pelo worker. A sonda de F6 passou de rc 1 a rc 0 nesse ambiente."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -14,9 +14,9 @@ gate: "Gate EXEC vermelho na sonda de F6, com Author identity unknown. A sonda i
 
 ## TL;DR
 
-F6 está bloqueado. O Git recusou o commit de preparação da fixture no gate EXEC.
-A sonda isolada reproduziu a falha e passou com uma identidade fictícia de teste.
-Para retomar a QA, a fixture precisa criar o commit em um ambiente sem configuração Git pessoal.
+F6 está feito. O conserto é `822105a1`, e `6958b9ef` deu autor fictício ao commit da sonda dele.
+O dono autorizou o worker a aplicar essa linha e a relançar a corrida em 2026-12-25.
+A suíte inteira passou em `6958b9ef` sem configuração Git pessoal.
 
 ## Estado do repo
 
@@ -185,6 +185,10 @@ no ambiente. A repetição com identidade fictícia fornecida só ao processo de
 cenários. A repetição local da suíte também aprovou a asserção de F6.
 Os logs e códigos de saída estão em `/tmp/sdd-f6-gate.JvH0GzbM/`.
 
+**Desbloqueado.** `6958b9ef` passou a identidade de fixture ao commit da sonda. Com
+`GIT_CONFIG_GLOBAL=/dev/null` e `GIT_CONFIG_NOSYSTEM=1`, `tests/check-worker.sh` deu rc 1 antes e
+rc 0 depois, e `tests/run-all.sh` deu rc 0.
+
 ## Artefatos
 
 | Arquivo | O que contém |
@@ -207,8 +211,7 @@ Os logs e códigos de saída estão em `/tmp/sdd-f6-gate.JvH0GzbM/`.
 
 ## Boot da próxima fase
 
-A retomada depende do desbloqueio de F6. Configure a identidade fictícia no commit da fixture e
-repita a sonda sem configuração Git pessoal. Depois do gate EXEC verde, siga o percurso abaixo.
+F6 está desbloqueado e a suíte está verde. Siga o percurso abaixo.
 
 Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md).
 Rode `bash tests/check-worker.sh` na raiz do kit e confira a asserção do Check F6. Repita o
