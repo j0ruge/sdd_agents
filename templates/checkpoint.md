@@ -35,7 +35,9 @@ atualizado: <YYYY-MM-DD HH:MM>
 > um sensor. Com `--suite-log <log>`, só vale o resultado de um passo simples quando o recibo
 > identifica o produtor `tests/run-all.sh` no mesmo commit e com a árvore limpa. Mesmo uma captura
 > única precisa começar no primeiro passo declarado e registrado da suíte serial. As capturas
-> seguintes precisam corresponder a passos consecutivos. A célula pode contar a saída capturada.
+> seguintes precisam corresponder a passos consecutivos. Antes de uma captura, o leitor só aceita
+> declarações literais de configuração e chamadas simples de sensores. Um comando desconhecido
+> exige execução ao vivo mesmo que não deixe cabeçalho. A célula pode contar a saída capturada.
 > Se contar linhas de um arquivo, roda ao vivo para ler o estado
 > deixado pelo sensor. Se o log não responder, o sensor roda.
 > O sensor é o `tests/check-checkpoint.sh --check <este checkpoint>` do kit (pelo caminho do kit).
