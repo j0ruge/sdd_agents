@@ -2719,6 +2719,37 @@ CHECKPOINT
   done
 }
 
+review_suite_log_paths() (
+  local scenario repo mission_dir head note_log
+  for scenario in directory legacy_filename worker_filename; do
+    repo="$BOX/review-suite-log-$scenario"
+    mission_dir="$repo/docs/handoffs/20990300-review-log"
+    git init -q --template= "$repo" &&
+      mkdir -p -- "$repo/.sdd" "$mission_dir" || return 1
+    printf '%s\n' 'PROJECT_NAME=review_log_fixture' 'DEFAULT_BRANCH=develop' 'TEST_CMD="echo SUITE_OK"' > "$repo/.sdd/config.sh"
+    printf '# Fixture mission\n' > "$mission_dir/00-missao.md"
+    case "$scenario" in
+      directory) printf '/.sdd/logs/\n' ;;
+      legacy_filename) printf '/.sdd/logs/*/review-test.log\n' ;;
+      worker_filename) printf '/.sdd/logs/*/worker-review-test-*.log\n' ;;
+    esac > "$repo/.gitignore"
+    git -C "$repo" add . && git -C "$repo" commit -qm 'Configure review suite logging' || return 1
+    head="$(git -C "$repo" rev-parse HEAD)" || return 1
+    worker review-suite "$mission_dir" "$head"
+    if [ "$W_RC" != 0 ] || [ -n "$(git -C "$repo" status --porcelain --untracked-files=all)" ]; then
+      printf '  review-suite %s: rc=%s\n%s\n%s\n' "$scenario" "$W_RC" "$W_OUT" "$W_ERR" >&2
+      return 1
+    fi
+    if [ "$scenario" = legacy_filename ]; then
+      [ -z "$W_OUT" ] && grep -qxF SUITE_OK <<< "$W_ERR" || return 1
+    else
+      grep -Fq "TEST_CMD already ran green on this commit, $head," <<< "$W_OUT" || return 1
+      note_log="$(sed -n 's/^  its output: //p' <<< "$W_OUT")"
+      [ -f "$note_log" ] && grep -qxF SUITE_OK "$note_log" || return 1
+    fi
+  done
+)
+
 review_suite_equivalent_paths() (
   local mission_dir="$1" head="$2" path
   export GHFX="$BOX/ghfx/review-suite-paths"
@@ -2775,6 +2806,13 @@ if exact_review_integration && [ -z "$got" ]; then
 else
   fail 'worker measures review integration on the exact PR head' \
     'complete TEST_CMD on the published head, plus the corresponding status and receipt' "${got:-review evidence or suite witness missing}"
+fi
+
+if review_suite_log_paths; then
+  pass 'worker review-suite preserves a clean checkout when only the old log name is ignored'
+else
+  fail 'worker review-suite preserves a clean checkout when only the old log name is ignored' \
+    'a clean checkout and a green note only for an ignored log path' 'see the review-suite log scenarios above'
 fi
 
 # The supplier writes to the pinned head, and the consumer reads the newest applicable result.
