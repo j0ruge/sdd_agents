@@ -65,3 +65,15 @@
 - 2026-12-25 01:50 · `F1` · A QA retestou `2c7e6c6`. O Check deu `1`. Com log parcial, a célula deu `1 1`, decisão `executed` e testemunha `a b`. O controle de cobertura integral deu `suite` com testemunha vazia. Evidência em `30-handoff-qa.md`.
 - 2026-12-25 02:15 · `R1` · REVIEW r1, achado 1. Log genuíno de outro TEST_CMD emprestou a saída do sensor B ao Check de A e mudou rc 1 para rc 0.
 - 2026-12-25 02:15 · `R2` · REVIEW r1, achado 2. O reúso adiantou uma célula, repetiu o efeito de outra no fallback e aceitou cobertura parcial por caminho indireto.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: esvaziar o HEAD do recibo → o controle de reúso do produtor compatível executou A.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: comparar a seleção do produtor com um comando vazio → o controle de reúso do produtor compatível executou A.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: aceitar a marca por substring → o controle com outro comando e comentário coincidente voltou ao falso verde.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: omitir a marca do produtor → o controle de reúso do produtor compatível executou A.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: retirar a invocação direta da seleção → o controle de `tests/run-all.sh` executou A durante o Check.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: retirar a invocação com Bash da seleção → o controle de `bash tests/run-all.sh` executou A durante o Check.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: retirar o fechamento do `case` → a sonda do produtor reprovou com erro de sintaxe.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: omitir a gravação do recibo → a sonda do worker reprovou por falta do recibo ao lado do log.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: repor a escrita só do HEAD → o controle de reúso do produtor compatível executou A.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: ignorar o conteúdo do recibo no leitor → o controle com outro produtor voltou ao falso verde.
+- 2026-12-25 02:42 · `R1` · R1 sabotage: repor a leitura só do HEAD → o controle com outro produtor voltou ao falso verde.
+- 2026-12-25 02:42 · `R1` · A regressão deu rc 90 na base. Em `c9ffc12c`, o Check deu `1`. Com outro produtor, a saída foi `0`, rc agregado 1, decisão `executed` e testemunha `a`. As duas invocações compatíveis deram `suite` com testemunha vazia durante o Check. O controle das 11 sabotagens passou sob grupo próprio, prazo de 20 s e 512 MiB de memória virtual. Após reancorar dez referências do TODO.md, `tests/run-all.sh` terminou com `suite green`, 23 passos e 1081 âncoras de mutação válidas.

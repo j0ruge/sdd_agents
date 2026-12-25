@@ -1,6 +1,6 @@
 ---
 missao: 20261224-l9a-menos-voltas-e-menos-espera
-atualizado: 2026-12-25 02:15
+atualizado: 2026-12-25 02:42
 ---
 
 # Checkpoint — Menos voltas e menos espera
@@ -13,7 +13,7 @@ atualizado: 2026-12-25 02:15
 | I4 | Aviso de mesmo lugar e prova geradora do leitor da DOCS | `a=$(bash tests/check-autonomy.sh 2>&1); g=$(bash tests/check-gates.sh 2>&1); x=$(grep -c '^  ok    REVIEW and QA are told the places two or more fix items touched$' <<< "$a"); k=$(grep -c '^  ok    the kit names bash and python functions in its hunk headers$' <<< "$a"); y=$(grep -c '^  ok    generated DOCS checklists let no pending row through$' <<< "$g"); r=$(grep -c 'executablebooks/markdown-it-py' README.md); p=$(grep -c '^## I4 ' docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/proposta-anatomia-do-agente.md); echo "$x $k $y $r $p"` → `1 1 1 1 1` | done | c67c3b67 |
 | I5 | A QA não reabre pelo próprio registro | `o=$(bash tests/check-gates.sh 2>&1); a=$(grep -c '^  ok    QA revalidation ignores the records written after its verdict$' <<< "$o"); b=$(grep -c '^  ok    QA revalidation still follows docs subfolders, agents and code$' <<< "$o"); p=$(grep -c '^## I5 ' docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/proposta-anatomia-do-agente.md); echo "$a $b $p"` → `1 1 1` | done | 4eff86fd |
 | F1 | Executar a célula inteira quando o log cobre apenas parte dos sensores, conforme F1 em 30-handoff-qa.md | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: partial suite coverage reruns the whole Check and records execution$' <<< "$o"` → `1` | done | 5f0bd15b |
-| R1 | Vincular o log ao produtor que realmente executou os sensores compatíveis, conforme o achado #1 de r1 | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: suite log provenance matches the compatible producer$' <<< "$o"` → `1` | pending | — |
+| R1 | Vincular o log ao produtor que realmente executou os sensores compatíveis, conforme o achado #1 de r1 | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: suite log provenance matches the compatible producer$' <<< "$o"` → `1` | done | c9ffc12c |
 | R2 | Preservar ordem, efeitos e cobertura integral ao projetar uma célula pelo log, conforme o achado #2 de r1 | `o=$(bash tests/check-checkpoint.sh 2>&1); a=$(grep -c '^  ok    rule: suite replay respects ordered Check inputs and single execution$' <<< "$o"); b=$(grep -c '^  ok    rule: suite replay rejects indirect partial coverage$' <<< "$o"); echo "$a $b"` → `1 1` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
