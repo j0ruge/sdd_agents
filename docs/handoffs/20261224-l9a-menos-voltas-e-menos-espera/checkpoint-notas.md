@@ -77,3 +77,242 @@
 - 2026-12-25 02:42 · `R1` · R1 sabotage: ignorar o conteúdo do recibo no leitor → o controle com outro produtor voltou ao falso verde.
 - 2026-12-25 02:42 · `R1` · R1 sabotage: repor a leitura só do HEAD → o controle com outro produtor voltou ao falso verde.
 - 2026-12-25 02:42 · `R1` · A regressão deu rc 90 na base. Em `c9ffc12c`, o Check deu `1`. Com outro produtor, a saída foi `0`, rc agregado 1, decisão `executed` e testemunha `a`. As duas invocações compatíveis deram `suite` com testemunha vazia durante o Check. O controle das 11 sabotagens passou sob grupo próprio, prazo de 20 s e 512 MiB de memória virtual. Após reancorar dez referências do TODO.md, `tests/run-all.sh` terminou com `suite green`, 23 passos e 1081 âncoras de mutação válidas.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2268 do leitor (nova) → controle verde. o escopo de script fica isolado nos pontos de chamada e recebe o valor antes de cada uso.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2269 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2270 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2271 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2272 do leitor (nova) → controle verde na primeira passada. A forma degradada foi retestada com sonda específica.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2268 do leitor (anterior) → controle verde. a variável rest antiga fica sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2269 do leitor (anterior) → controle verde. a reinicialização duplicada ocorre antes do primeiro preenchimento.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2270 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2271 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2272 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2347 do leitor (nova) → controle funcional do leitor reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2348 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2349 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2350 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2351 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2352 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2353 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2354 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2355 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2356 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2357 do leitor (nova) → sonda de contagem de diretório em atribuição reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2358 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2359 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2360 do leitor (nova) → sonda de reúso e fallback do log reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2361 do leitor (nova) → controle verde na primeira passada. A forma degradada foi retestada com sonda específica.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2362 do leitor (nova) → sonda de execução única do fallback reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2363 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2364 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2365 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2370 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2371 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2348 do leitor (anterior) → controle verde. a segunda declaração local só acrescenta nomes sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2349 do leitor (anterior) → controle verde. os dados da rodada passaram ao laço que emite o resultado.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2350 do leitor (anterior) → controle verde. os mapas ainda estão vazios quando são declarados pela segunda vez.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2381 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2382 do leitor (nova) → controle verde na primeira passada. A forma degradada foi retestada com sonda específica.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2360 do leitor (anterior) → sonda de ordem das linhas reprovou por deixar fatias temporárias.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2361 do leitor (anterior) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2389 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2368 do leitor (anterior) → controle verde. a guarda combinada já rejeita o prefixo vazio.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2397 do leitor (nova) → controle verde na primeira passada. A forma degradada foi retestada com sonda específica.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2376 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2399 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2378 do leitor (anterior) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2403 do leitor (nova) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2382 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2406 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2387 do leitor (anterior) → controle verde na primeira passada. A forma degradada foi retestada com sonda específica.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2388 do leitor (anterior) → controle verde. o laço recalcula o esperado antes de emitir o resultado.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2389 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2390 do leitor (anterior) → sonda de reúso e fallback do log reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2391 do leitor (anterior) → controle verde. a decisão seletiva ainda ocorre antes da projeção no laço de execução.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2392 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2393 do leitor (anterior) → controle verde. o resultado descartado do trecho admissível preservou valor e testemunha. A antecipação com resultado usado reprovou file-order.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2394 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2395 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2396 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2397 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2398 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2399 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2401 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2402 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2403 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2404 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2429 do leitor (nova) → sonda de reúso e fallback do log reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2426 do leitor (anterior) → controle verde. o vetor antigo fica ausente e a guarda atual decide pela projeção preparada.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2503 do leitor (nova) → controle funcional do leitor reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2500 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2508 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2509 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2505 do leitor (anterior) → controle verde. a redeclaração local preserva os valores atuais.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2511 do leitor (nova) → controle verde. o subshell já isola os vetores e os consumidores toleram entradas ausentes.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2507 do leitor (anterior) → controle verde. o vetor antigo fica sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2569 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2570 do leitor (nova) → sonda de ordem das linhas reprovou por deixar fatias temporárias.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2571 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2572 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2565 do leitor (anterior) → sonda de ordem das linhas reprovou por deixar fatias temporárias.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2611 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2604 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2625 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2626 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2627 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2628 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2629 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2630 do leitor (nova) → controle funcional do leitor reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2631 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2632 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2633 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2634 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2635 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2636 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2637 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2638 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2639 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2618 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2619 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2622 do leitor (anterior) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2623 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2624 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2625 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2674 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2675 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2676 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2689 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2670 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, aceitar qualquer cauda → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, permitir expansão no padrão do grep → sonda de expansão dentro do padrão reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, aceitar comandos depois do echo → sonda de comando depois da impressão reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, contar arquivo antes das linhas anteriores → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2268 do leitor (nova) → controle verde. o escopo de script fica isolado nos pontos de chamada e recebe o valor antes de cada uso.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2272 do leitor (nova) → sonda de capturas repetidas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2268 do leitor (anterior) → controle verde. a variável rest antiga fica sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2269 do leitor (anterior) → controle verde. a reinicialização duplicada ocorre antes do primeiro preenchimento.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2361 do leitor (nova) → sonda de contagem final em arquivo especial reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2348 do leitor (anterior) → controle verde. a segunda declaração local só acrescenta nomes sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2349 do leitor (anterior) → controle verde. os dados da rodada passaram ao laço que emite o resultado.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2350 do leitor (anterior) → controle verde. os mapas ainda estão vazios quando são declarados pela segunda vez.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2382 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2368 do leitor (anterior) → controle verde. a guarda combinada já rejeita o prefixo vazio.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2397 do leitor (nova) → sonda de fatia vazia com separador condicional reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2387 do leitor (anterior) → sonda de caminho literal dentro do padrão da contagem reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2388 do leitor (anterior) → controle verde. o laço recalcula o esperado antes de emitir o resultado.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2391 do leitor (anterior) → controle verde. a decisão seletiva ainda ocorre antes da projeção no laço de execução.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2393 do leitor (anterior) → controle verde. o resultado descartado do trecho admissível preservou valor e testemunha. A antecipação com resultado usado reprovou file-order.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2426 do leitor (anterior) → controle verde. o vetor antigo fica ausente e a guarda atual decide pela projeção preparada.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2505 do leitor (anterior) → controle verde. a redeclaração local preserva os valores atuais.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, suprimir a linha 2511 do leitor (nova) → controle verde. o subshell já isola os vetores e os consumidores toleram entradas ausentes.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, repor a linha 2507 do leitor (anterior) → controle verde. o vetor antigo fica sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, aceitar qualquer cauda → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, permitir expansão no padrão do grep → sonda de expansão dentro do padrão reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, aceitar comandos depois do echo → sonda de comando depois da impressão reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: primeira implementação, contar arquivo antes das linhas anteriores → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · A primeira execução integral reprovou a interrupção por TERM. A limpeza das fatias passou ao tratador de saída do processo original e a sonda de sinais voltou a passar.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2268 do leitor (nova) → controle verde. o escopo de script fica isolado nos pontos de chamada e recebe o valor antes de cada uso.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2269 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2270 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2271 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2272 do leitor (nova) → sonda de capturas repetidas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2268 do leitor (anterior) → controle verde. a variável rest antiga fica sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2269 do leitor (anterior) → controle verde. a reinicialização duplicada ocorre antes do primeiro preenchimento.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2270 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2271 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2272 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2347 do leitor (nova) → controle funcional do leitor reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2348 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2349 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2350 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2351 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2352 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2353 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2354 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2355 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2356 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2357 do leitor (nova) → sonda de contagem de diretório em atribuição reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2358 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2359 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2360 do leitor (nova) → sonda de fatia vazia com separador condicional reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2361 do leitor (nova) → sonda de contagem final em arquivo especial reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2362 do leitor (nova) → sonda de execução única do fallback reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2363 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2364 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2365 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2370 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2371 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2348 do leitor (anterior) → controle verde. a segunda declaração local só acrescenta nomes sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2349 do leitor (anterior) → controle verde. os dados da rodada passaram ao laço que emite o resultado.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2350 do leitor (anterior) → controle verde. os mapas ainda estão vazios quando são declarados pela segunda vez.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2381 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2382 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2385 do leitor (nova) → sonda de ordem das linhas reprovou por deixar fatias temporárias.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2386 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2360 do leitor (anterior) → sonda de ordem das linhas reprovou por deixar fatias temporárias.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2361 do leitor (anterior) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2393 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2368 do leitor (anterior) → controle verde. a guarda combinada já rejeita o prefixo vazio.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2401 do leitor (nova) → sonda de fatia vazia com separador condicional reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2376 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2403 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2378 do leitor (anterior) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2407 do leitor (nova) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2382 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2410 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2387 do leitor (anterior) → sonda de caminho literal dentro do padrão da contagem reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2388 do leitor (anterior) → controle verde. o laço recalcula o esperado antes de emitir o resultado.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2389 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2390 do leitor (anterior) → sonda de reúso e fallback do log reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2391 do leitor (anterior) → controle verde. a decisão seletiva ainda ocorre antes da projeção no laço de execução.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2392 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2393 do leitor (anterior) → controle verde. o resultado descartado do trecho admissível preservou valor e testemunha. A antecipação com resultado usado reprovou file-order.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2394 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2395 do leitor (anterior) → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2396 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2397 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2398 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2399 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2401 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2402 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2403 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2404 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2433 do leitor (nova) → sonda de reúso e fallback do log reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2426 do leitor (anterior) → controle verde. o vetor antigo fica ausente e a guarda atual decide pela projeção preparada.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2512 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2513 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2505 do leitor (anterior) → controle verde. a redeclaração local preserva os valores atuais.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2515 do leitor (nova) → controle verde. a CLI executa cada leitura em processo próprio e os consumidores toleram vetores ausentes.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2507 do leitor (anterior) → controle verde. o vetor antigo fica sem leitor.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2612 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2604 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2626 do leitor (nova) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2627 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2628 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2629 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2630 do leitor (nova) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2631 do leitor (nova) → controle funcional do leitor reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2632 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2633 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2634 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2635 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2636 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2637 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2638 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2639 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2640 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2618 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2619 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2622 do leitor (anterior) → sonda de reúso dos dois sensores cobertos reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2623 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2624 do leitor (anterior) → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor a linha 2625 do leitor (anterior) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2675 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2676 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: suprimir a linha 2677 do leitor (nova) → Bash reprovou a estrutura da função.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: aceitar qualquer cauda → sonda de ordem das linhas reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: permitir expansão no padrão do grep → sonda de expansão dentro do padrão reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: aceitar comandos depois do echo → sonda de comando depois da impressão reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: contar arquivo antes das linhas anteriores → sonda de ordem da leitura de arquivo reprovou.
+- 2026-12-25 03:10 · `R2` · R2 sabotage: repor subshell nas medições → prazo de 25 s atingido no grupo da sonda.
+- 2026-12-25 03:10 · `R2` · A regressão saiu com rc 90 na base. Em `7ec3d723`, o Check deu `1 1`. Ordem e fallback deram `1 0`, rc 1, com testemunhas `a` e `a fim`. O log parcial com caminho indireto registrou `executed` e `a b`. O reúso integral registrou `suite` com testemunha vazia. Das 104 variantes finais, 90 reprovaram e 14 preservaram o comportamento medido, com justificativas acima. Os controles passaram sob grupo próprio, prazo de 25 s e 512 MiB de memória virtual. `tests/run-all.sh` concluiu com `suite green`, 23 passos e 1081 âncoras válidas.
