@@ -2,9 +2,9 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
 status: done
-sessao: 01a2adcf-5f0a-7b02-a12b-929a7132a68c
-data: 2026-12-25 15:45
-gate: "tests/run-all.sh em f2c5de1f deu rc 0 (suite green) sem configuração Git pessoal, rodada pelo worker. As duas sondas de R11 reprovam com o bin/sdd de dc8e012a e passam em f2c5de1f."
+sessao: 01a2aeea-a555-7063-b5bd-93ef86105d27
+data: 2026-12-25 17:45
+gate: "tests/run-all.sh em 12be613c9bc026554d0061a28713f3c0d5a326f1 deu rc 0 (suite green) em 23 passos, com 1080 âncoras válidas."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -17,13 +17,13 @@ gate: "tests/run-all.sh em f2c5de1f deu rc 0 (suite green) sem configuração Gi
 R11 está feito em `f2c5de1f`, que também substitui o conserto do F6 (`822105a1`).
 O dono mandou parar a corrida e trocar pela versão de uma linha em 2026-12-25.
 `run_check_cmd` voltou ao que era antes do F6, e a guarda do `review-suite` confere o nome atual do log.
-A suíte inteira passou em `f2c5de1f` sem configuração Git pessoal.
+No reteste do gate EXEC, a suíte passou em `12be613c` em 23 passos, com 1080 âncoras válidas.
 
 ## Estado do repo
 
 - Branch `feat/l9a-menos-voltas-e-menos-espera`.
-- Último commit da EXEC antes deste registro `f2c5de1f`.
-- `tests/run-all.sh` em `f2c5de1f` deu rc 0 (`suite green`), sem configuração Git pessoal.
+- HEAD do reteste do gate EXEC `12be613c`.
+- `tests/run-all.sh` deu rc 0 (`suite green`) em 23 passos, com 1080 âncoras válidas.
 - `E2E_CMD` está vazio. A jornada desta missão usa a linha de comando.
 
 ## O que foi feito
@@ -195,11 +195,22 @@ rc 0 depois, e `tests/run-all.sh` deu rc 0.
   conferido (`review-test.log` por `worker-review-test-probe.log`). Nada é criado antes da resposta do Git.
   A matriz e a sobreposição da r7 deram rc 0 em todos os alvos de suíte verde.
 
+### Revalidação do gate EXEC após DOCS
+
+O gate registrou uma falha no passo `lint: the runner and the whole suite` ao atingir o
+limite de 680 segundos. Em `12be613c`, com a árvore limpa, `tests/run-all.sh` rodou com o
+mesmo limite e encerrou com rc 0. A falha de lint não se repetiu e sua causa segue
+indeterminada. O reteste verificou os 23 passos e 1080 âncoras. Os dez incrementos
+já estavam concluídos e o registro desta execução se limita ao handoff e às notas.
+
+- Log do gate em `.sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-exec-test-20261225-171224-5KSRdx.log`.
+- Saída e código de retorno do reteste em `/tmp/sdd-l9a-exec.GdYwwLDN/`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Nove incrementos concluídos e respectivos Checks. |
+| [Checkpoint](checkpoint.md) | Dez incrementos concluídos e respectivos Checks. |
 | [Proposta de regra](proposta-anatomia-do-agente.md) | Texto para avaliação no PR, sujeito à decisão 11 da missão. |
 | `tests/check-codex-runner.sh` | Regressões de F5, R9 e R10 e controles do recibo com `snapshot`, `record` e `check`. |
 | `/tmp/sdd-f5.48GU0SLy/sensor-red.log` e `/tmp/sdd-f5.48GU0SLy/qa-red.log` | Falha do sensor e reprodução antes do conserto. |
@@ -216,6 +227,8 @@ rc 0 depois, e `tests/run-all.sh` deu rc 0.
 | `/tmp/sdd-f6.k2jJgvzb/suite-final.log` | Suíte completa na árvore estabilizada. |
 
 ## Boot da próxima fase
+
+Após o reteste do gate EXEC, retome pelo [checklist da DOCS](45-docs.md#boot-da-próxima-fase).
 
 Reteste R11 e F6 pelo verbo público. Para R11, use `.sdd/logs` como arquivo versionado e espere rc 0
 com `SUITE_OK` em stderr. Num alvo que não ignora o log, mantenha a primeira chamada na consulta
