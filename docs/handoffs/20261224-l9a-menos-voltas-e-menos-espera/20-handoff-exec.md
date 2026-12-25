@@ -2,9 +2,9 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
 status: done
-sessao: 01a2ac59-5ce4-75c3-9dee-c2cf89074d7f
-data: 2026-12-25 05:59
-gate: "SDD_TEST_JOBS=6 tests/run-all.sh na árvore de 36ce44fe66dee46e59b1b50955c61f90da489a2f deu rc 0, suite green, 23 passos e 1081 âncoras válidas. Os Checks de R3, R4 e R5 imprimiram 1 cada. Saídas em /tmp/sdd-r5.zDI1KZ/suite-final.log e /tmp/sdd-r5.zDI1KZ/checks-final.log."
+sessao: 01a2ac7f-b4f4-7a83-ad8b-bfd6485c560d
+data: 2026-12-25 06:31
+gate: "tests/run-all.sh na árvore 2677f0bb3aeead6164ce1912697876da6d1a278d do commit 523baa6ef22460cda3b9710a75088c73ff2f0eb9 deu rc 0, suite green, 23 passos e 1081 âncoras válidas. Os Checks de F3, R5, R4 e R3 imprimiram 1 cada. Saídas em /tmp/sdd-f3.hVK8Zn/suite-green.log e /tmp/sdd-f3.hVK8Zn/replay-green.log."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -14,14 +14,14 @@ gate: "SDD_TEST_JOBS=6 tests/run-all.sh na árvore de 36ce44fe66dee46e59b1b50955
 
 ## TL;DR
 
-R5 exige que várias capturas comecem no primeiro passo registrado da suíte serial.
-Com preparo anterior, o replay pelo recibo agora devolve o veredito da execução ao vivo.
-A suíte passou. A QA deve conferir o preparo anterior e o controle que reutiliza o log.
+F3 aplica a regra de início da suíte serial também à captura única.
+Ao repetir a jornada da QA, a captura após preparo executou B com e sem o recibo.
+A suíte passou. A QA deve retestar o preparo anterior, o controle e R5.
 
 ## Estado do repo
 
 - Branch `feat/l9a-menos-voltas-e-menos-espera`.
-- Último commit de implementação `36ce44fe`.
+- Último commit de implementação `523baa6e`.
 - Árvore de trabalho limpa ao fechar o EXEC.
 - Suíte `tests/run-all.sh` → `suite green`, 23 passos.
 - `E2E_CMD` está vazio. A jornada desta missão é de linha de comando.
@@ -84,11 +84,20 @@ A suíte passou. A QA deve conferir o preparo anterior e o controle que reutiliz
   testemunha vazia com o log. A sonda também mede o preparo omitido na declaração
   reconhecida pelo leitor e o preparo omitido nos cabeçalhos do log.
 
+### Retorno da QA — F3
+
+- `523baa6e` — A primeira captura precisa corresponder ao primeiro passo declarado e
+  registrado da suíte serial. Em TDD, `bash tests/check-checkpoint.sh` deu rc 90 antes
+  do conserto. A sonda viu a projeção indevida de `1`, decisão `suite` e testemunha vazia.
+  Após o conserto, `prep-one` deu `0`, rc agregado 1, `executed` e testemunha `b`
+  com e sem recibo. Com o log, `clean-one` deu `1`, rc 0, `suite` e testemunha vazia.
+  O reteste percorreu também `prep-two` e `clean-two`, os controles de R5.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Doze incrementos concluídos e respectivos Checks. |
+| [Checkpoint](checkpoint.md) | Treze incrementos concluídos e respectivos Checks. |
 | [Proposta de regra](proposta-anatomia-do-agente.md) | Texto dos cinco incrementos para aplicação no PR. |
 | `tests/check-gates.sh` | Controles de preservação e reabertura do veredito, incluindo a volta após reverter cada mudança. |
 | `tests/check-mutation.sh` | Mutantes que retiram as exceções e ampliam a exclusão para toda a árvore de `docs/`. |
@@ -96,9 +105,11 @@ A suíte passou. A QA deve conferir o preparo anterior e o controle que reutiliz
 ## Boot da próxima fase
 
 Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md). Comece
-pelo [cenário de preparo da r3](40-review-r3.md#reprodução), que documenta a divergência
-antes do conserto. Rode `bash tests/check-checkpoint.sh` e confira os Checks de R3, R4 e R5.
-As sondas criam os repositórios e os logs locais.
+pela [reprodução de F3](30-handoff-qa.md#f3--falso-verde-com-uma-captura-após-preparo-da-suíte).
+Execute o bloco da jornada na raiz do kit. Em `prep-one`, confira `0`, rc agregado 1,
+`executed` e testemunha `b` com e sem o log. Em `clean-one`, confira `1` e rc 0 nos
+dois percursos. Com o log, a decisão deve ser `suite` e a testemunha deve ficar vazia.
+Rode `bash tests/check-checkpoint.sh` e confira os Checks de F3, R5, R4 e R3.
 
 - R5. Com e sem o log no cenário `prep`, confira `1 0`, rc agregado 1, `executed` e
   testemunha `a b`. No cenário `control`, confira `1 1`, rc agregado 0, `suite` e
@@ -124,11 +135,13 @@ fixtures locais e dispensa subir uma aplicação.
 - A projeção aceita capturas contíguas e contagens literais sobre a saída capturada.
   Células que também contam linhas de arquivos executam os sensores ao vivo, inclusive
   os Checks I1 a I5 deste checkpoint que conferem registros versionados.
-  Células com várias capturas também executam ao vivo quando começam depois do primeiro
-  passo declarado ou registrado na suíte serial.
+  Toda célula que começa depois do primeiro passo declarado ou registrado, ou usa log sem
+  o marcador serial, executa ao vivo. `tests/run-all.sh --list` mostra que a suíte atual do
+  kit começa com a checagem de sintaxe do runner. Como esse passo não é um sensor elegível,
+  os Checks do kit executam ao vivo mesmo quando recebem o log dessa suíte.
 - Um comando errado em um documento da lista pode passar após o veredito da QA. Os gates continuam executando a suíte.
 - A medida de campo depende da primeira missão sobre o kit mergeado. O worker registra o resultado da campanha.
 
 ## Achados fora de escopo
 
-- Nenhum achado fora de escopo neste retorno da REVIEW.
+- Nenhum achado fora de escopo identificado no retorno da QA para F3.
