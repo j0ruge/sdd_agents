@@ -55,9 +55,11 @@ session opens on, with the log path. It is a statement, never a gate.
    suite. The last step in the suite file ends at the final `suite green` line and must have no
    intervening header. A header-shaped line a sensor prints itself would otherwise cut the part short, and a Check that
    expects a zero would pass on what is left. The receipt, `HEAD` and the tree are read once,
-   before any Check of that call runs. An
-   answer taken from the log can only confirm the expected value: when it does not, the Check runs
-   for real, so a red verdict always comes from a real run. The output names what the log answered,
+   before any Check of that call runs. The reader validates the entire cell before preparing a
+   projection. It accepts contiguous captures with complete slices, followed by literal `grep -c`
+   counts and an optional `echo` of variables. It evaluates the counts when the row is reached.
+   Other cells and projections that differ from the expected value run the whole Check live.
+   A red verdict always comes from a real run. The output names what the log answered,
    and in a mission-aware replay the evidence record of such a Check says `suite`, with the commit
    and the log, never `executed`. A later round does not reuse that record.
 5. **QA is not reopened by a positive list of records**: `$TODO_FILE`,

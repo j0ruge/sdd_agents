@@ -138,11 +138,11 @@
 # With --suite-log, the checkpoint repository must be clean and <log>.head must bind its commit
 # to the tests/run-all.sh producer. A receipt with only the commit requires a live Check.
 # The log must end in suite green. Only `x=$(bash tests/check-S.sh 2>&1)` and plain, unambiguous
-# steps in the checkout's tests/run-all.sh are replayed. If a row lacks a slice for any of its
-# leading sensors, still names a sensor after substitution, or disagrees with the log, it runs as
-# usual. The initial tree is sampled once before
-# any Check runs. A later Check can change what subsequent live runs see, without changing the
-# tree the suite already measured.
+# steps in the checkout's tests/run-all.sh are replayed. The whole row must be a projection:
+# contiguous sensor captures, then literal grep counts and optionally an echo of their results.
+# Other rows and projections that disagree with the expected output run as usual. The initial tree
+# is sampled once before any Check runs. File counts in a projection run when its row is reached,
+# so an earlier Check can change what those counts see without changing the captured suite output.
 #
 #        tests/check-checkpoint.sh {--risks|--risks-required} <mission-directory>
 #                                               (validate links without running Checks; required also demands the marker)
@@ -2265,11 +2265,11 @@ red_tree() {
 # variable of one letter exported by the caller would reach the second sensor of a row.
 SENSOR_RE='^[a-z]=\$\((bash (tests/check-[a-z0-9-]+\.sh)( 2>&1| 2>/dev/null)?)\)( &&|;) (.*)$'
 red_asks() {
-  local rest="$1" script
-  RED_ASKS=()
-  while [[ "$rest" =~ $SENSOR_RE ]]; do
-    RED_ASKS+=("${BASH_REMATCH[1]}"); script="${BASH_REMATCH[2]}"; rest="${BASH_REMATCH[5]}"
-    if [[ "$rest" == *"$script"* ]]; then RED_ASKS=(); return 0; fi
+  local script
+  RED_ASKS=(); RED_TAIL="$1"
+  while [[ "$RED_TAIL" =~ $SENSOR_RE ]]; do
+    RED_ASKS+=("${BASH_REMATCH[1]}"); script="${BASH_REMATCH[2]}"; RED_TAIL="${BASH_REMATCH[5]}"
+    if [[ "$RED_TAIL" == *"$script"* ]]; then RED_ASKS=(); return 0; fi
   done
 }
 
@@ -2342,12 +2342,33 @@ suite_ranges() {
     }' "$1" "$2"
 }
 
-# Run the Check with log output only when every named sensor has been replaced with a usable slice.
-# Sample the receipt, commit and tree once, before the first Check can change them.
+# Admit only counts with anchored literal patterns and literal inputs. A double-quoted pattern
+# may end in a dollar anchor but cannot expand anything. A file must be regular when it is read.
+suite_count_tail() {
+  local tail="$1" file
+  local single="'\\^[^']*'" double='"\^[^"$`\\]*\$?"'
+  local source='(<<< "\$[a-z]"|([A-Za-z0-9_][A-Za-z0-9_./-]*))'
+  local count="grep -c ($single|$double) $source"
+  local assign="^[a-z]=\\\$\\($count\\); (.*)$"
+  local echo_counts='^echo "\$[a-z]( \$[a-z])*"$'
+  SUITE_GUARDS=''
+  while [[ "$tail" =~ $assign ]]; do
+    file="${BASH_REMATCH[3]}"; tail="${BASH_REMATCH[4]}"
+    if [ -n "$file" ]; then SUITE_GUARDS+="[ -f $file ] || exit 1; "; fi
+  done
+  if [[ "$tail" =~ ^$count$ ]]; then
+    file="${BASH_REMATCH[3]}"
+    if [ -n "$file" ]; then SUITE_GUARDS+="[ -f $file ] || exit 1; "; fi
+  else
+    [[ "$tail" =~ $echo_counts ]] || return 1
+  fi
+}
+
+# Prepare replacement commands without running any part of a Check. The receipt, commit and tree
+# describe the point before the first Check can change them.
 red_suite() {
-  local ranges dirt dir script first last nf id st chk n=0 cmd sensor key replay out rc
-  local declaration identity manifest reason reused want
-  local -A available=() sliced=() asked=()
+  local ranges dirt script first last nf id st chk n=0 cmd sensor key replay cleanup SUITE_GUARDS
+  local -A available=() sliced=()
   [[ "$suite_log" == /* ]] || suite_log="$PWD/$suite_log"
   [ -f "$suite_log" ] && [ -r "$suite_log" ] && [ -f "$suite_log.head" ] || return 0
   suite_head="$(git -C "$top" rev-parse --verify HEAD 2>/dev/null)" || return 0
@@ -2357,15 +2378,19 @@ red_suite() {
   [ -f "$top/tests/run-all.sh" ] || return 0
   ranges="$(suite_ranges "$top/tests/run-all.sh" "$suite_log")" || return 0
   [ -n "$ranges" ] || return 0
-  dir="$(mktemp -d "${TMPDIR:-/tmp}/sdd-suite-checks-XXXXXX")" || return 0
-  dir="$(realpath -e -- "$dir")" || return 0
+  suite_dir="$(mktemp -d "${TMPDIR:-/tmp}/sdd-suite-checks-XXXXXX")" || return 0
+  printf -v cleanup 'rm -rf -- %q' "$suite_dir"
+  # Capture the path before the function's locals go out of scope.
+  # shellcheck disable=SC2064
+  trap "$cleanup" EXIT
+  suite_dir="$(realpath -e -- "$suite_dir")" || return 0
   while IFS=$'\t' read -r script first last; do available["$script"]="$first,$last"; done <<< "$ranges"
   while IFS=$'\t' read -r nf id st chk; do
     [ "${nf:-0}" -eq 7 ] && [ "$st" = "done" ] || continue
     n=$((n + 1))
     red_cell "$chk" || continue
     red_asks "$RED_CMD"
-    [ "${#RED_ASKS[@]}" -gt 0 ] || continue
+    [ "${#RED_ASKS[@]}" -gt 0 ] && suite_count_tail "$RED_TAIL" || continue
     cmd="$RED_CMD"
     for sensor in "${RED_ASKS[@]}"; do
       key="${sensor#bash }"; script="${key% 2>&1}"
@@ -2373,35 +2398,17 @@ red_suite() {
       key="${script##*/}"
       if [ -z "${sliced[$key]:-}" ]; then
         first="${available[$script]%,*}"; last="${available[$script]#*,}"
-        : > "$dir/$key" || continue 2
+        : > "$suite_dir/$key" || continue 2
         if [ "$first" -le "$last" ]; then
-          sed -n "${first},${last}p" -- "$suite_log" > "$dir/$key" || continue 2
+          sed -n "${first},${last}p" -- "$suite_log" > "$suite_dir/$key" || continue 2
         fi
         sliced[$key]=1
       fi
-      printf -v replay 'cat -- %q' "$dir/$key"
+      printf -v replay 'cat -- %q' "$suite_dir/$key"
       cmd=${cmd/"\$($sensor)"/"\$($replay)"}
     done
-    # An intervening command ends the prefix red_asks can replay. A sensor name left in the
-    # command makes the whole row ineligible for suite reuse.
-    [[ "$cmd" =~ tests/check-[a-z0-9-]+\.sh ]] && continue
-    want="$(red_norm "$RED_EXP")"
-    if [ -n "$mission" ]; then
-      review_decide || continue
-      [ "$reused" = 0 ] || continue
-    fi
-    out="$(red_run "$cmd")"; rc=$?
-    [ -n "$want" ] && [ "$(red_norm "$out")" = "$want" ] || continue
-    BESIDE_OUT[n]="$out"; BESIDE_RC[n]="$rc"; SUITE_OK[n]=1
-    for sensor in "${RED_ASKS[@]}"; do
-      if [ -z "${asked[$sensor]:-}" ]; then asked[$sensor]="$id"
-      else asked[$sensor]+=", $id"; fi
-    done
+    SUITE_CMD[n]="$SUITE_GUARDS$cmd"
   done <<< "$rows"
-  rm -rf "$dir"
-  for sensor in ${asked[@]+"${!asked[@]}"}; do
-    printf '  one run of %s answers %s (suite at %s, %s)\n' "${sensor#bash }" "${asked[$sensor]}" "$suite_head" "$suite_log"
-  done
 }
 
 # red_beside — runs beforehand every Check the loop of red_one will ask for, and leaves the answers in
@@ -2423,7 +2430,7 @@ red_beside() {
   while IFS=$'\t' read -r nf id st chk; do
     [ "${nf:-0}" -eq 7 ] && [ "$st" = "$target" ] || continue
     n=$((n + 1))
-    [ -z "${SUITE_OK[n]:-}" ] || continue
+    [ -z "${SUITE_CMD[n]:-}" ] || continue
     if [ "$mode" = only ]; then red_named || continue; fi
     red_cell "$chk" || continue
     if [ -n "$mission" ]; then
@@ -2502,9 +2509,10 @@ red_one() {
   local mission="${4-}" verified="${5-}" declaration manifest measured_manifest identity reason
   local REVIEW_HEAD REVIEW_ROUND REVIEW_REPORT REVIEW_BASE REVIEW_PREVIOUS REVIEW_REASON
   local REVIEW_ORIGIN_HEAD REVIEW_ORIGIN_ROUND
-  local suite_log="${6-}" suite_head decision
+  local suite_log="${6-}" suite_head suite_dir='' sensor decision
+  local -A SUITE_ASKED=()
   local n=0 k=0 bad=0 i p hit target=pending option=--red shown reused=0
-  local -a named=() pend=() DECIDED=() DECLARED=() IDENTITY=() MANIFEST=() REASON=() ORIGIN=() BESIDE_OUT=() BESIDE_RC=() SUITE_OK=()
+  local -a named=() pend=() DECIDED=() DECLARED=() IDENTITY=() MANIFEST=() REASON=() ORIGIN=() BESIDE_OUT=() BESIDE_RC=() SUITE_CMD=()
   if [ -z "$path" ] || [ ! -r "$path" ]; then
     fail "checkpoint not readable: ${path:-<none>}"
     return 94
@@ -2601,7 +2609,7 @@ red_one() {
       continue
     fi
     want="$(red_norm "$RED_EXP")"
-    if [ -n "$mission" ] && [ -z "${SUITE_OK[n]:-}" ]; then
+    if [ -n "$mission" ]; then
       if [ -n "${DECIDED[n]:-}" ]; then
         reused="${DECIDED[n]}"; declaration="${DECLARED[n]}"; identity="${IDENTITY[n]}"
         manifest="${MANIFEST[n]}"; reason="${REASON[n]}"
@@ -2615,14 +2623,23 @@ red_one() {
         continue
       fi
     fi
-    if [ -n "${BESIDE_RC[n]:-}" ]; then out="${BESIDE_OUT[n]}"; rc="${BESIDE_RC[n]}"
-    else out="$(red_run "$RED_CMD")"; rc=$?; fi
+    decision=executed
+    if [ -n "${SUITE_CMD[n]:-}" ]; then
+      out="$(red_run "${SUITE_CMD[n]}")"; rc=$?
+      if [ -n "$want" ] && [ "$(red_norm "$out")" = "$want" ]; then
+        decision=suite; reason="suite at $suite_head, $suite_log"; identity=''; manifest=''
+        red_asks "$RED_CMD"
+        for sensor in "${RED_ASKS[@]}"; do
+          SUITE_ASKED[$sensor]="${SUITE_ASKED[$sensor]:+${SUITE_ASKED[$sensor]}, }$id"
+        done
+      fi
+    fi
+    if [ "$decision" = executed ]; then
+      if [ -n "${BESIDE_RC[n]:-}" ]; then out="${BESIDE_OUT[n]}"; rc="${BESIDE_RC[n]}"
+      else out="$(red_run "$RED_CMD")"; rc=$?; fi
+    fi
     got="$(red_norm "$out")"
     if [ -n "$mission" ]; then
-      decision=executed
-      if [ -n "${SUITE_OK[n]:-}" ]; then
-        decision=suite; reason="suite at $suite_head, $suite_log"; identity=''; manifest=''
-      fi
       # Decide eligibility before serialization can normalize distinct bytes to the same text.
       if [ -z "$got" ] || [ "$got" != "$want" ] ||
          { [ -n "$identity" ] &&
@@ -2655,6 +2672,9 @@ red_one() {
       pass "$label: $id is red at HEAD (prints '$got', wants '$want')"
     fi
   done <<< "$rows"
+  for sensor in ${SUITE_ASKED[@]+"${!SUITE_ASKED[@]}"}; do
+    printf '  one run of %s answers %s (suite at %s, %s)\n' "${sensor#bash }" "${SUITE_ASKED[$sensor]}" "$suite_head" "$suite_log"
+  done
   if [ "$n" -eq 0 ]; then
     fail "$label has no $target row — $option measured nothing"
     return 93
@@ -2720,7 +2740,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=497
+PROBE_FLOOR=499
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -2732,7 +2752,7 @@ fail_rc() { [ "$SELFTEST_RC" -eq 0 ] && SELFTEST_RC="$1"; return 0; }
 # selftest green (the sabotage pass of lote 8, 2026-10-15). Tight, like PROBE_FLOOR, and the same
 # shape as rule_end in check-todo.sh.
 RULE_LINES=0
-RULE_FLOOR=15
+RULE_FLOOR=17
 rule_ok() { pass "rule: $1"; RULE_LINES=$((RULE_LINES + 1)); }
 
 probe() { # probe <desc> <want_rc> <want_text|-> <target> [mode [arg…]]
@@ -3481,6 +3501,118 @@ suite_log_fixture() (
   green_log
   replay 'an earlier Check can only dirty the tree of later live runs' 0 '' 1 --suite-log "$log"
   [ -f dirt ] || exit 1
+)
+
+suite_projection_fixture() (
+  local box="$1" group="$2" repo="$1/repo" witness="$1/ran" state="$1/state"
+  local mission=20260101-projection dir table log sha cmd scenario option output rc
+  local a='o=$(bash tests/check-a.sh 2>&1); n=$(grep -c "^  ok    first$" <<< "$o")'
+  local b='p=$(bash tests/check-b.sh 2>&1); m=$(grep -c "^  ok    second$" <<< "$p")'
+  local got expected_rc decision ran row slots want
+  local -a cases=() args=()
+  dir="docs/handoffs/$mission"; table="$dir/checkpoint.md"; log="$box/suite.log"
+  mkdir -p "$repo/$dir" "$repo/tests" "$box/tmp" || exit 1
+  CDPATH='' cd "$repo" || exit 1
+  git init -q -b main && git config user.name Fixture &&
+    git config user.email fixture@example.invalid && git config core.hooksPath /dev/null || exit 1
+  printf "echo a >> %q\nprintf '  ok    first\\n'\n" "$witness" > tests/check-a.sh
+  printf "echo b >> %q\nprintf '  ok    second\\n'\n" "$witness" > tests/check-b.sh
+  case "$group" in
+    ordered) cases=(order fallback file-order) ;;
+    coverage) cases=(indirect literal duplicate integral empty literal-pattern expansion suffix file-count file-kind final-file-kind) ;;
+    *) exit 1 ;;
+  esac
+  for scenario in "${cases[@]}"; do
+    cp_head "$table"
+    {
+      printf '%s\n' 'ROOT="$PWD"' 'run() { printf "\n\033[1m▸ %s\033[0m\n" "$1"; bash "$2"; }'
+      printf '%s\n' 'run "first" "$ROOT/tests/check-a.sh"'
+      if [ "$scenario" = integral ]; then printf '%s\n' 'run "last" "$ROOT/tests/check-b.sh"'; fi
+      printf '%s\n' 'printf "\n\033[32m\033[1msuite green\033[0m\n"'
+    } > tests/run-all.sh
+    : > proof.txt
+    row=I1; expected_rc=0; got='1 1'; ran=$'a\nb'
+    case "$scenario" in
+      order)
+        cp_row "$table" I1 '`echo ready > "$STATE"; echo ready` → `ready`'
+        row=I2; expected_rc=1; got='1 0'; ran=a
+        cmd="$a; "'if [ -s "$STATE" ]; then echo "$n 0"; else echo "$n 1"; fi' ;;
+      fallback)
+        expected_rc=1; got='1 0'; ran=$'a\nfim'
+        cmd="$a; "'m=0; if [ -s "$STATE" ]; then m=1; fi; echo fim >> "$WITNESS"; echo ready > "$STATE"; echo "$n $m"' ;;
+      file-order)
+        row=I2; expected_rc=1; got='1 0'; ran=a
+        # Counting the original content before I1 gives a false green.
+        cmd="$a; "'m=$(grep -c "^ready$" proof.txt); echo "$n $m"'
+        printf 'ready\n' > proof.txt
+        cp_row "$table" I1 '`: > proof.txt; echo ready` → `ready`' ;;
+      indirect) cmd="$a; "'script=check-b.sh; p=$(bash "tests/$script" 2>&1); m=$(grep -c "^  ok    second$" <<< "$p"); echo "$n $m"' ;;
+      literal) cmd="$a; $b; "'echo "$n $m"' ;;
+      duplicate)
+        ran=$'a\na'
+        cmd='o=$(bash tests/check-a.sh 2>&1); p=$(bash tests/check-a.sh 2>&1); n=$(grep -c "^  ok    first$" <<< "$o"); m=$(grep -c "^  ok    first$" <<< "$p"); echo "$n $m"' ;;
+      integral) cmd='o=$(bash tests/check-a.sh 2>&1); p=$(bash tests/check-b.sh 2>&1); n=$(grep -c "^  ok    first$" <<< "$o"); m=$(grep -c "^  ok    second$" <<< "$p"); echo "$n $m"' ;;
+      empty)
+        ran=a; got=0
+        cmd='o=$(bash tests/check-a.sh 2>&1) && grep -c "^  ok    absent$" <<< "$o"' ;;
+      literal-pattern)
+        ran=a; got=0
+        cmd="o=\$(bash tests/check-a.sh 2>&1); grep -c '^  ok    tests/check-unrelated.sh\$' <<< \"\$o\"" ;;
+      expansion)
+        expected_rc=1; got='0 1'; ran=$'a\nfim'
+        cmd='o=$(bash tests/check-a.sh 2>&1); n=$(grep -c "^  ok    $(echo fim >>$WITNESS; echo absent)" <<< "$o"); m=$(grep -c "^  ok    first$" <<< "$o"); echo "$n $m"' ;;
+      suffix)
+        ran=$'a\nfim'
+        cmd="$a; "'m=$(grep -c "^  ok    first$" <<< "$o"); echo "$n $m"; echo fim >> "$WITNESS"' ;;
+      file-count)
+        ran=a; printf 'ready\n' > proof.txt
+        cmd="$a; "'m=$(grep -c "^ready$" proof.txt); echo "$n $m"' ;;
+      file-kind)
+        ran=a; got=1
+        cmd="$a; "'m=$(grep -c "^ready$" tests); echo "$n"'
+        ;;
+      final-file-kind)
+        ran=a; got=0
+        if [ ! -L tests/input ]; then ln -s /dev/null tests/input || exit 1; fi
+        cmd='o=$(bash tests/check-a.sh 2>&1); grep -c "^ready$" tests/input' ;;
+    esac
+    case "$scenario" in
+      empty|literal-pattern|final-file-kind) want=0 ;;
+      file-kind) want=1 ;;
+      *) want='1 1' ;;
+    esac
+    cp_row "$table" "$row" "\`$cmd\` → \`$want\`"
+    git add -A && git commit -qm fixture && sha="$(git rev-parse HEAD)" || exit 1
+    bash tests/run-all.sh > "$log" || exit 1
+    if [ "$scenario" = empty ]; then
+      printf '\033[1m▸ first\033[0m\nsuite green\n' > "$log"
+    fi
+    printf '%s tests/run-all.sh\n' "$sha" > "$log.head"
+    for option in live suite; do
+      args=(); decision=executed; slots=1
+      if [ "$option" = suite ]; then
+        args=(--suite-log "$log")
+        case "$scenario" in
+          integral|empty|literal-pattern|file-count) decision=suite; ran='' ;;
+          indirect|literal) slots=3 ;;
+        esac
+      fi
+      if [ "$scenario" = file-order ]; then printf 'ready\n' > proof.txt; fi
+      : > "$witness"; : > "$state"; rc=0
+      output="$(CDPATH='' cd "$box" && STATE="$state" WITNESS="$witness" TMPDIR=tmp SDD_TEST_JOBS="$slots" SDD_TEST_SLOTS="$box/slots" \
+        bash "$SELF_PATH" --green "$repo/$table" --review "$mission" "${args[@]}" 2>&1)" || rc=$?
+      if [ "$rc" != "$expected_rc" ] || [ "$(cat "$witness")" != "$ran" ] ||
+         ! grep -q "\"id\":\"$row\".*\"decision\":\"$decision\".*\"got\":\"$got\"" <<< "$output"; then
+        printf 'suite projection %s %s: expected rc %s and runs [%s], got rc %s and runs [%s]\n%s\n' \
+          "$scenario" "$option" "$expected_rc" "$ran" "$rc" "$(cat "$witness")" "$output"
+        exit 1
+      fi
+      if compgen -G "$box/tmp/sdd-suite-checks-*" >/dev/null; then
+        printf 'suite projection %s %s: left temporary slices behind\n' "$scenario" "$option"
+        exit 1
+      fi
+    done
+  done
 )
 
 suite_provenance_fixture() (
@@ -5255,6 +5387,22 @@ ARGV
     rule_ok 'suite log provenance matches the compatible producer'
   else
     fail 'rule: suite log provenance matches the compatible producer'
+    FAILS=$((FAILS + 1)); fail_rc 90
+  fi
+
+  PROBES=$((PROBES + 1))
+  if suite_projection_fixture "$box/projection-order" ordered; then
+    rule_ok 'suite replay respects ordered Check inputs and single execution'
+  else
+    fail 'rule: suite replay respects ordered Check inputs and single execution'
+    FAILS=$((FAILS + 1)); fail_rc 90
+  fi
+
+  PROBES=$((PROBES + 1))
+  if suite_projection_fixture "$box/projection-coverage" coverage; then
+    rule_ok 'suite replay rejects indirect partial coverage'
+  else
+    fail 'rule: suite replay rejects indirect partial coverage'
     FAILS=$((FAILS + 1)); fail_rc 90
   fi
 
