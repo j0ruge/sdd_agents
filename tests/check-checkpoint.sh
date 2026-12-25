@@ -142,7 +142,8 @@
 # contiguous sensor captures, then literal grep counts of captured output and optionally an echo
 # of their results. The first capture must match the first declared and logged serial suite step.
 # Any further captures must follow consecutive steps. Unknown source commands before a capture
-# require live execution. File counts also require a live run because the sensor can update the file.
+# or before its closing boundary require live execution. File counts also require a live run
+# because the sensor can update the file.
 # Other rows and divergent projections enter the same live scheduler, including sensor sharing.
 # The initial tree is sampled once before any Check runs.
 #
@@ -2309,7 +2310,7 @@ EOF
   ); then
     preflight=2
   fi
-  awk -v esc=$'\033' -v preflight="$preflight" '
+  awk -v esc=$'\033' -v quote="'" -v preflight="$preflight" '
     BEGIN {
       prefix = esc "[1m▸ "; suffix = esc "[0m"
       green = esc "[32m" esc "[1msuite green" suffix
@@ -2317,11 +2318,21 @@ EOF
       prologue["ROOT=\"$PWD\""] = 1
       prologue["echo \"sdd:suite-order-v1 serial\""] = 1
       prologue["run() { printf \"\\n\\033[1m▸ %s\\033[0m\\n\" \"$1\"; bash \"$2\"; }"] = 1
+      footer_format = "\\n\\033[32m\\033[1msuite green\\033[0m\\n"
+      footer["printf \"" footer_format "\""] = 1
+      footer["printf " quote footer_format quote] = 1
+      footer["printf \"\\nsuite green\\n\""] = 1
     }
     FILENAME == ARGV[1] {
       if ($0 ~ /^[ \t]*(#|$)/) next
       plain = ($0 ~ /^[ \t]*run "[^"$`\\]+" "\$ROOT\/tests\/check-[a-z0-9-]+\.sh"[ \t]*$/)
-      if (!plain && (steps || !prologue[$0])) unproven = 1
+      # An unknown command can both change later inputs and add output to the open slice.
+      # A literal verdict is safe only as the final command.
+      if (after_footer || (!plain && (steps || !prologue[$0]) && !($0 in footer))) {
+        delete sensors[steps]
+        unproven = 1
+      }
+      after_footer = ($0 in footer)
       if (match($0, /(^[ \t]*|[|][|][ \t]*|&&[ \t]*)run "[^"]+"/)) {
         step = substr($0, RSTART, RLENGTH)
         sub(/^.*run "/, "", step); sub(/"$/, "", step)
@@ -2770,7 +2781,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=506
+PROBE_FLOOR=507
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -2782,7 +2793,7 @@ fail_rc() { [ "$SELFTEST_RC" -eq 0 ] && SELFTEST_RC="$1"; return 0; }
 # selftest green (the sabotage pass of lote 8, 2026-10-15). Tight, like PROBE_FLOOR, and the same
 # shape as rule_end in check-todo.sh.
 RULE_LINES=0
-RULE_FLOOR=24
+RULE_FLOOR=25
 rule_ok() { pass "rule: $1"; RULE_LINES=$((RULE_LINES + 1)); }
 
 probe() { # probe <desc> <want_rc> <want_text|-> <target> [mode [arg…]]
@@ -3552,7 +3563,7 @@ suite_projection_fixture() (
   case "$group" in
     ordered) cases=(order fallback file-order) ;;
     coverage) cases=(indirect literal duplicate integral empty literal-pattern expansion suffix file-count file-kind final-file-kind) ;;
-    proof) cases=(proof-write) ;;
+    proof) cases=(proof-write); printf "%s\n" /proof.txt >> .git/info/exclude ;;
     *) exit 1 ;;
   esac
   for scenario in "${cases[@]}"; do
@@ -3562,7 +3573,6 @@ suite_projection_fixture() (
       printf '%s\n' 'echo "sdd:suite-order-v1 serial"'
       printf '%s\n' 'run "first" "$ROOT/tests/check-a.sh"'
       if [ "$scenario" = integral ]; then printf '%s\n' 'run "last" "$ROOT/tests/check-b.sh"'; fi
-      if [ "$scenario" = proof-write ]; then printf '%s\n' 'git restore -- proof.txt'; fi
       printf '%s\n' 'printf "\n\033[32m\033[1msuite green\033[0m\n"'
     } > tests/run-all.sh
     : > proof.txt
@@ -3639,7 +3649,7 @@ suite_projection_fixture() (
       fi
       if [ "$scenario" = file-order ]; then printf 'ready\n' > proof.txt; fi
       if [ "$scenario" = proof-write ]; then
-        git restore -- proof.txt && [ -z "$(git status --porcelain --untracked-files=all --ignore-submodules=none)" ] || exit 1
+        printf 'ready\n' > proof.txt || exit 1
       fi
       : > "$witness"; : > "$state"; rc=0
       output="$(CDPATH='' cd "$box" && STATE="$state" WITNESS="$witness" TMPDIR=tmp SDD_TEST_JOBS="$slots" SDD_TEST_SLOTS="$box/slots" \
@@ -3719,7 +3729,7 @@ SUITE
 suite_sensor_order_fixture() (
   local box="$1" repo="$1/repo" witness="$1/ran" mission=20260101-order
   local dir table scenario cell sha note log option rc output failed=0
-  local producer_runs live_runs got want expected_rc evidence_rc decision ran
+  local producer_runs live_runs got want expected_rc evidence_rc decision ran initial
   local a='o=$(bash tests/check-a.sh 2>&1)' b='p=$(bash tests/check-b.sh 2>&1)'
   local count_b='grep -c "^  ok    second$" <<< "$p"'
   local counts='x=$(grep -c "^  ok    first$" <<< "$o"); y=$(grep -c "^  ok    second$" <<< "$p"); echo "$x $y"'
@@ -3730,7 +3740,7 @@ suite_sensor_order_fixture() (
   CDPATH='' cd "$repo" || exit 1
   git init -q -b main && git config user.name Fixture &&
     git config user.email fixture@example.invalid && git config core.hooksPath /dev/null || exit 1
-  printf '%s\n' '/.sdd/logs/' > .gitignore
+  printf '%s\n' '/.sdd/logs/' '/proof.txt' > .gitignore
   printf '%s\n' 'PROJECT_NAME=fixture' 'DEFAULT_BRANCH=main' 'TEST_CMD="bash tests/run-all.sh"' > .sdd/config.sh
   printf 'echo b >> %q\nif grep -qx ready proof.txt; then echo "  ok    second"; else echo "  ok    other"; fi\n' \
     "$witness" > tests/check-b.sh
@@ -3738,10 +3748,10 @@ suite_sensor_order_fixture() (
     cell="$a; $b; $counts"; want='1 1'; producer_runs=$'b\na'; live_runs=$'a\nb'
     got='1 0'; expected_rc=1; evidence_rc=0
     printf 'echo a >> %q\necho "  ok    first"\n' "$witness" > tests/check-a.sh
-    printf 'ready\n' > proof.txt
+    initial=ready
     case "$scenario" in
       prep*)
-        producer_runs=$'prepare\na\nb'; printf 'stale\n' > proof.txt ;;
+        producer_runs=$'prepare\na\nb'; initial=stale ;;
       control) producer_runs=$'a\nb'; got='1 1'; expected_rc=0 ;;
       control-one|dynamic-one) producer_runs=b; got=1; expected_rc=0 ;;
       *) printf '%s\n' 'echo stale > proof.txt' >> tests/check-a.sh ;;
@@ -3786,12 +3796,13 @@ suite_sensor_order_fixture() (
           printf '%s\n' 'run "last" "$ROOT/tests/check-b.sh"' 'run "first" "$ROOT/tests/check-a.sh"'
         fi
       fi
-      printf '%s\n' 'git restore -- proof.txt' 'printf "\n\033[32m\033[1msuite green\033[0m\n"'
+      printf '%s\n' 'printf "\n\033[32m\033[1msuite green\033[0m\n"'
     } > tests/run-all.sh
     printf 'echo prepare >> %q\necho ready > proof.txt\n' "$witness" > tests/reset.sh
     cp_head "$table"
     cp_row "$table" I1 "\`$cell\` → \`$want\`"
     git add -A && git commit -qm fixture && sha="$(git rev-parse HEAD)" || exit 1
+    printf '%s\n' "$initial" > proof.txt || exit 1
     : > "$witness"
     note="$(step_name='$step_name' bash "$ROOT/bin/sdd-worker" review-suite "$dir" "$sha" 2>"$box/producer")" ||
       { cat "$box/producer"; exit 1; }
@@ -3809,7 +3820,7 @@ suite_sensor_order_fixture() (
           compatible|control|control-one) decision=suite; ran='' ;;
         esac
       fi
-      git restore -- proof.txt || exit 1
+      printf '%s\n' "$initial" > proof.txt || exit 1
       : > "$witness"
       output="$(SDD_TEST_JOBS=1 bash "$SELF_PATH" --green "$table" --review "$mission" "${args[@]}" 2>&1)" || rc=$?
       if [ "$rc" != "$expected_rc" ] || [ "$(cat "$witness")" != "$ran" ] ||
@@ -3817,6 +3828,67 @@ suite_sensor_order_fixture() (
          ! grep -qF "\"got\":\"$got\",\"rc\":$evidence_rc" <<< "$output"; then
         printf 'suite sensor order %s %s: expected rc %s and runs [%s], got rc %s and runs [%s]\n%s\n' \
           "$scenario" "$option" "$expected_rc" "$ran" "$rc" "$(cat "$witness")" "$output"
+        failed=1
+      fi
+    done
+  done
+  exit "$failed"
+)
+
+suite_step_boundary_fixture() (
+  local box="$1" mission=20260101-step-boundary witness="$1/ran"
+  local dir="docs/handoffs/$mission" table scenario note log sha mode rc output
+  local got expected_rc decision ran failed=0
+  local -a args
+  table="$dir/checkpoint.md"
+  mkdir -p "$box/repo/$dir" "$box/repo/tests" "$box/repo/.sdd" || exit 1
+  CDPATH='' cd "$box/repo" || exit 1
+  git init -q -b main && git config user.name Fixture &&
+    git config user.email fixture@example.invalid && git config core.hooksPath /dev/null || exit 1
+  printf '%s\n' '/.sdd/logs/' > .gitignore
+  printf '%s\n' 'PROJECT_NAME=fixture' 'DEFAULT_BRANCH=main' 'TEST_CMD="bash tests/run-all.sh"' > .sdd/config.sh
+  printf 'ready\n' > producer-input.txt
+  printf '%s\n' ':' > tests/check-b.sh
+  cp_head "$table"
+  cp_row "$table" I1 '`o=$(bash tests/check-a.sh 2>&1); grep -c "^  ok    ready$" <<< "$o"` → `1`'
+  for scenario in producer-final producer-between sensor-final sensor-between; do
+    printf 'echo a >> %q\necho "  info  the sensor ran"\n' "$witness" > tests/check-a.sh
+    {
+      printf '%s\n' 'set -euo pipefail' 'ROOT="$PWD"' 'echo "sdd:suite-order-v1 serial"'
+      printf '%s\n' 'run() { printf "\n\033[1m▸ %s\033[0m\n" "$1"; bash "$2"; }'
+      printf '%s\n' 'run "first" "$ROOT/tests/check-a.sh"'
+      if [[ "$scenario" == producer-* ]]; then
+        printf '%s\n' 'test "$(cat producer-input.txt)" = ready' 'echo "  ok    ready"'
+      else
+        printf '%s\n' 'echo "  ok    ready"' >> tests/check-a.sh
+      fi
+      if [[ "$scenario" == *-between ]]; then printf '%s\n' 'run "second" "$ROOT/tests/check-b.sh"'; fi
+      printf '%s\n' 'printf "\n\033[32m\033[1msuite green\033[0m\n"'
+    } > tests/run-all.sh
+    git add -A && git commit -qm fixture && sha="$(git rev-parse HEAD)" || exit 1
+    : > "$witness"
+    note="$(bash "$ROOT/bin/sdd-worker" review-suite "$dir" "$sha" 2>"$box/producer")" ||
+      { cat "$box/producer"; exit 1; }
+    log="$(sed -n 's/^  its output: //p' <<< "$note")"
+    if [ "$(cat "$log.head" 2>/dev/null)" != "$sha tests/run-all.sh" ] ||
+       [ "$(cat "$witness")" != a ] || ! grep -Fxq '  ok    ready' "$log"; then
+      printf 'suite step boundary %s: invalid producer evidence\n%s\n' "$scenario" "$note"
+      exit 1
+    fi
+    for mode in live suite; do
+      args=(); decision=executed; ran=a; got=0; expected_rc=1
+      if [ "$mode" = suite ]; then args=(--suite-log "$log"); fi
+      if [[ "$scenario" == sensor-* ]]; then
+        got=1; expected_rc=0
+        if [ "$mode" = suite ]; then decision=suite; ran=''; fi
+      fi
+      : > "$witness"; rc=0
+      output="$(SDD_TEST_JOBS=1 bash "$SELF_PATH" --green "$table" --review "$mission" "${args[@]}" 2>&1)" || rc=$?
+      if [ "$rc" != "$expected_rc" ] || [ "$(cat "$witness")" != "$ran" ] ||
+         ! grep -qF "\"decision\":\"$decision\"" <<< "$output" ||
+         ! grep -qF "\"got\":\"$got\",\"rc\":$expected_rc" <<< "$output"; then
+        printf 'suite step boundary %s %s: expected rc %s and runs [%s], got rc %s and runs [%s]\n%s\n' \
+          "$scenario" "$mode" "$expected_rc" "$ran" "$rc" "$(cat "$witness")" "$output"
         failed=1
       fi
     done
@@ -5710,6 +5782,14 @@ ARGV
     rule_ok 'suite replay rejects preparation outside recorded steps'
   else
     fail 'rule: suite replay rejects preparation outside recorded steps'
+    FAILS=$((FAILS + 1)); fail_rc 90
+  fi
+
+  PROBES=$((PROBES + 1))
+  if suite_step_boundary_fixture "$box/step-boundary"; then
+    rule_ok 'suite replay rejects producer output between step boundaries'
+  else
+    fail 'rule: suite replay rejects producer output between step boundaries'
     FAILS=$((FAILS + 1)); fail_rc 90
   fi
 

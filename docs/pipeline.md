@@ -527,9 +527,10 @@ sourced helpers, and requires both syntax headers exactly once and in order befo
 Refresh those checksums only after reviewing the serial prefix and its setup for changes to
 sensor inputs. Additional captures must follow consecutive steps in execution order, with a
 complete slice for each. Other producers establish the prefix through literal setup declarations
-and plain sensor calls. An unrecognized source command requires live execution even when it
-leaves no header. Earlier or concurrent commands can prepare state that the Check would never
-see when run on its own.
+and plain sensor calls. An unrecognized command makes the current output slice and later steps
+ineligible for replay, even when the command leaves no header. It can add its own output to
+the open slice or change inputs for later steps. The reader accepts a recognized literal
+verdict at the end of the producer.
 A Check that counts lines in a file runs live so it can see any file updates made by its sensor.
 The reader compares the projected counts with the expected output before scheduling live Checks.
 Ineligible Checks and divergent projections follow the same live execution path, including
