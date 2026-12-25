@@ -4,7 +4,7 @@ titulo: Uma volta de conserto custa menos suítes e menos espera, sem afrouxar n
 data: 2026-12-24
 versao:
 branch: feat/l9a-menos-voltas-e-menos-espera
-aprovacao: humano-2026-12-24
+aprovacao: humano-2026-12-25
 risk_links: v1
 plan_readback: v1
 plan_anchors: v1
