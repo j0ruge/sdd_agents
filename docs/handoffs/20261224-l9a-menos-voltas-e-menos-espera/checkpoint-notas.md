@@ -55,3 +55,4 @@
 - 2026-12-24 22:47 · worker · I1: o aviso sai em repositório cuja pasta de logs é ignorada, como dizem a ADR 0038 e o plano; o `qualquer repositório` da decisão 4 lê-se assim.
 - 2026-12-24 22:47 · worker · I2: `CODEX_MAX_TURN_SECONDS=` vazio no arquivo é erro que nomeia a chave, como no modelo `CODEX_TEST_LOOPBACK`.
 - 2026-12-24 22:47 · worker · I3: se só parte dos sensores de um Check está no log, a linha inteira roda de verdade. Árvore limpa usa as flags de `CLEAN_TREE_FLAGS`. A Decision 4 da ADR 0038 ganha a exceção do último passo, fechado por `suite green`.
+- 2026-12-24 23:26 · `I1` · As quatro sondas do Check falharam antes da implementação. A árvore de `85e840c1` terminou `tests/run-all.sh` com `suite green`, 23 passos e 1.075 âncoras de mutação válidas. As saídas dos sensores e a proposta deram `1 1 1 1 1`.

@@ -219,7 +219,8 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `sdd_agents` com `TEST_CMD=tests/run-all.sh`; num alvo ele roda o `TEST_CMD` e devolve só o rc. No L4 do
   `expiry_guardian`, as rodadas r3 a r6 rodaram o gate duas vezes cada, uns 3 min a mais por rodada, e os logs do
   verbo não têm `sdd:review-suite`. Direção: oferecer o bloco também no alvo, ou o verbo dizer que o revisor
-  vai repetir a suíte — found by `Claude` (2026-12-16)
+  vai repetir a suíte RESOLVED by 85e840c1 — found by `Claude` (2026-12-16)
+
 - [ ] **O `sdd approve` aceita só o ADR do `adr:`, e um plano com dois ADRs precisa de três commits à mão** —
   `bin/sdd:10915` (`approval_check_changes`) — a aprovação recusa mudança fora da pasta da missão e do arquivo do
   `adr:`, e só esse ADR vira `accepted`. No L8 do `expiry_guardian`, com o ADR 0015 no `adr:` e o 0018 ligado pelo
@@ -316,7 +317,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `~/.claude/rm-guard/<id>` do Claude Code muda a cada chamada de Bash. Com a suíte verde em 26 min, o verbo saiu
   com rc 0 e nenhum bloco. Medido: a foto muda entre duas chamadas com esse diretório e fica igual sem ele. O
   revisor sem o bloco repete a suíte inteira. Direção: comparar nome e conteúdo em vez do mtime do diretório, e
-  dizer na stderr por que a prova não saiu
+  dizer na stderr por que a prova não saiu RESOLVED by 85e840c1
   — found by `Claude` na limpeza da missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
   RECURRED 1: sdd_agents/20261221-l8a-os-reincidentes (2026-12-22)
 - [ ] **O ato `review` roda o `review-ci` antes da resposta dos bots, e a disposição dela refaz a suíte** —
@@ -324,7 +325,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `review-findings --resolve`. No j0ruge/sdd_agents#628, o CodeRabbit respondeu ao `--resolve` retirando o achado, o
   `pr-ready` cobrou a disposição desse comentário, e o commit dela mudou o head: mais 34 min de suíte. As revisões
   do push também chegam depois dele. Sem correção verificada. Direção: esperar os bots, dispor, resolver, esperar a
-  resposta e só então rodar o `review-ci`
+  resposta e só então rodar o `review-ci` RESOLVED by 85e840c1
   — found by `Claude` na limpeza da missão `20261220-l7d-execucao-coordenacao-retomada` (2026-12-21)
 - [ ] **O tempo máximo de um turno do Codex é fixo no código, e o config não o muda** —
   `bin/sdd-codex:40` (`MAX_TURN_SECONDS`) — o limite de 3600 s vale para toda fase, e o
@@ -351,7 +352,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   (`review_suite_produce`) — em 38 suítes de gate de L7b a L8a, nenhuma prova foi gravada, e a REVIEW do L8a repetiu
   a suíte cinco vezes. A gravação exige o `HOME` temporário vazio, e o `check-preflight.sh` deixa `.npm` lá; a
   conferência abre o sandbox do Codex dentro do sandbox da sessão, e falha. Direção: lote L9a, usar o aviso simples
-  do #645 e apagar o mecanismo.
+  do #645 e apagar o mecanismo. RESOLVED by 85e840c1
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
 - [ ] **Duas tabelas completas em itens seguidos de lista fazem o leitor da DOCS recusar à toa** —
