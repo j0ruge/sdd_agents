@@ -698,6 +698,8 @@ check risk-links.pt-BR.txt '^Sem riscos\.$' "the validator reads the explicit no
 check plano.md '^## Verificação end-to-end'   "section 'Verificação end-to-end'"
 
 echo "== templates/checkpoint.md =="
+check checkpoint.md '^> .*forma que o log da suíte responde.*o=\$\(bash tests/check-x\.sh 2>&1\)' \
+  'the merged-output Check form is the one the suite log answers'
 check checkpoint.md '^\| ID \| Incremento \| Check \(comando → esperado\) \| Status \| Commit \|' \
   "exact table header (the runner parses by column position)"
 check checkpoint.md 'pending'                 "status token 'pending'"

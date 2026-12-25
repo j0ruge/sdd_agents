@@ -131,7 +131,7 @@ an exact reference in the description of the checkpoint row.
 The row goes in `checkpoint.md`:
 
 ```
-| F1 | <short description of the fix> | `<E2E_CMD or TEST_CMD of the sensor>` → green AND re-walk of <journey> green | pending | — |
+| F1 | <short description of the fix> | `o=$(bash tests/check-x.sh 2>&1); grep -c '^  ok    <regression and journey assertion>' <<< "$o"` → `1` | pending | — |
 ```
 
 The Check **must** include both things: the regression test passes **and** the impacted journey
@@ -152,7 +152,10 @@ With an interface, after an `F<n>` is done the runner sends the QA back to `qa-e
 (`QA:exec`). The skill retests the affected journey from the BUG or handoff reference and
 updates the report. Existing bug records receive the new `Status:`. This session then updates
 the handoff (§6). Without an interface, the runner returns to `QA:close`.
-There, run the regression Check and repeat the affected terminal journey. Record the command,
+There, if the boot names a green suite and the Checks use the merged-output form, run
+`"$kit/tests/check-checkpoint.sh" --green <checkpoint> --suite-log <log>` using the kit's path
+and the log from the note. The sensor decides which Checks the log answers. Otherwise run the
+regression Check directly. Then repeat the affected terminal journey and record the command,
 observations and tested SHA in the handoff. When both pass and a done `F<n>` names an existing
 open technical bug, set the bug's `Status:` to `verified` and record the fix commit and retest
 evidence in its verification section. For a legacy bug without a genre, apply § 5.1 before

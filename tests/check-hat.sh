@@ -1857,6 +1857,26 @@ census_probes
 executor_agent_probes
 planner_agent_probes
 reviewer_agent_probes
+
+suite_check_form_probes() {
+  local planner reviewer reviewer_row qa
+  planner="$(awk '/^## 4\. /{s=1; next} s && /^## /{exit} s' "$ROOT/agents/sdd-planner.md")"
+  reviewer="$(awk '/^## 2\. /{s=1; next} s && /^## /{exit} s' "$ROOT/agents/sdd-reviewer.md")"
+  reviewer_row="$(awk '/^### The shape of the row/{s=1; next} s && /^#/ {exit} s' "$ROOT/agents/sdd-reviewer.md")"
+  qa="$(awk '/^## 4\. /{s=1; next} s && /^## /{exit} s' "$ROOT/agents/sdd-qa.md")"
+  if grep -qF 'the form the suite log answers' <<< "$planner" &&
+     grep -qF 'o=$(bash tests/check-x.sh 2>&1)' <<< "$planner" &&
+     grep -qF 'check_command+=(--suite-log "$suite_note_log")' <<< "$reviewer" &&
+     grep -qF '`executed`, `reused` from a previous round, or `suite`' <<< "$reviewer" &&
+     grep -qF 'o=$(bash tests/check-x.sh 2>&1)' <<< "$reviewer_row" &&
+     grep -qF 'o=$(bash tests/check-x.sh 2>&1)' <<< "$qa" &&
+     grep -qF '"$kit/tests/check-checkpoint.sh" --green <checkpoint> --suite-log <log>' <<< "$qa"; then
+    pass 'hat: the planner, the reviewer and the QA write Checks in the form the suite log answers'
+  else
+    fail 'hat: the planner, the reviewer and the QA write Checks in the form the suite log answers'
+  fi
+}
+suite_check_form_probes
 docs_agent_probes
 # ADR 0023, decision 9: the reviewer hat names the delta round's argument and where a finding in code
 # the delta did not touch goes. Read off section 2 only, so a word elsewhere in the hat does not count.

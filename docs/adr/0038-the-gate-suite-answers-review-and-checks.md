@@ -47,8 +47,9 @@ session opens on, with the log path. It is a statement, never a gate.
    --suite-log <log>` answers `x=$(bash tests/check-S.sh 2>&1)` with the part of the log that
    belongs to that sensor when the receipt names `HEAD`, the tree is clean, the log ends in
    `suite green`, and the suite runs the sensor as a plain step whose header appears once and is
-   followed, as the next header line of the log, by the header of the next step of the suite. A
-   header-shaped line a sensor prints itself would otherwise cut the part short, and a Check that
+   followed, as the next header line of the log, by the unique header of the next step of the
+   suite. The last step in the suite file ends at the final `suite green` line and must have no
+   intervening header. A header-shaped line a sensor prints itself would otherwise cut the part short, and a Check that
    expects a zero would pass on what is left. The receipt, `HEAD` and the tree are read once,
    before any Check of that call runs. An
    answer taken from the log can only confirm the expected value: when it does not, the Check runs

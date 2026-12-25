@@ -31,6 +31,9 @@ atualizado: <YYYY-MM-DD HH:MM>
 > traz apenas as contagens, um zero por `grep -c`. Sem âncora, grepar só o texto da asserção na saída
 > mesclada não distingue `  ok    <asserção>` (stdout) de `  FAIL  <asserção>` (stderr). A forma certa:
 > `` o=$(bash tests/check-x.sh 2>&1); grep -c '^  ok    <asserção>' <<< "$o" `` → `1`.
+> Use a forma que o log da suíte responde, `o=$(bash tests/check-x.sh 2>&1)`, quando o Check lê
+> um sensor. Com `--suite-log <log>`, só vale o resultado de um passo simples no mesmo commit
+> e com a árvore limpa. Se o log não responder, o sensor roda.
 > O sensor é o `tests/check-checkpoint.sh --check <este checkpoint>` do kit (pelo caminho do kit).
 >
 > **Check por presença.** Identifique o artefato, a seção ou a linha pertinente, o ID e o

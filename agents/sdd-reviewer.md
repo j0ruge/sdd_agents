@@ -73,6 +73,7 @@ check_rc=0
 suite_rc=0
 check_command=("$kit/tests/check-checkpoint.sh" --green "$checkpoint" --review "$mission")
 if [ -n "${verified_inputs:-}" ]; then check_command+=(--verified-inputs "$verified_inputs"); fi
+if [ -n "${suite_note_log:-}" ]; then check_command+=(--suite-log "$suite_note_log"); fi
 "${check_command[@]}" > "$checks_log" 2>&1 || check_rc=$?
 suite_source=executed
 test_suite="${TEST_CMD:-}"
@@ -93,8 +94,9 @@ fi
 <!-- /sdd:review-measurement -->
 
 Record the command, result and `reviewed_head:` in the round report. For each Check, record
-whether it ran or was reused and why. For reuse, identify the previous report and the original
-execution's round and SHA. Copy the sensor's `sdd:check-evidence` lines verbatim, in order, between
+the decision and why. It can be `executed`, `reused` from a previous round, or `suite` when the
+gate's log answers it. For reuse, identify the previous report and the original execution's round
+and SHA. For a suite answer, cite the commit and log. Copy the sensor's `sdd:check-evidence` lines verbatim, in order, between
 the evidence markers in the review template. A run with no `done` rows measured nothing.
 If a Check diverges, record its ID, expected output, observed output and rc as a finding when
 grading. The executor fixes the regression or shows in the `R<n>` commit why an updated expectation
@@ -197,7 +199,8 @@ Append it to the increment table of `checkpoint.md`, in the same columns as ever
 | R1 | <finding #k in one sentence> | `o=$(bash tests/check-x.sh 2>&1); grep -c '^  ok    <the assertion the executor will write>' <<< "$o"` → `1` | pending | — |
 ```
 
-The Check is a **command with an expected result**, and it names the sensor the executor has to
+Use the merged-output form above for a sensor so the gate's suite log can answer it. The Check
+is a **command with an expected result**, and it names the sensor the executor has to
 make green — not a description of the fix. In a target repo with an interface, an `R<n>` that
 touches a journey carries the same double Check the QA's `F<n>` does: the regression test passes
 **and** the impacted journey walks again.

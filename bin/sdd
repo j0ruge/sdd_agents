@@ -1081,7 +1081,10 @@ run_check_cmd() {
   else
     ( cd "$REPO_ROOT" && export SDD_CHECK_TAG="$tag" && eval "$cmd" ) </dev/null >"$logfile" 2>&1 || rc=$?
   fi
-  if [ "$rc" = 0 ] && [ -n "$clean_before" ]; then GREEN_SUITE_HEAD="$clean_before" GREEN_SUITE_LOG="$logfile"; fi
+  if [ "$rc" = 0 ] && [ -n "$clean_before" ]; then
+    GREEN_SUITE_HEAD="$clean_before" GREEN_SUITE_LOG="$logfile"
+    printf '%s\n' "$clean_before" > "$logfile.head" || warn "could not write suite receipt: $logfile.head"
+  fi
   _CHECK_TAG[$key]="$tag"
   LAST_CHECK_TAG="$tag"
   _CHECK_RC[$key]="$rc"

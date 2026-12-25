@@ -202,6 +202,7 @@ Every increment needs:
   no anchor when the Check prints only the counts, one zero per counting `grep`. Searching for
   bare assertion text in the merged stream cannot tell `  ok    <assertion>` (stdout) from
   `  FAIL  <assertion>` (stderr). Write `` o=$(bash tests/check-x.sh 2>&1); grep -c '^  ok    <assertion>' <<< "$o" ``.
+  This is the form the suite log answers when the gate measured that plain sensor step on a clean HEAD.
   ⚠️ And **never a raw `|` in the Check cell**. The checkpoint table is read with `awk -F'|'`: a
   raw pipe splits the cell in two, the Status the runner reads becomes a fragment of the command
   and the Commit becomes `pending`, so `gate_EXEC` fails with "invalid status" while `sdd status`

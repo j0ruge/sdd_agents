@@ -127,12 +127,20 @@
 #                                                `<k> of <n> … — a partial measure`, never `every one
 #                                                red at HEAD`, even when the list names them all.
 #                                                Run by the planner, never by run-all.sh)
-#        tests/check-checkpoint.sh --green <checkpoint> [--review <mission> [--verified-inputs <head>:<ids>]]
+#        tests/check-checkpoint.sh --green <checkpoint> [--review <mission> [--verified-inputs <head>:<ids>]] [--suite-log <log>]
 #                                               (run only done Checks from the checkpoint's repository
 #                                                root; report drift with expected and actual stdout
 #                                                and the shell rc; rc 93 when there is no done row.
 #                                                One run of a sensor answers every Check that starts
-#                                                with it; with SDD_TEST_JOBS=1 each runs its own)
+#                                                with it; with SDD_TEST_JOBS=1 each runs its own
+#                                                unless answered by the suite log)
+#
+# With --suite-log, only a clean checkpoint repository at the commit in <log>.head is eligible.
+# The log must end in suite green. Only `x=$(bash tests/check-S.sh 2>&1)` and plain, unambiguous
+# steps in the checkout's tests/run-all.sh are replayed. If a row lacks a slice for any of its
+# sensors or disagrees with the log, it runs as usual. The initial tree is sampled once before
+# any Check runs. A later Check can change what subsequent live runs see, without changing the
+# tree the suite already measured.
 #
 #        tests/check-checkpoint.sh {--risks|--risks-required} <mission-directory>
 #                                               (validate links without running Checks; required also demands the marker)
@@ -2281,6 +2289,116 @@ red_wave() {
   wait ${POOL_PIDS[@]+"${POOL_PIDS[@]}"}
 }
 
+# suite_ranges <run-all.sh> <log> — one sensor path and its inclusive line range per usable step.
+# The simple source form allows a sensor to be replayed. Other run calls only mark step boundaries.
+# Use the full ANSI header, as killer_of does in the mutation catalogue.
+suite_ranges() {
+  awk -v esc=$'\033' '
+    BEGIN {
+      prefix = esc "[1m▸ "; suffix = esc "[0m"
+      green = esc "[32m" esc "[1msuite green" suffix
+    }
+    FILENAME == ARGV[1] {
+      if ($0 !~ /^[ \t]*#/ && match($0, /(^[ \t]*|[|][|][ \t]*|&&[ \t]*)run "[^"]+"/)) {
+        step = substr($0, RSTART, RLENGTH)
+        sub(/^.*run "/, "", step); sub(/"$/, "", step)
+        order[++steps] = step
+        declared[step]++
+        if (!continued && $0 ~ /^[ \t]*run "[^"]+" "\$ROOT\/tests\/check-[a-z0-9-]+\.sh"[ \t]*$/) {
+          sensor = $0
+          sub(/^.*"\$ROOT\//, "", sensor); sub(/"[ \t]*$/, "", sensor)
+          sensors[steps] = sensor
+          occurrences[sensor]++
+        }
+      }
+      continued = ($0 ~ /\\$/)
+      next
+    }
+    {
+      last = $0
+      if (index($0, prefix) != 1 || substr($0, length($0) - length(suffix) + 1) != suffix ||
+          length($0) <= length(prefix) + length(suffix)) next
+      step = substr($0, length(prefix) + 1, length($0) - length(prefix) - length(suffix))
+      seen[step]++
+      following[previous] = step
+      end[previous] = FNR - 1
+      start[step] = FNR + 1
+      previous = step
+    }
+    END {
+      if (last != green && last != "suite green") exit 1
+      end[previous] = FNR - 1
+      for (i = 1; i <= steps; i++) {
+        step = order[i]; sensor = sensors[i]
+        if (!sensor || occurrences[sensor] != 1 || declared[step] != 1 || seen[step] != 1) continue
+        if (i < steps) {
+          next_step = order[i + 1]
+          if (following[step] != next_step || seen[next_step] != 1) continue
+        } else if (step != previous) continue
+        printf "%s\t%d\t%d\n", sensor, start[step], end[step]
+      }
+    }' "$1" "$2"
+}
+
+# Run the Check with log output only when every sensor it starts with has a usable slice.
+# Sample the receipt, commit and tree once, before the first Check can change them.
+red_suite() {
+  local ranges dirt dir script first last nf id st chk n=0 cmd sensor key replay out rc
+  local declaration identity manifest reason reused want
+  local -A available=() sliced=() asked=()
+  [[ "$suite_log" == /* ]] || suite_log="$PWD/$suite_log"
+  [ -f "$suite_log" ] && [ -r "$suite_log" ] && [ -f "$suite_log.head" ] || return 0
+  suite_head="$(git -C "$top" rev-parse --verify HEAD 2>/dev/null)" || return 0
+  [ "$(cat -- "$suite_log.head" 2>/dev/null)" = "$suite_head" ] || return 0
+  dirt="$(GIT_OPTIONAL_LOCKS=0 git -C "$top" status --porcelain --untracked-files=all --ignore-submodules=none)" || return 0
+  [ -z "$dirt" ] || return 0
+  [ -f "$top/tests/run-all.sh" ] || return 0
+  ranges="$(suite_ranges "$top/tests/run-all.sh" "$suite_log")" || return 0
+  [ -n "$ranges" ] || return 0
+  dir="$(mktemp -d "${TMPDIR:-/tmp}/sdd-suite-checks-XXXXXX")" || return 0
+  dir="$(realpath -e -- "$dir")" || return 0
+  while IFS=$'\t' read -r script first last; do available["$script"]="$first,$last"; done <<< "$ranges"
+  while IFS=$'\t' read -r nf id st chk; do
+    [ "${nf:-0}" -eq 7 ] && [ "$st" = "done" ] || continue
+    n=$((n + 1))
+    red_cell "$chk" || continue
+    red_asks "$RED_CMD"
+    [ "${#RED_ASKS[@]}" -gt 0 ] || continue
+    cmd="$RED_CMD"
+    for sensor in "${RED_ASKS[@]}"; do
+      key="${sensor#bash }"; script="${key% 2>&1}"
+      if [ "$key" = "$script" ] || [ -z "${available[$script]:-}" ]; then continue 2; fi
+      key="${script##*/}"
+      if [ -z "${sliced[$key]:-}" ]; then
+        first="${available[$script]%,*}"; last="${available[$script]#*,}"
+        : > "$dir/$key" || continue 2
+        if [ "$first" -le "$last" ]; then
+          sed -n "${first},${last}p" -- "$suite_log" > "$dir/$key" || continue 2
+        fi
+        sliced[$key]=1
+      fi
+      printf -v replay 'cat -- %q' "$dir/$key"
+      cmd=${cmd/"\$($sensor)"/"\$($replay)"}
+    done
+    want="$(red_norm "$RED_EXP")"
+    if [ -n "$mission" ]; then
+      review_decide || continue
+      [ "$reused" = 0 ] || continue
+    fi
+    out="$(red_run "$cmd")"; rc=$?
+    [ -n "$want" ] && [ "$(red_norm "$out")" = "$want" ] || continue
+    BESIDE_OUT[n]="$out"; BESIDE_RC[n]="$rc"; SUITE_OK[n]=1
+    for sensor in "${RED_ASKS[@]}"; do
+      if [ -z "${asked[$sensor]:-}" ]; then asked[$sensor]="$id"
+      else asked[$sensor]+=", $id"; fi
+    done
+  done <<< "$rows"
+  rm -rf "$dir"
+  for sensor in ${asked[@]+"${!asked[@]}"}; do
+    printf '  one run of %s answers %s (suite at %s, %s)\n' "${sensor#bash }" "${asked[$sensor]}" "$suite_head" "$suite_log"
+  done
+}
+
 # red_beside — runs beforehand every Check the loop of red_one will ask for, and leaves the answers in
 # arrays by row number; the loop goes on deciding, judging and printing in table order. A row this pass
 # leaves out is a row the loop runs itself. Two things save time here: Checks run side by side, and in
@@ -2300,6 +2418,7 @@ red_beside() {
   while IFS=$'\t' read -r nf id st chk; do
     [ "${nf:-0}" -eq 7 ] && [ "$st" = "$target" ] || continue
     n=$((n + 1))
+    [ -z "${SUITE_OK[n]:-}" ] || continue
     if [ "$mode" = only ]; then red_named || continue; fi
     red_cell "$chk" || continue
     if [ -n "$mission" ]; then
@@ -2378,8 +2497,9 @@ red_one() {
   local mission="${4-}" verified="${5-}" declaration manifest measured_manifest identity reason
   local REVIEW_HEAD REVIEW_ROUND REVIEW_REPORT REVIEW_BASE REVIEW_PREVIOUS REVIEW_REASON
   local REVIEW_ORIGIN_HEAD REVIEW_ORIGIN_ROUND
+  local suite_log="${6-}" suite_head decision
   local n=0 k=0 bad=0 i p hit target=pending option=--red shown reused=0
-  local -a named=() pend=() DECIDED=() DECLARED=() IDENTITY=() MANIFEST=() REASON=() ORIGIN=() BESIDE_OUT=() BESIDE_RC=()
+  local -a named=() pend=() DECIDED=() DECLARED=() IDENTITY=() MANIFEST=() REASON=() ORIGIN=() BESIDE_OUT=() BESIDE_RC=() SUITE_OK=()
   if [ -z "$path" ] || [ ! -r "$path" ]; then
     fail "checkpoint not readable: ${path:-<none>}"
     return 94
@@ -2437,6 +2557,7 @@ red_one() {
     done
     [ "$bad" -eq 0 ] || return 1
   fi
+  if [ -n "$suite_log" ]; then red_suite; fi
   # Side by side unasked only in the kit's own repository, whose Checks are sensors with fixtures of
   # their own. The Checks of another project may share a database, a port or a build folder.
   if [ "$mode" != list ] && { [ -n "${SDD_TEST_JOBS:-}" ] || red_same_repo "$top" "$ROOT"; }; then
@@ -2475,7 +2596,7 @@ red_one() {
       continue
     fi
     want="$(red_norm "$RED_EXP")"
-    if [ -n "$mission" ]; then
+    if [ -n "$mission" ] && [ -z "${SUITE_OK[n]:-}" ]; then
       if [ -n "${DECIDED[n]:-}" ]; then
         reused="${DECIDED[n]}"; declaration="${DECLARED[n]}"; identity="${IDENTITY[n]}"
         manifest="${MANIFEST[n]}"; reason="${REASON[n]}"
@@ -2493,6 +2614,10 @@ red_one() {
     else out="$(red_run "$RED_CMD")"; rc=$?; fi
     got="$(red_norm "$out")"
     if [ -n "$mission" ]; then
+      decision=executed
+      if [ -n "${SUITE_OK[n]:-}" ]; then
+        decision=suite; reason="suite at $suite_head, $suite_log"; identity=''; manifest=''
+      fi
       # Decide eligibility before serialization can normalize distinct bytes to the same text.
       if [ -z "$got" ] || [ "$got" != "$want" ] ||
          { [ -n "$identity" ] &&
@@ -2504,7 +2629,7 @@ red_one() {
         fail "$label: HEAD changed while measuring $id"
         return 1
       fi
-      review_emit "$mission" "$id" executed "$reason" "$identity" "$want" "$got" "$rc" "$manifest" || return 1
+      review_emit "$mission" "$id" "$decision" "$reason" "$identity" "$want" "$got" "$rc" "$manifest" || return 1
     fi
     if [ "$mode" = green ]; then
       if [ -n "$got" ] && [ "$got" = "$want" ]; then
@@ -2590,7 +2715,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=495
+PROBE_FLOOR=496
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -2602,7 +2727,7 @@ fail_rc() { [ "$SELFTEST_RC" -eq 0 ] && SELFTEST_RC="$1"; return 0; }
 # selftest green (the sabotage pass of lote 8, 2026-10-15). Tight, like PROBE_FLOOR, and the same
 # shape as rule_end in check-todo.sh.
 RULE_LINES=0
-RULE_FLOOR=12
+RULE_FLOOR=13
 rule_ok() { pass "rule: $1"; RULE_LINES=$((RULE_LINES + 1)); }
 
 probe() { # probe <desc> <want_rc> <want_text|-> <target> [mode [arg…]]
@@ -3218,6 +3343,126 @@ a\--> End of the example.
   if (jq() { return 1; }; review_emit "$mission" I7 executed 'write failure' 'proof' 'pass' 'pass' 0 '') \
       > "$output" 2>/dev/null || [ -s "$output" ]; then exit 1; fi
   pass 'selective review accepts quoted commits and ignores Markdown examples'
+)
+
+suite_log_fixture() (
+  local box="$1" repo="$1/repo" log="$1/suite log" witness="$1/ran" output="$1/output"
+  local mission=20260101-suite dir table report sha bt a b both scenario jobs
+  dir="docs/handoffs/$mission"; table="$dir/checkpoint.md"; report="$dir/40-review-r1.md"
+  mkdir -p "$repo/$dir" "$repo/tests" "$box/tmp" || exit 1
+  CDPATH='' cd "$repo" || exit 1
+  git init -q -b main && git config user.name Fixture &&
+    git config user.email fixture@example.invalid && git config core.hooksPath /dev/null &&
+    git config status.showUntrackedFiles no || exit 1
+  mkdir -p .sdd
+  printf '%s\n' 'PROJECT_NAME=fixture' 'DEFAULT_BRANCH=main' 'TEST_CMD=true' > .sdd/config.sh
+  printf "echo a >> '%s'\nprintf '  ok    first\\\\nlate\\\\n'\n" "$witness" > tests/check-a.sh
+  printf "echo b >> '%s'\nprintf '  ok    second\\\\n'\n" "$witness" > tests/check-b.sh
+  printf '%s\n' 'run "first [a]" "$ROOT/tests/check-a.sh"' 'run "last" "$ROOT/tests/check-b.sh"' > tests/run-all.sh
+  bt=$(printf '\140')
+  a='o=$(bash tests/check-a.sh 2>&1); grep -c "^  ok    first$" <<< "$o"'
+  b='p=$(bash tests/check-b.sh 2>&1); grep -c "^  ok    second$" <<< "$p"'
+  both='o=$(bash tests/check-a.sh 2>&1); p=$(bash tests/check-b.sh 2>&1); a=$(grep -c "^  ok    first$" <<< "$o"); b=$(grep -c "^  ok    second$" <<< "$p"); echo "$a $b"'
+  publish() {
+    git add -A && git commit --allow-empty -qm fixture && sha="$(git rev-parse HEAD)" &&
+      printf '%s\n' "$sha" > "$log.head" || exit 1
+  }
+  header() { printf '\n\033[1m▸ %s\033[0m\n' "$1"; }
+  verdict() { printf '\n\033[32m\033[1msuite green\033[0m\n'; }
+  green_log() {
+    { header 'first [a]'; printf '  ok    first\nlate\n'; header last
+      printf '  ok    second\n'; verdict; } > "$log"
+  }
+  replay() {
+    local what="$1" expected="$2" ran="$3" slots="$4" rc=0; shift 4
+    local -a with=(-u SDD_TEST_JOBS)
+    if [ "$slots" != - ]; then with=(SDD_TEST_JOBS="$slots"); fi
+    : > "$witness"
+    env "${with[@]}" TMPDIR="$box/tmp" SDD_TEST_SLOTS="$box/slots" \
+      bash "$SELF_PATH" --green "$table" "$@" > "$output" 2>&1 || rc=$?
+    if [ "$rc" != "$expected" ] || [ "$(cat "$witness")" != "$ran" ]; then
+      printf 'suite log %s: expected rc %s and runs [%s], got rc %s and runs [%s]\n' \
+        "$what" "$expected" "$ran" "$rc" "$(cat "$witness")"
+      cat "$output"
+      exit 1
+    fi
+  }
+  cp_head "$table"; cp_row "$table" I1 "${bt}$a${bt} → ${bt}1${bt}"; cp_row "$table" I2 "${bt}$b${bt} → ${bt}1${bt}"
+  publish
+  green_log
+  for jobs in - 1 3; do
+    replay "both steps with jobs=$jobs" 0 '' "$jobs" --suite-log "$log"
+    grep -qF "one run of tests/check-a.sh 2>&1 answers I1 (suite at $sha, $log)" "$output" &&
+      grep -qF "one run of tests/check-b.sh 2>&1 answers I2 (suite at $sha, $log)" "$output" || exit 1
+  done
+  cp_head "$table"; cp_row "$table" I1 "${bt}$a${bt} → ${bt}1${bt}"
+  printf '\n%s\n' '<!-- sdd:review-inputs-v1 -->' 'sdd:review-inputs I1 tests/check-a.sh @grep' \
+    '<!-- /sdd:review-inputs-v1 -->' >> "$table"
+  publish
+  replay 'one row' 0 '' 3 --suite-log "$log"
+  replay 'review evidence' 0 '' 1 --review "$mission" --verified-inputs "$sha:I1" --suite-log "$log"
+  grep -qF '"decision":"suite"' "$output" && grep -qF "$sha, $log" "$output" &&
+    ! grep -qF '"decision":"executed"' "$output" || exit 1
+  {
+    printf -- '---\nreviewed_head: %s\n---\n\n<!-- sdd:review-evidence-v1 -->\n' "$sha"
+    sed -n '/^<!-- sdd:check-evidence /p' "$output"
+    printf '%s\n' '<!-- /sdd:review-evidence-v1 -->'
+  } > "$report"
+  if review_record "$mission" I1 "$sha" 1 1 '' '' < "$report" >/dev/null; then
+    printf '%s\n' 'suite log: a suite evidence record was accepted for selective reuse'
+    exit 1
+  fi
+  publish
+  replay 'a later round cannot reuse suite evidence' 0 a 1 --review "$mission" --verified-inputs "$sha:I1"
+  grep -qF '"decision":"executed"' "$output" || exit 1
+  {
+    printf -- '---\nreviewed_head: %s\n---\n\n<!-- sdd:review-evidence-v1 -->\n' "$sha"
+    sed -n '/^<!-- sdd:check-evidence /p' "$output"
+    printf '%s\n' '<!-- /sdd:review-evidence-v1 -->'
+  } > "$dir/40-review-r2.md"
+  publish
+  replay 'a previously executed Check keeps its reuse decision' 0 '' 1 \
+    --review "$mission" --verified-inputs "$sha:I1" --suite-log "$log"
+  grep -qF '"decision":"reused"' "$output" || { cat "$output"; exit 1; }
+  for scenario in old missing dirty unfinished duplicate successor plain unmerged mismatch; do
+    green_log
+    case "$scenario" in
+      old) git rev-parse HEAD^ > "$log.head" ;;
+      missing) mv "$log.head" "$box/previous-head" ;;
+      dirty) printf 'untracked\n' > dirt ;;
+      unfinished) printf 'extra line\n' >> "$log" ;;
+      duplicate) { header 'first [a]'; cat "$log"; } > "$box/extra"; cp "$box/extra" "$log" ;;
+      successor) { header 'first [a]'; printf '  ok    first\n'; header last; header last; verdict; } > "$log" ;;
+      plain) sed -i '1s/$/ extra/' tests/run-all.sh; publish ;;
+      unmerged) sed -i 's/ 2>\&1//' "$table"; publish ;;
+      mismatch) sed -i '/^  ok    first$/d' "$log" ;;
+    esac
+    replay "$scenario" 0 a 1 --suite-log "$log"
+    case "$scenario" in
+      dirty) mv dirt "$box/previous-dirt" ;;
+      plain|unmerged) git checkout -q HEAD^ -- tests/run-all.sh "$table"; publish ;;
+    esac
+    printf '%s\n' "$sha" > "$log.head"
+  done
+  cp_head "$table"; cp_row "$table" I1 "${bt}$both${bt} → ${bt}1 1${bt}"
+  publish
+  green_log
+  replay 'all sensors in one row' 0 '' 1 --suite-log "$log"
+  { header 'first [a]'; printf '  ok    first\n'; header last; printf '  ok    second\n'; header alien; verdict; } > "$log"
+  replay 'only part of a row is available' 0 $'a\nb' 3 --suite-log "$log"
+  cp_head "$table"
+  cp_row "$table" I1 '`o=$(bash tests/check-a.sh 2>&1); grep -c "^late$" <<< "$o"` → `0`'
+  publish
+  { header 'first [a]'; printf '  ok    first\n'; header alien; printf 'late\n'; header last; verdict; } > "$log"
+  replay 'an embedded header must not hide a later line' 1 a 1 --suite-log "$log"
+  grep -qF "expected '0', got '1'" "$output" || exit 1
+  cp_head "$table"
+  cp_row "$table" I1 '`echo untracked > dirt; echo wrote` → `wrote`'
+  cp_row "$table" I2 "${bt}$a${bt} → ${bt}1${bt}"
+  publish
+  green_log
+  replay 'an earlier Check can only dirty the tree of later live runs' 0 '' 1 --suite-log "$log"
+  [ -f dirt ] || exit 1
 )
 
 selftest() {
@@ -4924,6 +5169,14 @@ ARGV
     FAILS=$((FAILS + 1)); fail_rc 90
   fi
 
+  PROBES=$((PROBES + 1))
+  if suite_log_fixture "$box/suite"; then
+    rule_ok '--green --suite-log answers a merged-output sensor from the green suite of this commit'
+  else
+    fail 'rule: --green --suite-log answers a merged-output sensor from the green suite of this commit'
+    FAILS=$((FAILS + 1)); fail_rc 90
+  fi
+
   rm -rf "$box"
 
   if [ "$PROBES" -lt "$PROBE_FLOOR" ]; then
@@ -4960,15 +5213,20 @@ case "${1:-}" in
   --scan)     scan "${2-}"; exit $? ;;
   --calibrate) calibrate "${2-}"; exit $? ;;
   --red)      red_args "$@"; exit $? ;;
-  --green)    if [ "$#" -le 2 ]; then red_one "${2-}" green; exit $?; fi
+  --green)    suite_option=''; suite_at=$(($# - 1))
+              if [ "$#" -ge 4 ] && [ "${!suite_at}" = --suite-log ] && [ -n "${!#}" ]; then
+                suite_option="${!#}"
+                set -- "${@:1:$#-2}"
+              fi
+              if [ "$#" -le 2 ]; then red_one "${2-}" green '' '' '' "$suite_option"; exit $?; fi
               if [ "$#" -ge 4 ] && [ "$3" = --review ] && [[ "$4" =~ ^[0-9]{8}-[a-z0-9-]+$ ]]; then
-                if [ "$#" -eq 4 ]; then red_one "$2" green '' "$4"; exit $?; fi
+                if [ "$#" -eq 4 ]; then red_one "$2" green '' "$4" '' "$suite_option"; exit $?; fi
                 if [ "$#" -eq 6 ] && [ "$5" = --verified-inputs ] &&
                    [[ "$6" =~ ^([0-9a-f]{40}|[0-9a-f]{64}):[IFR][0-9]+(,[IFR][0-9]+)*$ ]]; then
-                  red_one "$2" green '' "$4" "$6"; exit $?
+                  red_one "$2" green '' "$4" "$6" "$suite_option"; exit $?
                 fi
               fi
-              fail '--green takes a checkpoint, optional --review <mission> and optional --verified-inputs <head>:<ids>'; exit 96 ;;
+              fail '--green takes a checkpoint, optional --review <mission> and optional --verified-inputs <head>:<ids> and optional trailing --suite-log <log>'; exit 96 ;;
   '')         selftest || exit $?
               rc=0
               calibrate "$ROOT" || rc=1
