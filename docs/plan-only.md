@@ -96,6 +96,10 @@ Present the readback receipt as the evidence for criterion c. It identifies the 
 change and Check for I1 in the version being approved.
 See the [planner relay instructions](../commands/sdd-plan.md#when-the-artifacts-exist).
 
+An existing receipt accepts a fix row after an approved blank line, including when the fix
+adds a blank line immediately before the row. A blank line added on its own or a change to
+an approved Check requires a fresh reading.
+
 Before approving a draft, include `risk_links: v1` and give each mitigation a checkpoint Check or
 a deferred mission. See the [risk-link rules](pipeline.md#plan--the-only-one-the-runner-does-not-execute)
 for validation and compatibility with plans already approved.

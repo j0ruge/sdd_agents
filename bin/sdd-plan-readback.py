@@ -45,18 +45,21 @@ def normalized_mission(text, *, ticket_assigned=False, legacy=False):
     return frontmatter + "---\n" + before + heading + table + separator + rest
 
 
-def normalized_checkpoint(text, *, legacy=False, trim_fix_spacing=False):
+def normalized_checkpoint(text, *, legacy=False, fix_spacing="keep"):
     if not legacy:
         sections = text.split("---\n", 2)
         if len(sections) == 3 and not sections[0]:
             frontmatter = re.sub(r"(?m)^[ \t]*atualizado:[^\n]*\n", "", sections[1])
             text = "---\n" + frontmatter + "---\n" + sections[2]
+    source_lines = text.splitlines(keepends=True)
     lines = []
-    for line in text.splitlines(keepends=True):
+    for index, line in enumerate(source_lines):
         if re.match(r"^[ \t]*\|[ \t]*[FR][0-9]+[ \t]*\|", line):
-            if trim_fix_spacing:
+            if fix_spacing == "all":
                 while lines and not lines[-1].strip():
                     lines.pop()
+            elif fix_spacing == "one" and index and not source_lines[index - 1].strip():
+                lines.pop()
             continue
         if re.match(r"^[ \t]*\|[ \t]*I[0-9]+[ \t]*\|", line):
             cells = line.rsplit("|", 3)
@@ -71,11 +74,11 @@ def read_plan(folder):
     return {name: read_plain(folder / name) for name in FILES}
 
 
-def fingerprint(artifacts, *, ticket_assigned=False, legacy=False, trim_fix_spacing=False):
+def fingerprint(artifacts, *, ticket_assigned=False, legacy=False, fix_spacing="keep"):
     checks = (
         lambda text: normalized_mission(text, ticket_assigned=ticket_assigned, legacy=legacy),
         lambda text: text,
-        lambda text: normalized_checkpoint(text, legacy=legacy, trim_fix_spacing=trim_fix_spacing),
+        lambda text: normalized_checkpoint(text, legacy=legacy, fix_spacing=fix_spacing),
     )
     digest = hashlib.sha256()
     for name, normalize in zip(FILES, checks):
@@ -125,11 +128,10 @@ def verify(folder, *, ticket_assigned=False):
     modes = [{}, {"legacy": True}]
     if ticket_assigned:
         modes.append({"ticket_assigned": True})
-    # Keep the original receipt shapes, and also try removing blank lines before fix rows.
-    # Mixed spacing can match neither shape when one fix follows an original blank line and
-    # another follows an added one. Remove the added blank line or record a new receipt.
-    expected = [fingerprint(artifacts, trim_fix_spacing=trim, **mode)
-                for trim in (False, True) for mode in modes]
+    # Try keeping the spacing, removing all blank lines, or removing one before each fix block.
+    # Some mixed layouts still require removing the added spacing or recording a new receipt.
+    expected = [fingerprint(artifacts, fix_spacing=spacing, **mode)
+                for spacing in ("keep", "all", "one") for mode in modes]
     for digest in expected:
         header = f"# Leitura independente\n\nplan_sha256: {digest}\nverdict: "
         if text.startswith(header + "LACUNA\n"):

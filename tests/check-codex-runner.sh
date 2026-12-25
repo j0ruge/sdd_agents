@@ -790,6 +790,31 @@ readback_handles_fix_spacing() {
 }
 assert 'plan readback ignores a blank line before fix rows' readback_handles_fix_spacing
 
+readback_preserves_approved_fix_spacing() {
+  local approved="$FIX/readback-approved-spacing" approved_fingerprint rc=0
+  cp "$FIX/readback-checkpoint" "$approved"
+  printf '\n' >> "$approved"
+  cp "$approved" "$plan/checkpoint.md"
+  approved_fingerprint="$("${readback[@]}" snapshot "$plan" | jq -er .fingerprint)" || return 1
+  printf 'APTO\nI1 was checked.\n' | "${readback[@]}" record "$plan" "$approved_fingerprint" > "$FIX/out" 2>&1 || return 1
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || return 1
+  printf '%s\n' "$fix_row" >> "$plan/checkpoint.md"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || return 1
+
+  cp "$approved" "$plan/checkpoint.md"
+  printf '\n' >> "$plan/checkpoint.md"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] && grep -Fq 'the receipt does not attest' "$FIX/out" || return 1
+  sed 's/| true |/| false |/' "$approved" > "$plan/checkpoint.md"
+  printf '\n%s\n' "$fix_row" >> "$plan/checkpoint.md"
+  rc=0; "${readback[@]}" check "$plan" > "$FIX/out" 2>&1 || rc=$?
+  [ "$rc" -eq 1 ] && grep -Fq 'the receipt does not attest' "$FIX/out" || return 1
+  cp "$approved" "$plan/checkpoint.md"
+  printf '\n%s\n' "$fix_row" >> "$plan/checkpoint.md"
+  "${readback[@]}" check "$plan" > "$FIX/out" 2>&1
+}
+assert 'plan readback accepts a fix after one approved and one added blank line' readback_preserves_approved_fix_spacing
+
 python3 "$ROOT/tests/check-codex-adapter.py"
 python3 "$ROOT/tests/check-codex-planner.py"
 python3 -B "$ROOT/tests/test_planner_contract.py"
