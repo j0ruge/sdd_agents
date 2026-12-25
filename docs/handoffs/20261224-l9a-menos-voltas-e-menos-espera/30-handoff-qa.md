@@ -2,10 +2,10 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: QA
 status: done
-sessao: 01a2ae97-2733-7a41-a971-68cb37426e88
-data: 2026-12-25 16:14
-gate: "Em 88862c1581981fc761e5cc551d0936a33488ecf6, com árvore limpa, tests/run-all.sh do gate EXEC deu rc 0 e suite green em 23 passos, com 1080 âncoras válidas, conforme .sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-exec-test-20261225-155654-fOhr3h.log. bash tests/check-worker.sh deu rc 0, com F6 = 1 e R11 = 1 1. bin/sdd-worker review-suite com a pasta da missão e o SHA do alvo deu rc 0 e checkout limpo nos quatro alvos. Publicou SHA e log com SUITE_OK quando o Git ignorava o log, e enviou SUITE_OK a stderr nos outros dois. Durante a primeira chamada, git status ficou vazio e a segunda recebeu CHECKOUT-BUSY, rc 75. Após a liberação, a repetição deu rc 0. bash tests/check-codex-runner.sh deu rc 0, com F5, R9 e R10 = 1 cada. python3 -B bin/sdd-plan-readback.py check nas cópias deu 0 0 0 1 1 em F5, 0 1 para cada conserto já aprovado em R9 e 0 0 em R10. bin/sdd status --no-gates x recusou 0, 14401 e abc no arquivo de configuração e ignorou 0 passado só no ambiente. bash tests/check-checkpoint.sh --green docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/checkpoint.md --suite-log x recusou a opção com rc 96."
-qa_tested_head: 88862c1581981fc761e5cc551d0936a33488ecf6
+sessao: 01a2aeb9-6156-77e2-bedf-e8a47d4041e8
+data: 2026-12-25 16:52
+gate: 'Em 4c36e9bd70d1e45167e76f9fb2038ab0db0cae7e, com árvore limpa, tests/run-all.sh do gate REVIEW deu rc 0 e suite green em 23 passos, com 1080 âncoras válidas. Saída em .sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-review-test-20261225-163421-RfE5tN.log. bash tests/check-worker.sh deu rc 0, F6 = 1 e R11 = 1 1. bin/sdd-worker review-suite "$plan" "$head" deu rc 0 nos quatro alvos e preservou a árvore. Com exclusão do log, a saída citou o SHA e o arquivo com SUITE_OK. Nos outros alvos, SUITE_OK chegou a stderr. Na sobreposição, git status --porcelain --untracked-files=all --ignore-submodules=none ficou vazio, a segunda chamada independente devolveu rc 75 com CHECKOUT-BUSY e a repetição deu rc 0. Os dois controles vermelhos mantiveram rc 7. bash tests/check-codex-runner.sh deu rc 0, e F5, R9 e R10 deram 1 cada. python3 -B bin/sdd-plan-readback.py check "$plan" deu 0 0 0 1 1 em F5, 0 1 nos dois casos de R9 e 0 0 em R10. bin/sdd boot 20261224-l9a-menos-voltas-e-menos-espera REVIEW e DOCS deram rc 0 no alvo isolado, com aviso de suíte verde só em REVIEW. bin/sdd status --no-gates x recusou 0, 14401 e abc no arquivo e ignorou 0 dado só no ambiente. bash tests/check-checkpoint.sh --green docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/checkpoint.md --suite-log x recusou a opção com rc 96.'
+qa_tested_head: 4c36e9bd70d1e45167e76f9fb2038ab0db0cae7e
 ---
 
 # Handoff — QA — Menos voltas e menos espera
@@ -15,36 +15,35 @@ qa_tested_head: 88862c1581981fc761e5cc551d0936a33488ecf6
 
 ## TL;DR
 
-Quatro percursos de terminal retestados após R11. F6 e R11 passaram nos Checks e no verbo público.
-F5, R9 e R10 passaram no Check e no reteste do recibo. Zero novos achados, specs, consertos ou decisões para o humano.
+Cinco percursos de terminal revalidados em `4c36e9bd`, após R11. F6 e R11 passaram pelo verbo público e nos Checks.
+F5, R9 e R10 passaram no recibo e nos Checks. A suíte de abertura ficou verde em 23 passos.
+Zero novos achados, specs, incrementos de conserto ou decisões para o humano.
 
 ## Estado do repo
 
 - **Branch** `feat/l9a-menos-voltas-e-menos-espera`, sem upstream configurado.
-- **Último commit avaliado** `88862c1581981fc761e5cc551d0936a33488ecf6` (`docs(exec): registra o fechamento de R11`).
+- **Último commit avaliado** `4c36e9bd70d1e45167e76f9fb2038ab0db0cae7e` (`docs(review): comprova o fechamento de R11 e registra a ressalva de concorrência`).
 - **Árvore de trabalho** limpa durante a avaliação.
-- **Suíte de abertura** `tests/run-all.sh` deu rc 0 e `suite green` em 23 passos, com 1080 âncoras válidas. [Log do gate EXEC](../../../.sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-exec-test-20261225-155654-fOhr3h.log)
-- **E2E** `E2E_CMD` está vazio e `APP_URL` está ausente na configuração. A QA percorreu o terminal.
+- **Suíte** `tests/run-all.sh` do gate REVIEW terminou com `suite green` em 23 passos, com 1080 âncoras válidas. [Log de abertura](../../../.sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-review-test-20261225-163421-RfE5tN.log)
+- **E2E** O projeto usa a rota de terminal, com `E2E_CMD` vazio e `APP_URL` ausente da configuração.
 
 ## O que foi feito
 
-- `f2c5de1f` corrigiu R11 e substituiu a implementação de F6 em `822105a1`. O Check de F6 deu `1` e o de R11 deu `1 1`. A fixture conserva a identidade Git local dada por `6958b9ef`. [F6](#f6--o-log-do-review-suite-suja-o-checkout-e-reprova-uma-suíte-verde) · [R11](#r11--destino-do-log-e-concorrência)
-- `93b70039`, `1f539c8d` e `17fc305b` cobrem o recibo. Em `88862c1581981fc761e5cc551d0936a33488ecf6`, os três Checks deram `1`. Em R9, `snapshot` e `record` aprovaram a entrada com F5 ou R8. `python3 -B bin/sdd-plan-readback.py check` deu rc 0 no original e rc 1 depois de inserir um separador antes do conserto já aprovado. [F5](#f5--o-recibo-recusa-um-fix-após-uma-linha-em-branco-já-aprovada) · [R9](40-review-r5.md#reprodução-de-r9) · [R10](#r10--reteste-do-recibo-anterior-ao-inventário)
-- `85e840c1`, `c67c3b67` e `4eff86fd`. A suíte de abertura confirmou as asserções de I1, I4 e I5 no SHA avaliado. O percurso anterior do boot observou o aviso só em REVIEW no alvo isolado `4b4107b6332aca99da5de91aca3c91dcc7b68f34`, registrado no handoff de `8aaf4931`.
-- `d97fe224`. Em alvos temporários, `bin/sdd status --no-gates x` recusou `0`, `14401` e `abc` no arquivo. `1` e `14400` chegaram à validação de `PROJECT_NAME`. Com `0` só no ambiente, a saída e o rc coincidiram com o caso sem a chave.
-- `0839c968`. Os padrões do Check de R8 deram `0 0 0 1`. `bash tests/check-checkpoint.sh --green docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/checkpoint.md --suite-log x` recusou a opção com rc 96. As reproduções de F1 a F4 estão no histórico do handoff em `b6a25805`.
+- `f2c5de1f` corrigiu R11 e substituiu a implementação de F6 em `822105a1`. `bash tests/check-worker.sh` terminou com rc 0 em 190 sondas. F6 deu `1` e R11 deu `1 1`. [F6](#f6--o-log-do-review-suite-suja-o-checkout-e-reprova-uma-suíte-verde) · [R11](#r11--destino-do-log-e-concorrência)
+- `93b70039`, `1f539c8d` e `17fc305b` cobrem o recibo. `bash tests/check-codex-runner.sh` terminou com rc 0 e os três Checks deram `1` cada. Em R9, `snapshot` e `record` aceitaram a entrada com F5 ou R8 já presente. `check` deu rc 0 no original e rc 1 ao inserir um separador antes do conserto aprovado. [F5](#f5--o-recibo-recusa-um-fix-após-uma-linha-em-branco-já-aprovada) · [R9](40-review-r5.md#reprodução-de-r9) · [R10](#r10--reteste-do-recibo-anterior-ao-inventário)
+- `85e840c1`, `c67c3b67` e `4eff86fd` tiveram as asserções de I1, I4 e I5 confirmadas no log de abertura. No alvo Git isolado `a3f2f3190397c5d29b39140d0e39d35c24b06bfb`, `bin/sdd boot 20261224-l9a-menos-voltas-e-menos-espera REVIEW` e `DOCS` deram rc 0 e o aviso saiu só em REVIEW. O SHA do aviso correspondia ao alvo e o log indicado continha `suite green`. [REVIEW](/tmp/sdd-qa-l9a-fecho.7Etoo515/boot-REVIEW.log) · [DOCS](/tmp/sdd-qa-l9a-fecho.7Etoo515/boot-DOCS.log)
+- `d97fe224` passou nos controles do teto. `bin/sdd status --no-gates x` recusou `0`, `14401` e `abc` no arquivo. `1` e `14400` chegaram à validação de `PROJECT_NAME`. Com `0` só no ambiente, o código e a saída coincidiram com o caso sem a chave. [Controles](/tmp/sdd-qa-l9a-fecho.7Etoo515/teto.log)
+- `0839c968` retirou o reúso do log nos Checks. Os padrões do Check de R8 deram `0 0 0 1` e `bash tests/check-checkpoint.sh --green docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/checkpoint.md --suite-log x` recusou a opção com rc 96. As reproduções de F1 a F4 estão no histórico do handoff em `b6a25805`. [Recusa](/tmp/sdd-qa-l9a-fecho.7Etoo515/suite-log-recusado.log)
 
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Dez incrementos em `done`. F5 e F6 apontam para as reproduções neste handoff. O registro `docs/qa/bugs/` tinha zero itens em `open` e nenhum vínculo com esses dois consertos. |
-| [Log do gate EXEC](../../../.sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-exec-test-20261225-155654-fOhr3h.log) | Suíte completa de abertura no SHA avaliado. |
-| [check-worker.log](/tmp/sdd-qa-l9a-r11.obvtJ4CB/check-worker.log) e [check-codex-runner.log](/tmp/sdd-qa-l9a-r11.obvtJ4CB/check-codex-runner.log) | Execuções dirigidas dos Checks F5, F6, R9, R10 e R11. |
-| [review-suite.sh](/tmp/sdd-qa-l9a-r11.obvtJ4CB/review-suite.sh), [review-suite.log](/tmp/sdd-qa-l9a-r11.obvtJ4CB/review-suite.log) e [review-suite-negative.log](/tmp/sdd-qa-l9a-r11.obvtJ4CB/review-suite-negative.log) | Percurso por `review-suite` após R11, incluindo sobreposição e controle de suíte vermelha. |
-| [f5.log](/tmp/sdd-qa-l9a-r11.obvtJ4CB/f5.log) e [plan-verify.log](/tmp/sdd-qa-l9a-r11.obvtJ4CB/plan-verify.log) | Retestes de F5, R9 e R10. |
-| [teto.log](/tmp/sdd-qa-l9a-r11.obvtJ4CB/teto.log) e [suite-log-recusado.log](/tmp/sdd-qa-l9a-r11.obvtJ4CB/suite-log-recusado.log) | Configuração do teto e recusa da opção retirada por R8. |
-| [Reprodução original de F6](/tmp/sdd-qa-l9a-r10.Tn6kZcZa/f6.log) e [controle na base](/tmp/sdd-qa-l9a-r10.Tn6kZcZa/f6-base.log) | Falha em `5b716549` e controle em `27063132`. |
+| [Checkpoint](checkpoint.md) | Dez incrementos em `done`. F5 e F6 apontam para as reproduções neste handoff. |
+| [Log do gate REVIEW](../../../.sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-review-test-20261225-163421-RfE5tN.log) | Suíte completa de abertura no SHA avaliado. |
+| [Checks dos consertos](/tmp/sdd-qa-l9a-fecho.7Etoo515/checks-dos-consertos.log), [sensor do worker](/tmp/sdd-qa-l9a-fecho.7Etoo515/check-worker.log) e [sensor do Codex](/tmp/sdd-qa-l9a-fecho.7Etoo515/check-codex.log) | Saídas das execuções dirigidas para F5, F6, R9, R10 e R11. |
+| [Abertura e R8](/tmp/sdd-qa-l9a-fecho.7Etoo515/abertura-e-r8.log) | Asserções de I1, I2, I4 e I5 no log de abertura, mais a contagem direta de R8. |
+| [Registro de bugs](../../qa/bugs/) | Seis registros, zero em `open` e zero vínculos com F5 ou F6. |
 
 ### F5 — O recibo recusa um fix após uma linha em branco já aprovada
 
@@ -112,6 +111,8 @@ No fechamento de F6, em `5b97cc57cfa20ede63dad82eed94033e2f341ddd`, o percurso m
 
 **Reteste após R11.** Em `88862c1581981fc761e5cc551d0936a33488ecf6`, o bloco manteve `0 0 0 1 1` e o Check deu `1`. [Saída](/tmp/sdd-qa-l9a-r11.obvtJ4CB/f5.log)
 
+**Reteste em `4c36e9bd70d1e45167e76f9fb2038ab0db0cae7e`.** O bloco deu `0 0 0 1 1`. O Check deu `1`. [Percurso](/tmp/sdd-qa-l9a-fecho.7Etoo515/f5.log)
+
 ### R10 — Reteste do recibo anterior ao inventário
 
 Execute na raiz do kit. Em `5b97cc57cfa20ede63dad82eed94033e2f341ddd`, o Check de R10 imprimiu
@@ -129,6 +130,8 @@ python3 -B bin/sdd-plan-readback.py check "$plan"
 `cmp` confirmou que o recibo da cópia continuou idêntico ao da amostra. [Saída](/tmp/sdd-qa-l9a-close.E2FgMhz3/r10.log)
 
 **Reteste após R11.** Em `88862c1581981fc761e5cc551d0936a33488ecf6`, ambas as chamadas deram rc 0, `cmp` confirmou o recibo preservado e o Check deu `1`. [Saída](/tmp/sdd-qa-l9a-r11.obvtJ4CB/plan-verify.log)
+
+**Reteste em `4c36e9bd70d1e45167e76f9fb2038ab0db0cae7e`.** Ambas as chamadas deram rc 0, `cmp` confirmou o recibo preservado e o Check deu `1`. [Percurso](/tmp/sdd-qa-l9a-fecho.7Etoo515/plan-verify.log)
 
 ### F6 — O log do review-suite suja o checkout e reprova uma suíte verde
 
@@ -209,28 +212,30 @@ continha `SUITE_OK`. Em `legacy_filename`, devolveu rc 0 com stdout vazia e `SUI
 
 **Reteste após R11.** Em `88862c1581981fc761e5cc551d0936a33488ecf6`, `bash tests/check-worker.sh` deu rc 0 com uma ocorrência da asserção de F6. Pelo verbo público, `directory`, `legacy_filename` e `worker_filename` deram rc 0 com o checkout limpo. Com a pasta inteira ou só `worker-review-test-*.log` ignorado, o aviso publicou o SHA do alvo e o log continha `SUITE_OK`. Com só `review-test.log` ignorado, a stdout ficou vazia e a suíte imprimiu `SUITE_OK` em stderr. Nos controles com uma suíte de rc 7, tanto com a pasta ignorada quanto sem regra de exclusão, o verbo preservou o rc 7, com stdout vazia e árvore limpa. [Percurso](/tmp/sdd-qa-l9a-r11.obvtJ4CB/review-suite.log) · [Controle vermelho](/tmp/sdd-qa-l9a-r11.obvtJ4CB/review-suite-negative.log)
 
+**Reteste em `4c36e9bd70d1e45167e76f9fb2038ab0db0cae7e`.** Os três alvos `directory`, `legacy_filename` e `worker_filename` deram rc 0 com checkout limpo. O aviso publicou o SHA do alvo e o log com `SUITE_OK` nas duas configurações que ignoram o nome novo. `legacy_filename` teve stdout vazia e `SUITE_OK` em stderr. Nos controles de suíte vermelha, o verbo preservou rc 7 com e sem log, com stdout vazia e árvore limpa. O Check deu `1`. [Percurso](/tmp/sdd-qa-l9a-fecho.7Etoo515/review-suite.log) · [Controles](/tmp/sdd-qa-l9a-fecho.7Etoo515/review-suite-negative.log)
+
 ### R11 — Destino do log e concorrência
 
-No mesmo SHA, o Check de R11 deu `1 1`. Com `.sdd/logs` como arquivo versionado, `bin/sdd-worker review-suite` recebeu a pasta da missão e o SHA desse alvo, rodou a suíte e deu rc 0. A stdout ficou vazia, `SUITE_OK` chegou a stderr e a árvore continuou limpa.
+Em `4c36e9bd70d1e45167e76f9fb2038ab0db0cae7e`, o Check deu `1 1`. Com `.sdd/logs` como arquivo versionado (`log_parent_file`), `bin/sdd-worker review-suite "$plan" "$head"` rodou a suíte e deu rc 0, com stdout vazia, `SUITE_OK` em stderr e checkout limpo.
 
-No alvo sem regra de exclusão, a primeira chamada foi pausada na consulta `git check-ignore`. Durante a pausa, `git status --porcelain --untracked-files=all --ignore-submodules=none` ficou vazio. A segunda chamada, feita por um processo independente, devolveu rc 75 com `CHECKOUT-BUSY`. A primeira chamada terminou com rc 0. Após a liberação, a segunda passou ao ser repetida. Ambas as execuções admitidas imprimiram `SUITE_OK` em stderr e deixaram a árvore limpa. O rc 75 observado é o retorno de admissão previsto para concorrência no mesmo checkout. [Script do reteste](/tmp/sdd-qa-l9a-r11.obvtJ4CB/review-suite.sh) · [Resultado](/tmp/sdd-qa-l9a-r11.obvtJ4CB/review-suite.log) · [Contrato de admissão](../../pipeline.md#checkout-ownership)
+No alvo sem regra de exclusão, a primeira chamada foi pausada na consulta `git check-ignore`. `git status --porcelain --untracked-files=all --ignore-submodules=none` ficou vazio. A segunda chamada independente devolveu rc 75 com `CHECKOUT-BUSY`. A primeira terminou com rc 0 e a segunda também deu rc 0 quando repetida após a liberação. As duas execuções admitidas imprimiram `SUITE_OK` em stderr e terminaram com checkout limpo. [Roteiro](/tmp/sdd-qa-l9a-fecho.7Etoo515/review-suite.sh) · [Saída](/tmp/sdd-qa-l9a-fecho.7Etoo515/review-suite.log) · [Contrato de admissão](../../pipeline.md#checkout-ownership)
 
 ## Boot da próxima fase
 
-REVIEW parte dos dez incrementos em `done` e do veredito para `88862c1581981fc761e5cc551d0936a33488ecf6`. Leia os retestes de F6 e R11 neste handoff e o delta de `f2c5de1f` em `bin/sdd` e `tests/check-worker.sh`. No reteste de sobreposição, chamadas independentes usam o lock do checkout. O cenário da regressão mede o estado da árvore durante a consulta de exclusão. [Checkpoint](checkpoint.md) · [R11](#r11--destino-do-log-e-concorrência)
+REVIEW parte dos dez incrementos em `done` e do veredito para `4c36e9bd70d1e45167e76f9fb2038ab0db0cae7e`. Leia os retestes de F6 e R11 e confira `f2c5de1f` em `bin/sdd` e `tests/check-worker.sh`. O sensor de R11 mede a árvore durante a consulta de exclusão. Para a sobreposição de chamadas independentes, espere rc 75 com `CHECKOUT-BUSY` na segunda chamada enquanto a primeira detém o checkout. [Checkpoint](checkpoint.md) · [R11](#r11--destino-do-log-e-concorrência)
 
-O resultado de abertura é da suíte desse SHA. Para o escopo, vale a decisão 11. A medida de campo fica para a primeira missão que rodar com o kit mergeado. [Missão](00-missao.md)
+Execute `bash tests/check-checkpoint.sh --green docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/checkpoint.md` para medir as dez células na rodada. Use o aviso de suíte do gate de abertura da própria rodada para registrar o SHA e o log. O escopo segue a decisão 11 da missão. [Missão](00-missao.md#decisões-do-grill-não-re-litigar)
 
 ## Pendências / Decisions for a Human
 
-O aceite do PR segue as pendências registradas na missão. A QA fechou o reteste com zero novas decisões para o humano. [Pendências para o humano](00-missao.md#pendências-para-o-humano)
+Zero novas decisões de QA. O aceite das decisões do lote permanece com o dono. [Pendências para o humano](00-missao.md#pendências-para-o-humano)
 
 ## Riscos e não-feitos
 
-- A ordem do ato `review` foi conferida pela suíte de abertura. A medição com bots e PR reais fica para a campanha. [Métrica](00-missao.md#métrica)
-- Recibos antigos seguem a regra anterior de espaçamento. Combinações mistas podem exigir retirar a nova linha em branco ou obter uma nova leitura. [Contrato do recibo](../../plan-only.md)
-- A sessão EXEC interrompida deixou `.sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/EXEC-20261225-151341-392b6054.stream.jsonl` sem fechamento no diário, conforme a abertura da fase. O Git também lista `.sdd-tmpguard-sJroWj/` e `.sdd-tmpguard-v9Hlz9/` como ignorados. São resíduos locais e ficaram fora do commit.
+- A suíte de abertura conferiu a ordem do ato `review`. A medida com bots e PR reais fica para a primeira missão sobre o kit mergeado. [Métrica](00-missao.md#métrica)
+- Recibos antigos seguem a regra anterior de espaçamento. Combinações mistas podem exigir retirar a linha em branco acrescentada ou obter uma nova leitura independente. [Contrato do recibo](../../plan-only.md)
 
 ## Achados fora de escopo
 
-O exemplo de Check do chapéu da QA permanece registrado em «Contrato e configuração», conforme a r5. [TODO.md](../../../TODO.md#contrato-e-configuração)
+- A expectativa sobre chamadas sobrepostas no handoff da EXEC já consta no backlog da r8. [TODO.md](../../../TODO.md#comentário-e-registro)
+- O exemplo de Check do chapéu da QA segue registrado conforme a r5. [TODO.md](../../../TODO.md#contrato-e-configuração)
