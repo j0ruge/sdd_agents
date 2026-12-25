@@ -857,6 +857,13 @@ readback_keeps_receipt_versions_distinct() {
 }
 assert 'plan readback distinguishes new receipts from legacy receipts' readback_keeps_receipt_versions_distinct
 
+# The receipt was issued by 1cb63dc0. Its checkpoint includes an approved trailing blank line.
+legacy_plan="$FIX/readback-before-inventory"
+cp -R "$ROOT/tests/fixtures/plan-readback-before-inventory" "$legacy_plan"
+assert 'plan readback verifies the original receipt without a fix inventory' "${readback[@]}" check "$legacy_plan"
+printf '\n%s\n' "$fix_row" >> "$legacy_plan/checkpoint.md"
+assert 'plan readback verifies receipts issued before the fix inventory' "${readback[@]}" check "$legacy_plan"
+
 python3 "$ROOT/tests/check-codex-adapter.py"
 python3 "$ROOT/tests/check-codex-planner.py"
 python3 -B "$ROOT/tests/test_planner_contract.py"
