@@ -479,8 +479,10 @@ using the revised QA and publisher instructions. A diff with no user-facing chan
 #### Review corrections and QA evidence
 
 The QA closer records the assessed commit in `qa_tested_head`. After a done `R<n>`, the runner
-compares the assessed tree with the current candidate. Changes restricted to this mission's handoff
-folder can keep the existing verdict. A change beyond that folder reopens QA when the evidence is stale.
+compares the assessed tree with the current candidate. The comparison excludes this mission's
+handoff folder, the configured `TODO_FILE`, `tests/health-baseline.txt`, the root files `README.md`,
+`CONTEXT.md` and `KAIZEN_LOG.md`, and Markdown files directly under `docs/`. Every other path
+reopens QA when the evidence is stale, including new paths and files in subfolders of `docs/`.
 The comparison also covers later commits made after a successful retest and close.
 A plan that declares `qa: skipped`, or a project without an interface, returns to `QA:close` to
 reassess the verdict. With an active journey, `QA:exec` retests the affected journeys and updates

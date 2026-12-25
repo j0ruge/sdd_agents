@@ -2365,6 +2365,41 @@ git config --unset diff.ignoreSubmodules
 assert_eq 'QA revalidation follows the reviewed tree' "$review_qa_fails" "$fails"
 assert_eq 'QA revalidation compares the full candidate' "$review_qa_fails" "$fails"
 
+printf -- '- The updated submodule was retested\n' >> "$review_report"
+git add -- "$review_report" && git commit -qm 'chore: retest the updated submodule'
+record_review_close
+printf 'Review follow-up\n' >> "$review_note"
+git add -- "$review_note" && git commit -qm 'docs: record a review follow-up'
+printf '| R3 | Record the follow-up | `true` → 0 | done | %s |\n' \
+  "$(git rev-parse --short HEAD)" >> "$MDIR/checkpoint.md"
+
+review_todo='review-records/findings.md'
+review_records=("$review_todo" tests/health-baseline.txt README.md CONTEXT.md KAIZEN_LOG.md docs/review-record.md)
+review_records_fails="$fails"
+for review_path in "${review_records[@]}"; do
+  mkdir -p -- "$(dirname -- "$review_path")"
+  printf 'Post-verdict record\n' >> "$review_path"
+  git add -- "$review_path" && git commit -qm "docs: update $review_path"
+  TODO_FILE="$review_todo" assert_phase "a change to $review_path preserves the QA verdict" REVIEW
+done
+assert_eq 'QA revalidation ignores the records written after its verdict' "$review_records_fails" "$fails"
+
+review_candidate_fails="$fails"
+for review_path in docs/adr/x.md agents/x.md review-behavior.txt CHANGELOG.md README.md/nested.sh; do
+  if [ "$review_path" = README.md/nested.sh ]; then
+    git mv -- README.md "$review_note.archive"
+  fi
+  mkdir -p -- "$(dirname -- "$review_path")"
+  printf 'Candidate change\n' >> "$review_path"
+  git add -- "$review_path" && git commit -qm "fix: change $review_path after QA"
+  TODO_FILE="$review_todo" assert_why "a change to $review_path reopens QA" \
+    QA '30-handoff-qa.md was not revalidated after R3'
+  git revert --no-edit HEAD >/dev/null
+  TODO_FILE="$review_todo" assert_phase "reverting $review_path restores the QA verdict" REVIEW
+done
+assert_eq 'QA revalidation still follows docs subfolders, agents and code' "$review_candidate_fails" "$fails"
+
+git restore --source="$review_qa_base" --staged --worktree -- "${review_records[@]}"
 git reset -q "$review_qa_base"
 git checkout -q -- "$MDIR/checkpoint.md"
 cp "$SDD_STATE_FIX/review-qa-handoff.md" "$review_handoff"

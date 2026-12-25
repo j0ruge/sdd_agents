@@ -1190,6 +1190,12 @@ mut_QA_handoff_freshness_ignored() {          # a handoff older than the last do
 mut_QA_fix_ahead_reads_the_directory() {      # the whole reports/ directory instead of the mission's report
   sed -i '/^qa_substep() {/,/^}/ s@qa_fix_ahead_of "\${report#"\$REPO_ROOT"/}"@qa_fix_ahead_of "$QA_DOCS_PATH/reports/"@' "$1"
 }
+mut_QA_review_records_reopen() {
+  sed -i '/^qa_review_ahead_of() {/,/^}/ s@^[[:space:]]*candidate_scope+=(.*@        :@' "$1"
+}
+mut_QA_review_docs_subtree_ignored() {
+  sed -i '/^qa_review_ahead_of() {/,/^}/ s@docs/\*\.md@docs/**@' "$1"
+}
 # The report is the mission's by three facts (review r4 of the codereview fixes rewrote the reader
 # around them): the mission's COMMITS are HEAD --not the local and remote base; a NEW path is absent
 # from the base tree; OWNERSHIP follows the rename chain. One mutant per rule and per read. The old
@@ -8389,6 +8395,8 @@ CATALOG=(
   QA_fix_ahead_any_carrier
   QA_fix_ahead_reads_the_directory
   QA_handoff_freshness_ignored
+  QA_review_records_reopen
+  QA_review_docs_subtree_ignored
   DOCS_k8_ignored
   DOCS_k8_presence_is_enough
   DOCS_k8_reads_deleted_lines

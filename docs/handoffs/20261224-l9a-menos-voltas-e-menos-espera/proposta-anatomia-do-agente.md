@@ -42,3 +42,13 @@ O aviso lista os IDs por arquivo e pelo nome aproximado do cabeçalho de hunk do
 missão, os arquivos Markdown e os caminhos reconhecidos como testes ficam fora. Antes de abrir
 outro conserto no mesmo lugar, o relatório identifica o que os anteriores têm em comum e qual
 estado ainda falta cobrir. O aviso é consultivo e independe do resultado dos gates.
+
+## I5 — Registros que preservam o veredito da QA
+
+No § 4, substituir a frase que começa com “Um `R<n>` concluído reabre a QA” pelo texto abaixo.
+
+Depois de um `R<n>` concluído, a comparação com a árvore avaliada exclui a pasta de handoff
+da missão, o `TODO_FILE` configurado, a catraca `tests/health-baseline.txt`, os arquivos de raiz
+`README.md`, `CONTEXT.md` e `KAIZEN_LOG.md` e os arquivos `.md` diretamente em `docs/`.
+Qualquer outro caminho, inclusive em subpastas de `docs/` ou recém-criado, reabre a QA quando
+a evidência anterior fica defasada.
