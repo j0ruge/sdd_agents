@@ -2,9 +2,9 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
 status: done
-sessao: 01a2ac23-f7bb-7000-a638-0e26c8cc94f0
-data: 2026-12-25 04:59
-gate: "tests/run-all.sh na árvore de 60398543f6f0e4a4240514a7f929eb7d884296f4 concluiu com rc 0, suite green, 23 passos e 1081 âncoras válidas. O Check de R4 imprimiu 1. Saída em /tmp/sdd-r4.GvZP81/suite.log."
+sessao: 01a2ac59-5ce4-75c3-9dee-c2cf89074d7f
+data: 2026-12-25 05:59
+gate: "SDD_TEST_JOBS=6 tests/run-all.sh na árvore de 36ce44fe66dee46e59b1b50955c61f90da489a2f deu rc 0, suite green, 23 passos e 1081 âncoras válidas. Os Checks de R3, R4 e R5 imprimiram 1 cada. Saídas em /tmp/sdd-r5.zDI1KZ/suite-final.log e /tmp/sdd-r5.zDI1KZ/checks-final.log."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -14,14 +14,14 @@ gate: "tests/run-all.sh na árvore de 60398543f6f0e4a4240514a7f929eb7d884296f4 c
 
 ## TL;DR
 
-R3 exige ordem serial comprovada e passos consecutivos para reutilizar dois ou mais sensores.
-R4 agrupa as células com projeções divergentes na mesma execução ao vivo quando o replay permite partilha.
-A suíte passou. A QA deve repetir os percursos de R3 e R4 com e sem o log.
+R5 exige que várias capturas comecem no primeiro passo registrado da suíte serial.
+Com preparo anterior, o replay pelo recibo agora devolve o veredito da execução ao vivo.
+A suíte passou. A QA deve conferir o preparo anterior e o controle que reutiliza o log.
 
 ## Estado do repo
 
 - Branch `feat/l9a-menos-voltas-e-menos-espera`.
-- Último commit de implementação `60398543`.
+- Último commit de implementação `36ce44fe`.
 - Árvore de trabalho limpa ao fechar o EXEC.
 - Suíte `tests/run-all.sh` → `suite green`, 23 passos.
 - `E2E_CMD` está vazio. A jornada desta missão é de linha de comando.
@@ -75,11 +75,20 @@ A suíte passou. A QA deve repetir os percursos de R3 e R4 com e sem o log.
   houve uma chamada ao sensor com ou sem o log. A sonda também conferiu uma terceira célula
   respondida pelo log como `suite` e duas chamadas ao vivo com `SDD_TEST_JOBS=1`.
 
+### Retorno da REVIEW — rodada r3
+
+- `36ce44fe` — R5 exige que o primeiro sensor de uma célula com várias capturas seja o
+  primeiro passo declarado e registrado na suíte serial. O caso com preparo anterior deu
+  `1 0`, rc agregado 1 e decisão `executed` com ou sem recibo. A testemunha foi `a b`.
+  O controle com A e B abrindo a suíte deu `1 1`, rc agregado 0, decisão `suite` e
+  testemunha vazia com o log. A sonda também mede o preparo omitido na declaração
+  reconhecida pelo leitor e o preparo omitido nos cabeçalhos do log.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Onze incrementos concluídos e respectivos Checks. |
+| [Checkpoint](checkpoint.md) | Doze incrementos concluídos e respectivos Checks. |
 | [Proposta de regra](proposta-anatomia-do-agente.md) | Texto dos cinco incrementos para aplicação no PR. |
 | `tests/check-gates.sh` | Controles de preservação e reabertura do veredito, incluindo a volta após reverter cada mudança. |
 | `tests/check-mutation.sh` | Mutantes que retiram as exceções e ampliam a exclusão para toda a árvore de `docs/`. |
@@ -87,8 +96,13 @@ A suíte passou. A QA deve repetir os percursos de R3 e R4 com e sem o log.
 ## Boot da próxima fase
 
 Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md). Comece
-pelas [reproduções da r2](40-review-r2.md#reprodução). Rode `bash tests/check-checkpoint.sh`
-e confira as asserções ancoradas de R3 e R4. As sondas criam os repositórios e os logs locais.
+pelo [cenário de preparo da r3](40-review-r3.md#reprodução), que documenta a divergência
+antes do conserto. Rode `bash tests/check-checkpoint.sh` e confira os Checks de R3, R4 e R5.
+As sondas criam os repositórios e os logs locais.
+
+- R5. Com e sem o log no cenário `prep`, confira `1 0`, rc agregado 1, `executed` e
+  testemunha `a b`. No cenário `control`, confira `1 1`, rc agregado 0, `suite` e
+  testemunha vazia com o log.
 
 - R3. Use a célula com sensores dependentes. Confira `1 0`, rc 1, `executed` e testemunha
   `a b` quando a ordem difere ou existe um passo intermediário. O controle em ordem serial
@@ -110,9 +124,11 @@ fixtures locais e dispensa subir uma aplicação.
 - A projeção aceita capturas contíguas e contagens literais sobre a saída capturada.
   Células que também contam linhas de arquivos executam os sensores ao vivo, inclusive
   os Checks I1 a I5 deste checkpoint que conferem registros versionados.
+  Células com várias capturas também executam ao vivo quando começam depois do primeiro
+  passo declarado ou registrado na suíte serial.
 - Um comando errado em um documento da lista pode passar após o veredito da QA. Os gates continuam executando a suíte.
 - A medida de campo depende da primeira missão sobre o kit mergeado. O worker registra o resultado da campanha.
 
 ## Achados fora de escopo
 
-- Nenhum achado fora de escopo no I5 ou no R4.
+- Nenhum achado fora de escopo neste retorno da REVIEW.

@@ -1,6 +1,6 @@
 ---
 missao: 20261224-l9a-menos-voltas-e-menos-espera
-atualizado: 2026-12-25 05:37
+atualizado: 2026-12-25 05:59
 ---
 
 # Checkpoint — Menos voltas e menos espera
@@ -18,7 +18,7 @@ atualizado: 2026-12-25 05:37
 | F2 | Executar a célula que conta a prova atualizada pelo sensor e repetir a jornada F2 em 30-handoff-qa.md | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: suite replay reruns a Check that reads proof written by a sensor$' <<< "$o"` → `1` | done | 7d058128 |
 | R3 | Preservar a ordem efetiva entre os sensores respondidos pela suíte, conforme o achado 1 da r2 | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: suite replay preserves sensor order with dependent captures$' <<< "$o"` → `1` | done | 15f4f006 |
 | R4 | Compartilhar a execução do sensor no fallback de projeções divergentes, conforme o achado 2 da r2 | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: suite projection mismatches share a live sensor run$' <<< "$o"` → `1` | done | 60398543 |
-| R5 | Recusar a projeção de capturas que dependem de estado preparado por passo anterior omitido, conforme o achado 1 da r3 | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: suite replay rejects state prepared before captured sensors$' <<< "$o"` → `1` | pending | — |
+| R5 | Recusar a projeção de capturas que dependem de estado preparado por passo anterior omitido, conforme o achado 1 da r3 | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: suite replay rejects state prepared before captured sensors$' <<< "$o"` → `1` | done | 36ce44fe |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
