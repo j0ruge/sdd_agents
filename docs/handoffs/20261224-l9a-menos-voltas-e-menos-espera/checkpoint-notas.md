@@ -698,3 +698,4 @@
 - 2026-12-25 09:04 · `F5` · QA revalidou R8 em a0d9961546e29ac61e152d7c66d61ab05066783e e registrou em 30-handoff-qa.md a recusa do recibo com uma linha em branco já aprovada e outra acrescentada antes de um único F5. O checkpoint encaminha o cenário para EXEC.
 - 2026-12-25 09:23 · `F5` · A sonda em tests/check-codex-runner.sh falhou com rc 1 antes do conserto. Após 93b70039, o reteste da QA deu 0 0 0 1 1, o Check imprimiu 1 e tests/run-all.sh deu suite green. Evidências em /tmp/sdd-f5.48GU0SLy/.
 - 2026-12-25 09:34 · `F5` · QA fechou o reteste em 5c03996b39389fc69cf238b0abc356ff88382891. A jornada de 30-handoff-qa.md deu 0 0 0 1 1, o Check imprimiu 1 e a suíte do gate EXEC deu suite green. Evidências em /tmp/sdd-qa-l9a-close.Qd7P8l/.
+2026-12-25 09:52 · `R9` · A r5 reproduziu rc 0 após acrescentar apenas uma linha em branco antes de um F ou R já registrado. O Check encaminha a recusa dessa edição e a preservação do percurso F5 para EXEC.

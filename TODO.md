@@ -72,6 +72,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Contrato e configuração
 
+- [ ] **O exemplo de F no chapéu de QA passa no lint e falha ao executar o Check** —
+  `agents/sdd-qa.md:134` (`green AND re-walk`) — o esperado do exemplo fica fora das crases. A célula em `done`
+  passa em `--check`, mas `--green` dá rc 1 antes de executar o comando. Direção: mostrar um Check executável com
+  a regressão e a jornada e verificar a célula no leitor. A reprodução está na r5 do L9a.
+  — descoberto por `sdd-reviewer` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
+
 - [ ] **Ninguém confere de tempos em tempos se o que usamos de terceiros tem versão nova** —
   `bin/sdd:8919` (`KIT_THIRD_PARTY_SKILLS`) — skills, plugins e ferramentas externas (a lista está em *Credits* do
   `README.md`) só mudam quando alguém lembra. Direção: conferência periódica, com aviso quando vencer (proposta: a cada
