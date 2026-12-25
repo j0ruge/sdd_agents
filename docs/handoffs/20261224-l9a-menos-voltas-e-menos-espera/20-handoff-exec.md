@@ -2,9 +2,9 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
 status: done
-sessao: 01a2aeea-a555-7063-b5bd-93ef86105d27
-data: 2026-12-25 17:45
-gate: "tests/run-all.sh em 12be613c9bc026554d0061a28713f3c0d5a326f1 deu rc 0 (suite green) em 23 passos, com 1080 âncoras válidas."
+sessao: 01a2aefb-2847-7952-b233-e1103dc488ee
+data: 2026-12-25 18:10
+gate: "tests/run-all.sh em 5a88ff6b154588f0e7cd9bc8db8c56cc67bb033e com as duas referências do TODO.md corrigidas deu rc 0 (suite green) em 23 passos, com 1080 âncoras de mutação válidas. Evidências em /tmp/sdd-l9a-anchors.I6dJzW/."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -17,13 +17,13 @@ gate: "tests/run-all.sh em 12be613c9bc026554d0061a28713f3c0d5a326f1 deu rc 0 (su
 R11 está feito em `f2c5de1f`, que também substitui o conserto do F6 (`822105a1`).
 O dono mandou parar a corrida e trocar pela versão de uma linha em 2026-12-25.
 `run_check_cmd` voltou ao que era antes do F6, e a guarda do `review-suite` confere o nome atual do log.
-No reteste do gate EXEC, a suíte passou em `12be613c` em 23 passos, com 1080 âncoras válidas.
+A suíte do gate EXEC passou em 23 passos após a correção das duas referências no `TODO.md`.
 
 ## Estado do repo
 
 - Branch `feat/l9a-menos-voltas-e-menos-espera`.
-- HEAD do reteste do gate EXEC `12be613c`.
-- `tests/run-all.sh` deu rc 0 (`suite green`) em 23 passos, com 1080 âncoras válidas.
+- HEAD do reteste do gate EXEC `5a88ff6b`, com as duas referências do `TODO.md` corrigidas.
+- `tests/run-all.sh` deu rc 0 (`suite green`) em 23 passos, com 1080 âncoras de mutação válidas.
 - `E2E_CMD` está vazio. A jornada desta missão usa a linha de comando.
 
 ## O que foi feito

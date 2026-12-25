@@ -104,14 +104,14 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Comentário e registro
 
 - [ ] **O handoff da EXEC aponta um commit anterior ao desbloqueio** —
-  `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/20-handoff-exec.md:25` (`Último commit da EXEC`)
+  `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/20-handoff-exec.md:25` (`HEAD do reteste do gate EXEC`)
   — no SHA da r7 (`edbf8281`), o estado citava `263a1387`. O desbloqueio `5b97cc57` tem como pai `6958b9ef`.
   O handoff passou a citar seu pai imediato, `f2c5de1f`. RESOLVED by 88862c15
   Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r7.md`
   — descoberto por `sdd-reviewer` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
 - [ ] **O handoff da EXEC atribui o mesmo retorno a chamadas sobrepostas de review-suite** —
-  `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/20-handoff-exec.md:222` (`segunda chamada independente`)
+  `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/20-handoff-exec.md:235` (`segunda chamada independente`)
   — no sdd_agents, a segunda chamada independente dá rc 75 com CHECKOUT-BUSY. Na aninhada, ambas dão rc 0.
   Direção: nomear a forma de chamada e registrar o resultado esperado de cada reteste. RESOLVED by bb5cad2a
   Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r8.md`
