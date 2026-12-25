@@ -1,6 +1,6 @@
 ---
 missao: 20261224-l9a-menos-voltas-e-menos-espera
-atualizado: 2026-12-25 01:02
+atualizado: 2026-12-25 01:20
 ---
 
 # Checkpoint — Menos voltas e menos espera
@@ -12,6 +12,7 @@ atualizado: 2026-12-25 01:02
 | I3 | Os Checks leem a suíte verde do gate | `c=$(bash tests/check-checkpoint.sh 2>&1); a=$(bash tests/check-autonomy.sh 2>&1); h=$(bash tests/check-hat.sh 2>&1); t=$(bash tests/check-templates.sh 2>&1); w=$(grep -c '^  ok    rule: --green --suite-log answers a merged-output sensor from the green suite of this commit$' <<< "$c"); x=$(grep -c '^  ok    a green suite leaves its commit beside its log$' <<< "$a"); y=$(grep -c '^  ok    hat: the planner, the reviewer and the QA write Checks in the form the suite log answers$' <<< "$h"); z=$(grep -c '^  ok    checkpoint.md: the merged-output Check form is the one the suite log answers$' <<< "$t"); p=$(grep -c '^## I3 ' docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/proposta-anatomia-do-agente.md); echo "$w $x $y $z $p"` → `1 1 1 1 1` | done | ff563bf3 |
 | I4 | Aviso de mesmo lugar e prova geradora do leitor da DOCS | `a=$(bash tests/check-autonomy.sh 2>&1); g=$(bash tests/check-gates.sh 2>&1); x=$(grep -c '^  ok    REVIEW and QA are told the places two or more fix items touched$' <<< "$a"); k=$(grep -c '^  ok    the kit names bash and python functions in its hunk headers$' <<< "$a"); y=$(grep -c '^  ok    generated DOCS checklists let no pending row through$' <<< "$g"); r=$(grep -c 'executablebooks/markdown-it-py' README.md); p=$(grep -c '^## I4 ' docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/proposta-anatomia-do-agente.md); echo "$x $k $y $r $p"` → `1 1 1 1 1` | done | c67c3b67 |
 | I5 | A QA não reabre pelo próprio registro | `o=$(bash tests/check-gates.sh 2>&1); a=$(grep -c '^  ok    QA revalidation ignores the records written after its verdict$' <<< "$o"); b=$(grep -c '^  ok    QA revalidation still follows docs subfolders, agents and code$' <<< "$o"); p=$(grep -c '^## I5 ' docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/proposta-anatomia-do-agente.md); echo "$a $b $p"` → `1 1 1` | done | 4eff86fd |
+| F1 | Executar a célula inteira quando o log cobre apenas parte dos sensores, conforme F1 em 30-handoff-qa.md | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: partial suite coverage reruns the whole Check and records execution$' <<< "$o"` → `1` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
