@@ -699,3 +699,41 @@
 - 2026-12-25 09:23 · `F5` · A sonda em tests/check-codex-runner.sh falhou com rc 1 antes do conserto. Após 93b70039, o reteste da QA deu 0 0 0 1 1, o Check imprimiu 1 e tests/run-all.sh deu suite green. Evidências em /tmp/sdd-f5.48GU0SLy/.
 - 2026-12-25 09:34 · `F5` · QA fechou o reteste em 5c03996b39389fc69cf238b0abc356ff88382891. A jornada de 30-handoff-qa.md deu 0 0 0 1 1, o Check imprimiu 1 e a suíte do gate EXEC deu suite green. Evidências em /tmp/sdd-qa-l9a-close.Qd7P8l/.
 2026-12-25 09:52 · `R9` · A r5 reproduziu rc 0 após acrescentar apenas uma linha em branco antes de um F ou R já registrado. O Check encaminha a recusa dessa edição e a preservação do percurso F5 para EXEC.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 15 → snapshot ou emissão do recibo falhou.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 49 → snapshot ou emissão do recibo falhou.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 48 → snapshot ou emissão do recibo falhou.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 57 → plan readback ignores a blank line before fix rows.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 59 → snapshot ou emissão do recibo falhou.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 60 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 61 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 62 → plan readback rejects a blank line added before an existing fix row.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 63 → plan readback rejects a blank line added before an existing fix row.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 57 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 65 → plan readback rejects a blank line added before an existing fix row.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 59 → plan readback rejects a blank line added before an existing fix row.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 83 → snapshot ou emissão do recibo falhou.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 84 → snapshot ou emissão do recibo falhou.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 77 → snapshot ou emissão do recibo falhou.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 88 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 89 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 81 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 92 → plan readback distinguishes new receipts from legacy receipts.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 114 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 115 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 112 → a atribuição de cabeçalho restaurada ficou sem uso.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 126 → plan readback records LACUNA with the snapshot fingerprint.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 114 → plan readback records LACUNA with the snapshot fingerprint.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 128 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 129 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 130 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 131 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 132 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 116 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 144 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 145 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 152 → snapshot falhou ao interpretar o módulo.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 133 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: retirada da linha 155 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reposição da linha antiga 136 → snapshot ou emissão recusado, rc 1.
+- 2026-12-25 10:14 · `R9` · R9 sabotage: reativação da emissão do cabeçalho antigo → a sonda de R9 falhou. Evidência em /tmp/sdd-r9.WPurmgtY/sabotage/antiga-112-ativa.log.
+- 2026-12-25 10:14 · `R9` · Implementação `1f539c8d`. O reteste de R9 deu 0 1 com F5 e R8, a matriz de F5 deu 0 0 0 1 1 e o Check de R9 imprimiu 1. `tests/run-all.sh` deu suite green, 23 passos e 1080 âncoras válidas. Evidências em /tmp/sdd-r9.WPurmgtY/.

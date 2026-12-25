@@ -2,9 +2,9 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
 status: done
-sessao: 01a2ad1e-2f5e-7d33-8394-438cedae151a
-data: 2026-12-25 09:23
-gate: "SDD_TEST_JOBS=6 SDD_TEST_SLOTS=/tmp/sdd-f5.48GU0SLy/slots bash tests/run-all.sh na árvore 1b72a8667e6618a200810b3e697a927bba0a61bd do commit 93b70039713dbfe8a7f8b0f2ed601b248c02f6e8 deu rc 0, suite green em 23 passos e 1080 âncoras válidas. O Check de F5 imprimiu 1. Saída em /tmp/sdd-f5.48GU0SLy/suite-green.log."
+sessao: 01a2ad43-2b7e-7a43-96d4-51512d5ec84f
+data: 2026-12-25 10:14
+gate: "SDD_TEST_JOBS=6 SDD_TEST_SLOTS=/tmp/sdd-r9.WPurmgtY/slots tests/run-all.sh na árvore 51e16dd558858014ddc5b839d8cb3f9472051a7d do commit 1f539c8d38c26a73930225e0139c9a579e06b2dd deu rc 0, suite green em 23 passos e 1080 âncoras válidas. O Check de R9 imprimiu 1. Saída em /tmp/sdd-r9.WPurmgtY/suite-green.log."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -14,14 +14,14 @@ gate: "SDD_TEST_JOBS=6 SDD_TEST_SLOTS=/tmp/sdd-f5.48GU0SLy/slots bash tests/run-
 
 ## TL;DR
 
-F5 permite incluir um conserto com uma nova linha em branco após a separação já aprovada.
-O reteste da QA deu os códigos `0 0 0 1 1` e a suíte completa passou.
-A QA deve repetir a jornada de F5 e registrar o SHA avaliado.
+R9 recusa a linha em branco acrescentada antes de F ou R já presente no recibo.
+O reteste de F5 manteve `0 0 0 1 1`. O Check de R9 imprimiu `1` e a suíte completa passou.
+A QA deve repetir R9 e F5 e registrar o SHA avaliado.
 
 ## Estado do repo
 
 - Branch `feat/l9a-menos-voltas-e-menos-espera`.
-- Último commit de implementação `93b70039`.
+- Último commit de implementação `1f539c8d`.
 - Suíte `tests/run-all.sh` → `suite green`, 23 passos e 1080 âncoras válidas.
 - `E2E_CMD` está vazio. A jornada desta missão usa a linha de comando.
 
@@ -133,24 +133,30 @@ A QA deve repetir a jornada de F5 e registrar o SHA avaliado.
   deu `0 0 0 1 1` para o recibo original, F5 após a linha aprovada, F5 após as duas linhas,
   a edição do Check e a linha em branco acrescentada sozinha, respectivamente.
 
+### Retorno da REVIEW — rodada r5
+
+- `1f539c8d` — Os novos recibos de aprovação registram os IDs dos consertos já presentes. O leitor protege os separadores desses consertos ao normalizar o checkpoint, inclusive quando há outro conserto logo depois.
+  A reprodução de R9 passou de `0 0` a `0 1` para cada tipo de conserto, com o recibo original aceito primeiro. F5 manteve `0 0 0 1 1`.
+  Das 36 sabotações de código, 35 deram vermelho. A reposição isolada da atribuição antiga de cabeçalho ficou sem uso. Reativar a emissão pelo cabeçalho antigo fez a sonda de R9 falhar.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Seis incrementos concluídos e respectivos Checks. |
+| [Checkpoint](checkpoint.md) | Sete incrementos concluídos e respectivos Checks. |
 | [Proposta de regra](proposta-anatomia-do-agente.md) | Texto para avaliação no PR, sujeito à decisão 11 da missão. |
-| `tests/check-codex-runner.sh` | Regressão de F5 e controles do recibo com `snapshot`, `record` e `check`. |
+| `tests/check-codex-runner.sh` | Regressões de R9 e F5 e controles do recibo com `snapshot`, `record` e `check`. |
 | `/tmp/sdd-f5.48GU0SLy/sensor-red.log` e `/tmp/sdd-f5.48GU0SLy/qa-red.log` | Falha do sensor e reprodução antes do conserto. |
 | `/tmp/sdd-f5.48GU0SLy/qa-green.log` e `/tmp/sdd-f5.48GU0SLy/suite-green.log` | Reteste da jornada e suíte após o conserto. |
+| `/tmp/sdd-r9.WPurmgtY/probe-red.log` e `/tmp/sdd-r9.WPurmgtY/suite-green.log` | Sonda de R9 antes do conserto e suíte após o conserto. |
+| `/tmp/sdd-r9.WPurmgtY/review-green.log`, `/tmp/sdd-r9.WPurmgtY/f5-green.log` e `/tmp/sdd-r9.WPurmgtY/sabotage.log` | Retestes de R9 e F5 e resultados das sabotações. |
 
 ## Boot da próxima fase
 
 Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md).
-Na raiz do kit, repita o [bloco de F5](30-handoff-qa.md#f5--o-recibo-recusa-um-fix-após-uma-linha-em-branco-já-aprovada)
-e compare os códigos `0 0 0 1 1`. Rode `bash tests/check-codex-runner.sh` para confirmar
-a asserção de F5 e registre o SHA avaliado no handoff da QA. A jornada usa uma pasta temporária
-e dispensa subir uma aplicação. Para o escopo ativo dos Checks, siga a decisão 11 de
-[00-missao.md](00-missao.md#decisões-do-grill-não-re-litigar).
+Na raiz do kit, repita a [reprodução de R9](40-review-r5.md#reprodução-de-r9) com F5 e R8.
+Em cada caso, `python3 -B bin/sdd-plan-readback.py check <pasta>` deve dar rc 0 no original e rc 1 após acrescentar somente a linha em branco.
+Repita o [bloco de F5](30-handoff-qa.md#f5--o-recibo-recusa-um-fix-após-uma-linha-em-branco-já-aprovada) e confirme `0 0 0 1 1`. Rode `bash tests/check-codex-runner.sh` para confirmar as duas asserções e registre o SHA avaliado no handoff da QA. As jornadas usam pastas temporárias. Para o escopo ativo, siga a decisão 11 de [00-missao.md](00-missao.md#decisões-do-grill-não-re-litigar).
 
 ## Pendências / Decisions for a Human
 
@@ -158,6 +164,7 @@ e dispensa subir uma aplicação. Para o escopo ativo dos Checks, siga a decisã
 
 ## Riscos e não-feitos
 
+- Recibos antigos conservam a regra de espaçamento anterior. Uma nova leitura grava os IDs dos consertos e aplica a regra de R9.
 - Combinações em que blocos de consertos diferentes exigem tratamentos distintos de espaçamento
   ainda podem exigir a retirada da linha acrescentada ou uma nova leitura independente.
 - A medida de campo depende da primeira missão sobre o kit mergeado. O worker registra o resultado da campanha.
