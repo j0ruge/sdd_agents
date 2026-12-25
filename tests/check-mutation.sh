@@ -934,14 +934,9 @@ mut_BOOT_fix_places_single_counts() {
   sed -i '/^fix_places_note() {/,/^}/ s@^        if (count\[place\] >= 2) {$@        if (count[place] >= 1) {@' "$1"
 }
 
-# The suite note still appears, but the log no longer binds the commit to the sensor output.
-mut_RUN_green_suite_receipt_dropped() {
-  sed -i '/^run_check_cmd() {/,/^}/ s@^    printf .* > "\$logfile.head" || warn .*@    : suite receipt omitted@' "$1"
-}
-
 # A red suite is named green: the session starts on a broken tree and is told it has a baseline.
 mut_BOOT_green_suite_red_counts() {
-  sed -i '/^run_check_cmd() {/,/^}/ s@^  if \[ "\$rc" = 0 \] && \[ -n "\$clean_before" \]; then$@  if [ -n "$clean_before" ]; then@' "$1"
+  sed -i 's@^  if \[ "\$rc" = 0 \] && \[ -n "\$clean_before" \]; then GREEN_SUITE_HEAD@  if [ -n "$clean_before" ]; then GREEN_SUITE_HEAD@' "$1"
 }
 
 # A suite that ran over uncommitted work and put the tree back is named as a suite of the commit.
@@ -3888,8 +3883,8 @@ mut_RUN_escalation_hook_silent() {
 mut_RUN_escalation_hook_on_dry_run() {
   sed -i '/^escalation_hook() {/,/^}/ s|^  \[ "$DRY_RUN" = "1" \] && return 0$|  :|' "$1"
 }
-# Issue #94: a projection past EXEC's `pending` runs TEST_CMD for real. Its log and green receipt
-# belong under the gitignored .sdd/logs/. Sending the log to the repo root leaves
+# Issue #94: a projection past EXEC's `pending` runs TEST_CMD for real, and its log is the one write
+# the dry-run contract allows — under the gitignored .sdd/logs/. Sending it to the repo root leaves
 # an untracked file in the target's tree from a command that promised to touch none; only the
 # "past EXEC's pending" world of check-dry-run.sh reaches the regime where a gate logs at all.
 mut_RUN_gate_log_in_tree() {
@@ -8312,7 +8307,6 @@ CATALOG=(
   BOOT_fix_places_single_counts
   BOOT_green_suite_dropped
   BOOT_green_suite_red_counts
-  RUN_green_suite_receipt_dropped
   BOOT_green_suite_dirty_before
   BOOT_green_suite_uncompared
   BOOT_green_suite_every_phase

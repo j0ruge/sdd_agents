@@ -127,25 +127,12 @@
 #                                                `<k> of <n> … — a partial measure`, never `every one
 #                                                red at HEAD`, even when the list names them all.
 #                                                Run by the planner, never by run-all.sh)
-#        tests/check-checkpoint.sh --green <checkpoint> [--review <mission> [--verified-inputs <head>:<ids>]] [--suite-log <log>]
+#        tests/check-checkpoint.sh --green <checkpoint> [--review <mission> [--verified-inputs <head>:<ids>]]
 #                                               (run only done Checks from the checkpoint's repository
 #                                                root; report drift with expected and actual stdout
 #                                                and the shell rc; rc 93 when there is no done row.
 #                                                One run of a sensor answers every Check that starts
-#                                                with it; with SDD_TEST_JOBS=1 each runs its own
-#                                                unless answered by the suite log)
-#
-# With --suite-log, the checkpoint repository must be clean and <log>.head must bind its commit
-# to the tests/run-all.sh producer. A receipt with only the commit requires a live Check.
-# The log must end in suite green. Only `x=$(bash tests/check-S.sh 2>&1)` and plain, unambiguous
-# steps in the checkout's tests/run-all.sh are replayed. The whole row must be a projection:
-# contiguous sensor captures, then literal grep counts of captured output and optionally an echo
-# of their results. The first capture must match the first declared and logged serial suite step.
-# Any further captures must follow consecutive steps. Unknown source commands before a capture
-# or before its closing boundary require live execution. File counts also require a live run
-# because the sensor can update the file.
-# Other rows and divergent projections enter the same live scheduler, including sensor sharing.
-# The initial tree is sampled once before any Check runs.
+#                                                with it; with SDD_TEST_JOBS=1 each runs its own)
 #
 #        tests/check-checkpoint.sh {--risks|--risks-required} <mission-directory>
 #                                               (validate links without running Checks; required also demands the marker)
@@ -2268,11 +2255,11 @@ red_tree() {
 # variable of one letter exported by the caller would reach the second sensor of a row.
 SENSOR_RE='^[a-z]=\$\((bash (tests/check-[a-z0-9-]+\.sh)( 2>&1| 2>/dev/null)?)\)( &&|;) (.*)$'
 red_asks() {
-  local script
-  RED_ASKS=(); RED_TAIL="$1"
-  while [[ "$RED_TAIL" =~ $SENSOR_RE ]]; do
-    RED_ASKS+=("${BASH_REMATCH[1]}"); script="${BASH_REMATCH[2]}"; RED_TAIL="${BASH_REMATCH[5]}"
-    if [[ "$RED_TAIL" == *"$script"* ]]; then RED_ASKS=(); return 0; fi
+  local rest="$1" script
+  RED_ASKS=()
+  while [[ "$rest" =~ $SENSOR_RE ]]; do
+    RED_ASKS+=("${BASH_REMATCH[1]}"); script="${BASH_REMATCH[2]}"; rest="${BASH_REMATCH[5]}"
+    if [[ "$rest" == *"$script"* ]]; then RED_ASKS=(); return 0; fi
   done
 }
 
@@ -2294,165 +2281,6 @@ red_wave() {
   wait ${POOL_PIDS[@]+"${POOL_PIDS[@]}"}
 }
 
-# suite_ranges <run-all.sh> <log> — path, inclusive range and serial start flag per usable step.
-# A literal prologue and plain sensor calls prove a generic prefix. The kit has a separate,
-# audited prefix: the two syntax checks read files, then the checkpoint sensor runs in serial.
-# Verify the dispatcher and both sourced helpers as a unit. An edit requires auditing the prefix
-# before refreshing these checksums, since setup can change sensor inputs without a log header.
-# Use the full ANSI header, as killer_of does in the mutation catalogue.
-suite_ranges() {
-  local preflight=0
-  if (CDPATH='' cd -- "${1%/*}" && sha256sum --check --status 2>/dev/null <<'EOF'
-4d68fe7a84f8cd23b05992262f3d209b80791401372ed277a4fe83fd73f14413  run-all.sh
-b5f105934d9d0cdc567cce9ed686b49bffaefee9a589cdbd8d088aff0661a36b  pool.sh
-f7954b0584a924314f0e4a855b2e20b66b5d49bcd0ded7a45654cffbcbcaa1c4  isolate-git.sh
-EOF
-  ); then
-    preflight=2
-  fi
-  awk -v esc=$'\033' -v quote="'" -v preflight="$preflight" '
-    BEGIN {
-      prefix = esc "[1m▸ "; suffix = esc "[0m"
-      green = esc "[32m" esc "[1msuite green" suffix
-      prologue["set -euo pipefail"] = 1
-      prologue["ROOT=\"$PWD\""] = 1
-      prologue["echo \"sdd:suite-order-v1 serial\""] = 1
-      prologue["run() { printf \"\\n\\033[1m▸ %s\\033[0m\\n\" \"$1\"; bash \"$2\"; }"] = 1
-      footer_format = "\\n\\033[32m\\033[1msuite green\\033[0m\\n"
-      footer["printf \"" footer_format "\""] = 1
-      footer["printf " quote footer_format quote] = 1
-      footer["printf \"\\nsuite green\\n\""] = 1
-    }
-    FILENAME == ARGV[1] {
-      if ($0 ~ /^[ \t]*(#|$)/) next
-      plain = ($0 ~ /^[ \t]*run "[^"$`\\]+" "\$ROOT\/tests\/check-[a-z0-9-]+\.sh"[ \t]*$/)
-      # An unknown command can both change later inputs and add output to the open slice.
-      # A literal verdict is safe only as the final command.
-      if (after_footer || (!plain && (steps || !prologue[$0]) && !($0 in footer))) {
-        delete sensors[steps]
-        unproven = 1
-      }
-      after_footer = ($0 in footer)
-      if (match($0, /(^[ \t]*|[|][|][ \t]*|&&[ \t]*)run "[^"]+"/)) {
-        step = substr($0, RSTART, RLENGTH)
-        sub(/^.*run "/, "", step); sub(/"$/, "", step)
-        order[++steps] = step
-        declared[step]++
-        if ((!unproven && plain) || (preflight && steps == preflight + 1)) {
-          sensor = $0
-          sub(/^.*"\$ROOT\//, "", sensor); sub(/"[ \t]*$/, "", sensor)
-          sensors[steps] = sensor
-          occurrences[sensor]++
-        }
-      }
-      next
-    }
-    {
-      last = $0
-      if (previous == "" && $0 == "sdd:suite-order-v1 serial") serial = 1
-      if (index($0, prefix) != 1 || substr($0, length($0) - length(suffix) + 1) != suffix ||
-          length($0) <= length(prefix) + length(suffix)) next
-      step = substr($0, length(prefix) + 1, length($0) - length(prefix) - length(suffix))
-      seen[step]++
-      following[previous] = step
-      end[previous] = FNR - 1
-      start[step] = FNR + 1
-      previous = step
-    }
-    END {
-      if (last != green && last != "suite green") exit 1
-      end[previous] = FNR - 1
-      before = ""
-      for (i = 1; i <= preflight; i++) {
-        step = order[i]
-        if (following[before] != step || seen[step] != 1) serial = 0
-        before = step
-      }
-      for (i = 1; i <= steps; i++) {
-        step = order[i]; sensor = sensors[i]
-        if (!sensor || occurrences[sensor] != 1 || declared[step] != 1 || seen[step] != 1) continue
-        if (i < steps) {
-          next_step = order[i + 1]
-          if (following[step] != next_step || seen[next_step] != 1) continue
-        } else if (step != previous) continue
-        printf "%s\t%d\t%d\t%d\n", sensor, start[step], end[step], (serial && i == preflight + 1 && following[before] == step)
-      }
-    }' "$1" "$2"
-}
-
-# Admit only counts of captured output with anchored literal patterns. A double-quoted pattern
-# may end in a dollar anchor but cannot expand anything.
-suite_count_tail() {
-  local tail="$1"
-  local single="'\\^[^']*'" double='"\^[^"$`\\]*\$?"'
-  local source='<<< "\$[a-z]"'
-  local count="grep -c ($single|$double) $source"
-  local assign="^[a-z]=\\\$\\($count\\); (.*)$"
-  local echo_counts='^echo "\$[a-z]( \$[a-z])*"$'
-  while [[ "$tail" =~ $assign ]]; do
-    tail="${BASH_REMATCH[2]}"
-  done
-  [[ "$tail" =~ ^$count$ || "$tail" =~ $echo_counts ]]
-}
-
-# Evaluate projections before scheduling live Checks. Only matching results are kept, so
-# divergent projections can share a live sensor run with the other rows that need it.
-red_suite() {
-  local ranges dirt script first last nf id st chk n=0 cmd sensor key replay cleanup
-  local starts_suite serial_start='' previous_last out rc got
-  local -A available=() sliced=()
-  [[ "$suite_log" == /* ]] || suite_log="$PWD/$suite_log"
-  [ -f "$suite_log" ] && [ -r "$suite_log" ] && [ -f "$suite_log.head" ] || return 0
-  suite_head="$(git -C "$top" rev-parse --verify HEAD 2>/dev/null)" || return 0
-  [ "$(cat -- "$suite_log.head" 2>/dev/null)" = "$suite_head tests/run-all.sh" ] || return 0
-  dirt="$(GIT_OPTIONAL_LOCKS=0 git -C "$top" status --porcelain --untracked-files=all --ignore-submodules=none)" || return 0
-  [ -z "$dirt" ] || return 0
-  [ -f "$top/tests/run-all.sh" ] || return 0
-  ranges="$(suite_ranges "$top/tests/run-all.sh" "$suite_log")" || return 0
-  [ -n "$ranges" ] || return 0
-  suite_dir="$(mktemp -d "${TMPDIR:-/tmp}/sdd-suite-checks-XXXXXX")" || return 0
-  printf -v cleanup 'rm -rf -- %q' "$suite_dir"
-  # Capture the path before the function's locals go out of scope.
-  # shellcheck disable=SC2064
-  trap "$cleanup" EXIT
-  suite_dir="$(realpath -e -- "$suite_dir")" || return 0
-  while IFS=$'\t' read -r script first last starts_suite; do
-    available["$script"]="$first,$last"
-    if [ "$starts_suite" = 1 ]; then serial_start="$script"; fi
-  done <<< "$ranges"
-  while IFS=$'\t' read -r nf id st chk; do
-    [ "${nf:-0}" -eq 7 ] && [ "$st" = "done" ] || continue
-    n=$((n + 1))
-    red_cell "$chk" || continue
-    red_asks "$RED_CMD"
-    [ "${#RED_ASKS[@]}" -gt 0 ] && suite_count_tail "$RED_TAIL" || continue
-    # A preceding or concurrent suite step can change the inputs of even a single capture.
-    [ "${RED_ASKS[0]}" = "bash $serial_start 2>&1" ] || continue
-    cmd="$RED_CMD"; previous_last=''
-    for sensor in "${RED_ASKS[@]}"; do
-      key="${sensor#bash }"; script="${key% 2>&1}"
-      if [ "$key" = "$script" ] || [ -z "${available[$script]:-}" ]; then continue 2; fi
-      first="${available[$script]%,*}"; last="${available[$script]#*,}"
-      if [ -n "$previous_last" ] && (( first != previous_last + 2 )); then continue 2; fi
-      previous_last="$last"
-      key="${script##*/}"
-      if [ -z "${sliced[$key]:-}" ]; then
-        : > "$suite_dir/$key" || continue 2
-        if [ "$first" -le "$last" ]; then
-          sed -n "${first},${last}p" -- "$suite_log" > "$suite_dir/$key" || continue 2
-        fi
-        sliced[$key]=1
-      fi
-      printf -v replay 'cat -- %q' "$suite_dir/$key"
-      cmd=${cmd/"\$($sensor)"/"\$($replay)"}
-    done
-    out="$(red_run "$cmd")"; rc=$?
-    got="$(red_norm "$out")"
-    [ -n "$got" ] && [ "$got" = "$(red_norm "$RED_EXP")" ] || continue
-    SUITE_OUT[n]="$out"; SUITE_RC[n]="$rc"
-  done <<< "$rows"
-}
-
 # red_beside — runs beforehand every Check the loop of red_one will ask for, and leaves the answers in
 # arrays by row number; the loop goes on deciding, judging and printing in table order. A row this pass
 # leaves out is a row the loop runs itself. Two things save time here: Checks run side by side, and in
@@ -2472,7 +2300,6 @@ red_beside() {
   while IFS=$'\t' read -r nf id st chk; do
     [ "${nf:-0}" -eq 7 ] && [ "$st" = "$target" ] || continue
     n=$((n + 1))
-    [ -z "${SUITE_RC[n]:-}" ] || continue
     if [ "$mode" = only ]; then red_named || continue; fi
     red_cell "$chk" || continue
     if [ -n "$mission" ]; then
@@ -2551,11 +2378,8 @@ red_one() {
   local mission="${4-}" verified="${5-}" declaration manifest measured_manifest identity reason
   local REVIEW_HEAD REVIEW_ROUND REVIEW_REPORT REVIEW_BASE REVIEW_PREVIOUS REVIEW_REASON
   local REVIEW_ORIGIN_HEAD REVIEW_ORIGIN_ROUND
-  local suite_log="${6-}" suite_head suite_dir='' sensor decision
-  local -A SUITE_ASKED=()
   local n=0 k=0 bad=0 i p hit target=pending option=--red shown reused=0
-  local -a named=() pend=() DECIDED=() DECLARED=() IDENTITY=() MANIFEST=() REASON=() ORIGIN=()
-  local -a BESIDE_OUT=() BESIDE_RC=() SUITE_OUT=() SUITE_RC=()
+  local -a named=() pend=() DECIDED=() DECLARED=() IDENTITY=() MANIFEST=() REASON=() ORIGIN=() BESIDE_OUT=() BESIDE_RC=()
   if [ -z "$path" ] || [ ! -r "$path" ]; then
     fail "checkpoint not readable: ${path:-<none>}"
     return 94
@@ -2613,7 +2437,6 @@ red_one() {
     done
     [ "$bad" -eq 0 ] || return 1
   fi
-  if [ -n "$suite_log" ]; then red_suite; fi
   # Side by side unasked only in the kit's own repository, whose Checks are sensors with fixtures of
   # their own. The Checks of another project may share a database, a port or a build folder.
   if [ "$mode" != list ] && { [ -n "${SDD_TEST_JOBS:-}" ] || red_same_repo "$top" "$ROOT"; }; then
@@ -2666,19 +2489,8 @@ red_one() {
         continue
       fi
     fi
-    decision=executed
-    if [ -n "${SUITE_RC[n]:-}" ]; then
-      out="${SUITE_OUT[n]}"; rc="${SUITE_RC[n]}"
-      decision=suite; reason="suite at $suite_head, $suite_log"; identity=''; manifest=''
-      red_asks "$RED_CMD"
-      for sensor in "${RED_ASKS[@]}"; do
-        SUITE_ASKED[$sensor]="${SUITE_ASKED[$sensor]:+${SUITE_ASKED[$sensor]}, }$id"
-      done
-    fi
-    if [ "$decision" = executed ]; then
-      if [ -n "${BESIDE_RC[n]:-}" ]; then out="${BESIDE_OUT[n]}"; rc="${BESIDE_RC[n]}"
-      else out="$(red_run "$RED_CMD")"; rc=$?; fi
-    fi
+    if [ -n "${BESIDE_RC[n]:-}" ]; then out="${BESIDE_OUT[n]}"; rc="${BESIDE_RC[n]}"
+    else out="$(red_run "$RED_CMD")"; rc=$?; fi
     got="$(red_norm "$out")"
     if [ -n "$mission" ]; then
       # Decide eligibility before serialization can normalize distinct bytes to the same text.
@@ -2692,7 +2504,7 @@ red_one() {
         fail "$label: HEAD changed while measuring $id"
         return 1
       fi
-      review_emit "$mission" "$id" "$decision" "$reason" "$identity" "$want" "$got" "$rc" "$manifest" || return 1
+      review_emit "$mission" "$id" executed "$reason" "$identity" "$want" "$got" "$rc" "$manifest" || return 1
     fi
     if [ "$mode" = green ]; then
       if [ -n "$got" ] && [ "$got" = "$want" ]; then
@@ -2713,9 +2525,6 @@ red_one() {
       pass "$label: $id is red at HEAD (prints '$got', wants '$want')"
     fi
   done <<< "$rows"
-  for sensor in ${SUITE_ASKED[@]+"${!SUITE_ASKED[@]}"}; do
-    printf '  one run of %s answers %s (suite at %s, %s)\n' "${sensor#bash }" "${SUITE_ASKED[$sensor]}" "$suite_head" "$suite_log"
-  done
   if [ "$n" -eq 0 ]; then
     fail "$label has no $target row — $option measured nothing"
     return 93
@@ -2781,7 +2590,7 @@ SELFTEST_RC=0
 # Tight, not a minimum with slack: at 27 against 28 real probes, deleting one probe left the count
 # on the floor and the sabotage that named exactly that survived the adversarial pass. A floor one
 # below the truth measures nothing it claims to.
-PROBE_FLOOR=507
+PROBE_FLOOR=495
 
 # FAILS is bumped by the assertions themselves, independently of fail_rc, and cross-checked at the
 # end. A single rc setter is a single point of failure: neuter it and every failure prints and
@@ -2793,7 +2602,7 @@ fail_rc() { [ "$SELFTEST_RC" -eq 0 ] && SELFTEST_RC="$1"; return 0; }
 # selftest green (the sabotage pass of lote 8, 2026-10-15). Tight, like PROBE_FLOOR, and the same
 # shape as rule_end in check-todo.sh.
 RULE_LINES=0
-RULE_FLOOR=25
+RULE_FLOOR=12
 rule_ok() { pass "rule: $1"; RULE_LINES=$((RULE_LINES + 1)); }
 
 probe() { # probe <desc> <want_rc> <want_text|-> <target> [mode [arg…]]
@@ -3409,601 +3218,6 @@ a\--> End of the example.
   if (jq() { return 1; }; review_emit "$mission" I7 executed 'write failure' 'proof' 'pass' 'pass' 0 '') \
       > "$output" 2>/dev/null || [ -s "$output" ]; then exit 1; fi
   pass 'selective review accepts quoted commits and ignores Markdown examples'
-)
-
-suite_log_fixture() (
-  local box="$1" repo="$1/repo" log="$1/suite log" witness="$1/ran" output="$1/output"
-  local mission=20260101-suite dir table report sha bt a b both scenario jobs
-  dir="docs/handoffs/$mission"; table="$dir/checkpoint.md"; report="$dir/40-review-r1.md"
-  mkdir -p "$repo/$dir" "$repo/tests" "$box/tmp" || exit 1
-  CDPATH='' cd "$repo" || exit 1
-  git init -q -b main && git config user.name Fixture &&
-    git config user.email fixture@example.invalid && git config core.hooksPath /dev/null &&
-    git config status.showUntrackedFiles no || exit 1
-  mkdir -p .sdd
-  printf '%s\n' 'PROJECT_NAME=fixture' 'DEFAULT_BRANCH=main' 'TEST_CMD=true' > .sdd/config.sh
-  printf "echo a >> '%s'\nprintf '  ok    first\\\\nlate\\\\n'\n" "$witness" > tests/check-a.sh
-  printf "echo b >> '%s'\nprintf '  ok    second\\\\n'\n" "$witness" > tests/check-b.sh
-  printf '%s\n' 'run "first [a]" "$ROOT/tests/check-a.sh"' 'run "last" "$ROOT/tests/check-b.sh"' > tests/run-all.sh
-  bt=$(printf '\140')
-  a='o=$(bash tests/check-a.sh 2>&1); grep -c "^  ok    first$" <<< "$o"'
-  b='p=$(bash tests/check-b.sh 2>&1); grep -c "^  ok    second$" <<< "$p"'
-  both='o=$(bash tests/check-a.sh 2>&1); p=$(bash tests/check-b.sh 2>&1); a=$(grep -c "^  ok    first$" <<< "$o"); b=$(grep -c "^  ok    second$" <<< "$p"); echo "$a $b"'
-  publish() {
-    git add -A && git commit --allow-empty -qm fixture && sha="$(git rev-parse HEAD)" &&
-      printf '%s tests/run-all.sh\n' "$sha" > "$log.head" || exit 1
-  }
-  header() { printf '\n\033[1m▸ %s\033[0m\n' "$1"; }
-  verdict() { printf '\n\033[32m\033[1msuite green\033[0m\n'; }
-  green_log() {
-    { printf '%s\n' 'sdd:suite-order-v1 serial'
-      header 'first [a]'; printf '  ok    first\nlate\n'; header last
-      printf '  ok    second\n'; verdict; } > "$log"
-  }
-  replay() {
-    local what="$1" expected="$2" ran="$3" slots="$4" rc=0; shift 4
-    local -a with=(-u SDD_TEST_JOBS)
-    if [ "$slots" != - ]; then with=(SDD_TEST_JOBS="$slots"); fi
-    : > "$witness"
-    env "${with[@]}" TMPDIR="$box/tmp" SDD_TEST_SLOTS="$box/slots" \
-      bash "$SELF_PATH" --green "$table" "$@" > "$output" 2>&1 || rc=$?
-    if [ "$rc" != "$expected" ] || [ "$(cat "$witness")" != "$ran" ]; then
-      printf 'suite log %s: expected rc %s and runs [%s], got rc %s and runs [%s]\n' \
-        "$what" "$expected" "$ran" "$rc" "$(cat "$witness")"
-      cat "$output"
-      exit 1
-    fi
-  }
-  cp_head "$table"; cp_row "$table" I1 "${bt}$a${bt} → ${bt}1${bt}"; cp_row "$table" I2 "${bt}$b${bt} → ${bt}1${bt}"
-  publish
-  green_log
-  for jobs in - 1 3; do
-    replay "first step only with jobs=$jobs" 0 b "$jobs" --suite-log "$log"
-    grep -qF "one run of tests/check-a.sh 2>&1 answers I1 (suite at $sha, $log)" "$output" &&
-      ! grep -qF "one run of tests/check-b.sh 2>&1 answers I2 (suite at $sha, $log)" "$output" || exit 1
-  done
-  cp_head "$table"; cp_row "$table" I1 "${bt}$a${bt} → ${bt}1${bt}"
-  printf '\n%s\n' '<!-- sdd:review-inputs-v1 -->' 'sdd:review-inputs I1 tests/check-a.sh @grep' \
-    '<!-- /sdd:review-inputs-v1 -->' >> "$table"
-  publish
-  replay 'one row' 0 '' 3 --suite-log "$log"
-  replay 'review evidence' 0 '' 1 --review "$mission" --verified-inputs "$sha:I1" --suite-log "$log"
-  grep -qF '"decision":"suite"' "$output" && grep -qF "$sha, $log" "$output" &&
-    ! grep -qF '"decision":"executed"' "$output" || exit 1
-  {
-    printf -- '---\nreviewed_head: %s\n---\n\n<!-- sdd:review-evidence-v1 -->\n' "$sha"
-    sed -n '/^<!-- sdd:check-evidence /p' "$output"
-    printf '%s\n' '<!-- /sdd:review-evidence-v1 -->'
-  } > "$report"
-  if review_record "$mission" I1 "$sha" 1 1 '' '' < "$report" >/dev/null; then
-    printf '%s\n' 'suite log: a suite evidence record was accepted for selective reuse'
-    exit 1
-  fi
-  publish
-  replay 'a later round cannot reuse suite evidence' 0 a 1 --review "$mission" --verified-inputs "$sha:I1"
-  grep -qF '"decision":"executed"' "$output" || exit 1
-  {
-    printf -- '---\nreviewed_head: %s\n---\n\n<!-- sdd:review-evidence-v1 -->\n' "$sha"
-    sed -n '/^<!-- sdd:check-evidence /p' "$output"
-    printf '%s\n' '<!-- /sdd:review-evidence-v1 -->'
-  } > "$dir/40-review-r2.md"
-  publish
-  replay 'a previously executed Check keeps its reuse decision' 0 '' 1 \
-    --review "$mission" --verified-inputs "$sha:I1" --suite-log "$log"
-  grep -qF '"decision":"reused"' "$output" || { cat "$output"; exit 1; }
-  for scenario in old legacy missing dirty unfinished duplicate successor plain unmerged mismatch unordered; do
-    green_log
-    case "$scenario" in
-      old) printf '%s tests/run-all.sh\n' "$(git rev-parse HEAD^)" > "$log.head" ;;
-      legacy) printf '%s\n' "$sha" > "$log.head" ;;
-      missing) mv "$log.head" "$box/previous-head" ;;
-      dirty) printf 'untracked\n' > dirt ;;
-      unfinished) printf 'extra line\n' >> "$log" ;;
-      duplicate) { header 'first [a]'; cat "$log"; } > "$box/extra"; cp "$box/extra" "$log" ;;
-      successor) { header 'first [a]'; printf '  ok    first\n'; header last; header last; verdict; } > "$log" ;;
-      plain) sed -i '1s/$/ extra/' tests/run-all.sh; publish ;;
-      unmerged) sed -i 's/ 2>\&1//' "$table"; publish ;;
-      mismatch) sed -i '/^  ok    first$/d' "$log" ;;
-      unordered) sed -i '/^sdd:suite-order-v1 serial$/d' "$log" ;;
-    esac
-    replay "$scenario" 0 a 1 --suite-log "$log"
-    case "$scenario" in
-      dirty) mv dirt "$box/previous-dirt" ;;
-      plain|unmerged) git checkout -q HEAD^ -- tests/run-all.sh "$table"; publish ;;
-    esac
-    printf '%s tests/run-all.sh\n' "$sha" > "$log.head"
-  done
-  cp_head "$table"; cp_row "$table" I1 "${bt}$both${bt} → ${bt}1 1${bt}"
-  publish
-  green_log
-  replay 'all sensors in one row' 0 '' 1 --suite-log "$log"
-  { header 'first [a]'; printf '  ok    first\n'; header last; printf '  ok    second\n'; header alien; verdict; } > "$log"
-  replay 'only part of a row is available' 0 $'a\nb' 3 --suite-log "$log"
-  cp_head "$table"
-  cp_row "$table" I1 '`o=$(bash tests/check-a.sh 2>&1); a=$(grep -c "^  ok    first$" <<< "$o"); p=$(bash tests/check-b.sh 2>&1); b=$(grep -c "^  ok    second$" <<< "$p"); echo "$a $b"` → `1 1`'
-  printf '%s\n' 'run "first [a]" "$ROOT/tests/check-a.sh"' > tests/run-all.sh
-  publish
-  { header 'first [a]'; printf '  ok    first\nlate\n'; verdict; } > "$log"
-  for jobs in - 1 3; do
-    replay "partial coverage after an intervening count with jobs=$jobs" 0 $'a\nb' "$jobs" \
-      --review "$mission" --suite-log "$log"
-    grep -qF '"decision":"executed"' "$output" &&
-      ! grep -qF '"decision":"suite"' "$output" || { cat "$output"; exit 1; }
-  done
-  printf '%s\n' 'run "first [a]" "$ROOT/tests/check-a.sh"' 'run "last" "$ROOT/tests/check-b.sh"' > tests/run-all.sh
-  cp_head "$table"
-  cp_row "$table" I1 '`o=$(bash tests/check-a.sh 2>&1); grep -c "^late$" <<< "$o"` → `0`'
-  publish
-  { header 'first [a]'; printf '  ok    first\n'; header alien; printf 'late\n'; header last; verdict; } > "$log"
-  replay 'an embedded header must not hide a later line' 1 a 1 --suite-log "$log"
-  grep -qF "expected '0', got '1'" "$output" || exit 1
-  cp_head "$table"
-  cp_row "$table" I1 '`echo untracked > dirt; echo wrote` → `wrote`'
-  cp_row "$table" I2 "${bt}$a${bt} → ${bt}1${bt}"
-  publish
-  green_log
-  replay 'an earlier Check can only dirty the tree of later live runs' 0 '' 1 --suite-log "$log"
-  [ -f dirt ] || exit 1
-)
-
-suite_projection_fixture() (
-  local box="$1" group="$2" repo="$1/repo" witness="$1/ran" state="$1/state"
-  local mission=20260101-projection dir table log sha cmd scenario option output rc
-  local a='o=$(bash tests/check-a.sh 2>&1); n=$(grep -c "^  ok    first$" <<< "$o")'
-  local b='p=$(bash tests/check-b.sh 2>&1); m=$(grep -c "^  ok    second$" <<< "$p")'
-  local got expected_rc decision ran row slots want
-  local -a cases=() args=()
-  dir="docs/handoffs/$mission"; table="$dir/checkpoint.md"; log="$box/suite.log"
-  mkdir -p "$repo/$dir" "$repo/tests" "$box/tmp" || exit 1
-  CDPATH='' cd "$repo" || exit 1
-  git init -q -b main && git config user.name Fixture &&
-    git config user.email fixture@example.invalid && git config core.hooksPath /dev/null || exit 1
-  printf "echo a >> %q\nprintf '  ok    first\\n'\n" "$witness" > tests/check-a.sh
-  printf "echo b >> %q\nprintf '  ok    second\\n'\n" "$witness" > tests/check-b.sh
-  case "$group" in
-    ordered) cases=(order fallback file-order) ;;
-    coverage) cases=(indirect literal duplicate integral empty literal-pattern expansion suffix file-count file-kind final-file-kind) ;;
-    proof) cases=(proof-write); printf "%s\n" /proof.txt >> .git/info/exclude ;;
-    *) exit 1 ;;
-  esac
-  for scenario in "${cases[@]}"; do
-    cp_head "$table"
-    {
-      printf '%s\n' 'ROOT="$PWD"' 'run() { printf "\n\033[1m▸ %s\033[0m\n" "$1"; bash "$2"; }'
-      printf '%s\n' 'echo "sdd:suite-order-v1 serial"'
-      printf '%s\n' 'run "first" "$ROOT/tests/check-a.sh"'
-      if [ "$scenario" = integral ]; then printf '%s\n' 'run "last" "$ROOT/tests/check-b.sh"'; fi
-      printf '%s\n' 'printf "\n\033[32m\033[1msuite green\033[0m\n"'
-    } > tests/run-all.sh
-    : > proof.txt
-    row=I1; expected_rc=0; got='1 1'; ran=$'a\nb'
-    case "$scenario" in
-      order)
-        cp_row "$table" I1 '`echo ready > "$STATE"; echo ready` → `ready`'
-        row=I2; expected_rc=1; got='1 0'; ran=a
-        cmd="$a; "'if [ -s "$STATE" ]; then echo "$n 0"; else echo "$n 1"; fi' ;;
-      fallback)
-        expected_rc=1; got='1 0'; ran=$'a\nfim'
-        cmd="$a; "'m=0; if [ -s "$STATE" ]; then m=1; fi; echo fim >> "$WITNESS"; echo ready > "$STATE"; echo "$n $m"' ;;
-      file-order)
-        row=I2; expected_rc=1; got='1 0'; ran=a
-        # Counting the original content before I1 gives a false green.
-        cmd="$a; "'m=$(grep -c "^ready$" proof.txt); echo "$n $m"'
-        printf 'ready\n' > proof.txt
-        cp_row "$table" I1 '`: > proof.txt; echo ready` → `ready`' ;;
-      indirect) cmd="$a; "'script=check-b.sh; p=$(bash "tests/$script" 2>&1); m=$(grep -c "^  ok    second$" <<< "$p"); echo "$n $m"' ;;
-      literal) cmd="$a; $b; "'echo "$n $m"' ;;
-      duplicate)
-        ran=$'a\na'
-        cmd='o=$(bash tests/check-a.sh 2>&1); p=$(bash tests/check-a.sh 2>&1); n=$(grep -c "^  ok    first$" <<< "$o"); m=$(grep -c "^  ok    first$" <<< "$p"); echo "$n $m"' ;;
-      integral) cmd='o=$(bash tests/check-a.sh 2>&1); p=$(bash tests/check-b.sh 2>&1); n=$(grep -c "^  ok    first$" <<< "$o"); m=$(grep -c "^  ok    second$" <<< "$p"); echo "$n $m"' ;;
-      empty)
-        ran=a; got=0
-        cmd='o=$(bash tests/check-a.sh 2>&1) && grep -c "^  ok    absent$" <<< "$o"' ;;
-      literal-pattern)
-        ran=a; got=0
-        cmd="o=\$(bash tests/check-a.sh 2>&1); grep -c '^  ok    tests/check-unrelated.sh\$' <<< \"\$o\"" ;;
-      expansion)
-        expected_rc=1; got='0 1'; ran=$'a\nfim'
-        cmd='o=$(bash tests/check-a.sh 2>&1); n=$(grep -c "^  ok    $(echo fim >>$WITNESS; echo absent)" <<< "$o"); m=$(grep -c "^  ok    first$" <<< "$o"); echo "$n $m"' ;;
-      suffix)
-        ran=$'a\nfim'
-        cmd="$a; "'m=$(grep -c "^  ok    first$" <<< "$o"); echo "$n $m"; echo fim >> "$WITNESS"' ;;
-      file-count)
-        ran=a; printf 'ready\n' > proof.txt
-        cmd="$a; "'m=$(grep -c "^ready$" proof.txt); echo "$n $m"' ;;
-      proof-write)
-        expected_rc=1; got='1 0'; ran=a
-        printf 'ready\n' > proof.txt
-        printf '%s\n' 'printf "stale\n" > proof.txt' >> tests/check-a.sh
-        cmd="$a; "'m=$(grep -c "^ready$" proof.txt); echo "$n $m"' ;;
-      file-kind)
-        ran=a; got=1
-        cmd="$a; "'m=$(grep -c "^ready$" tests); echo "$n"'
-        ;;
-      final-file-kind)
-        ran=a; got=0
-        if [ ! -L tests/input ]; then ln -s /dev/null tests/input || exit 1; fi
-        cmd='o=$(bash tests/check-a.sh 2>&1); grep -c "^ready$" tests/input' ;;
-    esac
-    case "$scenario" in
-      empty|literal-pattern|final-file-kind) want=0 ;;
-      file-kind) want=1 ;;
-      *) want='1 1' ;;
-    esac
-    cp_row "$table" "$row" "\`$cmd\` → \`$want\`"
-    git add -A && git commit -qm fixture && sha="$(git rev-parse HEAD)" || exit 1
-    bash tests/run-all.sh > "$log" || exit 1
-    if [ "$scenario" = empty ]; then
-      printf 'sdd:suite-order-v1 serial\n\033[1m▸ first\033[0m\nsuite green\n' > "$log"
-    fi
-    printf '%s tests/run-all.sh\n' "$sha" > "$log.head"
-    for option in live suite; do
-      args=(); decision=executed; slots=1
-      if [ "$option" = suite ]; then
-        args=(--suite-log "$log")
-        case "$scenario" in
-          integral|empty|literal-pattern) decision=suite; ran='' ;;
-          indirect|literal) slots=3 ;;
-        esac
-      fi
-      if [ "$scenario" = file-order ]; then printf 'ready\n' > proof.txt; fi
-      if [ "$scenario" = proof-write ]; then
-        printf 'ready\n' > proof.txt || exit 1
-      fi
-      : > "$witness"; : > "$state"; rc=0
-      output="$(CDPATH='' cd "$box" && STATE="$state" WITNESS="$witness" TMPDIR=tmp SDD_TEST_JOBS="$slots" SDD_TEST_SLOTS="$box/slots" \
-        bash "$SELF_PATH" --green "$repo/$table" --review "$mission" "${args[@]}" 2>&1)" || rc=$?
-      if [ "$rc" != "$expected_rc" ] || [ "$(cat "$witness")" != "$ran" ] ||
-         ! grep -q "\"id\":\"$row\".*\"decision\":\"$decision\".*\"got\":\"$got\"" <<< "$output"; then
-        printf 'suite projection %s %s: expected rc %s and runs [%s], got rc %s and runs [%s]\n%s\n' \
-          "$scenario" "$option" "$expected_rc" "$ran" "$rc" "$(cat "$witness")" "$output"
-        exit 1
-      fi
-      if [ "$scenario" = proof-write ] && [ "$(cat proof.txt)" != stale ]; then
-        printf 'suite projection %s: the sensor did not update the proof\n' "$option"
-        exit 1
-      fi
-      if compgen -G "$box/tmp/sdd-suite-checks-*" >/dev/null; then
-        printf 'suite projection %s %s: left temporary slices behind\n' "$scenario" "$option"
-        exit 1
-      fi
-    done
-  done
-)
-
-suite_provenance_fixture() (
-  local box="$1" repo="$1/repo" witness="$1/ran" mission=20260101-provenance
-  local dir table cmd sha note log output rc want_rc decision got pattern suite_ran check_ran
-  dir="docs/handoffs/$mission"; table="$dir/checkpoint.md"
-  mkdir -p "$repo/$dir" "$repo/tests" "$repo/.sdd" || exit 1
-  CDPATH='' cd "$repo" || exit 1
-  git init -q -b main && git config user.name Fixture &&
-    git config user.email fixture@example.invalid && git config core.hooksPath /dev/null || exit 1
-  printf '%s\n' '/.sdd/logs/' > .gitignore
-  printf "echo a >> %q\nprintf '  ok    other\\\\n'\n" "$witness" > tests/check-a.sh
-  printf "echo b >> %q\nprintf '  ok    first\\\\n'\n" "$witness" > tests/check-b.sh
-  cat > tests/run-all.sh <<'SUITE'
-#!/usr/bin/env bash
-set -euo pipefail
-ROOT="$PWD"
-echo "sdd:suite-order-v1 serial"
-run() { printf "\n\033[1m▸ %s\033[0m\n" "$1"; bash "$2"; }
-run "first" "$ROOT/tests/check-a.sh"
-printf '\n\033[32m\033[1msuite green\033[0m\n'
-SUITE
-  sed 's/check-a\.sh/check-b.sh/' tests/run-all.sh > tests/ci.sh
-  chmod +x tests/run-all.sh || exit 1
-
-  for cmd in 'bash tests/ci.sh' 'bash tests/ci.sh # tests/run-all.sh' tests/run-all.sh 'bash tests/run-all.sh'; do
-    want_rc=0 decision=suite got=1 pattern=other suite_ran=a check_ran=''
-    if [[ "$cmd" == 'bash tests/ci.sh'* ]]; then
-      want_rc=1 decision=executed got=0 pattern=first suite_ran=b check_ran=a
-    fi
-    printf 'PROJECT_NAME=fixture\nDEFAULT_BRANCH=main\nTEST_CMD="%s"\n' "$cmd" > .sdd/config.sh
-    cp_head "$table"
-    cp_row "$table" I1 "\`o=\$(bash tests/check-a.sh 2>&1); grep -c '^  ok    ${pattern}$' <<< \"\$o\"\` → \`1\`"
-    git add -A && git commit -qm fixture && sha="$(git rev-parse HEAD)" || exit 1
-    : > "$witness"
-    note="$(bash "$ROOT/bin/sdd-worker" review-suite "$dir" "$sha" 2>"$box/producer")" ||
-      { cat "$box/producer"; exit 1; }
-    log="$(sed -n 's/^  its output: //p' <<< "$note")"
-    if [ ! -f "$log.head" ] || ! grep -qF "already ran green on this commit, $sha," <<< "$note" ||
-       [ "$(cat "$witness")" != "$suite_ran" ]; then
-      printf 'suite provenance %s: missing suite evidence or incorrect sensor run\n%s\n' "$cmd" "$note"
-      exit 1
-    fi
-
-    : > "$witness"
-    rc=0
-    output="$(SDD_TEST_JOBS=1 bash "$SELF_PATH" --green "$table" --review "$mission" --suite-log "$log" 2>&1)" || rc=$?
-    if [ "$rc" != "$want_rc" ] || [ "$(cat "$witness")" != "$check_ran" ] ||
-       ! grep -qF "\"decision\":\"$decision\"" <<< "$output" || ! grep -qF "\"got\":\"$got\"" <<< "$output"; then
-      printf 'suite provenance %s: expected rc %s and runs [%s], got rc %s and runs [%s]\n%s\n' \
-        "$cmd" "$want_rc" "$check_ran" "$rc" "$(cat "$witness")" "$output"
-      exit 1
-    fi
-  done
-)
-
-suite_sensor_order_fixture() (
-  local box="$1" repo="$1/repo" witness="$1/ran" mission=20260101-order
-  local dir table scenario cell sha note log option rc output failed=0
-  local producer_runs live_runs got want expected_rc evidence_rc decision ran initial
-  local a='o=$(bash tests/check-a.sh 2>&1)' b='p=$(bash tests/check-b.sh 2>&1)'
-  local count_b='grep -c "^  ok    second$" <<< "$p"'
-  local counts='x=$(grep -c "^  ok    first$" <<< "$o"); y=$(grep -c "^  ok    second$" <<< "$p"); echo "$x $y"'
-  local -a args
-  shift
-  dir="docs/handoffs/$mission"; table="$dir/checkpoint.md"
-  mkdir -p "$repo/$dir" "$repo/tests" "$repo/.sdd" || exit 1
-  CDPATH='' cd "$repo" || exit 1
-  git init -q -b main && git config user.name Fixture &&
-    git config user.email fixture@example.invalid && git config core.hooksPath /dev/null || exit 1
-  printf '%s\n' '/.sdd/logs/' '/proof.txt' > .gitignore
-  printf '%s\n' 'PROJECT_NAME=fixture' 'DEFAULT_BRANCH=main' 'TEST_CMD="bash tests/run-all.sh"' > .sdd/config.sh
-  printf 'echo b >> %q\nif grep -qx ready proof.txt; then echo "  ok    second"; else echo "  ok    other"; fi\n' \
-    "$witness" > tests/check-b.sh
-  for scenario in "$@"; do
-    cell="$a; $b; $counts"; want='1 1'; producer_runs=$'b\na'; live_runs=$'a\nb'
-    got='1 0'; expected_rc=1; evidence_rc=0
-    printf 'echo a >> %q\necho "  ok    first"\n' "$witness" > tests/check-a.sh
-    initial=ready
-    case "$scenario" in
-      prep*)
-        producer_runs=$'prepare\na\nb'; initial=stale ;;
-      control) producer_runs=$'a\nb'; got='1 1'; expected_rc=0 ;;
-      control-one|dynamic-one) producer_runs=b; got=1; expected_rc=0 ;;
-      *) printf '%s\n' 'echo stale > proof.txt' >> tests/check-a.sh ;;
-    esac
-    case "$scenario" in
-      gap|prep-gap) producer_runs=$'a\nprepare\nb' ;;
-      compatible) cell="$b; $a; $counts"; live_runs=$'b\na'; got='1 1'; expected_rc=0 ;;
-      *-one) cell="$b; $count_b"; want=1; live_runs=b ;;
-    esac
-    if [[ "$scenario" == prep*-one ]]; then
-      producer_runs=$'prepare\nb'; got=0; evidence_rc=1
-    fi
-    {
-      printf '%s\n' 'set -euo pipefail' 'ROOT="$PWD"'
-      if [ "$scenario" = buffered ]; then
-        printf '%s\n' 'b=$(bash tests/check-b.sh)' 'a=$(bash tests/check-a.sh)' \
-          'run() { printf "\n\033[1m▸ %s\033[0m\n" "$1"; case "$1" in first) echo "$a"; echo "sdd:suite-order-v1 serial";; last) echo "$b";; esac; }' \
-          'run "first" "$ROOT/tests/check-a.sh"' 'run "last" "$ROOT/tests/check-b.sh"'
-      else
-        printf '%s\n' 'echo "sdd:suite-order-v1 serial"' \
-          'run() { printf "\n\033[1m▸ %s\033[0m\n" "$1"; bash "$2"; }'
-        case "$scenario" in
-          prep|prep-one) printf '%s\n' 'run "prepare" "$ROOT/tests/reset.sh"' ;;
-          prep-unlisted) printf '%s\n' 'run prepare "$ROOT/tests/reset.sh"' ;;
-          prep-silent) printf '%s\n' 'run "prepare" "$ROOT/tests/reset.sh" >/dev/null' ;;
-          prep-direct|prep-direct-one) printf '%s\n' 'bash "$ROOT/tests/reset.sh"' ;;
-          prep-hidden|prep-hidden-one) printf '%s\n' 'run prepare "$ROOT/tests/reset.sh" >/dev/null' ;;
-        esac
-        if [ "$scenario" = dynamic-one ]; then
-          printf '%s\n' 'run "$step_name" "$ROOT/tests/check-b.sh"'
-        elif [[ "$scenario" == *-one ]]; then
-          printf '%s\n' 'run "last" "$ROOT/tests/check-b.sh"'
-        elif [ "$scenario" = prep-gap ]; then
-          printf '%s\n' 'run "first" "$ROOT/tests/check-a.sh"' 'bash "$ROOT/tests/reset.sh"' \
-            'run "last" "$ROOT/tests/check-b.sh"'
-        elif [[ "$scenario" == prep* || "$scenario" == control ]]; then
-          printf '%s\n' 'run "first" "$ROOT/tests/check-a.sh"' 'run "last" "$ROOT/tests/check-b.sh"'
-        elif [ "$scenario" = gap ]; then
-          printf '%s\n' 'run "first" "$ROOT/tests/check-a.sh"' 'run "reset" "$ROOT/tests/reset.sh"' \
-            'run "last" "$ROOT/tests/check-b.sh"'
-        else
-          printf '%s\n' 'run "last" "$ROOT/tests/check-b.sh"' 'run "first" "$ROOT/tests/check-a.sh"'
-        fi
-      fi
-      printf '%s\n' 'printf "\n\033[32m\033[1msuite green\033[0m\n"'
-    } > tests/run-all.sh
-    printf 'echo prepare >> %q\necho ready > proof.txt\n' "$witness" > tests/reset.sh
-    cp_head "$table"
-    cp_row "$table" I1 "\`$cell\` → \`$want\`"
-    git add -A && git commit -qm fixture && sha="$(git rev-parse HEAD)" || exit 1
-    printf '%s\n' "$initial" > proof.txt || exit 1
-    : > "$witness"
-    note="$(step_name='$step_name' bash "$ROOT/bin/sdd-worker" review-suite "$dir" "$sha" 2>"$box/producer")" ||
-      { cat "$box/producer"; exit 1; }
-    log="$(sed -n 's/^  its output: //p' <<< "$note")"
-    if [ "$(cat "$log.head" 2>/dev/null)" != "$sha tests/run-all.sh" ] ||
-       [ "$(cat "$witness")" != "$producer_runs" ]; then
-      printf 'suite sensor order %s: incorrect producer evidence\n%s\n' "$scenario" "$note"
-      exit 1
-    fi
-    for option in live suite; do
-      args=(); decision=executed; ran="$live_runs"; rc=0
-      if [ "$option" = suite ]; then
-        args=(--suite-log "$log")
-        case "$scenario" in
-          compatible|control|control-one) decision=suite; ran='' ;;
-        esac
-      fi
-      printf '%s\n' "$initial" > proof.txt || exit 1
-      : > "$witness"
-      output="$(SDD_TEST_JOBS=1 bash "$SELF_PATH" --green "$table" --review "$mission" "${args[@]}" 2>&1)" || rc=$?
-      if [ "$rc" != "$expected_rc" ] || [ "$(cat "$witness")" != "$ran" ] ||
-         ! grep -qF "\"decision\":\"$decision\"" <<< "$output" ||
-         ! grep -qF "\"got\":\"$got\",\"rc\":$evidence_rc" <<< "$output"; then
-        printf 'suite sensor order %s %s: expected rc %s and runs [%s], got rc %s and runs [%s]\n%s\n' \
-          "$scenario" "$option" "$expected_rc" "$ran" "$rc" "$(cat "$witness")" "$output"
-        failed=1
-      fi
-    done
-  done
-  exit "$failed"
-)
-
-suite_step_boundary_fixture() (
-  local box="$1" mission=20260101-step-boundary witness="$1/ran"
-  local dir="docs/handoffs/$mission" table scenario note log sha mode rc output
-  local got expected_rc decision ran failed=0
-  local -a args
-  table="$dir/checkpoint.md"
-  mkdir -p "$box/repo/$dir" "$box/repo/tests" "$box/repo/.sdd" || exit 1
-  CDPATH='' cd "$box/repo" || exit 1
-  git init -q -b main && git config user.name Fixture &&
-    git config user.email fixture@example.invalid && git config core.hooksPath /dev/null || exit 1
-  printf '%s\n' '/.sdd/logs/' > .gitignore
-  printf '%s\n' 'PROJECT_NAME=fixture' 'DEFAULT_BRANCH=main' 'TEST_CMD="bash tests/run-all.sh"' > .sdd/config.sh
-  printf 'ready\n' > producer-input.txt
-  printf '%s\n' ':' > tests/check-b.sh
-  cp_head "$table"
-  cp_row "$table" I1 '`o=$(bash tests/check-a.sh 2>&1); grep -c "^  ok    ready$" <<< "$o"` → `1`'
-  for scenario in producer-final producer-between sensor-final sensor-between; do
-    printf 'echo a >> %q\necho "  info  the sensor ran"\n' "$witness" > tests/check-a.sh
-    {
-      printf '%s\n' 'set -euo pipefail' 'ROOT="$PWD"' 'echo "sdd:suite-order-v1 serial"'
-      printf '%s\n' 'run() { printf "\n\033[1m▸ %s\033[0m\n" "$1"; bash "$2"; }'
-      printf '%s\n' 'run "first" "$ROOT/tests/check-a.sh"'
-      if [[ "$scenario" == producer-* ]]; then
-        printf '%s\n' 'test "$(cat producer-input.txt)" = ready' 'echo "  ok    ready"'
-      else
-        printf '%s\n' 'echo "  ok    ready"' >> tests/check-a.sh
-      fi
-      if [[ "$scenario" == *-between ]]; then printf '%s\n' 'run "second" "$ROOT/tests/check-b.sh"'; fi
-      printf '%s\n' 'printf "\n\033[32m\033[1msuite green\033[0m\n"'
-    } > tests/run-all.sh
-    git add -A && git commit -qm fixture && sha="$(git rev-parse HEAD)" || exit 1
-    : > "$witness"
-    note="$(bash "$ROOT/bin/sdd-worker" review-suite "$dir" "$sha" 2>"$box/producer")" ||
-      { cat "$box/producer"; exit 1; }
-    log="$(sed -n 's/^  its output: //p' <<< "$note")"
-    if [ "$(cat "$log.head" 2>/dev/null)" != "$sha tests/run-all.sh" ] ||
-       [ "$(cat "$witness")" != a ] || ! grep -Fxq '  ok    ready' "$log"; then
-      printf 'suite step boundary %s: invalid producer evidence\n%s\n' "$scenario" "$note"
-      exit 1
-    fi
-    for mode in live suite; do
-      args=(); decision=executed; ran=a; got=0; expected_rc=1
-      if [ "$mode" = suite ]; then args=(--suite-log "$log"); fi
-      if [[ "$scenario" == sensor-* ]]; then
-        got=1; expected_rc=0
-        if [ "$mode" = suite ]; then decision=suite; ran=''; fi
-      fi
-      : > "$witness"; rc=0
-      output="$(SDD_TEST_JOBS=1 bash "$SELF_PATH" --green "$table" --review "$mission" "${args[@]}" 2>&1)" || rc=$?
-      if [ "$rc" != "$expected_rc" ] || [ "$(cat "$witness")" != "$ran" ] ||
-         ! grep -qF "\"decision\":\"$decision\"" <<< "$output" ||
-         ! grep -qF "\"got\":\"$got\",\"rc\":$expected_rc" <<< "$output"; then
-        printf 'suite step boundary %s %s: expected rc %s and runs [%s], got rc %s and runs [%s]\n%s\n' \
-          "$scenario" "$mode" "$expected_rc" "$ran" "$rc" "$(cat "$witness")" "$output"
-        failed=1
-      fi
-    done
-  done
-  exit "$failed"
-)
-
-suite_gate_preflight_fixture() (
-  local box="$1" mission=20260101-gate-preflight
-  local dir="docs/handoffs/$mission" table scenario file sha note log jobs decision want runs output rc replay_rc
-  local witness="$box/ran"
-  table="$dir/checkpoint.md"
-  mkdir -p "$box/repo"/{.sdd,bin,tests,"$dir"} || exit 1
-  CDPATH='' cd "$box/repo" || exit 1
-  git init -q -b main && git config user.name Fixture &&
-    git config user.email fixture@example.invalid && git config core.hooksPath /dev/null || exit 1
-  printf '%s\n' '/.sdd/logs/' '/proof.txt' > .gitignore
-  printf '%s\n' 'PROJECT_NAME=fixture' 'DEFAULT_BRANCH=main' 'TEST_CMD="tests/run-all.sh"' > .sdd/config.sh
-  for file in "$ROOT"/tests/*.sh "$ROOT"/bin/{sdd,sdd-worker,sdd-link-agents}; do
-    printf '%s\n' '#!/usr/bin/env bash' ':' > "${file#"$ROOT"/}" || exit 1
-    chmod +x "${file#"$ROOT"/}" || exit 1
-  done
-  printf '%s\n' 'pass' > bin/sdd-coordination.py
-  printf '#!/usr/bin/env bash\necho checkpoint >> %q\nif grep -qx ready proof.txt; then echo "  ok    eligible"; fi\n' \
-    "$witness" > tests/check-checkpoint.sh
-  cp_head "$table"
-  cp_row "$table" I1 '`o=$(bash tests/check-checkpoint.sh 2>&1); grep -c "^  ok    eligible$" <<< "$o"` → `1`'
-  for scenario in serial parallel missing-syntax duplicate-syntax extra-syntax changed-runner changed-pool changed-isolation; do
-    cp "$ROOT"/tests/{run-all,pool,isolate-git}.sh tests/ || exit 1
-    jobs=1; decision=suite; want=1; runs=''; rc=0
-    case "$scenario" in
-      parallel) jobs=2; decision=executed; runs=checkpoint ;;
-      *-syntax) decision=executed; runs=checkpoint ;;
-      changed-*)
-        case "$scenario" in
-          changed-runner) file=tests/run-all.sh ;;
-          changed-pool) file=tests/pool.sh ;;
-          changed-isolation) file=tests/isolate-git.sh ;;
-        esac
-        sed -i '2i printf "ready\\n" > proof.txt' "$file" || exit 1
-        decision=executed; want=0; runs=checkpoint; rc=1 ;;
-    esac
-    git add -A && git commit -qm fixture --allow-empty && sha="$(git rev-parse HEAD)" || exit 1
-    printf 'ready\n' > proof.txt
-    if [[ "$scenario" == changed-* ]]; then printf 'stale\n' > proof.txt; fi
-    : > "$witness"
-    note="$(SDD_TEST_JOBS="$jobs" SDD_TEST_SLOTS="$box/slots" bash "$ROOT/bin/sdd-worker" review-suite "$dir" "$sha" 2>"$box/producer")" ||
-      { cat "$box/producer"; exit 1; }
-    log="$(sed -n 's/^  its output: //p' <<< "$note")"
-    if [ "$(cat "$log.head" 2>/dev/null)" != "$sha tests/run-all.sh" ] ||
-       [ "$(cat "$witness")" != checkpoint ] || ! grep -Fxq '  ok    eligible' "$log"; then
-      printf 'gate preflight %s: invalid producer evidence\n%s\n' "$scenario" "$note"
-      exit 1
-    fi
-    if [[ "$scenario" == changed-* ]]; then printf 'stale\n' > proof.txt; fi
-    case "$scenario" in
-      missing-syntax) sed -i '/▸ runner syntax (bash -n)/d' "$log" || exit 1 ;;
-      duplicate-syntax)
-        awk '/▸ runner syntax \(bash -n\)/ { header = $0 } /suite green/ { print header } { print }' \
-          "$log" > "$log.duplicate" && cp "$log.duplicate" "$log" || exit 1 ;;
-      extra-syntax)
-        awk '/▸ runner syntax \(bash -n\)/ { print "\033[1m▸ unexpected setup\033[0m" } { print }' \
-          "$log" > "$log.extra" && cp "$log.extra" "$log" || exit 1 ;;
-    esac
-    : > "$witness"
-    replay_rc=0
-    output="$(SDD_TEST_JOBS=1 bash "$SELF_PATH" --green "$table" --review "$mission" --suite-log "$log" 2>&1)" || replay_rc=$?
-    if [ "$replay_rc" != "$rc" ] || [ "$(cat "$witness")" != "$runs" ] ||
-       ! grep -qF "\"decision\":\"$decision\"" <<< "$output" ||
-       ! grep -qF "\"got\":\"$want\",\"rc\":$rc" <<< "$output"; then
-      printf 'gate preflight %s: expected rc %s and runs [%s], got rc %s and runs [%s]\n%s\n' \
-        "$scenario" "$rc" "$runs" "$replay_rc" "$(cat "$witness")" "$output"
-      exit 1
-    fi
-  done
-)
-
-suite_projection_sharing_fixture() (
-  local box="$1" mission=20260101-projection-sharing
-  local table log="$1/suite.log" witness="$1/ran" sha scenario slots runs decision rc output records expected
-  local -a args=()
-  table="docs/handoffs/$mission/checkpoint.md"
-  mkdir -p "$box/repo/$(dirname "$table")" "$box/repo/tests" || exit 1
-  CDPATH='' cd "$box/repo" || exit 1
-  git init -q -b main && git config user.name Fixture &&
-    git config user.email fixture@example.invalid && git config core.hooksPath /dev/null || exit 1
-  printf "echo a >> %q\nprintf '  ok    first\\n'\n" "$witness" > tests/check-a.sh
-  {
-    printf '%s\n' 'ROOT="$PWD"' 'echo "sdd:suite-order-v1 serial"' \
-      'run() { printf "\n\033[1m▸ %s\033[0m\n" "$1"; bash "$2"; }'
-    printf '%s\n' 'run "first" "$ROOT/tests/check-a.sh"' 'printf "\nsuite green\n"'
-  } > tests/run-all.sh
-  cp_head "$table"
-  cp_row "$table" I1 '`o=$(bash tests/check-a.sh 2>&1); grep -c "^  ok    absent$" <<< "$o"` → `1`'
-  cp_row "$table" I2 '`o=$(bash tests/check-a.sh 2>&1); grep -c "^  ok    other$" <<< "$o"` → `1`'
-  cp_row "$table" I3 '`o=$(bash tests/check-a.sh 2>&1); grep -c "^  ok    absent$" <<< "$o"` → `0`'
-  git add -A && git commit -qm fixture && sha="$(git rev-parse HEAD)" || exit 1
-  bash tests/run-all.sh > "$log" || exit 1
-  printf '%s tests/run-all.sh\n' "$sha" > "$log.head"
-  for scenario in live suite serial; do
-    args=(); slots=2; runs=a; decision=executed; rc=0
-    if [ "$scenario" != live ]; then args=(--suite-log "$log"); decision=suite; fi
-    if [ "$scenario" = serial ]; then slots=1; runs=$'a\na'; fi
-    : > "$witness"
-    output="$(SDD_TEST_JOBS="$slots" SDD_TEST_SLOTS="$box/slots" \
-      bash "$SELF_PATH" --green "$table" --review "$mission" ${args[@]+"${args[@]}"} 2>&1)" || rc=$?
-    records="$(sed -n 's/^<!-- sdd:check-evidence \(.*\) -->$/\1/p' <<< "$output" |
-      jq -r '[.id, .decision, .got, .rc] | @tsv')" || exit 1
-    printf -v expected 'I1\texecuted\t0\t1\nI2\texecuted\t0\t1\nI3\t%s\t0\t1' "$decision"
-    if [ "$rc" != 1 ] || [ "$(cat "$witness")" != "$runs" ] || [ "$records" != "$expected" ]; then
-      printf 'suite projection sharing %s: expected rc 1 and runs [%s], got rc %s and runs [%s]\n%s\n' \
-        "$scenario" "$runs" "$rc" "$(cat "$witness")" "$output"
-      exit 1
-    fi
-  done
 )
 
 selftest() {
@@ -5710,105 +4924,6 @@ ARGV
     FAILS=$((FAILS + 1)); fail_rc 90
   fi
 
-  PROBES=$((PROBES + 1))
-  if suite_log_fixture "$box/suite"; then
-    rule_ok '--green --suite-log answers a merged-output sensor from the green suite of this commit'
-    rule_ok 'partial suite coverage reruns the whole Check and records execution'
-  else
-    fail 'rule: --green --suite-log answers a merged-output sensor from the green suite of this commit'
-    fail 'rule: partial suite coverage reruns the whole Check and records execution'
-    FAILS=$((FAILS + 1)); fail_rc 90
-  fi
-
-  PROBES=$((PROBES + 1))
-  if suite_provenance_fixture "$box/provenance"; then
-    rule_ok 'suite log provenance matches the compatible producer'
-  else
-    fail 'rule: suite log provenance matches the compatible producer'
-    FAILS=$((FAILS + 1)); fail_rc 90
-  fi
-
-  PROBES=$((PROBES + 1))
-  if suite_projection_fixture "$box/projection-order" ordered; then
-    rule_ok 'suite replay respects ordered Check inputs and single execution'
-  else
-    fail 'rule: suite replay respects ordered Check inputs and single execution'
-    FAILS=$((FAILS + 1)); fail_rc 90
-  fi
-
-  PROBES=$((PROBES + 1))
-  if suite_projection_fixture "$box/projection-coverage" coverage; then
-    rule_ok 'suite replay rejects indirect partial coverage'
-  else
-    fail 'rule: suite replay rejects indirect partial coverage'
-    FAILS=$((FAILS + 1)); fail_rc 90
-  fi
-
-  PROBES=$((PROBES + 1))
-  if suite_projection_fixture "$box/projection-proof" proof; then
-    rule_ok 'suite replay reruns a Check that reads proof written by a sensor'
-  else
-    fail 'rule: suite replay reruns a Check that reads proof written by a sensor'
-    FAILS=$((FAILS + 1)); fail_rc 90
-  fi
-
-  PROBES=$((PROBES + 1))
-  if suite_sensor_order_fixture "$box/sensor-order" reversed buffered gap compatible; then
-    rule_ok 'suite replay preserves sensor order with dependent captures'
-  else
-    fail 'rule: suite replay preserves sensor order with dependent captures'
-    FAILS=$((FAILS + 1)); fail_rc 90
-  fi
-
-  PROBES=$((PROBES + 1))
-  if suite_sensor_order_fixture "$box/sensor-prefix" prep prep-unlisted prep-silent control; then
-    rule_ok 'suite replay rejects state prepared before captured sensors'
-  else
-    fail 'rule: suite replay rejects state prepared before captured sensors'
-    FAILS=$((FAILS + 1)); fail_rc 90
-  fi
-
-  PROBES=$((PROBES + 1))
-  if suite_sensor_order_fixture "$box/single-sensor-prefix" prep-one control-one; then
-    rule_ok 'suite replay rejects state prepared before a single capture'
-  else
-    fail 'rule: suite replay rejects state prepared before a single capture'
-    FAILS=$((FAILS + 1)); fail_rc 90
-  fi
-
-  PROBES=$((PROBES + 1))
-  if suite_sensor_order_fixture "$box/unrecorded-prep" \
-      prep-direct prep-hidden prep-direct-one prep-hidden-one prep-gap dynamic-one control control-one; then
-    rule_ok 'suite replay rejects preparation outside recorded steps'
-  else
-    fail 'rule: suite replay rejects preparation outside recorded steps'
-    FAILS=$((FAILS + 1)); fail_rc 90
-  fi
-
-  PROBES=$((PROBES + 1))
-  if suite_step_boundary_fixture "$box/step-boundary"; then
-    rule_ok 'suite replay rejects producer output between step boundaries'
-  else
-    fail 'rule: suite replay rejects producer output between step boundaries'
-    FAILS=$((FAILS + 1)); fail_rc 90
-  fi
-
-  PROBES=$((PROBES + 1))
-  if suite_gate_preflight_fixture "$box/gate-preflight"; then
-    rule_ok 'the gate suite answers eligible Checks after its syntax preflight'
-  else
-    fail 'rule: the gate suite answers eligible Checks after its syntax preflight'
-    FAILS=$((FAILS + 1)); fail_rc 90
-  fi
-
-  PROBES=$((PROBES + 1))
-  if suite_projection_sharing_fixture "$box/projection-sharing"; then
-    rule_ok 'suite projection mismatches share a live sensor run'
-  else
-    fail 'rule: suite projection mismatches share a live sensor run'
-    FAILS=$((FAILS + 1)); fail_rc 90
-  fi
-
   rm -rf "$box"
 
   if [ "$PROBES" -lt "$PROBE_FLOOR" ]; then
@@ -5845,20 +4960,15 @@ case "${1:-}" in
   --scan)     scan "${2-}"; exit $? ;;
   --calibrate) calibrate "${2-}"; exit $? ;;
   --red)      red_args "$@"; exit $? ;;
-  --green)    suite_option=''; suite_at=$(($# - 1))
-              if [ "$#" -ge 4 ] && [ "${!suite_at}" = --suite-log ] && [ -n "${!#}" ]; then
-                suite_option="${!#}"
-                set -- "${@:1:$#-2}"
-              fi
-              if [ "$#" -le 2 ]; then red_one "${2-}" green '' '' '' "$suite_option"; exit $?; fi
+  --green)    if [ "$#" -le 2 ]; then red_one "${2-}" green; exit $?; fi
               if [ "$#" -ge 4 ] && [ "$3" = --review ] && [[ "$4" =~ ^[0-9]{8}-[a-z0-9-]+$ ]]; then
-                if [ "$#" -eq 4 ]; then red_one "$2" green '' "$4" '' "$suite_option"; exit $?; fi
+                if [ "$#" -eq 4 ]; then red_one "$2" green '' "$4"; exit $?; fi
                 if [ "$#" -eq 6 ] && [ "$5" = --verified-inputs ] &&
                    [[ "$6" =~ ^([0-9a-f]{40}|[0-9a-f]{64}):[IFR][0-9]+(,[IFR][0-9]+)*$ ]]; then
-                  red_one "$2" green '' "$4" "$6" "$suite_option"; exit $?
+                  red_one "$2" green '' "$4" "$6"; exit $?
                 fi
               fi
-              fail '--green takes a checkpoint, optional --review <mission> and optional --verified-inputs <head>:<ids> and optional trailing --suite-log <log>'; exit 96 ;;
+              fail '--green takes a checkpoint, optional --review <mission> and optional --verified-inputs <head>:<ids>'; exit 96 ;;
   '')         selftest || exit $?
               rc=0
               calibrate "$ROOT" || rc=1

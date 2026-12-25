@@ -2005,7 +2005,7 @@ fi
 # at a load of 2 (2026-12-23). tests/pool.sh owns how many run at once and the slots; run-all.sh
 # owns the order and the verdict. What must not move: the set of steps, the printed order, the rc.
 # So the main probe is DIFFERENTIAL, the same world one at a time and three at a time, compared
-# byte by byte after the serial order marker. Each stub logs its start and its end as a witness.
+# byte by byte, and the witness is the log each stub writes at its start and at its end.
 #
 # Every world here has slots of its OWN (SDD_TEST_SLOTS): this sensor holds a slot of the real pool
 # while the suite runs it, and a nested suite waiting for that same pool could wait for itself.
@@ -2066,15 +2066,13 @@ wait "$POOL_SERIAL"; POOL_SERIAL_RC="$(cat "$WORK/pool-serial.rc")"
 unset POOL_RED POOL_SLOW
 grep -q 'timed out after 1 s' "$WORK/pool-serial.out" && grep -qF 'err of check-dry-run.sh' "$WORK/pool-serial.out" \
   || broken "pool probe: the serial world has no red step and no timeout — there is nothing to compare with"
-if [ "$POOL_THREE_RC" = "$POOL_SERIAL_RC" ] \
-   && [ "$(head -n 1 "$WORK/pool-serial.out")" = 'sdd:suite-order-v1 serial' ] \
-   && cmp -s <(tail -n +2 "$WORK/pool-serial.out") "$WORK/pool-three.out" \
+if [ "$POOL_THREE_RC" = "$POOL_SERIAL_RC" ] && cmp -s "$WORK/pool-serial.out" "$WORK/pool-three.out" \
    && [ "$(pool_names "$WORK/pool-serial.log")" = "$(pool_names "$WORK/pool-three.log")" ]; then
   pass 'surface: side by side the suite prints what it prints one at a time, with the same steps and rc'
 else
   fail 'surface: side by side the suite prints what it prints one at a time, with the same steps and rc' \
-       "rc $POOL_SERIAL_RC, each step once, and the serial output without its order marker" \
-       "rc $POOL_THREE_RC, serial marker: $(head -n 1 "$WORK/pool-serial.out"), $(diff <(tail -n +2 "$WORK/pool-serial.out") "$WORK/pool-three.out" | head -n 6 | tr '\n' ' ')"
+       "rc $POOL_SERIAL_RC, each step once, and the output of the serial run byte by byte" \
+       "rc $POOL_THREE_RC, $(diff "$WORK/pool-serial.out" "$WORK/pool-three.out" | head -n 6 | tr '\n' ' ')"
 fi
 # The timed-out stub never logs its end, so it counts as alive to the last: the peak is read on a
 # world without it. The serial log, that step's start removed, has to read 1.

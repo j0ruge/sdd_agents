@@ -8068,25 +8068,11 @@ nowork_world "$GN3" pending
 assert_eq "a gate that did not reach the suite says nothing" "0 0 no-log" "$(green_note "$GN3" EXEC)"
 GN4="$OUTSIDE/green-red-suite"
 NW_TEST="exit 1" nowork_world "$GN4" "done" '{sha}' 0
-GN4_NOTE="$(green_note "$GN4" EXEC)"
+assert_eq "a red suite is never named as green" "0 0 no-log" "$(green_note "$GN4" EXEC)"
 GN5="$OUTSIDE/green-dirty"
 nowork_world "$GN5" "done" '{sha}' 0
 printf 'edited\n' >> "$GN5/file.txt"
 assert_eq "a suite that ran over uncommitted work is not a suite of the commit" "0 0 no-log" "$(green_note "$GN5" EXEC)"
-green_receipt() {
-  local repo="$1" log
-  local -a receipts=()
-  mapfile -t receipts < <(find "$repo/.sdd/logs" -type f -name '*.log.head' | sort)
-  printf '%s' "${#receipts[@]}"
-  for log in "${receipts[@]}"; do
-    printf ' %s' "$(cat "$log")"
-  done
-}
-GN1_NOTE="$( cd "$GN1" && "$SDD" boot "$MISSION" EXEC 2>/dev/null )"
-GN1_LOG="$(sed -n 's/^  its output: //p' <<< "$GN1_NOTE")"
-assert_eq "a green suite leaves its commit beside its log" "$(git -C "$GN1" rev-parse HEAD) | 0 | 0" \
-  "$(cat "$GN1_LOG.head" 2>/dev/null) | $(green_receipt "$GN4") | $(green_receipt "$GN5")"
-assert_eq "a red suite is never named as green" "0 0 no-log" "$GN4_NOTE"
 GN8="$OUTSIDE/green-suite-restores"
 NW_TEST="git checkout -q -- file.txt" nowork_world "$GN8" "done" '{sha}' 0
 printf 'edited\n' >> "$GN8/file.txt"

@@ -506,39 +506,14 @@ line (`templates/todo.md`). An item already decided goes to the human.
 
 Before grading any round, including a delta, the reviewer inspects the mission's checkpoint cells
 and runs the kit's `tests/check-checkpoint.sh --green <checkpoint> --review <mission>` on the head
-under review. The sensor validates the table and considers only `done` Checks. On a delta it
-consults `sdd review-base` and reuses a green result only
+under review. The sensor validates the table and considers only `done` Checks. On a full review
+it executes them all. On a delta it consults `sdd review-base` and reuses a green result only
 when the reviewer has confirmed the complete input set and passed `--verified-inputs <head>:<ids>`
 for that exact head. The declaration supplies the inputs to measure. Every committed passage must still match the
 original execution. An altered input, an incomplete chain or an uncertain identity makes the
-Check run from the checkpoint repository's root unless the gate log can answer it. When the
-boot names a green suite, QA and REVIEW append `--suite-log <log>`. The log can answer a Check
-that starts with `x=$(bash tests/check-S.sh 2>&1)` for a plain suite step when `<log>.head` names
-the current commit and the `tests/run-all.sh` producer, the tree is clean and the log ends
-in `suite green`. The runner marks that producer for the exact commands `tests/run-all.sh`
-and `bash tests/run-all.sh`. A commit-only receipt makes the Check run live. The eligible Check
-starts with contiguous merged-output captures, each with a complete slice. Its remaining commands
-are literal `grep -c` counts of captured output, optionally followed by `echo` of variables.
-Even for a single capture, the log must carry `sdd:suite-order-v1 serial` before the first step.
-The first capture must match the first step declared by the suite and recorded in the log.
-The kit's serial suite can also answer `tests/check-checkpoint.sh` immediately after its Bash
-and Python syntax checks. That path verifies the checksums of the suite dispatcher and both
-sourced helpers, and requires both syntax headers exactly once and in order before the sensor.
-Refresh those checksums only after reviewing the serial prefix and its setup for changes to
-sensor inputs. Additional captures must follow consecutive steps in execution order, with a
-complete slice for each. Other producers establish the prefix through literal setup declarations
-and plain sensor calls. An unrecognized command makes the current output slice and later steps
-ineligible for replay, even when the command leaves no header. It can add its own output to
-the open slice or change inputs for later steps. The reader accepts a recognized literal
-verdict at the end of the producer.
-A Check that counts lines in a file runs live so it can see any file updates made by its sensor.
-The reader compares the projected counts with the expected output before scheduling live Checks.
-Ineligible Checks and divergent projections follow the same live execution path, including
-sensor sharing when enabled.
-A review record answered by the log says `suite` and names the commit and log. A later round cannot
-reuse that record.
-Without either form of evidence, the sensor executes the Check. Status, phase derivation and
-static checkpoint scans execute no cells.
+Check run from the checkpoint repository's root. If inspection cannot confirm an opt-in
+declaration, use `--green <checkpoint>` to explicitly run every completed Check. Status, phase
+derivation and static checkpoint scans execute no cells.
 
 `--green` and `--red` run the Checks of a kit mission side by side, and so does `tests/run-all.sh`
 with its steps. `tests/pool.sh` decides how many: a third of the cores, six at most, counted across
@@ -976,8 +951,9 @@ real guarantee is narrower, and it is this:
   guard makes "the projection does not write to the journal" true by construction;
 - **but the gates do run for real:** working out which phases are pending requires evaluating the
   gates, and `gate_EXEC`/`gate_QA`/`gate_REVIEW` run `TEST_CMD`. That writes
-  `.sdd/logs/<mission>/gate-*-test-<ts>.log` and, for a green suite on a clean tree, its
-  `.log.head` receipt. Git ignores both artifacts. The runner memoizes the command per process.
+  `.sdd/logs/<mission>/gate-*-test-<ts>.log` — gitignored, memoized per process in
+  `run_check_cmd`, but real. Anyone expecting zero cost in a repo with a slow suite needs to know
+  this.
 
 ## After the PR
 

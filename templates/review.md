@@ -27,10 +27,9 @@ reaproveitada. No reúso, cite o commit e o log original indicados no aviso da s
 da suíte mesmo quando um Check divergir.
 
 Antes da nota, registre o comando `tests/check-checkpoint.sh --green <checkpoint> --review <missão>`,
-acrescente `--verified-inputs <sha>:<ids>` e `--suite-log <log>` quando usados e informe o rc
-agregado e o SHA avaliado. Registre se cada Check rodou (`executed`), foi reaproveitado de uma rodada
-(`reused`) ou foi respondido pela suíte do gate (`suite`), com o motivo. No reúso, cite o relatório
-anterior e a rodada e o SHA da execução original. Na resposta da suíte, cite o commit e o log. Copie as linhas `sdd:check-evidence` do sensor
+acrescente `--verified-inputs <sha>:<ids>` quando usado e informe o rc agregado e o SHA avaliado.
+Informe por Check a decisão e o motivo. No reúso, cite o relatório
+anterior e a rodada e o SHA da execução original. Copie as linhas `sdd:check-evidence` do sensor
 sem editar, na ordem emitida, entre os marcadores abaixo. Retire a cerca Markdown ao escrever a prova.
 
 ~~~text

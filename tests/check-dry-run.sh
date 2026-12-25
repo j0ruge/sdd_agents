@@ -9,8 +9,8 @@
 # sequence of pending phases, in order, each with the right agent (or <none>, when the session is
 # driven by a third-party skill through the literal slash) — and that it spends no session and
 # touches no mission artifact and no tracked path. Not "nothing on disk": past EXEC's `pending`
-# every gate that runs TEST_CMD writes its log and any green receipt under the gitignored
-# .sdd/logs/. The "past EXEC's pending" world measures that dry-run contract from docs/pipeline.md.
+# every gate that runs TEST_CMD writes its log under the gitignored .sdd/logs/, which is the
+# contract docs/pipeline.md states for the dry-run — measured by the world "past EXEC's pending".
 #
 # Usage: tests/check-dry-run.sh   (exit 0 = projection correct)
 
@@ -1067,8 +1067,8 @@ sed -i 's/| blocked |/| pending |/' "$MDIR/checkpoint.md"
 # --- past EXEC's pending: the gates run TEST_CMD for real ----------------------
 # Every world above stalls at gate_EXEC's `pending > 0`, which returns BEFORE the gate reaches
 # TEST_CMD — so none of them saw the regime where a projection writes something. Past it, each gate
-# that runs TEST_CMD leaves .sdd/logs/<mission>/gate-*-test-*.log and, for a green suite on a clean
-# tree, its .head receipt. Both are gitignored under the contract in docs/pipeline.md (the gates
+# that runs TEST_CMD leaves .sdd/logs/<mission>/gate-*-test-*.log: accepted and gitignored, and the
+# contract docs/pipeline.md states (no session, no mission artifact, no branch switch — the gates
 # run for real). This world measures THAT contract, which the old name ("does not touch the disk")
 # promised more than; a fixture past EXEC refutes the old promise.
 echo "== past EXEC's pending, the projection still touches no mission artifact =="
@@ -1079,15 +1079,14 @@ art_before="$(mdir_md5)"; snap_before="$(tree_snapshot)"
 "$SDD" run "$MISSION" --dry-run >/dev/null 2>&1; rcp=$?
 art_after="$(mdir_md5)"; snap_after="$(tree_snapshot)"
 new_paths="$(LC_ALL=C comm -13 <(printf '%s\n' "$snap_before") <(printf '%s\n' "$snap_after"))"
-gate_log_path="^\./\.sdd/logs/$MISSION/gate-[a-z]+-test-[0-9]{8}-[0-9]{6}-[A-Za-z0-9]+\.log"
+gate_log_re="^\./\.sdd/logs/$MISSION/gate-[a-z]+-test-[0-9]{8}-[0-9]{6}-[A-Za-z0-9]+\.log$"
 assert_eq "past EXEC: the dry-run still exits 0" "0" "$rcp"
 # The witness that this IS the regime the world is named after: with no gate log, the dry-run
 # stopped before any TEST_CMD again and the three assertions below would be the ones above.
-n_logs="$(grep -cE "${gate_log_path}$" <<< "$new_paths")"
+n_logs="$(grep -cE "$gate_log_re" <<< "$new_paths")"
 if [ "${n_logs:-0}" -ge 1 ]; then pass "past EXEC: a gate ran TEST_CMD ($n_logs gate log(s) written)"
 else fail "past EXEC: a gate ran TEST_CMD (the world reaches the regime it names)" ">= 1 gate log" "${n_logs:-0}"; fi
-assert_eq "past EXEC: every new path is a gate log or its receipt under .sdd/logs/" "" \
-  "$(grep -vE "${gate_log_path}(\.head)?$" <<< "$new_paths")"
+assert_eq "past EXEC: every new path is a gate log under .sdd/logs/" "" "$(grep -vE "$gate_log_re" <<< "$new_paths")"
 assert_eq "past EXEC: the mission's artifacts are byte-identical" "$art_before" "$art_after"
 assert_eq "past EXEC: no tracked path changed" "" "$(git status --porcelain)"
 git reset -q --hard HEAD~1
