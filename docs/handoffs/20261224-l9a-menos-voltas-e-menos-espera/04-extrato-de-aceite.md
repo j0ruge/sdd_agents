@@ -7,7 +7,7 @@ O objetivo é que uma volta de conserto custe menos suítes e menos espera, sem 
    `review-ci` roda uma vez, depois dos bots.
 2. O recibo do plano aceita linha em branco antes de um `F<n>`, e o tempo máximo da sessão do Codex vira a
    chave `CODEX_MAX_TURN_SECONDS`.
-3. Os Checks podem ler o log da suíte verde do mesmo commit. O log só confirma; divergência roda de verdade.
+3. Retirado em 2026-12-25 por decisão do dono (decisão 11): os Checks lerem o log da suíte. Volta em outra missão.
 4. Aviso de dois consertos no mesmo lugar, e a prova geradora da checklist da DOCS.
 5. A QA não reabre por uma lista curta de arquivos de registro.
 

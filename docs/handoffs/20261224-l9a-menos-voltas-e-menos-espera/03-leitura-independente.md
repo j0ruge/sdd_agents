@@ -1,16 +1,16 @@
 # Leitura independente
 
-plan_sha256: 3f9e0c784463a98240246198abf867913436bf64c8900c0055371ffef19b0072
+plan_sha256: db471f3c8096666a0e411ee728c1b802ae4a6e6c3bbe6574bb2d46bf563888ed
 verdict: APTO
 
-Leitura de 2026-12-24, por sessão nova e só de leitura, sem o histórico do grill. É a terceira: a primeira deu APTO com ajustes, a segunda deu LACUNA na ordem do ato `review`, e o plano mudou depois das duas.
+Leitura de 2026-12-25, por sessão nova e só de leitura, sobre `61bb3dd2`. É a quarta: o dono tirou o I3 (decisão 11) e o plano foi emendado.
 
-**Ponto de partida do I1.** Worktree da missão, HEAD `27063132`. Primeiro as sondas, vermelhas: `tests/check-autonomy.sh:7961` (a REVIEW passa a `1 1 log`, a DOCS continua `0 0 no-log`) com o censo de nomes apagados ao lado, e as de `tests/check-worker.sh` e `tests/check-codex-runner.sh`.
+**Ponto de partida.** I1, I2, I4 e I5 feitos, e o `R8` com a retirada do I3 e dos 11 consertos dele. Faltam QA, REVIEW, DOCS e PR.
 
-**Mudança.** `green_suite_note` (`bin/sdd:1198`) passa a responder à REVIEW, o mecanismo `review_suite_*` sai do runner, do chapéu e dos testes, `review_suite_produce` fica e imprime o aviso, e o ato `review` só roda o `review-ci` no fim.
+**Mudança.** Nenhuma sobra do I3 no código, nos chapéus, nos templates, na ADR 0038 nem na proposta da rule. Toda linha acrescentada por `c67c3b67` (I4) e `4eff86fd` (I5) continua no HEAD.
 
-**Check.** A célula I1 do `checkpoint.md`; esperado `1 1 1 1 1`, hoje `0 0 0 0`.
+**Check.** Os 11 rótulos das células I1, I2, I4 e I5 existem nos sensores, e as contagens do `R8` dão `0 0 0 1`.
 
-**Conferido.** A ordem nova do `review` contra o `pr-ready` nos três casos, a flag e o recibo do I2, a leitura entre cabeçalhos do I3 em cinco logs reais, I4 e I5. Nenhuma contradição que mude a construção. Suíte, sensores e tempos não foram rodados por esta leitura.
+**Conferido.** Nenhuma contradição faz reconstruir o I3 nem cobrar o que ele entregava. Suíte e sensores não foram rodados por esta leitura.
 
-As oito imprecisões que ela listou estão no `checkpoint-notas.md`.
+As imprecisões que ela listou estão no `checkpoint-notas.md`.
