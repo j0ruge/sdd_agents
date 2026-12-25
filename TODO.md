@@ -365,7 +365,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **A QA é reaberta pelo registro que ela mesma, a REVIEW ou a DOCS escreve** —
   `bin/sdd:3522` (`qa_review_ahead_of`) — ele compara a árvore toda fora da pasta da missão. No L8a, um achado no
   `TODO.md` e os textos da DOCS pediram outra QA, com cerca de 28 min na última. Direção: lote L9a, comparar só o
-  que a QA testa, sem abrir brecha para código novo.
+  que a QA testa, sem abrir brecha para código novo. RESOLVED by 4eff86fd
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
 - [ ] **O `pr-ready` localiza mal a proposta na primeira linha e sob título sublinhado** — `bin/sdd-worker:2510`
