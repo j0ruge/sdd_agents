@@ -2,9 +2,9 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
 status: done
-sessao: 01a2acb8-d282-7a10-8625-d7f2e612f77d
-data: 2026-12-25 07:43
-gate: "SDD_TEST_JOBS=6 SDD_TEST_SLOTS=/tmp/sdd-r7.DZy9Tw/final-slots bash tests/run-all.sh na árvore 598660b188065e3c46af798434d90bba40fffed7 do commit 5b8fe3628568c7a7c41595e5ef7f490168689616 deu rc 0, suite green, 23 passos e 1081 âncoras válidas. Os Checks de R5, F3, R6 e R7 imprimiram 1 cada. Saída em /tmp/sdd-r7.DZy9Tw/suite-green.log."
+sessao: 01a2ace2-8999-70a3-beda-f63414e39c9d
+data: 2026-12-25 08:19
+gate: "SDD_TEST_JOBS=6 SDD_TEST_SLOTS=/tmp/sdd-f4.acobE2FG/final-slots bash tests/run-all.sh na árvore d4e6e7c2ae1386cd6d667e7b9b53a74aa69770e1 do commit 553e967f10e899c6913eaab24cda74c20d482fc3 deu rc 0, suite green, 23 passos e 1081 âncoras válidas. Os Checks de R5, F3, R6, R7 e F4 imprimiram 1 cada na saída da suíte. Saída em /tmp/sdd-f4.acobE2FG/suite-green.log."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -14,14 +14,14 @@ gate: "SDD_TEST_JOBS=6 SDD_TEST_SLOTS=/tmp/sdd-r7.DZy9Tw/final-slots bash tests/
 
 ## TL;DR
 
-R6 força execução ao vivo quando o produtor prepara a entrada fora dos passos registrados.
-R7 recupera o reúso do sensor de checkpoint no produtor serial do kit, após as duas checagens de sintaxe.
-A suíte passou. A QA deve repetir os controles de R6 e R7 com recibo genuíno.
+F4 impede que uma linha emitida pelo produtor após o sensor conte como saída do sensor.
+Os dois casos da QA passaram a executar o sensor ao vivo e os dois controles mantiveram o reúso.
+A suíte passou. A QA deve repetir a jornada de F4 com e sem o log.
 
 ## Estado do repo
 
 - Branch `feat/l9a-menos-voltas-e-menos-espera`.
-- Último commit de implementação `5b8fe362`.
+- Último commit de implementação `553e967f`.
 - Árvore de trabalho limpa ao fechar o EXEC.
 - Suíte `tests/run-all.sh` → `suite green`, 23 passos.
 - `E2E_CMD` está vazio. A jornada desta missão é de linha de comando.
@@ -109,19 +109,37 @@ A suíte passou. A QA deve repetir os controles de R6 e R7 com recibo genuíno.
   e `executed` com a mesma testemunha. A fixture usa o worker e os três arquivos do
   produtor reais, com substitutos para os sensores da suíte.
 
+### Retorno da QA — F4
+
+- `553e967f` — O leitor descarta o trecho aberto quando encontra um comando do produtor
+  cuja saída pode se misturar à do sensor. A sonda falhou com rc 90 antes do conserto.
+  Após o conserto, `produtor-final` e `produtor-entre` deram `0`, rc 1, decisão
+  `executed` e testemunha `a` com e sem log genuíno. Nos controles `sensor-final`
+  e `sensor-entre`, o resultado foi `1` e rc 0 nos dois percursos. Com o log, a
+  decisão foi `suite` e a testemunha ficou vazia. Sem o log, os controles deram
+  `executed` e testemunha `a`. Os testes anteriores reinicializam suas entradas
+  fora do produtor para que continuem medindo as regras de ordem e de leitura de arquivos.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Quinze incrementos concluídos e respectivos Checks. |
+| [Checkpoint](checkpoint.md) | Dezesseis incrementos concluídos e respectivos Checks. |
 | [Proposta de regra](proposta-anatomia-do-agente.md) | Texto dos cinco incrementos para aplicação no PR. |
 | `tests/check-gates.sh` | Controles de preservação e reabertura do veredito, incluindo a volta após reverter cada mudança. |
 | `tests/check-mutation.sh` | Mutantes que retiram as exceções e ampliam a exclusão para toda a árvore de `docs/`. |
+| `/tmp/sdd-f4.acobE2FG/qa-red.log` e `/tmp/sdd-f4.acobE2FG/sensor-red.log` | Reprodução e regressão de F4 antes do conserto. |
+| `/tmp/sdd-f4.acobE2FG/qa-green.log` e `/tmp/sdd-f4.acobE2FG/suite-green.log` | Reteste de F4 e suíte após o conserto. |
 
 ## Boot da próxima fase
 
 Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md). Comece
-pela [reprodução de F3](30-handoff-qa.md#f3--falso-verde-com-uma-captura-após-preparo-da-suíte).
+pelo [bloco de F4](30-handoff-qa.md#f4--falso-verde-ao-contar-saída-do-produtor-depois-do-sensor)
+na raiz do kit. Compare a decisão, a contagem, o rc e a testemunha dos quatro cenários com
+e sem o recibo genuíno de `sdd-worker review-suite`. Confira o Check de F4 na saída de
+`bash tests/check-checkpoint.sh`.
+
+Para retestar as regras de ordem e preparo anterior, use a [reprodução de F3](30-handoff-qa.md#f3--falso-verde-com-uma-captura-após-preparo-da-suíte).
 Execute o bloco da jornada na raiz do kit. Em `prep-one`, confira `0`, rc agregado 1,
 `executed` e testemunha `b` com e sem o log. Em `clean-one`, confira `1` e rc 0 nos
 dois percursos. Com o log, a decisão deve ser `suite` e a testemunha deve ficar vazia.
@@ -153,6 +171,7 @@ fixtures locais e dispensa subir uma aplicação.
 ## Riscos e não-feitos
 
 - A projeção aceita capturas contíguas e contagens literais sobre a saída capturada.
+  Um comando do produtor que o leitor desconhece invalida o trecho aberto e os passos seguintes.
   Células que também contam linhas de arquivos executam os sensores ao vivo, inclusive
   os Checks I1 a I5 deste checkpoint que conferem registros versionados.
   A exceção do kit cobre o sensor de checkpoint imediatamente após as duas checagens
@@ -164,4 +183,4 @@ fixtures locais e dispensa subir uma aplicação.
 
 ## Achados fora de escopo
 
-- Nenhum achado fora de escopo identificado no retorno da QA para F3.
+- Nenhum achado fora de escopo identificado no retorno da QA para F4.
