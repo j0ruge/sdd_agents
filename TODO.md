@@ -113,7 +113,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **O handoff da EXEC atribui o mesmo retorno a chamadas sobrepostas de review-suite** —
   `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/20-handoff-exec.md:222` (`segunda chamada independente`)
   — no sdd_agents, a segunda chamada independente dá rc 75 com CHECKOUT-BUSY. Na aninhada, ambas dão rc 0.
-  Direção: nomear a forma de chamada e registrar o resultado esperado de cada reteste.
+  Direção: nomear a forma de chamada e registrar o resultado esperado de cada reteste. RESOLVED by bb5cad2a
   Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r8.md`
   — descoberto por `sdd-reviewer` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 

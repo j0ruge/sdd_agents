@@ -16,8 +16,9 @@ Missão `20261224-l9a-menos-voltas-e-menos-espera`.
 | Corridas de `review-ci` por rodada de bots | Até 3 no PR #647. Uma repetição de 34 min no PR #628 | O ato espera recibos, achados e respostas antes de rodar no head final. Alvo em campo de 1 corrida |
 | Consertos no mesmo lugar | 11 dos 16 consertos da L8a tocaram `docs_checklist_rows` | O boot da QA e da REVIEW avisa a partir de 2 consertos no mesmo lugar e mostra até 5 locais. Alvo em campo de no máximo 2 consertos adicionais no mesmo lugar |
 
-A tentativa de responder Checks pelo log da suíte custou 11 consertos em 7 h. O R8 a retirou
-e os Checks voltaram a executar as células ou usar o replay seletivo já existente, conforme
+A prova antiga da suíte saiu com cinco funções, em um bloco de 135 linhas do `bin/sdd`.
+Na r4, os 13 Checks consumiram 630,89 s depois de uma suíte de 444,46 s. A tentativa de
+responder Checks pelo log custou 11 consertos em 7 h. O R8 a retirou e os Checks voltaram a executar as células ou usar o replay seletivo já existente, conforme
 o contrato da REVIEW. O problema de custo segue no [TODO](TODO.md#custo-e-escala) para um desenho
 mais simples. O aviso de suíte e a prova geradora da checklist são as medidas adotadas nesta
 missão para a duplicação de suíte e os escapes de pendências.
