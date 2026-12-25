@@ -357,6 +357,7 @@ Each one is installed separately, under its own license.
 | [`superpowers`](https://github.com/obra/superpowers) | Jesse Vincent | MIT | the shape of the plan `/sdd-plan` renders for approval |
 | [`ponytail`](https://github.com/DietrichGebert/ponytail) | DietrichGebert | MIT | keeps a plan made under `sdd-worker` as small as it can be |
 | [`agent-browser`](https://github.com/vercel-labs/agent-browser) | Vercel Labs | Apache-2.0 | the browser of the QA phase |
+| [markdown-it-py](https://github.com/executablebooks/markdown-it-py) | Chris Sewell (Executable Books Project) | MIT | the optional reference parser for generated DOCS checklists |
 | [ShellCheck](https://github.com/koalaman/shellcheck) | Vidar Holen | GPL-3.0 | the lint step of the kit's own suite |
 
 ### Copied excerpts

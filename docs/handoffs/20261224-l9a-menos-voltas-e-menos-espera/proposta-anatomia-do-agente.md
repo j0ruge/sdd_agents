@@ -32,3 +32,13 @@ da suíte quando o recibo `<log>.head` nomeia o `HEAD` da árvore limpa e o log 
 resultado divergir do esperado, o Check executa os sensores. O relatório da REVIEW
 marca a resposta como `suite`, com o commit e o log. Uma rodada posterior só pode
 reaproveitar a evidência de execução registrada pelo contrato de replay.
+
+## I4 — Aviso de consertos repetidos
+
+No § 3, depois do parágrafo do aviso de suíte verde, acrescentar o texto abaixo.
+
+A QA e a REVIEW recebem no boot até cinco lugares tocados por dois ou mais consertos concluídos.
+O aviso lista os IDs por arquivo e pelo nome aproximado do cabeçalho de hunk do Git. A pasta da
+missão, os arquivos Markdown e os caminhos reconhecidos como testes ficam fora. Antes de abrir
+outro conserto no mesmo lugar, o relatório identifica o que os anteriores têm em comum e qual
+estado ainda falta cobrir. O aviso é consultivo e independe do resultado dos gates.

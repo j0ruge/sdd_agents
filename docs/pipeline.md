@@ -1593,7 +1593,9 @@ green, with nothing uncommitted before it, and HEAD and the clean tree are still
 prompt is written, the boots of EXEC, QA and REVIEW name the commit and the log
 (`green_suite_note`). The three hats take that run as their baseline. Every gate still runs
 `TEST_CMD` itself. A retry that resumes a session gets another prompt. Git status omits
-ignored files.
+ignored files. The QA and REVIEW boots also list up to five locations shared by two or more
+completed fix items, with their IDs and approximate Git hunk names, to prompt a look at what
+the prior fixes had in common.
 
 A mission started before the split keeps its notes inside `checkpoint.md` and is never migrated:
 the presence of the sibling file is the whole switch. `sdd boot <mission> <PHASE>` prints the

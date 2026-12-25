@@ -4465,6 +4465,19 @@ printf '# Docs\n\ndrift checklist\n\n| Area | Doc | Status | Evidence |\n|:-----
   > "$MDIR/45-docs.md"
 git add -A && git commit -qm "chore: docs, formatter-aligned again"
 
+# The catalogue already exercises the checklist with individual fixtures. Skip the generated
+# corpus under SDD_MUTANT, where it would repeat once for every mutant that reaches this point.
+if [ -z "${SDD_MUTANT:-}" ]; then
+  if generated_docs="$(python3 -B "$ROOT/tests/check-docs-checklist.py" "$SDD" 2>&1)"; then
+    printf '%s\n' "$generated_docs"
+    pass "generated DOCS checklists let no pending row through"
+  elif [ "$?" -eq 77 ]; then
+    printf '%s\n' '  skip  generated DOCS checklists (markdown_it unavailable)'
+  else
+    fail "generated DOCS checklists let no pending row through" "no pending escape and a live control" "$generated_docs"
+  fi
+fi
+
 # --- the mutation catalogue's stamp -----------------------------------------
 #
 # Since 4c86712 the catalogue is OPT-IN: TEST_CMD does not run it, and this repo has no CI. That

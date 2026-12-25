@@ -4406,7 +4406,7 @@ before. Read, in this order, before anything else:
   6. $item6
 $handoff_block$notes_block$lang_line
 Your task in this session: $(phase_task "$step").
-$why_line$leftover_block$(green_suite_note "$step")
+$why_line$leftover_block$(green_suite_note "$step")$(fix_places_note "$step")
 $(phase_extra "$step")
 $turn_rule
 
@@ -15465,6 +15465,55 @@ review_suite_produce() {
   [ "$(git -C "$REPO_ROOT" rev-parse HEAD)" = "$head" ] || return 1
   printf 'TEST_CMD %s completed on %s (rc 0), see %s\n' "$TEST_CMD" "$head" "$LAST_CHECK_LOG" >&2
   green_suite_note REVIEW
+}
+
+# An advisory for REVIEW and QA. Count distinct fix IDs at a file and hunk heading.
+fix_places_note() {
+  case "$1" in REVIEW|QA|QA:*) ;; *) return 0 ;; esac
+  local id _title _check status commit patch locations mission_path
+  mission_path="${MISSION_DIR#"$REPO_ROOT"/}"
+  locations="$(
+    while IFS="$CK_SEP" read -r id _title _check status commit; do
+      [[ "$id" =~ ^[FR][0-9]+$ && "$status" == "done" && "$commit" =~ ^[[:xdigit:]]{7,64}$ ]] || continue
+      patch="$(git -C "$REPO_ROOT" -c core.quotePath=false show --format= --no-color \
+        --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ -U0 "$commit^{commit}" -- \
+        ":(exclude,literal)$mission_path" ':(exclude,glob)**/*.md' \
+        ':(exclude,glob)**/tests/**' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/e2e/**' \
+        ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/test_*.py' \
+        2>/dev/null)" || continue
+      awk -v id="$id" '
+        /^diff --git / { path = ""; in_hunks = 0 }
+        !in_hunks && /^\+\+\+ "?b\// {
+          path = $0; sub(/^\+\+\+ "?b\//, "", path); sub(/["\t]$/, "", path)
+        }
+        /^@@ / {
+          in_hunks = 1
+          if (path == "") next
+          heading = $0; sub(/^@@ [^@]*@@[ \t]*/, "", heading)
+          if (heading == "") heading = "(no hunk heading)"
+          printf "%s\t%s\t%s\n", id, path, heading
+        }
+      ' <<< "$patch"
+    done < <(checkpoint_rows)
+  )" || return 0
+  locations="$(awk -F '\t' '
+    NF >= 3 {
+      id = $1
+      sub(/^[^\t]*\t/, "")
+      if (seen[$0, id]++) next
+      ids[$0] = ids[$0] (count[$0]++ ? ", " : "") id
+    }
+    END {
+      for (place in count)
+        if (count[place] >= 2) {
+          label = place; sub(/\t/, " · ", label)
+          printf "%d\t- %s · %s\n", count[place], label, ids[place]
+        }
+    }
+  ' <<< "$locations" | LC_ALL=C sort -k1,1nr -k2 | awk 'NR <= 5 { sub(/^[0-9]+\t/, ""); print }')" || return 0
+  [ -n "$locations" ] || return 0
+  printf '\n\nRepeated fix locations (approximate names from Git hunk headers):\n%s\n' "$locations"
+  printf '%s\n' 'Before opening another fix there, say in the report what class the earlier fixes share and which state is still missing.'
 }
 
 # The worker supplies Git blobs. Keep the checklist and proposal boundaries of gate_DOCS here.

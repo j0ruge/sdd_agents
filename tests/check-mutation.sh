@@ -917,12 +917,21 @@ mut_RUN_derive_in_subshell() {
 # Since item H of TODO.md the leftovers block rides on the same line; the mutant drops the reason
 # and keeps the block, which is what it always sabotaged.
 mut_BOOT_reason_dropped() {
-  sed -i '/^boot_prompt() {/,/^}/ s@^\$why_line\$leftover_block\$(green_suite_note "\$step")$@$leftover_block$(green_suite_note "$step")@' "$1"
+  sed -i '/^boot_prompt() {/,/^}/ s@^\$why_line\$leftover_block\$(green_suite_note "\$step")\$(fix_places_note "\$step")$@$leftover_block$(green_suite_note "$step")$(fix_places_note "$step")@' "$1"
 }
 
 # The boot stops naming the suite the gate has just run green, and EXEC and QA run it again.
 mut_BOOT_green_suite_dropped() {
-  sed -i '/^boot_prompt() {/,/^}/ s@^\$why_line\$leftover_block\$(green_suite_note "\$step")$@$why_line$leftover_block@' "$1"
+  sed -i '/^boot_prompt() {/,/^}/ s@^\$why_line\$leftover_block\$(green_suite_note "\$step")\$(fix_places_note "\$step")$@$why_line$leftover_block$(fix_places_note "$step")@' "$1"
+}
+
+# The boot loses the advisory, or counts a place one fix item touched as repeated.
+mut_BOOT_fix_places_dropped() {
+  sed -i '/^boot_prompt() {/,/^}/ s@\$why_line\$leftover_block\$(green_suite_note "\$step")\$(fix_places_note "\$step")$@$why_line$leftover_block$(green_suite_note "$step")@' "$1"
+}
+
+mut_BOOT_fix_places_single_counts() {
+  sed -i '/^fix_places_note() {/,/^}/ s@^        if (count\[place\] >= 2) {$@        if (count[place] >= 1) {@' "$1"
 }
 
 # The suite note still appears, but the log no longer binds the commit to the sensor output.
@@ -7386,7 +7395,7 @@ mut_RUN_leftovers_in_course_blind() {
 # "the boot prompt names the orphan stream and the dirty tree a dead session left" and "the journal
 # writes LEFTOVER before the session opened over a dead session's leftovers" (check-dry-run.sh).
 mut_RUN_boot_leftovers_unsaid() {
-  sed -i 's@^\$why_line\$leftover_block\$(green_suite_note "\$step")$@$why_line$(green_suite_note "$step")@' "$1"
+  sed -i 's@^\$why_line\$leftover_block\$(green_suite_note "\$step")\$(fix_places_note "\$step")$@$why_line$(green_suite_note "$step")$(fix_places_note "$step")@' "$1"
 }
 mut_RUN_leftover_journal_unsaid() {
   sed -i '/^run_phase() {/,/^}/ s@^      pipeline_log_line "\$(date -Iseconds)  LEFTOVER  @      : "$(date -Iseconds)  LEFTOVER  @' "$1"
@@ -8293,6 +8302,8 @@ CATALOG=(
   RUN_phase_reason_unlogged
   RUN_derive_in_subshell
   BOOT_reason_dropped
+  BOOT_fix_places_dropped
+  BOOT_fix_places_single_counts
   BOOT_green_suite_dropped
   BOOT_green_suite_red_counts
   RUN_green_suite_receipt_dropped
@@ -9314,7 +9325,9 @@ sandbox() { # sandbox <target-dir> — the whole kit the suite needs, and nothin
   # red on 2c and every --only against check-autonomy.sh answered HARNESS-BROKEN — measured on PR
   # #237, before its `sdd health`, with the regime born in the final review of the same branch.
   # Read, never mutated: out of the stamp key.
-  cp "$ROOT/.gitignore" "$1/"
+  cp "$ROOT/.gitignore" "$1/" || return 1
+  # check-autonomy.sh also copies the kit's hunk-header drivers into its fixture.
+  cp "$ROOT/.gitattributes" "$1/" || return 1
   # ⚠️ DECLARED LIMIT, paid twice now: NOTHING compares the `"$ROOT/…"` paths the sensors read with
   # the list copied above. A sensor that starts reading a new file from its own kit root breaks this
   # sandbox in silence until a control run goes red — `commands/` was found by the first health of
