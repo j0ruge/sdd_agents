@@ -2,9 +2,9 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: EXEC
 status: done
-sessao: 01a2ab41-a61e-7d72-8262-6406545e4b39
-data: 2026-12-25 01:02
-gate: "`bash tests/run-all.sh` na árvore de `4eff86fd` concluiu com `suite green` em 23 passos, com 1081 âncoras de mutação válidas. O Check do I5 deu `1 1 1`."
+sessao: 01a2ab75-19f9-7d90-94bb-19c54a552992
+data: 2026-12-25 01:39
+gate: "`tests/run-all.sh` na árvore de `5f0bd15b` concluiu com `suite green` em 23 passos e 1081 âncoras de mutação válidas. O Check do F1 deu `1`."
 ---
 
 # Handoff — EXEC — Menos voltas e menos espera
@@ -14,16 +14,15 @@ gate: "`bash tests/run-all.sh` na árvore de `4eff86fd` concluiu com `suite gree
 
 ## TL;DR
 
-Os cinco incrementos estão concluídos e a suíte do kit passou.
-O I5 preserva o veredito da QA quando a rodada altera apenas os registros enumerados.
-A QA segue pela jornada de linha de comando da seção Verificação end-to-end do plano.
+O F1 fechou o reúso parcial do log. A célula roda inteira quando ainda há um sensor por executar.
+A suíte passou. A QA retoma pela reprodução do F1.
 
 ## Estado do repo
 
 - Branch `feat/l9a-menos-voltas-e-menos-espera`.
-- Último commit de implementação `4eff86fd`.
+- Último commit de implementação `5f0bd15b`.
 - Árvore de trabalho limpa ao fechar o EXEC.
-- Suíte `bash tests/run-all.sh` → `suite green`, 23 passos.
+- Suíte `tests/run-all.sh` → `suite green`, 23 passos.
 - `E2E_CMD` está vazio. A jornada desta missão é de linha de comando.
 
 ## O que foi feito
@@ -34,16 +33,31 @@ A QA segue pela jornada de linha de comando da seção Verificação end-to-end 
 - `c67c3b67` — I4. O boot indica consertos repetidos e o gerador verifica a checklist da DOCS.
 - `4eff86fd` — I5. A QA preserva o veredito para os registros listados. Código novo, mudanças em subpastas de `docs/` e arquivos dentro de `README.md/` reabrem a QA.
 
+### Retorno da QA — F1
+
+- `5f0bd15b` — Quando sobra um caminho de sensor na célula após a substituição, o leitor recusa
+  o reúso do log e executa a célula. Na regressão, a contagem entre A e B interrompe o prefixo
+  que o leitor consegue substituir. A sonda falhou com rc 90 antes do conserto, com testemunha
+  `b` e decisão `suite`. Depois do conserto, o reteste com o log parcial imprimiu `1 1`,
+  registrou `executed` e deixou a testemunha `a b`. O controle com os dois sensores contíguos
+  e cobertos continuou usando o log.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Cinco incrementos concluídos e respectivos Checks. |
+| [Checkpoint](checkpoint.md) | Seis incrementos concluídos e respectivos Checks. |
 | [Proposta de regra](proposta-anatomia-do-agente.md) | Texto dos cinco incrementos para aplicação no PR. |
 | `tests/check-gates.sh` | Controles de preservação e reabertura do veredito, incluindo a volta após reverter cada mudança. |
 | `tests/check-mutation.sh` | Mutantes que retiram as exceções e ampliam a exclusão para toda a árvore de `docs/`. |
 
 ## Boot da próxima fase
+
+Rode o Check do F1 no [checkpoint](checkpoint.md) e repita o bloco da entrada
+[F1 da QA](30-handoff-qa.md#f1--reúso-parcial-em-uma-célula-com-dois-sensores) a partir da raiz.
+Com o log parcial do boot, confirme a testemunha `a b`, a saída `1 1` e a decisão `executed`.
+A fixture cria seu próprio repositório temporário. A comparação de tempo com a chamada sem log
+fica na REVIEW, conforme o plano.
 
 Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md). Siga a seção Verificação end-to-end com o `./bin/sdd` deste worktree. O kit usa fixtures locais e dispensa subir uma aplicação.
 
