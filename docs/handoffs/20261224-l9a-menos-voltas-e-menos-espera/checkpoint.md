@@ -1,6 +1,6 @@
 ---
 missao: 20261224-l9a-menos-voltas-e-menos-espera
-atualizado: 2026-12-25 07:43
+atualizado: 2026-12-25 07:56
 ---
 
 # Checkpoint — Menos voltas e menos espera
@@ -22,6 +22,7 @@ atualizado: 2026-12-25 07:43
 | F3 | Recusar a projeção de uma captura que depende de preparo anterior e repetir a jornada F3 em 30-handoff-qa.md com e sem o log | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: suite replay rejects state prepared before a single capture$' <<< "$o"` → `1` | done | 523baa6e |
 | R6 | Recusar a projeção quando a suíte prepara o estado fora dos passos registrados, conforme o achado 1 da r4 | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: suite replay rejects preparation outside recorded steps$' <<< "$o"` → `1` | done | f4875715 |
 | R7 | Preservar o reúso de Checks elegíveis com o produtor real do gate e sua checagem de sintaxe, conforme o achado 2 da r4 | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: the gate suite answers eligible Checks after its syntax preflight$' <<< "$o"` → `1` | done | 5b8fe362 |
+| F4 | Recusar o reúso quando a saída do produtor se mistura à do sensor e repetir os quatro cenários de F4 em 30-handoff-qa.md com e sem o log | `o=$(bash tests/check-checkpoint.sh 2>&1); grep -c '^  ok    rule: suite replay rejects producer output between step boundaries$' <<< "$o"` → `1` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
 

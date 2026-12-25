@@ -689,3 +689,4 @@
 - 2026-12-25 07:43 · `R7` · A suíte de abertura passou em 1c8d594d. A sonda corrigida falhou com o leitor anterior (rc 90): o Check deu 1, rc 0, decisão executed e testemunha checkpoint. Com o conserto, o controle serial deu 1, rc 0, decisão suite e testemunha vazia.
 - 2026-12-25 07:43 · `R7` · Com o produtor paralelo e os cabeçalhos ausente, duplicado ou extra, o leitor executou o sensor. Os três controles que mudaram um arquivo auditado prepararam a entrada na suíte e deram 0, rc 1, executed e testemunha checkpoint ao vivo.
 - 2026-12-25 07:43 · `R7` · A suíte final deu suite green, 23 passos e 1081 âncoras válidas. Os Checks de R5, F3, R6 e R7 imprimiram 1 cada. Evidência em /tmp/sdd-r7.DZy9Tw/suite-green.log.
+- 2026-12-25 07:56 · `F4` · QA revalidou R6 e R7 no SHA f8c38fa9ca870e857e1a9a885917e93f3b48cc7b e reproduziu o falso verde da saída do produtor após o sensor. A entrada F4 de 30-handoff-qa.md contém os quatro cenários para o EXEC e o reteste.

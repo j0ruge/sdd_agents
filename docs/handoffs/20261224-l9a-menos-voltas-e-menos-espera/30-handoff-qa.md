@@ -2,10 +2,10 @@
 missao: 20261224-l9a-menos-voltas-e-menos-espera
 fase: QA
 status: done
-sessao: 01a2ac91-5428-76b3-8c34-f03eee9f3b6c
-data: 2026-12-25 06:42
-gate: 'Em a3fc6fcd03c17a391f373d6f15369452c83e6f0e, tests/run-all.sh no gate EXEC deu rc 0, suite green, 23 passos e 1.081 âncoras de mutação válidas em .sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-exec-test-20261225-063121-N8oomW.log. bash tests/check-checkpoint.sh deu rc 0 e os Checks de F3 e R5 imprimiram 1 cada em /tmp/sdd-qa-l9a-check.q1gwnCBw/check-checkpoint.log. No bloco F3, bash "$kit/bin/sdd-worker" review-suite "$dir" "$sha" produziu os recibos para SDD_TEST_JOBS=1 bash "$kit/tests/check-checkpoint.sh" --green "$table" --review "$mission", com e sem --suite-log "$log". prep-one deu 0, rc agregado 1, executed e testemunha b nos dois modos. Com o log, clean-one deu 1, rc 0, suite e testemunha vazia. Em R5, prep-two deu 1 0, rc agregado 1, executed e testemunha a b nos dois modos. Com o log, clean-two deu 1 1, rc 0, suite e testemunha vazia. Oito percursos conferidos em /tmp/sdd-qa-l9a-close.ZU5Cffwr/replay.log.'
-qa_tested_head: a3fc6fcd03c17a391f373d6f15369452c83e6f0e
+sessao: 01a2acd3-e166-79f3-b2ac-ae63f131d40b
+data: 2026-12-25 07:56
+gate: 'Em f8c38fa9ca870e857e1a9a885917e93f3b48cc7b, tests/run-all.sh do gate EXEC deu rc 0, suite green, 23 passos e 1.081 âncoras válidas em .sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-exec-test-20261225-074405-161VGS.log. bash tests/check-checkpoint.sh deu rc 0, com F1, F2, R5, F3, R6 e R7 igual a 1 cada em /tmp/sdd-qa-l9a-r7.WL9XpipD/check-checkpoint.log. Nos blocos de F3, R6/R7 e F4, bash "$kit/bin/sdd-worker" review-suite "$dir" "$sha" emitiu recibos genuínos para SDD_TEST_JOBS=1 bash "$kit/tests/check-checkpoint.sh" --green "$table" --review "$mission", repetido com --suite-log "$log". R5 e F3 executaram ao vivo após preparo, com rc 1, e reutilizaram o log no controle, com rc 0. R7 reutilizou a suíte serial depois das duas verificações de sintaxe. No caso paralelo, executou o sensor. O preparo em auxiliar auditado fez a execução ao vivo devolver 0, rc 1. F4 reproduziu dois falsos verdes, com 1, rc 0 e suite, frente a 0, rc 1 e executed ao vivo. Os controles de F4 reutilizaram a saída genuína do sensor. Saídas em /tmp/sdd-qa-l9a-r7.WL9XpipD/f3.log, /tmp/sdd-qa-l9a-r7.WL9XpipD/r7.log e /tmp/sdd-qa-l9a-r7.WL9XpipD/f4.log.'
+qa_tested_head: f8c38fa9ca870e857e1a9a885917e93f3b48cc7b
 ---
 
 # Handoff — QA — Menos voltas e menos espera
@@ -15,47 +15,45 @@ qa_tested_head: a3fc6fcd03c17a391f373d6f15369452c83e6f0e
 
 ## TL;DR
 
-Uma jornada de terminal repetida em quatro cenários, com e sem o log.
-F3 passou no reteste após `523baa6e`. R5 também passou. A suíte de abertura já estava verde.
-Os três achados de QA (F1, F2 e F3) viraram consertos. Zero novos achados, specs de navegador ou decisões humanas neste fechamento.
-A REVIEW recebe o reteste e o checkpoint com 13 incrementos em `done`.
+A jornada de terminal da REVIEW foi percorrida 22 vezes, comparando execução ao vivo e leitura do log.
+A suíte de abertura e os retestes de R5, F3, R6 e R7 passaram.
+Um novo falso verde virou F4, pendente para o EXEC. F1, F2 e F3 já têm conserto.
+Zero specs de navegador e zero decisões novas para o humano.
 
 ## Estado do repo
 
 - **Branch** `feat/l9a-menos-voltas-e-menos-espera`, sem upstream configurado.
-- **Último commit avaliado** `a3fc6fcd03c17a391f373d6f15369452c83e6f0e`, `docs(missao): registra o encerramento do F3`.
+- **Commit avaliado** `f8c38fa9ca870e857e1a9a885917e93f3b48cc7b`, `docs(missao): registra a prova e o encerramento do R7`.
 - **Árvore de trabalho** limpa durante os retestes.
-- **Suíte** `tests/run-all.sh` do gate EXEC deu rc 0, `suite green`, 23 passos e 1.081 âncoras de mutação válidas. [Log do gate](../../../.sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-exec-test-20261225-063121-N8oomW.log)
-- **E2E** `E2E_CMD` vazio e `APP_URL` ausente. A jornada do kit é de terminal.
+- **Suíte** `tests/run-all.sh` do gate EXEC deu rc 0, `suite green`, 23 passos e 1.081 âncoras de mutação válidas no commit avaliado. [Log da abertura](../../../.sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-exec-test-20261225-074405-161VGS.log)
+- **E2E** com `E2E_CMD` vazio e `APP_URL` ausente, o percurso foi por linha de comando.
 
 ## O que foi feito
 
-- `523baa6e` — F3 passou a exigir que a primeira captura corresponda ao primeiro passo
-  declarado e registrado da suíte serial. Executei o bloco da jornada F3 com as ferramentas
-  do commit avaliado. As oito combinações de cenário e modo deram a saída da célula, o rc
-  agregado, a decisão e a testemunha esperados. [F3](#f3--falso-verde-com-uma-captura-após-preparo-da-suíte)
-- `36ce44fe` — R5 foi retestado no mesmo bloco para duas capturas, que executaram ao vivo após
-  o preparo e usaram o log no controle sem preparo. [R5](#reteste-de-r5)
-- `5f0bd15b`, `7d058128`, `15f4f006`, `60398543`, `36ce44fe` e `523baa6e` — `bash tests/check-checkpoint.sh`
-  terminou com rc 0. Os Checks de F1, F2, R3, R4, R5 e F3 imprimiram `1` cada. [Saída do sensor](/tmp/sdd-qa-l9a-check.q1gwnCBw/check-checkpoint.log)
-- `a3fc6fcd` — `bash tests/check-checkpoint.sh --check docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/checkpoint.md`
-  validou 13 linhas ancoradas. F1, F2 e F3 têm reprodução neste handoff. [Checkpoint](checkpoint.md)
-- `d92bc24a` — A QA anterior, sobre `b49dbaee`, percorreu quatro jornadas.
-  `sdd status --no-gates x` recusou o teto 0 no arquivo e ignorou a chave só no ambiente.
-  `python3 -B bin/sdd-plan-readback.py check "$copia"` aceitou a linha de fix em duas
-  posições e recusou a alteração do Check de I1. Na fixture de F1, `sdd boot "$mission" REVIEW`
-  imprimiu o aviso e emitiu o recibo do produtor. Os percursos de leitura do log estão em F1 e F2.
+- `523baa6e` e `36ce44fe` — F3 e R5 passaram em oito percursos com uma e duas capturas.
+  Ajustei o prólogo da fixture no bloco F3 à forma literal aceita pelo leitor atual. [Saída](/tmp/sdd-qa-l9a-r7.WL9XpipD/f3.log)
+- `f4875715` e `5b8fe362` — R6 e R7 passaram em seis percursos com o despachante
+  do kit, os auxiliares reais e sensores substituídos na fixture. [Saída](/tmp/sdd-qa-l9a-r7.WL9XpipD/r7.log)
+- `f8c38fa9` — `bash tests/check-checkpoint.sh` deu rc 0. As contagens ancoradas
+  de F1, F2, R5, F3, R6 e R7 deram `1` cada. A suíte de abertura também contém
+  os resultados dos demais sensores. [Saída](/tmp/sdd-qa-l9a-r7.WL9XpipD/check-checkpoint.log)
+- `f8c38fa9` — F4 reproduziu dois falsos verdes na mesma jornada.
+  Os dois controles com a asserção dentro do sensor passaram. [Saída](/tmp/sdd-qa-l9a-r7.WL9XpipD/f4.log)
+- `d92bc24a` — A QA anterior conferiu o teto do Codex, o recibo do plano e o boot da
+  REVIEW na fixture. F1 a F3 preservam suas reproduções e os retestes anteriores.
 
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Treze incrementos em `done`, incluindo F3 em `523baa6e`. |
-| [Sensor de regressão](../../../tests/check-checkpoint.sh) | Regressão para a captura única e controles de reúso. |
-| [F1](#f1--reúso-parcial-em-uma-célula-com-dois-sensores) e [F2](#f2--falso-verde-ao-contar-a-prova-que-o-sensor-atualiza) | Reproduções e retestes offline da QA anterior. |
-| [R5](#reteste-de-r5) e [F3](#f3--falso-verde-com-uma-captura-após-preparo-da-suíte) | Reproduções e reteste de uma e duas capturas com e sem o recibo. |
+| [Checkpoint](checkpoint.md) | Quinze incrementos em `done` e F4 em `pending`. |
+| [Sensor de regressão](../../../tests/check-checkpoint.sh) | Checks dos consertos concluídos, com os controles do produtor serial e paralelo. |
+| [F1](#f1--reúso-parcial-em-uma-célula-com-dois-sensores) e [F2](#f2--falso-verde-ao-contar-a-prova-que-o-sensor-atualiza) | Reproduções e retestes offline anteriores. |
+| [R5](#reteste-de-r5) e [F3](#f3--falso-verde-com-uma-captura-após-preparo-da-suíte) | Reproduções e retestes com uma e duas capturas. |
+| [R6 e R7](#reteste-de-r6-e-r7) | Reteste do despachante auditado e dos caminhos de execução ao vivo. |
+| [F4](#f4--falso-verde-ao-contar-saída-do-produtor-depois-do-sensor) | Reprodução entregue ao EXEC, com dois casos vermelhos e dois controles. |
 
-F1, F2 e F3 usam as entradas deste handoff como registro dos achados.
+F1 a F4 usam as entradas deste handoff como registro dos achados.
 
 ### F1 — Reúso parcial em uma célula com dois sensores
 
@@ -341,12 +339,9 @@ for scenario in prep-two clean-two prep-one clean-one; do
   {
     cat <<'SH'
 set -euo pipefail
-ROOT=$PWD
-printf '%s\n' 'sdd:suite-order-v1 serial'
-run() {
-  printf '\n\033[1m▸ %s\033[0m\n' "$1"
-  bash "$2"
-}
+ROOT="$PWD"
+echo "sdd:suite-order-v1 serial"
+run() { printf "\n\033[1m▸ %s\033[0m\n" "$1"; bash "$2"; }
 SH
     if [[ "$scenario" == prep-* ]]; then
       printf '%s\n' 'run "prepare" "$ROOT/tests/prepare.sh"'
@@ -409,35 +404,160 @@ O verificador rejeitou o falso verde de `prep-one` e preservou o reúso do
 controle. O Check de F3 imprimiu `1` e o reteste de R5 confirmou os dois
 cenários com duas capturas. [Saída da jornada](/tmp/sdd-qa-l9a-close.ZU5Cffwr/replay.log)
 
+**Revalidação após R7 em `f8c38fa9ca870e857e1a9a885917e93f3b48cc7b`.** Os quatro cenários mantiveram os
+resultados das tabelas de R5 e F3, com e sem recibo. O sensor de regressão
+imprimiu uma asserção ancorada para cada conserto. [Saída](/tmp/sdd-qa-l9a-r7.WL9XpipD/f3.log)
+
+### Reteste de R6 e R7
+
+Em `f8c38fa9ca870e857e1a9a885917e93f3b48cc7b`, copiei `tests/run-all.sh`, `tests/pool.sh` e
+`tests/isolate-git.sh` para um Git temporário. A célula capturou
+`bash tests/check-checkpoint.sh 2>&1` e esperou contar `1` asserção.
+O sensor da fixture registrou cada chamada e só imprimiu a asserção quando
+`proof.txt` continha `ready`. Produzi cada log com
+`SDD_TEST_JOBS="$jobs" bash "$kit/bin/sdd-worker" review-suite "$dir" "$sha"`,
+conferi o recibo e repeti
+`SDD_TEST_JOBS=1 bash "$kit/tests/check-checkpoint.sh" --green "$table" --review "$mission"`
+com e sem `--suite-log "$log"`.
+
+| Cenário | Sem o log | Com o log |
+|---|---|---|
+| Suíte serial com as duas checagens de sintaxe e prova `ready` | `1`, rc 0, `executed`, testemunha `checkpoint` | `1`, rc 0, `suite`, testemunha vazia |
+| Suíte paralela com prova `ready` | `1`, rc 0, `executed`, testemunha `checkpoint` | `1`, rc 0, `executed`, testemunha `checkpoint` |
+| Suíte serial com preparo em `isolate-git.sh` e prova restaurada para `stale` | `0`, rc 1, `executed`, testemunha `checkpoint` | `0`, rc 1, `executed`, testemunha `checkpoint` |
+
+O selftest também conferiu o preparo fora dos passos declarados, a alteração nos
+outros dois arquivos auditados e os cabeçalhos de sintaxe ausente, duplicado ou
+extra. [Percursos](/tmp/sdd-qa-l9a-r7.WL9XpipD/r7.log) · [Selftest](/tmp/sdd-qa-l9a-r7.WL9XpipD/check-checkpoint.log)
+
+### F4 — Falso verde ao contar saída do produtor depois do sensor
+
+O produtor serial roda A e, ao voltar de A, confere seu próprio insumo e imprime
+`  ok    ready`. A célula espera essa linha na saída de A. Isso ocorre tanto no
+epílogo quanto entre A e o cabeçalho de outro sensor. Nos controles, a linha sai de A.
+
+A classe em comum com F2, R5, F3 e R6 é uma diferença entre o que a suíte mede e
+o que a célula lê ao vivo. Aqui o estado que faltava era a origem da saída **após**
+o sensor. Em `suite_ranges`, o comando de produtor fora da forma reconhecida
+torna os passos seguintes inelegíveis, mas o trecho de A já foi aceito. Ele só
+fecha no próximo cabeçalho ou em `suite green` e absorve a linha do produtor.
+
+| Entrada | Sem log em `f8c38fa9` | Com o log em `f8c38fa9` | Esperado com o log |
+|---|---|---|---|
+| `produtor-final` e `produtor-entre` | `0`, rc 1, `executed`, testemunha `a` | `1`, rc 0, `suite`, testemunha vazia | `0`, rc 1, `executed`, testemunha `a` |
+| `sensor-final` e `sensor-entre` | `1`, rc 0, `executed`, testemunha `a` | `1`, rc 0, `suite`, testemunha vazia | `1`, rc 0, `suite`, testemunha vazia |
+
+Rode o bloco na raiz do kit. Ele usa o recibo criado pelo worker e mantém a
+árvore da fixture limpa. Confira os campos `got` e `decision` no registro,
+o rc agregado e a testemunha. [Saída original](/tmp/sdd-qa-l9a-r7.WL9XpipD/f4.log)
+
+```bash
+bash -s -- "$PWD" <<'BASH'
+set -euo pipefail
+kit=$1
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+fixture=$(mktemp -d)
+cd "$fixture"
+git init -q -b main
+git config user.name Fixture
+git config user.email fixture@example.invalid
+git config core.hooksPath /dev/null
+mission=20260101-qa-trailer
+dir="docs/handoffs/$mission"
+table="$dir/checkpoint.md"
+mkdir -p "$dir" tests .sdd/logs
+printf '%s\n' '/.sdd/logs/' > .gitignore
+printf '%s\n' 'PROJECT_NAME=fixture' 'DEFAULT_BRANCH=main' \
+  'TEST_CMD="bash tests/run-all.sh"' > .sdd/config.sh
+printf '# Missão de teste\n' > "$dir/00-missao.md"
+printf 'ready\n' > producer-input.txt
+export SDD_STATE_DIR="$fixture/.sdd/logs/state"
+cat > "$table" <<'MD'
+| ID | Incremento | Check (comando → esperado) | Status | Commit |
+|---|---|---|---|---|
+| I1 | Conta a validação do sensor | `o=$(bash tests/check-a.sh 2>&1); grep -c '^  ok    ready$' <<< "$o"` → `1` | done | abc1234 |
+MD
+printf '%s\n' ':' > tests/check-b.sh
+for scenario in produtor-final produtor-entre sensor-final sensor-entre; do
+  cat > tests/check-a.sh <<'SH'
+echo a >> .sdd/logs/witness
+echo '  info  o sensor rodou'
+SH
+  cat > tests/run-all.sh <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$PWD"
+echo "sdd:suite-order-v1 serial"
+run() { printf "\n\033[1m▸ %s\033[0m\n" "$1"; bash "$2"; }
+run "first" "$ROOT/tests/check-a.sh"
+SH
+  if [[ "$scenario" == produtor-* ]]; then
+    printf '%s\n' 'test "$(cat producer-input.txt)" = ready' \
+      'echo "  ok    ready"' >> tests/run-all.sh
+  else
+    printf '%s\n' 'echo "  ok    ready"' >> tests/check-a.sh
+  fi
+  if [[ "$scenario" == *-entre ]]; then
+    printf '%s\n' 'run "second" "$ROOT/tests/check-b.sh"' >> tests/run-all.sh
+  fi
+  printf '%s\n' 'printf "\n\033[32m\033[1msuite green\033[0m\n"' >> tests/run-all.sh
+  git add -A
+  git commit -qm "Prepara o cenário $scenario"
+  sha=$(git rev-parse HEAD)
+  : > .sdd/logs/witness
+  note=$(bash "$kit/bin/sdd-worker" review-suite "$dir" "$sha")
+  log=$(sed -n 's/^  its output: //p' <<< "$note")
+  test "$(cat "$log.head")" = "$sha tests/run-all.sh"
+  test "$(cat .sdd/logs/witness)" = a
+  test -z "$(git status --porcelain --untracked-files=all --ignore-submodules=none)"
+  printf '%s: recibo=[%s] log=%s\n' "$scenario" "$(cat "$log.head")" "$log"
+  for mode in live suite; do
+    : > .sdd/logs/witness
+    args=()
+    if [[ "$mode" == suite ]]; then args=(--suite-log "$log"); fi
+    rc=0
+    SDD_TEST_JOBS=1 bash "$kit/tests/check-checkpoint.sh" \
+      --green "$table" --review "$mission" "${args[@]}" || rc=$?
+    printf '%s/%s: rc=%d testemunha=[%s]\n' "$scenario" "$mode" "$rc" "$(cat .sdd/logs/witness)"
+  done
+done
+BASH
+```
+
+O comando `bash tests/check-checkpoint.sh --red docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/checkpoint.md --only F4`
+confirmou que a célula nova imprime `0` e espera `1` no código avaliado.
+[Check vermelho](/tmp/sdd-qa-l9a-r7.WL9XpipD/f4-check-red.log)
+
+Para concluir F4, o EXEC deve registrar a regressão em
+`bash tests/check-checkpoint.sh`, vê-la vermelha antes da correção e repetir
+esta jornada com as quatro entradas. Os casos com saída do produtor precisam
+executar A ao vivo. Os controles precisam manter o reúso. O reteste da QA
+fica pendente.
+
 ## Boot da próxima fase
 
-Leia a missão, o plano e o checkpoint. Parta do achado de R5 na r3 e confira o
-delta de `523baa6e`, que estende a regra de início da suíte serial à captura
-única. A jornada F3 documenta o falso verde original e o reteste da QA.
-[Rodada r3](40-review-r3.md) · [Reprodução F3](#f3--falso-verde-com-uma-captura-após-preparo-da-suíte)
+O checkpoint encaminha F4 ao EXEC. Rode primeiro o bloco de F4 para comparar
+a origem da asserção com e sem log. Preserve os controles do produtor auditado
+de R7 e os de R6/F3. Quando F4 voltar em `done`, o reteste de QA deve repetir
+o bloco e confirmar que o Check de regressão imprime `1`.
+[Checkpoint](checkpoint.md) · [Reprodução de F4](#f4--falso-verde-ao-contar-saída-do-produtor-depois-do-sensor)
 
-Para refazer a prova focada, rode `bash tests/check-checkpoint.sh` e execute o
-bloco F3 na raiz do kit. Confira `executed` e rc agregado 1 após o preparo e
-`suite` e rc 0 no controle com recibo. Use a evidência da suíte de abertura
-para o SHA deste handoff. A régua da REVIEW exige A em Code Quality (Zen),
-Error Handling e Test Coverage.
+Para a próxima REVIEW, o delta de `f4875715` e `5b8fe362` está
+validado na jornada. Use o handoff mais novo após F4 para o veredito de QA e
+o aviso da suíte de abertura do SHA avaliado. [Handoff de EXEC](20-handoff-exec.md)
 
 ## Pendências / Decisions for a Human
 
-- Zero decisões novas no reteste. As decisões delegadas seguem para aceite no PR. [Pendências para o humano](00-missao.md#pendências-para-o-humano)
+- Zero decisões novas na QA. As decisões delegadas seguem para o aceite no PR. [Pendências para o humano](00-missao.md#pendências-para-o-humano)
 
 ## Riscos e não-feitos
 
-- A abertura forneceu a saída verde da suíte sem arquivo `.head`. A jornada de
-  reúso usou recibos genuínos produzidos pelo worker nas fixtures.
-- O primeiro passo da suíte do kit é a checagem de sintaxe do runner. Os Checks
-  que capturam sensores posteriores rodam ao vivo sob a regra verificada em F3.
-  [Handoff de EXEC](20-handoff-exec.md#riscos-e-não-feitos)
-- As rodadas anteriores registraram 8 min 42,19 s com log na primeira QA e 7 min
-  33,49 s sem log na r1, em árvores diferentes. Este reteste usou checkpoints
-  isolados para F3 e R5.
-- A medida de campo depende da primeira missão sobre o kit mergeado. [Métrica](00-missao.md#métrica)
+- O log de abertura fornece a prova da suíte para o commit avaliado. Ele veio sem
+  `.head` e sem marcador de execução serial. Os recibos válidos da jornada
+  foram produzidos pelo worker nas fixtures. [Log da abertura](../../../.sdd/logs/20261224-l9a-menos-voltas-e-menos-espera/gate-exec-test-20261225-074405-161VGS.log)
+- O reteste usa sensores substituídos na fixture para distinguir execução de reúso.
+  A medida de campo depende da primeira missão sobre o kit mergeado. [Métrica](00-missao.md#métrica)
 
 ## Achados fora de escopo
 
-- Zero achados fora de escopo confirmados neste reteste.
+- Zero achados fora de escopo confirmados neste fechamento.
