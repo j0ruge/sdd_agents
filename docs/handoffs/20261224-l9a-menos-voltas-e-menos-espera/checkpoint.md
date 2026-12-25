@@ -1,6 +1,6 @@
 ---
 missao: 20261224-l9a-menos-voltas-e-menos-espera
-atualizado: 2026-12-25 10:14
+atualizado: 2026-12-25 11:19
 ---
 
 # Checkpoint — Menos voltas e menos espera
@@ -14,6 +14,7 @@ atualizado: 2026-12-25 10:14
 | R8 | Retirar o reúso do log da suíte pelos Checks (I3 e os consertos F1 a F4 e R1 a R7), conforme a decisão 11 do 00-missao.md | `a=$(grep -c -- '--suite-log' tests/check-checkpoint.sh); b=$(grep -c -- '--suite-log' agents/sdd-reviewer.md); c=$(grep -c 'logfile.head' bin/sdd); d=$(grep -c '^red_beside()' tests/check-checkpoint.sh); echo "$a $b $c $d"` → `0 0 0 1` | done | 0839c968 |
 | F5 | Preservar a linha em branco já aprovada no recibo ao acrescentar um conserto. Reprodução e re-walk em [F5](30-handoff-qa.md#f5--o-recibo-recusa-um-fix-após-uma-linha-em-branco-já-aprovada) | `o=$(bash tests/check-codex-runner.sh 2>&1); grep -c '^  ok    plan readback accepts a fix after one approved and one added blank line$' <<< "$o"` → `1` | done | 93b70039 |
 | R9 | Recusar uma linha em branco acrescentada antes de um conserto já registrado, conforme o achado 1 de [r5](40-review-r5.md#reprodução-de-r9) | `o=$(bash tests/check-codex-runner.sh 2>&1); grep -c '^  ok    plan readback rejects a blank line added before an existing fix row$' <<< "$o"` → `1` | done | 1f539c8d |
+| R10 | Testar a leitura de um recibo emitido antes do inventário com entrada legada fixa, conforme o achado 1 de [r6](40-review-r6.md#reprodução-do-achado-1) | `o=$(bash tests/check-codex-runner.sh 2>&1) && grep -c '^  ok    plan readback verifies receipts issued before the fix inventory$' <<< "$o"` → `1` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
