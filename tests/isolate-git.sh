@@ -27,6 +27,10 @@
 # set it for a child of their own, and it only narrows discovery), GIT_AUTHOR_*/GIT_COMMITTER_*
 # and GIT_CONFIG_GLOBAL say how to write, never where.
 #
+# DECLARED LIMIT (D15), moved here from TODO.md (issue #638): a temporary directory INSIDE a git work
+# tree is not refused. The fixtures then resolve to that repository and the suite goes red blaming the
+# kit (24 min lost on 2026-12-21). Unset TEMP and TMP too, not only TMPDIR.
+#
 # An empty list is REFUSED, never read as "nothing to clear": a git that cannot name GIT_DIR is a
 # sensor that would run unprotected while this header said otherwise. `exit`, not `return`: the
 # file is sourced, so the refusal ends the sensor that sourced it.

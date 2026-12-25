@@ -34,6 +34,13 @@ is measured by the kit's `tests/check-todo.sh --check TODO.md --allow-empty`.
 > `PR #N` passes only when a commit subject cites `#N`. Anything else, an open PR of this
 > repository included, goes as `owner/repo#N`.
 >
+> **Seen once and worked around is not a finding yet.** A nuisance that showed up in one mission only,
+> was worked around on the spot, stopped no run and gave no wrong verdict stays in the campaign notes
+> (or in the handoff, outside a campaign), with its whole text. If it comes back, it enters here, with
+> its `RECURRED` line from the start. Two things enter at first sight: a sensor or gate that claims to
+> measure what it does not, and a written kit step (command, worker act, hat) that, followed as it is,
+> will again cost the next mission a review round, a suite run or commits by hand.
+>
 > **Decided record** — one physical line, no box, pointing at the evidence:
 >
 > ```md

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Exercise the adapter against deterministic native Codex event fixtures."""
+"""Exercise the adapter against deterministic native Codex event fixtures.
+
+DECLARED LIMIT (D15, issue #552): this sensor needs `tomllib`, so the kit's own suite asks for
+Python 3.11. The kit in use asks for 3.9.
+"""
 import json
 import os
 from pathlib import Path

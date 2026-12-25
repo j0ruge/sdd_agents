@@ -273,6 +273,11 @@
 # skips any separator sitting at an odd backtick depth. It was a false ALARM rather than a
 # fail-open, and those cost the sensor the trust that makes it worth reading.
 #
+# DECLARED LIMITS (D15), moved here from TODO.md: (issue #556) `--baseline` does not say that an open
+# item's title was swapped, which cuts it from its mirrored issue; the mirror's plan reports the pair
+# as `RENAME?`. (issue #634) two open items anchored to the same symbol pass: nothing here looks for
+# duplicates.
+#
 # Exit codes, one per cause, FIRST failure wins — a shared or last-write-wins code would leave
 # the reader unable to tell which failure happened:
 #    0  clean          1  the file has shape violations

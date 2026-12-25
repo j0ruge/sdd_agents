@@ -28,6 +28,10 @@
 # everything). Asserted differentially, for a reason spelled out at the section itself.
 #
 # Usage: tests/check-preflight.sh   (exit 0 = the probe still fires, and still stays quiet)
+#
+# DECLARED LIMIT (D15), moved here from TODO.md (issue #542): the READ_EXTRA fixture runs the real
+# npm, so under the load of the mutation catalogue its first call can word the red TEST_CMD
+# differently from the second. A false red, with no bearing on what the READ_EXTRA probe measures.
 
 set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/isolate-git.sh"

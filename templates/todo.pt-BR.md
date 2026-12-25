@@ -34,6 +34,13 @@ forma é medida por `tests/check-todo.sh --check TODO.md --allow-empty`, do kit.
 > de um item novo só passa quando o assunto de um commit cita `#N`. O resto, inclusive um PR
 > deste repositório ainda aberto, vai como `dono/repo#N`.
 >
+> **Visto uma vez e contornado ainda não é achado.** O incômodo que apareceu numa missão só, foi
+> contornado na hora, não parou corrida nenhuma e não deu veredito errado fica nas notas da campanha
+> (ou no handoff, fora de campanha), com o texto inteiro. Se voltar, entra aqui, já com a linha
+> `RECURRED`. Duas coisas entram já na primeira vez: o sensor ou gate que afirma medir o que não mede,
+> e o passo escrito do kit (comando, ato do worker, chapéu) que, seguido como está, vai cobrar de novo
+> da próxima missão uma rodada de revisão, uma suíte ou commits à mão.
+>
 > **Registro decidido** — uma linha física, sem caixa, apontando a evidência:
 >
 > ```md

@@ -186,6 +186,14 @@ mesmo depois de escrito no cabeçalho — escrever não conserta, só deixa de m
 primeira vez à família do `check-todo.sh` (6 itens): dois saíram para o cabeçalho do sensor,
 quatro ficaram porque são fail-open, e a catraca desceu 76 → 74 num diff com autor.
 
+**Visto uma vez e contornado ainda não é achado.** O incômodo que apareceu numa missão só, foi
+contornado na hora, não parou corrida nenhuma e não deu veredito errado fica nas notas da campanha
+(ou no handoff, fora de campanha), com o texto inteiro. Se voltar, entra no `TODO.md`, já com a linha
+`RECURRED`. Duas coisas entram já na primeira vez: o sensor ou gate que afirma medir o que não mede,
+e o passo escrito do kit (comando, ato do worker, chapéu) que, seguido como está, vai cobrar de novo
+da próxima missão uma rodada de revisão, uma suíte ou commits à mão. Contornar uma vez não conserta o
+passo.
+
 **Crescer é permitido; crescer calado, não.** O `sdd health` emite a contagem de achados abertos
 como o achado `todo-findings <N>`, e `tests/health-baseline.txt` a congela. A catraca morde nos
 dois sentidos: número que subiu sem registro reprova, e baseline que ficou para trás depois de uma
