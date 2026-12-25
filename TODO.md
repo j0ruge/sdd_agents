@@ -332,7 +332,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `SDD_CODEX_MAX_TURN_SECONDS` só o reduz. O diário da campanha `20261117-zerar-as-issues` registra cinco sessões
   mortas por ele (L5e, L7b e L7d), com os commits ainda no sandbox perdidos. Na L7d, um incremento que terminou
   levou 55 min. No L8a, o dono autorizou 7200 s, e foi preciso editar a cópia do kit. Direção: uma chave no
-  `.sdd/config.sh`, com 3600 de default, validada no `load_config` e descrita no `config/schema.md`
+  `.sdd/config.sh`, com 3600 de default, validada no `load_config` e descrita no `config/schema.md` RESOLVED by d97fe224
   — found by `Claude`, a pedido do dono, na missão `20261221-l8a-os-reincidentes` (2026-12-22)
 - [ ] **O lançamento do `/sdd-worker` só confere a missão selecionada depois do preflight inteiro** —
   `commands/sdd-worker.md:338` (`preflight_output`) — no L8a, o `sdd preflight` rodou 26 min até `preflight ok`, e
@@ -345,7 +345,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **O recibo do plano recusa um checkpoint que só ganhou uma linha em branco antes do `F<n>`** —
   `bin/sdd-plan-readback.py:48` (`normalized_checkpoint`) — ele descarta a linha `F` ou `R` e conserva a linha em
   branco em volta. No L8a a QA pôs o F1 sob outro título, depois de uma linha em branco, e o `sdd run` parou no PLAN
-  com rc 2. Direção: ignorar as linhas em branco que separam os incrementos acrescentados.
+  com rc 2. Direção: ignorar as linhas em branco que separam os incrementos acrescentados. RESOLVED by d97fe224
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
 - [ ] **O reaproveitamento da suíte na REVIEW nunca funcionou com o Codex** — `bin/sdd:15432`
