@@ -4,7 +4,7 @@ fase: QA
 status: done
 sessao: 01a2b4b3-7052-7e21-be48-0695a96f9da3
 data: 2026-12-26 20:38
-gate: 'No SHA limpo `23d2733204c91ed7567caea2e0d6b22ccdd63f45`, `tests/run-all.sh` do runner deu rc 0, `suite green` e 23 passos (`.sdd/logs/20261226-l9c-menos-codigo-e-menos-repeticao/gate-exec-test-20261226-202412-CmjoPO.log`). `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/checkpoint.md` deu rc 0 e nove Checks em `0 1`, com reúso de dois sensores. `nice -n 10 bash /tmp/sdd-l9c-qa-close.c06kDx/replay-reuse.sh "$PWD"` deu rc 0. Reúso elegível sem novas chamadas. Concorrência de R1, captura dupla de R3 e segundo checkout de R2 deram rc 1 e uma chamada por sensor nos respectivos replays. `nice -n 10 bash /tmp/sdd-l9c-qa-close.c06kDx/replay-f1.sh` deu rc 0, com uma tentativa, zero avisos e rc 1 da CLI em série, em paralelo e em mutante. `nice -n 10 bash /tmp/sdd-l9c-qa-close.c06kDx/replay-f2.sh` deu rc 0. Os dois replays após a suíte serial vermelha deram rc 1 e uma chamada por sensor. `DENY_OPEN=0 nice -n 10 bash /tmp/sdd-l9c-r4.aORyFV/replay-modo.sh`, `DENY_OPEN=1 nice -n 10 bash /tmp/sdd-l9c-r4.aORyFV/replay-modo.sh` e `DENY_OPEN=1 FAIL_DELETE_ONLY=1 nice -n 10 bash /tmp/sdd-l9c-r4.aORyFV/replay-modo.sh` deram rc 0 nos roteiros. Nos três casos, suíte serial e ambos os replays deram rc 1, com uma chamada do sensor em falha por replay. `DENY_OPEN=1 TMPDIR=/tmp/sdd-l9c-qa-r4.C0TWs2 nice -n 10 bash /tmp/sdd-l9c-qa-r4.C0TWs2/replay-sem-reserva.sh` deu rc 0 no roteiro e reproduziu F3 em duas tentativas. A suíte serial deu rc 1, o replay paralelo aprovou com rc 0 e zero chamadas do sensor em falha, e a frio deu rc 1 com uma chamada. `DENY_OPEN=0 TMPDIR=/tmp/sdd-l9c-qa-r4.C0TWs2 nice -n 10 bash /tmp/sdd-l9c-qa-r4.C0TWs2/replay-sem-reserva.sh` deu rc 0 no roteiro e rc 1 com uma chamada em cada replay. F3 segue pending.'
+gate: 'No SHA limpo `23d2733204c91ed7567caea2e0d6b22ccdd63f45`, `tests/run-all.sh` do runner deu rc 0, `suite green` e 23 passos (`.sdd/logs/20261226-l9c-menos-codigo-e-menos-repeticao/gate-exec-test-20261226-202412-CmjoPO.log`). `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/checkpoint.md` deu rc 0 e nove Checks em `0 1`, com reúso de dois sensores. `nice -n 10 bash /tmp/sdd-l9c-qa-close.c06kDx/replay-reuse.sh "$PWD"` deu rc 0. Reúso elegível sem novas chamadas. Concorrência de R1, captura dupla de R3 e segundo checkout de R2 deram rc 1 e uma chamada por sensor nos respectivos replays. `nice -n 10 bash /tmp/sdd-l9c-qa-close.c06kDx/replay-f1.sh` deu rc 0, com uma tentativa, zero avisos e rc 1 da CLI em série, em paralelo e em mutante. `nice -n 10 bash /tmp/sdd-l9c-qa-close.c06kDx/replay-f2.sh` deu rc 0. Os dois replays após a suíte serial vermelha deram rc 1 e uma chamada por sensor. `DENY_OPEN=0 nice -n 10 bash /tmp/sdd-l9c-r4.aORyFV/replay-modo.sh`, `DENY_OPEN=1 nice -n 10 bash /tmp/sdd-l9c-r4.aORyFV/replay-modo.sh` e `DENY_OPEN=1 FAIL_DELETE_ONLY=1 nice -n 10 bash /tmp/sdd-l9c-r4.aORyFV/replay-modo.sh` deram rc 0 nos roteiros. Nos três casos, suíte serial e ambos os replays deram rc 1, com uma chamada do sensor em falha por replay. `DENY_OPEN=1 TMPDIR=/tmp/sdd-l9c-qa-r4.C0TWs2 nice -n 10 bash /tmp/sdd-l9c-qa-r4.C0TWs2/replay-sem-reserva.sh` deu rc 0 no roteiro e reproduziu F3 em duas tentativas. A suíte serial deu rc 1, o replay paralelo aprovou com rc 0 e zero chamadas do sensor em falha, e a frio deu rc 1 com uma chamada. `DENY_OPEN=0 TMPDIR=/tmp/sdd-l9c-qa-r4.C0TWs2 nice -n 10 bash /tmp/sdd-l9c-qa-r4.C0TWs2/replay-sem-reserva.sh` deu rc 0 no roteiro e rc 1 com uma chamada em cada replay. F3 é limite registrado por decisão do dono, sem incremento.'
 qa_tested_head: 23d2733204c91ed7567caea2e0d6b22ccdd63f45
 ---
 
@@ -17,8 +17,8 @@ qa_tested_head: 23d2733204c91ed7567caea2e0d6b22ccdd63f45
 
 Cinco jornadas de terminal avaliadas após R4. A suíte do runner e os nove Checks existentes passaram.
 R4 preservou os vereditos no controle íntegro, na falha de listagem com reserva e na falha de remoção com reserva.
-Quando a reserva também falha, o replay paralelo aprova com prova antiga. O achado foi encaminhado ao EXEC como `F3`.
-Nesta rodada houve um achado, um incremento, zero specs de navegador e zero decisões de produto.
+Quando a reserva também falha, o replay paralelo aprova com prova antiga. Esse caso, `F3`, virou limite registrado por decisão do dono (2026-12-26 20:10) e não abre incremento.
+A decisão vale para todo caso do reúso da suíte que só existe provocado à mão. Falha possível no uso normal continua abrindo conserto.
 
 ## Estado do repo
 
@@ -41,7 +41,7 @@ Nesta rodada houve um achado, um incremento, zero specs de navegador e zero deci
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | Nove Checks em `done` e F3 em `pending`. As linhas F1, F2 e F3 apontam para as reproduções abaixo. |
+| [checkpoint.md](checkpoint.md) | Nove Checks em `done`. As linhas F1 e F2 apontam para as reproduções abaixo. F3 não tem linha, por decisão do dono. |
 | `.sdd/logs/20261226-l9c-menos-codigo-e-menos-repeticao/gate-exec-test-20261226-202412-CmjoPO.log` | Suíte do runner no SHA avaliado, com 23 passos e as nove aprovações. |
 | `/tmp/sdd-l9c-qa-r4.C0TWs2/checkpoint.log` | Nove Checks em `0 1`, com dois sensores reaproveitados. |
 | `/tmp/sdd-l9c-qa-r4.C0TWs2/reuso.log`, `/tmp/sdd-l9c-qa-r4.C0TWs2/f1.log`, `/tmp/sdd-l9c-qa-r4.C0TWs2/f2.log` | Replays de reúso, concorrência, captura dupla, isolamento, saída antecipada 124 e invalidação antes da consulta ao Git. |
@@ -102,17 +102,19 @@ A fixture durável de R4 em [tests/check-health.sh](../../../tests/check-health.
 
 **Causa.** Em [tests/run-all.sh](../../../tests/run-all.sh#L555), a falha de `mktemp` deixa `capture` vazia. Quando `find` também falha, o ramo de R4 deixa de publicar, mas já não há uma reserva para tornar a captura antiga inelegível. Restaurada a permissão, o leitor encontra a captura antiga como única no mesmo SHA.
 
-**Esperado.** Após a suíte serial vermelha, os replays paralelo e a frio executam o sensor em falha uma vez e dão rc 1, com I1 em `1 0` e I2 verde. O controle elegível anterior continua com rc 0 e zero novas chamadas. O executor deve observar o vermelho da regressão no sensor da suíte, provar o verde após a correção e repetir a jornada nos dois modos.
+**Esperado.** Após a suíte serial vermelha, os replays paralelo e a frio executam o sensor em falha uma vez e dão rc 1, com I1 em `1 0` e I2 verde. O controle elegível anterior continua com rc 0 e zero novas chamadas. 
+
+**Decisão do dono (2026-12-26 20:10, gravada em 2026-12-26 20:48).** Limite registrado, sem conserto. Para ocorrer, um processo do mesmo usuário precisa tirar leitura e escrita da pasta privada depois da validação de `pool_kept` e devolver o modo `700` antes do fim da mesma suíte. Uma permissão que continue errada é recusada por `pool_kept`, na escrita e na leitura.
 
 ## Boot da próxima fase
 
-O EXEC começa pela seção F3 e pela linha `pending` de [checkpoint.md](checkpoint.md). Reproduza a divergência com `DENY_OPEN=1 TMPDIR=/tmp/sdd-l9c-qa-r4.C0TWs2 nice -n 10 bash /tmp/sdd-l9c-qa-r4.C0TWs2/replay-sem-reserva.sh`. Compare F2, R3 e os controles de R4 com o novo log da suíte serial, que tem falhas de reserva e listagem na mesma invalidação, antes dos passos.
+A REVIEW lê o delta desde `40-review-r3.md`: o conserto `1100cfc7` (R4), a fixture dele em `tests/check-health.sh` e esta decisão. Os nove Checks estão em `done`.
 
-Apresente ao dono a reprodução e o diagnóstico antes de redesenhar a invalidação, conforme a regra de recorrência de [00-missao.md](00-missao.md). Na regressão de F3, meça a paridade dos replays e preserve o controle elegível. O handoff retorna à QA após o Check e o reteste da jornada.
+O dono decidiu que caso do reúso da suíte que só existe provocado à mão vira limite registrado: permissão trocada no meio da suíte, suíte pausada por wrapper, comando do sistema trocado. A rodada que achar outro o descreve em uma linha, sem incremento e sem baixar a nota. Falha possível no uso normal, falha de segurança ou perda de dados segue a régua de sempre.
 
 ## Pendências / Decisions for a Human
 
-Nenhuma decisão de produto pendente. A intervenção técnica está na linha F3.
+Nenhuma pendente. A decisão sobre F3 está registrada na seção dele.
 
 ## Riscos e não-feitos
 
