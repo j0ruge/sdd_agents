@@ -2,9 +2,9 @@
 missao: 20261226-l9c-menos-codigo-e-menos-repeticao
 fase: EXEC
 status: done
-sessao: 01a2b3e4-5555-7b12-9a6b-fd09928b3faf
-data: 2026-12-26 16:59
-gate: "`nice -n 10 bash tests/run-all.sh` em `75c5a4a83d7a08e6f28880c5e30ec2ba56d2b7db`, árvore limpa, rc 0 em 463 s, `suite green`, 23 passos. A sonda de F1 emitiu uma aprovação. O replay `nice -n 10 bash /tmp/sdd-l9c-qa.JoPBxF/replay-f1.sh` deu rc 1 no comando sob teste em série, em paralelo e em mutante, com uma tentativa e zero avisos por modo. Saídas em /tmp/sdd-l9c-f1.9AuQHo."
+sessao: 01a2b41e-53cc-7e22-a8d8-198c70be9e88
+data: 2026-12-26 18:07
+gate: "`nice -n 10 bash tests/run-all.sh` na árvore `29ca61ac16cb6e6ea38d0453456f4edf9c8089ff` do commit `c53dc75d6b58da6f8e35abbb5babdc634038c099`, rc 0 em 431 s, `suite green`, 23 passos e uma aprovação em cada uma das seis sondas. O replay de isolamento deu rc 0 no checkout de origem e rc 1 no outro. Saídas em `/tmp/sdd-l9c-r2.UmiZ2y`."
 ---
 
 # Handoff — EXEC — Menos código e menos repetição
@@ -16,15 +16,15 @@ gate: "`nice -n 10 bash tests/run-all.sh` em `75c5a4a83d7a08e6f28880c5e30ec2ba56
 
 A suíte verde fornece aos Checks a saída elegível do mesmo checkout e commit.
 Quatro chapéus orientam mudanças simples e sete pontos de entrada aplicam a regra de admissão.
-O F1 confirmou que a CLI só repete um passo quando o timeout sinaliza o processo e retorna 124 ou 137.
-A suíte integrada passou. A QA começa pelo reteste de F1 no novo SHA limpo.
+O F1 restringiu a repetição à expiração comprovada. R1 corrigiu a publicação concorrente e R2 mede o isolamento entre checkouts limpos de mesmo SHA.
+A suíte integrada passou com as seis sondas. O reteste seguinte parte do checkpoint.
 
 ## Estado do repo
 
 - **Branch** `feat/l9c-menos-codigo-e-menos-repeticao`.
-- **Último commit de implementação** `75c5a4a8`, classificação de saída 124 da suíte.
-- **Working tree** limpa no Git do harness durante a suíte integrada.
-- **Suíte** `nice -n 10 bash tests/run-all.sh` → `suite green`, rc 0 em 463 s, 23 passos.
+- **Último commit de implementação** `c53dc75d`, sonda de isolamento entre checkouts.
+- **Working tree** com a mudança de R2 no índice durante a suíte. A árvore testada corresponde à do commit de R2.
+- **Suíte** `nice -n 10 bash tests/run-all.sh` → `suite green`, rc 0 em 431 s, 23 passos.
 - **E2E** `E2E_CMD` vazio. As jornadas usam as fixtures da suíte.
 
 ## O que foi feito
@@ -40,23 +40,30 @@ A suíte integrada passou. A QA começa pelo reteste de F1 no novo SHA limpo.
 - `nice -n 10 bash tests/check-health.sh` com a regressão sobre a implementação de `29ebf417` deu rc 1 em 180 s. Série e paralelo fizeram duas tentativas e o mutante devolveu rc 124. A mesma sonda passou na suíte do conserto.
 - Controles isolados em `/tmp/sdd-l9c-f1.9AuQHo/deadline-paths.log` deram rc 1 para saídas próprias 124 e 137 e rc 124 inconclusivo depois de SIGKILL por prazo. O testemunho isolado da entrada manteve o ambiente fixo.
 
+### Consertos após a REVIEW r1
+
+- `2bb0a4a1` — R1 serializa a troca do ponteiro e a invalidação da publicação anterior por checkout. Na fixture concorrente, a suíte anterior terminou com rc 0 e a posterior com rc 1. Os replays paralelo e a frio devolveram rc 1 e chamaram cada sensor uma vez.
+- `c53dc75d` — R2 roda a suíte no checkout de origem e avalia os mesmos Checks em dois checkouts limpos de mesmo SHA e diretório comum do Git. A origem deu rc 0 sem novas chamadas. O segundo deu rc 1, chamou cada sensor uma vez e mostrou a falha programada de I1. I2 permaneceu verde.
+- Na base `fb8cf799`, a suíte deu rc 0 e a contagem da aprovação de R2 foi zero. Na cópia com a chave de reúso baseada no diretório comum do Git, o segundo checkout deu rc 0 sem chamadas e a nova sonda reprovou.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Quatro Checks `done` com os commits dos incrementos. |
+| `checkpoint.md` | Seis Checks `done` com os commits dos incrementos. |
 | `checkpoint-notas.md` | Tempos, controles e códigos registrados por incremento. |
-| `tests/check-health.sh` | Sondas de reúso, repetição seletiva e saída 124 antes do prazo nos três modos. |
+| `tests/check-health.sh` | Sondas de reúso, concorrência, isolamento entre checkouts, repetição seletiva e saída 124 antes do prazo. |
 | `tests/run-all.sh` | Diagnóstico de expiração capturado à parte da saída do sensor. |
 | `/tmp/sdd-l9c-f1.9AuQHo/` | Vermelho de F1, replay da CLI, controles isolados e suíte do conserto. |
+| `/tmp/sdd-l9c-r2.UmiZ2y/` | Suíte de base, replay da revisão, controles de R2 e suíte integrada. |
 | `tests/check-hat.sh` | Sondas da orientação dos quatro chapéus e da admissão nos sete pontos. |
 | `/tmp/sdd-l9c-i3.zijhaF/` | Saídas da base, da sonda vermelha, da sonda verde, da suíte integrada e dos três Checks. |
 
 ## Boot da próxima fase
 
-A QA começa pela seção F1 de `30-handoff-qa.md`. Na raiz do checkout, repetir `nice -n 10 bash /tmp/sdd-l9c-qa.JoPBxF/replay-f1.sh` ou usar o bloco autônomo do achado. Esperar uma tentativa, nenhum aviso, nenhuma mensagem de estouro e rc 1 nos três modos. Rodar `nice -n 10 bash tests/check-health.sh` no SHA limpo e confirmar as sondas de I1, I3 e F1. A jornada usa Bash e Git em fixture de terminal.
+Na raiz, rode `nice -n 10 bash tests/run-all.sh` no HEAD limpo e confira a aprovação das sondas de R1 e R2. A jornada de concorrência e a de isolamento usam Bash e Git em fixtures de terminal. Em R2, a linha de diagnóstico deve mostrar rc 0 e contagem `0 0` na origem, seguida de rc 1 e contagem `1 1` no outro checkout.
 
-A REVIEW pode partir do reteste da QA e rodar `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/checkpoint.md` para conferir as quatro células.
+O reteste de F1 está na seção F1 de `30-handoff-qa.md`. Para conferir as seis células, rode `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/checkpoint.md` e espere `0 1` em cada Check. Os achados que motivaram os dois consertos estão em `40-review-r1.md`.
 
 ## Pendências / Decisions for a Human
 

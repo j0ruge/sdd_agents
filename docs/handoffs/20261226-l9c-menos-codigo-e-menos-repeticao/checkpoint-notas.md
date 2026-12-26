@@ -76,3 +76,31 @@
 - 2026-12-26 17:49 · `R1` · R1 sabotage: restaurar a leitura de `current` antes da trava → R1 vermelho, a captura anterior sobreviveu à troca.
 - 2026-12-26 17:49 · `R1` · R1 sabotage: omitir o fechamento do descritor antes dos passos → R1 vermelho, a suíte posterior não atingiu a barreira do sensor.
 - 2026-12-26 17:49 · `R1` · `nice -n 10 bash tests/run-all.sh` rc 0 em 462 s, `suite green`, 23 passos e uma aprovação de R1 na árvore cb172518b210558013113c76eb205f36c6e17c4c do commit 2bb0a4a1. Forma do checkpoint e 44 âncoras do TODO conferidas. Saídas em /tmp/sdd-l9c-r1.X4k0uD.
+- 2026-12-26 18:08 · `R2` · Base limpa fb8cf799 com `nice -n 10 bash tests/run-all.sh`, rc 0 em 463 s. A saída individual de `check-health.sh` preservada pela suíte deu `0 0` na célula de R2, que exige `0 1`.
+- 2026-12-26 18:08 · `R2` · Replay de `40-review-r1.md` com `nice -n 10 bash /tmp/sdd-l9c-review-r1.kbjXrk/replay-checkout.sh`, rc 0 em 4 s. Origem com rc 0 e zero novas chamadas. Outro checkout com rc 1 e uma chamada ao sensor observado.
+- 2026-12-26 18:08 · `R2` · Sonda focal em /tmp/sdd-l9c-r2.UmiZ2y/probe.sh, rc 0 em 5 s. A fixture ligada tem dois checkouts limpos com o mesmo SHA e diretório comum do Git. A fonte deu rc 0 e zero chamadas adicionais. O outro checkout deu rc 1, uma chamada por sensor e a testemunha vermelha em I1 com I2 verde.
+- 2026-12-26 18:08 · `R2` · Controles de sabotagem em cópia, com grupo próprio, prazo de 35 s mais 5 s de encerramento e limite virtual de 1 GiB por processo. A cópia limitada usa bash -n no passo de lint. O ShellCheck real passou no arquivo e na suíte completa.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: chave pelo diretório comum do Git → R2 vermelho. O outro checkout devolveu rc 0 sem chamar os sensores.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: remover a guarda de modalidade desconhecida → o controle de seletor inválido devolveu rc 0 e uma aprovação, quando deveria reprovar.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: trocar o nome do ramo checkout → R2 vermelho pela recusa do seletor.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: usar o mesmo caminho para os dois lados → R2 vermelho ao tentar criar o segundo checkout.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: omitir a criação do segundo checkout → R2 vermelho na verificação de limpeza e SHA.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: exigir SHA incorreto na origem → R2 vermelho na verificação de identidade da origem.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: exigir SHA incorreto no segundo checkout → R2 vermelho na verificação de identidade do segundo checkout.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: omitir a suíte da origem → R2 vermelho porque o replay executou sensores na origem.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: esperar rc 1 da suíte verde → R2 vermelho na verificação do rc da suíte.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: remover a falha programada → R2 vermelho porque o segundo checkout devolveu rc 0.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: omitir o replay da origem → R2 vermelho sem o contador de chamadas desse replay.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: omitir o diagnóstico da origem → R2 verde. A linha relata a medição e as asserções usam rc e contadores diretamente.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: esperar novas chamadas na origem → R2 vermelho no controle de reúso.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: repetir o Check na origem em vez de passar a tabela do outro checkout → R2 vermelho porque o segundo replay devolveu rc 0 sem chamadas.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: omitir o diagnóstico do segundo checkout → R2 verde. A linha relata a medição e as asserções usam rc, contadores e saída do leitor.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: esperar rc 0 e nenhuma chamada no segundo checkout → R2 vermelho porque o replay executou cada sensor e devolveu rc 1.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: exigir valor incorreto do vizinho no segundo checkout → R2 vermelho na conferência de I2.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: omitir o retorno do ramo de isolamento → R2 vermelho quando cai na guarda do caminho sem modalidade.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: trocar a descrição da aprovação → a célula R2 voltou a 0 0.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: executar a modalidade comum no lugar de checkout → R2 vermelho pela recusa do seletor.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: omitir a impressão do relatório no caminho verde → R2 verde. A impressão dá contexto ao log e a aprovação conserva sua própria linha.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: omitir a aprovação → a célula R2 voltou a 0 0.
+- 2026-12-26 18:08 · `R2` · R2 sabotage: omitir a chamada de falha no mundo de chave compartilhada → a sonda reduzida perdeu o rc 1 e a célula ainda reprovou com 0 0.
+- 2026-12-26 18:08 · `R2` · Controle íntegro restaurado sob os mesmos limites, rc 0 e uma aprovação. A suíte `nice -n 10 bash tests/run-all.sh` deu rc 0 em 431 s, `suite green`, 23 passos e as seis aprovações. Árvore 29ca61ac16cb6e6ea38d0453456f4edf9c8089ff do commit c53dc75d6b58da6f8e35abbb5babdc634038c099. Saídas em /tmp/sdd-l9c-r2.UmiZ2y.
