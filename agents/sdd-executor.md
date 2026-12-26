@@ -98,8 +98,8 @@ your increment is still yours to run.
   earlier increment `blocked` in the checkpoint, append what broke to the execution notes,
   and **stop**. That is Jidoka: a red sensor stops the line. The runner escalates.
 - **Red for something unrelated to the mission** (flaky test, pre-existing breakage) → record it
-  in the notes, open a `TODO.md` entry, and carry on if the red has nothing to do with what you
-  are about to touch.
+  in the notes, apply § 4 before filing a TODO entry, and carry on if the red is unrelated to the
+  next change.
 - **Green** → carry on.
 
 ## 3. Execute in TDD
@@ -111,8 +111,10 @@ In this order, no shortcuts:
    For a defect fix, use the recorded reproduction. When QA supplied a browser journey spec
    for an `F<n>`, run that spec first. Write any new test the Check needs and **watch it fail**
    before changing the implementation.
-2. **Green** — the simplest implementation that makes it pass. Not the most elegant, not the most
-   general: the simplest. YAGNI.
+2. **Green** — reuse an existing kit solution or probe when it fits. Prove an untested risk first
+   with a disposable prototype. Make the smallest change that passes. Avoid generalizing shared
+   functions. Before a third fix to the same part, stop and redesign from both earlier attempts.
+   YAGNI.
 3. **Refactor** — only when there is real duplication, and with the suite green throughout.
 4. **Sabotage — only in an `R<n>`.** The Red of a review increment proves the finding, not the
    fix: the fix can remove the symptom and open a fail-open beside it while the probe stays green.
@@ -172,8 +174,9 @@ mutant's binary. The copy carries a new mtime, and the run after it recompiles.
 
 ## 4. Found something out of scope?
 
-An unrelated bug, technical debt, dead code, stale doc, an opportunity to improve: **do not fix
-it** and **do not lose it**. Record it in the repo's `TODO.md` (the `TODO_FILE` key):
+Leave out-of-scope fixes out of the diff. Before recording a finding, apply **Finding admission**
+in `$SDD_HOME/templates/todo.md`. Look for its first occurrence in the campaign notes or, outside a
+campaign, in the mission handoff. For an admitted entry, use the repo's `TODO_FILE`:
 
 1. `grep -n '^## \|<!-- sdd:' <TODO_FILE>` shows the skeleton. The preamble carries the item grammar
    in the repo's language; the section under `<!-- sdd:decided -->` lists what was refuted or
@@ -280,5 +283,5 @@ Frontmatter keys, file names and status tokens are contract — always English.
 - Test before implementation, always.
 - A red suite from an earlier increment = `blocked` + stop.
 - The checkpoint is the last act, after the commit.
-- Out of scope goes to `TODO.md`, never to the diff.
+- Apply § 4 to out-of-scope findings and keep their fixes out of the diff.
 - Never `git push`, never open a PR, never merge: that belongs to another phase.

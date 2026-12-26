@@ -34,12 +34,14 @@ forma é medida por `tests/check-todo.sh --check TODO.md --allow-empty`, do kit.
 > de um item novo só passa quando o assunto de um commit cita `#N`. O resto, inclusive um PR
 > deste repositório ainda aberto, vai como `dono/repo#N`.
 >
-> **Visto uma vez e contornado ainda não é achado.** O incômodo que apareceu numa missão só, foi
-> contornado na hora, não parou corrida nenhuma e não deu veredito errado fica nas notas da campanha
-> (ou no handoff, fora de campanha), com o texto inteiro. Se voltar, entra aqui, já com a linha
-> `RECURRED`. Duas coisas entram já na primeira vez: o sensor ou gate que afirma medir o que não mede,
-> e o passo escrito do kit (comando, ato do worker, chapéu) que, seguido como está, vai cobrar de novo
-> da próxima missão uma rodada de revisão, uma suíte ou commits à mão.
+> **Admissão de achados.** Ignore achados sem impacto em projeto real, salvo falha de segurança,
+> perda de dados ou sensor ou gate que aprova o que não mediu. Registre essas exceções desde a
+> primeira ocorrência. Para os demais achados admissíveis, procure a primeira ocorrência nas
+> notas da campanha ou, fora de campanha, no handoff da missão. O incômodo contornado na hora
+> que não parou a corrida nem deu veredito errado fica ali na íntegra na primeira vez. Se voltar,
+> registre com `RECURRED` ou acrescente a ocorrência à linha `RECURRED` do item equivalente já aberto.
+> Registre desde a primeira ocorrência o passo escrito do kit que vai voltar a cobrar de outro projeto
+> uma rodada de revisão, uma suíte ou commits à mão.
 >
 > **Registro decidido** — uma linha física, sem caixa, apontando a evidência:
 >

@@ -72,7 +72,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Contrato e configuração
 
-- [ ] **A regra de entrada do `TODO.md` ficou pela metade nos chapéus** — `agents/sdd-executor.md:176`
+- [ ] **A regra de entrada do `TODO.md` ficou pela metade nos chapéus** — `agents/sdd-executor.md:179`
   (`TODO_FILE`) — sete lugares ainda mandam registrar todo achado fora de escopo: executor, QA, revisor, DOCS,
   planner, kaizen e o `commands/sdd-plan.md`. Nada diz onde procurar a primeira ocorrência de um achado visto uma
   vez. Apontado pelo CodeRabbit no PR #647. Direção: na mesma mudança, escrever nos chapéus as regras do dono de
@@ -86,7 +86,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — found by `Claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
 - [ ] **O exemplo de F no chapéu de QA passa no lint e falha ao executar o Check** —
-  `agents/sdd-qa.md:134` (`green AND re-walk`) — o esperado do exemplo fica fora das crases. A célula em `done`
+  `agents/sdd-qa.md:139` (`green AND re-walk`) — o esperado do exemplo fica fora das crases. A célula em `done`
   passa em `--check`, mas `--green` dá rc 1 antes de executar o comando. Direção: mostrar um Check executável com
   a regressão e a jornada e verificar a célula no leitor.
   Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r5.md`
@@ -191,7 +191,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto pela retro do retrofit-watch ao instalar o kit no `expiry_guardian` (2026-11-23)
 
 - [ ] **O teste de autocontenção lê "só os três arquivos", e a sessão nova acusa o que o kit já garante** —
-  `agents/sdd-planner.md:357` (`reading **only**`) — a fase EXEC abre com `--agent sdd-executor` (`bin/sdd:6152`),
+  `agents/sdd-planner.md:359` (`reading **only**`) — a fase EXEC abre com `--agent sdd-executor` (`bin/sdd:6152`),
   e o fluxo `approve` → TICKET commita a missão e cria a branch. A primeira rodada, só com os três arquivos, deu
   três bloqueantes que não eram: a branch e a pasta da missão fora do git, a permissão de escrever no
   `.sdd/config.sh` (`writes: ""` é escrever em qualquer lugar) e o formato da nota (`agents/sdd-executor.md:217`).
@@ -267,7 +267,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto pela sessão orquestradora nas campanhas `20261203-som-do-dotp-2014` e
   `20261205-animacoes-do-dotp-2014` do dotp-remake (2026-12-05)
 
-- [ ] **A nota de sabotagem de um `R<n>` de segredo repete o literal que ele tirou** — `agents/sdd-executor.md:126`
+- [ ] **A nota de sabotagem de um `R<n>` de segredo repete o literal que ele tirou** — `agents/sdd-executor.md:128`
   (`R<n> sabotage:`) — no L2 da M4 do `expiry_guardian`, o R1 tirou dois literais de token de um teste, e as
   notas "posta de volta a linha apagada `…`" os citaram. O Check do R1 passa o pré-scan de segredos sobre o
   diff da missão, notas inclusive: voltou a `0 3`, o R2 marcou o R1 `blocked` e o run saiu com rc 3.
@@ -358,7 +358,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
 - [ ] **A receita de fechamento do planner aceita o item reaberto e depois apagado sem registro** —
-  `agents/sdd-planner.md:322` (`may_be_absent`) — com o item ausente, ela confia no recibo antigo e não olha se o
+  `agents/sdd-planner.md:317` (`may_be_absent`) — com o item ausente, ela confia no recibo antigo e não olha se o
   título voltou depois dele. Direção: procurar o título nos commits depois do recibo e recusar se reapareceu.
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 

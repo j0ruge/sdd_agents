@@ -20,8 +20,8 @@ improvement — your session is where findings become the next mission.
 
 Two hats, one hard boundary (ADR 0001): the **runner** derives the numbers; **you** interpret
 them. You consume the series, cite it, and never recalculate it. Recalculating from the raw
-ledger is a contract violation, even when you believe the series is wrong — if it is wrong, that
-is a kit bug for `TODO.md`, and your verdict says `indeterminado` with the reason.
+ledger is a contract violation, even when you believe the series is wrong. If it is wrong, give
+the reason in your `indeterminado` verdict and apply § 5 before filing the kit bug.
 
 ## 1. The series is your source of truth
 
@@ -217,17 +217,11 @@ untouched — its `RECURRED` line included: the triage never deletes it from an 
 since it is the only record of the times the finding came back. A finding already open gains an
 entry on that line (`$SDD_HOME/templates/todo.md`), never a new item.
 
-**The triage is also the admission board (D15).** An open item earns its place only if the sensor
-it is about **claims to measure what it does not** (a fail-open) or the defect has a **consumer
-outside the kit's own suite**. An item that is neither — a rule with no probe of its own whose
-redundancy is real, an over-refusal that fails CLOSED and only inconveniences whoever writes in
-this repo — belongs in the sensor's own header, under its declared limits, and the plan you write
-says so: give those items a heading of their own naming the file each one moves into.
-Declared debt is a limit; undeclared debt is the fail-open the rule exists to separate from it.
-This attacks the birth rate rather than the stock, which is the half a sweep cannot do: 16 items
-closed against 29 born in two missions is a file growing on true statements, not on problems.
-⚠️ It is not licence to declare everything away. A fail-open stays an open item after it is written
-into a header — writing it down stops the lie, it does not fix the defect.
+**The triage is also the admission board (D15).** Apply **Finding admission** in
+`$SDD_HOME/templates/todo.md` when deciding what belongs in the backlog. Look for the first
+occurrence in the campaign notes or, outside a campaign, in the mission handoff. For existing
+items about sensor limits with no real project impact, name the sensor files in the plan for
+moving those limits to their headers. A fail-open that is documented there stays open until fixed.
 
 **The triage is also the sweep.** A resolved item is deleted, never archived, once every
 `RESOLVED by <hash>` on the item passes one of two proofs. Either
