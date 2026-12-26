@@ -2065,6 +2065,10 @@ n="${0##*/}${1:+ $1}"
 printf '+%s|%s|%s|%s|%s|%s\n' "$n" "${SDD_STATE_DIR:-unset}" "${SDD_TEST_JOBS:-unset}" \
   "$(awk '/^SigIgn:/ { print $2 }' /proc/self/status)" "$(find "/proc/$$/fd" -lname '*/slot.*' | grep -c .)" \
   "$(nice)" >> "$POOL_LOG"
+if [ "$n" = "${POOL_RED:-}" ] && [ -n "${REUSE_UNREADABLE:-}" ]; then
+  [ ! -r "$REUSE_UNREADABLE" ] && chmod 700 "$REUSE_UNREADABLE" || exit 89
+  printf 'capture listing was denied during invalidation\n'
+fi
 if [ "$n" = "${POOL_RECOVER:-}" ] && [ "$(grep -cF "+$n|" "$POOL_LOG")" = 1 ]; then
   printf '  ok    partial output of %s\n' "$n"
   exec sleep 30
@@ -2383,6 +2387,49 @@ SHIM
     exit 0
   fi
 
+  if [ "${1:-}" = unreadable ]; then
+    local mode unreadable='' parallel
+    mkdir "$WORK/reuse-shim" || exit 1
+    cat > "$WORK/reuse-shim/mkdir" <<'SHIM'
+#!/usr/bin/env bash
+if [ -n "${REUSE_UNREADABLE:-}" ] && [ "${!#}" = "$REUSE_UNREADABLE" ]; then
+  chmod 300 "$REUSE_UNREADABLE" || exit 89
+fi
+exec /usr/bin/mkdir "$@"
+SHIM
+    chmod +x "$WORK/reuse-shim/mkdir" || exit 1
+    trap 'if [ -d "$kept" ]; then chmod 700 "$kept"; rm -rf -- "$kept"; fi' EXIT
+    for mode in intact unreadable; do
+      reuse_run "$tree/tests/run-all.sh"
+      [ "$rc" = 0 ] || { cat "$out"; exit 1; }
+      POOL_RED="$sensor" reuse_replay "$table"
+      printf '%s green control: rc %s, calls %s\n' "$mode" "$rc" "$calls"
+      [ "$rc $calls" = '0 0 0' ] || { cat "$out"; exit 1; }
+
+      : > "$kept/keep" || exit 1
+      if [ "$mode" = unreadable ]; then unreadable="$kept"; fi
+      REUSE_JOBS=1 REUSE_UNREADABLE="$unreadable" PATH="$WORK/reuse-shim:$PATH" \
+        POOL_RED="$sensor" reuse_run "$tree/tests/run-all.sh"
+      [ "$rc" = 1 ] && grep -qF "1 suite(s) failed" "$out" &&
+        [ "$(pool_clean_commit "$tree")" = "$base" ] || { cat "$out"; exit 1; }
+      [ -f "$kept/keep" ] || { printf 'unrelated file removed during invalidation\n'; exit 1; }
+      if [ "$mode" = unreadable ]; then
+        grep -qxF 'capture listing was denied during invalidation' "$out" || { cat "$out"; exit 1; }
+      fi
+
+      POOL_RED="$sensor" reuse_replay "$table"
+      parallel="$rc $calls"
+      grep -E 'I1: expected|I2 is green' "$out" > "$WORK/reuse-parallel"
+      POOL_RED="$sensor" reuse_replay "$table" 1
+      printf '%s after serial red: parallel %s; cold %s %s (rc and calls)\n' "$mode" "$parallel" "$rc" "$calls"
+      [ "$parallel" = '1 1 1' ] && [ "$rc $calls" = "$parallel" ] &&
+        cmp -s "$WORK/reuse-parallel" <(grep -E 'I1: expected|I2 is green' "$out") &&
+        grep -qF "I1: expected '0 2', got '1 2'" "$out" &&
+        grep -qF "I2 is green (prints '0 2', rc 0)" "$out" || { cat "$WORK/reuse-parallel" "$out"; exit 1; }
+    done
+    exit 0
+  fi
+
   if [ "${1:-}" = checkout ]; then
     local other="$WORK/reuse-other"
     # A linked worktree shares the common Git directory and commit, but needs its own suite proof.
@@ -2477,6 +2524,13 @@ if [ -z "${SDD_MUTANT:-}" ]; then
     pass "$TWIN_DESC"
   else
     fail "$TWIN_DESC" 'rc 1 with one call per sensor' "$TWIN_REPORT"
+  fi
+  UNREADABLE_DESC='surface: an unreadable capture directory cannot preserve stale suite proof'
+  if UNREADABLE_REPORT="$(pool_reuse unreadable 2>&1)"; then
+    printf '  %s\n' "$(tr '\n' ';' <<< "$UNREADABLE_REPORT")"
+    pass "$UNREADABLE_DESC"
+  else
+    fail "$UNREADABLE_DESC" 'green control reuses; after serial red, both replays fail with one call per sensor' "$UNREADABLE_REPORT"
   fi
   CHECKOUT_DESC='surface: a green suite cannot answer Checks of another checkout'
   if CHECKOUT_REPORT="$(pool_reuse checkout 2>&1)"; then

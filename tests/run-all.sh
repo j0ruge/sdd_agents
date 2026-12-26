@@ -554,9 +554,9 @@ else
      { mkdir -m 700 -- "$kept" 2>/dev/null || [ -d "$kept" ]; }; then
     capture="$(mktemp -d "$kept/run.XXXXXX")" || capture=''
     SENSOR_OUT="$capture"
-    for previous in "$kept"/run.*; do
-      [ "$previous" = "$capture" ] || rm -rf -- "$previous" || SENSOR_OUT=''
-    done
+    # Keep this reservation if enumeration fails, so older proof cannot answer alone.
+    find "$kept" -mindepth 1 -maxdepth 1 -name 'run.*' ! -path "$capture" \
+      -exec rm -rf -- {} + || SENSOR_OUT=''
     if [ -n "$SENSOR_OUT" ] &&
        { [ "$POOL_JOBS" -le 1 ] || ! started_at="$(pool_clean_commit "$ROOT")"; }; then
       rmdir -- "$SENSOR_OUT" 2>/dev/null || true
