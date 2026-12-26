@@ -2,9 +2,9 @@
 missao: 20261226-l9c-menos-codigo-e-menos-repeticao
 fase: EXEC
 status: done
-sessao: 01a2b471-92bd-7b50-bc04-34ddec86a3dd
-data: 2026-12-26 19:37
-gate: "`nice -n 10 bash tests/run-all.sh` na árvore `5b8e95558b77ac67bef8c9613589f30ddae7ee1f` do commit `68bccf0d4ec90303c38cb7216ddb0d8bccea1af1`, rc 0 em 533 s, `suite green`, 23 passos e uma aprovação em cada uma das oito sondas. O roteiro da QA confirmou os dois replays de F2. Saídas em `/tmp/sdd-l9c-f2.POgUaI`."
+sessao: 01a2b49b-9124-7693-a8be-dc1a7b7c6ee2
+data: 2026-12-26 20:24
+gate: "`nice -n 10 bash tests/run-all.sh` na árvore `2c0dcd9a22fae313292efbcc4df2277fc4a346ca` do commit `1100cfc7f8f78919100656ed55edee09e8f959c9`, rc 0 em 496 s, `suite green`, 23 passos e uma aprovação em cada uma das nove sondas. O roteiro da REVIEW confirmou a paridade após suíte vermelha em série. Saídas em `/tmp/sdd-l9c-r4.aORyFV`."
 ---
 
 # Handoff — EXEC — Menos código e menos repetição
@@ -14,17 +14,17 @@ gate: "`nice -n 10 bash tests/run-all.sh` na árvore `5b8e95558b77ac67bef8c96135
 
 ## TL;DR
 
-F2 faz a suíte reservar seu diretório de captura antes de consultar o Git.
-A suíte posterior em série pode invalidar a captura enquanto a anterior ainda verifica a árvore.
-Os dois replays do cenário da QA devolveram rc 1 e chamaram cada sensor uma vez.
-A suíte integrada aprovou as oito sondas do checkpoint.
+R4 mantém a reserva quando a listagem falha. A captura anterior perde a elegibilidade.
+Com a pasta legível ou temporariamente sem leitura, a suíte posterior em série ficou vermelha.
+Os replays paralelo e a frio deram rc 1 e executaram os sensores. O controle elegível manteve o reúso.
+A suíte integrada aprovou as nove sondas do checkpoint.
 
 ## Estado do repo
 
 - **Branch** `feat/l9c-menos-codigo-e-menos-repeticao`.
-- **Último commit de implementação** `68bccf0d`, reserva antecipada da captura no F2.
-- **Working tree** com as alterações de F2 no índice durante a suíte. A árvore testada corresponde à do commit de implementação.
-- **Suíte** `nice -n 10 bash tests/run-all.sh` → `suite green`, rc 0 em 533 s, 23 passos.
+- **Último commit de implementação** `1100cfc7`, recuo após falha de invalidação no R4.
+- **Working tree** com as alterações de R4 no índice durante a suíte. A árvore testada corresponde à do commit de implementação.
+- **Suíte** `nice -n 10 bash tests/run-all.sh` → `suite green`, rc 0 em 496 s, 23 passos.
 - **E2E** `E2E_CMD` vazio. As jornadas usam Bash e Git em fixtures.
 
 ## O que foi feito
@@ -57,14 +57,22 @@ A suíte integrada aprovou as oito sondas do checkpoint.
 - No conserto, as sondas de R1, R2, R3 e F2 passaram em execução focada. `nice -n 10 bash /tmp/sdd-l9c-qa-close.c06kDx/replay-f2.sh` deu rc 0 no roteiro. Na fixture, a suíte anterior deu rc 0, a posterior em série deu rc 1 e ambos os replays deram rc 1, com uma chamada de cada sensor e I1 vermelho e I2 verde.
 - A ADR 0039 registra a ordem da reserva, da invalidação e da consulta ao Git.
 
+### Conserto após a REVIEW r3
+
+- `1100cfc7` — R4 passa a usar o código de saída de `find` e da remoção das capturas anteriores. Uma falha preserva a reserva sem publicá-la. Quando a leitura volta, duas capturas continuam inelegíveis.
+- A base `e5ca81bc` passou em 480 s. Com a sonda nova sobre essa implementação, a suíte serial ficou vermelha nos dois cenários. Sem leitura durante a invalidação, o replay paralelo deu rc 0 com chamadas `0 0` e o replay a frio deu rc 1 com chamadas `1 1`.
+- Com a correção, ambos os replays deram rc 1 e chamadas `1 1` nos dois cenários da sonda. I1 ficou vermelho e I2 verde. Antes da falha, o controle elegível deu rc 0 e chamadas `0 0`. O roteiro da REVIEW confirmou rc 1 e uma chamada do sensor em falha em cada replay.
+- As sabotagens em cópia derrubaram a sonda ao apagar a própria reserva, ignorar falha de listagem, ampliar a remoção além das capturas ou repor o laço anterior. O controle íntegro passou antes e depois, sob os mesmos limites.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Oito Checks `done` com os commits dos incrementos. |
+| `checkpoint.md` | Nove Checks `done` com os commits dos incrementos. |
 | `checkpoint-notas.md` | Tempos, controles e códigos registrados por incremento. |
-| `tests/check-health.sh` | Sondas de reúso, concorrência, isolamento entre checkouts, repetição seletiva e saída 124 antes do prazo. |
+| `tests/check-health.sh` | Sondas de reúso, concorrência, isolamento entre checkouts, repetição seletiva, saída 124 antes do prazo e recuo após falha de listagem. |
 | `tests/run-all.sh` | Reserva e invalidação de capturas e diagnóstico de expiração separado da saída do sensor. |
+| `/tmp/sdd-l9c-r4.aORyFV/` | Base, vermelho de TDD, replays da REVIEW, sabotagens e suíte integrada de R4. |
 | `/tmp/sdd-l9c-f2.POgUaI/` | Vermelho de TDD, sondas focadas, roteiro da QA e suíte integrada de F2. |
 | `/tmp/sdd-l9c-f1.9AuQHo/` | Vermelho de F1, replay da CLI, controles isolados e suíte do conserto. |
 | `/tmp/sdd-l9c-r2.UmiZ2y/` | Suíte de base, replay da revisão, controles de R2 e suíte integrada. |
@@ -73,9 +81,9 @@ A suíte integrada aprovou as oito sondas do checkpoint.
 
 ## Boot da próxima fase
 
-Leia a seção F2 de `30-handoff-qa.md`. Na raiz, rode `nice -n 10 bash /tmp/sdd-l9c-qa-close.c06kDx/replay-f2.sh` se o roteiro estiver disponível. A sonda durável em `tests/check-health.sh` repete a mesma ordem com barreiras. Confira a suíte anterior verde, a posterior em série vermelha e os replays paralelo e a frio com rc 1, uma chamada por sensor, I1 vermelho e I2 verde.
+Leia o achado 1 de `40-review-r3.md`. Na raiz, rode `DENY_OPEN=1 nice -n 10 bash /tmp/sdd-l9c-r4.aORyFV/replay-modo.sh` e repita com `DENY_OPEN=0` se o roteiro estiver disponível. Nos dois controles, espere suíte serial rc 1, replay paralelo e a frio rc 1 e uma chamada do sensor em falha, com I1 vermelho e I2 verde. A sonda durável de R4 em `tests/check-health.sh` também conta o vizinho e exige reúso na execução elegível anterior.
 
-No HEAD limpo, confira a suíte com `nice -n 10 bash tests/run-all.sh` e as oito células com `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/checkpoint.md`. Espere `0 1` por célula. Revalide a concorrência de R1, a captura dupla de R3 e o reteste de F1 na seção F1 de `30-handoff-qa.md`.
+No HEAD limpo, rode `nice -n 10 bash tests/run-all.sh` e `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/checkpoint.md`. Espere `0 1` por célula. Revalide a concorrência de R1 e F2, o isolamento de R2, a captura dupla de R3 e o 124 precoce de F1.
 
 ## Pendências / Decisions for a Human
 
@@ -85,9 +93,9 @@ Nenhuma pendência funcional identificada na execução.
 
 - A duração de uma falha persistente pode incluir dois prazos do mesmo passo. As duas tentativas ficam no log humano.
 - A repetição e o veredito de mutante foram exercitados em fixtures. O catálogo completo ficou reservado ao fim da campanha.
-- Falhas de remoção da captura anterior ficaram sem reteste em F2.
+- A sonda R4 reproduz a recusa de leitura com reserva bem-sucedida. A evidência cobre esse cenário e o controle com acesso normal.
 - A DOCS tem as atualizações de `docs/failure-modes.md`, `docs/pipeline.md`, `CLAUDE.md` e `KAIZEN_LOG.md` previstas no plano.
 
 ## Achados fora de escopo
 
-Nenhum achado fora do escopo durante F1 ou F2.
+O escopo da regra de invalidação em modo mutante foi registrado pela REVIEW em `TODO.md`, seção Comentário e registro.

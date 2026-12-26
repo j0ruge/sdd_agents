@@ -114,3 +114,8 @@
 - 2026-12-26 19:37 · `F2` · Regressão isolada vermelha sobre `6277f48e`: replay paralelo rc 0 e chamadas 0 0, a frio rc 1 e chamadas 1 1. Em `68bccf0d`, os dois replays deram rc 1 e chamadas 1 1, com R1, R2 e R3 verdes nas sondas focadas. `nice -n 10 bash tests/run-all.sh`: rc 0 em 533 s, 23 passos e oito aprovações na árvore `5b8e95558b77ac67bef8c9613589f30ddae7ee1f`. Saídas em `/tmp/sdd-l9c-f2.POgUaI`.
 - 2026-12-26 19:49 · `QA` · QA após F2 em 2ba98ace. Suíte do runner verde e oito Checks em `0 1`. Replays paralelo e a frio de F2 em rc 1 com uma chamada por sensor. F1, reúso, concorrência, captura dupla e isolamento passaram. Evidências em 30-handoff-qa.md.
 2026-12-26 20:06 · `R4` · Achado 1 de `40-review-r3.md`. Com modo 300 após a validação, a suíte serial vermelha reservou uma captura, mas o rm recebeu run.* literal. O replay paralelo deu rc 0 sem chamada e o frio deu rc 1 com uma chamada. F2 e os oito Checks passaram. R4 aberto para EXEC.
+- 2026-12-26 20:24 · `R4` · R4 sabotage: retirar a exclusão da reserva → controle elegível vermelho, rc 1 e chamadas 1 1.
+- 2026-12-26 20:24 · `R4` · R4 sabotage: ignorar o rc da enumeração → replay sem leitura aprovou com rc 0 e chamadas 0 0.
+- 2026-12-26 20:24 · `R4` · R4 sabotage: retirar o filtro run.* → sonda acusou a remoção de arquivo alheio à captura.
+- 2026-12-26 20:24 · `R4` · R4 sabotage: repor o laço com expansão de glob → replay sem leitura aprovou com rc 0 e chamadas 0 0.
+- 2026-12-26 20:24 · `R4` · `1100cfc7`. Controle íntegro restaurado com prazo de 150 s e limite de dados de 2 GiB. Os dois replays deram rc 1 e chamadas 1 1 na sonda. Suíte rc 0 em 496 s, 23 passos e nove aprovações na árvore `2c0dcd9a22fae313292efbcc4df2277fc4a346ca`. Saídas em /tmp/sdd-l9c-r4.aORyFV.
