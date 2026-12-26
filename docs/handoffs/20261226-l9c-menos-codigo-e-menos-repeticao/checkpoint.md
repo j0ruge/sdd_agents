@@ -1,0 +1,22 @@
+---
+missao: 20261226-l9c-menos-codigo-e-menos-repeticao
+atualizado: 2026-12-26 14:28
+---
+
+# Checkpoint — Menos código e menos repetição
+
+> A tabela é lida pelo runner. Atualizar o status e o SHA curto sem crases depois do commit, como último ato do incremento. Estados válidos `pending`, `doing`, `done` e `blocked`. As notas de execução ficam em `checkpoint-notas.md` quando o layout separado estiver materializado.
+
+| ID | Incremento | Check (comando → esperado) | Status | Commit |
+|---|---|---|---|---|
+| I1 | Reusar a saída elegível da suíte verde | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    surface: green suite reuse passes one hit and four fallbacks$' <<< "$o"); echo "$r $n"` → `0 1` | pending | — |
+| I2 | Simplificar os quatro chapéus e alinhar os sete pontos de entrada | `o=$(bash tests/check-hat.sh 2>&1); r=$?; n=$(grep -c '^  ok    hat: four roles apply KISS and seven entry points filter findings$' <<< "$o"); echo "$r $n"` → `0 1` | pending | — |
+| I3 | Repetir uma vez só o passo que excedeu o prazo | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    surface: only a real timeout retries once outside mutants and skips reuse$' <<< "$o"); echo "$r $n"` → `0 1` | pending | — |
+
+## Insumos dos Checks da REVIEW (opcional)
+
+Sem declaração de insumos para replay seletivo entre commits. As sondas leem fixtures dinâmicas e estado do Git. A REVIEW executa as células e preserva os registros `sdd:check-evidence` da rodada. O reúso da saída de um sensor da suíte verde do mesmo commit segue o contrato de I1 e I3.
+
+## Incrementos de fix (QA e REVIEW)
+
+A QA acrescenta `F<n>` à tabela para defeito sanável, com teste de regressão e nova execução da jornada afetada. A REVIEW acrescenta `R<n>` conforme o contrato da rodada, reunindo correções baratas exigidas quando couber. Cada linha mantém um Check executável com a aprovação ancorada e sem pipe na célula. Ao chegar ao terceiro conserto da mesma parte, parar para redesenhar com as provas anteriores. Achados fora do escopo seguem a admissão definida em I2. Questões de julgamento seguem para o handoff da fase.
