@@ -2,10 +2,10 @@
 missao: 20261226-l9c-menos-codigo-e-menos-repeticao
 fase: QA
 status: done
-sessao: 01a2b487-e96b-7af3-b2f4-fa821e7b7640
-data: 2026-12-26 19:49
-gate: 'Em `2ba98acee82694c36238ed1a4ca64e1520de37d2` limpo, `tests/run-all.sh` do runner deu rc 0, `suite green` e 23 passos (`.sdd/logs/20261226-l9c-menos-codigo-e-menos-repeticao/gate-exec-test-20261226-193713-40BFyw.log`). `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/checkpoint.md` deu rc 0 e oito Checks em `0 1`, com reúso de dois sensores. `nice -n 10 bash /tmp/sdd-l9c-qa-close.c06kDx/replay-reuse.sh "$PWD"` deu rc 0, com zero novas chamadas no reúso válido. Os replays de R1, a captura dupla de R3 e o segundo checkout de R2 deram rc 1 e uma chamada por sensor. `nice -n 10 bash /tmp/sdd-l9c-qa-close.c06kDx/replay-f1.sh` deu rc 0, com uma tentativa e rc 1 da CLI em série, em paralelo e em mutante. `nice -n 10 bash /tmp/sdd-l9c-qa-close.c06kDx/replay-f2.sh` deu rc 0. Após a suíte posterior vermelha em série, os replays paralelo e a frio deram rc 1 e uma chamada por sensor, com I1 vermelho e I2 verde na fixture.'
-qa_tested_head: 2ba98acee82694c36238ed1a4ca64e1520de37d2
+sessao: 01a2b4b3-7052-7e21-be48-0695a96f9da3
+data: 2026-12-26 20:38
+gate: 'No SHA limpo `23d2733204c91ed7567caea2e0d6b22ccdd63f45`, `tests/run-all.sh` do runner deu rc 0, `suite green` e 23 passos (`.sdd/logs/20261226-l9c-menos-codigo-e-menos-repeticao/gate-exec-test-20261226-202412-CmjoPO.log`). `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/checkpoint.md` deu rc 0 e nove Checks em `0 1`, com reúso de dois sensores. `nice -n 10 bash /tmp/sdd-l9c-qa-close.c06kDx/replay-reuse.sh "$PWD"` deu rc 0. Reúso elegível sem novas chamadas. Concorrência de R1, captura dupla de R3 e segundo checkout de R2 deram rc 1 e uma chamada por sensor nos respectivos replays. `nice -n 10 bash /tmp/sdd-l9c-qa-close.c06kDx/replay-f1.sh` deu rc 0, com uma tentativa, zero avisos e rc 1 da CLI em série, em paralelo e em mutante. `nice -n 10 bash /tmp/sdd-l9c-qa-close.c06kDx/replay-f2.sh` deu rc 0. Os dois replays após a suíte serial vermelha deram rc 1 e uma chamada por sensor. `DENY_OPEN=0 nice -n 10 bash /tmp/sdd-l9c-r4.aORyFV/replay-modo.sh`, `DENY_OPEN=1 nice -n 10 bash /tmp/sdd-l9c-r4.aORyFV/replay-modo.sh` e `DENY_OPEN=1 FAIL_DELETE_ONLY=1 nice -n 10 bash /tmp/sdd-l9c-r4.aORyFV/replay-modo.sh` deram rc 0 nos roteiros. Nos três casos, suíte serial e ambos os replays deram rc 1, com uma chamada do sensor em falha por replay. `DENY_OPEN=1 TMPDIR=/tmp/sdd-l9c-qa-r4.C0TWs2 nice -n 10 bash /tmp/sdd-l9c-qa-r4.C0TWs2/replay-sem-reserva.sh` deu rc 0 no roteiro e reproduziu F3 em duas tentativas. A suíte serial deu rc 1, o replay paralelo aprovou com rc 0 e zero chamadas do sensor em falha, e a frio deu rc 1 com uma chamada. `DENY_OPEN=0 TMPDIR=/tmp/sdd-l9c-qa-r4.C0TWs2 nice -n 10 bash /tmp/sdd-l9c-qa-r4.C0TWs2/replay-sem-reserva.sh` deu rc 0 no roteiro e rc 1 com uma chamada em cada replay. F3 segue pending.'
+qa_tested_head: 23d2733204c91ed7567caea2e0d6b22ccdd63f45
 ---
 
 # Handoff — QA — Menos código e menos repetição
@@ -15,38 +15,38 @@ qa_tested_head: 2ba98acee82694c36238ed1a4ca64e1520de37d2
 
 ## TL;DR
 
-Quatro jornadas de terminal retestadas após F2. A suíte do runner e os oito Checks passaram.
-Após a suíte posterior vermelha em série, os replays de F2 deram rc 1, com uma chamada por sensor em cada modo.
-O ciclo de QA encaminhou dois achados, F1 e F2, ambos corrigidos e retestados. Esta rodada teve zero novos achados, zero specs de navegador e zero decisões para o humano.
+Cinco jornadas de terminal avaliadas após R4. A suíte do runner e os nove Checks existentes passaram.
+R4 preservou os vereditos no controle íntegro, na falha de listagem com reserva e na falha de remoção com reserva.
+Quando a reserva também falha, o replay paralelo aprova com prova antiga. O achado foi encaminhado ao EXEC como `F3`.
+Nesta rodada houve um achado, um incremento, zero specs de navegador e zero decisões de produto.
 
 ## Estado do repo
 
 - **Branch** `feat/l9c-menos-codigo-e-menos-repeticao`, sem upstream configurado.
-- **Último commit avaliado** `2ba98acee82694c36238ed1a4ca64e1520de37d2` (`chore(missão): fecha F2 com o reteste da QA`).
+- **Último commit avaliado** `23d2733204c91ed7567caea2e0d6b22ccdd63f45` (`chore(missão): fecha R4 e encaminha o reteste à QA`).
 - **Árvore de trabalho** limpa durante a avaliação.
 - **Suíte** `tests/run-all.sh` → rc 0, `suite green`, 23 passos no log do runner.
-- **E2E** `E2E_CMD` vazio e `APP_URL` ausente. As jornadas usaram Bash e Git.
+- **E2E** `E2E_CMD` vazio e `APP_URL` ausente. As jornadas usaram Bash e Git em fixtures.
 
 ## O que foi feito
 
-- `0cfb81fd` — I1. Na fixture, o replay a frio chamou cada sensor uma vez. O reúso elegível preservou o veredito com zero chamadas. Commit diferente, árvore suja e suíte vermelha chamaram ambos. A saída ausente chamou apenas o sensor afetado. Uma expectativa incorreta permaneceu vermelha com saída guardada. A medição pareada da execução está em `20-handoff-exec.md` (464 s a frio, 1 s com reúso, quatro sensores evitados).
-- `4520c280` — I2. A aprovação do Check confirma quatro chapéus e sete pontos de entrada. Na leitura dos textos, falso verde, falha de segurança e perda de dados entram na primeira ocorrência. Um incidente admissível, contornado sem parada ou erro de veredito, fica registrado nas notas até reincidir. O passo escrito que faria outro projeto repetir trabalho entra na primeira ocorrência.
-- `d7844c12` — I3. Na suíte do runner, o passo recuperado fez duas tentativas, emitiu um aviso e deixou o vizinho com uma chamada. O replay chamou apenas o sensor repetido. O mutante com expiração real seguiu inconclusivo.
-- `75c5a4a8` — F1. Reteste em série, em paralelo e em mutante confirmou saída 124 própria, uma tentativa por modo, zero avisos e rc 1.
-- `2bb0a4a1` e `88ca5fb9` — R1 e R3. Na corrida de R1, a captura anterior já existia quando a suíte posterior iniciou. A anterior deu rc 0, a posterior deu rc 1 e os replays deram rc 1 e uma chamada por sensor. Com duas capturas simultâneas, o replay de R3 também deu rc 1 e uma chamada por sensor.
-- `c53dc75d` — R2. Com dois checkouts limpos de mesmo SHA, a origem reaproveitou a prova, com rc 0 e zero chamadas. O segundo revelou a falha programada, com rc 1 e uma chamada por sensor.
-- `68bccf0d` — F2. A reserva da captura ocorre antes da consulta ao Git. A suíte posterior em série conseguiu invalidá-la enquanto a anterior ainda preparava a execução. Ambos os replays da fixture retornaram rc 1 e uma chamada por sensor.
+- `0cfb81fd` — No reúso elegível houve zero novas chamadas e o mesmo veredito a frio. Uma expectativa incorreta permaneceu vermelha com a saída guardada. Commit diferente, árvore suja e suíte vermelha executaram os dois sensores. Com uma saída ausente, apenas o sensor afetado rodou. A medição pareada da execução registrou 464 s a frio, 1 s com reúso e quatro sensores evitados.
+- `4520c280` — O Check aprovou quatro chapéus e sete pontos de entrada. A leitura das instruções confirmou as exceções para falso verde, segurança e perda de dados, o tratamento do incidente admissível contornado e a primeira ocorrência do passo escrito que faria outro projeto repetir trabalho.
+- `d7844c12` — Na suíte do runner, o passo recuperado no paralelo fez duas tentativas e emitiu um aviso. O vizinho teve uma chamada. No replay, apenas o sensor repetido rodou, e uma expectativa baseada na saída parcial ficou vermelha. O mutante com expiração real seguiu inconclusivo.
+- `75c5a4a8` e `68bccf0d` — F1 passou nos três modos. Em F2, a suíte serial posterior invalidou a prova ainda em preparação. Os dois replays devolveram rc 1 e executaram ambos os sensores.
+- `2bb0a4a1`, `c53dc75d` e `88ca5fb9` — A corrida de R1, a captura dupla de R3 e o replay no segundo checkout em R2 deram rc 1 com uma chamada de cada sensor. O checkout de origem de R2 reaproveitou a prova com rc 0 e zero chamadas.
+- `1100cfc7` — R4 passou no controle íntegro e nos recuos com reserva. O caso em que a própria reserva falha está reproduzido na seção F3.
 
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | Oito Checks em `done`, com F1 e F2 vinculados às reproduções abaixo. |
-| `.sdd/logs/20261226-l9c-menos-codigo-e-menos-repeticao/gate-exec-test-20261226-193713-40BFyw.log` | Suíte do runner no SHA avaliado, com os 23 passos e as oito aprovações do checkpoint. |
-| `/tmp/sdd-l9c-qa-f2.Ivpa3q/checkpoint.log` | Oito Checks em `0 1` e dois sensores reaproveitados. |
-| `/tmp/sdd-l9c-qa-f2.Ivpa3q/replay-reuse.log` | I1, R1, R2 e R3 com o produtor e o leitor reais sobre sensores controlados. |
-| `/tmp/sdd-l9c-qa-f2.Ivpa3q/replay-f1.log` | Saída antecipada 124 nos três modos da CLI. |
-| `/tmp/sdd-l9c-qa-f2.Ivpa3q/replay-f2.log` | Corrida entre as suítes e vereditos dos dois replays em F2. |
+| [checkpoint.md](checkpoint.md) | Nove Checks em `done` e F3 em `pending`. As linhas F1, F2 e F3 apontam para as reproduções abaixo. |
+| `.sdd/logs/20261226-l9c-menos-codigo-e-menos-repeticao/gate-exec-test-20261226-202412-CmjoPO.log` | Suíte do runner no SHA avaliado, com 23 passos e as nove aprovações. |
+| `/tmp/sdd-l9c-qa-r4.C0TWs2/checkpoint.log` | Nove Checks em `0 1`, com dois sensores reaproveitados. |
+| `/tmp/sdd-l9c-qa-r4.C0TWs2/reuso.log`, `/tmp/sdd-l9c-qa-r4.C0TWs2/f1.log`, `/tmp/sdd-l9c-qa-r4.C0TWs2/f2.log` | Replays de reúso, concorrência, captura dupla, isolamento, saída antecipada 124 e invalidação antes da consulta ao Git. |
+| `/tmp/sdd-l9c-qa-r4.C0TWs2/r4-legivel.log`, `/tmp/sdd-l9c-qa-r4.C0TWs2/r4-sem-leitura.log`, `/tmp/sdd-l9c-qa-r4.C0TWs2/r4-falha-rm.log` | Os três cenários de R4, com vereditos e chamadas após a suíte serial vermelha. |
+| `/tmp/sdd-l9c-qa-r4.C0TWs2/f3.log`, `/tmp/sdd-l9c-qa-r4.C0TWs2/f3-confirmacao-0.log`, `/tmp/sdd-l9c-qa-r4.C0TWs2/f3-confirmacao-1.log` | Reprodução repetida de F3, com o controle íntegro e a pasta da fixture identificada na primeira linha. |
 
 ### F1 — Saída 124 antes do prazo tratada como estouro
 
@@ -56,7 +56,7 @@ O ciclo de QA encaminhou dois achados, F1 e F2, ambos corrigidos e retestados. E
 
 **Esperado.** Uma tentativa, zero avisos ou diagnósticos de estouro e rc 1 nos três modos. A expiração real repete uma vez em modo normal e permanece inconclusiva com rc 124 em mutante.
 
-**Reteste.** Em `2ba98acee82694c36238ed1a4ca64e1520de37d2`, o roteiro deu rc 0. Os três stubs registraram `self_exit=124` entre 0,501 s e 0,503 s. Em cada modo a CLI deu rc 1, com uma tentativa e zero avisos ou diagnósticos de estouro. O Check de F1 deu `0 1`.
+**Reteste.** No SHA avaliado, o roteiro deu rc 0. Os três stubs registraram `self_exit=124` entre 0,501 s e 0,503 s. Em cada modo, a CLI deu rc 1, com uma tentativa e nenhum aviso ou diagnóstico de estouro. O Check de F1 deu `0 1`.
 
 ### F2 — A suíte anterior publica depois da invalidação feita pela posterior em série
 
@@ -72,25 +72,53 @@ O ciclo de QA encaminhou dois achados, F1 e F2, ambos corrigidos e retestados. E
 
 **Esperado.** Ambos os replays dão rc 1, com uma chamada de cada sensor, I1 vermelho e I2 verde.
 
-**Reteste.** Em `2ba98acee82694c36238ed1a4ca64e1520de37d2`, com o conserto de `68bccf0d`, o roteiro deu rc 0. A suíte anterior deu rc 0 e sua captura estava ausente quando ela terminou. A posterior em série deu rc 1. O paralelo e o frio deram rc 1, com contagem `1 1` em cada modo, I1 em `1 0` e I2 verde. O Check de F2 deu `0 1` no checkpoint da missão.
+**Reteste.** No SHA avaliado, o roteiro deu rc 0. A suíte anterior deu rc 0 e sua captura estava ausente quando ela terminou. A posterior em série deu rc 1. O paralelo e o frio deram rc 1, com contagem `1 1` em cada modo. I1 imprimiu `1 0` e I2 aprovou na fixture. O Check de F2 deu `0 1`.
 
-F1 e F2 têm reprodução registrada neste handoff. O checkpoint vincula os dois consertos a estas seções.
+### Reteste de R4 — A reserva existe quando a invalidação falha
+
+| Condição durante a suíte serial vermelha | Capturas após a suíte | Replay paralelo | Replay a frio |
+|---|---|---|---|
+| Leitura normal (`DENY_OPEN=0`) | Zero após remoção bem-sucedida. | rc 1, uma chamada do sensor em falha. | rc 1, uma chamada do sensor em falha. |
+| Pasta no modo `300` (`DENY_OPEN=1`) | Duas. A reserva foi criada e a listagem foi recusada. | rc 1, uma chamada do sensor em falha. | rc 1, uma chamada do sensor em falha. |
+| Pasta legível e captura anterior no modo `500` (`FAIL_DELETE_ONLY=1`) | Duas. A reserva foi criada e a remoção retornou 1. | rc 1, uma chamada do sensor em falha. | rc 1, uma chamada do sensor em falha. |
+
+Nos três casos, a suíte em série deu rc 1, I1 da fixture imprimiu `1 0` e I2 aprovou em ambos os replays. No log do runner, a sonda durável de R4 confirma também uma chamada do vizinho a cada replay depois da suíte vermelha e zero chamadas dos dois no controle elegível. O Check de R4 deu `0 1`.
+
+### F3 — A reserva e a invalidação falham na mesma suíte
+
+**Jornada e comando.** Na raiz, rode os comandos abaixo. O roteiro é o de R4 com modo `100` em vez de `300` na pasta de captura.
+
+```bash
+qa_lab=/tmp/sdd-l9c-qa-r4.C0TWs2
+DENY_OPEN=0 TMPDIR="$qa_lab" nice -n 10 bash "$qa_lab/replay-sem-reserva.sh"
+DENY_OPEN=1 TMPDIR="$qa_lab" nice -n 10 bash "$qa_lab/replay-sem-reserva.sh"
+```
+
+Para recriar o roteiro a partir do de R4, aplique `sed 's/chmod 300 "\$REVIEW_KEEP"/chmod 100 "$REVIEW_KEEP"/' /tmp/sdd-l9c-r4.aORyFV/replay-modo.sh` e grave a saída em `replay-sem-reserva.sh` num diretório criado com `mktemp -d`. A reprodução usa os scripts reais em um Git limpo. Uma suíte paralela verde com `SDD_TEST_JOBS=3` publica a captura inicial. Na suíte seguinte, com `SDD_TEST_JOBS=1`, o wrapper de `mkdir` muda a pasta para modo `100` após a validação de `pool_kept`, impedindo criação de entradas e listagem. O stub de `check-templates.sh` restaura o modo `700` durante a suíte e sai com rc 1. No mesmo SHA limpo, o roteiro roda `bash tests/checkpoint-reader.sh --green checkpoint.md` primeiro com `SDD_TEST_JOBS=3`, depois com `SDD_TEST_JOBS=1`.
+
+A fixture durável de R4 em [tests/check-health.sh](../../../tests/check-health.sh#L2390) tem as mesmas etapas. Em uma cópia descartável, trocar `chmod 300` por `chmod 100` no wrapper de `mkdir` exercita F3 com os contadores dos dois sensores.
+
+**Observado.** No controle íntegro, a suíte serial deu rc 1, a captura anterior foi removida e ambos os replays deram rc 1 com uma chamada do sensor em falha. Com modo `100`, o log da suíte serial registra `Permission denied` de `mktemp` e `find`. A suíte deu rc 1 e restou apenas a captura verde anterior, com o mesmo marcador. O replay paralelo deu rc 0, I1 em `0 1` e zero chamadas do sensor em falha. A frio, rc 1, I1 em `1 0` e uma chamada. I2 aprovou nos dois. O roteiro deu rc 0 por concluir a medição. Os mesmos resultados apareceram nas duas execuções do cenário.
+
+**Causa.** Em [tests/run-all.sh](../../../tests/run-all.sh#L555), a falha de `mktemp` deixa `capture` vazia. Quando `find` também falha, o ramo de R4 deixa de publicar, mas já não há uma reserva para tornar a captura antiga inelegível. Restaurada a permissão, o leitor encontra a captura antiga como única no mesmo SHA.
+
+**Esperado.** Após a suíte serial vermelha, os replays paralelo e a frio executam o sensor em falha uma vez e dão rc 1, com I1 em `1 0` e I2 verde. O controle elegível anterior continua com rc 0 e zero novas chamadas. O executor deve observar o vermelho da regressão no sensor da suíte, provar o verde após a correção e repetir a jornada nos dois modos.
 
 ## Boot da próxima fase
 
-A REVIEW começa pelo delta de `68bccf0d` e pela seção F2 acima. Compare a ordem da reserva, da invalidação e da consulta ao Git em `tests/run-all.sh` com a [ADR 0039](../../adr/0039-reuse-green-suite-sensor-output.md). O roteiro `nice -n 10 bash /tmp/sdd-l9c-qa-close.c06kDx/replay-f2.sh` e a sonda durável `surface: a newer serial red suite invalidates an older run still preparing its capture` em `tests/check-health.sh` são os dois pontos de reprodução.
+O EXEC começa pela seção F3 e pela linha `pending` de [checkpoint.md](checkpoint.md). Reproduza a divergência com `DENY_OPEN=1 TMPDIR=/tmp/sdd-l9c-qa-r4.C0TWs2 nice -n 10 bash /tmp/sdd-l9c-qa-r4.C0TWs2/replay-sem-reserva.sh`. Compare F2, R3 e os controles de R4 com o novo log da suíte serial, que tem falhas de reserva e listagem na mesma invalidação, antes dos passos.
 
-Leia [checkpoint.md](checkpoint.md) para comparar F2 com os controles de R1 e R3. `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/checkpoint.md` deve dar `0 1` por célula. O SHA registrado no gate é o da avaliação de QA, anterior ao commit deste handoff.
+Apresente ao dono a reprodução e o diagnóstico antes de redesenhar a invalidação, conforme a regra de recorrência de [00-missao.md](00-missao.md). Na regressão de F3, meça a paridade dos replays e preserve o controle elegível. O handoff retorna à QA após o Check e o reteste da jornada.
 
 ## Pendências / Decisions for a Human
 
-Nenhuma decisão pendente.
+Nenhuma decisão de produto pendente. A intervenção técnica está na linha F3.
 
 ## Riscos e não-feitos
 
-- O limite registrado em R3 para falha do próprio `rm` da captura anterior ficou sem reteste nesta rodada.
-- O catálogo completo de mutação segue reservado ao fim da campanha. A QA confirmou o modo mutante em fixture.
+- A evidência de F3 cobre a perda temporária de leitura e escrita depois da validação de `pool_kept`.
+- O catálogo completo de mutação segue reservado ao fim da campanha. A QA confirmou os comportamentos pertinentes ao prazo em fixtures e no log da suíte do runner.
 
 ## Achados fora de escopo
 
-Nenhum achado fora do escopo nesta rodada.
+A abrangência da redação da ADR 0039 no modo mutante já foi registrada pela REVIEW em [TODO.md](../../../TODO.md), seção Comentário e registro.
