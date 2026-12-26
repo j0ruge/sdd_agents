@@ -134,6 +134,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   verde de 444 s. O dono autorizou aproveitar o resultado (mesmo commit, árvore limpa, só verde). O I3 do L9a
   tentou ler o trecho do sensor no log e saiu depois de 11 consertos em 7 h (`ff563bf3` a `553e967f`, revertidos).
   Direção, pedida pelo dono: voltar mais simples, sem interpretar a célula do Check nem recortar o log
+  RESOLVED by 0cfb81fd
   Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r4.md`
   — descoberto por `claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
