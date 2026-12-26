@@ -1,7 +1,11 @@
 ---
 name: sdd-worker
-description: Orchestrate a signed SDD campaign, resume its planner, or report its next action and budget.
+description: Report SDD worker status, next action and budget, orchestrate a signed campaign, or resume its planner.
 ---
+
+For a status-only request, follow [Status reports](../../commands/sdd-worker.md#status-reports)
+and return without advancing the campaign. Resolve the link from the real path of this
+file when the skill is symlinked.
 
 Resolve the installed `sdd` or `sdd-worker` with `command -v` and `readlink -f`. The parent of
 its `bin/` directory is the SDD kit. Read the kit's `commands/sdd-worker.md` in full and follow it.

@@ -116,8 +116,8 @@
 #   R31 each of the seven acts of the table kept HERE has one heading in the command, and the first
 #       line under it is the literal `sdd-worker allows <campaign-dir> plan --lot <L>` for plan and
 #       `sdd-worker allows <campaign-dir> <act> --mission <mission-dir>` for every other act (R68)
-#   R32 the command writes the five stops (one numbered line each, with the pager and the journal),
-#       the never list and the context rules, each phrase on a line of its own section; the fifth
+#   R32 the command covers read-only status, the five stops (one numbered line each, with the pager
+#       and the journal), the never list and context rules, each in its own section. The fifth
 #       stop names the `campaign US$` line of budget, a measured spend, the lines that measured
 #       nothing are paged under their own names (`next-stop`, `no-ceiling`, `no-spend`), and the
 #       line reaches the pager as `SDD_GATE_WHY="$…"`, never between single quotes (achados #30 and
@@ -4424,12 +4424,17 @@ acts_unpreceded() {
   done
 }
 
-# prose_missing <file> — what three sections do not write. The five stops: exactly five numbered
+# prose_missing <file> — what the command sections do not write. The five stops: exactly five numbered
 # lines, each phrase on one of them, the pager and the journal in the section. The never list and
 # the context rules: each phrase on a bullet of its own section, the last rule naming both verbs a
 # new session resumes from. A phrase found only in another section is missing.
 prose_missing() {
   local s items p ceiling
+  s="$(section "$1" 'Status reports' 2>/dev/null)"
+  for p in 'read-only' 'sdd status <mission> --no-gates' 'CHECKOUT-OWNER' 'sdd run rc=' \
+           '🟢' '🟡' '🔴' '| Stage | Status |' 'Tests' 'Monitoring' 'Next'; do
+    [[ "$s" == *"$p"* ]] || printf 'status: %s\n' "$p"
+  done
   s="$(section "$1" 'The five stops' 2>/dev/null)"
   items="$(grep -E '^[0-9]+\. ' <<< "$s")"
   [ "$(grep -c . <<< "$items")" = 5 ] || printf 'stops: not five numbered lines\n'
@@ -4520,10 +4525,13 @@ else
     'one heading per act whose first line is its allows call, and each sabotaged copy naming its act' "$got"
 fi
 
-# --- R32: the stops, the never list, the context rules ------------------------------------------
+# --- R32: status, the stops, the never list, the context rules ---------------------------------
 got=""
 m="$(prose_missing "$COMMAND")"
 [ -z "$m" ] || got="missing: ${m//$'\n'/, }"
+control 'status runs gates' prose_missing 'status: sdd status <mission> --no-gates' '/^## Status reports$/,/^## /s/ --no-gates//g'
+control 'status has no table' prose_missing 'status: | Stage | Status |' '/^| Stage | Status |$/d'
+control 'no monitoring evidence' prose_missing 'status: Monitoring' '/^## Status reports$/,/^## /s/Monitoring/Other/'
 control 'stop 1 deleted' prose_missing $'stops: not five numbered lines\nstops: 60 minutes' '/60 minutes/d'
 control 'a sixth stop' prose_missing 'stops: not five numbered lines' '/^5\. /a\
 6. **Another.** One more stop.'
@@ -4548,9 +4556,9 @@ control 'why pasted' prose_missing 'stops: SDD_GATE_WHY by variable' "s/SDD_GATE
 control 'why pasted beside the variable' prose_missing 'stops: SDD_GATE_WHY by variable' "/SDD_GATE_WHY=\"\\\$why\"/ s/\$/ SDD_GATE_WHY='<line>'/"
 control 'why pasted between double quotes' prose_missing 'stops: SDD_GATE_WHY by variable' 's/SDD_GATE_WHY="\$why"/SDD_GATE_WHY="<line>"/'
 if [ -z "$got" ]; then
-  pass 'command: the five stops, the never list and the context rules are written'
+  pass 'command: read-only status, the five stops, the never list and the context rules are written'
 else
-  fail 'command: the five stops, the never list and the context rules are written' \
+  fail 'command: read-only status, the five stops, the never list and the context rules are written' \
     'every phrase on a line of its section, and each sabotaged copy naming what it lost' "$got"
 fi
 
@@ -5371,6 +5379,7 @@ CONTEXT.md|docs/worker.md#the-worker|## The worker
 config/schema.md|../docs/worker.md#the-worker|## The worker
 commands/sdd-worker.md|../docs/worker.md#pull-request-readiness|#### Pull request readiness
 docs/worker.md|pipeline.md#checkout-ownership|## Checkout ownership
+docs/worker.md|../commands/sdd-worker.md#status-reports|## Status reports
 LINKS
 }
 

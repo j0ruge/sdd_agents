@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-26
+
+- Answer status requests with a read-only progress table, verified test results,
+  blockers, monitoring evidence and the next action.
+
 ## 2026-12-22
 
 - Preserve the selected mission, the PR procedure arguments, and the full runner stop line
