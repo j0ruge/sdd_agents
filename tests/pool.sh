@@ -131,15 +131,10 @@ pool_kept() {
   printf '%s\n' "$kept"
 }
 
-# Every suite writes into its own directory. The current pointer is replaced in one operation,
-# so a suite that finishes late cannot publish its output as the one from a newer run.
+# The one capture there is. Two mean that suites started together: neither answers.
 pool_kept_run() {
-  local name
-  [ -f "$1/current" ] && [ ! -L "$1/current" ] &&
-    IFS= read -r name < "$1/current" &&
-    [[ "$name" =~ ^run\.[a-zA-Z0-9]{6}$ ]] &&
-    [ -d "$1/$name" ] && [ ! -L "$1/$name" ] || return 1
-  printf '%s/%s\n' "$1" "$name"
+  local -a runs=("$1"/run.*)
+  [ "${#runs[@]}" = 1 ] && [ -d "${runs[0]}" ] && [ ! -L "${runs[0]}" ] && printf '%s\n' "${runs[0]}"
 }
 
 # A Git error leaves no proof of a clean commit.

@@ -2247,27 +2247,9 @@ pool_reuse() (
   git init -q && git config user.name Fixture && git config user.email fixture@example.invalid &&
     git config core.hooksPath /dev/null || exit 1
   if [ "${1:-}" = race ]; then
-    local -x RACE="$WORK/race" RACE_MV RACE_FLOCK
-    RACE_MV="$(command -v mv)" && RACE_FLOCK="$(command -v flock)" || exit 1
-    mkdir -p "$RACE/bin" || exit 1
+    local -x RACE="$WORK/race"
+    mkdir -p "$RACE" || exit 1
     export -f pool_race_wait
-    cat > "$RACE/bin/mv" <<'SHIM'
-#!/usr/bin/env bash
-if [ "${RACE_ROLE:-}" = older ] && [[ "${!#}" = */current ]]; then
-  args=("$@")
-  printf '%s\n' "${args[$#-2]%/current}" > "$RACE/older-publishing"
-  pool_race_wait "$RACE/release-older" || exit 88
-fi
-exec "$RACE_MV" "$@"
-SHIM
-    cat > "$RACE/bin/flock" <<'SHIM'
-#!/usr/bin/env bash
-# Slot locks use -n. For the publication lock, witness actual contention.
-if [ "${RACE_ROLE:-}" = newer ] && [[ "$1" =~ ^[0-9]+$ ]] && ! "$RACE_FLOCK" -n "$@"; then
-  touch "$RACE/newer-waiting"
-fi
-exec "$RACE_FLOCK" "$@"
-SHIM
     cat > "$tree/tests/check-dry-run.sh" <<'STUB'
 #!/usr/bin/env bash
 case "${RACE_ROLE:-}:${0##*/}" in
@@ -2277,13 +2259,12 @@ case "${RACE_ROLE:-}:${0##*/}" in
     printf 'programmed failure in the newer suite\n'
     exit 1 ;;
   older:check-entrypoint.sh)
+    touch "$RACE/older-sensor"
     pool_race_wait "$RACE/release-older-sensor" || exit 88 ;;
 esac
 STUB
     # Hold the oldest capture before its first sensor log can be copied.
     cp "$tree/tests/check-dry-run.sh" "$tree/tests/check-entrypoint.sh" || exit 1
-    chmod +x "$RACE/bin/"* || exit 1
-    export PATH="$RACE/bin:$PATH"
   fi
   table="$tree/checkpoint.md"; wrong="$tree/wrong.md"
   {
@@ -2311,16 +2292,14 @@ STUB
 
   if [ "${1:-}" = race ]; then
     local older newer older_capture older_rc=0 newer_rc=0 replay
-    trap 'touch "$RACE/release-older" "$RACE/release-older-sensor" "$RACE/release-newer"; wait
+    trap 'touch "$RACE/release-older-sensor" "$RACE/release-newer"; wait
           if [ -n "$kept" ]; then rm -rf -- "$kept"; fi' EXIT
     RACE_ROLE=older pool_env 3 "$RACE/older.log" timeout --foreground -k 3 35 "$tree/tests/run-all.sh" > "$RACE/older.out" 2>&1 &
     older=$!
-    pool_race_wait "$RACE/older-publishing" || { cat "$RACE/older.out"; exit 1; }
+    pool_race_wait "$RACE/older-sensor" || { cat "$RACE/older.out"; exit 1; }
+    older_capture="$(pool_kept_run "$kept")" || exit 1
     RACE_ROLE=newer pool_env 3 "$RACE/newer.log" timeout --foreground -k 3 35 "$tree/tests/run-all.sh" > "$RACE/newer.out" 2>&1 &
     newer=$!
-    # On the unfixed suite the newer sensor starts before the older pointer swap.
-    pool_race_wait "$RACE/newer-waiting" "$RACE/newer-sensor" || { cat "$RACE/newer.out"; exit 1; }
-    touch "$RACE/release-older"
     pool_race_wait "$RACE/newer-sensor" || { cat "$RACE/newer.out"; exit 1; }
     touch "$RACE/release-older-sensor"
     wait "$older" || older_rc=$?
@@ -2340,9 +2319,7 @@ STUB
     [ "$replay" = '1 1 1' ] && [ "$rc $calls" = "$replay" ] &&
       grep -qF "I1: expected '0 2', got '1 2'" "$RACE/parallel.out" &&
       grep -qF "I1: expected '0 2', got '1 2'" "$out" || { cat "$RACE/parallel.out" "$out"; exit 1; }
-    older_capture="$(cat "$RACE/older-publishing")" || exit 1
-    [[ "$older_capture" == "$kept"/run.* ]] && [ ! -e "$older_capture" ] ||
-      { printf 'older capture was not identified and removed\n'; exit 1; }
+    [ ! -e "$older_capture" ] || { printf 'the older capture is still there\n'; exit 1; }
     exit 0
   fi
 
@@ -2367,6 +2344,15 @@ STUB
     reuse_replay "$table"
     printf 'after ordinary failure: rc %s, calls %s\n' "$rc" "$calls"
     [ "$rc $calls" = '0 1 1' ] || { cat "$out"; exit 1; }
+    exit 0
+  fi
+
+  if [ "${1:-}" = twin ]; then
+    reuse_run "$tree/tests/run-all.sh"
+    [ "$rc" = 0 ] && cp -r -- "$(pool_kept_run "$kept")" "$kept/run.twin00" || { cat "$out"; exit 1; }
+    POOL_RED="$sensor" reuse_replay "$table"
+    printf 'two captures: rc %s, calls %s\n' "$rc" "$calls"
+    [ "$rc $calls" = '1 1 1' ] || { cat "$out"; exit 1; }
     exit 0
   fi
 
@@ -2450,6 +2436,13 @@ if [ -z "${SDD_MUTANT:-}" ]; then
     pass "$RACE_DESC"
   else
     fail "$RACE_DESC" 'older rc 0, newer rc 1, both replays rc 1 with one call per sensor' "$RACE_REPORT"
+  fi
+  TWIN_DESC='surface: two suite captures at once answer no Check'
+  if TWIN_REPORT="$(pool_reuse twin 2>&1)"; then
+    printf '  %s\n' "$TWIN_REPORT"
+    pass "$TWIN_DESC"
+  else
+    fail "$TWIN_DESC" 'rc 1 with one call per sensor' "$TWIN_REPORT"
   fi
   CHECKOUT_DESC='surface: a green suite cannot answer Checks of another checkout'
   if CHECKOUT_REPORT="$(pool_reuse checkout 2>&1)"; then
