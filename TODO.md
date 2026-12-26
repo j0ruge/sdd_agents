@@ -77,6 +77,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   planner, kaizen e o `commands/sdd-plan.md`. Nada diz onde procurar a primeira ocorrência de um achado visto uma
   vez. Apontado pelo CodeRabbit no PR #647. Direção: na mesma mudança, escrever nos chapéus as regras do dono de
   2026-12-25, menor mudança primeiro e achado sem projeto real se ignora
+  RESOLVED by 4520c280
   — found by `sdd-planner` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-24)
 
 - [ ] **O `pr-ready` só aceita a conversa fechada que diz "Fixed in", até quando nada foi consertado** —
