@@ -106,3 +106,7 @@
 - 2026-12-26 18:08 · `R2` · Controle íntegro restaurado sob os mesmos limites, rc 0 e uma aprovação. A suíte `nice -n 10 bash tests/run-all.sh` deu rc 0 em 431 s, `suite green`, 23 passos e as seis aprovações. Árvore 29ca61ac16cb6e6ea38d0453456f4edf9c8089ff do commit c53dc75d6b58da6f8e35abbb5babdc634038c099. Saídas em /tmp/sdd-l9c-r2.UmiZ2y.
 - 2026-12-26 18:23 · `QA` · QA após R2 em 758bf22a. Suíte do runner verde, seis Checks em 0 1 e retestes de F1, R1 e R2 aprovados. Evidências em 30-handoff-qa.md.
 - 2026-12-26 18:39 · `R3` · Achado #1 de `40-review-r2.md`. Falhar ao abrir ou adquirir o lock de publicação permitiu replay paralelo rc 0 com zero chamadas após suíte vermelha. O replay a frio deu rc 1 e uma chamada. As duas reproduções estão no relatório.
+- 2026-12-26 18:48 · `R3` · Redesenho com o sim do dono, no lugar do terceiro conserto no mesmo trecho. A corrida parou às 18:46, antes de a sessão do R3 editar arquivos. Saem o ponteiro `current` e a trava. As sondas de reúso rodaram sozinhas em cópia, rc 0, com captura dupla em rc 1 e uma chamada por sensor.
+- 2026-12-26 18:48 · `R3` · R3 sabotage: aceitar mais de uma captura → sonda da captura dupla vermelha, rc 0 e zero chamadas.
+- 2026-12-26 18:48 · `R3` · R3 sabotage: manter a captura anterior e aceitar mais de uma → R1 vermelho, replay paralelo rc 0 com zero chamadas e a frio rc 1.
+- 2026-12-26 18:48 · `R3` · Limite declarado: se o próprio `rm` da captura anterior falhar, ela fica. A pasta é do usuário, com modo 700, e `pool_kept` recusa a que não for gravável.

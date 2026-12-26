@@ -16,13 +16,13 @@ gate: "`nice -n 10 bash tests/run-all.sh` na árvore `29ca61ac16cb6e6ea38d045345
 
 A suíte verde fornece aos Checks a saída elegível do mesmo checkout e commit.
 Quatro chapéus orientam mudanças simples e sete pontos de entrada aplicam a regra de admissão.
-O F1 restringiu a repetição à expiração comprovada. R1 corrigiu a publicação concorrente e R2 mede o isolamento entre checkouts limpos de mesmo SHA.
-A suíte integrada passou com as seis sondas. O reteste seguinte parte do checkpoint.
+O F1 restringiu a repetição à expiração comprovada. R3 trocou o ponteiro e a trava de R1 por uma captura única, e R2 mede o isolamento entre checkouts limpos de mesmo SHA.
+A suíte integrada passou com as seis sondas em R2. A de R3 roda no preflight do relançamento. O reteste seguinte parte do checkpoint.
 
 ## Estado do repo
 
 - **Branch** `feat/l9c-menos-codigo-e-menos-repeticao`.
-- **Último commit de implementação** `c53dc75d`, sonda de isolamento entre checkouts.
+- **Último commit de implementação** `88ca5fb9`, captura única no lugar do ponteiro e da trava.
 - **Working tree** com a mudança de R2 no índice durante a suíte. A árvore testada corresponde à do commit de R2.
 - **Suíte** `nice -n 10 bash tests/run-all.sh` → `suite green`, rc 0 em 431 s, 23 passos.
 - **E2E** `E2E_CMD` vazio. As jornadas usam as fixtures da suíte.
@@ -45,6 +45,10 @@ A suíte integrada passou com as seis sondas. O reteste seguinte parte do checkp
 - `2bb0a4a1` — R1 serializa a troca do ponteiro e a invalidação da publicação anterior por checkout. Na fixture concorrente, a suíte anterior terminou com rc 0 e a posterior com rc 1. Os replays paralelo e a frio devolveram rc 1 e chamaram cada sensor uma vez.
 - `c53dc75d` — R2 roda a suíte no checkout de origem e avalia os mesmos Checks em dois checkouts limpos de mesmo SHA e diretório comum do Git. A origem deu rc 0 sem novas chamadas. O segundo deu rc 1, chamou cada sensor uma vez e mostrou a falha programada de I1. I2 permaneceu verde.
 - Na base `fb8cf799`, a suíte deu rc 0 e a contagem da aprovação de R2 foi zero. Na cópia com a chave de reúso baseada no diretório comum do Git, o segundo checkout deu rc 0 sem chamadas e a nova sonda reprovou.
+
+### Redesenho após a REVIEW r2
+
+- `88ca5fb9` — R3 substitui o mecanismo de R1. A suíte nova apaga as capturas anteriores antes de começar, e duas capturas juntas não respondem. O diff tira 22 linhas líquidas de três arquivos, com a sonda nova incluída. Os roteiros de falha da trava de `40-review-r2.md` perdem o alvo, porque a trava saiu. A QA deve repetir a jornada concorrente de `40-review-r1.md` e a captura dupla da sonda.
 
 ## Artefatos
 
