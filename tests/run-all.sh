@@ -548,12 +548,20 @@ elif [ "$LIST_ONLY" = 1 ]; then
 else
   pool_init || exit 2
   SENSOR_OUT=''
-  # A new suite removes every earlier capture, so a suite still running loses its own and cannot
-  # publish it, and a red, serial or dirty run leaves nothing to reuse.
-  if [ -z "${SDD_MUTANT:-}" ] && kept="$(pool_kept "$ROOT")" && rm -rf -- "$kept" &&
-     [ "$POOL_JOBS" -gt 1 ] && started_at="$(pool_clean_commit "$ROOT")" &&
+  # Reserve this run's directory before invalidating other captures or asking Git. A later
+  # suite, even in serial, can then remove it while this one is still checking the tree.
+  if [ -z "${SDD_MUTANT:-}" ] && kept="$(pool_kept "$ROOT")" &&
      { mkdir -m 700 -- "$kept" 2>/dev/null || [ -d "$kept" ]; }; then
-    SENSOR_OUT="$(mktemp -d "$kept/run.XXXXXX")" || SENSOR_OUT=''
+    capture="$(mktemp -d "$kept/run.XXXXXX")" || capture=''
+    SENSOR_OUT="$capture"
+    for previous in "$kept"/run.*; do
+      [ "$previous" = "$capture" ] || rm -rf -- "$previous" || SENSOR_OUT=''
+    done
+    if [ -n "$SENSOR_OUT" ] &&
+       { [ "$POOL_JOBS" -le 1 ] || ! started_at="$(pool_clean_commit "$ROOT")"; }; then
+      rmdir -- "$SENSOR_OUT" 2>/dev/null || true
+      SENSOR_OUT=''
+    fi
   fi
   if [ "$POOL_JOBS" -gt 1 ]; then
     steps_beside

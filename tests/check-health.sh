@@ -2246,8 +2246,8 @@ pool_reuse() (
   CDPATH='' cd "$tree" || exit 1
   git init -q && git config user.name Fixture && git config user.email fixture@example.invalid &&
     git config core.hooksPath /dev/null || exit 1
-  if [ "${1:-}" = race ]; then
-    local -x RACE="$WORK/race"
+  if [[ "${1:-}" = race || "${1:-}" = preparing ]]; then
+    local -x RACE="$WORK/$1"
     mkdir -p "$RACE" || exit 1
     export -f pool_race_wait
     cat > "$tree/tests/check-dry-run.sh" <<'STUB'
@@ -2290,15 +2290,40 @@ STUB
     calls="$(grep -cxF "$sensor" <<< "$calls" || true) $(grep -cxF "$neighbor" <<< "$calls" || true)"
   }
 
-  if [ "${1:-}" = race ]; then
-    local older newer older_capture older_rc=0 newer_rc=0 replay
+  if [[ "${1:-}" = race || "${1:-}" = preparing ]]; then
+    local older newer older_capture='' older_rc=0 newer_rc=0 replay
+    local older_barrier=older-sensor newer_jobs=3
+    if [ "$1" = preparing ]; then
+      older_barrier='older-status'; newer_jobs=1
+      reuse_run "$tree/tests/run-all.sh"
+      [ "$rc" = 0 ] && cache="$(pool_kept_run "$kept")" &&
+        [ "$(cat "$cache/head")" = "$base" ] || { cat "$out"; exit 1; }
+      local -x RACE_GIT
+      RACE_GIT="$(command -v git)" || exit 1
+      mkdir "$RACE/bin" || exit 1
+      cat > "$RACE/bin/git" <<'SHIM'
+#!/usr/bin/env bash
+if [ "${RACE_ROLE:-}" = older ] && [ "${3:-}" = status ] &&
+   [ "${4:-}" = --porcelain ] && [ ! -e "$RACE/older-status" ]; then
+  touch "$RACE/older-status"
+  pool_race_wait "$RACE/release-older-sensor" || exit 88
+fi
+exec "$RACE_GIT" "$@"
+SHIM
+      chmod +x "$RACE/bin/git" || exit 1
+      export PATH="$RACE/bin:$PATH"
+    fi
     trap 'touch "$RACE/release-older-sensor" "$RACE/release-newer"; wait
           if [ -n "$kept" ]; then rm -rf -- "$kept"; fi' EXIT
     RACE_ROLE=older pool_env 3 "$RACE/older.log" timeout --foreground -k 3 35 "$tree/tests/run-all.sh" > "$RACE/older.out" 2>&1 &
     older=$!
-    pool_race_wait "$RACE/older-sensor" || { cat "$RACE/older.out"; exit 1; }
-    older_capture="$(pool_kept_run "$kept")" || exit 1
-    RACE_ROLE=newer pool_env 3 "$RACE/newer.log" timeout --foreground -k 3 35 "$tree/tests/run-all.sh" > "$RACE/newer.out" 2>&1 &
+    pool_race_wait "$RACE/$older_barrier" || { cat "$RACE/older.out"; exit 1; }
+    if [ "$1" = race ]; then
+      older_capture="$(pool_kept_run "$kept")" || exit 1
+    else
+      [ ! -e "$cache" ] && [ ! -e "$RACE/older-sensor" ] || exit 1
+    fi
+    RACE_ROLE=newer pool_env "$newer_jobs" "$RACE/newer.log" timeout --foreground -k 3 35 "$tree/tests/run-all.sh" > "$RACE/newer.out" 2>&1 &
     newer=$!
     pool_race_wait "$RACE/newer-sensor" || { cat "$RACE/newer.out"; exit 1; }
     touch "$RACE/release-older-sensor"
@@ -2318,7 +2343,9 @@ STUB
     printf 'cold replay: rc %s, calls %s\n' "$rc" "$calls"
     [ "$replay" = '1 1 1' ] && [ "$rc $calls" = "$replay" ] &&
       grep -qF "I1: expected '0 2', got '1 2'" "$RACE/parallel.out" &&
-      grep -qF "I1: expected '0 2', got '1 2'" "$out" || { cat "$RACE/parallel.out" "$out"; exit 1; }
+      grep -qF "I1: expected '0 2', got '1 2'" "$out" &&
+      grep -qF "I2 is green (prints '0 2', rc 0)" "$RACE/parallel.out" &&
+      grep -qF "I2 is green (prints '0 2', rc 0)" "$out" || { cat "$RACE/parallel.out" "$out"; exit 1; }
     [ ! -e "$older_capture" ] || { printf 'the older capture is still there\n'; exit 1; }
     exit 0
   fi
@@ -2436,6 +2463,13 @@ if [ -z "${SDD_MUTANT:-}" ]; then
     pass "$RACE_DESC"
   else
     fail "$RACE_DESC" 'older rc 0, newer rc 1, both replays rc 1 with one call per sensor' "$RACE_REPORT"
+  fi
+  PREPARING_DESC='surface: a newer serial red suite invalidates an older run still preparing its capture'
+  if PREPARING_REPORT="$(pool_reuse preparing 2>&1)"; then
+    printf '  %s\n' "$(tr '\n' ';' <<< "$PREPARING_REPORT")"
+    pass "$PREPARING_DESC"
+  else
+    fail "$PREPARING_DESC" 'older rc 0, newer rc 1, both replays rc 1 with one call per sensor' "$PREPARING_REPORT"
   fi
   TWIN_DESC='surface: two suite captures at once answer no Check'
   if TWIN_REPORT="$(pool_reuse twin 2>&1)"; then
