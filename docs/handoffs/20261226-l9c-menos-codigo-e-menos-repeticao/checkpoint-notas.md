@@ -110,3 +110,4 @@
 - 2026-12-26 18:48 · `R3` · R3 sabotage: aceitar mais de uma captura → sonda da captura dupla vermelha, rc 0 e zero chamadas.
 - 2026-12-26 18:48 · `R3` · R3 sabotage: manter a captura anterior e aceitar mais de uma → R1 vermelho, replay paralelo rc 0 com zero chamadas e a frio rc 1.
 - 2026-12-26 18:48 · `R3` · Limite declarado: se o próprio `rm` da captura anterior falhar, ela fica. A pasta é do usuário, com modo 700, e `pool_kept` recusa a que não for gravável.
+- 2026-12-26 19:12 · `F2` · Após R3, os sete Checks deram `0 1` e F1 passou no reteste. A reprodução na seção F2 de `30-handoff-qa.md` mostrou replay paralelo rc 0 sem chamadas após a suíte posterior vermelha em série. A frio, rc 1 e uma chamada de cada sensor. F2 aberto para EXEC.

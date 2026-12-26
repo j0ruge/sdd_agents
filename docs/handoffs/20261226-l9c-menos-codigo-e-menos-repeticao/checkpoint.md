@@ -1,6 +1,6 @@
 ---
 missao: 20261226-l9c-menos-codigo-e-menos-repeticao
-atualizado: 2026-12-26 18:48
+atualizado: 2026-12-26 19:12
 ---
 
 # Checkpoint — Menos código e menos repetição
@@ -16,6 +16,7 @@ atualizado: 2026-12-26 18:48
 | R1 | Impedir falso verde quando uma suíte posterior vermelha disputa a publicação com uma anterior verde. Repetir a jornada concorrente de `40-review-r1.md` | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    surface: a newer red suite invalidates an older concurrent run$' <<< "$o"); echo "$r $n"` → `0 1` | done | 2bb0a4a1 |
 | R2 | Medir o isolamento do reúso entre dois checkouts limpos com o mesmo SHA. Repetir a jornada de isolamento de `40-review-r1.md` | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    surface: a green suite cannot answer Checks of another checkout$' <<< "$o"); echo "$r $n"` → `0 1` | done | c53dc75d |
 | R3 | Trocar o ponteiro e a trava de publicação por uma captura única. A suíte nova apaga as anteriores, e duas capturas juntas não respondem. Fecha o achado de `40-review-r2.md` sem trava que possa falhar | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    surface: two suite captures at once answer no Check$' <<< "$o"); echo "$r $n"` → `0 1` | done | 88ca5fb9 |
+| F2 | Impedir que uma suíte anterior ainda preparando a captura responda depois de uma posterior vermelha em série. Repetir os replays paralelo e a frio de `30-handoff-qa.md`, seção F2 | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    surface: a newer serial red suite invalidates an older run still preparing its capture$' <<< "$o"); echo "$r $n"` → `0 1` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
