@@ -104,3 +104,4 @@
 - 2026-12-26 18:08 · `R2` · R2 sabotage: omitir a aprovação → a célula R2 voltou a 0 0.
 - 2026-12-26 18:08 · `R2` · R2 sabotage: omitir a chamada de falha no mundo de chave compartilhada → a sonda reduzida perdeu o rc 1 e a célula ainda reprovou com 0 0.
 - 2026-12-26 18:08 · `R2` · Controle íntegro restaurado sob os mesmos limites, rc 0 e uma aprovação. A suíte `nice -n 10 bash tests/run-all.sh` deu rc 0 em 431 s, `suite green`, 23 passos e as seis aprovações. Árvore 29ca61ac16cb6e6ea38d0453456f4edf9c8089ff do commit c53dc75d6b58da6f8e35abbb5babdc634038c099. Saídas em /tmp/sdd-l9c-r2.UmiZ2y.
+- 2026-12-26 18:23 · `QA` · QA após R2 em 758bf22a. Suíte do runner verde, seis Checks em 0 1 e retestes de F1, R1 e R2 aprovados. Evidências em 30-handoff-qa.md.
