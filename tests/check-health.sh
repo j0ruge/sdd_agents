@@ -2370,6 +2370,28 @@ STUB
     exit 0
   fi
 
+  if [ "${1:-}" = checkout ]; then
+    local other="$WORK/reuse-other"
+    # A linked worktree shares the common Git directory and commit, but needs its own suite proof.
+    git worktree add -q --detach "$other" "$base" || exit 1
+    [ "$(pool_clean_commit "$tree")" = "$base" ] &&
+      [ "$(pool_clean_commit "$other")" = "$base" ] || exit 1
+
+    reuse_run "$tree/tests/run-all.sh"
+    [ "$rc" = 0 ] || { cat "$out"; exit 1; }
+    local -x POOL_RED="$sensor"
+    reuse_replay "$table"
+    printf 'source checkout: rc %s, calls %s\n' "$rc" "$calls"
+    [ "$rc $calls" = '0 0 0' ] || { cat "$out"; exit 1; }
+
+    reuse_replay "$other/checkpoint.md"
+    printf 'other checkout: rc %s, calls %s\n' "$rc" "$calls"
+    [ "$rc $calls" = '1 1 1' ] && grep -qF "I1: expected '0 2', got '1 2'" "$out" &&
+      grep -qF "I2 is green (prints '0 2', rc 0)" "$out" || { cat "$out"; exit 1; }
+    exit 0
+  fi
+
+  [ -z "${1:-}" ] || exit 1
   reuse_replay "$table"
   printf 'cold: rc %s, calls %s\n' "$rc" "$calls"
   [ "$rc $calls" = '0 1 1' ] || { cat "$out"; exit 1; }
@@ -2428,6 +2450,13 @@ if [ -z "${SDD_MUTANT:-}" ]; then
     pass "$RACE_DESC"
   else
     fail "$RACE_DESC" 'older rc 0, newer rc 1, both replays rc 1 with one call per sensor' "$RACE_REPORT"
+  fi
+  CHECKOUT_DESC='surface: a green suite cannot answer Checks of another checkout'
+  if CHECKOUT_REPORT="$(pool_reuse checkout 2>&1)"; then
+    printf '  %s\n' "$(tr '\n' ';' <<< "$CHECKOUT_REPORT")"
+    pass "$CHECKOUT_DESC"
+  else
+    fail "$CHECKOUT_DESC" 'same clean SHA, source rc 0 with no calls, other rc 1 with one call per sensor' "$CHECKOUT_REPORT"
   fi
   RETRY_REUSE=0
   if RETRY_REPORT="$(pool_reuse retry 2>&1)"; then
