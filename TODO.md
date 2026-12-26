@@ -117,6 +117,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
+- [ ] **A ADR 0039 inclui mutantes na invalidação de capturas da suíte** —
+  `docs/adr/0039-reuse-green-suite-sensor-output.md:23` (`Each suite reserves`) — a regra descrita também abrange
+  mutantes. Na fixture da r3, `SDD_MUTANT=1` deu rc 0 e conservou a única captura anterior. Direção: delimitar
+  a regra à suíte normal e explicitar a exceção para a leitura operacional.
+  Fonte: `docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/40-review-r3.md`
+  — descoberto por `sdd-reviewer` na missão `20261226-l9c-menos-codigo-e-menos-repeticao` (2026-12-26)
+
 - [ ] **Documentar as quatro verificações da retro do worker Codex** —
   `commands/sdd-worker.md:502` (`before pushing`) — o piloto de j0ruge/skills#12 mostrou quatro lacunas.
   Em revisão pontual, `--max-phases 1` saiu 0 com REVIEW em B. Ler o veredito de `sdd why <missão> REVIEW`.
