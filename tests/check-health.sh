@@ -1725,8 +1725,17 @@ printf 'pass\n' > "$FAILFAST/bin/sdd-coordination.py"
 cp "$ROOT/tests/run-all.sh" "$FAILFAST/tests/run-all.sh"
 cp "$ROOT/tests/isolate-git.sh" "$ROOT/tests/pool.sh" "$FAILFAST/tests/"
 for f in "$ROOT"/tests/check-*.sh; do
-  printf '#!/usr/bin/env bash\necho "${0##*/}" >> "$FAILFAST_LOG"\n[ "${0##*/}" != "${FAILFAST_SLOW:-}" ] || exec sleep 30\n[ "${0##*/}" != "${FAILFAST_124:-}" ] || exit 124\n[ "${0##*/}" != "${FAILFAST_RED:-}" ]\n' \
-    > "$FAILFAST/tests/$(basename -- "$f")"
+  cat > "$FAILFAST/tests/${f##*/}" <<'STUB'
+#!/usr/bin/env bash
+n="${0##*/}"
+echo "$n" >> "$FAILFAST_LOG"
+if [ "$n" = "${FAILFAST_SLOW:-}" ] &&
+   { [ -z "${FAILFAST_RECOVER:-}" ] || [ "$(grep -cxF "$n" "$FAILFAST_LOG")" = 1 ]; }; then
+  exec sleep 30
+fi
+[ "$n" != "${FAILFAST_124:-}" ] || exit 124
+[ "$n" != "${FAILFAST_RED:-}" ]
+STUB
 done
 chmod +x "$FAILFAST/bin/sdd" "$FAILFAST"/tests/*.sh
 [ -x "$FAILFAST/tests/$FAILFAST_RED" ] \
@@ -1893,15 +1902,20 @@ timeout_world() { # timeout_world <dir> <sed expression> — a FAILFAST copy who
   ! cmp -s "$ROOT/tests/run-all.sh" "$1/tests/run-all.sh" \
     || broken "timeout probe: the sed '$2' changed nothing in run-all.sh — the step table moved and the probe sabotages nothing"
 }
-timeout_run() { # timeout_run <dir> <slow sensor or empty> [sensor exiting 124 at once] — plain mode; PUBLISHES TIMEOUT_RC / TIMEOUT_STEPS / TIMEOUT_OUT
+timeout_run() { # timeout_run <dir> <slow sensor or empty> [sensor exiting 124 at once] [red sensor] — plain mode; PUBLISHES TIMEOUT_RC / TIMEOUT_STEPS / TIMEOUT_OUT
   local log="$1.log"
   : > "$log"; TIMEOUT_RC=0; TIMEOUT_OUT="$log.out"
-  env -u SDD_TPL_SELFTEST_CHILD -u SDD_MUTANT -u SDD_MUTANT_FIRST SDD_TEST_JOBS=1 FAILFAST_LOG="$log" FAILFAST_RED= FAILFAST_SLOW="$2" FAILFAST_124="${3:-}" \
+  env -u SDD_TPL_SELFTEST_CHILD -u SDD_MUTANT -u SDD_MUTANT_FIRST SDD_TEST_JOBS=1 FAILFAST_LOG="$log" FAILFAST_RED="${4:-}" FAILFAST_SLOW="$2" FAILFAST_124="${3:-}" \
     "$1/tests/run-all.sh" > "$TIMEOUT_OUT" 2>&1 || TIMEOUT_RC=$?
   TIMEOUT_STEPS="$(cat "$log")"
 }
 
 timeout_world "$WORK/slow" "s/^\(  \"$TIMEOUT_STEP_NAME\")\) echo [0-9][0-9]* ;;\$/\1 echo 1 ;;/"
+# The recovery world needs a green lint step as well as green sensors.
+for helper in sdd-link-agents sdd-worker; do
+  cp "$WORK/slow/bin/sdd" "$WORK/slow/bin/$helper" || broken "timeout probe: cannot stub $helper"
+done
+cp "$ROOT/tests/app-probe-fixture.sh" "$WORK/slow/tests/" || broken 'timeout probe: cannot copy the app fixture'
 SLOW_T0=$SECONDS
 timeout_run "$WORK/slow" "$TIMEOUT_STEP_FILE" "$EARLY_124_FILE"
 SLOW_T=$((SECONDS - SLOW_T0))
@@ -1914,6 +1928,36 @@ else
   fail 'surface: a step that outlives its timeout is red and named, and the suite goes on' \
        "rc 1, ONE timeout line — '$TIMEOUT_STEP_NAME timed out after 1 s', none for $EARLY_124_FILE's own 124 —, steps run after $TIMEOUT_STEP_FILE, well under the stub's 30 s" \
        "rc $TIMEOUT_RC in ${SLOW_T}s, steps: $(tr '\n' ' ' <<< "$TIMEOUT_STEPS"), timeout line: $(grep -c 'timed out after' "$TIMEOUT_OUT" || true)"
+fi
+
+timeout_counts() { # timeout_counts <steps> <output> <sensor> — attempts and warnings
+  printf '%s %s' "$(grep -cxF "$3" <<< "$1" || true)" "$(grep -cF 'retrying (2/2)' <<< "$2" || true)"
+}
+
+RETRY_SERIAL=1
+if [ -z "${SDD_MUTANT:-}" ]; then
+  RETRY_SERIAL=0
+  while read -r world slow recover early red expected; do
+    sensor="$TIMEOUT_STEP_FILE"
+    [ "$early" = - ] || sensor="$EARLY_124_FILE"
+    start=$SECONDS
+    FAILFAST_RECOVER="${recover#-}" timeout_run "$WORK/slow" "${slow#-}" "${early#-}" "${red#-}"
+    observed="$TIMEOUT_RC $(timeout_counts "$TIMEOUT_STEPS" "$(cat "$TIMEOUT_OUT")" "$sensor")"
+    printf '  retry %s: rc, attempts, warnings = %s in %s s\n' "$world" "$observed" "$((SECONDS - start))"
+    if [ "$observed" != "$expected" ] ||
+       [ "$(grep -cxF "$CENSUS_STEP_FILE" <<< "$TIMEOUT_STEPS" || true)" != 1 ] ||
+       { [ "$TIMEOUT_RC" = 1 ] && ! grep -qF '1 suite(s) failed' "$TIMEOUT_OUT"; }; then
+      RETRY_SERIAL=1
+      cat "$TIMEOUT_OUT"
+    fi
+  done <<CASES
+green - - - - 0 1 0
+recovered $TIMEOUT_STEP_FILE yes - - 0 2 1
+expired $TIMEOUT_STEP_FILE - - - 1 2 1
+retry-red $TIMEOUT_STEP_FILE yes - $TIMEOUT_STEP_FILE 1 2 1
+red - - - $TIMEOUT_STEP_FILE 1 1 0
+early-124 - - $EARLY_124_FILE - 1 1 0
+CASES
 fi
 
 timeout_world "$WORK/census" "/^  \"$CENSUS_STEP_NAME\")/d"
@@ -2021,6 +2065,10 @@ n="${0##*/}${1:+ $1}"
 printf '+%s|%s|%s|%s|%s|%s\n' "$n" "${SDD_STATE_DIR:-unset}" "${SDD_TEST_JOBS:-unset}" \
   "$(awk '/^SigIgn:/ { print $2 }' /proc/self/status)" "$(find "/proc/$$/fd" -lname '*/slot.*' | grep -c .)" \
   "$(nice)" >> "$POOL_LOG"
+if [ "$n" = "${POOL_RECOVER:-}" ] && [ "$(grep -cF "+$n|" "$POOL_LOG")" = 1 ]; then
+  printf '  ok    partial output of %s\n' "$n"
+  exec sleep 30
+fi
 printf '  ok    out of %s\n' "$n"
 printf '  ok    err of %s\n' "$n" >&2
 # The subshell that writes the verdict is two above timeout. One at a time that pid would be this
@@ -2071,7 +2119,7 @@ if [ "$POOL_THREE_RC" = "$POOL_SERIAL_RC" ] && cmp -s "$WORK/pool-serial.out" "$
   pass 'surface: side by side the suite prints what it prints one at a time, with the same steps and rc'
 else
   fail 'surface: side by side the suite prints what it prints one at a time, with the same steps and rc' \
-       "rc $POOL_SERIAL_RC, each step once, and the output of the serial run byte by byte" \
+       "rc $POOL_SERIAL_RC, same attempt counts, and the output of the serial run byte by byte" \
        "rc $POOL_THREE_RC, $(diff "$WORK/pool-serial.out" "$WORK/pool-three.out" | head -n 6 | tr '\n' ' ')"
 fi
 # The timed-out stub never logs its end, so it counts as alive to the last: the peak is read on a
@@ -2179,7 +2227,7 @@ fi
 # The real suite and Check reader share a clean Git fixture. The stubs and the witness count
 # invocations independently of the reader's announcements and keep the outer pool out of it.
 pool_reuse() (
-  local tree="$WORK/pool-reuse" log="$WORK/reuse.log" out="$WORK/reuse.out"
+  local tree="$WORK/pool-reuse-${1:-plain}" log="$WORK/reuse.log" out="$WORK/reuse.out"
   local table wrong kept='' cache base rc=0 calls world wanted
   local sensor="$TIMEOUT_STEP_FILE" neighbor=check-gates.sh
   cp -r "$POOL" "$tree" || exit 1
@@ -2211,6 +2259,30 @@ pool_reuse() (
     calls="$(pool_names "$log")"
     calls="$(grep -cxF "$sensor" <<< "$calls" || true) $(grep -cxF "$neighbor" <<< "$calls" || true)"
   }
+
+  if [ "${1:-}" = retry ]; then
+    local start=$SECONDS
+    POOL_RECOVER="$sensor" reuse_run "$tree/tests/run-all.sh"
+    calls="$(pool_names "$log")"
+    wanted="$rc $(timeout_counts "$calls" "$(cat "$out")" "$sensor") $(grep -cxF "$neighbor" <<< "$calls" || true)"
+    printf 'parallel recovered: rc, attempts, warnings, neighbor = %s in %s s\n' "$wanted" "$((SECONDS - start))"
+    [ "$wanted" = '0 2 1 1' ] &&
+      [ "$(grep -F "+$sensor|" "$log" | sort -u | wc -l)" = 1 ] &&
+      grep -qF "$TIMEOUT_STEP_NAME exceeded its 1 s timeout, retrying (2/2)" "$out" &&
+      grep -qxF "  ok    partial output of $sensor" "$out" || { cat "$out"; exit 1; }
+    reuse_replay "$wrong"
+    printf 'after recovery: rc %s, calls %s\n' "$rc" "$calls"
+    [ "$rc $calls" = '1 1 0' ] && grep -qF "I1: expected '0 3', got '0 2'" "$out" &&
+      grep -qF "I2 is green (prints '0 2', rc 0)" "$out" || { cat "$out"; exit 1; }
+
+    POOL_RED="$sensor" reuse_run "$tree/tests/run-all.sh"
+    calls="$(pool_names "$log")"
+    [ "$rc $(timeout_counts "$calls" "$(cat "$out")" "$sensor")" = '1 1 0' ] || { cat "$out"; exit 1; }
+    reuse_replay "$table"
+    printf 'after ordinary failure: rc %s, calls %s\n' "$rc" "$calls"
+    [ "$rc $calls" = '0 1 1' ] || { cat "$out"; exit 1; }
+    exit 0
+  fi
 
   reuse_replay "$table"
   printf 'cold: rc %s, calls %s\n' "$rc" "$calls"
@@ -2263,6 +2335,13 @@ if [ -z "${SDD_MUTANT:-}" ]; then
     pass "$REUSE_DESC"
   else
     fail "$REUSE_DESC" 'same clean verdict, 0 extra calls on reuse, 1 per fallback' "$REUSE_REPORT"
+  fi
+  RETRY_REUSE=0
+  if RETRY_REPORT="$(pool_reuse retry 2>&1)"; then
+    printf '  %s\n' "$(tr '\n' ';' <<< "$RETRY_REPORT")"
+  else
+    RETRY_REUSE=1
+    printf '  retry reuse: %s\n' "$RETRY_REPORT"
   fi
 fi
 
@@ -2628,12 +2707,25 @@ timeout_mutant_run "" "$EARLY_124_FILE"
 if [ "$MUT_SLOW_RC" = 124 ] && grep -qF "  ✗ $TIMEOUT_STEP_NAME timed out after 1 s" <<< "$MUT_SLOW_OUT" \
    && [ "$(tail -n 1 <<< "$MUT_SLOW_STEPS")" = "$TIMEOUT_STEP_FILE" ] \
    && [ "$TIMEOUT_RC" = 1 ] && ! grep -qF 'timed out after' "$TIMEOUT_OUT" \
-   && [ "$(tail -n 1 <<< "$TIMEOUT_STEPS")" = "$EARLY_124_FILE" ]; then
+   && [ "$(tail -n 1 <<< "$TIMEOUT_STEPS")" = "$EARLY_124_FILE" ] \
+   && [ "$(timeout_counts "$MUT_SLOW_STEPS" "$MUT_SLOW_OUT" "$TIMEOUT_STEP_FILE")" = '1 0' ] \
+   && [ "$(timeout_counts "$TIMEOUT_STEPS" "$(cat "$TIMEOUT_OUT")" "$EARLY_124_FILE")" = '1 0' ]; then
+  RETRY_MUTANT=0
   pass 'surface: inside a mutant a timeout is not a kill'
 else
+  RETRY_MUTANT=1
   fail 'surface: inside a mutant a timeout is not a kill' \
        "slow step: rc 124, its timeout line, and the suite stopped there; a sensor's own 124: rc 1, no timeout line" \
        "slow: rc $MUT_SLOW_RC, steps: $(tr '\n' ' ' <<< "$MUT_SLOW_STEPS"); own 124: rc $TIMEOUT_RC, steps: $(tr '\n' ' ' <<< "$TIMEOUT_STEPS")"
+fi
+
+if [ -z "${SDD_MUTANT:-}" ]; then
+  RETRY_DESC='surface: only a real timeout retries once outside mutants and skips reuse'
+  if [ "$RETRY_SERIAL $RETRY_REUSE $RETRY_MUTANT" = '0 0 0' ]; then
+    pass "$RETRY_DESC"
+  else
+    fail "$RETRY_DESC" 'serial, reuse and mutant checks all green' "$RETRY_SERIAL $RETRY_REUSE $RETRY_MUTANT"
+  fi
 fi
 
 # The other half lives in the catalogue: rc_verdict classifies a mutant's suite rc, and it is

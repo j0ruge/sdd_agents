@@ -117,7 +117,7 @@ run() { # run <name> <command...>
     beside) [ "$1" != "$STEP_NOW" ] || beside "$@"
             return 0 ;;
   esac
-  local name="$1" limit started rc=0
+  local name="$1" limit attempt started rc
   printf '\n\033[1m▸ %s\033[0m\n' "$name"; shift
   # The census: a step step_timeout does not name is refused, red and by name, and never run. That
   # is what makes `suite green` mean "every step ran under a deadline" — a step added tomorrow
@@ -126,44 +126,53 @@ run() { # run <name> <command...>
     printf '\033[31m  ✗ %s declares no timeout in step_timeout (tests/run-all.sh) — refused, not run\033[0m\n' "$name" >&2
     fails=$((fails + 1))
   else
-    started=$SECONDS
-    # --foreground keeps the step in THIS process group, so the terminal's Ctrl-C still reaches it
-    # and the suite stops (asserted: `surface: an interrupt still stops the suite while a step
-    # runs`). Without it timeout(1) puts the step in a group of its own, the SIGINT never arrives,
-    # and bash holds the interrupt until the step ends by itself. The price, declared: on expiry
-    # only the step's top process is signalled, and its descendants may outlive it. The gates read
-    # this suite's output from a file (run_check_cmd in bin/sdd), so a survivor holds no pipe open.
-    if [ "$limit" = 0 ]; then
-      "$@" || rc=$?
-    elif [ "${SDD_MUTANT:-}" = 1 ] && [ "${1##*/}" = check-entrypoint.sh ] \
-         && [ "${SDD_MUTATION_WITNESS_ROOT:-}" -ef "$ROOT" ] \
-         && [ -x /usr/bin/env ] && [ -x /usr/bin/timeout ] && [ -x /usr/bin/bash ]; then
-      # Match the isolated witness in check-mutation.sh. The sensor's internal
-      # probe overrides must not reach an actual mutation verdict. Nested test
-      # suites with their own fixture environment keep that environment.
-      /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C GIT_CONFIG_NOSYSTEM=1 \
-        GIT_CONFIG_GLOBAL=/dev/null SDD_MUTANT=1 /usr/bin/timeout \
-        --foreground --kill-after=10 "$limit" /usr/bin/bash "$@" || rc=$?
-    else
-      timeout --foreground --kill-after=10 "$limit" "$@" || rc=$?
-    fi
-    # 124 is timeout's own verdict, 137 its --kill-after; the clock tells them apart from a sensor
-    # that exits 124 (or dies by SIGKILL) on its own, well inside its deadline.
-    if [ "$limit" != 0 ] && { [ "$rc" = 124 ] || [ "$rc" = 137 ]; } \
-       && [ $((SECONDS - started)) -ge "$limit" ]; then
-      printf '\033[31m  ✗ %s timed out after %s s\033[0m\n' "$name" "$limit" >&2
-      fails=$((fails + 1))
-      # Inside a mutant a deadline is not a kill: the catalogue scores every rc it does not know as
-      # caught, so it gets 124, its own number, read by rc_verdict (check-mutation.sh) as
-      # INCONCLUSIVE — a slow machine never buys a point the sabotage did not earn. Asserted by
-      # check-health.sh (`surface: inside a mutant a timeout is not a kill`).
-      if [ -n "${SDD_MUTANT:-}" ]; then
-        printf '\033[31m\033[1mstopped: a step timed out inside the mutant — inconclusive (rc 124)\033[0m\n' >&2
-        exit 124
+    for attempt in 1 2; do
+      rc=0
+      started=$SECONDS
+      # --foreground keeps the step in THIS process group, so the terminal's Ctrl-C still reaches it
+      # and the suite stops (asserted: `surface: an interrupt still stops the suite while a step
+      # runs`). Without it timeout(1) puts the step in a group of its own, the SIGINT never arrives,
+      # and bash holds the interrupt until the step ends by itself. The price, declared: on expiry
+      # only the step's top process is signalled, and its descendants may outlive it. The gates read
+      # this suite's output from a file (run_check_cmd in bin/sdd), so a survivor holds no pipe open.
+      if [ "$limit" = 0 ]; then
+        "$@" || rc=$?
+      elif [ "${SDD_MUTANT:-}" = 1 ] && [ "${1##*/}" = check-entrypoint.sh ] \
+           && [ "${SDD_MUTATION_WITNESS_ROOT:-}" -ef "$ROOT" ] \
+           && [ -x /usr/bin/env ] && [ -x /usr/bin/timeout ] && [ -x /usr/bin/bash ]; then
+        # Match the isolated witness in check-mutation.sh. The sensor's internal
+        # probe overrides must not reach an actual mutation verdict. Nested test
+        # suites with their own fixture environment keep that environment.
+        /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C GIT_CONFIG_NOSYSTEM=1 \
+          GIT_CONFIG_GLOBAL=/dev/null SDD_MUTANT=1 /usr/bin/timeout \
+          --foreground --kill-after=10 "$limit" /usr/bin/bash "$@" || rc=$?
+      else
+        timeout --foreground --kill-after=10 "$limit" "$@" || rc=$?
       fi
-    elif [ "$rc" != 0 ]; then
-      printf '\033[31m  ✗ failed\033[0m\n' >&2; fails=$((fails + 1))
-    fi
+      # 124 is timeout's own verdict, 137 its --kill-after; the clock tells them apart from a sensor
+      # that exits 124 (or dies by SIGKILL) on its own, well inside its deadline.
+      if [ "$limit" != 0 ] && { [ "$rc" = 124 ] || [ "$rc" = 137 ]; } \
+         && [ $((SECONDS - started)) -ge "$limit" ]; then
+        if [ "$attempt" = 1 ] && [ -z "${SDD_MUTANT:-}" ]; then
+          STEP_RETRIED=1
+          printf '\033[33m  ! %s exceeded its %s s timeout, retrying (2/2)\033[0m\n' "$name" "$limit" >&2
+          continue
+        fi
+        printf '\033[31m  ✗ %s timed out after %s s\033[0m\n' "$name" "$limit" >&2
+        fails=$((fails + 1))
+        # Inside a mutant a deadline is not a kill: the catalogue scores every rc it does not know as
+        # caught, so it gets 124, its own number, read by rc_verdict (check-mutation.sh) as
+        # INCONCLUSIVE — a slow machine never buys a point the sabotage did not earn. Asserted by
+        # check-health.sh (`surface: inside a mutant a timeout is not a kill`).
+        if [ -n "${SDD_MUTANT:-}" ]; then
+          printf '\033[31m\033[1mstopped: a step timed out inside the mutant — inconclusive (rc 124)\033[0m\n' >&2
+          exit 124
+        fi
+      elif [ "$rc" != 0 ]; then
+        printf '\033[31m  ✗ failed\033[0m\n' >&2; fails=$((fails + 1))
+      fi
+      break
+    done
   fi
   # Inside a mutant the first red step IS the verdict: the catalogue reads this suite's rc and
   # nothing else, so every step after it was paid for and read by no one — 389 mutants × ~250 s ÷ 8
@@ -181,14 +190,21 @@ run() { # run <name> <command...>
 # output and its verdict in files. A state directory of its own: one at a time, two steps never had
 # the same ledger open. The verdict is the last thing written, so its absence is a step that died.
 beside() {
-  local at="$SDD_TEST_STATE/$STEP_AT"
+  local at="$SDD_TEST_STATE/$STEP_AT" STEP_RETRIED=0
   mkdir -p "$at.state"
-  if [ -n "$SENSOR_OUT" ] && [ "$#" -eq 2 ] && [ "${2%/*}" = "$ROOT/tests" ] &&
-     [[ "${2##*/}" == check-*.sh ]]; then printf '%s\n' "${2##*/}" > "$at.sensor"; fi
   (
     pool_child
     rc=0
-    ( PASS=all; fails=0; export SDD_STATE_DIR="$at.state"; run "$@"; exit "$fails" ) {POOL_FD}>&- || rc=$?
+    (
+      PASS=all; fails=0; export SDD_STATE_DIR="$at.state"
+      run "$@"
+      # A retry keeps both attempts in the human log. Only single attempts are reusable.
+      if [ "$STEP_RETRIED" = 0 ] && [ -n "$SENSOR_OUT" ] && [ "$#" -eq 2 ] &&
+         [ "${2%/*}" = "$ROOT/tests" ] && [[ "${2##*/}" == check-*.sh ]]; then
+        printf '%s\n' "${2##*/}" > "$at.sensor"
+      fi
+      exit "$fails"
+    ) {POOL_FD}>&- || rc=$?
     echo "$rc" > "$at.rc"
   ) > "$at.log" 2>&1 < /dev/null &
   POOL_PIDS[STEP_AT]=$!
