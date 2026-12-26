@@ -1,6 +1,6 @@
 ---
 missao: 20261226-l9c-menos-codigo-e-menos-repeticao
-atualizado: 2026-12-26 17:28
+atualizado: 2026-12-26 17:49
 ---
 
 # Checkpoint — Menos código e menos repetição
@@ -13,7 +13,7 @@ atualizado: 2026-12-26 17:28
 | I2 | Simplificar os quatro chapéus e alinhar os sete pontos de entrada | `o=$(bash tests/check-hat.sh 2>&1); r=$?; n=$(grep -c '^  ok    hat: four roles apply KISS and seven entry points filter findings$' <<< "$o"); echo "$r $n"` → `0 1` | done | 4520c280 |
 | I3 | Repetir uma vez só o passo que excedeu o prazo | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    surface: only a real timeout retries once outside mutants and skips reuse$' <<< "$o"); echo "$r $n"` → `0 1` | done | d7844c12 |
 | F1 | Corrigir a classificação de saída 124 por conta própria antes do prazo. Repetir a jornada CLI de `30-handoff-qa.md`, seção F1, em série, em paralelo e em mutante | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    surface: a sensor exiting 124 before its deadline never retries$' <<< "$o"); echo "$r $n"` → `0 1` | done | 75c5a4a8 |
-| R1 | Impedir falso verde quando uma suíte posterior vermelha disputa a publicação com uma anterior verde. Repetir a jornada concorrente de `40-review-r1.md` | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    surface: a newer red suite invalidates an older concurrent run$' <<< "$o"); echo "$r $n"` → `0 1` | pending | — |
+| R1 | Impedir falso verde quando uma suíte posterior vermelha disputa a publicação com uma anterior verde. Repetir a jornada concorrente de `40-review-r1.md` | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    surface: a newer red suite invalidates an older concurrent run$' <<< "$o"); echo "$r $n"` → `0 1` | done | 2bb0a4a1 |
 | R2 | Medir o isolamento do reúso entre dois checkouts limpos com o mesmo SHA. Repetir a jornada de isolamento de `40-review-r1.md` | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    surface: a green suite cannot answer Checks of another checkout$' <<< "$o"); echo "$r $n"` → `0 1` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
