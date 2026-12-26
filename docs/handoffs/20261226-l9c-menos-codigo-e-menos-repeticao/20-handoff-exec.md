@@ -2,9 +2,9 @@
 missao: 20261226-l9c-menos-codigo-e-menos-repeticao
 fase: EXEC
 status: done
-sessao: 01a2b3b3-c53b-7e41-aff5-26ce26311a54
-data: 2026-12-26 16:24
-gate: "`nice -n 10 bash tests/run-all.sh` em `f752474c624a1163ac3c89d1bfd93fee3c76fae1`, rc 0 em 463 s, `suite green`. `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/checkpoint.md` em `f752474c624a1163ac3c89d1bfd93fee3c76fae1`, rc 0 em 140 s, I1, I2 e I3 com `0 1`. O SHA identifica o conteúdo medido no Git do harness."
+sessao: 01a2b3e4-5555-7b12-9a6b-fd09928b3faf
+data: 2026-12-26 16:59
+gate: "`nice -n 10 bash tests/run-all.sh` em `75c5a4a83d7a08e6f28880c5e30ec2ba56d2b7db`, árvore limpa, rc 0 em 463 s, `suite green`, 23 passos. A sonda de F1 emitiu uma aprovação. O replay `nice -n 10 bash /tmp/sdd-l9c-qa.JoPBxF/replay-f1.sh` deu rc 1 no comando sob teste em série, em paralelo e em mutante, com uma tentativa e zero avisos por modo. Saídas em /tmp/sdd-l9c-f1.9AuQHo."
 ---
 
 # Handoff — EXEC — Menos código e menos repetição
@@ -14,16 +14,16 @@ gate: "`nice -n 10 bash tests/run-all.sh` em `f752474c624a1163ac3c89d1bfd93fee3c
 
 ## TL;DR
 
-A suíte verde pode fornecer a saída individual elegível aos Checks do mesmo checkout e commit.
-Os quatro chapéus orientam mudanças simples e os sete pontos de entrada aplicam a regra de admissão.
-Um passo que excede o prazo pode ter mais uma tentativa. Se recuperado, só esse passo fica fora do reúso.
-A QA começa pelas sondas de reúso, repetição e mutante e pela leitura dos sete pontos.
+A suíte verde fornece aos Checks a saída elegível do mesmo checkout e commit.
+Quatro chapéus orientam mudanças simples e sete pontos de entrada aplicam a regra de admissão.
+O F1 confirmou que a CLI só repete um passo quando o timeout sinaliza o processo e retorna 124 ou 137.
+A suíte integrada passou. A QA começa pelo reteste de F1 no novo SHA limpo.
 
 ## Estado do repo
 
-- **Branch** `feat/l9c-menos-codigo-e-menos-repeticao`, sem upstream configurado.
-- **Último commit antes deste handoff** `f752474c`, fechamento do checkpoint.
-- **Working tree** limpa no Git do harness. Ao isolar `GIT_DIR`, o leitor viu as alterações acima da base nativa e executou os sensores no replay.
+- **Branch** `feat/l9c-menos-codigo-e-menos-repeticao`.
+- **Último commit de implementação** `75c5a4a8`, classificação de saída 124 da suíte.
+- **Working tree** limpa no Git do harness durante a suíte integrada.
 - **Suíte** `nice -n 10 bash tests/run-all.sh` → `suite green`, rc 0 em 463 s, 23 passos.
 - **E2E** `E2E_CMD` vazio. As jornadas usam as fixtures da suíte.
 
@@ -34,21 +34,29 @@ A QA começa pelas sondas de reúso, repetição e mutante e pela leitura dos se
 - `d7844c12` — I3 repete somente o passo que excede o prazo, com um aviso e no máximo duas tentativas. A recuperação paralela levou 4 s na fixture. O replay executou o sensor repetido uma vez e o vizinho zero vezes. A célula que esperava a testemunha parcial ficou vermelha. Em mutante, a primeira expiração continuou inconclusiva com rc 124.
 - `f752474c` — Fecha I3 no checkpoint e registra as medições de base, vermelho e verde nas notas.
 
+### Conserto após a QA
+
+- `75c5a4a8` — F1 usa o diagnóstico do GNU timeout para comprovar a expiração. A CLI em fixture trata a saída 124 antes do prazo como falha comum em série, em paralelo e em mutante.
+- `nice -n 10 bash tests/check-health.sh` com a regressão sobre a implementação de `29ebf417` deu rc 1 em 180 s. Série e paralelo fizeram duas tentativas e o mutante devolveu rc 124. A mesma sonda passou na suíte do conserto.
+- Controles isolados em `/tmp/sdd-l9c-f1.9AuQHo/deadline-paths.log` deram rc 1 para saídas próprias 124 e 137 e rc 124 inconclusivo depois de SIGKILL por prazo. O testemunho isolado da entrada manteve o ambiente fixo.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Três Checks `done` com os commits dos incrementos. |
+| `checkpoint.md` | Quatro Checks `done` com os commits dos incrementos. |
 | `checkpoint-notas.md` | Tempos, controles e códigos registrados por incremento. |
-| `tests/check-health.sh` | Sondas de reúso, prazo, repetição seletiva e mutante. |
+| `tests/check-health.sh` | Sondas de reúso, repetição seletiva e saída 124 antes do prazo nos três modos. |
+| `tests/run-all.sh` | Diagnóstico de expiração capturado à parte da saída do sensor. |
+| `/tmp/sdd-l9c-f1.9AuQHo/` | Vermelho de F1, replay da CLI, controles isolados e suíte do conserto. |
 | `tests/check-hat.sh` | Sondas da orientação dos quatro chapéus e da admissão nos sete pontos. |
 | `/tmp/sdd-l9c-i3.zijhaF/` | Saídas da base, da sonda vermelha, da sonda verde, da suíte integrada e dos três Checks. |
 
 ## Boot da próxima fase
 
-Ler `00-missao.md`, `01-plano.md` (§ Verificação end-to-end), `checkpoint.md` e este handoff. A QA pode rodar `nice -n 10 bash tests/check-health.sh` na raiz, com Bash e Git e sem serviço externo. Conferir a sonda de I1, a sonda de I3 e a matriz de tentativas, aviso e rc. No replay após a recuperação, a célula com testemunha parcial deve falhar e a do vizinho deve ficar verde.
+A QA começa pela seção F1 de `30-handoff-qa.md`. Na raiz do checkout, repetir `nice -n 10 bash /tmp/sdd-l9c-qa.JoPBxF/replay-f1.sh` ou usar o bloco autônomo do achado. Esperar uma tentativa, nenhum aviso, nenhuma mensagem de estouro e rc 1 nos três modos. Rodar `nice -n 10 bash tests/check-health.sh` no SHA limpo e confirmar as sondas de I1, I3 e F1. A jornada usa Bash e Git em fixture de terminal.
 
-Rodar `nice -n 10 bash tests/check-hat.sh` e ler as sete fontes com os casos concretos do plano de I2. Usar uma suíte real por vez e registrar o SHA avaliado no handoff de QA.
+A REVIEW pode partir do reteste da QA e rodar `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/checkpoint.md` para conferir as quatro células.
 
 ## Pendências / Decisions for a Human
 
@@ -62,4 +70,4 @@ Nenhuma pendência funcional identificada na execução.
 
 ## Achados fora de escopo
 
-Nenhum achado registrado neste incremento.
+Nenhum achado fora do escopo durante F1.
