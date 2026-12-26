@@ -1891,7 +1891,7 @@ fi
 TIMEOUT_STEP_NAME='template contract'
 TIMEOUT_STEP_FILE=check-templates.sh
 # A sensor may exit 124 on its own, well inside its deadline: that is a red step, never a timeout,
-# and only the clock tells the two apart. The SLOW world carries one such stub too, and exactly ONE
+# and the status alone cannot tell the two apart. The SLOW world carries one such stub too, and exactly ONE
 # `timed out after` line is demanded — run() reading the rc alone would print two.
 EARLY_124_FILE=check-gates.sh
 CENSUS_STEP_NAME='dry-run projection'
@@ -2691,7 +2691,7 @@ fi
 # under SDD_MUTANT run() stops at the timed-out step with rc 124, its own number, and the catalogue
 # reads 124 as INCONCLUSIVE (rc_verdict below). DIFFERENTIAL — the same SLOW world twice in mutant
 # mode: the slow step alone answers 124 and stops there; a sensor that exits 124 on its own, well
-# inside its deadline (EARLY_124_FILE keeps its real one, so no second boundary can fake the clock),
+# inside its deadline (EARLY_124_FILE keeps its real one),
 # is a red step like any other and answers 1. Reading the rc alone gives 124
 # to both.
 timeout_mutant_run() { # timeout_mutant_run <slow sensor or empty> <sensor exiting 124 at once or empty> — PUBLISHES TIMEOUT_RC / TIMEOUT_STEPS / TIMEOUT_OUT
@@ -2725,6 +2725,62 @@ if [ -z "${SDD_MUTANT:-}" ]; then
     pass "$RETRY_DESC"
   else
     fail "$RETRY_DESC" 'serial, reuse and mutant checks all green' "$RETRY_SERIAL $RETRY_REUSE $RETRY_MUTANT"
+  fi
+
+  # A half-second exit across a wall-clock second used to look like a full second to SECONDS.
+  # Run the real suite CLI and accept only samples that cross the boundary before the deadline.
+  boundary="$WORK/early-boundary"
+  cp -r "$WORK/slow" "$boundary" || broken 'cannot copy the deadline fixture'
+  cat > "$boundary/tests/$TIMEOUT_STEP_FILE" <<'SENSOR'
+#!/usr/bin/env bash
+started=$EPOCHREALTIME
+fraction=${started#*.}
+printf 'boundary attempt\n'
+if (( 10#$fraction >= 650000 && 10#$fraction < 900000 )); then
+  sleep 0.5
+  ended=$EPOCHREALTIME
+  if [[ "${ended%.*}" != "${started%.*}" ]] &&
+     (( 10#${ended/./} - 10#${started/./} < 800000 )); then
+    printf 'boundary crossed before deadline\n'
+  fi
+fi
+exit 124
+SENSOR
+  boundary_failed=0
+  for mode in serial parallel mutant; do
+    options=(SDD_TEST_JOBS=1)
+    case "$mode" in
+      parallel) options=(SDD_TEST_JOBS=3 SDD_TEST_SLOTS="$boundary/slots") ;;
+      mutant) options+=(SDD_MUTANT=1) ;;
+    esac
+    boundary_out="$boundary/$mode.out"
+    for ((sample=0; sample<20; sample++)); do
+      # Sweep launch phases because each dispatch mode reaches the sensor at a different offset.
+      phase=$((sample % 10))
+      phase_deadline=$((SECONDS + 2))
+      while [[ "${EPOCHREALTIME#*.}" != "$phase"* ]] && [ "$SECONDS" -lt "$phase_deadline" ]; do
+        sleep 0.015
+      done
+      boundary_rc=0
+      env -u SDD_TPL_SELFTEST_CHILD -u SDD_MUTANT -u SDD_MUTANT_FIRST \
+        "${options[@]}" "$boundary/tests/run-all.sh" > "$boundary_out" 2>&1 || boundary_rc=$?
+      if grep -qFx 'boundary crossed before deadline' "$boundary_out"; then break; fi
+    done
+    boundary_attempts=$(grep -cxF 'boundary attempt' "$boundary_out" || true)
+    printf '  own 124 %s: rc %s, %s attempt(s)\n' "$mode" "$boundary_rc" "$boundary_attempts"
+    if [ "$boundary_rc $boundary_attempts" != '1 1' ] ||
+       ! grep -qFx 'boundary crossed before deadline' "$boundary_out" ||
+       ! grep -qF '✗ failed' "$boundary_out" ||
+       grep -Eq 'retrying|timed out|inconclusive' "$boundary_out"; then
+      boundary_failed=1
+      cat "$boundary_out"
+    fi
+  done
+  BOUNDARY_DESC='surface: a sensor exiting 124 before its deadline never retries'
+  if [ "$boundary_failed" = 0 ]; then
+    pass "$BOUNDARY_DESC"
+  else
+    fail "$BOUNDARY_DESC" 'one ordinary failure across the second boundary in each dispatch mode' 'see CLI logs above'
   fi
 fi
 

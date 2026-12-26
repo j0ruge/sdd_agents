@@ -117,7 +117,8 @@ run() { # run <name> <command...>
     beside) [ "$1" != "$STEP_NOW" ] || beside "$@"
             return 0 ;;
   esac
-  local name="$1" limit attempt started rc
+  local name="$1" limit attempt rc notice shell="$BASH"
+  local -a timer=(timeout)
   printf '\n\033[1m▸ %s\033[0m\n' "$name"; shift
   # The census: a step step_timeout does not name is refused, red and by name, and never run. That
   # is what makes `suite green` mean "every step ran under a deadline" — a step added tomorrow
@@ -126,9 +127,18 @@ run() { # run <name> <command...>
     printf '\033[31m  ✗ %s declares no timeout in step_timeout (tests/run-all.sh) — refused, not run\033[0m\n' "$name" >&2
     fails=$((fails + 1))
   else
+    if [ "$limit" != 0 ] && [ "${SDD_MUTANT:-}" = 1 ] && [ "${1##*/}" = check-entrypoint.sh ] \
+       && [ "${SDD_MUTATION_WITNESS_ROOT:-}" -ef "$ROOT" ] \
+       && [ -x /usr/bin/env ] && [ -x /usr/bin/timeout ] && [ -x /usr/bin/bash ]; then
+      # Match the isolated witness in check-mutation.sh. Nested test suites keep their own environment.
+      timer=(/usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C GIT_CONFIG_NOSYSTEM=1
+             GIT_CONFIG_GLOBAL=/dev/null SDD_MUTANT=1 /usr/bin/timeout)
+      shell=/usr/bin/bash
+      set -- /usr/bin/bash "$@"
+    fi
+    notice="$SDD_TEST_STATE/timeout.${STEP_AT:-serial}"
     for attempt in 1 2; do
       rc=0
-      started=$SECONDS
       # --foreground keeps the step in THIS process group, so the terminal's Ctrl-C still reaches it
       # and the suite stops (asserted: `surface: an interrupt still stops the suite while a step
       # runs`). Without it timeout(1) puts the step in a group of its own, the SIGINT never arrives,
@@ -137,22 +147,17 @@ run() { # run <name> <command...>
       # this suite's output from a file (run_check_cmd in bin/sdd), so a survivor holds no pipe open.
       if [ "$limit" = 0 ]; then
         "$@" || rc=$?
-      elif [ "${SDD_MUTANT:-}" = 1 ] && [ "${1##*/}" = check-entrypoint.sh ] \
-           && [ "${SDD_MUTATION_WITNESS_ROOT:-}" -ef "$ROOT" ] \
-           && [ -x /usr/bin/env ] && [ -x /usr/bin/timeout ] && [ -x /usr/bin/bash ]; then
-        # Match the isolated witness in check-mutation.sh. The sensor's internal
-        # probe overrides must not reach an actual mutation verdict. Nested test
-        # suites with their own fixture environment keep that environment.
-        /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C GIT_CONFIG_NOSYSTEM=1 \
-          GIT_CONFIG_GLOBAL=/dev/null SDD_MUTANT=1 /usr/bin/timeout \
-          --foreground --kill-after=10 "$limit" /usr/bin/bash "$@" || rc=$?
       else
-        timeout --foreground --kill-after=10 "$limit" "$@" || rc=$?
+        # Only timeout writes to the notice. The child restores the sensor's stderr and execs
+        # it so the deadline still reaches its top process. -p skips startup files in this shim.
+        {
+          "${timer[@]}" --verbose --foreground --kill-after=10 "$limit" \
+            "$shell" -p -c 'exec "$@" 2>&3 3>&-' bash "$@" 2>"$notice"
+        } 3>&2 || rc=$?
       fi
-      # 124 is timeout's own verdict, 137 its --kill-after; the clock tells them apart from a sensor
-      # that exits 124 (or dies by SIGKILL) on its own, well inside its deadline.
+      # A sensor can return 124 or 137 on its own. Require timeout's signal notice as well.
       if [ "$limit" != 0 ] && { [ "$rc" = 124 ] || [ "$rc" = 137 ]; } \
-         && [ $((SECONDS - started)) -ge "$limit" ]; then
+         && [ -s "$notice" ]; then
         if [ "$attempt" = 1 ] && [ -z "${SDD_MUTANT:-}" ]; then
           STEP_RETRIED=1
           printf '\033[33m  ! %s exceeded its %s s timeout, retrying (2/2)\033[0m\n' "$name" "$limit" >&2
@@ -169,6 +174,7 @@ run() { # run <name> <command...>
           exit 124
         fi
       elif [ "$rc" != 0 ]; then
+        if [ "$limit" != 0 ] && [ -s "$notice" ]; then cat "$notice" >&2; fi
         printf '\033[31m  ✗ failed\033[0m\n' >&2; fails=$((fails + 1))
       fi
       break
