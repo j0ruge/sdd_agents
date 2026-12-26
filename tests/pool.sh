@@ -113,3 +113,38 @@ pool_stop() {
   for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "${all[@]}" 2>/dev/null || return 0; sleep 0.2; done
   kill -KILL "${all[@]}" 2>/dev/null || true
 }
+
+# pool_kept <root> — private directory for this checkout's suite output.
+pool_kept() {
+  local base="/tmp/.sdd-suite-$EUID" root key kept
+  root="$(CDPATH='' cd -- "$1" && pwd -P)" || return 1
+  key="$(printf '%s' "$root" | sha256sum)" || return 1
+  mkdir -m 700 -- "$base" 2>/dev/null || true
+  [ -d "$base" ] && [ ! -L "$base" ] && [ -O "$base" ] && [ -w "$base" ] &&
+    [ "$(stat -c %a -- "$base")" = 700 ] || return 1
+  kept="$base/${key%% *}"
+  [ ! -L "$kept" ] || return 1
+  if [ -e "$kept" ]; then
+    [ -d "$kept" ] && [ -O "$kept" ] && [ -w "$kept" ] &&
+      [ "$(stat -c %a -- "$kept")" = 700 ] || return 1
+  fi
+  printf '%s\n' "$kept"
+}
+
+# Every suite writes into its own directory. The current pointer is replaced in one operation,
+# so a suite that finishes late cannot publish its output as the one from a newer run.
+pool_kept_run() {
+  local name
+  [ -f "$1/current" ] && [ ! -L "$1/current" ] &&
+    IFS= read -r name < "$1/current" &&
+    [[ "$name" =~ ^run\.[a-zA-Z0-9]{6}$ ]] &&
+    [ -d "$1/$name" ] && [ ! -L "$1/$name" ] || return 1
+  printf '%s/%s\n' "$1" "$name"
+}
+
+# A Git error leaves no proof of a clean commit.
+pool_clean_commit() {
+  local dirt
+  dirt="$(GIT_OPTIONAL_LOCKS=0 git -C "$1" status --porcelain --untracked-files=all --ignore-submodules=none 2>/dev/null)" &&
+    [ -z "$dirt" ] && git -C "$1" rev-parse --verify --quiet HEAD
+}

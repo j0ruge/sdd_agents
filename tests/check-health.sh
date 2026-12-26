@@ -2021,8 +2021,8 @@ n="${0##*/}${1:+ $1}"
 printf '+%s|%s|%s|%s|%s|%s\n' "$n" "${SDD_STATE_DIR:-unset}" "${SDD_TEST_JOBS:-unset}" \
   "$(awk '/^SigIgn:/ { print $2 }' /proc/self/status)" "$(find "/proc/$$/fd" -lname '*/slot.*' | grep -c .)" \
   "$(nice)" >> "$POOL_LOG"
-printf 'out of %s\n' "$n"
-printf 'err of %s\n' "$n" >&2
+printf '  ok    out of %s\n' "$n"
+printf '  ok    err of %s\n' "$n" >&2
 # The subshell that writes the verdict is two above timeout. One at a time that pid would be this
 # sensor's own, so the kill asks for the 1 the pool hands down.
 if [ "$n" = "${POOL_ORPHAN:-}" ] && [ "${SDD_TEST_JOBS:-}" = 1 ]; then
@@ -2174,6 +2174,96 @@ if [ "$POOL_WIPED" = "gone $POOL_PEAK_RC $POOL_STEPS 0,blocked 1 $POOL_STARTED 1
 else
   fail 'surface: slots that vanish in the middle of a run are made again, or end it in red' \
        "gone $POOL_PEAK_RC $POOL_STEPS 0,blocked 1 <fewer than $POOL_STEPS> 1, — as: world, rc, steps started, times it said why" "$POOL_WIPED"
+fi
+
+# The real suite and Check reader share a clean Git fixture. The stubs and the witness count
+# invocations independently of the reader's announcements and keep the outer pool out of it.
+pool_reuse() (
+  local tree="$WORK/pool-reuse" log="$WORK/reuse.log" out="$WORK/reuse.out"
+  local table wrong kept='' cache base rc=0 calls world wanted
+  local sensor="$TIMEOUT_STEP_FILE" neighbor=check-gates.sh
+  cp -r "$POOL" "$tree" || exit 1
+  cp "$ROOT/tests/check-checkpoint.sh" "$tree/tests/checkpoint-reader.sh" || exit 1
+  cp "$tree/bin/sdd" "$tree/bin/sdd-link-agents" && cp "$tree/bin/sdd" "$tree/bin/sdd-worker" || exit 1
+  CDPATH='' cd "$tree" || exit 1
+  git init -q && git config user.name Fixture && git config user.email fixture@example.invalid &&
+    git config core.hooksPath /dev/null || exit 1
+  table="$tree/checkpoint.md"; wrong="$tree/wrong.md"
+  {
+    printf '| ID | Incremento | Check (comando → esperado) | Status | Commit |\n'
+    printf '|---|---|---|---|---|\n'
+    printf '| I1 | sensor | `o=$(bash tests/%s 2>&1); r=$?; n=$(grep -c '\''^  ok    .* of %s$'\'' <<< "$o"); echo "$r $n"` → `0 2` | done | abc1234 |\n' "$sensor" "$sensor"
+    printf '| I2 | neighbor | `o=$(bash tests/%s 2>&1); r=$?; n=$(grep -c '\''^  ok    .* of %s$'\'' <<< "$o"); echo "$r $n"` → `0 2` | done | abc1234 |\n' "$neighbor" "$neighbor"
+  } > "$table"
+  sed '/^| I1 /s/ → `0 2`/ → `0 3`/' "$table" > "$wrong" || exit 1
+  git add . && git commit -qm fixture && base="$(git rev-parse --verify HEAD)" || exit 1
+  # shellcheck source=tests/pool.sh
+  . "$tree/tests/pool.sh" || exit 1
+  if declare -F pool_kept >/dev/null; then kept="$(pool_kept "$tree")" || exit 1; fi
+  trap 'if [ -n "$kept" ]; then rm -rf -- "$kept"; fi' EXIT
+
+  reuse_run() {
+    : > "$log"; rc=0
+    pool_env 3 "$log" "$@" > "$out" 2>&1 || rc=$?
+  }
+  reuse_replay() {
+    reuse_run bash "$tree/tests/checkpoint-reader.sh" --green "$1"
+    calls="$(pool_names "$log")"
+    calls="$(grep -cxF "$sensor" <<< "$calls" || true) $(grep -cxF "$neighbor" <<< "$calls" || true)"
+  }
+
+  reuse_replay "$table"
+  printf 'cold: rc %s, calls %s\n' "$rc" "$calls"
+  [ "$rc $calls" = '0 1 1' ] || { cat "$out"; exit 1; }
+  grep -F 'is green' "$out" > "$WORK/reuse-cold"
+  reuse_run "$tree/tests/run-all.sh"
+  [ "$rc" = 0 ] || { cat "$out"; exit 1; }
+  reuse_replay "$table"
+  printf 'warm: rc %s, calls %s\n' "$rc" "$calls"
+  [ "$rc $calls" = '0 0 0' ] && cmp -s "$WORK/reuse-cold" <(grep -F 'is green' "$out") ||
+    { cat "$out"; exit 1; }
+  reuse_replay "$wrong"
+  printf 'wrong expected value: rc %s, calls %s\n' "$rc" "$calls"
+  [ "$rc $calls" = '1 0 0' ] && grep -qF "I1: expected '0 3', got '0 2'" "$out" ||
+    { cat "$out"; exit 1; }
+
+  for world in commit dirty red missing; do
+    [ -z "$(git status --porcelain)" ] || exit 1
+    reuse_run "$tree/tests/run-all.sh"
+    cache="$(pool_kept_run "$kept")" || exit 1
+    [ "$rc" = 0 ] && [ "$(cat "$cache/head")" = "$(git rev-parse HEAD)" ] &&
+      [ -f "$cache/$sensor" ] && [ -f "$cache/$neighbor" ] || { cat "$out"; exit 1; }
+    wanted='1 1 1'
+    case "$world" in
+      commit)
+        git commit -q --allow-empty -m 'new HEAD' && [ "$(git rev-parse HEAD)" != "$base" ] || exit 1 ;;
+      dirty)
+        : > dirt
+        [ "$(git status --porcelain)" = '?? dirt' ] || exit 1 ;;
+      red)
+        POOL_RED=check-dry-run.sh reuse_run "$tree/tests/run-all.sh"
+        cache="$(pool_kept_run "$kept")" || exit 1
+        [ "$rc" = 1 ] && [ ! -e "$cache/head" ] || { cat "$out"; exit 1; } ;;
+      missing)
+        mv -- "$cache/$sensor" "$WORK/reuse-missing" &&
+          [ ! -e "$cache/$sensor" ] && [ -f "$cache/$neighbor" ] && [ -f "$cache/head" ] || exit 1
+        wanted='1 1 0' ;;
+    esac
+    POOL_RED="$sensor" reuse_replay "$table"
+    printf '%s: rc %s, calls %s\n' "$world" "$rc" "$calls"
+    [ "$rc $calls" = "$wanted" ] && grep -qF "I1: expected '0 2', got '1 2'" "$out" &&
+      grep -qF "I2 is green (prints '0 2', rc 0)" "$out" || { cat "$out"; exit 1; }
+    if [ "$world" = dirty ]; then mv -- dirt "$WORK/reuse-dirt" || exit 1; fi
+  done
+)
+if [ -z "${SDD_MUTANT:-}" ]; then
+  REUSE_DESC='surface: green suite reuse passes one hit and four fallbacks'
+  if REUSE_REPORT="$(pool_reuse 2>&1)"; then
+    printf '  %s\n' "$(tr '\n' ';' <<< "$REUSE_REPORT")"
+    pass "$REUSE_DESC"
+  else
+    fail "$REUSE_DESC" 'same clean verdict, 0 extra calls on reuse, 1 per fallback' "$REUSE_REPORT"
+  fi
 fi
 
 # An interrupt takes every running step with it, whoever receives it: the group (Ctrl-C at a

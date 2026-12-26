@@ -183,6 +183,8 @@ run() { # run <name> <command...>
 beside() {
   local at="$SDD_TEST_STATE/$STEP_AT"
   mkdir -p "$at.state"
+  if [ -n "$SENSOR_OUT" ] && [ "$#" -eq 2 ] && [ "${2%/*}" = "$ROOT/tests" ] &&
+     [[ "${2##*/}" == check-*.sh ]]; then printf '%s\n' "${2##*/}" > "$at.sensor"; fi
   (
     pool_child
     rc=0
@@ -199,6 +201,10 @@ steps_done() {
     ! kill -0 "${POOL_PIDS[STEP_NEXT]}" 2>/dev/null || return 0
     at="$SDD_TEST_STATE/$STEP_NEXT"; rc=''
     cat "$at.log"
+    if [ -n "$SENSOR_OUT" ] && [ -s "$at.sensor" ]; then
+      # The first two lines are the suite's blank line and step header.
+      tail -n +3 "$at.log" 2>/dev/null > "$SENSOR_OUT/$(cat "$at.sensor")" || SENSOR_OUT=''
+    fi
     if [ -s "$at.rc" ]; then read -r rc < "$at.rc"; fi
     case "$rc" in
       0) ;;
@@ -519,7 +525,29 @@ elif [ "$LIST_ONLY" = 1 ]; then
   steps
 else
   pool_init || exit 2
-  if [ "$POOL_JOBS" -gt 1 ]; then steps_beside; else steps; fi
+  SENSOR_OUT=''
+  # Invalidate the previous proof even if this run is serial, dirty or ends red.
+  if [ -z "${SDD_MUTANT:-}" ] && kept="$(pool_kept "$ROOT")"; then
+    previous="$(pool_kept_run "$kept")" || previous=''
+    if [ "$POOL_JOBS" -gt 1 ] && started_at="$(pool_clean_commit "$ROOT")" &&
+       { mkdir -m 700 -- "$kept" 2>/dev/null || [ -d "$kept" ]; } &&
+       capture="$(mktemp -d "$kept/run.XXXXXX")" &&
+       printf '%s\n' "${capture##*/}" 2>/dev/null > "$capture/current" &&
+       mv -fT -- "$capture/current" "$kept/current" 2>/dev/null; then
+      SENSOR_OUT="$capture"
+    else
+      rm -f -- "$kept/current"
+    fi
+    if [ -n "$previous" ] && [ "$previous" != "$SENSOR_OUT" ]; then rm -rf -- "$previous"; fi
+  fi
+  if [ "$POOL_JOBS" -gt 1 ]; then
+    steps_beside
+    if [ "$fails" -eq 0 ] && [ -n "$SENSOR_OUT" ] &&
+       [ "$(pool_clean_commit "$ROOT")" = "$started_at" ]; then
+      printf '%s\n' "$started_at" 2>/dev/null > "$SENSOR_OUT/head.tmp" &&
+        mv -fT -- "$SENSOR_OUT/head.tmp" "$SENSOR_OUT/head" 2>/dev/null
+    fi
+  else steps; fi
 fi
 
 # Before the verdict, not after: a list that ended in `suite green` would be claiming a run that
