@@ -548,11 +548,13 @@ elif [ "$LIST_ONLY" = 1 ]; then
 else
   pool_init || exit 2
   SENSOR_OUT=''
-  # Invalidate the previous proof even if this run is serial, dirty or ends red.
-  if [ -z "${SDD_MUTANT:-}" ] && kept="$(pool_kept "$ROOT")"; then
-    previous="$(pool_kept_run "$kept")" || previous=''
-    if [ "$POOL_JOBS" -gt 1 ] && started_at="$(pool_clean_commit "$ROOT")" &&
-       { mkdir -m 700 -- "$kept" 2>/dev/null || [ -d "$kept" ]; } &&
+  # Order invalidation and selection before the steps start, even for a serial or dirty run.
+  if [ -z "${SDD_MUTANT:-}" ] && kept="$(pool_kept "$ROOT")" &&
+     { mkdir -m 700 -- "$kept" 2>/dev/null || [ -d "$kept" ]; } &&
+     { exec {kept_fd}< "$kept"; } 2>/dev/null; then
+    previous=''
+    if flock "$kept_fd" 2>/dev/null && { previous="$(pool_kept_run "$kept")" || previous=''; } &&
+       [ "$POOL_JOBS" -gt 1 ] && started_at="$(pool_clean_commit "$ROOT")" &&
        capture="$(mktemp -d "$kept/run.XXXXXX")" &&
        printf '%s\n' "${capture##*/}" 2>/dev/null > "$capture/current" &&
        mv -fT -- "$capture/current" "$kept/current" 2>/dev/null; then
@@ -561,6 +563,7 @@ else
       rm -f -- "$kept/current"
     fi
     if [ -n "$previous" ] && [ "$previous" != "$SENSOR_OUT" ]; then rm -rf -- "$previous"; fi
+    exec {kept_fd}<&-
   fi
   if [ "$POOL_JOBS" -gt 1 ]; then
     steps_beside

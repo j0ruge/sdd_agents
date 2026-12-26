@@ -2224,6 +2224,16 @@ else
        "gone $POOL_PEAK_RC $POOL_STEPS 0,blocked 1 <fewer than $POOL_STEPS> 1, — as: world, rc, steps started, times it said why" "$POOL_WIPED"
 fi
 
+pool_race_wait() {
+  local i file
+  for ((i = 0; i < 200; i++)); do
+    for file in "$@"; do [ ! -f "$file" ] || return 0; done
+    sleep 0.05
+  done
+  printf 'race barrier not reached: %s\n' "$*" >&2
+  return 1
+}
+
 # The real suite and Check reader share a clean Git fixture. The stubs and the witness count
 # invocations independently of the reader's announcements and keep the outer pool out of it.
 pool_reuse() (
@@ -2236,6 +2246,45 @@ pool_reuse() (
   CDPATH='' cd "$tree" || exit 1
   git init -q && git config user.name Fixture && git config user.email fixture@example.invalid &&
     git config core.hooksPath /dev/null || exit 1
+  if [ "${1:-}" = race ]; then
+    local -x RACE="$WORK/race" RACE_MV RACE_FLOCK
+    RACE_MV="$(command -v mv)" && RACE_FLOCK="$(command -v flock)" || exit 1
+    mkdir -p "$RACE/bin" || exit 1
+    export -f pool_race_wait
+    cat > "$RACE/bin/mv" <<'SHIM'
+#!/usr/bin/env bash
+if [ "${RACE_ROLE:-}" = older ] && [[ "${!#}" = */current ]]; then
+  args=("$@")
+  printf '%s\n' "${args[$#-2]%/current}" > "$RACE/older-publishing"
+  pool_race_wait "$RACE/release-older" || exit 88
+fi
+exec "$RACE_MV" "$@"
+SHIM
+    cat > "$RACE/bin/flock" <<'SHIM'
+#!/usr/bin/env bash
+# Slot locks use -n. For the publication lock, witness actual contention.
+if [ "${RACE_ROLE:-}" = newer ] && [[ "$1" =~ ^[0-9]+$ ]] && ! "$RACE_FLOCK" -n "$@"; then
+  touch "$RACE/newer-waiting"
+fi
+exec "$RACE_FLOCK" "$@"
+SHIM
+    cat > "$tree/tests/check-dry-run.sh" <<'STUB'
+#!/usr/bin/env bash
+case "${RACE_ROLE:-}:${0##*/}" in
+  newer:check-dry-run.sh)
+    touch "$RACE/newer-sensor"
+    pool_race_wait "$RACE/release-newer" || exit 88
+    printf 'programmed failure in the newer suite\n'
+    exit 1 ;;
+  older:check-entrypoint.sh)
+    pool_race_wait "$RACE/release-older-sensor" || exit 88 ;;
+esac
+STUB
+    # Hold the oldest capture before its first sensor log can be copied.
+    cp "$tree/tests/check-dry-run.sh" "$tree/tests/check-entrypoint.sh" || exit 1
+    chmod +x "$RACE/bin/"* || exit 1
+    export PATH="$RACE/bin:$PATH"
+  fi
   table="$tree/checkpoint.md"; wrong="$tree/wrong.md"
   {
     printf '| ID | Incremento | Check (comando → esperado) | Status | Commit |\n'
@@ -2252,13 +2301,50 @@ pool_reuse() (
 
   reuse_run() {
     : > "$log"; rc=0
-    pool_env 3 "$log" "$@" > "$out" 2>&1 || rc=$?
+    pool_env "${REUSE_JOBS:-3}" "$log" "$@" > "$out" 2>&1 || rc=$?
   }
   reuse_replay() {
-    reuse_run bash "$tree/tests/checkpoint-reader.sh" --green "$1"
+    REUSE_JOBS="${2:-3}" reuse_run bash "$tree/tests/checkpoint-reader.sh" --green "$1"
     calls="$(pool_names "$log")"
     calls="$(grep -cxF "$sensor" <<< "$calls" || true) $(grep -cxF "$neighbor" <<< "$calls" || true)"
   }
+
+  if [ "${1:-}" = race ]; then
+    local older newer older_capture older_rc=0 newer_rc=0 replay
+    trap 'touch "$RACE/release-older" "$RACE/release-older-sensor" "$RACE/release-newer"; wait
+          if [ -n "$kept" ]; then rm -rf -- "$kept"; fi' EXIT
+    RACE_ROLE=older pool_env 3 "$RACE/older.log" timeout --foreground -k 3 35 "$tree/tests/run-all.sh" > "$RACE/older.out" 2>&1 &
+    older=$!
+    pool_race_wait "$RACE/older-publishing" || { cat "$RACE/older.out"; exit 1; }
+    RACE_ROLE=newer pool_env 3 "$RACE/newer.log" timeout --foreground -k 3 35 "$tree/tests/run-all.sh" > "$RACE/newer.out" 2>&1 &
+    newer=$!
+    # On the unfixed suite the newer sensor starts before the older pointer swap.
+    pool_race_wait "$RACE/newer-waiting" "$RACE/newer-sensor" || { cat "$RACE/newer.out"; exit 1; }
+    touch "$RACE/release-older"
+    pool_race_wait "$RACE/newer-sensor" || { cat "$RACE/newer.out"; exit 1; }
+    touch "$RACE/release-older-sensor"
+    wait "$older" || older_rc=$?
+    touch "$RACE/release-newer"
+    wait "$newer" || newer_rc=$?
+    printf 'concurrent suites: older rc %s, newer rc %s\n' "$older_rc" "$newer_rc"
+    [ "$older_rc $newer_rc" = '0 1' ] && grep -qF 'suite green' "$RACE/older.out" &&
+      grep -qFx 'programmed failure in the newer suite' "$RACE/newer.out" &&
+      [ "$(pool_clean_commit "$tree")" = "$base" ] || { cat "$RACE/older.out" "$RACE/newer.out"; exit 1; }
+
+    POOL_RED="$sensor" reuse_replay "$table"
+    replay="$rc $calls"
+    cp "$out" "$RACE/parallel.out" || exit 1
+    printf 'parallel replay: rc %s, calls %s\n' "$rc" "$calls"
+    POOL_RED="$sensor" reuse_replay "$table" 1
+    printf 'cold replay: rc %s, calls %s\n' "$rc" "$calls"
+    [ "$replay" = '1 1 1' ] && [ "$rc $calls" = "$replay" ] &&
+      grep -qF "I1: expected '0 2', got '1 2'" "$RACE/parallel.out" &&
+      grep -qF "I1: expected '0 2', got '1 2'" "$out" || { cat "$RACE/parallel.out" "$out"; exit 1; }
+    older_capture="$(cat "$RACE/older-publishing")" || exit 1
+    [[ "$older_capture" == "$kept"/run.* ]] && [ ! -e "$older_capture" ] ||
+      { printf 'older capture was not identified and removed\n'; exit 1; }
+    exit 0
+  fi
 
   if [ "${1:-}" = retry ]; then
     local start=$SECONDS
@@ -2335,6 +2421,13 @@ if [ -z "${SDD_MUTANT:-}" ]; then
     pass "$REUSE_DESC"
   else
     fail "$REUSE_DESC" 'same clean verdict, 0 extra calls on reuse, 1 per fallback' "$REUSE_REPORT"
+  fi
+  RACE_DESC='surface: a newer red suite invalidates an older concurrent run'
+  if RACE_REPORT="$(pool_reuse race 2>&1)"; then
+    printf '  %s\n' "$(tr '\n' ';' <<< "$RACE_REPORT")"
+    pass "$RACE_DESC"
+  else
+    fail "$RACE_DESC" 'older rc 0, newer rc 1, both replays rc 1 with one call per sensor' "$RACE_REPORT"
   fi
   RETRY_REUSE=0
   if RETRY_REPORT="$(pool_reuse retry 2>&1)"; then
