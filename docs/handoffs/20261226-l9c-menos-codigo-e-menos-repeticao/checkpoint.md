@@ -1,6 +1,6 @@
 ---
 missao: 20261226-l9c-menos-codigo-e-menos-repeticao
-atualizado: 2026-12-26 15:53
+atualizado: 2026-12-26 16:14
 ---
 
 # Checkpoint — Menos código e menos repetição
@@ -11,7 +11,7 @@ atualizado: 2026-12-26 15:53
 |---|---|---|---|---|
 | I1 | Reusar a saída elegível da suíte verde | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    surface: green suite reuse passes one hit and four fallbacks$' <<< "$o"); echo "$r $n"` → `0 1` | done | 0cfb81fd |
 | I2 | Simplificar os quatro chapéus e alinhar os sete pontos de entrada | `o=$(bash tests/check-hat.sh 2>&1); r=$?; n=$(grep -c '^  ok    hat: four roles apply KISS and seven entry points filter findings$' <<< "$o"); echo "$r $n"` → `0 1` | done | 4520c280 |
-| I3 | Repetir uma vez só o passo que excedeu o prazo | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    surface: only a real timeout retries once outside mutants and skips reuse$' <<< "$o"); echo "$r $n"` → `0 1` | pending | — |
+| I3 | Repetir uma vez só o passo que excedeu o prazo | `o=$(bash tests/check-health.sh 2>&1); r=$?; n=$(grep -c '^  ok    surface: only a real timeout retries once outside mutants and skips reuse$' <<< "$o"); echo "$r $n"` → `0 1` | done | d7844c12 |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
