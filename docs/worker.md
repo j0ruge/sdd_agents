@@ -613,10 +613,11 @@ demonstrable incorrect result in the current round with a regression test. It do
 a round solely for that LOW and defers prose-only and record-only LOWs. The findings admission
 rule governs cases that affect no real project. Code changes still require review of the new head.
 
-`pipeline complete` in `sdd run` and `sdd status` confirms the PR is open. The runner can
-accept B for configured prose criteria. After a successful run, finish the `pr` act, then check
+`pipeline complete` in `sdd run` and `sdd status` reports the current PR state. The runner can
+accept B for configured prose criteria. When the PR is open, finish the `pr` act, then check
 `sdd-worker pr-ready <mission-dir> <pr>` on the published head. Delegated merge requires
-`ready <sha>`. If readiness reports a grade below A, resume `review`.
+`ready <sha>`. If readiness reports a grade below A, resume `review`. For a merged PR, use
+`sdd close <mission>` to finish the post-merge steps.
 
 ### Declared limits (ADR 0022)
 

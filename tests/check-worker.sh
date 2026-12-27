@@ -4763,9 +4763,11 @@ guidance_missing() {
          grep -qF 'F6 exception under The five stops' <<< "$review"; }; then
     printf 'conflict: bounded F6 union\n'
   fi
-  if ! { grep -qF '`pipeline complete` confirms the PR is open' <<< "$transitions" &&
+  if ! { grep -qF '`pipeline complete` reports the current PR state' <<< "$transitions" &&
+         grep -qF 'When the PR is open, require' <<< "$transitions" &&
          grep -qF '`ready <sha>` from `sdd-worker pr-ready <mission-dir> <pr>`' <<< "$transitions" &&
-         grep -qF 'on the published head. If it reports a grade below A, resume `review`.' <<< "$transitions"; }; then
+         grep -qF 'on the published head before reporting merge readiness. If it reports a grade below A, resume `review`.' <<< "$transitions" &&
+         grep -qF 'For a merged PR, use `sdd close <mission>`' <<< "$transitions"; }; then
     printf 'transitions: published head and below-A review\n'
   fi
 }

@@ -134,9 +134,10 @@ act still passes its own `allows` call (step 3):
 | follow-up PR with `review=pending` | `review` on that PR, then `merge` under its own gates | the mission PR's review does not cover the follow-up |
 | every wait: the owner's yes, a bot, a deadline, a run | step 1, `budget` | the ceiling read before the wait, and the delegation, may have moved since |
 
-`pipeline complete` confirms the PR is open. The runner can accept B for configured prose criteria.
-To report the PR as ready to merge, require `ready <sha>` from `sdd-worker pr-ready <mission-dir> <pr>`
-on the published head. If it reports a grade below A, resume `review`.
+`pipeline complete` reports the current PR state. The runner can accept B for configured prose criteria.
+When the PR is open, require `ready <sha>` from `sdd-worker pr-ready <mission-dir> <pr>`
+on the published head before reporting merge readiness. If it reports a grade below A, resume `review`.
+For a merged PR, use `sdd close <mission>` to finish the post-merge steps.
 
 A new session finds the last act of each lot in the journal's tail: a `run` with rc 0, or with
 rc 2 for a mission of the kit with only the stamp missing, and no `pr` line after it is a `pr`
