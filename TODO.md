@@ -110,9 +110,9 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Comentário e registro
 
 - [ ] **O reteste focal de QA perde a duração impressa** —
-  `docs/handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/30-handoff-qa.md:141` (`check-worker-admission.py`)
+  `docs/handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/30-handoff-qa.md:144` (`check-worker-admission.py`)
   A sonda herda o stdin do heredoc. O rc permanece 0, mas o rodapé da medição desaparece.
-  Direção: isolar o stdin da sonda e conferir o marcador e o rc ao reproduzir a receita.
+  Direção: isolar o stdin da sonda e conferir o marcador e o rc ao reproduzir a receita. RESOLVED by 587f5036
   Fonte: `docs/handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/40-review-r2.md`
   — descoberto por `sdd-reviewer` na missão `20261227-l9b-kit-fixo-e-suite-reaproveitada` (2026-12-27)
 
