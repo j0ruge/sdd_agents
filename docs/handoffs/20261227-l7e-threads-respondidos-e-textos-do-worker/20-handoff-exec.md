@@ -2,9 +2,9 @@
 missao: 20261227-l7e-threads-respondidos-e-textos-do-worker
 fase: EXEC
 status: done
-sessao: 01a2b98a-09bd-7982-ad11-f4eca8e96207
-data: 2026-12-27 19:23
-gate: SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/run-all.sh em f8666db57d4e4cba25508366a8606385d880cabe, na cópia limpa /tmp/sdd-l7e-r6-exec.CE4xtK/clean, rc 0 em 485 s e 203 provas do worker. TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/check-checkpoint.sh --green .sdd-review-fixture-r6.exec/checkpoint.md no mesmo SHA, rc 0 em 42 s, nove Checks verdes e R6 0 1. Saídas em /tmp/sdd-l7e-r6-exec.CE4xtK/full.log e /tmp/sdd-l7e-r6-exec.CE4xtK/checks.log.
+sessao: 01a2b9b0-d90e-7eb2-92c6-08d646117053
+data: 2026-12-27 20:19
+gate: SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/run-all.sh em 1e3776bac13b82ee83784c18a3ec252c5f12c1eb, na cópia limpa /tmp/sdd-l7e-exec-r7.UOGtF1/clean, rc 0 em 489 s e 204 provas do worker. SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/check-checkpoint.sh --green .sdd-review-fixture-r7.exec/checkpoint.md no mesmo SHA, rc 0 em 47 s, dez Checks verdes e R7 0 1. Saídas em /tmp/sdd-l7e-exec-r7.UOGtF1/suite.log e /tmp/sdd-l7e-exec-r7.UOGtF1/checks.log.
 ---
 
 # Handoff — EXEC — Threads respondidos e orientações do worker
@@ -14,16 +14,16 @@ gate: SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TM
 
 ## TL;DR
 
-R6 preserva o item aninhado quando a continuação tem aparência de marcador de lista.
-Os controles distinguem a condição de F6 cercada da condição ativa nas três variantes.
-A suíte passou com 203 provas do worker e os nove Checks ficaram verdes. A QA repete as jornadas locais.
+R7 classifica os ordinais na margem do parágrafo antes de atribuir uma cerca a um item.
+O leitor rejeita a condição de F6 mostrada só na cerca e aceita a regra ativa depois dela.
+A suíte passou com 204 provas do worker e os dez Checks ficaram verdes. A QA repete as jornadas locais.
 
 ## Estado do repo
 
 - **Branch** `feat/20261227-l7e-threads-respondidos-e-textos-do-worker`.
-- **Último commit verificado** `f8666db5`.
+- **Último commit verificado** `1e3776ba`.
 - **Working tree** limpa na cópia onde foram executados a suíte e os Checks.
-- **Suíte** `nice -n 10 bash tests/run-all.sh`, rc 0 em 485 s, com 203 provas do worker.
+- **Suíte** `nice -n 10 bash tests/run-all.sh`, rc 0 em 489 s, com 204 provas do worker.
 - **E2E** `E2E_CMD` vazio. As jornadas usam as fixtures da suíte.
 
 ## O que foi feito
@@ -127,11 +127,34 @@ A suíte passou com 203 provas do worker e os nove Checks ficaram verdes. A QA r
   e `/tmp/sdd-l7e-r6-exec.CE4xtK/complements.tsv`.
 - O Check R6 retornou `0 1`.
 
+## Retorno da REVIEW r7 — R7
+
+- `1e3776ba` — O leitor classifica a linha na margem que a contém antes de alterar a pilha de
+  itens. Um ordinal diferente de 1 que continua o parágrafo mantém o recuo da cerca. A prova
+  cobre `2.`, `2)`, a continuação sem prefixo, um subitem iniciado por `01)` e um item vazio
+  aberto na margem do pai.
+- No vermelho, `TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/check-worker.sh`
+  em `61fd5929` com apenas a prova nova voltou com rc 1 em 640 s. A única falha foi a de R7.
+  Na reprodução verde da REVIEW, a condição cercada devolveu apenas `conflict: bounded F6 union`
+  e a condição ativa deu saída vazia. Registros em `/tmp/sdd-l7e-exec-r7.UOGtF1/worker-red.log` e
+  `/tmp/sdd-l7e-exec-r7.UOGtF1/repro-green.log`.
+- O protótipo confrontou a classificação com o Markdown-it 3.0.0. As oito entradas da prova
+  renderizaram como esperado. O leitor excluiu a condição em 15.025 entradas geradas nas
+  quais ela estava numa cerca. O recorte de QA passou com 19 provas no original e 13 em cada
+  variante `worker`, `the` e `f6`. Registros em `/tmp/sdd-l7e-exec-r7.UOGtF1/oracle.log`,
+  `/tmp/sdd-l7e-exec-r7.UOGtF1/differential.log` e `/tmp/sdd-l7e-exec-r7.UOGtF1/qa.log`.
+- A sabotagem por linha usou grupo de processos próprio, prazo de 25 s e teto de 192 MiB.
+  O recorte detectou 76 das 118 degradações. Os controles complementares detectaram 24.
+  As 18 alterações equivalentes estão justificadas nas notas. Registros em
+  `/tmp/sdd-l7e-exec-r7.UOGtF1/sabotage.tsv`, `/tmp/sdd-l7e-exec-r7.UOGtF1/complements.tsv`, `/tmp/sdd-l7e-exec-r7.UOGtF1/omissao-4806.extra.log`,
+  `/tmp/sdd-l7e-exec-r7.UOGtF1/omissao-4812.extra.log` e `/tmp/sdd-l7e-exec-r7.UOGtF1/negative-controls.tsv`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Checks de I1, I2, F1 e R1–R6 e commits dos consertos. |
+| [Checkpoint](checkpoint.md) | Checks de I1, I2, F1 e R1–R7 e commits dos consertos. |
+| [REVIEW r7](40-review-r7.md#reprodução-independente) | Reprodução da condição cercada e ativa após um ordinal que continua o parágrafo. |
 | [REVIEW r6](40-review-r6.md#achados-da-rodada) | Seis variantes da continuação aninhada. |
 | [REVIEW r5](40-review-r5.md#achados-da-rodada) | Reprodução da continuação sem recuo no item de F6. |
 | [REVIEW r4](40-review-r4.md#achados-da-rodada) | Cerca relativa ao item de F6 e duas quebras equivalentes. |
@@ -146,7 +169,7 @@ A suíte passou com 203 provas do worker e os nove Checks ficaram verdes. A QA r
 
 ## Boot da próxima fase
 
-Leia [o checkpoint](checkpoint.md), os [achados da REVIEW r6](40-review-r6.md#achados-da-rodada)
+Leia [o checkpoint](checkpoint.md), a [reprodução da REVIEW r7](40-review-r7.md#reprodução-independente)
 e [a reprodução de F1](30-handoff-qa.md#f1--pr-integrado-aparece-como-aberto).
 Na raiz do kit, rode `nice -n 10 bash tests/run-all.sh` e
 `nice -n 10 bash tests/check-checkpoint.sh --green <caminho-do-checkpoint>`. A suíte e os Checks usam GitHub simulado.
@@ -188,6 +211,11 @@ Na raiz do kit, rode `nice -n 10 bash tests/run-all.sh` e
    condição cercada devolvem somente `conflict: bounded F6 union`. As três com a condição
    ativa devolvem saída vazia. No recorte de QA, use `sed -n '4741,5075p' tests/check-worker.sh`
    para incluir R6. Espere 18 provas na entrada original e 12 em cada variante íntegra.
+
+9. Confira R7 em `bash tests/check-worker.sh`. O Check deve retornar `0 1`. Repita o bloco
+   de reprodução da REVIEW r7 e confira a recusa da condição cercada e o aceite da ativa.
+   No recorte de QA, inclua de `reply_guidance=` até antes do comentário
+   `# The review act reads the delta`. Espere 19 provas no original e 13 nas três variantes.
 
 ## Pendências / Decisions for a Human
 
