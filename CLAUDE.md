@@ -176,7 +176,7 @@ de limites declarados, e não para o backlog: uma regra sem probe próprio cuja 
 *declarada* — "esta regra é pega por outro caminho, e o cabeçalho diz isso" — deixa de ser defeito
 no instante em que está escrita. Dívida declarada é limite; dívida calada é o fail-open que a
 régua existe para separar dela.
-A régua ataca a **taxa de nascimento**, não o estoque, e é por isso que ela vem antes de qualquer
+A admissão de achados, abaixo, ataca a **taxa de nascimento**, não o estoque, e é por isso que ela vem antes de qualquer
 faxina: 16 itens fechados contra 29 nascidos em duas missões é um arquivo que cresce por acúmulo
 de verdades, não de problemas. Quem aplica é a triagem do `sdd kaizen` e quem escreve o achado.
 ⚠️ Ela **não** é licença para declarar tudo e esvaziar o backlog: um fail-open segue entrando
@@ -470,7 +470,7 @@ e *"esse mundo não existe"* são afirmações diferentes, e o comentário escre
 régua que este arquivo já aplica a *"comentário que afirma paridade não é paridade"*. Se o probe
 não sair, diga no comentário **qual mundo você não conseguiu construir**, nunca que ele não existe;
 e regra que sobrevive por ser inalcançável hoje, mas que decide **qual falha** o defeito produz,
-fica com a ausência de probe declarada no cabeçalho, pela régua de admissão do D15.
+fica com a ausência de probe declarada no cabeçalho, pela régua do D15.
 
 ⚠️ **O probe de sabotagem prova primeiro que sabotou o que dizia sabotar.** Duas rodadas desta casa
 concluíram "sobrevive" sem ter testado a regra: uma ancorada em número de linha (apagou a linha

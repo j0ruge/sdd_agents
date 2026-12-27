@@ -26,8 +26,9 @@ clean on `f9fd4a05`.
    removal fails, the suite leaves its reservation unpublished. The parallel green suite writes
    the `head` marker last. A suite running with `SDD_MUTANT` set to a nonempty value leaves the
    captures alone.
-3. The replay needs exactly one completed capture, with a matching `head` marker and a readable
-   sensor output. It runs the sensor when it cannot establish eligibility.
+3. The replay needs a single capture in the directory, finished or not, and that one must carry a
+   matching `head` marker and a readable sensor output. It runs the sensor when it cannot establish
+   eligibility.
 4. A step that timed out and passed on its one retry is not reused, because its file mixes the two
    attempts. The other steps of that suite are.
 
@@ -45,4 +46,7 @@ clean on `f9fd4a05`.
   the one the gates already depend on.
 - What `git status` does not show stays unseen, as ADR 0038 already declares.
 - The serial path (`SDD_TEST_JOBS=1`) publishes nothing, so its Checks run as before.
+- Accepted limit: if the same user takes read and write off the directory in the middle of a suite
+  and gives them back before it ends, neither the reservation nor the removal happens, and an older
+  green capture of that commit can still answer.
 - The output is disposable: it never decides a phase, and deleting it costs only time.

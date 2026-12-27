@@ -535,8 +535,8 @@ it compares two runs. A test that fails only now and then has fewer chances to s
 For eligible kit cells that capture stderr with `2>&1`, `--green` can use the individual sensor
 output from a green parallel suite in the same checkout and at the same commit. Git must report
 a clean tree when the suite starts, when it publishes, and when the Checks read the capture.
-There must be exactly one capture with a matching completion marker. Each Check still evaluates
-its own expression. The replay prints `answered by the green suite of this commit` on a hit.
+There must be a single capture, finished or not, and it must carry the matching completion marker.
+Each Check still evaluates its own expression. The replay prints `answered by the green suite of this commit` on a hit.
 A missing or ineligible capture runs the sensor. A normal serial suite invalidates earlier captures
 when it starts and publishes none. Use `SDD_TEST_JOBS=1` on the replay to run each Check from
 scratch. See [ADR 0039](adr/0039-reuse-green-suite-sensor-output.md) and
