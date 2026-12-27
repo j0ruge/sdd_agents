@@ -2,9 +2,9 @@
 missao: 20261227-l7e-threads-respondidos-e-textos-do-worker
 fase: EXEC
 status: done
-sessao: 01a2b809-558b-7de2-ae75-52ad0c73f810
-data: 2026-12-27 12:50
-gate: nice -n 10 bash tests/run-all.sh em da173c3c → rc 0, 8 min 42 s. nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/checkpoint.md em da173c3c → rc 0, I1 [0 1] e I2 [0 1 0 1], em cópia local limpa.
+sessao: 01a2b843-7ade-7221-bc2c-e915712bbd94
+data: 2026-12-27 13:37
+gate: nice -n 10 bash tests/run-all.sh em 9cc73724 → rc 0, 7 min 59 s. O Check de F1 no mesmo SHA retornou 0 1 0.
 ---
 
 # Handoff — EXEC — Threads respondidos e orientações do worker
@@ -14,18 +14,17 @@ gate: nice -n 10 bash tests/run-all.sh em da173c3c → rc 0, 8 min 42 s. nice -n
 
 ## TL;DR
 
-O I1 exige evidência do autor em threads fechados e cobre a resposta autorizada ao bot.
-O I2 corrige o tratamento dos LOWs, o limite de F6, a escrita no diário e o próximo ato após o pipeline.
-A suíte e os dois Checks passaram. QA deve reexecutar as jornadas locais com API simulada.
+F1 corrige o estado do PR em `sdd run` e `sdd status`.
+PR aberto recebe a orientação de prontidão. PR integrado recebe a orientação de `sdd close`.
+A suíte completa e o Check de F1 passaram. QA deve repetir a jornada com GitHub simulado.
 
 ## Estado do repo
 
 - **Branch** `feat/20261227-l7e-threads-respondidos-e-textos-do-worker`, sem upstream configurado.
-- **Último commit verificado** `da173c3c`.
-- **Working tree** limpa no clone local de verificação em ambas as medições. O isolamento Git
-  dos sensores remove as variáveis do harness. A cópia usa metadados próprios, fica fora de `/tmp` para a fixture
-  de autonomia e tem leitor de Checks e auxiliares idênticos aos do runtime.
-- **Suíte** `nice -n 10 bash tests/run-all.sh`, rc 0 em 8 min 42 s, com 192 asserções do worker.
+- **Último commit verificado** `9cc73724`.
+- **Working tree** limpa na cópia local usada para a suíte e o Check. A fixture de autonomia
+  criou seu controle fora de `/tmp` pela variável `SDD_MUTATION_FIXTURE_ROOT`.
+- **Suíte** `nice -n 10 bash tests/run-all.sh`, rc 0 em 7 min 59 s.
 - **E2E** `E2E_CMD` vazio. As jornadas do lote rodam em fixtures da suíte.
 
 ## O que foi feito
@@ -38,11 +37,18 @@ A suíte e os dois Checks passaram. QA deve reexecutar as jornadas locais com AP
 - `bf228dab` — Vincula os quatro itens de I2 ao conserto e registra a reincidência de 21/12.
 - `da173c3c` — Fecha a tabela de incrementos com os hashes dos dois consertos.
 
+## Retorno da QA — F1
+
+- `38a0664d` — Usa o estado confirmado pelo gate PR no resumo de `run` e `status`. O `status` usa a mesma avaliação na tabela e no resumo. A regressão cobre `MERGED` e `CLOSED`, com controles de PR aberto em A e B.
+- `9cc73724` — Realinha oito referências de linha do TODO deslocadas pelo conserto. O sensor mediu 42 âncoras com zero fora do alvo.
+- O Check de F1 combina `bash tests/check-kaizen.sh` com a reprodução do handoff de QA. Em `9cc73724`, retornou `0 1 0`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Checks de I1 e I2 e commits dos consertos. |
+| [Checkpoint](checkpoint.md) | Checks de I1, I2 e F1 e commits dos consertos. |
+| [Handoff de QA](30-handoff-qa.md#f1--pr-integrado-aparece-como-aberto) | Reprodução de F1 com o GitHub simulado. |
 | [Procedimento do worker](../../../commands/sdd-worker.md) | Decisões nas etapas do diário, das transições, da revisão e da parada por conflito. |
 | [Guia do worker](../../worker.md) | Contrato de revisão e prontidão do HEAD publicado. |
 | [Proposta de anatomia](anatomy-proposal.md) | Redação para as seções 4 e 7 da regra protegida. |
@@ -50,18 +56,12 @@ A suíte e os dois Checks passaram. QA deve reexecutar as jornadas locais com AP
 
 ## Boot da próxima fase
 
-Leia [a missão](00-missao.md), [o plano](01-plano.md) e [o checkpoint](checkpoint.md).
-Na raiz do kit, rode `nice -n 10 bash tests/run-all.sh` com temporários em `/tmp`. A suíte
-executa `tests/check-worker.sh` e `tests/check-kaizen.sh` com `gh` simulado.
+Leia [o checkpoint](checkpoint.md) e [a reprodução de F1](30-handoff-qa.md#f1--pr-integrado-aparece-como-aberto).
+Na raiz do kit, rode `nice -n 10 bash tests/run-all.sh` e o Check de F1. A suíte e o Check usam GitHub simulado.
 
-1. Revalide a recusa de thread fechado por terceiro sem participação do autor, a resposta
-   única do autor autenticado no caso autorizado e a releitura que evita duplicatas.
-2. Confira `sdd run` e `sdd status` na fixture com rodada A e com uma rodada mais nova que
-   dá B em `Documentation`. As duas saídas devem continuar com rc 0 e aviso de `sdd close`.
-   Na rodada B, o fim do pipeline deve orientar `pr-ready` no HEAD publicado e a retomada de
-   `review` se o requisito de nota falhar. `run` também preserva o lembrete de kaizen.
-3. Confira no procedimento onde o worker trata o LOW de comportamento, quando a linha F6
-   admite união sem perder fatos e pendências e como o diário retém a ordem durante o run.
+1. Repita `sdd run` e `sdd status` com PR `MERGED`. Ambos devem concluir com rc 0, mostrar `PR merged` e indicar `sdd close`. Registre o SHA do reteste no handoff de QA.
+2. Confira os controles de PR aberto com rodada A e com `Documentation` em B. As saídas orientam `pr-ready` no HEAD publicado e a retomada de `review` quando a nota fica abaixo de A. O `run` preserva o lembrete de kaizen.
+3. Revalide a recusa do thread fechado por terceiro sem participação do autor, a resposta única no caso autorizado e a releitura que evita duplicatas. Confira no procedimento o tratamento do LOW de comportamento, o limite de F6 e a ordem do diário.
 
 ## Pendências / Decisions for a Human
 

@@ -1,6 +1,6 @@
 ---
 missao: 20261227-l7e-threads-respondidos-e-textos-do-worker
-atualizado: 2026-12-27 13:06
+atualizado: 2026-12-27 13:37
 ---
 
 # Checkpoint — Threads respondidos e orientações do worker
@@ -11,7 +11,7 @@ atualizado: 2026-12-27 13:06
 |---|---|---|---|---|
 | I1 | Exigir prova do autor e responder ao bot sem reabrir | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    resolved threads require PR author evidence$' <<< "$o"); echo "$r $n"` → `0 1` | done | e32f4144 |
 | I2 | Orientar a rodada, F6, o diário e a saída do pipeline | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    worker guidance covers the round and checkout boundaries$' <<< "$o"); k=$(bash tests/check-kaizen.sh 2>&1); s=$?; a=$(grep -c '^  ok    run and status point to review below A$' <<< "$k"); echo "$r $n $s $a"` → `0 1 0 1` | done | 7b4ef0a9 |
-| F1 | Corrigir o estado exibido e a orientação após merge — reprodução em F1 de 30-handoff-qa.md | `o=$(bash tests/check-kaizen.sh 2>&1); r=$?; n=$(grep -c '^  ok    run and status reflect the merged PR$' <<< "$o"); w=$(sed -n '/^~~~bash f1$/,/^~~~$/{ /^~~~/d; p; }' docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/30-handoff-qa.md); [ -n "$w" ] && bash -s <<< "$w" >/dev/null 2>&1; q=$?; echo "$r $n $q"` → `0 1 0` | pending | — |
+| F1 | Corrigir o estado exibido e a orientação após merge — reprodução em F1 de 30-handoff-qa.md | `o=$(bash tests/check-kaizen.sh 2>&1); r=$?; n=$(grep -c '^  ok    run and status reflect the merged PR$' <<< "$o"); w=$(sed -n '/^~~~bash f1$/,/^~~~$/{ /^~~~/d; p; }' docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/30-handoff-qa.md); [ -n "$w" ] && bash -s <<< "$w" >/dev/null 2>&1; q=$?; echo "$r $n $q"` → `0 1 0` | done | 38a0664d |
 
 > As notas de execução ficam em `checkpoint-notas.md`, append-only. Depois da suíte inteira verde, no mesmo commit e com a árvore limpa, os Checks leem a saída que ela já produziu (ADR 0039). Não substituir o vermelho funcional por erro de infraestrutura.
 
