@@ -46,7 +46,7 @@ clean on `f9fd4a05`.
   the one the gates already depend on.
 - What `git status` does not show stays unseen, as ADR 0038 already declares.
 - The serial path (`SDD_TEST_JOBS=1`) publishes nothing, so its Checks run as before.
-- Accepted limit: if the same user takes read and write off the directory in the middle of a suite
-  and gives them back before it ends, neither the reservation nor the removal happens, and an older
-  green capture of that commit can still answer.
+- Accepted limit: if the same user takes read and write off the directory after a suite validates it
+  and before the reservation, and gives them back before that suite ends, neither the reservation nor
+  the removal happens, and an older green capture of that commit can still answer.
 - The output is disposable: it never decides a phase, and deleting it costs only time.

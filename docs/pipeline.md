@@ -538,8 +538,8 @@ a clean tree when the suite starts, when it publishes, and when the Checks read 
 There must be a single capture, finished or not, and it must carry the matching completion marker.
 Each Check still evaluates its own expression. The replay prints `answered by the green suite of this commit` on a hit.
 A missing or ineligible capture runs the sensor. A normal serial suite invalidates earlier captures
-when it starts and publishes none. Use `SDD_TEST_JOBS=1` on the replay to run each Check from
-scratch. See [ADR 0039](adr/0039-reuse-green-suite-sensor-output.md) and
+when it starts and publishes none. Use `SDD_TEST_JOBS=1` on the replay, without
+`--verified-inputs`, to run each Check from scratch. See [ADR 0039](adr/0039-reuse-green-suite-sensor-output.md) and
 [the suite's timeout behavior](failure-modes.md#a-suite-step-exceeds-its-timeout).
 
 The sensor compares normalized stdout. A mismatch names the increment, expected and observed
