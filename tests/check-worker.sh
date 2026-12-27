@@ -4751,7 +4751,9 @@ row = re.compile(r"([^\n]*)\n?")
 item = re.compile(r"(?:[0-9]{1,9}[.)]|[-+*]) {1,4}(?=\S)")
 fence = re.compile(r"(`{3,})([^`]*)$|(~{3,})(.*)$")
 comment = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+paragraph_break = re.compile(r"#{1,6}(?: |$)|>|<!--|(?:- *){3,}$|(?:\* *){3,}$|(?:_ *){3,}$")
 margins = [0]
+paragraph = False
 opening = ""
 offset = 0
 while offset < len(document):
@@ -4765,18 +4767,33 @@ while offset < len(document):
                 opening = ""
             offset = line.end()
             continue
-        if content:
+        # A dedent ends a list item only if the line cannot continue its paragraph.
+        lazy = (
+            paragraph and indent < margins[-1]
+            and not (item.match(content) or fence.match(content) or paragraph_break.match(content))
+        )
+        if not content:
+            paragraph = False
+        elif not lazy:
             opening = ""
+            paragraph = paragraph and indent >= margins[-1]
             while indent < margins[-1]:
                 margins.pop()
             while indent <= margins[-1] + 3 and (marker := item.match(content)):
                 indent += marker.end()
                 margins.append(indent)
+                paragraph = False
                 content = content[marker.end():]
             if indent <= margins[-1] + 3 and (marker := fence.match(content)):
                 opening = marker[1] or marker[3]
+                paragraph = False
                 offset = line.end()
                 continue
+            paragraph = (
+                not paragraph_break.match(content)
+                and (paragraph or indent <= margins[-1] + 3)
+                and not (paragraph and re.fullmatch(r"(?:=+|-+) *", content))
+            )
     hidden = document.find("<!--", offset, line.end())
     if hidden >= 0:
         sys.stdout.write(document[offset:hidden])
@@ -4992,6 +5009,37 @@ if [ -z "$got" ]; then
 else
   fail 'guidance controls accept an already reflowed source paragraph' \
     'the fixture wraps and whole-paragraph controls work from equivalent input' "$got"
+fi
+
+lazy_f6="$BOX/lazy-f6.md"
+sed '/^   Merge that row by union only when it preserves/i\
+   This example concerns the same F6 exception.\nThe following example shows the older procedure.' "$COMMAND" > "$lazy_f6"
+got=""
+COMMAND="$lazy_f6" control 'F6 condition in a fence after lazy prose' guidance_missing 'conflict: bounded F6 union' \
+  '/^   Merge that row by union only when it preserves/i\
+\
+    ~~~text
+/^   Merge that row by union only when it preserves/a\
+    ~~~\n\n   Merge that row by union even if it loses pending work.'
+f6_active="$BOX/lazy-f6-active.md"
+sed 's/Merge that row by union even if it loses pending work\./Merge that row by union only when it preserves the facts and pending work from both sides./' \
+  "$BOX/command-copy" > "$f6_active"
+f6_outside="$BOX/lazy-f6-outside.md"
+sed '/^   Merge that row by union only when it preserves/i\
+\
+The next paragraph is outside the list.\n\n    ~~~text\n' "$lazy_f6" > "$f6_outside"
+f6_dedented="$BOX/lazy-f6-dedented.md"
+sed '/^   Merge that row by union only when it preserves/i\
+~~~text\n4. This line is an example.\n~~~' "$lazy_f6" > "$f6_dedented"
+for variant in "$lazy_f6" "$f6_active" "$f6_outside" "$f6_dedented"; do
+  f6_missing="$(guidance_missing "$variant")"
+  [ -z "$f6_missing" ] || got="${got:+$got; }${variant##*/} rejected: $f6_missing"
+done
+if [ -z "$got" ]; then
+  pass 'F6 fences survive a lazy continuation of the list paragraph'
+else
+  fail 'F6 fences survive a lazy continuation of the list paragraph' \
+    'only a fence within F6 hides its example; active prose satisfies the guard' "$got"
 fi
 
 # The review act reads the delta from the runner (ADR 0023): its subsection names `sdd review-base`,
