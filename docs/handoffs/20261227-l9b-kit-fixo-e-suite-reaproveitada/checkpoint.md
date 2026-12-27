@@ -1,0 +1,23 @@
+---
+missao: 20261227-l9b-kit-fixo-e-suite-reaproveitada
+atualizado: 2026-12-27 01:51
+---
+
+# Checkpoint — Kit fixo por corrida e suíte reaproveitada
+
+> O runner lê a tabela abaixo. Cada incremento termina com o commit e, por último, a atualização do status e do SHA curto nu. As evidências de execução ficam em `checkpoint-notas.md`, append-only, quando materializado pelo relay. A primeira medição vermelha dos Checks completos cabe ao aceite regular do plano.
+
+| ID | Incremento | Check (comando → esperado) | Status | Commit |
+|---|---|---|---|---|
+| I1 | Reusar a suíte verde nos gates da mesma corrida do kit | `o=$(bash tests/check-autonomy.sh 2>&1); r=$?; n=$(grep -c '^  ok    kit gates reuse only a clean mission delta in one run$' <<< "$o"); echo "$r $n"` → `0 1` | pending | — |
+| I2 | Fixar o kit de projetos em run, retry e close | `o=$(bash tests/check-autonomy.sh 2>&1); r=$?; n=$(grep -c '^  ok    project runs pin one clean kit and guard linked agents$' <<< "$o"); echo "$r $n"` → `0 1` | pending | — |
+
+## Insumos dos Checks da REVIEW (opcional)
+
+Sem declaração de insumos para reaproveitamento seletivo entre commits. As duas sondas exercitam processos filhos, repositórios temporários, ledger, permissões e estado dinâmico do Git. A execução compartilhada que o leitor já permite no mesmo commit continua disponível sob as regras existentes.
+
+## Incrementos de fix (QA e REVIEW)
+
+A QA acrescenta `F<n>` à tabela para cada defeito sanável, com teste de regressão e nova caminhada da jornada impactada. Julgamento humano vai para as pendências do handoff de QA.
+
+A REVIEW acrescenta `R<n>` para cada correção CRITICAL/HIGH exigida. Agrupa os MEDIUM/LOW baratos requeridos por rodada, com uma prova por achado. Respeitar o aceite funcional com nota A e a admissão de achados em `TODO.md`. Ao terceiro conserto da mesma parte, parar e redesenhar com a evidência dos dois anteriores.
