@@ -4581,13 +4581,14 @@ prose_missing() {
   grep -qF 'sdd-worker next' <<< "$items" || printf 'context: resumes from level and next\n'
 }
 
-# control <label> <checker> <want> <sed script> — runs <checker> on a copy of the command edited by
-# <sed script>; appends to got unless the checker printed exactly <want>, one item per line, never
+# control <label> <checker> <want> <sed args> — runs <checker> on a copy of the command edited by
+# sed; appends to got unless the checker printed exactly <want>, one item per line, never
 # empty. A sed that stops matching leaves the copy equal to the file, where the checker prints
 # nothing: that is not <want>, so the control goes red instead of passing on a copy it never edited.
 control() {
   local label="$1" checker="$2" want="$3" out
-  sed "$4" "$COMMAND" > "$BOX/command-copy" 2>/dev/null
+  shift 3
+  sed "$@" "$COMMAND" > "$BOX/command-copy" 2>/dev/null
   out="$("$checker" "$BOX/command-copy")"
   [ "$out" = "$want" ] || got="${got:+$got; }$label: printed '${out//$'\n'/, }' (want '${want//$'\n'/, }')"
 }
@@ -4737,11 +4738,21 @@ else
     'each row once in its section, the loop reading it, every setsid in code with -w, and each sabotaged copy naming what it lost' "$got"
 fi
 
+reply_guidance='Before asking the worker to reply, verify that the disposition commit fixes each bot finding eligible for an automatic reply. Clarify any disposition that leaves the fix in doubt before invoking the write.'
+
 # Each rule belongs to the step or act where the session makes the decision.
 guidance_missing() {
   local loop review conflict transitions visible
+  # Remove comments and fenced examples before reading headings or list steps. A closer
+  # uses the opening marker and at least its length, including within the F6 list item.
   visible="$(python3 -c 'import re, sys
-print(re.sub(r"<!--.*?(?:-->|\Z)", "", sys.stdin.read(), flags=re.S))' < "$1")"
+hidden = re.compile(
+    r"<!--.*?(?:-->|\Z)"
+    r"|^ {0,3}(?P<fence>(?P<marker>[`~])(?P=marker){2,})[^\n]*\n"
+    r".*?(?:^ {0,3}(?P=fence)(?P=marker)*[ \t]*$|\Z)",
+    re.MULTILINE | re.DOTALL,
+)
+sys.stdout.write(hidden.sub("", sys.stdin.read()))' < "$1")"
   loop="$(section "$1" 'The loop' | awk '/^5[.] / { on = 1 } /^6[.] / { exit } on')"
   review="$(section /dev/stdin 'The acts' <<< "$visible" | awk '/^### `review`$/ { on = 1; next } /^### / { on = 0 } on')"
   conflict="$(section /dev/stdin 'The five stops' <<< "$visible" | awk '/^3[.] / { on = 1 } /^4[.] / { exit } on')"
@@ -4751,8 +4762,7 @@ print(re.sub(r"<!--.*?(?:-->|\Z)", "", sys.stdin.read(), flags=re.S))' < "$1")"
          grep -qF 'after the run ends, preserving their timestamps, order and outcomes' <<< "$loop"; }; then
     printf 'loop: journal outside both active checkouts\n'
   fi
-  if ! grep -qF 'Before asking the worker to reply, verify that the disposition commit fixes each bot finding eligible for an automatic reply. Clarify any disposition that leaves the fix in doubt before invoking the write.' \
-       <<< "${review//$'\n'/ }"; then
+  if ! grep -qF "$reply_guidance" <<< "${review//$'\n'/ }"; then
     printf 'review: confirm the fix before replying\n'
   fi
   if ! { grep -qF 'demonstrable incorrect result' <<< "$review" &&
@@ -4822,9 +4832,12 @@ guidance_rule 'the F6 union requires preserving both sides' 'conflict: bounded F
 
 got=""
 [ -z "$m" ] || got="missing in the intact procedure: $m"
+# Match the entire instruction independently of the line breaks in either sentence.
+reply_pattern="${reply_guidance//./\\.}"
+reply_pattern="${reply_pattern// /[[:space:]]+}"
+comment_reply_mutation="s/\n($reply_pattern)/\n<!-- \1 -->\nUse a published disposition commit without verifying the fix before replying./"
 control 'confirmation commented out' guidance_missing 'review: confirm the fix before replying' \
-  '/^Before asking the worker to reply/i <!--
-/^invoking the write\.$/a -->\nUse a published disposition commit without verifying the fix before replying.'
+  -zE "$comment_reply_mutation"
 control 'LOW exception commented out' guidance_missing 'review: behavioral LOW in the current round' \
   's/Do not open a round solely for that LOW\./<!-- & --> Open a round solely for that LOW./'
 control 'F6 condition commented out' guidance_missing 'conflict: bounded F6 union' \
@@ -4834,6 +4847,23 @@ if [ -z "$got" ]; then
 else
   fail 'commented guidance does not satisfy review and F6 checks' \
     'intact guidance accepted and each commented rule rejected' "$got"
+fi
+
+got=""
+[ -z "$m" ] || got="missing in the intact procedure: $m"
+control 'confirmation in a fenced example' guidance_missing 'review: confirm the fix before replying' \
+  '/^Before asking the worker to reply/i ```text
+/^invoking the write\.$/a ```\nUse a published disposition commit without verifying the fix before replying.'
+control 'LOW exception in a fenced example' guidance_missing 'review: behavioral LOW in the current round' \
+  's/ Do not open a round solely for that LOW\./\n\n```text\nDo not open a round solely for that LOW.\n```\nOpen a round solely for that LOW./'
+control 'F6 condition in an indented fenced example' guidance_missing 'conflict: bounded F6 union' \
+  '/^   Merge that row by union only when it preserves/i\   ```text
+/^   Merge that row by union only when it preserves/a\   ```\n   Merge that row by union even if it loses pending work.'
+if [ -z "$got" ]; then
+  pass 'fenced examples do not satisfy review and F6 guidance checks'
+else
+  fail 'fenced examples do not satisfy review and F6 guidance checks' \
+    'intact guidance accepted and each rule confined to an example rejected' "$got"
 fi
 
 reflowed="$BOX/reflowed-command.md"
@@ -4852,6 +4882,28 @@ if [ -z "$got" ]; then
 else
   fail 'reflow preserves the auto reply guidance check' \
     'reflow accepted and the same negative control rejected after reflow' "$got"
+fi
+
+wrap_start="$BOX/reflowed-start.md"
+wrap_end="$BOX/reflowed-end.md"
+sed 's/^Before asking the worker to reply,/Before asking the worker\nto reply,/' "$COMMAND" > "$wrap_start"
+sed 's/^invoking the write\.$/invoking the\nwrite./' "$COMMAND" > "$wrap_end"
+got=""
+for wrapped in "$wrap_start" "$reflowed" "$wrap_end"; do
+  label="${wrapped##*/}"
+  cmp -s "$COMMAND" "$wrapped" && got="${got:+$got; }$label was not reflowed"
+  reflow_missing="$(guidance_missing "$wrapped")"
+  [ -z "$reflow_missing" ] || got="${got:+$got; }$label rejected: $reflow_missing"
+  COMMAND="$wrapped" control "$label" guidance_missing 'review: confirm the fix before replying' \
+    -zE "$comment_reply_mutation"
+  grep -qF "<!-- $reply_guidance -->" <<< "$(tr '\n' ' ' < "$BOX/command-copy")" ||
+    got="${got:+$got; }$label did not comment the entire confirmation"
+done
+if [ -z "$got" ]; then
+  pass 'commented reply control accepts equivalent paragraph wraps'
+else
+  fail 'commented reply control accepts equivalent paragraph wraps' \
+    'each wrap accepted and its commented confirmation rejected alone' "$got"
 fi
 
 # The review act reads the delta from the runner (ADR 0023): its subsection names `sdd review-base`,
