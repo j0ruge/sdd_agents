@@ -109,6 +109,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
+- [ ] **O procedimento trata todo `run` com rc 0 como PR aberto** — `commands/sdd-worker.md:128`
+  (`rc 0`) — com MERGED ou CLOSED, o runner sai 0 e informa o estado, mas o roteiro ainda manda publicar.
+  Direção: condicionar a transição ao PR aberto e alinhar a proposta de anatomia ao estado confirmado.
+  Fonte: `docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/40-review-r1.md`
+  — found by `sdd-reviewer` na missão `20261227-l7e-threads-respondidos-e-textos-do-worker` (2026-12-27)
+
 - [ ] **O guia de entrada do kit acumula detalhes de operação** — `CLAUDE.md:81`
   (`Achado fora de escopo`) — o guia tem 619 linhas e toda sessão que segue `AGENTS.md` precisa carregá-lo.
   O princípio 5 reúne convenção, histórico e inventário de portas. Direção: manter a rota e as invariantes no guia,
