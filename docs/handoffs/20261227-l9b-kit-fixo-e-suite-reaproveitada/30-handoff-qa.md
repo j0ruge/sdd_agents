@@ -2,10 +2,10 @@
 missao: 20261227-l9b-kit-fixo-e-suite-reaproveitada
 fase: QA
 status: done
-sessao: 01a2b62f-ff85-7f63-83a5-86cc316b306d
-data: 2026-12-27 03:37
-gate: No HEAD limpo 71fa3f8c30136a02c0698bd242c246066cf7c96a, `bash tests/run-all.sh` rc 0 com suite green no log `.sdd/logs/20261227-l9b-kit-fixo-e-suite-reaproveitada/gate-exec-test-20261227-032051-CNZU7N.log`. `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/checkpoint.md` rc 0, I1 e I2 com `0 1` cada a partir da suíte. `nice -n 10 bash tests/check-autonomy.sh` rc 0, I1 com uma execução real e dois reúsos. I2 com duas sessões após edição da origem, uma cópia limpa compartilhada e recusa das cópias inválidas do cache. A reprodução com `sdd run 20260101-fixture --max-phases 1` admitiu uma sessão em cópia manual suja. F1 pendente.
-qa_tested_head: 71fa3f8c30136a02c0698bd242c246066cf7c96a
+sessao: 01a2b657-1048-7243-bdc6-4c4827d18512
+data: 2026-12-27 04:14
+gate: No HEAD limpo ed09c43bd14d99cb934faa06d198e42b9bf9bc58, o gate de EXEC executou `tests/run-all.sh` com rc 0, `suite green` e 1.080 âncoras de mutação válidas no log `.sdd/logs/20261227-l9b-kit-fixo-e-suite-reaproveitada/gate-exec-test-20261227-040332-nIhF6r.log`. `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/checkpoint.md` devolveu rc 0 e confirmou I1 e I2 com `0 1` e F1 com `0 1 1` pela saída de `bash tests/check-autonomy.sh` da suíte. No reteste independente de F1, `timeout -k 5 30 "$lab/manual/bin/sdd" run "$MISSION" --max-phases 1` devolveu rc 0, uma chamada e uma sessão EXEC com a cópia limpa. Com a cópia suja, devolveu rc 1, nomeou a cópia no diagnóstico e registrou zero chamadas e zero sessões.
+qa_tested_head: ed09c43bd14d99cb934faa06d198e42b9bf9bc58
 ---
 
 # Handoff — QA — Kit fixo por corrida e suíte reaproveitada
@@ -15,33 +15,36 @@ qa_tested_head: 71fa3f8c30136a02c0698bd242c246066cf7c96a
 
 ## TL;DR
 
-Três jornadas de terminal percorridas. As sondas de I1 e I2 passaram, com um achado adicional na admissão de cópia manual.
-Uma sessão EXEC abriu com a cópia suja. F1 está `pending` para o executor. Zero specs de navegador e zero decisões de QA para o humano.
+Três jornadas de terminal cobertas. Um achado de lógica virou F1 e passou no reteste independente.
+A cópia manual limpa abriu EXEC. A suja foi recusada antes de chamar o provedor.
+Zero specs de navegador, zero novos incrementos e zero decisões de QA para o humano.
 
 ## Estado do repo
 
-- **Branch:** `feat/20261227-l9b-kit-fixo-e-suite-reaproveitada`, sem upstream configurado.
-- **Último commit avaliado:** `71fa3f8c30136a02c0698bd242c246066cf7c96a`, com árvore e índice limpos.
-- **Suíte:** `bash tests/run-all.sh`, rc 0, `suite green` e 1.080 âncoras de mutação válidas. A medição veio do gate de EXEC no SHA acima. Log `.sdd/logs/20261227-l9b-kit-fixo-e-suite-reaproveitada/gate-exec-test-20261227-032051-CNZU7N.log`.
-- **E2E:** `E2E_CMD` vazio e `APP_URL` ausente. A interface do kit nesta missão é o terminal.
+- **Branch** `feat/20261227-l9b-kit-fixo-e-suite-reaproveitada`, sem upstream configurado.
+- **Último commit avaliado** `ed09c43bd14d99cb934faa06d198e42b9bf9bc58`, com árvore e índice limpos.
+- **Suíte** `tests/run-all.sh` executada pelo gate de EXEC no SHA avaliado, rc 0, `suite green` e 1.080 âncoras de mutação válidas. [Log da suíte](../../../.sdd/logs/20261227-l9b-kit-fixo-e-suite-reaproveitada/gate-exec-test-20261227-040332-nIhF6r.log)
+- **E2E** `E2E_CMD` vazio e `APP_URL` ausente na configuração. As jornadas do projeto passam pelo terminal.
 
 ## O que foi feito
 
-- `71fa3f8c30136a02c0698bd242c246066cf7c96a` — `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/checkpoint.md` respondeu rc 0 e confirmou `0 1` para I1 e I2 usando o resultado da suíte. `nice -n 10 bash tests/check-autonomy.sh` executou as jornadas de novo e saiu com rc 0.
-- `cab0ca90` — I1, jornada EXEC → QA → REVIEW da fixture. Os três gates passaram em 3 s (rc 0) com uma suíte real em `7e5881d67607c93cd68e74c2a6296f31f07ca0f7` e dois reúsos que citaram esse SHA. A sessão REVIEW fez sua própria execução. Outro clone fez três execuções e zero reúsos em 3 s (rc 0). Conteúdo externo exigiu nova execução. O controle verde → vermelho → commit documental fez três medições, com rc 1 na intermediária. O E2E simulado com o mesmo texto do TEST_CMD fez chamada própria, falhou e levou a `app-down` (rc 3 em 2 s).
-- `66d9ef91` — I2, jornada do projeto com cópia gerenciada. A edição da origem abriu duas sessões em `1d2413dcbdae76ca9bb7518cb90f8ddab3b67a0d`, sem `KIT-TOUCHED` (rc 3 em 2 s pela parada esperada da fixture). `retry` e `run` concorrentes usaram uma só cópia limpa em `a263017fac8cf6b56457f9740a14dd555aecd36d` (rc 3 em ambos). A disputa pelo mesmo checkout devolveu `CHECKOUT-BUSY` (rc 75). A cópia gerenciada suja ou redirecionada e o agente ligado divergente ou quebrado admitiram zero novas sessões. A edição da cópia ativa disparou `KIT-TOUCHED` após uma sessão. O `close` devolveu rc 0 com zero sessões sem Jira e com uma sessão no Jira simulado.
-- `71fa3f8c30136a02c0698bd242c246066cf7c96a` — Jornada do projeto com worktree manual. O controle limpo e a variante suja abriram uma sessão EXEC cada. A evidência da variante suja é o F1 abaixo.
+- `ed09c43bd14d99cb934faa06d198e42b9bf9bc58` — `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/checkpoint.md` devolveu rc 0 com os três Checks verdes. O leitor confirmou I1 e I2 com `0 1` e F1 com `0 1 1` usando a saída de `bash tests/check-autonomy.sh` da suíte desse commit. A suíte integral rodou uma vez, no gate de EXEC.
+- `cab0ca90` — I1 implementou o reúso. Na suíte do HEAD avaliado, a jornada EXEC → QA → REVIEW terminou em 1 s, rc 0, com os três gates verdes. Uma execução mediu `eff2863bfc480ce51a9d2e377757d3b92490396c`. Os dois reúsos citaram o SHA e o log de origem. A sessão REVIEW fez uma chamada própria. Outro clone fez três execuções e zero reúsos. O controle verde → vermelho → commit documental fez três medições. O E2E simulado com o mesmo comando fez a chamada própria, falhou e acionou `app-down`, rc 3.
+- `66d9ef91` — I2 fixou a versão do kit. Na suíte do HEAD avaliado, a jornada de projeto com alteração na origem abriu duas sessões em `e71f78baa9c26e5e0c0c8c87560452c7fa20946c`, sem parada pela alteração da origem. O rc 3 veio da parada esperada da fixture. `run` e `retry` concorrentes usaram uma só cópia limpa no SHA `6ba89e40d9e5cbad7a3235285ccfd48a81d409d8`. A disputa pelo mesmo checkout devolveu rc 75. Cópia gerenciada suja ou redirecionada e agente ligado divergente admitiram zero sessões. Editar a cópia ativa acionou `KIT-TOUCHED`. O `close` devolveu rc 0 com zero sessões sem Jira e uma sessão com o Jira simulado.
+- `61538a05` — F1 passou a conferir a árvore do worktree vinculado e destacado antes da admissão. A QA repetiu o caminho manual com dois projetos descartáveis e o runner de `ed09c43bd14d99cb934faa06d198e42b9bf9bc58`. Resultado e reprodução na entrada F1.
 
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | F1 em `pending`, com Check sobre o sensor e a jornada de terminal. |
-| [checkpoint-notas.md](checkpoint-notas.md) | Registro acrescentado com a referência da reprodução. |
+| [checkpoint.md](checkpoint.md) | I1, I2 e F1 em `done`. O Check de F1 exige as duas asserções do sensor. |
+| [checkpoint-notas.md](checkpoint-notas.md) | Registro acrescentado com o reteste independente de F1. |
+| [tests/check-autonomy.sh](../../../tests/check-autonomy.sh) | Sondas das três jornadas de terminal. |
+| [Log do gate de EXEC](../../../.sdd/logs/20261227-l9b-kit-fixo-e-suite-reaproveitada/gate-exec-test-20261227-040332-nIhF6r.log) | Suíte verde no HEAD avaliado e saída das três jornadas automatizadas. |
 
 ### F1 — Cópia manual suja admite sessão de projeto
 
-O caso usa um worktree destacado criado manualmente, uma forma de instalação já usada pela campanha e contemplada no passo 3 de I2. O `kit_pin_project` em `bin/sdd:14750` retorna logo após marcar `PINNED_PROJECT_KIT=1` quando o HEAD está destacado fora do cache. A validação de limpeza antes da sessão está no caminho da cópia gerenciada. A ADR 0040 exige recusar uma cópia que não pode ser verificada.
+O caso usa um worktree vinculado e destacado criado manualmente, uma forma de instalação já usada pela campanha e prevista no passo 3 de I2. Antes da correção, o ramo de `kit_pin_project` que selecionava a cópia manual retornava antes de conferir a árvore. A edição local de `TODO.md` chegava à sessão EXEC. O commit `61538a05` passou a verificar essa árvore antes de admitir a corrida.
 
 Rode o bloco em Bash a partir da raiz da branch. A fixture usa o runner do HEAD, dois projetos descartáveis, um ledger privado e Claude simulado. Todos os arquivos de teste ficam no diretório temporário impresso.
 
@@ -85,16 +88,14 @@ done
 jq -c 'select(.event == "session") | {kit_sha, runner_sha, kit_dirty, repo}' "$SDD_STATE_DIR/autonomy-log.jsonl"
 ```
 
-- **Observado.** Com o runner em `71fa3f8c30136a02c0698bd242c246066cf7c96a`, a fixture manteve `e9a798f90586eea0efe1f079985030f6bce65aa3`. A cópia limpa devolveu rc 0, uma sessão e `kit_dirty=false`. Após a edição não commitada de `TODO.md`, o status mostrou ` M TODO.md` e o mesmo comando devolveu rc 0, abriu EXEC e registrou `kit_dirty=true`.
-- **Esperado.** A cópia manual suja deve receber rc 1 e diagnóstico com caminho e motivo, com zero chamadas do provedor e zero sessões no ledger. A cópia limpa deve seguir com uma sessão pela instalação escolhida, sem criar uma cópia adicional.
-- **Passagem para EXEC.** Estender a fixture existente de seleção do kit em `tests/check-autonomy.sh` para andar pelo mesmo `run` nos dois estados. Demonstrar o vermelho no estado atual e depois validar a limpeza no ramo da instalação manual antes da admissão. Concentrar a correção nesse ramo. As duas marcas de sucesso esperadas estão no Check de F1.
-- **Reteste.** Pendente. Após o commit de F1, rodar o Check e repetir a jornada acima a partir do HEAD da correção.
+- **Observado antes da correção.** Com o runner em `71fa3f8c30136a02c0698bd242c246066cf7c96a`, a cópia manual manteve o SHA `e9a798f90586eea0efe1f079985030f6bce65aa3`. A versão limpa devolveu rc 0, uma sessão e `kit_dirty=false`. Após a edição local de `TODO.md`, o Git mostrou ` M TODO.md` e o mesmo comando devolveu rc 0, abriu EXEC e registrou `kit_dirty=true`.
+- **Esperado.** A cópia limpa abre uma sessão pela instalação escolhida, sem cópia adicional. A cópia suja devolve rc 1 e diagnóstico com o caminho e o motivo, com zero chamadas ao provedor e zero sessões no ledger. A edição local é preservada.
+- **Reteste da QA.** O bloco acima rodou em 1 s no HEAD limpo `ed09c43bd14d99cb934faa06d198e42b9bf9bc58`. Com a cópia manual limpa no SHA `6f13810d495b1fe17b84a768ad66c378a8348f03`, `timeout -k 5 30 "$lab/manual/bin/sdd" run "$MISSION" --max-phases 1` devolveu rc 0, uma chamada ao provedor simulado e uma sessão EXEC no ledger, com `kit_sha=6f13810`, `runner_sha=6f13810` e `kit_dirty=false`. Após editar `TODO.md`, a mesma cópia devolveu rc 1, apontou o caminho em `manual kit worktree at … has uncommitted changes` e produziu zero chamadas e zero sessões do segundo projeto. A edição local permaneceu e a lista do kit conteve apenas o checkout de origem e o worktree manual.
+- **Sensor.** `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/checkpoint.md` respondeu rc 0 e `0 1 1` para F1. O achado foi registrado nesta entrada, conforme a referência do checkpoint.
 
 ## Boot da próxima fase
 
-EXEC começa pela reprodução de F1 e pela célula correspondente de [checkpoint.md](checkpoint.md). Depois de F1 concluído, QA verifica o sensor e repete a chamada nas cópias limpa e suja antes de atualizar este handoff.
-
-Para REVIEW, as medidas de I1 separam a suíte dos gates da execução própria da sessão REVIEW. Em I2, o caminho que exigiu F1 foi o worktree manual. O caminho do cache passou pelos controles de origem, agente ligado, cópia alterada e concorrência.
+REVIEW começa pelos Checks de [checkpoint.md](checkpoint.md) e pela entrada F1 deste handoff. Em I1, confira a origem dos dois reúsos e a chamada própria da sessão REVIEW. Em I2, confira a seleção da cópia gerenciada e a guarda de agentes ligados. F1 fecha a admissão da cópia manual com o par limpa e suja. O resultado desta QA mede o SHA em `qa_tested_head`. A medição final de `review-ci` é a do HEAD publicado.
 
 ## Pendências / Decisions for a Human
 
@@ -102,9 +103,8 @@ Nenhuma decisão nova de QA.
 
 ## Riscos e não-feitos
 
-- F1 segue aberto até o executor verificar a cópia manual antes de abrir sessão e a QA repetir a jornada.
-- Claude, GitHub, Jira e o app dos controles foram simulados. A evidência cobre comportamento do runner no terminal.
-- A suíte integral citada mede o HEAD avaliado. O checkpoint com a linha F1 passou em `tests/check-checkpoint.sh --check`.
+- GitHub, Jira, o provedor e o app dos controles foram simulados pelas fixtures. O reteste independente de F1 usou dois projetos descartáveis e Claude simulado.
+- O reúso pode adiar a checagem de forma do checkpoint até a próxima suíte integral, conforme o risco aceito no plano. A prova deste handoff corresponde ao HEAD avaliado.
 
 ## Achados fora de escopo
 
