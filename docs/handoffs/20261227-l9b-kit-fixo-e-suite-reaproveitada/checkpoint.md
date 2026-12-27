@@ -1,6 +1,6 @@
 ---
 missao: 20261227-l9b-kit-fixo-e-suite-reaproveitada
-atualizado: 2026-12-27 06:45
+atualizado: 2026-12-27 07:38
 ---
 
 # Checkpoint — Kit fixo por corrida e suíte reaproveitada

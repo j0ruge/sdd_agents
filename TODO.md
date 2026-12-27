@@ -109,6 +109,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
+- [ ] **A proposta de anatomia omite a exigência de Git próprio para reúso** —
+  `docs/handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/45-docs.md:117` (`diretório Git`)
+  A instalação interna tem o mesmo Git comum do projeto. F2 mediu os três gates após exigir marcador Git próprio.
+  Direção: explicitar o requisito na seção 4 da proposta antes da aplicação à regra protegida.
+  Fonte: `docs/handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/40-review-r3.md`
+  — descoberto por `sdd-reviewer` na missão `20261227-l9b-kit-fixo-e-suite-reaproveitada` (2026-12-27)
+
 - [ ] **O reteste focal de QA perde a duração impressa** —
   `docs/handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/30-handoff-qa.md:144` (`check-worker-admission.py`)
   A sonda herda o stdin do heredoc. O rc permanece 0, mas o rodapé da medição desaparece.
