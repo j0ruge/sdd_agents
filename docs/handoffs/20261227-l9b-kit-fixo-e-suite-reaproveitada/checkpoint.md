@@ -1,6 +1,6 @@
 ---
 missao: 20261227-l9b-kit-fixo-e-suite-reaproveitada
-atualizado: 2026-12-27 02:32
+atualizado: 2026-12-27 03:15
 ---
 
 # Checkpoint — Kit fixo por corrida e suíte reaproveitada
@@ -10,7 +10,7 @@ atualizado: 2026-12-27 02:32
 | ID | Incremento | Check (comando → esperado) | Status | Commit |
 |---|---|---|---|---|
 | I1 | Reusar a suíte verde nos gates da mesma corrida do kit | `o=$(bash tests/check-autonomy.sh 2>&1); r=$?; n=$(grep -c '^  ok    kit gates reuse only a clean mission delta in one run$' <<< "$o"); echo "$r $n"` → `0 1` | done | cab0ca90 |
-| I2 | Fixar o kit de projetos em run, retry e close | `o=$(bash tests/check-autonomy.sh 2>&1); r=$?; n=$(grep -c '^  ok    project runs pin one clean kit and guard linked agents$' <<< "$o"); echo "$r $n"` → `0 1` | pending | — |
+| I2 | Fixar o kit de projetos em run, retry e close | `o=$(bash tests/check-autonomy.sh 2>&1); r=$?; n=$(grep -c '^  ok    project runs pin one clean kit and guard linked agents$' <<< "$o"); echo "$r $n"` → `0 1` | done | 66d9ef91 |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
