@@ -1,6 +1,6 @@
 ---
 missao: 20261227-l7e-threads-respondidos-e-textos-do-worker
-atualizado: 2026-12-27 11:09
+atualizado: 2026-12-27 12:05
 ---
 
 # Checkpoint — Threads respondidos e orientações do worker
@@ -9,7 +9,7 @@ atualizado: 2026-12-27 11:09
 
 | ID | Incremento | Check (comando → esperado) | Status | Commit |
 |---|---|---|---|---|
-| I1 | Exigir prova do autor e responder ao bot sem reabrir | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    resolved threads require PR author evidence$' <<< "$o"); echo "$r $n"` → `0 1` | pending | — |
+| I1 | Exigir prova do autor e responder ao bot sem reabrir | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    resolved threads require PR author evidence$' <<< "$o"); echo "$r $n"` → `0 1` | done | e32f4144 |
 | I2 | Orientar a rodada, F6, o diário e a saída do pipeline | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    worker guidance covers the round and checkout boundaries$' <<< "$o"); k=$(bash tests/check-kaizen.sh 2>&1); s=$?; a=$(grep -c '^  ok    run and status point to review below A$' <<< "$k"); echo "$r $n $s $a"` → `0 1 0 1` | pending | — |
 
 > As notas de execução ficam em `checkpoint-notas.md`, append-only. Depois da suíte inteira verde, no mesmo commit e com a árvore limpa, os Checks leem a saída que ela já produziu (ADR 0039). Não substituir o vermelho funcional por erro de infraestrutura.
