@@ -146,3 +146,4 @@
 - 2026-12-27 15:36 · `R2` · Verificação em cópia limpa do commit. O isolamento de Git dos sensores retira o apontamento para o Git gravável do harness na árvore original.
 - 2026-12-27 15:36 · `R2` · Verde em `e884ae3e`: `nice -n 10 bash tests/run-all.sh` retornou 0 em 678 s, com 197 provas do worker. O leitor idêntico ao do runtime confirmou cinco Checks em 49 s. R2 retornou `0 1 1`.
 - 2026-12-27 15:49 · `QA` · Revalidação após R2 em `009c62cd`: suíte verde do runner com 197 provas do worker, recorte de 12 provas sem falhas e cinco Checks verdes. F1 retornou `0 1 0` e o replay confirmou PR integrado e `sdd close` em `run` e `status`.
+- 2026-12-27 16:16 · `R3` · Achados 1–2 da REVIEW r3. Exemplos cercados deixaram três ordens contrárias passarem, e duas quebras equivalentes quebraram o controle de comentário.
