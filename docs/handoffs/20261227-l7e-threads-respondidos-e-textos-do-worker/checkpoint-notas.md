@@ -344,3 +344,4 @@
 - 2026-12-27 17:45 · `R4` · A suíte no conteúdo de `b81b72eb` retornou 0 em 501 s, com 201 provas do worker. A asserção de HUP passou nesta execução.
 - 2026-12-27 17:45 · `R4` · O leitor na cópia sob /tmp com a raiz externa ausente recebeu rc 1 do worker. A suíte na cópia limpa passou com SDD_MUTATION_FIXTURE_ROOT apontando para o checkout gravável da missão.
 - 2026-12-27 17:45 · `R4` · A suíte limpa de `b81b72eb` retornou 0 em 484 s, com 201 provas do worker. Sete Checks verdes em 44 s. R4 retornou `0 1 1`.
+2026-12-27 18:12 · `R5` · Achado 1 da REVIEW r5. A continuação sem recuo mantém o parágrafo no item de F6 para Markdown, mas o leitor perde a margem. A cópia contrária passa no leitor e o recorte da entrada íntegra retorna rc 1, com uma falha em dez provas. R5 pendente para redesenhar o tratamento local do item.
