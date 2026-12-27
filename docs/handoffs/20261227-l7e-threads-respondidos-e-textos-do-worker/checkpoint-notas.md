@@ -451,3 +451,4 @@
 - 2026-12-27 19:23 · `R6` · R6 sabotage adicional: usado o recuo absoluto no caso de um marcador real a três espaços da margem do pai → o leitor aceitou a condição cercada. Com a margem relativa, o caso devolveu apenas `conflict: bounded F6 union`. Evidência em `boundary.log`.
 - 2026-12-27 19:23 · `R6` · A validação do TODO confirmou 43 âncoras no alvo e os cinco marcadores de resolução da missão.
 - 2026-12-27 19:23 · `R6` · Em `f8666db5`, na cópia limpa, a suíte retornou rc 0 em 485 s, com 203 provas do worker. Os nove Checks passaram em 42 s e R6 retornou `0 1`.
+- 2026-12-27 19:47 · `R7` · A REVIEW r7 confirmou R6 e abriu R7 após reproduzir a condição só na cerca de F6 aceita depois de um ordinal que continua o parágrafo. O Check exige a prova da condição cercada e da ativa.
