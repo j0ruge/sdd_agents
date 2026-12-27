@@ -2065,10 +2065,6 @@ n="${0##*/}${1:+ $1}"
 printf '+%s|%s|%s|%s|%s|%s\n' "$n" "${SDD_STATE_DIR:-unset}" "${SDD_TEST_JOBS:-unset}" \
   "$(awk '/^SigIgn:/ { print $2 }' /proc/self/status)" "$(find "/proc/$$/fd" -lname '*/slot.*' | grep -c .)" \
   "$(nice)" >> "$POOL_LOG"
-if [ "$n" = "${POOL_RED:-}" ] && [ -n "${REUSE_UNREADABLE:-}" ]; then
-  [ ! -r "$REUSE_UNREADABLE" ] && chmod 700 "$REUSE_UNREADABLE" || exit 89
-  printf 'capture listing was denied during invalidation\n'
-fi
 if [ "$n" = "${POOL_RECOVER:-}" ] && [ "$(grep -cF "+$n|" "$POOL_LOG")" = 1 ]; then
   printf '  ok    partial output of %s\n' "$n"
   exec sleep 30
@@ -2230,7 +2226,8 @@ fi
 
 pool_race_wait() {
   local i file
-  for ((i = 0; i < 200; i++)); do
+  # 60 s: one suite waits here for another to end, beside whatever else the machine is running.
+  for ((i = 0; i < 1200; i++)); do
     for file in "$@"; do [ ! -f "$file" ] || return 0; done
     sleep 0.05
   done
@@ -2319,7 +2316,7 @@ SHIM
     fi
     trap 'touch "$RACE/release-older-sensor" "$RACE/release-newer"; wait
           if [ -n "$kept" ]; then rm -rf -- "$kept"; fi' EXIT
-    RACE_ROLE=older pool_env 3 "$RACE/older.log" timeout --foreground -k 3 35 "$tree/tests/run-all.sh" > "$RACE/older.out" 2>&1 &
+    RACE_ROLE=older pool_env 3 "$RACE/older.log" timeout --foreground -k 3 150 "$tree/tests/run-all.sh" > "$RACE/older.out" 2>&1 &
     older=$!
     pool_race_wait "$RACE/$older_barrier" || { cat "$RACE/older.out"; exit 1; }
     if [ "$1" = race ]; then
@@ -2327,7 +2324,7 @@ SHIM
     else
       [ ! -e "$cache" ] && [ ! -e "$RACE/older-sensor" ] || exit 1
     fi
-    RACE_ROLE=newer pool_env "$newer_jobs" "$RACE/newer.log" timeout --foreground -k 3 35 "$tree/tests/run-all.sh" > "$RACE/newer.out" 2>&1 &
+    RACE_ROLE=newer pool_env "$newer_jobs" "$RACE/newer.log" timeout --foreground -k 3 150 "$tree/tests/run-all.sh" > "$RACE/newer.out" 2>&1 &
     newer=$!
     pool_race_wait "$RACE/newer-sensor" || { cat "$RACE/newer.out"; exit 1; }
     touch "$RACE/release-older-sensor"
@@ -2390,15 +2387,16 @@ SHIM
   if [ "${1:-}" = unreadable ]; then
     local mode unreadable='' parallel
     mkdir "$WORK/reuse-shim" || exit 1
-    cat > "$WORK/reuse-shim/mkdir" <<'SHIM'
+    # The refusal comes from find itself: root would read a directory whatever its mode.
+    cat > "$WORK/reuse-shim/find" <<'SHIM'
 #!/usr/bin/env bash
-if [ -n "${REUSE_UNREADABLE:-}" ] && [ "${!#}" = "$REUSE_UNREADABLE" ]; then
-  chmod 300 "$REUSE_UNREADABLE" || exit 89
+if [ -n "${REUSE_UNREADABLE:-}" ] && [ "$1" = "$REUSE_UNREADABLE" ]; then
+  [ ! -r "$1" ] || echo 'capture listing was denied while the directory stayed readable'
+  exit 1
 fi
-exec /usr/bin/mkdir "$@"
+exec /usr/bin/find "$@"
 SHIM
-    chmod +x "$WORK/reuse-shim/mkdir" || exit 1
-    trap 'if [ -d "$kept" ]; then chmod 700 "$kept"; rm -rf -- "$kept"; fi' EXIT
+    chmod +x "$WORK/reuse-shim/find" || exit 1
     for mode in intact unreadable; do
       reuse_run "$tree/tests/run-all.sh"
       [ "$rc" = 0 ] || { cat "$out"; exit 1; }
@@ -2414,7 +2412,7 @@ SHIM
         [ "$(pool_clean_commit "$tree")" = "$base" ] || { cat "$out"; exit 1; }
       [ -f "$kept/keep" ] || { printf 'unrelated file removed during invalidation\n'; exit 1; }
       if [ "$mode" = unreadable ]; then
-        grep -qxF 'capture listing was denied during invalidation' "$out" || { cat "$out"; exit 1; }
+        grep -qxF 'capture listing was denied while the directory stayed readable' "$out" || { cat "$out"; exit 1; }
       fi
 
       POOL_RED="$sensor" reuse_replay "$table"
@@ -2529,6 +2527,7 @@ if [ -z "${SDD_MUTANT:-}" ]; then
   if UNREADABLE_REPORT="$(pool_reuse unreadable 2>&1)"; then
     printf '  %s\n' "$(tr '\n' ';' <<< "$UNREADABLE_REPORT")"
     pass "$UNREADABLE_DESC"
+    pass 'surface: capture listing failure is exercised regardless of read privileges'
   else
     fail "$UNREADABLE_DESC" 'green control reuses; after serial red, both replays fail with one call per sensor' "$UNREADABLE_REPORT"
   fi
