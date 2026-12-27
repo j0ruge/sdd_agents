@@ -293,7 +293,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `KIT-TOUCHED` 1× na M6 e 3× na `20261210-calibracao-p6` (EXEC, QA e EXEC), com relançamentos manuais.
   O passo 5 de `commands/sdd-worker.md:111` já proíbe a escrita, mas o adiamento depende de o worker
   saber quais runs usam o checkout. Direção: coordenar a escrita com todos esses runs ou executar com
-  uma cópia imutável do kit. A #311 já tratou fast-forward documental comprovado, via `eb562746`.
+  uma cópia imutável do kit. A #311 tratou fast-forward documental comprovado. RESOLVED by 66d9ef91
   — found by `Claude` (2026-12-10)
 
 - [ ] **O `pr-ready` diz que o fio mudou quando só a resposta do worker não tem o texto exato** —

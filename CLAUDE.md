@@ -105,8 +105,9 @@ porta (`tests/check-autonomy.sh`, regimes 1, 4, 5 e 7), então porta acrescentad
 cuja remoção nenhuma asserção percebe.
 A [ADR 0031](docs/adr/0031-kit-guard-external-docs-fast-forward.md) permite o aviso
 `KIT-DOCS-FF` para um único fast-forward externo comprovado de documentação,
-TODO e catraca. As leituras da árvore suja têm de ser válidas e iguais. Uma edição
-do diário local durante a fase continua acionando a parada.
+TODO e catraca. As leituras da árvore suja têm de ser válidas e iguais. A guarda observa
+a cópia em execução, e editar essa cópia durante a fase ainda pode parar a linha.
+[Seleção e guarda do kit](docs/pipeline.md#the-kit-a-project-runs)
 
 ⚠️ **A forma tem hoje SEIS instâncias deliberadas, e a frase acima ("este arquivo a recusa em toda
 outra família") vale para as outras, não para estas.** O censo sai do comando, nunca desta linha —

@@ -732,7 +732,7 @@ paths: <XY path>, <XY path> (content changed), <XY path> (mode changed), <XY pat
 `.sdd/logs/<mission>/pipeline.log`, and a `kit-touched` row in the ledger (whose `gate_why` is cut at
 200 characters: the terminal's `BLOCKED` line carries the whole `what changed` clause).
 
-**What is happening:** the checkout the `sdd` on your PATH runs from — the kit — moved while a phase
+**What is happening:** the kit worktree named in the diagnostic moved while a phase
 of another repository's mission ran: a commit, or a dirty path that appeared, changed content, mode or
 staged entry, or went clean. A name holding a backslash, a newline or a CR is printed escaped, as `md5sum`
 prints it (`\\`, `\n`, `\r`), so `notes<newline>draft.md` reads `notes\ndraft.md` (#240). Since #233 a kit that was already dirty when the phase opened is watched too, path by path and
@@ -742,17 +742,30 @@ it: a session of this mission writing outside its repo, or you working on the ki
 A verified external fast-forward confined to documentation and the backlog files emits
 `KIT-DOCS-FF` with the full SHAs, and the run continues. The exception requires a single
 verified reflog entry and equal dirty-tree samples. The runner checks those readings again
-after examining the new history. A local edit to the kit's journal still triggers the stop.
+after examining the new history. A local edit to the active copy can still trigger the stop.
 If the target's pipeline journal cannot be appended, the terminal warning carries the full
 SHA pair. A failed read of the kit's working tree stops the run. Restore access before retrying.
 [ADR 0031](adr/0031-kit-guard-external-docs-fast-forward.md)
 
-**What you do:** read the `what changed` clause. If it is your own work on the kit, do kit work in a
-linked worktree (ADR 0016 §2; the `/sdd-plan` does it for a kit mission) and keep the checkout the PATH
-runs from on `main` and clean; then `sdd run` again. If it is the session's, the finding belongs in
-the handoff, marked `kit:`, never in a commit to the kit. Editor temp files (vim swap files, `*~`,
-emacs locks) are in the kit's `.gitignore` and stop nothing; another editor's temp file that is not
-there would, and the fix is one more ignore line, never a looser guard.
+**What you do:** inspect the named copy and review the `what changed` clause. Preserve any work in
+that copy and use a clean, verified kit for the next invocation. If a project session tried to
+edit the kit, record it in the handoff with `kit:`.
+[Kit selection and copy maintenance](pipeline.md#the-kit-a-project-runs)
+
+---
+
+## The project cannot start with the selected kit or linked agent
+
+**Symptom:** `cannot prepare a clean pinned kit`, `cannot verify the pinned kit`,
+`manual kit worktree at … has uncommitted changes` or `linked agent … differs from the pinned kit
+or cannot be read`. A linked-agent refusal can also occur between sessions.
+
+**What you do:** inspect the kit path in the diagnostic and check that the selected copy is
+accessible, clean and at the expected commit. Preserve local changes. Use another clean manual
+worktree or remove an unused, clean managed copy through Git so a later invocation can recreate it.
+For a linked Claude agent, restore a readable target with the selected kit's agent content or
+install a regular agent file in the project before retrying.
+[Kit selection and copy maintenance](pipeline.md#the-kit-a-project-runs)
 
 ---
 
@@ -764,12 +777,12 @@ run' executes, and a KAIZEN session that commits here stops them with KIT-TOUCHE
 then 'sdd kaizen' from there`. With `--dry-run` the same sentence comes as a warning, after `a real run
 here would refuse:`, and the projection follows.
 
-**What is happening:** you ran the judge in the checkout the `sdd` on your PATH resolves into. Every
-target's `sdd run` on this machine executes that checkout, and the session would write and commit the
-verdict and the next plan there — the commit stops each target run in flight with `KIT-TOUCHED`.
+**What is happening:** the judge retains the ADR 0017 restriction on the checkout the `sdd` on your
+PATH resolves into. The diagnostic quotes the original reason. Project commands now select a
+detached kit copy per invocation under ADR 0040.
 
-**What you do:** run the command the message names — a fetch, never a pull, which moves the `HEAD` the
-kit guard compares — and `sdd kaizen` from the new worktree. Push its branch and open the PR from
+**What you do:** run the fetch and worktree commands the message names, then run `sdd kaizen`
+from the new worktree. Push its branch and open the PR from
 there; after the merge, `git worktree remove` it.
 
 ---
@@ -1015,8 +1028,9 @@ touching `bin/`, `agents/`, `templates/` or `config/` produce a warning on stder
 of those commits. Each commit counts once, even if it touches several of those paths. Lag confined
 to other paths, such as `TODO.md` and its baseline, produces an informational line on stdout.
 
-**Cause:** every phase uses the runner, hats and templates from the checkout that `sdd` resolves to
-on PATH. The default branch comes from the kit's own `origin/HEAD`, with
+**Cause:** the warning refers to the source checkout. Project runs that prepare a detached copy
+report source lag before switching to the copy. The default branch comes from the kit's own
+`origin/HEAD`, with
 `origin/main` and `origin/master` as fallbacks. The count uses the kit's tracking ref from the last
 fetch. These commands do not fetch.
 
