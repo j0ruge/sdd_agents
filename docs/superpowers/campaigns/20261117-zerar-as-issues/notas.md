@@ -212,6 +212,8 @@ Fonte: `docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/checkpoint-not
 — descoberto por `Claude` na missão `20261226-l9c-menos-codigo-e-menos-repeticao` (2026-12-27)
 
 **Lição.** Levar ao desenho da L9b, com o dono: não repetir a suíte quando só a pasta da missão ou texto mudou, e
-juntar os consertos pequenos de uma revisão numa sessão e numa suíte.
+juntar os consertos pequenos de uma revisão numa sessão e numa suíte. A primeira parte entrou na L9b
+(`cab0ca90`: reaproveita a suíte quando só a pasta da missão mudou). Mudança de texto fora da pasta e consertos juntos
+numa sessão ficaram fora do lote.
 
 **Confiança.** alta nos tempos até as 23:44, que saem do `pipeline.log`. As suítes seguintes foram contadas pelo worker. A solução ainda não foi desenhada.
