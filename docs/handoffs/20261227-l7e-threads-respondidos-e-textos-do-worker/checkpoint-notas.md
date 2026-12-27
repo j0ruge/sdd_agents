@@ -221,3 +221,4 @@
 - 2026-12-27 16:39 · `R3` · Verde no recorte: oito provas e zero falhas. As três reformatações mantêm a instrução ativa e o controle comenta as duas frases completas, com diagnóstico exclusivo da confirmação.
 - 2026-12-27 16:39 · `R3` · Verde em `3c126a37`: suíte rc 0 em 534 s, com 199 provas do worker. O leitor idêntico ao do runtime confirmou seis Checks em 37 s. R3 retornou `0 1 1`.
 - 2026-12-27 16:53 · `QA` · R3 revalidada em `f22461fe147b9aa0cf7473593249be1dbb8b0358`. Três jornadas de terminal com GitHub simulado, 14 provas no recorte e seis Checks verdes. F1 retestado com rc 0 pelo replay de `30-handoff-qa.md`.
+- 2026-12-27 17:07 · `REVIEW` · R4 recebe os achados 1–2 da r4. Cerca dentro da lista de F6 aprovou ordem contrária em oito provas e duas quebras equivalentes reprovaram os controles. Test Coverage B.
