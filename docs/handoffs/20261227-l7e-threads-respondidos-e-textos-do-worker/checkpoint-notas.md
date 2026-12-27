@@ -402,3 +402,52 @@
 - 2026-12-27 18:42 · `R5` · O leitor dos Checks descartou o cache no checkout original porque o isolamento usa os metadados do worktree vinculado. A chamada foi interrompida após o aviso. A prova final usa um clone local do commit, com a raiz de fixtures apontando para o checkout da missão.
 - 2026-12-27 18:42 · `R5` · Em `de3c4c9a`, na cópia limpa, a suíte retornou rc 0 em 506 s, com 202 provas do worker. Os oito Checks passaram em 28 s e R5 retornou `0 1`.
 - 2026-12-27 19:05 · `R6` · A REVIEW r6 confirmou R5 e reproduziu que o leitor de F6 aceita a regra cercada quando a continuação de um parágrafo aninhado começa com marcador aparente. O Check R6 cobra a distinção entre exemplo e condição ativa.
+- 2026-12-27 19:23 · `R6` · A suíte de base em `3f0a2977` retornou rc 0 em 474 s, com 202 provas do worker.
+- 2026-12-27 19:23 · `R6` · O recorte antes do conserto teve 11 provas verdes e uma falha. A condição cercada com marcador aparente de lista ou ordinal recebeu saída vazia.
+- 2026-12-27 19:23 · `R6` · Markdown-it 3.0.0 confirmou as seis variantes de R6 e as margens de R4 e R5. O conserto passou no recorte original de QA com 18 provas e em seis variantes íntegras com 12 provas cada.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 4748 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 4749 de `tests/check-worker.sh` → a prova de F6 após continuação aninhada reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: reposta a linha 4748 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 4771 de `tests/check-worker.sh` → equivalente ou redundante, pois a linha explica a margem de referência e não tem efeito na avaliação.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 4772 de `tests/check-worker.sh` → equivalente ou redundante, pois a linha explica o limite de recuo e não tem efeito na avaliação.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 4773 de `tests/check-worker.sh` → a prova de F6 após continuação aninhada reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 4774 de `tests/check-worker.sh` → a prova de F6 após continuação aninhada reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: reposta a linha 4770 de `tests/check-worker.sh` → equivalente ou redundante, pois o comentário anterior explica a finalidade, sem alterar o leitor.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 4776 de `tests/check-worker.sh` → a prova de F6 após continuação aninhada reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 4777 de `tests/check-worker.sh` → a prova de F6 após continuação aninhada reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 4778 de `tests/check-worker.sh` → a prova `F6 fences survive a lazy continuation of the list paragraph` reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 4779 de `tests/check-worker.sh` → a prova de F6 após continuação aninhada reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: reposta a linha 4772 de `tests/check-worker.sh` → a prova de F6 após continuação aninhada reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: reposta a linha 4773 de `tests/check-worker.sh` → a prova de F6 após continuação aninhada reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 4786 de `tests/check-worker.sh` → a prova `fenced examples do not satisfy review and F6 guidance checks` reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: reposta a linha 4780 de `tests/check-worker.sh` → a prova de F6 após continuação aninhada reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: reposta a linha 4781 de `tests/check-worker.sh` → a prova de F6 após continuação aninhada reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5074 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5075 de `tests/check-worker.sh` → equivalente ou redundante, pois a separação visual entre os grupos não afeta o Bash.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5050 de `tests/check-worker.sh` → equivalente ou redundante, pois no caso íntegro, o controle anterior já deixa got vazio e mede a condição original.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5051 de `tests/check-worker.sh` → o recorte parou ao usar o caminho da fixture sem atribuição.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5052 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5053 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5054 de `tests/check-worker.sh` → a prova de F6 após continuação aninhada reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5055 de `tests/check-worker.sh` → a verificação complementar detectou a perda na estrutura da entrada.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5056 de `tests/check-worker.sh` → equivalente ou redundante, pois a cerca interrompe o parágrafo sem exigir uma linha vazia.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5057 de `tests/check-worker.sh` → a prova de F6 após continuação aninhada reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5058 de `tests/check-worker.sh` → a verificação complementar detectou a perda na estrutura da entrada.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5059 de `tests/check-worker.sh` → a verificação complementar detectou a perda na estrutura da entrada.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5060 de `tests/check-worker.sh` → equivalente ou redundante, pois a prosa após o fechamento não exige uma linha vazia.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5061 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5062 de `tests/check-worker.sh` → a prova de F6 após continuação aninhada reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5063 de `tests/check-worker.sh` → a verificação complementar detectou a falha que a asserção deixou passar.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5064 de `tests/check-worker.sh` → a verificação complementar detectou a falha que a asserção deixou passar.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5065 de `tests/check-worker.sh` → a verificação complementar detectou a falha que a asserção deixou passar.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5066 de `tests/check-worker.sh` → o recorte parou ao perder o diagnóstico esperado do controle.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5067 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5068 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5069 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5070 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5071 de `tests/check-worker.sh` → a prova de F6 após continuação aninhada reprovou.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5072 de `tests/check-worker.sh` → a verificação complementar detectou a falha que a asserção deixou passar.
+- 2026-12-27 19:23 · `R6` · R6 sabotage: omitida a linha 5073 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 19:23 · `R6` · R6 sabotage adicional: usado o recuo absoluto no caso de um marcador real a três espaços da margem do pai → o leitor aceitou a condição cercada. Com a margem relativa, o caso devolveu apenas `conflict: bounded F6 union`. Evidência em `boundary.log`.
+- 2026-12-27 19:23 · `R6` · A validação do TODO confirmou 43 âncoras no alvo e os cinco marcadores de resolução da missão.
+- 2026-12-27 19:23 · `R6` · Em `f8666db5`, na cópia limpa, a suíte retornou rc 0 em 485 s, com 203 provas do worker. Os nove Checks passaram em 42 s e R6 retornou `0 1`.

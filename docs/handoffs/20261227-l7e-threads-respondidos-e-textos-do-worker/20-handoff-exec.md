@@ -2,9 +2,9 @@
 missao: 20261227-l7e-threads-respondidos-e-textos-do-worker
 fase: EXEC
 status: done
-sessao: 01a2b959-9cb4-7dd3-a5af-23efdd3a447b
-data: 2026-12-27 18:41
-gate: SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/run-all.sh em de3c4c9a1ba4e30b0806303b9c9dce5d0d7e947a na cópia limpa /tmp/sdd-l7e-r5-exec.17xQke/clean → rc 0 em 506 s, com 202 provas do worker. nice -n 10 bash tests/check-checkpoint.sh --green .sdd-review-fixture-r5.WwkAtT/checkpoint.md no mesmo SHA → rc 0 em 28 s, oito Checks verdes, R5 0 1. Saídas em /tmp/sdd-l7e-r5-exec.17xQke/full.log e /tmp/sdd-l7e-r5-exec.17xQke/checks.log.
+sessao: 01a2b98a-09bd-7982-ad11-f4eca8e96207
+data: 2026-12-27 19:23
+gate: SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/run-all.sh em f8666db57d4e4cba25508366a8606385d880cabe, na cópia limpa /tmp/sdd-l7e-r6-exec.CE4xtK/clean, rc 0 em 485 s e 203 provas do worker. TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/check-checkpoint.sh --green .sdd-review-fixture-r6.exec/checkpoint.md no mesmo SHA, rc 0 em 42 s, nove Checks verdes e R6 0 1. Saídas em /tmp/sdd-l7e-r6-exec.CE4xtK/full.log e /tmp/sdd-l7e-r6-exec.CE4xtK/checks.log.
 ---
 
 # Handoff — EXEC — Threads respondidos e orientações do worker
@@ -14,16 +14,16 @@ gate: SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TM
 
 ## TL;DR
 
-R5 preserva a margem de F6 quando uma linha sem recuo continua o parágrafo do item.
-A regressão distingue a condição cercada da condição ativa e verifica a saída do item.
-A suíte passou com 202 provas do worker e os oito Checks ficaram verdes. A QA revalida o procedimento com fixtures locais.
+R6 preserva o item aninhado quando a continuação tem aparência de marcador de lista.
+Os controles distinguem a condição de F6 cercada da condição ativa nas três variantes.
+A suíte passou com 203 provas do worker e os nove Checks ficaram verdes. A QA repete as jornadas locais.
 
 ## Estado do repo
 
 - **Branch** `feat/20261227-l7e-threads-respondidos-e-textos-do-worker`.
-- **Último commit verificado** `de3c4c9a`.
-- **Working tree** limpa na cópia de verificação durante a suíte e a leitura dos Checks.
-- **Suíte** `nice -n 10 bash tests/run-all.sh`, rc 0 em 506 s, com 202 provas do worker.
+- **Último commit verificado** `f8666db5`.
+- **Working tree** limpa na cópia onde foram executados a suíte e os Checks.
+- **Suíte** `nice -n 10 bash tests/run-all.sh`, rc 0 em 485 s, com 203 provas do worker.
 - **E2E** `E2E_CMD` vazio. As jornadas usam as fixtures da suíte.
 
 ## O que foi feito
@@ -109,11 +109,30 @@ A suíte passou com 202 provas do worker e os oito Checks ficaram verdes. A QA r
   Sete verificações complementares detectaram outras perdas de estado ou de diagnóstico.
   As 4 omissões equivalentes estão justificadas nas notas. O Check R5 retornou `0 1`.
 
+## Retorno da REVIEW r6 — R6
+
+- `f8666db5` — O leitor calcula o recuo em relação à margem que contém a linha antes de
+  decidir se encerra o item. Assim, o marcador aparente a quatro espaços da margem do pai
+  preserva o parágrafo do filho e a cerca interna exclui o exemplo.
+- No vermelho, a nova prova foi a única falha em 12 e os dois marcadores aparentes
+  produziram saída vazia com a condição cercada. O Markdown-it 3.0.0 confirmou a classificação
+  das seis entradas da REVIEW e das cercas de R4 e R5.
+- No verde, cada entrada cercada devolveu apenas `conflict: bounded F6 union`. Cada entrada com a
+  condição ativa deu saída vazia. O recorte passou com 18 provas no procedimento original e 12
+  em cada variante íntegra, incluindo as três entradas aninhadas e os controles de R2, R4 e R5.
+- A sabotagem por linha usou cópias descartáveis, grupo de processos próprio, prazo de 25 s
+  e teto de 192 MiB. O recorte detectou 29 das 43 degradações. Sete verificações complementares
+  detectaram perdas na montagem das entradas ou na asserção. As sete omissões equivalentes
+  ou redundantes estão justificadas nas notas. Os registros estão em `/tmp/sdd-l7e-r6-exec.CE4xtK/sabotage.tsv`
+  e `/tmp/sdd-l7e-r6-exec.CE4xtK/complements.tsv`.
+- O Check R6 retornou `0 1`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Checks de I1, I2, F1 e R1–R5 e commits dos consertos. |
+| [Checkpoint](checkpoint.md) | Checks de I1, I2, F1 e R1–R6 e commits dos consertos. |
+| [REVIEW r6](40-review-r6.md#achados-da-rodada) | Seis variantes da continuação aninhada. |
 | [REVIEW r5](40-review-r5.md#achados-da-rodada) | Reprodução da continuação sem recuo no item de F6. |
 | [REVIEW r4](40-review-r4.md#achados-da-rodada) | Cerca relativa ao item de F6 e duas quebras equivalentes. |
 | [REVIEW r3](40-review-r3.md#achados-da-rodada) | Três exemplos cercados e duas quebras equivalentes que motivaram R3. |
@@ -127,7 +146,7 @@ A suíte passou com 202 provas do worker e os oito Checks ficaram verdes. A QA r
 
 ## Boot da próxima fase
 
-Leia [o checkpoint](checkpoint.md), os [achados da REVIEW r5](40-review-r5.md#achados-da-rodada)
+Leia [o checkpoint](checkpoint.md), os [achados da REVIEW r6](40-review-r6.md#achados-da-rodada)
 e [a reprodução de F1](30-handoff-qa.md#f1--pr-integrado-aparece-como-aberto).
 Na raiz do kit, rode `nice -n 10 bash tests/run-all.sh` e
 `nice -n 10 bash tests/check-checkpoint.sh --green <caminho-do-checkpoint>`. A suíte e os Checks usam GitHub simulado.
@@ -163,6 +182,12 @@ Na raiz do kit, rode `nice -n 10 bash tests/run-all.sh` e
    Exija apenas `conflict: bounded F6 union` quando a condição aparecer cercada e saída vazia
    quando ela estiver ativa depois do fechamento. Repita as dez provas anteriores com a
    continuação no documento íntegro e confirme que a cerca externa preserva o passo de F6.
+
+8. Confira R6 em `bash tests/check-worker.sh`. O Check deve retornar `0 1`.
+   Execute o bloco de reprodução da REVIEW r6 na raiz do kit. As três entradas com a
+   condição cercada devolvem somente `conflict: bounded F6 union`. As três com a condição
+   ativa devolvem saída vazia. No recorte de QA, use `sed -n '4741,5075p' tests/check-worker.sh`
+   para incluir R6. Espere 18 provas na entrada original e 12 em cada variante íntegra.
 
 ## Pendências / Decisions for a Human
 
