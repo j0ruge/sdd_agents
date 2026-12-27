@@ -147,3 +147,76 @@
 - 2026-12-27 15:36 · `R2` · Verde em `e884ae3e`: `nice -n 10 bash tests/run-all.sh` retornou 0 em 678 s, com 197 provas do worker. O leitor idêntico ao do runtime confirmou cinco Checks em 49 s. R2 retornou `0 1 1`.
 - 2026-12-27 15:49 · `QA` · Revalidação após R2 em `009c62cd`: suíte verde do runner com 197 provas do worker, recorte de 12 provas sem falhas e cinco Checks verdes. F1 retornou `0 1 0` e o replay confirmou PR integrado e `sdd close` em `run` e `status`.
 - 2026-12-27 16:16 · `R3` · Achados 1–2 da REVIEW r3. Exemplos cercados deixaram três ordens contrárias passarem, e duas quebras equivalentes quebraram o controle de comentário.
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4584) de `tests/check-worker.sh` → equivalente para a execução porque altera documentação ou espaçamento
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4585) de `tests/check-worker.sh` → equivalente para a execução porque altera documentação ou espaçamento
+- 2026-12-27 16:39 · `R3` · R3 sabotage: reposta a linha anterior (4584) de `tests/check-worker.sh` → equivalente para a execução porque altera documentação ou espaçamento
+- 2026-12-27 16:39 · `R3` · R3 sabotage: reposta a linha anterior (4585) de `tests/check-worker.sh` → equivalente para a execução porque altera documentação ou espaçamento
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4590) de `tests/check-worker.sh` → falhou a prova de orientação geral da rodada e do checkout entre outras
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4591) de `tests/check-worker.sh` → falhou a prova de orientação geral da rodada e do checkout entre outras
+- 2026-12-27 16:39 · `R3` · R3 sabotage: reposta a linha anterior (4590) de `tests/check-worker.sh` → a edição nova sobrescreveu a mesma cópia antes de o leitor usá-la
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4741) de `tests/check-worker.sh` → falhou a prova de orientação geral da rodada e do checkout entre outras
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4742) de `tests/check-worker.sh` → equivalente para a execução porque altera documentação ou espaçamento
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4746) de `tests/check-worker.sh` → equivalente para a execução porque altera documentação ou espaçamento
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4747) de `tests/check-worker.sh` → equivalente para a execução porque altera documentação ou espaçamento
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4749) de `tests/check-worker.sh` → falhou a prova de orientação geral da rodada e do checkout entre outras
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4750) de `tests/check-worker.sh` → falhou a prova de regras comentadas entre outras
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4751) de `tests/check-worker.sh` → falhou a prova de orientação geral da rodada e do checkout entre outras
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4752) de `tests/check-worker.sh` → falhou a prova de orientação geral da rodada e do checkout entre outras
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4753) de `tests/check-worker.sh` → falhou a prova de regras comentadas entre outras
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4754) de `tests/check-worker.sh` → falhou a prova de orientação geral da rodada e do checkout entre outras
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4755) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: reposta a linha anterior (4744) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4765) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: reposta a linha anterior (4754) de `tests/check-worker.sh` → falhou a prova de orientação geral da rodada e do checkout entre outras
+- 2026-12-27 16:39 · `R3` · R3 sabotage: reposta a linha anterior (4755) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4835) de `tests/check-worker.sh` → equivalente para a execução porque altera documentação ou espaçamento
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4836) de `tests/check-worker.sh` → o recorte deixou de emitir oito provas verdes
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4837) de `tests/check-worker.sh` → falhou a prova de regras comentadas entre outras
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4838) de `tests/check-worker.sh` → o recorte deixou de emitir oito provas verdes
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4840) de `tests/check-worker.sh` → falhou a prova de regras comentadas
+- 2026-12-27 16:39 · `R3` · R3 sabotage: reposta a linha anterior (4826) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: reposta a linha anterior (4827) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4850) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4851) de `tests/check-worker.sh` → equivalente para a execução porque altera documentação ou espaçamento
+- 2026-12-27 16:39 · `R3` · R3 sabotage: degradada a condição ou a expectativa da linha (4852) de `tests/check-worker.sh` → falhou a prova de recusa de exemplos cercados
+- 2026-12-27 16:39 · `R3` · R3 sabotage: degradada a condição ou a expectativa da linha (4853) de `tests/check-worker.sh` → falhou a prova de recusa de exemplos cercados
+- 2026-12-27 16:39 · `R3` · R3 sabotage: degradada a condição ou a expectativa da linha (4854) de `tests/check-worker.sh` → falhou a prova de recusa de exemplos cercados
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4855) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4856) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: degradada a condição ou a expectativa da linha (4857) de `tests/check-worker.sh` → falhou a prova de recusa de exemplos cercados
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4858) de `tests/check-worker.sh` → falhou a prova de recusa de exemplos cercados
+- 2026-12-27 16:39 · `R3` · R3 sabotage: degradada a condição ou a expectativa da linha (4859) de `tests/check-worker.sh` → falhou a prova de recusa de exemplos cercados
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4860) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4861) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4862) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4863) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4864) de `tests/check-worker.sh` → falhou a prova de recusa de exemplos cercados
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4865) de `tests/check-worker.sh` → a prova negativa perdeu o diagnóstico da asserção
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4866) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4885) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4886) de `tests/check-worker.sh` → equivalente para a execução porque altera documentação ou espaçamento
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4887) de `tests/check-worker.sh` → o recorte deixou de emitir oito provas verdes
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4888) de `tests/check-worker.sh` → o recorte deixou de emitir oito provas verdes
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4889) de `tests/check-worker.sh` → falhou a prova de comentário integral nas quebras equivalentes
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4890) de `tests/check-worker.sh` → falhou a prova de comentário integral nas quebras equivalentes
+- 2026-12-27 16:39 · `R3` · R3 sabotage: degradada a condição ou a expectativa da linha (4891) de `tests/check-worker.sh` → falhou a prova de comentário integral nas quebras equivalentes
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4892) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4893) de `tests/check-worker.sh` → o recorte deixou de emitir oito provas verdes
+- 2026-12-27 16:39 · `R3` · R3 sabotage: degradada a condição ou a expectativa da linha (4894) de `tests/check-worker.sh` → falhou a prova de comentário integral nas quebras equivalentes
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4895) de `tests/check-worker.sh` → a omissão reaproveitou o resultado vazio de R2 no controle verde. A troca por entrada vazia abaixo fez a prova falhar
+- 2026-12-27 16:39 · `R3` · R3 sabotage: degradada a condição ou a expectativa da linha (4896) de `tests/check-worker.sh` → falhou a prova de comentário integral nas quebras equivalentes
+- 2026-12-27 16:39 · `R3` · R3 sabotage: degradada a condição ou a expectativa da linha (4897) de `tests/check-worker.sh` → falhou a prova de comentário integral nas quebras equivalentes
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4898) de `tests/check-worker.sh` → falhou a prova de comentário integral nas quebras equivalentes
+- 2026-12-27 16:39 · `R3` · R3 sabotage: degradada a condição ou a expectativa da linha (4899) de `tests/check-worker.sh` → falhou a prova de comentário integral nas quebras equivalentes
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4900) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4901) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4902) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4903) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4904) de `tests/check-worker.sh` → falhou a prova de comentário integral nas quebras equivalentes
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4905) de `tests/check-worker.sh` → a prova negativa perdeu o diagnóstico da asserção
+- 2026-12-27 16:39 · `R3` · R3 sabotage: omitida a linha nova (4906) de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 16:39 · `R3` · R3 sabotage: trocada a cópia reformatada por entrada vazia na linha (4895) de `tests/check-worker.sh` → falhou a prova de comentário integral nas quebras equivalentes
+- 2026-12-27 16:39 · `R3` · Base `6d515d63`: `nice -n 10 bash tests/run-all.sh` retornou 0 em 490 s, com 197 provas do worker.
+- 2026-12-27 16:39 · `R3` · Vermelho antes da correção: rc 1 no recorte, oito provas e duas falhas. Os três exemplos indevidos passaram e duas quebras perderam os limites do comentário.
+- 2026-12-27 16:39 · `R3` · Verde no recorte: oito provas e zero falhas. As três reformatações mantêm a instrução ativa e o controle comenta as duas frases completas, com diagnóstico exclusivo da confirmação.
+- 2026-12-27 16:39 · `R3` · Verde em `3c126a37`: suíte rc 0 em 534 s, com 199 provas do worker. O leitor idêntico ao do runtime confirmou seis Checks em 37 s. R3 retornou `0 1 1`.
