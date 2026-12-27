@@ -2,10 +2,10 @@
 missao: 20261227-l7e-threads-respondidos-e-textos-do-worker
 fase: QA
 status: done
-sessao: 01a2b97c-2f45-7181-bfb5-cbcae676847b
-data: 2026-12-27 18:54
-gate: Em f07e2056a29ea3e6ccf84f73c2252e9e1a4dcc8b, tests/run-all.sh retornou rc 0 e suite green com 202 provas do worker, em .sdd/logs/20261227-l7e-threads-respondidos-e-textos-do-worker/gate-exec-test-20261227-184242-6NanDC.log. O recorte de tests/check-worker.sh em O que foi feito retornou rc 0 com 17 provas no original e 11 em cada uma das três variantes. pr-ready recusou thread_A sem resposta posterior do autor e review-findings --resolve gravou uma única resposta autorizada, inclusive após a retomada. O controle R5 acusou a condição de F6 cercada após a continuação sem recuo e aceitou a condição ativa. TMPDIR=/tmp TMP=/tmp TEMP=/tmp timeout --kill-after=5s 180s nice -n 10 bash tests/check-kaizen.sh retornou rc 0. run e status indicaram pr-ready e a retomada de review abaixo de A com PR aberto, PR merged e sdd close após a integração e PR closed quando encerrado sem merge. TMPDIR=/tmp TMP=/tmp TEMP=/tmp timeout --kill-after=5s 90s nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/checkpoint.md retornou rc 0 com oito Checks verdes, F1 0 1 0 e R5 0 1.
-qa_tested_head: f07e2056a29ea3e6ccf84f73c2252e9e1a4dcc8b
+sessao: 01a2b9a1-f6bd-7550-841c-0b4f2180f88a
+data: 2026-12-27 19:35
+gate: Em 2ca5a005aea414de5e15ccdebd25bce5f5e1aaae, tests/run-all.sh retornou rc 0 e suite green com 203 provas do worker, em .sdd/logs/20261227-l7e-threads-respondidos-e-textos-do-worker/gate-exec-test-20261227-192400-DIOY16.log. O recorte de tests/check-worker.sh em O que foi feito retornou rc 0 com 18 provas no original e 12 em cada variante. pr-ready recusou thread_A sem resposta posterior do autor e review-findings --resolve gravou uma única resposta no caso autorizado, inclusive após a retomada. O bloco de reprodução da REVIEW r6 retornou rc 0. As três condições cercadas geraram somente conflict: bounded F6 union e as três condições ativas deram saída vazia. TMPDIR=/tmp TMP=/tmp TEMP=/tmp timeout --kill-after=5s 180s nice -n 10 bash tests/check-kaizen.sh retornou rc 0. run e status orientaram pr-ready e a retomada de review abaixo de A com PR aberto, PR merged e sdd close após a integração e PR closed quando encerrado sem merge. TMPDIR=/tmp TMP=/tmp TEMP=/tmp timeout --kill-after=5s 90s nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/checkpoint.md retornou rc 0 com nove Checks verdes, F1 0 1 0 e R6 0 1.
+qa_tested_head: 2ca5a005aea414de5e15ccdebd25bce5f5e1aaae
 ---
 
 # Handoff — QA — Threads respondidos e orientações do worker
@@ -15,16 +15,16 @@ qa_tested_head: f07e2056a29ea3e6ccf84f73c2252e9e1a4dcc8b
 
 ## TL;DR
 
-Três jornadas de terminal revalidadas após R5 com GitHub simulado. Os oito Checks passaram.
+Três jornadas de terminal revalidadas após R6 com GitHub simulado. Os nove Checks passaram.
 O ciclo teve um achado de QA, encaminhado como F1, corrigido e retestado. Zero achados novos.
 Zero specs de navegador e zero decisões humanas de QA.
 
 ## Estado do repo
 
 - **Branch** `feat/20261227-l7e-threads-respondidos-e-textos-do-worker`, sem upstream configurado.
-- **Último commit avaliado** `f07e2056a29ea3e6ccf84f73c2252e9e1a4dcc8b` (`docs(exec): registra a regressão de F6 e fecha R5`).
+- **Último commit avaliado** `2ca5a005aea414de5e15ccdebd25bce5f5e1aaae` (`docs(exec): registra as provas de R6 e fecha o incremento`).
 - **Árvore de trabalho** limpa durante as medições.
-- **Suíte** `tests/run-all.sh` registrou `suite green`, com 202 provas do worker. [Log do runner](../../../.sdd/logs/20261227-l7e-threads-respondidos-e-textos-do-worker/gate-exec-test-20261227-184242-6NanDC.log)
+- **Suíte** `tests/run-all.sh` registrou `suite green`, com 203 provas do worker. [Log do runner](../../../.sdd/logs/20261227-l7e-threads-respondidos-e-textos-do-worker/gate-exec-test-20261227-192400-DIOY16.log)
 - **E2E** Jornadas de terminal com `E2E_CMD` vazio e `APP_URL` ausente.
 
 ## O que foi feito
@@ -34,8 +34,9 @@ Zero specs de navegador e zero decisões humanas de QA.
 - `7b4ef0a9` e `38a0664d` — Pela fixture de `tests/check-kaizen.sh`, `sdd run 20260102-donemission` e `sdd status 20260102-donemission` concluíram com PR aberto e orientaram `pr-ready` no HEAD publicado. Com piso B, ambos indicaram retomar `review` abaixo de A. O piso A recusou a rodada B mais nova. Com `MERGED`, ambos exibiram `PR merged` e indicaram `sdd close`. Com `CLOSED`, ambos exibiram `PR closed`. O `run` preservou o lembrete de kaizen. [Reteste de F1](#f1--pr-integrado-aparece-como-aberto)
 - `ec7e9a3b`, `e884ae3e`, `3c126a37` e `b81b72eb` — As provas do procedimento confirmaram a verificação do conserto antes da resposta, o LOW de comportamento na rodada corrente, o diário fora das árvores durante o run e os limites da união de F6. As cópias com regras comentadas ou cercadas apontaram a condição ausente, inclusive após mover as quebras da confirmação.
 - `de3c4c9a` — Com uma linha sem recuo continuando o parágrafo do item de F6, a cerca de quatro espaços que oculta a condição produziu apenas `conflict: bounded F6 union`. A condição em prosa após o fechamento e as variantes que encerram o item com um novo bloco passaram.
+- `f8666db5` — As seis entradas do bloco em [Reprodução independente](40-review-r6.md#reprodução-independente) passaram. A condição dentro da cerca gerou somente `conflict: bounded F6 union`, tanto com texto simples quanto com `-` e `2.` na continuação aninhada. A condição ativa após a cerca deu saída vazia nas três entradas.
 
-Na raiz do kit, execute o recorte abaixo. A entrada original cobre as duas jornadas do worker e as regras do procedimento. As outras três entradas reaplicam as provas do procedimento sobre duas quebras equivalentes e sobre o item de F6 com uma continuação sem recuo. Os quatro comandos retornaram rc 0, com 17 provas no original e 11 em cada variante.
+Na raiz do kit, execute o recorte abaixo. A entrada original cobre as duas jornadas do worker e as regras do procedimento. As outras três entradas reaplicam as provas do procedimento sobre duas quebras equivalentes e sobre o item de F6 com uma continuação sem recuo. Os quatro comandos retornaram rc 0, com 18 provas no original e 12 em cada variante.
 
 ```bash
 set -o pipefail
@@ -59,12 +60,12 @@ if [ "$1" != original ]; then
   COMMAND="$BOX/input.md"
 fi
 SOURCE
-  sed -n '4741,5043p' tests/check-worker.sh
+  sed -n '4741,5075p' tests/check-worker.sh
   printf '%s\n' 'printf "%s: %s provas, %s falhas\n" "$1" "$PROBES" "$fails"' '(( PROBES == $2 && fails == 0 ))'
 }
 for variant in original worker the f6; do
-  expected=11
-  [ "$variant" != original ] || expected=17
+  expected=12
+  [ "$variant" != original ] || expected=18
   qa_worker_slice "$variant" | bash -n &&
     qa_worker_slice "$variant" | TMPDIR=/tmp TMP=/tmp TEMP=/tmp timeout --kill-after=5s 180s nice -n 10 bash -s -- "$variant" "$expected" ||
     exit "$?"
@@ -73,16 +74,19 @@ done
 
 Na mesma árvore limpa, `TMPDIR=/tmp TMP=/tmp TEMP=/tmp timeout --kill-after=5s 180s nice -n 10 bash tests/check-kaizen.sh` retornou rc 0 com as três asserções `run and status point to review below A`, `run and status reflect the merged PR` e `run and status reflect the closed PR`.
 
-`TMPDIR=/tmp TMP=/tmp TEMP=/tmp timeout --kill-after=5s 90s nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/checkpoint.md` reutilizou a saída verde da suíte deste commit, reexecutou o trecho de F1 abaixo e retornou rc 0. I1 deu `0 1`, I2 `0 1 0 1`, F1 `0 1 0`, R1 `0 1 1 1`, R2, R3 e R4 `0 1 1` e R5 `0 1`. Os comandos `bash tests/check-todo.sh --anchors TODO.md`, `bash tests/check-todo.sh --check TODO.md` e `bash tests/check-todo.sh --resolved TODO.md` saíram com rc 0, com 43 âncoras válidas e os cinco marcadores de resolução da missão.
+`TMPDIR=/tmp TMP=/tmp TEMP=/tmp timeout --kill-after=5s 90s nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/checkpoint.md` reutilizou a saída verde da suíte deste commit, reexecutou o trecho de F1 abaixo e retornou rc 0. I1 deu `0 1`, I2 `0 1 0 1`, F1 `0 1 0`, R1 `0 1 1 1`, R2, R3 e R4 `0 1 1` e R5 e R6 `0 1`. Os comandos `bash tests/check-todo.sh --anchors TODO.md`, `bash tests/check-todo.sh --check TODO.md` e `bash tests/check-todo.sh --resolved TODO.md` saíram com rc 0, com 43 âncoras válidas e os cinco marcadores de resolução da missão.
+
+Os registros desta rodada estão em `/tmp/sdd-l7e-qa-r6.ZuPZ9h` (`jornadas-worker.log`, `repro-r6.log`, `repro-f1.log`, `kaizen.log` e `checks.log`).
 
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | I1, I2, F1 e R1–R5 em `done`, com os oito Checks verdes. |
-| [Log da suíte](../../../.sdd/logs/20261227-l7e-threads-respondidos-e-textos-do-worker/gate-exec-test-20261227-184242-6NanDC.log) | `suite green` e as 202 provas do worker no commit avaliado. |
-| [Handoff de execução](20-handoff-exec.md#retorno-da-review-r5--r5) | Regressão e controles do item de F6 corrigidos em R5. |
-| [F1](#f1--pr-integrado-aparece-como-aberto) | Reprodução original e reteste após R5. |
+| [Checkpoint](checkpoint.md) | I1, I2, F1 e R1–R6 em `done`, com os nove Checks verdes. |
+| [Log da suíte](../../../.sdd/logs/20261227-l7e-threads-respondidos-e-textos-do-worker/gate-exec-test-20261227-192400-DIOY16.log) | `suite green` e as 203 provas do worker no commit avaliado. |
+| [Handoff de execução](20-handoff-exec.md#retorno-da-review-r6--r6) | Regressão e controles da continuação aninhada de F6. |
+| [Reprodução independente](40-review-r6.md#reprodução-independente) | Seis entradas que distinguem a condição cercada da condição ativa após a cerca. |
+| [F1](#f1--pr-integrado-aparece-como-aberto) | Reprodução original e reteste após R6. |
 | [Procedimento do worker](../../../commands/sdd-worker.md) | Orientações sobre confirmação do conserto, LOW, F6 e diário. |
 
 ### F1 — PR integrado aparece como aberto
@@ -94,7 +98,7 @@ Na mesma árvore limpa, `TMPDIR=/tmp TMP=/tmp TEMP=/tmp timeout --kill-after=5s 
 - Na versão com o defeito, o gate reconhecia `MERGED`, mas seu veredito e os resumos de `status` e `run` usavam `PR open` incondicionalmente. O procedimento e o guia repetiam essa leitura.
 - O conserto `38a0664d` passa o estado confirmado pelo gate PR aos dois resumos. O sensor cobre `MERGED` e `CLOSED` e conserva os controles de PR aberto em A e B. O procedimento e o guia destinam `pr-ready` aos PRs abertos e `sdd close` ao pós-merge.
 - `bash tests/check-checkpoint.sh --red docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/checkpoint.md` confirmou o vermelho de F1. A célula imprimiu `0 0 1`, com sensor existente verde, asserção nova ausente e jornada reproduzida em vermelho.
-- Reteste após R5 em `f07e2056a29ea3e6ccf84f73c2252e9e1a4dcc8b`, com a árvore limpa. O Check retornou `0 1 0`. O trecho abaixo saiu com rc 0 e a regressão de `tests/check-kaizen.sh` passou. Em `MERGED`, `sdd run` e `sdd status` saíram com rc 0, exibiram `pipeline complete — PR merged.` e indicaram `after the merge: sdd close 20260102-donemission`. O sensor confirmou `PR merged: https://example.com/pr/1` na linha do gate de `status`, além dos controles `OPEN` em A e B e `CLOSED`.
+- Reteste após R6 em `2ca5a005aea414de5e15ccdebd25bce5f5e1aaae`, com a árvore limpa. O Check retornou `0 1 0`. O trecho abaixo saiu com rc 0 e a regressão de `tests/check-kaizen.sh` passou. Em `MERGED`, `sdd run` e `sdd status` saíram com rc 0, exibiram `pipeline complete — PR merged.` e indicaram `after the merge: sdd close 20260102-donemission`. O sensor confirmou `PR merged: https://example.com/pr/1` na linha do gate de `status`, além dos controles `OPEN` em A e B e `CLOSED`.
 
 Execute da raiz do kit. Os cenários de controle usam PR aberto nas rodadas A e B. Na variação integrada, rc 2 identifica falha de montagem ou de chegada ao fim da jornada. Rc 1 identifica a afirmação incorreta. Após o conserto, o replay deve dar rc 0.
 
@@ -127,7 +131,7 @@ QA
 
 ## Boot da próxima fase
 
-Leia o [checkpoint](checkpoint.md) e a [entrega de R5](20-handoff-exec.md#retorno-da-review-r5--r5). Confira o delta de `de3c4c9a` em `tests/check-worker.sh` e use o recorte acima sobre o procedimento original e a variante `f6`. A condição cercada deve produzir apenas `conflict: bounded F6 union`. A condição ativa após o fechamento e os controles de saída do item devem passar. Os cenários de PR aberto, integrado e encerrado estão em `bash tests/check-kaizen.sh`. A seção [F1](#f1--pr-integrado-aparece-como-aberto) guarda o trecho executado pelo Check.
+Leia o [checkpoint](checkpoint.md) e a [entrega de R6](20-handoff-exec.md#retorno-da-review-r6--r6). Confira o delta de `f8666db5` em `tests/check-worker.sh` e execute o bloco da [reprodução independente da REVIEW r6](40-review-r6.md#reprodução-independente) na raiz do kit. As três condições cercadas devem produzir somente `conflict: bounded F6 union`. As três condições ativas devem dar saída vazia. O recorte em [O que foi feito](#o-que-foi-feito) repete as jornadas do worker e os controles anteriores. `bash tests/check-kaizen.sh` cobre PR aberto, integrado e encerrado. A seção [F1](#f1--pr-integrado-aparece-como-aberto) guarda o trecho executado pelo Check.
 
 ## Pendências / Decisions for a Human
 
