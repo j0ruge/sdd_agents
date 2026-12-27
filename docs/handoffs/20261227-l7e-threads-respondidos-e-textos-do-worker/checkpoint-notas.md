@@ -97,3 +97,51 @@
 
 - 2026-12-27 14:44 · `QA` · Revalidação pós-R1 em `2f3c27e273214f89c889c75e4dc625de7c3d068d`: suíte verde do runner, dez provas focadas do worker sem falhas, três jornadas de terminal com GitHub simulado e quatro Checks verdes. F1 retornou `0 1 0`.
 2026-12-27 14:56 · `R2` · REVIEW r2 em `6a464f46e02c4ab7b0ce73dc087b9f7ab330728a`: R1 verificado, suíte e quatro Checks verdes. Achados 1–2 viraram R2 por falso verde com regras comentadas e falso vermelho com quebra de linha equivalente.
+- 2026-12-27 15:36 · `R2` · Base em `c54d19d0`: `nice -n 10 bash tests/run-all.sh` retornou 0, com 195 provas do worker.
+- 2026-12-27 15:36 · `R2` · Vermelho TDD no recorte de 6 provas: três regras comentadas foram aceitas e a edição negativa reformatada ficou inócua. Rc 1, duas falhas agrupadas.
+- 2026-12-27 15:36 · `R2` · Verde TDD: seis provas passaram na formatação original e na da REVIEW r2. Bash -n, ShellCheck e git diff --check retornaram 0.
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a declaração local de visible (linha 4742) → sem falha no recorte, as chamadas em subshell já isolam a variável
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida o início da leitura em Python (linha 4743) → Bash recusou a sintaxe
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida o filtro dos comentários (linha 4744) → Bash recusou a remoção da linha e o grupo de comentários falhou com o filtro neutralizado
+- 2026-12-27 15:36 · `R2` · R2 sabotage: reposta a declaração local antiga em duplicata (linha 4742) → sem falha no recorte, a segunda declaração repete as mesmas variáveis
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a extração visível de review (linha 4746) → falharam as provas de orientação, incluindo o grupo de comentários
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a extração visível da parada F6 (linha 4747) → falharam as provas de orientação, incluindo o grupo de comentários
+- 2026-12-27 15:36 · `R2` · R2 sabotage: reposta a extração anterior de review (linha 4744) → falhou a prova das regras comentadas
+- 2026-12-27 15:36 · `R2` · R2 sabotage: reposta a extração anterior da parada F6 (linha 4745) → falhou a prova das regras comentadas
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a definição da edição da confirmação (linha 4815) → Bash detectou a variável sem valor
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida o argumento da edição em R1 (linha 4817) → falhou a prova de confirmação de R1
+- 2026-12-27 15:36 · `R2` · R2 sabotage: reposta a edição antiga como argumento de R1 (linha 4814) → a prova de confirmação de R1 falhou com a quebra movida
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a limpeza de got antes do grupo de comentários (linha 4823) → um diagnóstico anterior contaminou o grupo e removeu a aprovação
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a validação do procedimento íntegro (linha 4824) → o grupo perdeu a falha com um diagnóstico prévio injetado
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida o controle da confirmação comentada (linha 4825) → o vermelho perdeu o diagnóstico da confirmação
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a abertura do comentário da confirmação (linha 4826) → Bash recusou a sintaxe
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida o fechamento do comentário e a ordem contrária (linha 4827) → Bash recusou a sintaxe
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida o controle do LOW comentado (linha 4828) → o vermelho perdeu o diagnóstico de LOW
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a edição que comenta a regra do LOW (linha 4829) → falhou a prova das regras comentadas
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida o controle de F6 comentado (linha 4830) → o vermelho perdeu o diagnóstico de F6
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a edição que comenta a condição de F6 (linha 4831) → Bash recusou a sintaxe
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a decisão final do grupo de comentários (linha 4832) → Bash recusou a sintaxe
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a linha de aprovação do grupo de comentários (linha 4833) → Bash recusou a sintaxe
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a abertura do ramo de falha do grupo de comentários (linha 4834) → falhou a prova das regras comentadas
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a linha de falha do grupo de comentários (linha 4835) → o vermelho perdeu a linha de falha dos comentários
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida os argumentos do diagnóstico dos comentários (linha 4836) → Bash recusou a sintaxe
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida o fecho do grupo de comentários (linha 4837) → Bash recusou a sintaxe
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a definição do caminho da cópia reformatada (linha 4839) → Bash detectou a variável sem valor
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida o início da edição que move a quebra (linha 4840) → Bash recusou a sintaxe
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a inserção da quebra depois de fixes (linha 4841) → falhou a prova de reformatação
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a união quando fixes já termina a linha (linha 4842) → a prova da reformatação falhou na entrada já reformatada
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida o fecho da edição que grava a cópia (linha 4843) → Bash recusou a sintaxe
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a limpeza de got antes do grupo da reformatação (linha 4844) → um diagnóstico anterior contaminou o grupo e removeu a aprovação
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a comparação com o original (linha 4845) → a prova aceitou uma cópia idêntica injetada
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a leitura da cópia reformatada (linha 4846) → Bash detectou a variável sem valor
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a validação da leitura da cópia reformatada (linha 4847) → a prova perdeu a falha com um diagnóstico injetado na cópia
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a chamada da edição negativa na cópia reformatada (linha 4848) → o vermelho perdeu o diagnóstico da edição inócua
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida os argumentos da edição negativa na cópia reformatada (linha 4849) → Bash recusou a sintaxe
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a decisão final do grupo da reformatação (linha 4850) → Bash recusou a sintaxe
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a linha de aprovação do grupo da reformatação (linha 4851) → Bash recusou a sintaxe
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a abertura do ramo de falha do grupo da reformatação (linha 4852) → falhou a prova de reformatação
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida a linha de falha do grupo da reformatação (linha 4853) → o vermelho perdeu a linha de falha da reformatação
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida os argumentos do diagnóstico da reformatação (linha 4854) → Bash recusou a sintaxe
+- 2026-12-27 15:36 · `R2` · R2 sabotage: omitida o fecho do grupo da reformatação (linha 4855) → Bash recusou a sintaxe
+- 2026-12-27 15:36 · `R2` · Verificação em cópia limpa do commit. O isolamento de Git dos sensores retira o apontamento para o Git gravável do harness na árvore original.
+- 2026-12-27 15:36 · `R2` · Verde em `e884ae3e`: `nice -n 10 bash tests/run-all.sh` retornou 0 em 678 s, com 197 provas do worker. O leitor idêntico ao do runtime confirmou cinco Checks em 49 s. R2 retornou `0 1 1`.
