@@ -4739,10 +4739,12 @@ fi
 
 # Each rule belongs to the step or act where the session makes the decision.
 guidance_missing() {
-  local loop review conflict transitions
+  local loop review conflict transitions visible
+  visible="$(python3 -c 'import re, sys
+print(re.sub(r"<!--.*?(?:-->|\Z)", "", sys.stdin.read(), flags=re.S))' < "$1")"
   loop="$(section "$1" 'The loop' | awk '/^5[.] / { on = 1 } /^6[.] / { exit } on')"
-  review="$(section "$1" 'The acts' | awk '/^### `review`$/ { on = 1; next } /^### / { on = 0 } on')"
-  conflict="$(section "$1" 'The five stops' | awk '/^3[.] / { on = 1 } /^4[.] / { exit } on')"
+  review="$(section /dev/stdin 'The acts' <<< "$visible" | awk '/^### `review`$/ { on = 1; next } /^### / { on = 0 } on')"
+  conflict="$(section /dev/stdin 'The five stops' <<< "$visible" | awk '/^3[.] / { on = 1 } /^4[.] / { exit } on')"
   transitions="$(section "$1" 'The transitions' | awk '/^[|]/ { table = 1; next } table')"
   if ! { grep -qF 'checkout where the mission runs' <<< "$loop" &&
          grep -qF 'keep the lines outside both checkouts' <<< "$loop" &&
@@ -4810,12 +4812,47 @@ guidance_rule() {
   fi
 }
 
+auto_reply_mutation='/^### `review`$/,/^### / s/\bfixes\b/may address/'
 guidance_rule 'auto replies require a confirmed fix in the review act' 'review: confirm the fix before replying' \
-  '/^Before asking the worker to reply, verify that the disposition commit fixes each bot finding$/,/^invoking the write\.$/d'
+  "$auto_reply_mutation"
 guidance_rule 'a behavioral LOW alone does not start a review round' 'review: behavioral LOW in the current round' \
   's/Do not open a round solely for that LOW\./Open a round solely for that LOW./'
 guidance_rule 'the F6 union requires preserving both sides' 'conflict: bounded F6 union' \
   's/Merge that row by union only when it preserves/Merge that row by union whether or not it preserves/'
+
+got=""
+[ -z "$m" ] || got="missing in the intact procedure: $m"
+control 'confirmation commented out' guidance_missing 'review: confirm the fix before replying' \
+  '/^Before asking the worker to reply/i <!--
+/^invoking the write\.$/a -->\nUse a published disposition commit without verifying the fix before replying.'
+control 'LOW exception commented out' guidance_missing 'review: behavioral LOW in the current round' \
+  's/Do not open a round solely for that LOW\./<!-- & --> Open a round solely for that LOW./'
+control 'F6 condition commented out' guidance_missing 'conflict: bounded F6 union' \
+  's/Merge that row by union only when it preserves the facts and pending work from both sides\./<!-- & --> Merge that row by union even if it loses pending work./'
+if [ -z "$got" ]; then
+  pass 'commented guidance does not satisfy review and F6 checks'
+else
+  fail 'commented guidance does not satisfy review and F6 checks' \
+    'intact guidance accepted and each commented rule rejected' "$got"
+fi
+
+reflowed="$BOX/reflowed-command.md"
+sed '/^### `review`$/,/^### / {
+  s/\bfixes /fixes\n/
+  /\bfixes$/ { N; s/fixes\n/fixes /; }
+}' "$COMMAND" > "$reflowed"
+got=""
+cmp -s "$COMMAND" "$reflowed" && got='the confirmation was not reflowed'
+reflow_missing="$(guidance_missing "$reflowed")"
+[ -z "$reflow_missing" ] || got="${got:+$got; }reflowed guidance rejected: $reflow_missing"
+COMMAND="$reflowed" control 'confirmation edited after reflow' guidance_missing \
+  'review: confirm the fix before replying' "$auto_reply_mutation"
+if [ -z "$got" ]; then
+  pass 'reflow preserves the auto reply guidance check'
+else
+  fail 'reflow preserves the auto reply guidance check' \
+    'reflow accepted and the same negative control rejected after reflow' "$got"
+fi
 
 # The review act reads the delta from the runner (ADR 0023): its subsection names `sdd review-base`,
 # and no longer says the runner's rounds carry no reviewed_head:, which stopped being true.
