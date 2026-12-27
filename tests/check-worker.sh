@@ -4749,15 +4749,19 @@ guidance_missing() {
          grep -qF 'after the run ends, preserving their timestamps, order and outcomes' <<< "$loop"; }; then
     printf 'loop: journal outside both active checkouts\n'
   fi
+  if ! grep -qF 'Before asking the worker to reply, verify that the disposition commit fixes each bot finding eligible for an automatic reply. Clarify any disposition that leaves the fix in doubt before invoking the write.' \
+       <<< "${review//$'\n'/ }"; then
+    printf 'review: confirm the fix before replying\n'
+  fi
   if ! { grep -qF 'demonstrable incorrect result' <<< "$review" &&
          grep -qF 'in the current round with a regression test' <<< "$review" &&
-         grep -qF 'a round solely for that LOW' <<< "$review" &&
+         grep -qF 'Do not open a round solely for that LOW.' <<< "$review" &&
          grep -qF 'Defer prose-only and record-only LOWs' <<< "$review" &&
          grep -qF 'real project' <<< "$review"; }; then
     printf 'review: behavioral LOW in the current round\n'
   fi
   if ! { grep -qF 'only the F6 row of `docs/superpowers/specs/2026-09-23-a-gaveta-do-kit.md`' <<< "$conflict" &&
-         grep -qF 'preserves the facts and pending work from both sides' <<< "$conflict" &&
+         grep -qF 'Merge that row by union only when it preserves the facts and pending work from both sides.' <<< "$conflict" &&
          grep -qF 'in the merge commit and the journal' <<< "$conflict" &&
          grep -qF 'Ambiguity, information loss or a conflict outside these exceptions still stops the act' <<< "$conflict" &&
          grep -qF 'F6 exception under The five stops' <<< "$review"; }; then
@@ -4792,6 +4796,26 @@ else
   fail 'worker guidance covers the round and checkout boundaries' \
     'guidance in its own steps and each incomplete copy rejected' "$got"
 fi
+
+guidance_rule() {
+  local label="$1" diagnostic="$2" mutation="$3" got=""
+  if grep -qxF "$diagnostic" <<< "$m"; then
+    got="missing: $diagnostic"
+  fi
+  control "$label" guidance_missing "$diagnostic" "$mutation"
+  if [ -z "$got" ]; then
+    pass "$label"
+  else
+    fail "$label" 'rule present in the procedure and its removal or reversal detected' "$got"
+  fi
+}
+
+guidance_rule 'auto replies require a confirmed fix in the review act' 'review: confirm the fix before replying' \
+  '/^Before asking the worker to reply, verify that the disposition commit fixes each bot finding$/,/^invoking the write\.$/d'
+guidance_rule 'a behavioral LOW alone does not start a review round' 'review: behavioral LOW in the current round' \
+  's/Do not open a round solely for that LOW\./Open a round solely for that LOW./'
+guidance_rule 'the F6 union requires preserving both sides' 'conflict: bounded F6 union' \
+  's/Merge that row by union only when it preserves/Merge that row by union whether or not it preserves/'
 
 # The review act reads the delta from the runner (ADR 0023): its subsection names `sdd review-base`,
 # and no longer says the runner's rounds carry no reviewed_head:, which stopped being true.
