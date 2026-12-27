@@ -4737,6 +4737,60 @@ else
     'each row once in its section, the loop reading it, every setsid in code with -w, and each sabotaged copy naming what it lost' "$got"
 fi
 
+# Each rule belongs to the step or act where the session makes the decision.
+guidance_missing() {
+  local loop review conflict transitions
+  loop="$(section "$1" 'The loop' | awk '/^5[.] / { on = 1 } /^6[.] / { exit } on')"
+  review="$(section "$1" 'The acts' | awk '/^### `review`$/ { on = 1; next } /^### / { on = 0 } on')"
+  conflict="$(section "$1" 'The five stops' | awk '/^3[.] / { on = 1 } /^4[.] / { exit } on')"
+  transitions="$(section "$1" 'The transitions' | awk '/^[|]/ { table = 1; next } table')"
+  if ! { grep -qF 'checkout where the mission runs' <<< "$loop" &&
+         grep -qF 'keep the lines outside both checkouts' <<< "$loop" &&
+         grep -qF 'after the run ends, preserving their timestamps, order and outcomes' <<< "$loop"; }; then
+    printf 'loop: journal outside both active checkouts\n'
+  fi
+  if ! { grep -qF 'demonstrable incorrect result' <<< "$review" &&
+         grep -qF 'in the current round with a regression test' <<< "$review" &&
+         grep -qF 'a round solely for that LOW' <<< "$review" &&
+         grep -qF 'Defer prose-only and record-only LOWs' <<< "$review" &&
+         grep -qF 'real project' <<< "$review"; }; then
+    printf 'review: behavioral LOW in the current round\n'
+  fi
+  if ! { grep -qF 'only the F6 row of `docs/superpowers/specs/2026-09-23-a-gaveta-do-kit.md`' <<< "$conflict" &&
+         grep -qF 'preserves the facts and pending work from both sides' <<< "$conflict" &&
+         grep -qF 'in the merge commit and the journal' <<< "$conflict" &&
+         grep -qF 'Ambiguity, information loss or a conflict outside these exceptions still stops the act' <<< "$conflict" &&
+         grep -qF 'F6 exception under The five stops' <<< "$review"; }; then
+    printf 'conflict: bounded F6 union\n'
+  fi
+  if ! { grep -qF '`pipeline complete` confirms the PR is open' <<< "$transitions" &&
+         grep -qF '`ready <sha>` from `sdd-worker pr-ready <mission-dir> <pr>`' <<< "$transitions" &&
+         grep -qF 'on the published head. If it reports a grade below A, resume `review`.' <<< "$transitions"; }; then
+    printf 'transitions: published head and below-A review\n'
+  fi
+}
+
+got=""
+m="$(guidance_missing "$COMMAND")"
+[ -z "$m" ] || got="missing: ${m//$'\n'/, }"
+control 'mission checkout named elsewhere' guidance_missing 'loop: journal outside both active checkouts' \
+  '/checkout where the mission runs/d; $a checkout where the mission runs'
+control 'journal replay loses order' guidance_missing 'loop: journal outside both active checkouts' \
+  's/timestamps, order and outcomes/timestamps and outcomes/'
+control 'no regression test for LOW' guidance_missing 'review: behavioral LOW in the current round' \
+  's/in the current round with a regression test/in the current round/'
+control 'scope of the union widened' guidance_missing 'conflict: bounded F6 union' 's/only the F6 row/any row/'
+control 'no journal for the union' guidance_missing 'conflict: bounded F6 union' \
+  's/in the merge commit and the journal/in the merge commit/'
+control 'no review after B' guidance_missing 'transitions: published head and below-A review' \
+  's/If it reports a grade below A, resume `review`./If it reports a grade below A, wait./'
+if [ -z "$got" ]; then
+  pass 'worker guidance covers the round and checkout boundaries'
+else
+  fail 'worker guidance covers the round and checkout boundaries' \
+    'guidance in its own steps and each incomplete copy rejected' "$got"
+fi
+
 # The review act reads the delta from the runner (ADR 0023): its subsection names `sdd review-base`,
 # and no longer says the runner's rounds carry no reviewed_head:, which stopped being true.
 rsec="$(awk '/^### `review`/{s=1; next} s && /^##+ /{s=0} s' "$COMMAND")"

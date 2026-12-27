@@ -108,12 +108,12 @@ again to explain a stop.
 4. The act, as the section below writes it.
 5. One line in `<campaign-dir>/journal.md`, append-only: `- <instant> · <lot> · <act> · <outcome>`,
    the instant from `date '+%Y-%m-%d %H:%M'` run in the same batch of commands, never from memory.
-   Never in the checkout the `sdd` on the PATH resolves to while an `sdd run` is alive, and no other
-   file of the campaign directory either: a run of a mission of the kit executes that checkout itself
-   and arms its kit guard on it (`kit_guard_arm`), so a line appended there stops the run with
-   `KIT-TOUCHED`, rc 3. A target's run uses a pinned copy, but its linked agents read that checkout. The
-   kit's own campaign is in that checkout when its directory is passed there: while a run you
-   launched is alive, keep its lines outside that checkout and append them once the run has ended.
+   While `sdd run` is alive, keep the campaign files untouched in both the checkout the `sdd` on the
+   PATH resolves to and the checkout where the mission runs. A kit mission arms `kit_guard_arm` on
+   the kit checkout, where an append can cause `KIT-TOUCHED`, rc 3. In a target project, an append
+   in the mission checkout can stop a phase for writing outside its allowed paths.
+   If the campaign shares either checkout, keep the lines outside both checkouts and append them
+   after the run ends, preserving their timestamps, order and outcomes.
 6. Back to 1, and after every wait too: a ceiling or a delegation read before a wait does not hold
    after it.
 
@@ -133,6 +133,10 @@ act still passes its own `allows` call (step 3):
 | mission `merge`, confirmed, with `followup=pending` | `postmerge` | `next` sees the lot as merged, but does not know its follow-up |
 | follow-up PR with `review=pending` | `review` on that PR, then `merge` under its own gates | the mission PR's review does not cover the follow-up |
 | every wait: the owner's yes, a bot, a deadline, a run | step 1, `budget` | the ceiling read before the wait, and the delegation, may have moved since |
+
+`pipeline complete` confirms the PR is open. The runner can accept B for configured prose criteria.
+To report the PR as ready to merge, require `ready <sha>` from `sdd-worker pr-ready <mission-dir> <pr>`
+on the published head. If it reports a grade below A, resume `review`.
 
 A new session finds the last act of each lot in the journal's tail: a `run` with rc 0, or with
 rc 2 for a mission of the kit with only the stamp missing, and no `pr` line after it is a `pr`
@@ -620,7 +624,8 @@ review_scope() (
 Only rc 0 selects a round. Its first line is the verified PR head and its second is the
 `sdd review-base` verdict. On rc 3, read GitHub again through the loop before acting. The
 `CONFLICTING` path uses the PR's base and the existing integration rules. On a merge conflict,
-follow the `conflict` stop below, including its exception for the findings file and its ratchet.
+follow the `conflict` stop below, including the findings file and its ratchet and the bounded
+F6 exception under The five stops.
 On `integrated <sha>`, or after finishing a merge with only those allowed conflicts, run
 `TEST_CMD`. Publish the integrated head to the PR branch only if the suite passes. Return through
 the loop and measure scope again on the published head before making a round. A failed fetch or
@@ -679,7 +684,10 @@ its frontmatter, the `git rev-parse HEAD` the round read, and the suite's result
 and one whose grade table leaves out the row of any of its eight criteria.
 The runner's REVIEW rounds write `reviewed_head:` too, but a commit after it outside the mission
 folder (the DOCS phase's) leaves `pr-ready` waiting for this one. Fix what the round finds and review
-again, until every criterion is A. Commit and push the round.
+again, until every criterion is A. Fix a LOW with a demonstrable incorrect result for a specific
+input in the current round with a regression test. Do not open a round solely for that LOW.
+Defer prose-only and record-only LOWs. Apply the findings admission rule to cases that affect
+no real project. Commit and push the round.
 After pushing the round, request `@codex review` on the published head, wait for its receipt and the other bot reviews, then read the findings.
 If a disposition commit changes only the mission folder, push it, request `@codex review` again, wait for reviews on that head and reread the findings before `review-ci`.
 If any commit after `reviewed_head` touches a path outside the mission folder, restart the review round as for a code fix, with the new head as its input.
@@ -915,6 +923,10 @@ twice.
 1. **`no-receipt`**: no Codex receipt for the head 60 minutes after the explicit `@codex review`.
 2. **`below-a`**: a criterion still graded below A when a positive `REVIEW_MAX_ITER` in the mission checkout is reached, or when the findings leave no actionable change for another round. By default review has no round ceiling. Recheck budget before each round.
 3. **`conflict`**: a merge conflict with the base outside the findings file and its ratchet.
+   The additional exception covers only the F6 row of `docs/superpowers/specs/2026-09-23-a-gaveta-do-kit.md`.
+   Merge that row by union only when it preserves the facts and pending work from both sides.
+   Record the F6 resolution in the merge commit and the journal.
+   Ambiguity, information loss or a conflict outside these exceptions still stops the act.
 4. **`mission-ceiling`**: the saved `sdd run` diagnostic names `mission-ceiling` (the mission spent its `BUDGET_MISSION_USD`); or `sdd-worker budget` answered `no mission cap — …`, the config of the campaign's checkout or of a mission's worktree sets that key over the signed cap, or the delegation signs a mission cap of zero, which the runner reads as no ceiling, or one below one cent.
 5. **`campaign-ceiling`**: `sdd-worker budget` leaves rc 1 on its `campaign US$ <spent> of <ceiling>` or `campaign known US$ <spent> of <ceiling>` line when the measured spend reached the ceiling.
 

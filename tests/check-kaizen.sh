@@ -1365,6 +1365,30 @@ assert_eq "with an empty ledger the pipeline still completes (rc 0)" "0" "$rc"
 assert_eq "and the reminder stays silent" "no" \
   "$(grep -q 'autonomy series:' <<< "$out" && echo yes || echo no)"
 
+# Keep r1 at A and publish a newer round accepted by the runner's prose floor.
+sed '/^| Documentation |/ s/| A |/| B |/' "$DMDIR/40-review-r1.md" > "$DMDIR/40-review-r2.md"
+git -C "$FIX" add -- "$DMDIR/40-review-r2.md" &&
+  git -C "$FIX" commit -qm "test: a newer round with documentation at B" || exit 1
+
+below_a=""
+strict_status="$( cd "$FIX" && REVIEW_PROSE_MIN_GRADE=A "$KSDD" status 20260102-donemission 2>&1 )"
+if ! grep -qF '40-review-r2.md: Documentation = B' <<< "$strict_status"; then
+  below_a="the A floor did not reject the newer B round: $strict_status"$'\n'
+fi
+for verb in run status; do
+  out="$( cd "$FIX" && REVIEW_PROSE_MIN_GRADE=B "$KSDD" "$verb" 20260102-donemission 2>&1 )"; rc=$?
+  completion="$(grep -F 'pipeline complete' <<< "$out")"
+  if [ "$rc" != 0 ] || [ "$(grep -c . <<< "$completion")" != 1 ] ||
+     ! grep -qF 'check pr-ready on the published head' <<< "$completion" ||
+     ! grep -qF 'If the latest review is below A, resume review.' <<< "$completion" ||
+     grep -qF 'only the merge is left' <<< "$out" ||
+     ! grep -qF 'after the merge: sdd close 20260102-donemission —' <<< "$out" ||
+     { [ "$verb" = run ] && ! grep -qF 'autonomy series: 3 mission(s) on kit aaa1111 without a verdict' <<< "$out"; }; then
+    below_a+="$verb (rc $rc): $out"$'\n'
+  fi
+done
+assert_eq "run and status point to review below A" "" "$below_a"
+
 echo "== reminder: outside the kit it tells the truth about the judge =="
 # The reminder counts THIS repo's missions and then used to send every reader, from every repo, to
 # `sdd kaizen` in the kit — a judge that reads a different set of numbers entirely. In a target
