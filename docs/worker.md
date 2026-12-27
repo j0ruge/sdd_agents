@@ -456,9 +456,11 @@ naming the first that fails:
    Other bot bodies require a disposition in the committed round with the review ID, the
    current fingerprint, an evidence commit in the head's history and an explanation. A new
    finding or edited body does not reuse an old disposition;
-4. `threads`: every page was read and every review thread is resolved. Both inventory and
-   readiness reject malformed comment metadata, even on a resolved thread. Only an already resolved
-   thread may omit the comments field. A resolved thread with a disposition in the round still has to
+4. `threads`: every page was read and every review thread is resolved. The PR author must have
+   resolved the thread or replied after its first comment. Readiness names the thread when it
+   cannot verify either. Inventory and readiness reject malformed comment metadata. A resolved
+   thread may omit the comments field, in which case only the resolver can prove participation.
+   A resolved thread with a disposition in the round still has to
    match the finding recorded there. A terminal CodeRabbit acknowledgment on a resolved thread
    can recover the exact prior finding only with the authenticated worker's original reply.
 5. `mergeable`: the pull request is `OPEN` and `MERGEABLE`;
@@ -558,12 +560,15 @@ unresolved threads still block readiness.
 
 The review act records dispositions as
 `review-disposition <review|thread|comment> <id> <fingerprint> <full-evidence-commit> <finding and evidence>`
-in the round. `sdd-worker review-findings <mission-dir> <pr> --resolve` uses the round on the
+in the round. Before asking for an automatic reply, the review act confirms that the evidence commit
+fixes the finding. `sdd-worker review-findings <mission-dir> <pr> --resolve` uses the round on the
 clean, published PR head. For a single bot finding in an open thread with verified evidence, it
 replies with the commit. Before resolving the thread, it fetches the thread again, verifies the
 unchanged finding and the exact reply from the authenticated worker, and rechecks the open PR head.
 The same checks apply when reusing a reply left by an interrupted attempt. It then reads the
-resolution back. Before returning success, it checks the open PR head and fetches all review and
+resolution back. If another identified account already closed the thread, the worker can reply
+when the authenticated account is the PR author and the bot finding is still the only comment.
+It verifies the exact reply with the thread still closed. Before returning success, it checks the open PR head and fetches all review and
 thread pages again, including when there were no threads to resolve. If the first inventory was
 empty, the final check consults the committed history for any threads it now sees. Human or
 ambiguous findings stay pending. The worker reads every comment page for longer threads and refuses incomplete or

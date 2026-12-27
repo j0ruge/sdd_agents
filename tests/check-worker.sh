@@ -1796,7 +1796,7 @@ serve() {
   printf '[%s,%s]' "$(comment "$CODEX" "$Z1" '')" '{"user":{"login":"j0ruge"},"body":"thanks"}' \
     > "$fx/comments.1"
   printf '[%s]' "$(comment "$CODEX" "$h" '')" > "$fx/comments.2"
-  printf '%s\n' '{"data":{"repository":{"pullRequest":{"reviewThreads":{"totalCount":2,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"id":"thread_1","isResolved":true},{"id":"thread_2","isResolved":true}]}}}}}' \
+  printf '%s\n' '{"data":{"repository":{"pullRequest":{"author":{"login":"worker-account"},"reviewThreads":{"totalCount":2,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"id":"thread_1","isResolved":true,"resolvedBy":{"login":"worker-account"}},{"id":"thread_2","isResolved":true,"resolvedBy":{"login":"worker-account"}}]}}}}}' \
     > "$fx/threads"
   printf '[]\n' > "$fx/reviews.1"
   printf '[]\n' > "$fx/reviews.2"
@@ -1878,9 +1878,13 @@ case "$*" in
     if [ -f "$fx/threads-after-login" ]; then cp "$fx/threads-after-login" "$fx/threads"; fi
     if [ -f "$fx/view-after-login" ]; then cp "$fx/view-after-login" "$fx/view"; fi
     if [ -f "$fx/view-after-refresh" ]; then mv "$fx/view-after-refresh" "$fx/view-armed"; fi
+    if [ -f "$fx/login" ]; then give login "$fx/login"; fi
     printf 'worker-account\n'; exit 0
     ;;
   "api graphql -f query="*"owner:\"${repo%%/*}\",name:\"${repo#*/}\""*"pullRequest(number:$n)"*)
+    if [[ "$*" == *'author{login}'* && "$*" == *'resolvedBy{login}'* ]]; then
+      : > "$fx/thread-identity-requested"
+    fi
     if [[ "$*" == *" -f cursor=next" ]]; then
       give threads.fail-next-page "$fx/threads.next"
     else
@@ -1918,12 +1922,16 @@ case "$*" in
     jq -cn --argjson reply "$reply" '{data:{addPullRequestReviewThreadReply:{comment:$reply}}}'
     exit 0
     ;;
+  "api graphql -f query="*"unresolveReviewThread"*)
+    printf 'unresolve %s\n' "${6#id=}" >> "$fx/review-events"
+    exit 9
+    ;;
   "api graphql -f query="*"resolveReviewThread"*)
     id="${6#id=}"
     printf 'resolve %s\n' "$id" >> "$fx/review-events"
     [ ! -f "$fx/resolve-fail" ] || exit 1
     jq --arg id "$id" '.data.repository.pullRequest.reviewThreads.nodes[] |=
-      if .id == $id then .isResolved = true else . end' "$fx/threads" > "$fx/next"
+      if .id == $id then .isResolved = true | .resolvedBy = {login:"worker-account"} else . end' "$fx/threads" > "$fx/next"
     mv "$fx/next" "$fx/threads"
     jq -cn --arg id "$id" '{data:{resolveReviewThread:{thread:{id:$id,isResolved:true}}}}'
     exit 0
@@ -3408,7 +3416,7 @@ ready_is 'unreadable review page' 3 '' f-malformed
 ready_is 'failed later review page' 3 '' f-partial
 
 thread_fixture() {
-  jq -cn --arg type "$1" --arg login "${2:-reviewer}" '{data:{repository:{pullRequest:{reviewThreads:{
+  jq -cn --arg type "$1" --arg login "${2:-reviewer}" '{data:{repository:{pullRequest:{author:{login:"worker-account"},reviewThreads:{
     totalCount:1,pageInfo:{hasNextPage:false,endCursor:null},
     nodes:[{id:"thread_A",isResolved:false,comments:{totalCount:1,
       nodes:[{id:"comment_A",body:"Finding B: handle the missing value.",author:{login:$login,__typename:$type}}]}}]
@@ -3421,7 +3429,8 @@ for world in f-thread f-missing f-human f-reply-bad f-reply-race f-resume; do
   thread_fixture "$type" "$login" > "$BOX/ghfx/$world/threads"
 done
 jq '.data.repository.pullRequest.reviewThreads |=
-    (.totalCount = 2 | .pageInfo = {hasNextPage:true,endCursor:"next"} | .nodes = [{id:"thread_first",isResolved:true}])' \
+    (.totalCount = 2 | .pageInfo = {hasNextPage:true,endCursor:"next"} |
+      .nodes = [{id:"thread_first",isResolved:true,resolvedBy:{login:"worker-account"}}])' \
     "$BOX/ghfx/f-thread/threads" > "$BOX/ghfx/f-page/threads"
 jq '.data.repository.pullRequest.reviewThreads.totalCount = 2' "$BOX/ghfx/f-thread/threads" > "$BOX/ghfx/f-page/threads.next"
 cp "$BOX/ghfx/f-page/threads" "$BOX/ghfx/f-page-fail/threads"
@@ -3489,6 +3498,112 @@ record_finding() {
   printf '\nreview-disposition %s %s %s %s %s\n' "$kind" "$id" "$fingerprint" "$commit" \
     'The cited change handles the missing value in the finding.' >> "$MD/40-review-r2.md"
 }
+findings_got="$got"
+got=""
+for world in bot human third-reply first-author own later null-resolver absent-resolver missing-author no-identities missing-author-single malformed-page unknown-commenter; do
+  serve "author-$world"
+  fx="$BOX/ghfx/author-$world"
+  type=Bot
+  if [ "$world" = human ] || [ "$world" = first-author ]; then type=User; fi
+  jq '.data.repository.pullRequest.reviewThreads.nodes[0] |=
+      (.isResolved = true | .resolvedBy = {login:"reviewer"})' <(thread_fixture "$type") > "$fx/threads"
+  edit='.'
+  rc=1 want='not-ready threads: resolved thread thread_A '
+  case "$world" in
+    bot) edit='.resolvedBy.login = "review-bot[bot]"' ;;
+    third-reply|later|malformed-page|missing-author)
+      edit='.comments.totalCount = 2 | .comments.nodes +=
+        [{id:"third_reply",body:"A third party replied.",author:{login:"reviewer",__typename:"User"}}]'
+      ;;
+    unknown-commenter) edit='.comments.nodes[0].author.login = ""' ;;
+    first-author) edit='.comments.nodes[0].author.login = "worker-account"' ;;
+    own) edit='.resolvedBy.login = "worker-account"'; rc=0 want="ready $B" ;;
+    null-resolver) edit='.resolvedBy = null' ;;
+    absent-resolver|no-identities) edit='del(.resolvedBy)' ;;
+  esac
+  jq ".data.repository.pullRequest.reviewThreads.nodes[0] |= ($edit)" "$fx/threads" > "$fx/next"
+  mv "$fx/next" "$fx/threads"
+  case "$world" in
+    missing-author|missing-author-single|no-identities)
+      jq '.data.repository.pullRequest |= (.author = null |
+        (.reviewThreads.nodes[0].comments.nodes[] | select(.id == "third_reply")).author.login = "worker-account")' \
+        "$fx/threads" > "$fx/next"
+      mv "$fx/next" "$fx/threads"
+      ;;
+    later|malformed-page)
+      jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.totalCount = 3' "$fx/threads" > "$fx/next"
+      mv "$fx/next" "$fx/threads"
+      jq '{data:{node:(.data.repository.pullRequest.reviewThreads.nodes[0] |
+        .comments.pageInfo = {hasNextPage:true,endCursor:"more"})}}' "$fx/threads" > "$fx/thread-comments"
+      jq '.data.node.comments |= (.pageInfo = {hasNextPage:false,endCursor:null} | .nodes =
+        [{id:"author_reply",body:"The PR author replied.",author:{login:"worker-account",__typename:"User"}}])' \
+        "$fx/thread-comments" > "$fx/thread-comments.next"
+      rc=0 want="ready $B"
+      if [ "$world" = malformed-page ]; then
+        printf '{}\n' > "$fx/thread-comments.next"
+        rc=3 want=''
+      fi
+      ;;
+  esac
+  ready_is "$world" "$rc" "$want" "author-$world"
+  [ ! -e "$fx/review-events" ] || got="${got:+$got; }$world: readiness wrote to the thread"
+  [ -e "$fx/thread-identity-requested" ] || got="${got:+$got; }$world: identity fields missing from query"
+done
+
+for world in fixed own missing invalid-sha wrong-account human unknown-resolver unknown-commenter unknown-author extra stale-thread head readback; do
+  source_world=author-bot
+  case "$world" in
+    human) source_world=author-human ;;
+    own) source_world=author-own ;;
+    unknown-resolver) source_world=author-null-resolver ;;
+    unknown-commenter) source_world=author-unknown-commenter ;;
+    unknown-author) source_world=author-missing-author-single ;;
+    extra) source_world=author-third-reply ;;
+  esac
+  finding_worker "$source_world"
+  evidence="$Z1"
+  [ "$world" != invalid-sha ] || evidence=1111111111111111111111111111111111111111
+  if [ "$world" != missing ]; then record_finding thread_A thread "$evidence"; fi
+  fingerprint="$(jq -r .fingerprint <<< "$W_OUT")"
+  land "author-write-$world"
+  fx="$BOX/ghfx/author-write-$world"
+  cp "$BOX/ghfx/$source_world/threads" "$fx/threads"
+  expected="" rc=1
+  case "$world" in
+    fixed) expected="reply thread_A $Z1"; rc=0 ;;
+    own) rc=0 ;;
+    wrong-account) printf 'another-account\n' > "$fx/login" ;;
+    stale-thread)
+      jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[0].body += " Edited."' \
+        "$fx/threads" > "$fx/threads-after-login"
+      ;;
+    head) jq --arg head "$B" '.headRefOid = $head' "$fx/view" > "$fx/view-after-refresh" ;;
+    readback) touch "$fx/reply-race"; expected="reply thread_A $Z1" ;;
+  esac
+  finding_worker "author-write-$world" --resolve
+  [[ "$W_RC" == "$rc" && "$(cat "$fx/review-events" 2>/dev/null)" == "$expected" ]] \
+    || got="${got:+$got; }$world: rc $W_RC, '$W_OUT', or unexpected writes"
+  if [ "$world" = fixed ]; then
+    body="Fixed in $Z1 (finding $fingerprint)."
+    jq -e --arg body "$body" '.data.repository.pullRequest.reviewThreads.nodes[0] |
+      .isResolved and .resolvedBy.login == "review-bot[bot]" and .comments.totalCount == 2 and
+      .comments.nodes[1].body == $body and .comments.nodes[1].author.login == "worker-account"' \
+      >/dev/null "$fx/threads" || got="${got:+$got; }fixed: exact reply on closed thread was not read back"
+    ready_is 'closed bot thread now has the author reply' 0 "ready $HEADNOW" "author-write-$world"
+    finding_worker "author-write-$world" --resolve
+    [[ "$W_RC" == 0 && "$(cat "$fx/review-events" 2>/dev/null)" == "$expected" ]] \
+      || got="${got:+$got; }fixed: resumed thread acted twice or was refused"
+  fi
+  ready_reset
+done
+if [ -z "$got" ]; then
+  pass 'resolved threads require PR author evidence'
+else
+  fail 'resolved threads require PR author evidence' \
+    'closed threads need author participation and only a verified bot fix receives a reply' "$got"
+fi
+got="$findings_got"
+
 finding_worker f-body
 record_finding 11 review 1111111111111111111111111111111111111111
 land f-body-bad-sha
@@ -3760,15 +3875,16 @@ finding_worker f-reopened-with-disposition --resolve
 ready_reset
 serve f-edited-original-unclaimed
 cp "$only_original/threads" "$BOX/ghfx/f-edited-original-unclaimed/threads"
-ready_is 'an unrelated bot finding closed without a worker reply stays outside reconciliation' \
-  0 "ready $B" f-edited-original-unclaimed
+ready_is 'a bot finding closed without author participation blocks readiness' \
+  1 'not-ready threads: resolved thread thread_A ' f-edited-original-unclaimed
 serve f-followups-unclaimed
 unclaimed="$BOX/ghfx/f-followups-unclaimed"
 cp "$historical"/{threads,thread-comments,thread-comments.next} "$unclaimed/"
-ready_is 'an unrelated resolved thread remains outside worker reconciliation' 0 "ready $B" f-followups-unclaimed
+ready_is 'an unrelated resolved thread with an author reply stays outside reconciliation' 0 "ready $B" f-followups-unclaimed
 serve f-removed-reply-unclaimed
 cp "$removed_reply/threads" "$BOX/ghfx/f-removed-reply-unclaimed/threads"
-ready_is 'a surviving bot comment alone does not make a thread worker-handled' 0 "ready $B" f-removed-reply-unclaimed
+ready_is 'a surviving bot comment cannot replace author participation' \
+  1 'not-ready threads: resolved thread thread_A ' f-removed-reply-unclaimed
 finding_worker f-followups-unclaimed
 record_finding followup_A comment "$Z1"
 land f-followups-comment-only
@@ -3835,7 +3951,7 @@ got=""
 for world in resolved-valid resolved-absent resolved-number resolved-null resolved-bad-count resolved-bad-nodes resolved-bad-body open-absent; do
   serve "$world"
   case "$world" in
-    resolved-valid) edit='.isResolved = true' ;;
+    resolved-valid) edit='.isResolved = true | .resolvedBy = {login:"worker-account"}' ;;
     resolved-absent) edit='.isResolved = true | del(.comments)' ;;
     resolved-number) edit='.isResolved = true | .comments = 17' ;;
     resolved-null) edit='.isResolved = true | .comments = null' ;;
@@ -3854,8 +3970,11 @@ for world in resolved-valid resolved-absent resolved-number resolved-null resolv
       ' >/dev/null <<< "$W_OUT"; then
         got="${got:+$got; }$world: inventory did not return the resolved thread (rc $W_RC)"
       fi
-      ready_is "$world" 0 "ready $B" "$world"
-      [[ "$W_OUT" == "ready $B" ]] || got="${got:+$got; }$world: expected the exact ready SHA"
+      if [ "$world" = resolved-valid ]; then
+        ready_is "$world" 0 "ready $B" "$world"
+      else
+        ready_is "$world" 1 'not-ready threads: resolved thread thread_A ' "$world"
+      fi
       ;;
     *)
       if [[ "$W_RC" != 3 || -n "$W_OUT" || "$W_ERR" != *"answered an invalid page"* ]]; then

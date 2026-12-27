@@ -687,11 +687,16 @@ If any commit after `reviewed_head` touches a path outside the mission folder, r
 Inventory the findings with `sdd-worker review-findings <mission-dir> <pr>`.
 Fix what the bots find in code and restart the review round on the new head.
 Record dispositions in the round and account for any resulting commits as described above.
+Before asking the worker to reply, verify that the disposition commit fixes each bot finding
+eligible for an automatic reply. Clarify any disposition that leaves the fix in doubt before
+invoking the write.
 Run `sdd-worker review-findings <mission-dir> <pr> --resolve` from the clean published checkout
 and wait for the bots' responses. The verb uses the published round to reply with the fix commit.
 It fetches the thread again and checks the unchanged finding, the exact worker reply and the
 open PR head before resolving the thread, including when reusing a reply from a previous attempt.
-It reads the resolution back and only handles a single bot finding with no other reply.
+It reads the resolution back. For a thread already closed by another identified account, it can
+post and verify a reply when the PR author is authenticated and the single bot finding is still
+the only comment. The thread stays closed.
 Its final decision uses a fresh inventory of reviews and threads on the open PR head.
 Leave human, unhandled and ambiguous threads for the authorized reviewer. On unreadable evidence,
 an unverified write or remaining findings, record the reason and stop the act.
