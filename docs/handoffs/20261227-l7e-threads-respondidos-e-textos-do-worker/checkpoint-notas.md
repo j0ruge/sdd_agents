@@ -96,3 +96,4 @@
 - 2026-12-27 14:33 · `R1` · Verde em `ec7e9a3b`: `nice -n 10 bash tests/run-all.sh` passou em 8 min 3 s, com 195 provas do worker. No mesmo SHA, o leitor idêntico ao do runtime conferiu os quatro Checks em 46 s. R1 retornou `0 1 1 1`.
 
 - 2026-12-27 14:44 · `QA` · Revalidação pós-R1 em `2f3c27e273214f89c889c75e4dc625de7c3d068d`: suíte verde do runner, dez provas focadas do worker sem falhas, três jornadas de terminal com GitHub simulado e quatro Checks verdes. F1 retornou `0 1 0`.
+2026-12-27 14:56 · `R2` · REVIEW r2 em `6a464f46e02c4ab7b0ce73dc087b9f7ab330728a`: R1 verificado, suíte e quatro Checks verdes. Achados 1–2 viraram R2 por falso verde com regras comentadas e falso vermelho com quebra de linha equivalente.
