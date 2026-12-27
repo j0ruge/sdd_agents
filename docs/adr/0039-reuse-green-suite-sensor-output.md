@@ -20,12 +20,14 @@ clean on `f9fd4a05`.
 1. In the kit only, `check-checkpoint.sh --green` answers a sensor from the file that step printed
    when the last full suite of this checkout was green, on this HEAD, with nothing uncommitted at its
    start and end, nor now. The Check's own expression is still evaluated over that output.
-2. The files live in a private directory per user and checkout under `/tmp`. Each suite reserves
-   its capture directory, then removes the other captures before it checks the tree or runs any
-   steps. Even a serial suite can invalidate a capture whose owner is still checking the tree.
-   The parallel green suite writes the `head` marker last.
-3. Any doubt runs the sensor: another commit, a dirty tree, a red suite, a missing file, a Git
-   command that fails.
+2. A normal full suite reserves a capture in a private directory per user and checkout under
+   `/tmp`, then removes the other captures before it checks the tree or runs any steps. Even a
+   serial suite can invalidate a capture whose owner is still checking the tree. When listing or
+   removal fails, the suite leaves its reservation unpublished. The parallel green suite writes
+   the `head` marker last. A suite running with `SDD_MUTANT` set to a nonempty value leaves the
+   captures alone.
+3. The replay needs exactly one completed capture, with a matching `head` marker and a readable
+   sensor output. It runs the sensor when it cannot establish eligibility.
 4. A step that timed out and passed on its one retry is not reused, because its file mixes the two
    attempts. The other steps of that suite are.
 

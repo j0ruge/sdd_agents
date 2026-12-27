@@ -512,7 +512,7 @@ when the reviewer has confirmed the complete input set and passed `--verified-in
 for that exact head. The declaration supplies the inputs to measure. Every committed passage must still match the
 original execution. An altered input, an incomplete chain or an uncertain identity makes the
 Check run from the checkpoint repository's root. If inspection cannot confirm an opt-in
-declaration, use `--green <checkpoint>` to explicitly run every completed Check. Status, phase
+declaration, use `--green <checkpoint>` to evaluate every completed Check. Status, phase
 derivation and static checkpoint scans execute no cells.
 
 `--green` and `--red` run the Checks of a kit mission side by side, and so does `tests/run-all.sh`
@@ -531,6 +531,16 @@ uncommitted, and for cells that open with `<letter>=$(bash tests/check-<name>.sh
 code by itself. The other cells run whole, and so does one that names the same sensor twice, because
 it compares two runs. A test that fails only now and then has fewer chances to show in one replay.
 `SDD_TEST_JOBS=1` gives every Check a run of its own.
+
+For eligible kit cells that capture stderr with `2>&1`, `--green` can use the individual sensor
+output from a green parallel suite in the same checkout and at the same commit. Git must report
+a clean tree when the suite starts, when it publishes, and when the Checks read the capture.
+There must be exactly one capture with a matching completion marker. Each Check still evaluates
+its own expression. The replay prints `answered by the green suite of this commit` on a hit.
+A missing or ineligible capture runs the sensor. A normal serial suite invalidates earlier captures
+when it starts and publishes none. Use `SDD_TEST_JOBS=1` on the replay to run each Check from
+scratch. See [ADR 0039](adr/0039-reuse-green-suite-sensor-output.md) and
+[the suite's timeout behavior](failure-modes.md#a-suite-step-exceeds-its-timeout).
 
 The sensor compares normalized stdout. A mismatch names the increment, expected and observed
 output, and command rc. No `done` row means no measurement (rc 93). The reviewer records the
