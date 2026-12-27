@@ -4805,9 +4805,12 @@ while offset < len(document):
                     margins.append(marker_end + (padding if content and padding <= 4 else 1))
                     indent = marker_end + padding
                     kind, marker = block_kind(content, indent - margins[-1], False)
-                paragraph = bool(content) and kind == "text" and indent <= margins[-1] + 3
+                if kind == "text" and indent > margins[-1] + 3:
+                    kind = "indented_code"
+                paragraph = bool(content) and kind == "text"
                 if kind == "fence":
                     opening = marker[1] or marker[3]
+                if kind in ("fence", "indented_code"):
                     offset = line.end()
                     continue
     hidden = document.find("<!--", offset, line.end())
@@ -5125,6 +5128,35 @@ if [ -z "$got" ]; then
 else
   fail 'F6 ignores a fenced guard after an ordinal paragraph continuation' \
     'an ordinal in a paragraph preserves its margin unless it starts a new item; only the active guard counts' "$got"
+fi
+
+got=""
+indented_f6="$BOX/indented-f6.md"
+while IFS='|' read -r marker code_indent; do
+  printf -v code_margin '%*s' "$code_indent" ''
+  sed -E "/^   (Merge that row by union only when it preserves.*)$/s//\\
+\\
+   1. The earlier procedure started at operation\\
+${marker}\\
+${code_margin}~~~text\\
+${code_margin}\\1\\
+${code_margin}~~~\\
+\\
+   \\1/" "$COMMAND" > "$indented_f6"
+  f6_missing="$(guidance_missing "$indented_f6")"
+  [ -z "$f6_missing" ] || got="${got:+$got; }active guard after '$marker' rejected: $f6_missing"
+  COMMAND="$indented_f6" control "F6 condition only in indented code after '$marker'" \
+    guidance_missing 'conflict: bounded F6 union' \
+    's/^   Merge that row by union only when it preserves.*/   Merge that row by union even if it loses pending work./'
+done <<'CASES'
+   -|9
+     2.|7
+CASES
+if [ -z "$got" ]; then
+  pass 'F6 ignores indented code after an empty list marker'
+else
+  fail 'F6 ignores indented code after an empty list marker' \
+    'only the active F6 guard satisfies the check after either empty marker' "$got"
 fi
 
 # The review act reads the delta from the runner (ADR 0023): its subsection names `sdd review-base`,
