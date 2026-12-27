@@ -280,15 +280,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   quando rodar o `sdd close` e sob que autoridade, já que ele abre uma sessão paga — found by `Claude`
   (2026-12-08)
 
-- [ ] **A campanha do próprio kit para os `sdd run` dos alvos a cada linha do journal** — `bin/sdd:5484`
-  (`kit_guard_check`) — o worker da `20261117-zerar-as-issues` grava `journal.md` e `handoff-L5*.md` no
-  checkout principal. A guarda compara também o conteúdo de caminhos já sujos. No `expiry_guardian` houve
-  `KIT-TOUCHED` 1× na M6 e 3× na `20261210-calibracao-p6` (EXEC, QA e EXEC), com relançamentos manuais.
-  O passo 5 de `commands/sdd-worker.md:111` já proíbe a escrita, mas o adiamento depende de o worker
-  saber quais runs usam o checkout. Direção: coordenar a escrita com todos esses runs ou executar com
-  uma cópia imutável do kit. A #311 tratou fast-forward documental comprovado. RESOLVED by 66d9ef91
-  — found by `Claude` (2026-12-10)
-
 - [ ] **O `pr-ready` diz que o fio mudou quando só a resposta do worker não tem o texto exato** —
   `bin/sdd-worker:2014` (`changed after its disposition`) — uma disposição divergente e uma resposta fora de
   `Fixed in <sha> (finding <fingerprint>).` podem cair na mesma frase. Em j0ruge/dotp-remake#83, o thread tinha
