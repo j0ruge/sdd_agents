@@ -936,7 +936,7 @@ mut_BOOT_fix_places_single_counts() {
 
 # A red suite is named green: the session starts on a broken tree and is told it has a baseline.
 mut_BOOT_green_suite_red_counts() {
-  sed -i 's@^  if \[ "\$rc" = 0 \] && \[ -n "\$clean_before" \]; then GREEN_SUITE_HEAD@  if [ -n "$clean_before" ]; then GREEN_SUITE_HEAD@' "$1"
+  sed -i 's@^  if \[ "\$rc" = 0 \] && \[ -n "\$clean_before" \] &&@  if [ -n "$clean_before" ] \&\&@' "$1"
 }
 
 # A suite that ran over uncommitted work and put the tree back is named as a suite of the commit.

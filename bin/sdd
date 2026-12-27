@@ -1002,11 +1002,9 @@ e2e_red_history() {
 declare -A _CHECK_RC=()
 declare -A _CHECK_LOG=()
 LAST_CHECK_LOG=""
-# The commit the last TEST_CMD ran green on, and its log. One setter, run_check_cmd, which clears it
-# before every run of TEST_CMD, and one reader, green_suite_note, which compares it with the tree of
-# the moment. No probe for the clear: a red suite on an unmoved commit leads to the resumed retry,
-# which gets another prompt, or to the stop, so I could not build a fresh boot that reads a stale value.
-GREEN_SUITE_HEAD="" GREEN_SUITE_LOG=""
+# The last real green TEST_CMD and its execution context. Only run_check_cmd publishes it.
+# green_suite_note needs the measured HEAD; gate reuse may serve a later mission-only commit.
+GREEN_SUITE_HEAD="" GREEN_SUITE_LOG="" GREEN_SUITE_TAG="" GREEN_SUITE_KEY="" GREEN_SUITE_SCOPE=""
 # The rc of the last run_check_cmd, on BOTH paths (the execution and the memo), beside
 # LAST_CHECK_LOG: test_cmd_red_why reads it to tell a suite that did not start from a red one.
 LAST_CHECK_RC=0
@@ -1019,25 +1017,61 @@ declare -A _CHECK_TAG=()
 # that reads it in run_check_cmd.
 CHECK_ANNOUNCE=0
 
+# Only gate calls in the same real kit run can carry a suite across a mission commit.
+# Require both a nonempty mission delta and an empty outside delta. Git's quiet diff
+# uses 1 for a difference and a separate status for errors.
+reusable_suite_head() {
+  local key="$1" scope="$2" head diff_rc=0
+  [[ "$GREEN_SUITE_HEAD" =~ ^[0-9a-f]{40,64}$ ]] &&
+    [ "$key" = "$GREEN_SUITE_KEY" ] && [ "$scope" = "$GREEN_SUITE_SCOPE" ] &&
+    [ -f "$GREEN_SUITE_LOG" ] && [ -r "$GREEN_SUITE_LOG" ] || return 1
+  head="$(clean_head)"
+  [ -n "$head" ] && [ "$head" != "$GREEN_SUITE_HEAD" ] || return 1
+  git -C "$REPO_ROOT" merge-base --is-ancestor "$GREEN_SUITE_HEAD" "$head" 2>/dev/null || return 1
+  local -a diff=(git -C "$REPO_ROOT" diff --quiet --no-ext-diff --no-textconv --no-renames --ignore-submodules=none
+    "$GREEN_SUITE_HEAD" "$head" --)
+  "${diff[@]}" ":(top,literal,exclude)$scope/" 2>/dev/null || return 1
+  "${diff[@]}" ":(top,literal)$scope/" 2>/dev/null || diff_rc=$?
+  [ "$diff_rc" = 1 ] || return 1
+  printf '%s\n' "$head"
+}
+
 run_check_cmd() {
   local cmd="$1" label="${2:-check}" logfile rc=0
   [ -n "$cmd" ] || return 0
-  local key="$cmd" check_hostport="" check_host=""
+  local purpose=test check_hostport="" check_host=""
+  if [[ "$label" == *-e2e ]]; then purpose=e2e; fi
   if [ "${PHASE_ENGINE:-claude}" = codex ]; then
-    if [[ "$label" == *-e2e ]]; then
+    if [ "$purpose" = e2e ]; then
       if [ -n "$APP_URL" ] && check_hostport="$(app_url_hostport "$APP_URL")"; then
         check_host="${check_hostport%% *}"
       fi
     elif [ "$cmd" = "$TEST_CMD" ] && [ "$CODEX_TEST_LOOPBACK" = on ]; then
       check_host=127.0.0.1
     fi
-    key="codex:$check_host"$'\n'"$cmd"
   fi
+  local key="$purpose:${PHASE_ENGINE:-claude}:$check_host"$'\n'"$cmd"
   if [ -n "${_CHECK_RC[$key]+x}" ]; then
     LAST_CHECK_LOG="${_CHECK_LOG[$key]}"
     LAST_CHECK_RC="${_CHECK_RC[$key]}"
     LAST_CHECK_TAG="${_CHECK_TAG[$key]}"
     return "${_CHECK_RC[$key]}"
+  fi
+  local scope="" reused_head="" repo_git kit_git
+  case "$label" in
+    gate-exec-test|gate-qa-test|gate-review-test)
+      if [ "$AUTONOMY_INVOCATION" = run ] && [ "$DRY_RUN" != 1 ] && [ -n "$MISSION" ] &&
+        repo_git="$(git_common_dir_abs "$REPO_ROOT")" && [ -n "$repo_git" ] &&
+        kit_git="$(git_common_dir_abs "$SDD_HOME")" && [ "$repo_git" = "$kit_git" ]; then
+        scope="${HANDOFF_DIR%/}/$(mission_id "$MISSION")"
+      fi ;;
+  esac
+  if [ -n "$scope" ] && reused_head="$(reusable_suite_head "$key" "$scope")"; then
+    _CHECK_LOG[$key]="$GREEN_SUITE_LOG" _CHECK_TAG[$key]="$GREEN_SUITE_TAG" _CHECK_RC[$key]=0
+    LAST_CHECK_LOG="$GREEN_SUITE_LOG" LAST_CHECK_TAG="$GREEN_SUITE_TAG" LAST_CHECK_RC=0
+    printf '  %s: reusing TEST_CMD from %s for %s (see %s)\n' \
+      "$label" "$GREEN_SUITE_HEAD" "$reused_head" "$GREEN_SUITE_LOG" >&2
+    return 0
   fi
   # The page that asks "where am I" says it is about to wait, and for what. Measured in ui24_agent:
   # 1 min 57 s of silence after the TICKET line while gate_EXEC ran the suite, and a `timeout 60`
@@ -1072,7 +1106,7 @@ run_check_cmd() {
   # the preflight all run through here, so this one redirection covers the three.
   local tag; tag="sdd-$(basename "$logfile" .log)"
   local clean_before=""
-  if [ "$cmd" = "$TEST_CMD" ]; then GREEN_SUITE_HEAD="" clean_before="$(clean_head)"; fi
+  if [ "$purpose" = test ] && [ "$cmd" = "$TEST_CMD" ]; then GREEN_SUITE_HEAD="" clean_before="$(clean_head)"; fi
   if [ "${PHASE_ENGINE:-claude}" = codex ]; then
     local -a check=(--sandbox-check "$cmd")
     if [ -n "$check_host" ]; then check+=(--qa-host "$check_host"); fi
@@ -1081,7 +1115,10 @@ run_check_cmd() {
   else
     ( cd "$REPO_ROOT" && export SDD_CHECK_TAG="$tag" && eval "$cmd" ) </dev/null >"$logfile" 2>&1 || rc=$?
   fi
-  if [ "$rc" = 0 ] && [ -n "$clean_before" ]; then GREEN_SUITE_HEAD="$clean_before" GREEN_SUITE_LOG="$logfile"; fi
+  if [ "$rc" = 0 ] && [ -n "$clean_before" ] && [ "$(clean_head)" = "$clean_before" ]; then
+    GREEN_SUITE_HEAD="$clean_before" GREEN_SUITE_LOG="$logfile" GREEN_SUITE_TAG="$tag"
+    GREEN_SUITE_KEY="$key" GREEN_SUITE_SCOPE="$scope"
+  fi
   _CHECK_TAG[$key]="$tag"
   LAST_CHECK_TAG="$tag"
   _CHECK_RC[$key]="$rc"
@@ -1182,7 +1219,7 @@ clean_head() {
 # What the runner just measured, told to the session it opens on the same tree. In
 # 20261221-l8a-os-reincidentes every QA session opened on the commit gate_EXEC had just run the
 # suite on, and ran it again: ten suites of ~31 min. EXEC, QA and REVIEW read the same note.
-# Every gate still runs TEST_CMD itself. Git status leaves ignored files out of the comparison.
+# Reusing a gate result leaves the measured HEAD unchanged. Git status ignores ignored files.
 green_suite_note() { # green_suite_note <step>
   case "$1" in EXEC|QA|QA:*|REVIEW) ;; *) return 0 ;; esac
   [ -n "$GREEN_SUITE_HEAD" ] && [ "$(clean_head)" = "$GREEN_SUITE_HEAD" ] || return 0

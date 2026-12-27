@@ -8097,6 +8097,349 @@ GN7="$OUTSIDE/green-suite-commits"
 NW_TEST="git commit --allow-empty -qm moved" nowork_world "$GN7" "done" '{sha}' 0
 assert_eq "nor one that moved HEAD while it ran" "0 0 no-log" "$(green_note "$GN7" EXEC)"
 
+# The kit and mission are sibling worktrees. The test script and the session both
+# write witnesses outside Git, so a reused result cannot masquerade as an execution.
+suite_reuse_world() {
+  local kit="$1" target="$2" scenario="$3" mission_path="docs/handoffs/$MISSION"
+  local base
+  mkdir -p "$kit"
+  cp -R "$ROOT"/{bin,agents,commands,config,templates} "$kit/"
+  ( cd "$kit" &&
+    git init -q -b main &&
+    git config user.name Fixture &&
+    git config user.email fixture@example.com &&
+    DEFAULT_BRANCH=main ./bin/sdd install >/dev/null &&
+    mkdir -p "$mission_path" docs/qa/{charters,reports} &&
+    printf 'base\n' > file.txt &&
+    printf 'move me\n' > "$mission_path/movable.md" &&
+    printf 'base outside\n' > outside.md &&
+    printf 'charter\n' > docs/qa/charters/c1.md &&
+    git add -A && git commit -qm 'Fixture base' &&
+    git switch -qc journey ) || return 1
+  base="$(git -C "$kit" rev-parse --short HEAD)"
+  (
+    cd "$kit" || exit 1
+    printf '%s\n' '---' "missao: $MISSION" 'branch: journey' 'aprovacao: auto' '---' > "$mission_path/00-missao.md"
+    : > "$mission_path/01-plano.md"
+    cat > "$mission_path/checkpoint.md" <<ROW
+| ID | Incremento | Check (comando → esperado) | Status | Commit |
+|---|---|---|---|---|
+| I1 | Fixture | `true` → 0 | pending | $base |
+ROW
+    cat > .sdd/config.sh <<CFG
+PROJECT_NAME="sdd_agents"
+DEFAULT_BRANCH="main"
+TEST_CMD="bash '$target.check'"
+E2E_CMD=""
+HANDOFF_DIR="docs/handoffs"
+QA_DOCS_PATH="docs/qa"
+JIRA_ENABLED=false
+CFG
+    if [ "$scenario" = e2e ]; then
+      mkdir -p docs/qa/reports
+      printf -- '- **Started:** fixture · **Status:** closed\n' > docs/qa/reports/2026-01-01-r.md
+      printf "E2E_CMD=\"bash '%s.check'\"\nAPP_URL=\"http://127.0.0.1:1\"\n" "$target" >> .sdd/config.sh
+    fi
+    git add -A && git commit -qm 'Fixture mission' && git switch -q --detach main
+  ) || return 1
+  if [ "$scenario" = project ]; then
+    git clone -q -b journey "$kit" "$target" &&
+      git -C "$target" config user.name Fixture &&
+      git -C "$target" config user.email fixture@example.com &&
+      git -C "$target" branch --quiet --no-track main origin/main || return 1
+  else
+    git -C "$kit" worktree add -q "$target" journey || return 1
+  fi
+  cat > "$target.check" <<WITNESS
+#!/usr/bin/env bash
+case "\$SDD_CHECK_TAG" in
+  sdd-session-*) tally='$target.session-calls' ;;
+  *) tally='$target.calls' ;;
+esac
+printf '%s %s\n' "\$(git rev-parse HEAD)" "\$SDD_CHECK_TAG" >> "\$tally"
+case "\$SDD_CHECK_TAG" in
+  *-e2e-*) echo 'fixture E2E failed'; exit 17 ;;
+esac
+echo 'fixture suite executed'
+WITNESS
+}
+
+suite_reuse_stub() {
+  local target="$1"
+  cat > "$OUTSIDE/stub/claude" <<STUB
+#!/usr/bin/env bash
+set -e
+cd "$target"
+mission_path="docs/handoffs/$MISSION"
+case "\$*" in
+  *'You are in phase EXEC'*)
+    phase=EXEC
+    sed -i 's/| pending |/| done |/' "\$mission_path/checkpoint.md"
+    printf -- '---\nfase: EXEC\nstatus: done\n---\n' > "\$mission_path/20-handoff-exec.md"
+    ;;
+  *'You are in phase QA'*)
+    phase=QA
+    printf -- '---\nfase: QA\nstatus: done\ngate: fixture walked the journey\n---\n' > "\$mission_path/30-handoff-qa.md"
+    ;;
+  *'You are in phase REVIEW'*)
+    phase=REVIEW
+    if [[ "\$*" != *'TEST_CMD already ran green on this commit'* ]]; then
+      SDD_CHECK_TAG=sdd-session-review bash "$target.check" > "$target.session-log"
+    fi
+    cat > "\$mission_path/40-review-r1.md" <<'MD'
+---
+fase: REVIEW
+gate: fixture walked each review criterion
+---
+### Overall Grade
+
+$(sed -n '/^| Criterion |/,/^$/p' "$ROOT/templates/review.md" | sed -e 's/<A>/A/g' -e 's/<[^|]*>/clean/g')
+MD
+    ;;
+  *'You are in phase DOCS'*) cat "$STREAM_SAMPLE"; exit 0 ;;
+  *) exit 97 ;;
+esac
+printf '%s\n' "\$*" > "$target.prompt.\$phase"
+git add -A
+git commit -qm "Fixture \$phase"
+git rev-parse HEAD > "$target.head.\$phase"
+cat "$STREAM_SAMPLE"
+STUB
+  chmod +x "$OUTSIDE/stub/claude"
+}
+
+suite_reuse_journey() {
+  local scenario="$1" expected_calls="$2" expected_reuses="$3" expected_rc="$4" expected_gates="$5"
+  local kit="$OUTSIDE/suite-kit-$scenario" target="$OUTSIDE/suite-run-$scenario"
+  local origin qa_head review_head rc=0 gates notices calls elapsed=0
+  suite_reuse_world "$kit" "$target" "$scenario" || return 1
+  suite_reuse_stub "$target" || return 1
+  mkdir -p "$SDD_STATE_DIR"
+  : > "$LEDGER"
+  local started=$SECONDS
+  (
+    cd "$target" || exit 1
+    if [ "$scenario" = e2e ]; then
+      # Replace only the app's TCP connect, leaving the runner's escalation intact.
+      local tcp_stub="$target.tcp-stub"
+      mkdir -p "$tcp_stub"
+      cat > "$tcp_stub/timeout" <<'TCP'
+#!/usr/bin/env bash
+if [ "${4:-}" = 'exec 3<>"/dev/tcp/$0/$1"' ]; then
+  echo 'Connection refused' >&2
+  exit 1
+fi
+exec "$FIXTURE_TIMEOUT" "$@"
+TCP
+      chmod +x "$tcp_stub/timeout"
+      export FIXTURE_TIMEOUT
+      FIXTURE_TIMEOUT="$(command -v timeout)"
+      export PATH="$tcp_stub:$PATH"
+    fi
+    "$kit/bin/sdd" run "$MISSION" --max-phases 3
+  ) > "$target.output" 2>&1 || rc=$?
+  elapsed=$((SECONDS - started))
+  gates="$(rows 'select(.event == "session") | "\(.phase)=\(.gate)"' | paste -sd ' ')"
+  calls="$(grep -c . "$target.calls" 2>/dev/null || true)"
+  notices="$(grep -cF 'reusing TEST_CMD from ' "$target.output")"
+  printf '  fixture %s: %ss rc=%s calls=%s reuse=%s gates=%s\n' "$scenario" "$elapsed" "$rc" "$calls" "$notices" "$gates"
+  cat "$target.calls" 2>/dev/null
+  grep -F 'reusing TEST_CMD from ' "$target.output" || true
+  if [ "$rc $calls $notices $gates" != "$expected_rc $expected_calls $expected_reuses $expected_gates" ]; then
+    cat "$target.output" >&2
+    return 1
+  fi
+  origin="$(cat "$target.head.EXEC")"
+  qa_head="$(cat "$target.head.QA")"
+  grep -qFx 'fixture suite executed' "$target"/.sdd/logs/"$MISSION"/gate-exec-test-*.log || return 1
+  grep -qF "already ran green on this commit, $origin," "$target.prompt.QA" || return 1
+  if [ "$scenario" = eligible ]; then
+    review_head="$(cat "$target.head.REVIEW")"
+    [ "$(cut -d' ' -f1 "$target.calls")" = "$origin" ] &&
+      grep -qF "gate-qa-test: reusing TEST_CMD from $origin for $qa_head" "$target.output" &&
+      grep -qF "gate-review-test: reusing TEST_CMD from $origin for $review_head" "$target.output" &&
+      ! grep -qF 'TEST_CMD already ran green' "$target.prompt.REVIEW" &&
+      grep -qFx "$qa_head sdd-session-review" "$target.session-calls" || return 1
+    printf '  fixture REVIEW session: 1 independent TEST_CMD call at %s\n' "$qa_head"
+    local next
+    for next in real dry; do
+      : > "$target.calls"
+      local -a args=(--max-phases 1)
+      [ "$next" = real ] || args+=(--dry-run)
+      ( cd "$target" && "$kit/bin/sdd" run "$MISSION" "${args[@]}" ) > "$target.$next" 2>&1 || return 1
+      [ "$(cut -d' ' -f1 "$target.calls")" = "$review_head" ] &&
+        ! grep -qF 'reusing TEST_CMD from ' "$target.$next" || return 1
+      printf '  fixture %s invocation: 1 new TEST_CMD call at %s\n' "$next" "$review_head"
+    done
+  elif [ "$scenario" = e2e ]; then
+    [ "$(rows 'select(.event == "blocked") | .kind')" = app-down ] &&
+      grep -qF "$qa_head sdd-gate-qa-e2e-" "$target.calls" &&
+      grep -qFx 'fixture E2E failed' "$target"/.sdd/logs/"$MISSION"/gate-qa-e2e-*.log &&
+      grep -qE 'app is down.*gate-qa-e2e-' "$target.output" || return 1
+  fi
+}
+
+# Exercise the same gate command reader with changes that would stop an actual
+# session at the hat guard. Each case starts with a fresh proof and Git index.
+suite_reuse_controls() {
+  local kit="$OUTSIDE/suite-kit-eligible" driver="$OUTSIDE/suite-kit-eligible/bin/reuse-probe"
+  local mode target rc failed=0
+  cat > "$kit/bin/sdd-codex" <<'CODEX'
+#!/usr/bin/env bash
+[ "$1" = --sandbox-check ] || exit 97
+printf '%s\n' "${3:-} ${4:-}" >> "$REPO_ROOT.profile"
+bash -c "$2"
+CODEX
+  {
+    sed '$d' "$kit/bin/sdd"
+    cat <<'PROBE'
+
+cd "$1"
+REPO_ROOT="$PWD"
+MISSION="$2"
+HANDOFF_DIR=docs/handoffs
+MISSION_DIR="$REPO_ROOT/$HANDOFF_DIR/$MISSION"
+AUTONOMY_INVOCATION=run
+PHASE_ENGINE=claude
+DRY_RUN=0
+mode="$3"
+calls="$REPO_ROOT.calls"
+mission="$HANDOFF_DIR/$MISSION"
+suite_witness() {
+  git rev-parse HEAD >> "$calls"
+  printf 'fixture executed\n'
+  [ ! -f "$REPO_ROOT.fail" ]
+}
+if [ "$mode" = positive ]; then
+  git switch -qc publisher-fixture
+  sed -i 's/^branch: journey$/branch: publisher-fixture/' "$mission/00-missao.md"
+  git add -A && git commit -qm 'Fixture publisher branch'
+fi
+if [ "$mode" = submodule ]; then
+  command git -c protocol.file.allow=always submodule add -q "$SDD_HOME" dep
+  git config -f .gitmodules submodule.dep.ignore all
+  git add .gitmodules dep
+  git commit -qm 'Fixture submodule'
+fi
+TEST_CMD=suite_witness
+if [ "$mode" = profile ]; then
+  export -f suite_witness
+  export REPO_ROOT calls
+  PHASE_ENGINE=codex
+  CODEX_TEST_LOOPBACK=off
+fi
+if [ "$mode" = during ]; then
+  TEST_CMD='suite_witness; if [ -e "$REPO_ROOT.move" ]; then
+    mv "$REPO_ROOT.move" "$REPO_ROOT.moved"
+    echo during > "$mission/during.md"
+    git add -A && git commit -qm "Fixture moved during TEST_CMD"
+  fi'
+  : > "$REPO_ROOT.move"
+fi
+run_check_cmd "$TEST_CMD" gate-exec-test
+origin="$(cat "$calls")"
+origin_log="$LAST_CHECK_LOG" origin_tag="$LAST_CHECK_TAG"
+
+case "$mode" in
+  outside|mixed|red) echo outside >> file.txt ;;
+  other) mkdir -p "$HANDOFF_DIR/20260102-other"; echo other > "$HANDOFF_DIR/20260102-other/notes.md" ;;
+  prefix) mkdir -p "$mission-extra"; echo other > "$mission-extra/notes.md" ;;
+  rename-in) git mv outside.md "$mission/renamed.md" ;;
+  rename-out) git mv "$mission/movable.md" moved.md ;;
+  divergent) git switch -q --detach HEAD^ ;;
+  empty) git commit --allow-empty -qm 'Fixture empty delta' ;;
+  missing-log) mv "$LAST_CHECK_LOG" "$REPO_ROOT.missing-log" ;;
+esac
+if [ "$mode" != empty ]; then
+  if [ "$mode" != outside ]; then echo docs > "$mission/progress.md"; fi
+  git add -A && git commit -qm 'Fixture gate delta'
+fi
+if [ "$mode" = red ]; then
+  : > "$REPO_ROOT.fail"
+  invalidate_checks
+  rc=0
+  run_check_cmd "$TEST_CMD" gate-qa-test || rc=$?
+  [ "$rc" = 1 ]
+  mv "$REPO_ROOT.fail" "$REPO_ROOT.failed"
+  git show "$origin:file.txt" > file.txt
+  echo post-red >> "$mission/progress.md"
+  git add -A && git commit -qm 'Fixture documentary delta after red'
+fi
+case "$mode" in
+  tracked) echo edit >> file.txt ;;
+  staged) echo edit >> file.txt; git add file.txt ;;
+  untracked) git config status.showUntrackedFiles no; echo edit > untracked.txt ;;
+  submodule) echo edit >> dep/bin/sdd ;;
+  config) TEST_CMD='suite_witness && true' ;;
+  profile) CODEX_TEST_LOOPBACK=on ;;
+  git-error|git-error-inside)
+    git() {
+      if [ "${3:-}" = diff ] && [ "${4:-}" = --quiet ] &&
+        { [ "$mode" = git-error ] || [[ "${!#}" != *exclude* ]]; }; then return 128; fi
+      command git "$@"
+    } ;;
+esac
+invalidate_checks
+run_check_cmd "$TEST_CMD" gate-review-test
+head="$(git rev-parse HEAD)"
+printf '  fixture %s: rc=0 calls=%s origin=%s HEAD=%s\n' "$mode" "$(wc -l < "$calls")" "$origin" "$head"
+case "$mode" in
+  positive)
+    [ "$(cat "$calls")" = "$origin" ]
+    [ "$LAST_CHECK_LOG" = "$origin_log" ] && [ "$LAST_CHECK_TAG" = "$origin_tag" ] || exit 1
+    [ -z "$(green_suite_note REVIEW)" ]
+    # The publisher runs an independent suite, then records the commit it measured.
+    invalidate_checks
+    run_check_cmd "$TEST_CMD" publisher-test
+    verified_head="$(tail -1 "$calls")"
+    [ "$(wc -l < "$calls")" = 2 ] && [ "$verified_head" = "$head" ] || exit 1
+    url=https://github.com/fixture/repo/pull/1
+    gh() {
+      [ "$1 $2" = "pr view" ] || return 97
+      printf '%s\nOPEN\n%s\n' "$url" "$(git rev-parse HEAD)"
+    }
+    printf -- '---\nfase: PR\npr_url: %s\nverified_head: %s\n---\n' "$url" "$verified_head" > "$mission/50-pr.md"
+    git add -A && git commit -qm 'Fixture publisher evidence'
+    gate_PR || { printf '%s\n' "$GATE_WHY" >&2; exit 1; }
+    echo outside >> file.txt
+    git add -A && git commit -qm 'Fixture unmeasured publisher change'
+    if gate_PR; then exit 1; fi
+    [[ "$GATE_WHY" == *'file.txt changed between verified_head'* ]] || { printf '%s\n' "$GATE_WHY" >&2; exit 1; }
+    printf '  fixture publisher: measured %s, accepted mission delta, rejected external change\n' "$verified_head"
+    ;;
+  profile)
+    [ "$(cat "$REPO_ROOT.profile")" = $' \n--qa-host 127.0.0.1' ] &&
+      [ "$(wc -l < "$calls")" = 2 ] && [ "$(tail -1 "$calls")" = "$head" ] ;;
+  red)
+    [ "$(wc -l < "$calls")" = 3 ] && [ "$(tail -1 "$calls")" = "$head" ] &&
+      [ "$LAST_CHECK_LOG" != "$origin_log" ] ;;
+  *)
+    [ "$(wc -l < "$calls")" = 2 ] && [ "$(tail -1 "$calls")" = "$head" ] &&
+      [ "$LAST_CHECK_LOG" != "$origin_log" ] ;;
+esac
+PROBE
+  } > "$driver"
+  for mode in positive outside other prefix mixed rename-in rename-out divergent empty     git-error git-error-inside tracked staged untracked submodule during config profile missing-log red; do
+    target="$OUTSIDE/suite-control-$mode"
+    git -C "$kit" worktree add -q --detach "$target" journey || return 1
+    rc=0
+    bash "$driver" "$target" "$MISSION" "$mode" || rc=$?
+    if [ "$rc" != 0 ]; then
+      printf '  fixture %s failed with rc=%s\n' "$mode" "$rc" >&2
+      failed=1
+    fi
+  done
+  return "$failed"
+}
+
+echo "== kit gates reuse the last measured suite within one run =="
+suite_reuse_ok=true
+suite_reuse_journey eligible 1 2 0 'EXEC=pass QA=pass REVIEW=pass' || suite_reuse_ok=false
+suite_reuse_journey project 3 0 0 'EXEC=pass QA=pass REVIEW=pass' || suite_reuse_ok=false
+suite_reuse_journey e2e 2 1 3 'EXEC=pass QA=fail' || suite_reuse_ok=false
+suite_reuse_controls || suite_reuse_ok=false
+assert_eq "kit gates reuse only a clean mission delta in one run" true "$suite_reuse_ok"
+
 echo "== no-work: an unreadable checkpoint cell stops the line before any session =="
 # The incident, in its unrecoverable variant: a `done` row whose Commit cell names a commit that
 # does not exist. The phase is EXEC, and no EXEC session can have anything to execute — the stub
