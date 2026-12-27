@@ -401,3 +401,4 @@
 - 2026-12-27 18:42 · `R5` · A sabotagem inicial detectou 39 de 50 omissões ou reposições. Sete verificações complementares detectaram quatro perdas de estado e três perdas na própria asserção. As quatro omissões equivalentes constam acima.
 - 2026-12-27 18:42 · `R5` · O leitor dos Checks descartou o cache no checkout original porque o isolamento usa os metadados do worktree vinculado. A chamada foi interrompida após o aviso. A prova final usa um clone local do commit, com a raiz de fixtures apontando para o checkout da missão.
 - 2026-12-27 18:42 · `R5` · Em `de3c4c9a`, na cópia limpa, a suíte retornou rc 0 em 506 s, com 202 provas do worker. Os oito Checks passaram em 28 s e R5 retornou `0 1`.
+- 2026-12-27 19:05 · `R6` · A REVIEW r6 confirmou R5 e reproduziu que o leitor de F6 aceita a regra cercada quando a continuação de um parágrafo aninhado começa com marcador aparente. O Check R6 cobra a distinção entre exemplo e condição ativa.

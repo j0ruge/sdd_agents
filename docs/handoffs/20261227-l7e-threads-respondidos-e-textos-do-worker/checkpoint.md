@@ -1,6 +1,6 @@
 ---
 missao: 20261227-l7e-threads-respondidos-e-textos-do-worker
-atualizado: 2026-12-27 18:42
+atualizado: 2026-12-27 19:05
 ---
 
 # Checkpoint — Threads respondidos e orientações do worker
@@ -17,6 +17,7 @@ atualizado: 2026-12-27 18:42
 | R3 | Achados 1–2 da r3. Validar prosa ativa e construir o controle de comentário sem depender das quebras do parágrafo | `o=$(bash tests/check-worker.sh 2>&1); r=$?; a=$(grep -c '^  ok    fenced examples do not satisfy review and F6 guidance checks$' <<< "$o"); b=$(grep -c '^  ok    commented reply control accepts equivalent paragraph wraps$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | done | 3c126a37 |
 | R4 | Achados 1–2 da r4. Validar cercas internas da lista de F6 e executar os controles sobre a confirmação já reformatada | `o=$(bash tests/check-worker.sh 2>&1); r=$?; f=$(grep -c '^  ok    a fence inside the F6 list item cannot satisfy its guard$' <<< "$o"); w=$(grep -c '^  ok    guidance controls accept an already reflowed source paragraph$' <<< "$o"); echo "$r $f $w"` → `0 1 1` | done | b81b72eb |
 | R5 | Achado 1 da r5. Preservar o contexto do item de F6 após uma continuação de parágrafo sem recuo | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    F6 fences survive a lazy continuation of the list paragraph$' <<< "$o"); echo "$r $n"` → `0 1` | done | de3c4c9a |
+| R6 | Achado 1 da r6. Distinguir o marcador aparente na continuação aninhada da regra ativa de F6 | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    F6 ignores fenced examples after nested lazy prose$' <<< "$o"); echo "$r $n"` → `0 1` | pending | — |
 
 > As notas de execução ficam em `checkpoint-notas.md`, append-only. Depois da suíte inteira verde, no mesmo commit e com a árvore limpa, os Checks leem a saída que ela já produziu (ADR 0039). Não substituir o vermelho funcional por erro de infraestrutura.
 
