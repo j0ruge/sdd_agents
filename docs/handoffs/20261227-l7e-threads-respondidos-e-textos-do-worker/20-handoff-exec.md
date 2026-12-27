@@ -2,9 +2,9 @@
 missao: 20261227-l7e-threads-respondidos-e-textos-do-worker
 fase: EXEC
 status: done
-sessao: 01a2b843-7ade-7221-bc2c-e915712bbd94
-data: 2026-12-27 13:37
-gate: nice -n 10 bash tests/run-all.sh em 9cc73724 → rc 0, 7 min 59 s. O Check de F1 no mesmo SHA retornou 0 1 0.
+sessao: 01a2b87d-3c43-7403-b279-c489dfd63ae7
+data: 2026-12-27 14:33
+gate: nice -n 10 bash tests/run-all.sh em ec7e9a3b → rc 0 em 8 min 3 s, com 195 provas do worker. nice -n 10 bash tests/check-checkpoint.sh --green .r1-proof/checkpoint.md no mesmo SHA → rc 0 em 46 s, I1 0 1, I2 0 1 0 1, F1 0 1 0 e R1 0 1 1 1.
 ---
 
 # Handoff — EXEC — Threads respondidos e orientações do worker
@@ -14,18 +14,18 @@ gate: nice -n 10 bash tests/run-all.sh em 9cc73724 → rc 0, 7 min 59 s. O Check
 
 ## TL;DR
 
-F1 corrige o estado do PR em `sdd run` e `sdd status`.
-PR aberto recebe a orientação de prontidão. PR integrado recebe a orientação de `sdd close`.
-A suíte completa e o Check de F1 passaram. QA deve repetir a jornada com GitHub simulado.
+R1 cobre três regras do procedimento do worker levantadas na REVIEW r1.
+As três cópias alteradas foram recusadas. A suíte e os quatro Checks passaram em `ec7e9a3b`.
+Na QA, revalide as jornadas simuladas de prontidão e de saída do pipeline e confira a evidência de R1.
 
 ## Estado do repo
 
-- **Branch** `feat/20261227-l7e-threads-respondidos-e-textos-do-worker`, sem upstream configurado.
-- **Último commit verificado** `9cc73724`.
-- **Working tree** limpa na cópia local usada para a suíte e o Check. A fixture de autonomia
-  criou seu controle fora de `/tmp` pela variável `SDD_MUTATION_FIXTURE_ROOT`.
-- **Suíte** `nice -n 10 bash tests/run-all.sh`, rc 0 em 7 min 59 s.
-- **E2E** `E2E_CMD` vazio. As jornadas do lote rodam em fixtures da suíte.
+- **Branch** `feat/20261227-l7e-threads-respondidos-e-textos-do-worker`.
+- **Último commit verificado** `ec7e9a3b`.
+- **Working tree** limpa na cópia local do commit. A fixture de autonomia criou seu controle
+  fora de `/tmp` no checkout da missão, via `SDD_MUTATION_FIXTURE_ROOT`.
+- **Suíte** `nice -n 10 bash tests/run-all.sh`, rc 0 em 8 min 3 s, com 195 provas do worker.
+- **E2E** `E2E_CMD` vazio. As jornadas usam as fixtures da suíte.
 
 ## O que foi feito
 
@@ -43,11 +43,22 @@ A suíte completa e o Check de F1 passaram. QA deve repetir a jornada com GitHub
 - `9cc73724` — Realinha oito referências de linha do TODO deslocadas pelo conserto. O sensor mediu 42 âncoras com zero fora do alvo.
 - O Check de F1 combina `bash tests/check-kaizen.sh` com a reprodução do handoff de QA. Em `9cc73724`, retornou `0 1 0`.
 
+## Retorno da REVIEW r1 — R1
+
+- `ec7e9a3b` — O sensor exige confirmação do conserto antes de responder ao bot, proíbe
+  rodada exclusiva por um LOW de comportamento e aceita a união de F6 quando preserva
+  os fatos e as pendências de ambos os lados.
+- Com a lógica anterior, as três asserções adicionadas falharam no recorte de `tests/check-worker.sh`.
+  Com a correção, passaram no procedimento íntegro e cada variante da REVIEW acionou a falha esperada.
+- O Check de R1 retornou `0 1 1 1`. O leitor confirmou os quatro Checks no mesmo SHA da suíte,
+  em uma cópia limpa com a tabela final de Checks em `.r1-proof/checkpoint.md`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Checks de I1, I2 e F1 e commits dos consertos. |
+| [Checkpoint](checkpoint.md) | Checks de I1, I2, F1 e R1 e commits dos consertos. |
+| [REVIEW r1](40-review-r1.md#achados-da-rodada) | Três lacunas cobertas em R1 e o achado registrado no TODO. |
 | [Handoff de QA](30-handoff-qa.md#f1--pr-integrado-aparece-como-aberto) | Reprodução de F1 com o GitHub simulado. |
 | [Procedimento do worker](../../../commands/sdd-worker.md) | Decisões nas etapas do diário, das transições, da revisão e da parada por conflito. |
 | [Guia do worker](../../worker.md) | Contrato de revisão e prontidão do HEAD publicado. |
@@ -56,12 +67,20 @@ A suíte completa e o Check de F1 passaram. QA deve repetir a jornada com GitHub
 
 ## Boot da próxima fase
 
-Leia [o checkpoint](checkpoint.md) e [a reprodução de F1](30-handoff-qa.md#f1--pr-integrado-aparece-como-aberto).
-Na raiz do kit, rode `nice -n 10 bash tests/run-all.sh` e o Check de F1. A suíte e o Check usam GitHub simulado.
+Leia [o checkpoint](checkpoint.md), os [achados 1–3 da REVIEW r1](40-review-r1.md#achados-da-rodada)
+e [a reprodução de F1](30-handoff-qa.md#f1--pr-integrado-aparece-como-aberto).
+Na raiz do kit, rode `nice -n 10 bash tests/run-all.sh` e
+`nice -n 10 bash tests/check-checkpoint.sh --green <caminho-do-checkpoint>`. A suíte e os Checks usam GitHub simulado.
 
-1. Repita `sdd run` e `sdd status` com PR `MERGED`. Ambos devem concluir com rc 0, mostrar `PR merged` e indicar `sdd close`. Registre o SHA do reteste no handoff de QA.
-2. Confira os controles de PR aberto com rodada A e com `Documentation` em B. As saídas orientam `pr-ready` no HEAD publicado e a retomada de `review` quando a nota fica abaixo de A. O `run` preserva o lembrete de kaizen.
-3. Revalide a recusa do thread fechado por terceiro sem participação do autor, a resposta única no caso autorizado e a releitura que evita duplicatas. Confira no procedimento o tratamento do LOW de comportamento, o limite de F6 e a ordem do diário.
+1. Repita `sdd run` e `sdd status` com PR `MERGED`. Ambos devem concluir com rc 0, mostrar
+   `PR merged` e indicar `sdd close`. Confira também os controles com PR aberto em A e B e com PR `CLOSED`.
+   Para o PR aberto, confira `pr-ready` no HEAD publicado e a orientação de retomar `review`
+   quando a nota fica abaixo de A. O `run` preserva o lembrete de kaizen.
+2. Revalide a recusa do thread fechado por terceiro sem participação do autor, a resposta única no
+   caso autorizado e a releitura que evita duplicatas.
+3. Confira R1 no sensor do worker. O Check deve retornar `0 1 1 1` e as variantes omitindo
+   a confirmação, invertendo a regra de LOW ou liberando a união de F6 devem ser rejeitadas.
+   Confira também a orientação de preservar a ordem do diário durante o run.
 
 ## Pendências / Decisions for a Human
 
@@ -78,4 +97,6 @@ Na raiz do kit, rode `nice -n 10 bash tests/run-all.sh` e o Check de F1. A suít
 
 ## Achados fora de escopo
 
-Nenhum nesta execução.
+- A transição do procedimento para PR integrado ou encerrado segue em [TODO.md](../../../TODO.md),
+  no item **O procedimento trata todo `run` com rc 0 como PR aberto**. O registro inclui
+  o ajuste correspondente na proposta de anatomia.
