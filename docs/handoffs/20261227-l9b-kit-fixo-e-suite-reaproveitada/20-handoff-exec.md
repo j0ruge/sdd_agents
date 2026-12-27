@@ -2,9 +2,9 @@
 missao: 20261227-l9b-kit-fixo-e-suite-reaproveitada
 fase: EXEC
 status: done
-sessao: 01a2b63f-e4a3-73b0-8238-fa92d422f6da
-data: 2026-12-27 04:03
-gate: `nice -n 10 bash tests/run-all.sh` devolveu rc 0 em 466 s sobre o conteúdo de `61538a05`, com as duas marcas de F1 e 1.080 âncoras de mutação válidas.
+sessao: 01a2b687-9198-7981-bc8b-e090f50f7e1e
+data: 2026-12-27 05:25
+gate: `nice -n 10 bash tests/run-all.sh` devolveu rc 0 em 465 s sobre o conteúdo de `28fce735`. Check R2 `0 1 1` e 1.080 âncoras de mutação válidas.
 ---
 
 # Handoff — EXEC — Kit fixo por corrida e suíte reaproveitada
@@ -14,17 +14,17 @@ gate: `nice -n 10 bash tests/run-all.sh` devolveu rc 0 em 466 s sobre o conteúd
 
 ## TL;DR
 
-Os gates do próprio kit reaproveitam uma suíte verde elegível sobre registros da missão.
-Em projetos, `run`, `retry` e `close` usam uma cópia destacada do commit selecionado para a chamada.
-F1 recusa o worktree vinculado e destacado com alterações locais antes da sessão.
-A suíte integral passou. A QA começa pelo reteste da cópia manual limpa e suja.
+Os gates do próprio kit reaproveitam uma suíte verde sobre registros elegíveis da missão.
+Em projetos, `run`, `retry` e `close` usam um kit destacado. F1 recusa a cópia manual suja.
+R1 isolou a origem principal destacada. R2 ligou ao Check a prova de publicação e de admissão delegada.
+A suíte integral passou com as duas aprovações de R2.
 
 ## Estado do repo
 
 - **Branch** `feat/20261227-l9b-kit-fixo-e-suite-reaproveitada`.
-- **Último commit de implementação** `61538a05`.
+- **Último commit de implementação** `28fce735`.
 - **Árvore de trabalho** limpa após o commit de registro de EXEC.
-- **Suíte** `nice -n 10 bash tests/run-all.sh` devolveu rc 0 em 466 s sobre o conteúdo de `61538a05`.
+- **Suíte** `nice -n 10 bash tests/run-all.sh` devolveu rc 0 em 465 s sobre o conteúdo de `28fce735`. Check R2 `0 1 1` e 1.080 âncoras de mutação válidas.
 - **E2E** vazio na configuração deste repositório. As jornadas de integração usam provedores simulados.
 
 ## O que foi feito
@@ -38,22 +38,30 @@ A suíte integral passou. A QA começa pelo reteste da cópia manual limpa e suj
 - **Vermelho**. Com `25ff9995` e a nova sonda em `bash tests/check-autonomy.sh`, o sensor devolveu rc 1. O worktree limpo abriu uma sessão com rc 0 em menos de 1 s. A edição de `TODO.md` no mesmo worktree também permitiu uma chamada ao provedor e uma sessão no ledger com rc 0 em 1 s. HEAD da cópia `f5b1d2958736ed0638ae4f32662405fde0997df2`.
 - **Verde**. Na suíte sobre o conteúdo de `61538a05`, o worktree limpo abriu uma sessão com rc 0 em 1 s, com os templates da instalação selecionada e a lista de worktrees intacta. A cópia suja devolveu rc 1 em menos de 1 s, com zero chamadas ao provedor, zero sessões no ledger e a edição local preservada. HEAD da cópia `468e911b26a43dd099b73890b2284edee3db3407`.
 
+### Rodada de REVIEW r1 — R1 e R2
+
+- `05a8119d` — A origem principal com HEAD destacado usa a cópia gerenciada limpa. A jornada com edições antes e durante o run abriu duas sessões com zero paradas `KIT-TOUCHED`.
+- `28fce735` — R2 fez o Check de I1 exigir a medição do HEAD publicado pelo worker simulado e o Check de I2 exigir a prova de admissão com a autorização delegada.
+- **Vermelho de R2**. No HEAD `b53b5c40`, a suíte passou em 467 s com I1 e I2 verdes e zero ocorrências das duas marcas de R2. O Check deu `0 0 0`.
+- **Publicação simulada**. Os gates reutilizaram duas vezes a medição em `116e9c9b82e2fb55a96854b6f693af2d1b60f056`. A sessão de REVIEW executou a suíte em `b101857b3911b0d4d36e27807dc171a690dbe994`. O `review-ci` fez uma nova execução em `c61a25de845e1897013ad031a560e8c77ed1d98c` entre `local/ci pending` e `local/ci success`, com rc 0.
+- **Admissão delegada**. `run` e `retry` receberam o teto autorizado de US$ 60. Após o gate reduzir o teto para US$ 40, cada comando abriu uma sessão com esse valor. O stub verificou os templates da cópia gerenciada e a posse do checkout. A troca da delegação e o teto divergente ou ausente devolveram rc 1 com zero sessões. O `retry` admitido devolveu rc 3 porque a fixture termina sem fechar o gate de QA.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Checks e commits de I1, I2 e F1. |
+| `checkpoint.md` | Checks e commits de I1, I2, F1, R1 e R2. |
 | `30-handoff-qa.md` | Reprodução independente, na entrada F1. |
-| `tests/check-autonomy.sh` | Jornadas de reúso, fixação, concorrência e recusas. |
+| `tests/check-autonomy.sh` | Jornadas de reúso, fixação, concorrência, publicação simulada e recusas. |
+| `tests/check-worker-admission.py` | Prova da autorização delegada com a cópia gerenciada e o coordenador. |
 | `anatomy-proposal.md` | Trechos para o mantenedor aplicar na regra protegida durante DOCS. |
 
 ## Boot da próxima fase
 
-Comece pela entrada F1 de [30-handoff-qa.md](30-handoff-qa.md) e pela linha F1 do checkpoint. Repita a reprodução com o runner do HEAD. A cópia limpa deve abrir uma sessão pela instalação escolhida. A cópia suja deve devolver rc 1 antes de abrir sessão e indicar o caminho no diagnóstico. Rode
+Leia os achados 2 e 3 de [40-review-r1.md](40-review-r1.md), a rodada acima e o [checkpoint](checkpoint.md). Rode
 `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/checkpoint.md`.
-A fixture cria um kit Git e projetos descartáveis, usa um ledger privado e simula Claude, GitHub e Jira.
-O repositório configura a suíte em `tests/run-all.sh`. A reprodução independente dispensa um
-servidor de aplicação e credenciais.
+O reteste deve observar a chamada real do `review-ci` no SHA publicado pela fixture, depois do relatório, e a admissão com teto delegado pela cópia gerenciada.
+As jornadas usam repositórios descartáveis e simulam Claude, GitHub e Jira. O reteste dispensa servidor de aplicação e credenciais.
 
 - **Origem em edição**. A sonda funcional vermelha rodou no conteúdo de `cc108b6f` e observou rc 3, uma sessão e uma parada `KIT-TOUCHED` em 1 s, com HEAD da fixture em `5e57cfca890830b12d31e7eea2a4408aee89594b`. Com `66d9ef91`, a jornada devolveu rc 3 em 1 s após duas sessões e a parada usual por falta de progresso. A execução manteve `94d17c3084c0dca1e3b890c8a3211241ba8e6149` e registrou zero paradas por alteração da origem.
 - **Admissão e nova versão**. A origem avançou durante a corrida. Duas chamadas posteriores usaram uma única cópia limpa em `3024e39f6fc57b33d9466b72c4cb7852a9bcd459`. `retry` e `run` devolveram rc 3 pelos resultados esperados da fixture, e a disputa pelo mesmo checkout devolveu `CHECKOUT-BUSY` com rc 75.

@@ -81,3 +81,27 @@
 - 2026-12-27 04:56 · `R1` · A rodada integrada intermediária devolveu rc 1 em 463 s. A seleção da cópia revelou duas fixtures que ainda iniciavam o runner a partir de uma origem principal destacada. A jornada de projeto de I1 ganhou um cache temporário. A sonda de ledger do worker usa os arquivos do snapshot como instalação simples para alcançar o escritor. Os controles isolados usaram grupo próprio, `timeout -k 5 60` e limite de memória virtual de 786432 KiB.
 - 2026-12-27 04:56 · `R1` · Uma sonda auxiliar herdou `GIT_DIR` e `GIT_WORK_TREE` e criou `0dfa40d3` na branch da missão. A branch voltou a `7fdfb36d` com as alterações do incremento preservadas. A sonda foi repetida com `tests/isolate-git.sh` antes de criar o repositório descartável.
 - 2026-12-27 04:56 · `R1` · `nice -n 10 bash tests/run-all.sh` devolveu rc 0 em 467 s sobre o conteúdo de `05a8119d`, com 1.080 âncoras de mutação válidas. Na origem destacada `2d1b04ed345dd931380fe588ca277932586167dd`, a jornada abriu duas sessões na cópia gerenciada limpa em 1s, com zero paradas `KIT-TOUCHED` e rc 3 pela falta de progresso intencional da fixture. As duas aprovações de R1 apareceram uma vez cada, resultado `0 1 1`. R2 segue `pending`.
+- 2026-12-27 05:25 · `R2` · Vermelho de R2 no HEAD `b53b5c40`: a suíte de base passou em 467 s, com I1 e I2 verdes e Check R2 `0 0 0`.
+- 2026-12-27 05:25 · `R2` · Controle de sabotagem verde sob as mesmas condições dos mutantes. Cada sonda rodou em grupo próprio, com `timeout -k 5 60` e limite de memória virtual de 786432 KiB, usando arquivos descartáveis.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: SHA inválido no relatório → o gate de REVIEW recusou a fixture.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: SHA publicado igual ao SHA revisado → a prova do `review-ci` ficou vermelha.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: PR simulado anunciou um SHA divergente do checkout → o worker recusou iniciar a suíte.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: identificação inválida do repositório → o worker recusou a publicação simulada.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: produtor simulado com ID zero → o worker recusou a publicação simulada.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: omitida a testemunha de `pending` → a sequência do `review-ci` ficou vermelha.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: omitida a testemunha de `success` → a sequência do `review-ci` ficou vermelha.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: contexto incorreto na resposta de publicação → o worker recusou a confirmação do status.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: omitida a testemunha da chamada real da suíte → a sequência do `review-ci` ficou vermelha.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: testemunha da suíte apontou ao pai do SHA publicado → a comparação da sequência ficou vermelha.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: omitida a chamada ao worker → a sequência do `review-ci` ficou vermelha.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: omitida a aprovação de `review-ci` → o Check encontrou zero ocorrências dessa marca.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: caminho esperado apontou para a origem → as admissões reduzidas em run e retry ficaram vermelhas.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: trocada a leitura esperada de templates → a testemunha do provedor na cópia gerenciada ficou vermelha.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: retirado o identificador da coordenação na chamada de verificação → a testemunha de posse ficou vermelha.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: fornecido teto 60 também nos controles de teto ausente ou divergente → os controles de recusa ficaram vermelhos.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: omitida a renovação durante o gate → a recusa esperada da delegação renovada ficou vermelha.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: omitida a autorização no lançamento → a sonda de delegação acusou perda da recusa esperada.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: omitida a aprovação da delegação → o Check encontrou zero ocorrências dessa marca.
+- 2026-12-27 05:25 · `R2` · R2 sabotage: retirado o rc da fixture de delegação do resultado de I2 → a falha controlada deixou sair a marca de I2 e a comparação diferencial reprovou essa ligação.
+- 2026-12-27 05:25 · `R2` · Declarações, delimitadores e diagnósticos são parte da estrutura das fixtures. A cobertura dessas linhas vem do comando inteiro e das testemunhas observáveis.
+- 2026-12-27 05:25 · `R2` · Verde em `28fce735`: `nice -n 10 bash tests/run-all.sh` devolveu rc 0 em 465 s, com 1.080 âncoras de mutação válidas. Check R2 `0 1 1`. Na jornada elegível, uma execução dos gates e dois reúsos. O `review-ci` fez uma nova execução em `c61a25de845e1897013ad031a560e8c77ed1d98c` e o stub de delegação confirmou uma sessão coordenada por comando com teto US$ 40.
