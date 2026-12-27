@@ -1,6 +1,6 @@
 ---
 missao: 20261227-l9b-kit-fixo-e-suite-reaproveitada
-atualizado: 2026-12-27 04:03
+atualizado: 2026-12-27 04:29
 ---
 
 # Checkpoint — Kit fixo por corrida e suíte reaproveitada
@@ -12,6 +12,8 @@ atualizado: 2026-12-27 04:03
 | I1 | Reusar a suíte verde nos gates da mesma corrida do kit | `o=$(bash tests/check-autonomy.sh 2>&1); r=$?; n=$(grep -c '^  ok    kit gates reuse only a clean mission delta in one run$' <<< "$o"); echo "$r $n"` → `0 1` | done | cab0ca90 |
 | I2 | Fixar o kit de projetos em run, retry e close | `o=$(bash tests/check-autonomy.sh 2>&1); r=$?; n=$(grep -c '^  ok    project runs pin one clean kit and guard linked agents$' <<< "$o"); echo "$r $n"` → `0 1` | done | 66d9ef91 |
 | F1 | Recusar cópia manual suja e repetir a jornada com cópia limpa (F1 de `30-handoff-qa.md`) | `o=$(bash tests/check-autonomy.sh 2>&1); r=$?; d=$(grep -c '^  ok    dirty manual kit is refused before a project session$' <<< "$o"); c=$(grep -c '^  ok    clean manual kit admits a project run without another copy$' <<< "$o"); echo "$r $d $c"` → `0 1 1` | done | 61538a05 |
+| R1 | Isolar o checkout principal com HEAD destacado em corridas de projeto (achado 1 da r1) | `o=$(bash tests/check-autonomy.sh 2>&1); r=$?; a=$(grep -c '^  ok    detached primary kit uses a clean managed copy$' <<< "$o"); b=$(grep -c '^  ok    detached primary origin edit leaves the project run uninterrupted$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | pending | — |
+| R2 | Vincular as provas de review-ci e da autorização delegada de I1 e I2 (achados 2 e 3 da r1) | `o=$(bash tests/check-autonomy.sh 2>&1); r=$?; a=$(grep -c '^  ok    review-ci measures the published head independently of gate reuse$' <<< "$o"); b=$(grep -c '^  ok    pinned kit preserves the delegated grant through coordinated admission$' <<< "$o"); echo "$r $a $b"` → `0 1 1` | pending | — |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
