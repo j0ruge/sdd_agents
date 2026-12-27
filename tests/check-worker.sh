@@ -4745,7 +4745,8 @@ guidance_missing() {
   local loop review conflict transitions visible
   # Fence indentation is relative to the active list margin. Keep the margins and
   # the original prose so examples cannot supply rules or introduce fake headings.
-  visible="$(python3 -c 'import re, sys
+  visible="$(python3 -c 'from bisect import bisect_right
+import re, sys
 document = sys.stdin.read()
 row = re.compile(r"([^\n]*)\n?")
 item = re.compile(r"(?:[0-9]{1,9}[.)]|[-+*]) {1,4}(?=\S)")
@@ -4767,18 +4768,22 @@ while offset < len(document):
                 opening = ""
             offset = line.end()
             continue
-        # A dedent ends a list item only if the line cannot continue its paragraph.
+        # Classify a dedent at the enclosing margin before dropping the open item.
+        # Four extra spaces there make a marker part of the continuing paragraph.
+        enclosing = bisect_right(margins, indent)
+        relative_indent = indent - margins[enclosing - 1]
         lazy = (
-            paragraph and indent < margins[-1]
-            and not (item.match(content) or fence.match(content) or paragraph_break.match(content))
+            paragraph and enclosing < len(margins)
+            and (relative_indent > 3 or not (
+                item.match(content) or fence.match(content) or paragraph_break.match(content)
+            ))
         )
         if not content:
             paragraph = False
         elif not lazy:
             opening = ""
             paragraph = paragraph and indent >= margins[-1]
-            while indent < margins[-1]:
-                margins.pop()
+            del margins[enclosing:]
             while indent <= margins[-1] + 3 and (marker := item.match(content)):
                 indent += marker.end()
                 margins.append(indent)
@@ -5040,6 +5045,32 @@ if [ -z "$got" ]; then
 else
   fail 'F6 fences survive a lazy continuation of the list paragraph' \
     'only a fence within F6 hides its example; active prose satisfies the guard' "$got"
+fi
+
+got="${m:+missing in the intact procedure: $m}"
+nested_f6="$BOX/nested-f6.md"
+for continuation in '' '- ' '2. '; do
+  sed -E "/^   (Merge that row by union only when it preserves.*)$/s//\\
+   2026. This item describes the earlier procedure.\\
+       ${continuation}This line continues the example paragraph.\\
+\\
+          ~~~text\\
+         \\1\\
+          ~~~\\
+\\
+   \\1/" \
+    "$COMMAND" > "$nested_f6"
+  f6_missing="$(guidance_missing "$nested_f6")"
+  [ -z "$f6_missing" ] || got="${got:+$got; }nested continuation '$continuation' rejected: $f6_missing"
+  COMMAND="$nested_f6" control "F6 condition only in the nested fence after '$continuation'" \
+    guidance_missing 'conflict: bounded F6 union' \
+    's/^   Merge that row by union only when it preserves.*/   Merge that row by union even if it loses pending work./'
+done
+if [ -z "$got" ]; then
+  pass 'F6 ignores fenced examples after nested lazy prose'
+else
+  fail 'F6 ignores fenced examples after nested lazy prose' \
+    'nested lazy prose keeps the fence in its item; only the active F6 condition satisfies the guard' "$got"
 fi
 
 # The review act reads the delta from the runner (ADR 0023): its subsection names `sdd review-base`,
