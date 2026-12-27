@@ -53,7 +53,7 @@ Os trechos da regra protegida seguem para aplicação pelo mantenedor no PR.
 | `bin/sdd` · suíte verde de EXEC, QA e REVIEW e chave de E2E | `docs/pipeline.md`, `README.md` | ✅ | Condições e alcance da prova, em `d7dfbadf`. |
 | `bin/sdd` · seleção em `run`, `retry` e `close`, guarda, agentes ligados e aviso da origem | `docs/pipeline.md`, `docs/failure-modes.md`, `README.md`, `CLAUDE.md` | ✅ | Operação, recuperação e ponto de observação da guarda, em `d7dfbadf`. |
 | `bin/sdd` · diagnóstico legado da recusa de KAIZEN | `docs/failure-modes.md` | ✅ | O manual identifica a justificativa histórica e a restrição que continua em vigor, em `d7dfbadf`. |
-| Fixação por chamada, reúso e fronteiras de sessão | `.claude/rules/anatomia-do-agente.md` | ⛔ | Seções 2, 3, 4, 6 e 7. Na seção 3, substituir os dois parágrafos sobre a nota verde após a âncora. Nas demais, inserir após a âncora. |
+| Fixação por chamada, reúso e fronteiras de sessão | `.claude/rules/anatomia-do-agente.md` | ⛔ | Seções 2, 3, 4, 6 e 7. Aplicado pelo worker em `e9df77b8`, na redação e nos locais abaixo. Na seção 3, no lugar dos dois parágrafos antigos sobre a nota verde. |
 | F11 · execução simultânea com versões distintas | `docs/superpowers/specs/2026-09-23-a-gaveta-do-kit.md` | ✅ | Linha do índice e seção F11, em `d7dfbadf`. |
 | Medidas de I1 e I2 | `KAIZEN_LOG.md` | ✅ | Entrada própria com o ID inteiro da missão, em `d7dfbadf`. |
 | Decisão arquitetural sobre cópia gerenciada e prova verde | `docs/adr/0040-pin-project-kit-and-reuse-mission-only-gate-suite.md` | ✅ | Decisão registrada em `4739322b` e aceita em `5edb7e3b`. |
@@ -94,7 +94,7 @@ journal já entregue em `66d9ef91`.
 ## Texto proposto
 <!-- sdd:proposed -->
 
-In `.claude/rules/anatomia-do-agente.md`, after `## 2. Ferramentas — capacidades, não todas as possíveis`:
+In `.claude/rules/anatomia-do-agente.md`, after `só o executor edita código. Ferramenta a mais é superfície de erro que nenhum gate mede.`:
 >
 > Em `sdd run`, `sdd retry` e `sdd close` reais de projeto, o executável,
 > os agentes lidos pelo runner e os templates vêm do commit escolhido ao
@@ -111,11 +111,11 @@ In `.claude/rules/anatomia-do-agente.md`, after `transfere para a fase (US$ 0,04
 > quando o Git ignora o diretório de logs. Cada sessão sem aviso válido executa
 > sua própria suíte integral. O Git omite arquivos ignorados nessa verificação.
 
-In `.claude/rules/anatomia-do-agente.md`, after `## 4. Mecanismos de verificação — como checa o próprio trabalho`:
+In `.claude/rules/anatomia-do-agente.md`, after ``TODO_FILE`, não compra rodada.`:
 >
 > Em um `sdd run` real de uma missão do próprio kit, EXEC, QA e REVIEW podem usar
-> a última execução verde do mesmo processo. O runner compara o diretório Git
-> comum da instalação com o do checkout da missão. A execução que servirá de
+> a última execução verde do mesmo processo. A instalação precisa ter o próprio
+> marcador `.git`, e o runner compara o diretório Git comum dela com o do checkout da missão. A execução que servirá de
 > prova precisa ter encerrado com rc 0 e com o mesmo HEAD limpo antes e depois.
 > O reaproveitamento exige o mesmo comando e perfil de execução, o log legível e
 > um HEAD limpo descendente com diferença não vazia restrita à pasta da missão.
@@ -128,7 +128,7 @@ In `.claude/rules/anatomia-do-agente.md`, after `## 4. Mecanismos de verificaç�
 > e o `review-ci` continuam medindo seus respectivos comandos. A suíte integral
 > seguinte volta a conferir a forma dos arquivos de missão, inclusive o checkpoint.
 
-In `.claude/rules/anatomia-do-agente.md`, after `## 6. Sandboxes — ambiente seguro para executar`:
+In `.claude/rules/anatomia-do-agente.md`, after `PR no `gh`).`:
 >
 > A cópia automática ocupa aproximadamente 20 MB por versão usada e fica em
 > `~/.cache/sdd/kits/<identidade-do-clone>/<sha-completo>`. O runner verifica
@@ -149,7 +149,7 @@ In `.claude/rules/anatomia-do-agente.md`, after `## 6. Sandboxes — ambiente se
 > que a cópia está limpa e sem corridas em uso, remova-a com
 > `git -C <kit-principal> worktree remove <cópia>`.
 
-In `.claude/rules/anatomia-do-agente.md`, after `## 7. Hooks — pontos de intervenção humana`:
+In `.claude/rules/anatomia-do-agente.md`, after `não pode sobreviver indefinidamente. A semântica geral de órfãos da execução é preservada.`:
 >
 > A troca para o kit escolhido ocorre antes de `coordination_enter`. O
 > `flock` da cópia protege sua preparação e é liberado antes da admissão no
