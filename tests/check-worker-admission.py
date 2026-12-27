@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check worker launch admission and the public Claude runner with local processes."""
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -248,6 +249,10 @@ printf '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0
 
 def grant_cases(box, env, runner):
     repo = box / "repo"
+    common = runner.resolve().parent.parent / ".git"
+    head = subprocess.check_output(["git", "--git-dir", str(common), "rev-parse", "HEAD"],
+                                   env=env, text=True, timeout=15).strip()
+    pin = Path(env["HOME"]) / ".cache/sdd/kits" / hashlib.sha256(os.fsencode(common)).hexdigest() / head
     campaign = repo / "docs/campaigns/grant"
     mission = repo / "docs/handoffs" / MISSION
     mission.mkdir(parents=True)
@@ -279,12 +284,15 @@ def grant_cases(box, env, runner):
     (box / "claude").write_text(
         '#!/usr/bin/env bash\ncat >/dev/null\n'
         '[ -z "${SDD_DELEGATED_RUN_GRANT:-}${SDD_DELEGATED_CAMPAIGN_DIR:-}" ] || exit 98\n'
+        '[[ " $* " == *" Read(/$FIXTURE_PIN/templates/**) "* ]] || exit 98\n'
+        'python3 -I -S "$FIXTURE_PIN/bin/sdd-coordination.py" check "$PWD" "$PWD/.git" checkout || exit 98\n'
         'printf "claude|%s\\n" "$BUDGET_MISSION_USD" >> "$FIXTURE_TRACE"\n'
         """printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0,"num_turns":1}'\n""")
     (box / "claude").chmod(0o755)
     (box / "gh").write_text("#!/usr/bin/env bash\nexit 97\n")
     (box / "gh").chmod(0o755)
     env = dict(env, PATH=f"{box}:{env['PATH']}", SDD_STATE_DIR=str(box / "state"),
+               FIXTURE_PIN=str(pin),
                FIXTURE_TRACE=str(marker), PHASE_ENGINE="claude", BUDGET_MISSION_USD="60",
                SDD_DELEGATED_MISSION_CAP_USD="60", SDD_DELEGATED_CAMPAIGN_DIR=str(campaign),
                FIXTURE_DELEGATION=str(delegation), FIXTURE_GRANT=str(box / "renewal"))

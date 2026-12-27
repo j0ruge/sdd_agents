@@ -8197,10 +8197,11 @@ case "\$*" in
     if [[ "\$*" != *'TEST_CMD already ran green on this commit'* ]]; then
       SDD_CHECK_TAG=sdd-session-review bash "$target.check" > "$target.session-log"
     fi
-    cat > "\$mission_path/40-review-r1.md" <<'MD'
+    cat > "\$mission_path/40-review-r1.md" <<MD
 ---
 fase: REVIEW
 gate: fixture walked each review criterion
+reviewed_head: \$(git rev-parse HEAD)
 ---
 ### Overall Grade
 
@@ -8218,6 +8219,40 @@ cat "$STREAM_SAMPLE"
 STUB
   chmod +x "$OUTSIDE/stub/claude"
 }
+
+suite_reuse_review_ci() (
+  local kit="$1" target="$2" reviewed="$3" published="$4"
+  local mission="$target/docs/handoffs/$MISSION" stub="$target.ci-stub" before expected observed
+  [ "$reviewed" != "$published" ] &&
+    grep -qxF "reviewed_head: $reviewed" "$mission/40-review-r1.md" || return 1
+  mkdir "$stub" || return 1
+  cat > "$stub/gh" <<'GH' || return 1
+#!/usr/bin/env bash
+case "$*" in
+  'pr view 1 --json headRefOid,mergeable,state')
+    printf '{"headRefOid":"%s","mergeable":"MERGEABLE","state":"OPEN"}\n' "$FIXTURE_CI_HEAD" ;;
+  'repo view --json nameWithOwner -q .nameWithOwner') echo fixture/repo ;;
+  'api user --jq .id') echo 123 ;;
+  "api --method POST repos/fixture/repo/statuses/$FIXTURE_CI_HEAD -f context=local/ci -f state="*)
+    state="${!#}"
+    state="${state#state=}"
+    printf '%s %s\n' "$state" "$FIXTURE_CI_HEAD" >> "$FIXTURE_CI_CALLS"
+    printf '{"context":"local/ci","state":"%s","creator":{"id":123}}\n' "$state" ;;
+  *) exit 97 ;;
+esac
+GH
+  chmod +x "$stub/gh" || return 1
+  before="$(cat "$target.calls")" || return 1
+  PATH="$stub:$PATH" FIXTURE_CI_HEAD="$published" FIXTURE_CI_CALLS="$target.calls" \
+    env -u SDD_CHECK_TAG "$kit/bin/sdd-worker" review-ci "$mission" 1 || return 1
+  expected="$(printf '%s\n' "$before" "pending $published" "$published " "success $published")"
+  observed="$(cat "$target.calls")"
+  if [ "$observed" != "$expected" ]; then
+    printf '  fixture review-ci: expected trace <%s>, got <%s>\n' "$expected" "$observed" >&2
+    return 1
+  fi
+  printf '  fixture review-ci: reviewed=%s published=%s calls=1\n' "$reviewed" "$published"
+)
 
 suite_reuse_journey() {
   local scenario="$1" expected_calls="$2" expected_reuses="$3" expected_rc="$4" expected_gates="$5"
@@ -8272,6 +8307,13 @@ TCP
       ! grep -qF 'TEST_CMD already ran green' "$target.prompt.REVIEW" &&
       grep -qFx "$qa_head sdd-session-review" "$target.session-calls" || return 1
     printf '  fixture REVIEW session: 1 independent TEST_CMD call at %s\n' "$qa_head"
+    if suite_reuse_review_ci "$kit" "$target" "$qa_head" "$review_head"; then
+      pass "review-ci measures the published head independently of gate reuse"
+    else
+      fail "review-ci measures the published head independently of gate reuse" \
+        "one suite call on $review_head between pending and success" "missing or different review-ci trace"
+      return 1
+    fi
     local next
     for next in real dry; do
       : > "$target.calls"
@@ -8774,7 +8816,17 @@ STUB
 
 echo "== project kit selection =="
 kit_pin_probe branch
-assert_eq "project runs pin one clean kit and guard linked agents" 0 "$?"
+kit_pin_rc=$?
+pin_grant_rc=0
+if pin_grant_output="$(python3 -B "$ROOT/tests/check-worker-admission.py" "$ROOT" grant 2>&1)"; then
+  pass "pinned kit preserves the delegated grant through coordinated admission"
+else
+  pin_grant_rc=$?
+  fail "pinned kit preserves the delegated grant through coordinated admission" \
+    "a coordinated session on the managed copy with the authorized cap and refusals after grant changes" \
+    "$pin_grant_output"
+fi
+assert_eq "project runs pin one clean kit and guard linked agents" "0 0" "$kit_pin_rc $pin_grant_rc"
 kit_pin_probe detached
 assert_eq "detached primary kit scenario completed" 0 "$?"
 
