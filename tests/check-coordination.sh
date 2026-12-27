@@ -24,7 +24,7 @@ if sys.argv[2:] not in ([], ["--check-isolation"]):
     raise SystemExit("unknown coordination sensor option")
 root = Path(sys.argv[1])
 work = Path(tempfile.mkdtemp(prefix="sdd-coordination-"))
-sdd = root / "bin/sdd"
+sdd = work / "plain-kit/bin/sdd"
 passed = 0
 failed = 0
 owned = []
@@ -69,6 +69,10 @@ print("  ok    external CLI isolation and missing-stub controls", flush=True)
 if sys.argv[2:] == ["--check-isolation"]:
     shutil.rmtree(work)
     sys.exit(0)
+
+# Use code from the work tree under test, including uncommitted mutations.
+for directory in ("agents", "bin", "commands", "config", "templates", "tests"):
+    shutil.copytree(root / directory, sdd.parent.parent / directory)
 
 
 def check(name, condition, detail=""):

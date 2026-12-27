@@ -4,6 +4,63 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-27 06:04 — Kit fixo por chamada e suíte reaproveitada
+
+Missão `20261227-l9b-kit-fixo-e-suite-reaproveitada`.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| I1 · gates de EXEC, QA e REVIEW numa corrida elegível do kit | 3 execuções reais de `TEST_CMD` | 1 execução real, 2 reúsos com o SHA e o log de origem, 3 gates verdes. A QA repetiu a jornada em 2 s com rc 0. Outro clone fez 3 execuções e 0 reúsos |
+| I2 · edição do diário no checkout de origem durante uma corrida de projeto | 1 sessão, 1 parada `KIT-TOUCHED`, rc 3 em 1 s em `cc108b6f` | 2 sessões, 0 paradas `KIT-TOUCHED`, rc 3 em 1 s em `66d9ef91`, pela parada de falta de progresso prevista pela fixture |
+
+Na L9c, 9 das 18 suítes dos gates foram repetições candidatas, cerca de 4.065 s. No
+`expiry_guardian`, 21 paradas foram registradas em dezembro e 20 mantiveram o SHA. Esses números
+dimensionam os problemas em campo. A economia acima foi medida em jornadas controladas.
+
+A QA repetiu o isolamento com a origem em branch e destacada. Duas chamadas concorrentes
+compartilharam uma cópia limpa. Cópias inválidas e agentes ligados divergentes produziram zero
+sessões, e a edição da cópia ativa acionou a guarda. O `review-ci` simulado executou sua própria
+suíte no SHA publicado da fixture. A prova de delegação confirmou uma sessão por comando
+admitido, com o teto reduzido de US$ 60 para US$ 40.
+
+A [operação](docs/pipeline.md#the-kit-a-project-runs) cobre inspeção e remoção manual, e o
+[contrato dos gates](docs/pipeline.md#when-gates-reuse-a-green-suite) define o alcance da prova.
+[EXEC](docs/handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/20-handoff-exec.md) ·
+[QA](docs/handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/30-handoff-qa.md)
+
+---
+
+## 2026-12-26 23:14 — Menos código e menos repetição
+
+Missão `20261226-l9c-menos-codigo-e-menos-repeticao`.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Dez Checks da L9a, no par medido por I1 em `0cfb81fd` | 464 s a frio | 1 s após suíte verde de 466 s, mesmos dez vereditos e quatro sensores sem nova execução |
+| Orientação de simplicidade e admissão de achados | 1 de 4 chapéus citava YAGNI. Os sete pontos tinham a regra incompleta | 4 de 4 chapéus orientam a menor mudança e 7 de 7 pontos aplicam a regra de admissão |
+| Expiração real de um passo normal | 1 tentativa, suíte vermelha | 2 tentativas e 1 aviso. A fixture de recuperação passou em 4 s. Duas expirações deram suíte vermelha |
+| Expiração real em mutante | 1 tentativa, rc 124 | 1 tentativa, rc 124 inconclusivo. O controle de saída própria 124 antes do prazo deu rc 1 em série, paralelo e mutante |
+
+Os 446 s da REVIEW r9 da L9a são a referência histórica. O ganho de 463 s usa as duas levas
+pareadas em I1. No fechamento após R5, QA registrou 23 passos verdes na suíte, dez Checks em
+`0 1` e cinco jornadas CLI revalidadas no SHA `b5549094a382c6d94decedc02c0fce8a464f4cef`.
+
+O reúso usa saídas individuais em `tests/pool.sh`, `tests/run-all.sh` e `tests/check-checkpoint.sh`.
+O redesenho R3 retirou o ponteiro e a trava, com redução líquida de 22 linhas nos três arquivos
+alterados pelo incremento, incluindo a sonda. O teste de R5 força a recusa de listagem com a pasta
+legível. A sonda passou sob UID 1001 e UID 0 e reprovou quando a implementação ignorou o erro.
+O prazo da barreira de F2 passou de 10 s para 60 s. A nova tentativa vale para o passo afetado.
+A saída desse passo fica fora do reúso, e a dos vizinhos elegíveis continua disponível.
+
+As sondas em `tests/check-health.sh` e `tests/check-hat.sh` sustentam a regra. Os textos ficam em
+`agents/`, nos espelhos de instalação, em `commands/sdd-plan.md` e em `templates/todo*.md`.
+O contrato operacional do reúso está na ADR 0039 e no manual.
+[EXEC](docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/20-handoff-exec.md) ·
+[QA](docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/30-handoff-qa.md) ·
+[REVIEW](docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/40-review-r5.md)
+
+---
+
 ## 2026-12-25 — Menos voltas e menos espera
 
 Missão `20261224-l9a-menos-voltas-e-menos-espera`.

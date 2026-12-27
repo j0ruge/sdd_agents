@@ -2292,7 +2292,7 @@ red_wave() {
 # A Check whose subshell died has no answer, nor has one whose sensor died: empty output and rc 137,
 # which no mode reads as green.
 red_beside() {
-  local nf id st chk want declaration identity manifest reason reused n=0 dir before sensor key replay
+  local nf id st chk want declaration identity manifest reason reused n=0 dir before sensor key replay head file kept=''
   local -a cells=() sensors=() first=() second=()
   local -A asked=() numbered=() jobs=()
   if [ "$POOL_JOBS" -le 1 ] && [ "$mode" != green ]; then return 0; fi
@@ -2325,19 +2325,38 @@ red_beside() {
   # With one slot and nothing to share, every row is left to the loop, which goes in table order and
   # decides the evidence there: the Checks before a row may change its inputs.
   if [ "$POOL_JOBS" -le 1 ] && [[ "${asked[*]:-}" != *', '* ]]; then DECIDED=(); return 0; fi
-  # What runs first: the sensors, and beside them the Checks that start with none.
-  for key in ${sensors[@]+"${!sensors[@]}"}; do jobs[sensor$key]="${sensors[key]}"; first+=("sensor$key"); done
-  for n in ${cells[@]+"${!cells[@]}"}; do
-    red_asks "${cells[n]}"
-    if [ "${#sensors[@]}" -gt 0 ] && [ "${#RED_ASKS[@]}" -gt 0 ]; then second+=("$n")
-    else jobs[$n]="${cells[n]}"; first+=("$n"); fi
-  done
   if [ "${#cells[@]}" -le 1 ] || ! dir="$(mktemp -d "${TMPDIR:-/tmp}/sdd-checks-XXXXXX")"; then
     DECIDED=()
     return 0
   fi
   trap 'pool_stop; rm -rf "$dir"; exit 130' INT
   trap 'pool_stop; rm -rf "$dir"; exit 143' TERM HUP
+  # What runs first: the sensors, and beside them the Checks that start with none. A sensor the green
+  # suite of this very commit ran is not run again: what it printed there is its answer.
+  if [ "${#sensors[@]}" -gt 0 ] && red_same_repo "$top" "$ROOT" &&
+     head="$(pool_clean_commit "$top")" && [ "$head" = "${before%%$'\n'*}" ]; then
+    kept="$(pool_kept "$top")" && kept="$(pool_kept_run "$kept")" || kept=''
+    if [ -z "$kept" ] || [ -L "$kept/head" ] || [ ! -f "$kept/head" ] ||
+       [ "$(cat -- "$kept/head" 2>/dev/null)" != "$head" ]; then kept=''; fi
+  fi
+  for key in ${sensors[@]+"${!sensors[@]}"}; do
+    sensor="${sensors[key]}"
+    if [ -n "$kept" ] && [[ "$sensor" == *' 2>&1' ]]; then
+      file="${sensor#bash tests/}"; file="${file% 2>&1}"
+      if [ -f "$kept/$file" ] && [ ! -L "$kept/$file" ] &&
+         cp -- "$kept/$file" "$dir/sensor$key.out" 2>/dev/null &&
+         printf '0\n' > "$dir/sensor$key.rc"; then
+        printf '  %s: answered by the green suite of this commit\n' "$file"
+        continue
+      fi
+    fi
+    jobs[sensor$key]="$sensor"; first+=("sensor$key")
+  done
+  for n in ${cells[@]+"${!cells[@]}"}; do
+    red_asks "${cells[n]}"
+    if [ "${#sensors[@]}" -gt 0 ] && [ "${#RED_ASKS[@]}" -gt 0 ]; then second+=("$n")
+    else jobs[$n]="${cells[n]}"; first+=("$n"); fi
+  done
   red_wave "${first[@]}"
   # Each Check that starts with a sensor now reads what the one run of it said, and its rc.
   for n in ${second[@]+"${second[@]}"}; do

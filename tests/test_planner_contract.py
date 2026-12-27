@@ -718,6 +718,10 @@ class PlannerContractTest(unittest.TestCase):
             repo, stubs = parent / "target", parent / "bin"
             repo.mkdir()
             stubs.mkdir()
+            kit = parent / "plain-kit"
+            for directory in ("bin", "agents", "templates", "config", "commands", "tests"):
+                shutil.copytree(ROOT / directory, kit / directory)
+            runner = str(kit / "bin/sdd")
             marker = parent / "provider.log"
             env.update(HOME=str(parent / "home"), SDD_SKILLS_ROOT=str(parent / "skills"),
                        SDD_STATE_DIR=str(parent / "state"), PATH=f"{stubs}:/usr/bin:/bin",
@@ -847,7 +851,7 @@ class PlannerContractTest(unittest.TestCase):
             self.assertEqual(json.loads(saved)["head"], base)
 
             def execute(command="run"):
-                args = [str(ROOT / "bin/sdd"), command, mission]
+                args = [runner, command, mission]
                 if command == "run":
                     args.extend(("--phase", "EXEC", "--max-phases", "1"))
                 return run(*args)
@@ -906,8 +910,8 @@ class PlannerContractTest(unittest.TestCase):
             self.assertEqual(len(streams), 1)
             streams[0].rename(parent / "retired-exec.stream.jsonl")
             anchor.write_text("new\n" + original)
-            execute("retry")
-            self.assertGreaterEqual(len(marker.read_text().splitlines()), 2)
+            retry = execute("retry")
+            self.assertGreaterEqual(len(marker.read_text().splitlines()), 2, retry.stdout + retry.stderr)
 
             legacy = "20261216-anchors-legacy"
             legacy_path = folder.with_name(legacy)
@@ -918,7 +922,7 @@ class PlannerContractTest(unittest.TestCase):
                     content.replace(mission, legacy).replace("plan_anchors: v1\n", "")
                 )
             before = len(marker.read_text().splitlines())
-            run(str(ROOT / "bin/sdd"), "run", legacy, "--phase", "EXEC", "--max-phases", "1")
+            run(runner, "run", legacy, "--phase", "EXEC", "--max-phases", "1")
             self.assertGreater(len(marker.read_text().splitlines()), before)
             git("add", str(legacy_path))
             git("commit", "-qm", "Save the legacy fixture")
@@ -1032,7 +1036,7 @@ class PlannerContractTest(unittest.TestCase):
                 "time.sleep(45)\n"
             )
             env.update(FAULT_MISSION=second.name, FAULT_PROVIDER_PID=str(provider_pid))
-            failed = run(str(ROOT / "bin/sdd"), "run", second.name, "--phase", "EXEC", "--max-phases", "1")
+            failed = run(runner, "run", second.name, "--phase", "EXEC", "--max-phases", "1")
             self.assertEqual(failed.returncode, 3, failed.stdout + failed.stderr)
             self.assertIn("could not preserve the first EXEC launch receipt", failed.stdout + failed.stderr)
             self.assertFalse(Path("/proc", provider_pid.read_text()).exists())

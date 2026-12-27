@@ -39,6 +39,10 @@ the CLI is killed; it is released automatically when the last descendant exits. 
 [the execution contract](docs/pipeline.md#checkout-ownership) and
 [recovery guidance](docs/failure-modes.md#checkout-busy-or-an-owner-that-died).
 
+In a Git project, `sdd run`, `sdd retry` and `sdd close` select the kit commit for each invocation.
+See [kit selection and copy maintenance](docs/pipeline.md#the-kit-a-project-runs) for cache
+location, linked Claude agents and recovery.
+
 ## Installing into a target repo
 
 ```bash
@@ -272,6 +276,7 @@ the directory `docs/handoffs/<YYYYMMDD>-<slug>/`.
 |---|---|
 | [`docs/pipeline.md`](docs/pipeline.md) | state machine, gates per phase, what each agent reads and writes |
 | [Campaign worker guide](docs/worker.md#the-worker) | delegation, Codex campaigns, worker verbs and pull request readiness |
+| [Gate suite reuse](docs/pipeline.md#when-gates-reuse-a-green-suite) | reuse within one kit run and the published-head check |
 | [REVIEW evidence](docs/pipeline.md#review--grade-a-where-a-sensor-exists-b-tolerated-on-prose) | selective and full Check replay, plus the green suite note |
 | [`docs/failure-modes.md`](docs/failure-modes.md) | what breaks, how the kit reacts, how to get unstuck |
 | [`docs/plan-only.md`](docs/plan-only.md) | adopting the planning half alone, and setting up a new project for it |

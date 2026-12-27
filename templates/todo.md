@@ -34,12 +34,14 @@ is measured by the kit's `tests/check-todo.sh --check TODO.md --allow-empty`.
 > `PR #N` passes only when a commit subject cites `#N`. Anything else, an open PR of this
 > repository included, goes as `owner/repo#N`.
 >
-> **Seen once and worked around is not a finding yet.** A nuisance that showed up in one mission only,
-> was worked around on the spot, stopped no run and gave no wrong verdict stays in the campaign notes
-> (or in the handoff, outside a campaign), with its whole text. If it comes back, it enters here, with
-> its `RECURRED` line from the start. Two things enter at first sight: a sensor or gate that claims to
-> measure what it does not, and a written kit step (command, worker act, hat) that, followed as it is,
-> will again cost the next mission a review round, a suite run or commits by hand.
+> **Finding admission.** Ignore findings with no impact on a real project, except for a
+> security failure, data loss, or a sensor or gate that approves what it did not measure. File these
+> exceptions at the first occurrence. For other admissible findings, look for the first occurrence
+> in the campaign notes or, outside a campaign, in the mission handoff. A nuisance worked around on
+> the spot that stopped no run and gave no wrong verdict stays there in full the first time. If it
+> comes back, file it with `RECURRED` or add an entry to `RECURRED` on the equivalent item already open.
+> File a written kit step that will again cost another project a review round, a suite run or manual
+> commits at the first occurrence.
 >
 > **Decided record** — one physical line, no box, pointing at the evidence:
 >

@@ -188,16 +188,32 @@ Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md`
 
 **Lição.** Se voltar, registrar o estado e o pai de cada processo contado antes de repetir.
 
-**Confiança.** baixa, visto uma vez. Esta nota veio direto do handoff da QA e nunca esteve no `TODO.md`.
+**Confiança.** baixa, visto uma vez. O item esteve no `TODO.md` por dois minutos (`9a4ae711`, retirado em `7c0dec21`).
 
 ## Passo da suíte que estoura o tempo é lido como código reprovado
 
 **Situação.** Em 2026-12-25 o lint da suíte passou dos 680 s às 17:23, com zero teste reprovado e a máquina sem
 memória livre. O `gate_EXEC` leu suíte vermelha e abriu uma sessão de EXEC sem nada a consertar. A nota que ela
-escreveu deslocou uma âncora do `TODO.md`, e a suíte seguinte reprovou por isso. Custo: cerca de 50 min.
+escreveu deslocou duas âncoras do `TODO.md` (`4fbb8250`), e a suíte seguinte reprovou por isso. Custo: cerca de 50 min.
 Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r9.md`
 — descoberto por `Claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
-**Lição.** Repetir só o passo que estourou, uma vez, antes de abrir sessão. Vai à missão curta antes da L9b.
+**Lição.** Repetir só o passo que estourou, uma vez, antes de abrir sessão. Feito na L9c (`d7844c12`).
 
 **Confiança.** média: o estouro está no log do gate, e a falta de memória é a causa provável, sem prova.
+
+## Repetições que sobraram depois da L9c
+
+**Situação.** Em 2026-12-26 a L9c levou cerca de 10 h, do lançamento ao merge. Três repetições pesaram:
+- a DOCS mudou `CLAUDE.md`, `.md` abaixo de `docs/` e registros, e a QA rodou de novo (13 min com a suíte do gate);
+- cinco consertos da REVIEW ou da QA (F1, R1, R2, F2 e R4) abriram, cada um, uma sessão e uma suíte só para ele;
+- entre a última sessão da corrida e o merge, a suíte rodou quatro vezes inteira, e só texto mudou.
+Fonte: `docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/checkpoint-notas.md`
+— descoberto por `Claude` na missão `20261226-l9c-menos-codigo-e-menos-repeticao` (2026-12-27)
+
+**Lição.** Levar ao desenho da L9b, com o dono: não repetir a suíte quando só a pasta da missão ou texto mudou, e
+juntar os consertos pequenos de uma revisão numa sessão e numa suíte. A primeira parte entrou na L9b
+(`cab0ca90`: reaproveita a suíte quando só a pasta da missão mudou). Mudança de texto fora da pasta e consertos juntos
+numa sessão ficaram fora do lote.
+
+**Confiança.** alta nos tempos até as 23:44, que saem do `pipeline.log`. As suítes seguintes foram contadas pelo worker. A solução ainda não foi desenhada.

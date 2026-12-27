@@ -122,6 +122,11 @@ fixing it. A logic failure found in a browser follows the same route.
 Open a pending `F<n>` for each fixable defect with a clear technical cause. Give the executor
 an exact reference in the description of the checkpoint row.
 
+Look for an existing kit probe or solution before adding a Check. Use a disposable prototype
+first to reproduce an unproven risk. Ask for the smallest fix and flag unrelated changes to
+shared functions. Before a third fix to the same part, stop filing patches and request a redesign in
+the QA handoff with the evidence from the first two fixes.
+
 - When an open BUG record holds the reproduction, name it in the increment.
 - When no BUG record exists, including in a project with an interface, write an
   entry labeled with its F<n> ID in `30-handoff-qa.md`. Record the
@@ -270,11 +275,11 @@ verdict. With an interface and an active journey, use the report from the retest
 
 ## 7. Findings outside the mission's scope
 
-A real bug that does not belong to this mission, a fragile journey nobody asked about, a stale QA
-doc: an item in the target repo's `TODO_FILE`, in the section under `<!-- sdd:open -->` (read the
-section under `<!-- sdd:decided -->` first — what is recorded there was refuted or decided and is
-not filed again; your handoff's *Decisions for a Human* names it, for the human to decide whether
-to reopen it):
+Before filing a finding outside the mission, apply **Finding admission** in
+`$SDD_HOME/templates/todo.md`. Look for the first occurrence in the campaign notes or, outside a
+campaign, in the mission handoff. File admitted entries under `<!-- sdd:open -->` in `TODO_FILE`.
+Read `<!-- sdd:decided -->` first. A decided item goes to *Decisions for a Human* if it may need
+reopening:
 
 ```md
 - [ ] **<title>** — `<file:line>` (`<symbol>`) — <why it matters>. Direction: <what to do>.
@@ -289,7 +294,7 @@ predates the skeleton: append where its findings already live and say so in the 
 already open gains an entry on the item's `RECURRED` line (`$SDD_HOME/templates/todo.md`), never a
 new item.
 
-Never fix it in passing. Never lose it.
+Keep out-of-scope fixes out of the mission diff.
 
 ## Language
 

@@ -51,6 +51,12 @@ As permissões continuam a cargo do harness.
 `--allowedTools` **por fase**. Revisor lê e escreve três artefatos; publisher empurra e abre PR;
 só o executor edita código. Ferramenta a mais é superfície de erro que nenhum gate mede.
 
+Em `sdd run`, `sdd retry` e `sdd close` reais de projeto, o executável,
+os agentes lidos pelo runner e os templates vêm do commit escolhido ao
+iniciar a chamada. Na preparação da cópia, o runner anuncia o SHA e o
+caminho e informa que as alterações locais da origem foram ignoradas.
+Instalações sem Git mantêm o aviso e registram `kit_sha` nulo.
+
 **Onde mora hoje.** `ALLOWED_TOOLS` e `PERMISSION_MODE` são chaves de config
 (`config/starter.conf`), teto `acceptEdits`, `bypassPermissions` recusado por `load_config`;
 `phase_hat()` é a única tabela passo → chapéu, `hat_disallowed()`/`hat_mcp()` montam as flags em
@@ -221,16 +227,12 @@ missão e válido além dela: `Edit` sem `Read` prévio **passa** em sessão int
 em `claude -p` headless, que é o regime de toda fase — intuição colhida interativamente não
 transfere para a fase (US$ 0,045 para descobrir).
 
-O boot da EXEC e o da QA dizem quando o runner acabou de rodar o `TEST_CMD` verde no mesmo commit, com a árvore
-limpa (`green_suite_note`, lido de `run_check_cmd`): o commit e o log, e a sessão não repete a suíte. É aviso, nunca
-gate; cada gate segue rodando a suíte. Limite: arquivo ignorado pelo git não é olhado.
-
-A REVIEW lê o mesmo aviso de suíte verde que a EXEC e a QA. O aviso vem do boot do runner ou
-da saída de `sdd-worker review-suite`, que o imprime quando o Git ignora o diretório de logs.
-O revisor cita o commit e o log do aviso quando o `HEAD` continua nesse commit e
-`git status --porcelain --untracked-files=all --ignore-submodules=none` retorna vazio.
-Sem aviso válido, executa o `TEST_CMD` integral. Cada gate continua executando a suíte.
-O Git não inclui arquivos ignorados nessa verificação.
+A EXEC, a QA e a REVIEW recebem no boot o SHA e o log da última execução de
+`TEST_CMD` que passou com a árvore limpa, desde que o HEAD ainda seja o SHA
+medido e `git status --porcelain --untracked-files=all --ignore-submodules=none`
+retorne vazio. O revisor também pode obter esse aviso de `sdd-worker review-suite`
+quando o Git ignora o diretório de logs. Cada sessão sem aviso válido executa
+sua própria suíte integral. O Git omite arquivos ignorados nessa verificação.
 
 A QA e a REVIEW recebem no boot até cinco lugares tocados por dois ou mais consertos concluídos.
 O aviso lista os IDs por arquivo e pelo nome aproximado do cabeçalho de hunk do Git. A pasta da
@@ -244,6 +246,21 @@ estado ainda falta cobrir. O aviso é consultivo e independe do resultado dos ga
 que o próprio modelo escreve. O gate de REVIEW exige A em todo critério e tolera B só nos que
 julgam prosa (`Documentation`, `Overall`), nomeados positivamente; achado de prosa vai para o
 `TODO_FILE`, não compra rodada.
+
+Em um `sdd run` real de uma missão do próprio kit, EXEC, QA e REVIEW podem usar
+a última execução verde do mesmo processo. A instalação precisa ter o próprio
+marcador `.git`, e o runner compara o diretório Git comum dela com o do checkout da missão. A execução que servirá de
+prova precisa ter encerrado com rc 0 e com o mesmo HEAD limpo antes e depois.
+O reaproveitamento exige o mesmo comando e perfil de execução, o log legível e
+um HEAD limpo descendente com diferença não vazia restrita à pasta da missão.
+O aviso do gate indica o SHA medido, o HEAD atendido e o log original. A
+comparação seguinte continua partindo do SHA medido.
+
+A próxima execução real de `TEST_CMD` invalida a prova anterior. Interpretação
+inconclusiva do Git exige execução. E2E conserva resultado e log próprios, mesmo
+com texto de comando idêntico. Projetos externos, outras chamadas, o publisher
+e o `review-ci` continuam medindo seus respectivos comandos. A suíte integral
+seguinte volta a conferir a forma dos arquivos de missão, inclusive o checkpoint.
 
 **Onde mora hoje.** O componente mais forte do kit: `gate_<FASE>` por artefato (`TEST_CMD`, grep
 no checkpoint, `git log`, `gh pr view`); Check por incremento; **dezessete** sensores em
@@ -264,6 +281,11 @@ menos chances de ver um teste que falha só às vezes. Pasta que uma etapa cria 
 `.gitignore`: a guarda de kit de outra etapa a leria como edição do kit (`checkout_folders`, no
 `check-health.sh`). Limite: Checks de repo-alvo seguem um por vez, porque podem dividir banco ou porta e
 o kit não tem como saber.
+
+No kit, o `--green` também pode aproveitar a saída individual da suíte verde do mesmo checkout
+e commit limpos. A célula continua avaliando sua expressão. A elegibilidade e o recuo estão
+no [manual da REVIEW](../../docs/pipeline.md#review--grade-a-where-a-sensor-exists-b-tolerated-on-prose).
+
 Desde `20260917-o-numero-do-adr-nao-e-prosa` o
 `gate_PLAN` também cobra o `adr:` sob `ADR_CHECK=block`, e o comentário do gate **nomeia o dono do
 artefato** — `sdd-planner`, com o humano na sala —, que é a segunda metade da régua do princípio 1.
@@ -475,6 +497,25 @@ atrasada em 2026-09-03 — o que o kit precisa lembrar mora no kit.
 fronteira nas fases de alvo. Credencial real entra só na fase cujo gate a exige (QA no navegador,
 PR no `gh`).
 
+A cópia automática ocupa aproximadamente 20 MB por versão usada e fica em
+`~/.cache/sdd/kits/<identidade-do-clone>/<sha-completo>`. O runner verifica
+o vínculo Git com o clone, o HEAD destacado, a limpeza do índice e da árvore
+e os caminhos dos templates. A regra de leitura aponta para os templates
+da cópia. Permissões de escrita do chapéu continuam sendo as do projeto.
+O checkout principal usa a cópia automática mesmo com o HEAD destacado.
+Um worktree vinculado e destacado, escolhido manualmente, é usado no lugar.
+Alterações locais detectadas pelo Git ou falha na leitura do estado desse
+worktree impedem a admissão da corrida e geram um diagnóstico com seu caminho.
+O Claude pode usar um agente regular do projeto. Para um agente instalado
+por symlink, o runner confere o conteúdo antes de cada sessão com `--agent`,
+inclusive no retry interno. Uma diferença ou falha de leitura impede a
+abertura da sessão e indica o link a corrigir.
+
+Para inspecionar as versões, use `git -C <kit-principal> worktree list --porcelain`
+e `git -C <cópia> status --porcelain --untracked-files=all`. Depois de confirmar
+que a cópia está limpa e sem corridas em uso, remova-a com
+`git -C <kit-principal> worktree remove <cópia>`.
+
 **Onde mora hoje.** `ensure_mission_branch`, com hashes crus `--no-filters` (sem normalização
 de EOL ou clean filters) e igualdade byte a byte de `00-missao.md` e
 `01-plano.md` antes e depois do checkout (progresso fica fora); `kit_guard_arm`/`kit_guard_check` em quatro portas
@@ -566,9 +607,9 @@ concorrente continua atribuída ao chapéu; a guarda de kit não lê o rótulo. 
 `cmd_run` pede desenho próprio (Y2 do `CONTEXT.md`). A identidade do repo deixou de ser o obstáculo —
 o ledger lê o `.git` comum desde `c514e36`, e worktree do mesmo repo é o mesmo repo. A exceção é a
 **missão do próprio kit**, desde o lote 5 (#235, ADR 0016 §2): o `sdd` do PATH é o checkout
-principal do kit, e o `kit_guard_check` de todo `sdd run` de alvo compara o `HEAD` e o
-`status --porcelain` dele, então um `00-missao.md` não rastreado gravado ali durante o EXEC de um
-alvo para aquela corrida com `KIT-TOUCHED`. Por isso o `/sdd-plan` (passo 2 de *Before anything
+principal do kit, e uma missão do próprio kit lançada por ele o executa direto, sem cópia fixa
+(ADR 0040): um `00-missao.md` não rastreado gravado ali durante uma fase para aquela corrida com
+`KIT-TOUCHED`. A corrida de projeto usa a cópia fixa e não vê essa mudança. Por isso o `/sdd-plan` (passo 2 de *Before anything
 else*) escreve a missão do kit num worktree ligado, e a sessão **interativa** a executa lá — nunca
 um `sdd run` a partir do checkout principal; dentro dele `health`, `preflight` e `install` rodam
 por `./bin/sdd`. Desde a ADR 0022 §7, sob o worker da campanha, a missão do kit roda também por
@@ -658,6 +699,12 @@ não escreve ledger de missão e não chama hook. A recusa indica `sdd status --
 O prazo do hook vale para toda a árvore: um subreaper local cancela também filhos em outra
 sessão, com os mesmos 5 s + 1 s; o lock externo só sai depois do reap. Background do hook
 não pode sobreviver indefinidamente. A semântica geral de órfãos da execução é preservada.
+
+A troca para o kit escolhido ocorre antes de `coordination_enter`. O
+`flock` da cópia protege sua preparação e é liberado antes da admissão no
+checkout do projeto. Chamadas para projetos distintos podem usar a mesma
+cópia. Uma disputa pelo mesmo checkout continua devolvendo
+`CHECKOUT-BUSY` com rc 75, e alterar a cópia ativa aciona a guarda do kit.
 
 **Onde mora hoje.** `aprovacao:` + `sdd approve` (gate PLAN); rc 2 sem sessão, que é passo humano
 desenhado e não escalada (sem linha de ledger, sem hook): o PLAN e, desde

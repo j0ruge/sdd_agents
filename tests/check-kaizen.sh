@@ -1376,10 +1376,10 @@ echo "== reminder: outside the kit it tells the truth about the judge =="
 # byte for byte the one the assertions above just measured. One `cp` apart: a differential, not a
 # second world, so whichever side regresses the other is standing next to it.
 KIT2="$OUTSIDE/kit2"
-mkdir -p "$KIT2/bin" "$KIT2/.sdd"
+mkdir -p "$KIT2/bin" "$KIT2/.sdd" "$OUTSIDE/kit-home"
 cp "$ROOT/bin/sdd" "$KIT2/bin/sdd"
 cp "$ROOT/bin/sdd-coordination.py" "$KIT2/bin/sdd-coordination.py"
-cp -r "$FIX/tests" "$KIT2/"
+cp -r "$FIX/tests" "$ROOT/templates" "$KIT2/"
 rm -r "$FIX/tests"
 cp "$FIX/TODO.md" "$KIT2/backlog.md"
 printf 'TODO_FILE="backlog.md"\n' > "$KIT2/.sdd/config.sh"
@@ -1387,7 +1387,7 @@ printf 'TODO_FILE="backlog.md"\n' > "$KIT2/.sdd/config.sh"
   && git config user.email "fixture@example.com" && git config user.name "Fixture" \
   && git add -A && git commit -qm "init the second kit checkout" ) >/dev/null 2>&1
 
-out="$( cd "$FIX" && "$KIT2/bin/sdd" run 20260102-donemission 2>&1 )"; rc=$?
+out="$( cd "$FIX" && HOME="$OUTSIDE/kit-home" "$KIT2/bin/sdd" run 20260102-donemission 2>&1 )"; rc=$?
 assert_eq "outside the kit the pipeline still completes (rc 0)" "0" "$rc"
 # ⚠️ This used to demand the words "reads only the kit's own missions", and that sentence was true
 # when it was written and became FALSE with ADR 0005 part 1: the judge reads every repo now, and
@@ -1395,7 +1395,7 @@ assert_eq "outside the kit the pipeline still completes (rc 0)" "0" "$rc"
 # reminder points at the judge instead of warning the human away from it, and the assertion moved
 # with the fact rather than the fact being left to rot behind a green assertion.
 assert_eq "outside the kit the reminder tells the truth about the judge, and where to run it" "yes" \
-  "$(grep -q "The kaizen judge counts them (ADR 0005) — run 'sdd kaizen' in the kit repo, from a linked worktree" <<< "$out" && echo yes || echo no)"
+  "$(grep -q "The kaizen judge counts them (ADR 0005) — run 'sdd kaizen' in the kit repo, from a linked worktree of it (ADR 0017; the kit is $KIT2)" <<< "$out" && echo yes || echo no)"
 assert_eq "outside the kit the reminder reads the kit's custom backlog and does not borrow the target's cap" "1 0" \
   "$(grep -cF "— the kit backlog holds 3 open finding(s); 'sdd kaizen' is one paid session, two when its gate fails" <<< "$out") $(grep -cF 'US$' <<< "$out")"
 # The other half, the house rule: the text of the right branch AND the absence of the wrong one.

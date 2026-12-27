@@ -1725,8 +1725,17 @@ printf 'pass\n' > "$FAILFAST/bin/sdd-coordination.py"
 cp "$ROOT/tests/run-all.sh" "$FAILFAST/tests/run-all.sh"
 cp "$ROOT/tests/isolate-git.sh" "$ROOT/tests/pool.sh" "$FAILFAST/tests/"
 for f in "$ROOT"/tests/check-*.sh; do
-  printf '#!/usr/bin/env bash\necho "${0##*/}" >> "$FAILFAST_LOG"\n[ "${0##*/}" != "${FAILFAST_SLOW:-}" ] || exec sleep 30\n[ "${0##*/}" != "${FAILFAST_124:-}" ] || exit 124\n[ "${0##*/}" != "${FAILFAST_RED:-}" ]\n' \
-    > "$FAILFAST/tests/$(basename -- "$f")"
+  cat > "$FAILFAST/tests/${f##*/}" <<'STUB'
+#!/usr/bin/env bash
+n="${0##*/}"
+echo "$n" >> "$FAILFAST_LOG"
+if [ "$n" = "${FAILFAST_SLOW:-}" ] &&
+   { [ -z "${FAILFAST_RECOVER:-}" ] || [ "$(grep -cxF "$n" "$FAILFAST_LOG")" = 1 ]; }; then
+  exec sleep 30
+fi
+[ "$n" != "${FAILFAST_124:-}" ] || exit 124
+[ "$n" != "${FAILFAST_RED:-}" ]
+STUB
 done
 chmod +x "$FAILFAST/bin/sdd" "$FAILFAST"/tests/*.sh
 [ -x "$FAILFAST/tests/$FAILFAST_RED" ] \
@@ -1882,7 +1891,7 @@ fi
 TIMEOUT_STEP_NAME='template contract'
 TIMEOUT_STEP_FILE=check-templates.sh
 # A sensor may exit 124 on its own, well inside its deadline: that is a red step, never a timeout,
-# and only the clock tells the two apart. The SLOW world carries one such stub too, and exactly ONE
+# and the status alone cannot tell the two apart. The SLOW world carries one such stub too, and exactly ONE
 # `timed out after` line is demanded — run() reading the rc alone would print two.
 EARLY_124_FILE=check-gates.sh
 CENSUS_STEP_NAME='dry-run projection'
@@ -1893,15 +1902,20 @@ timeout_world() { # timeout_world <dir> <sed expression> — a FAILFAST copy who
   ! cmp -s "$ROOT/tests/run-all.sh" "$1/tests/run-all.sh" \
     || broken "timeout probe: the sed '$2' changed nothing in run-all.sh — the step table moved and the probe sabotages nothing"
 }
-timeout_run() { # timeout_run <dir> <slow sensor or empty> [sensor exiting 124 at once] — plain mode; PUBLISHES TIMEOUT_RC / TIMEOUT_STEPS / TIMEOUT_OUT
+timeout_run() { # timeout_run <dir> <slow sensor or empty> [sensor exiting 124 at once] [red sensor] — plain mode; PUBLISHES TIMEOUT_RC / TIMEOUT_STEPS / TIMEOUT_OUT
   local log="$1.log"
   : > "$log"; TIMEOUT_RC=0; TIMEOUT_OUT="$log.out"
-  env -u SDD_TPL_SELFTEST_CHILD -u SDD_MUTANT -u SDD_MUTANT_FIRST SDD_TEST_JOBS=1 FAILFAST_LOG="$log" FAILFAST_RED= FAILFAST_SLOW="$2" FAILFAST_124="${3:-}" \
+  env -u SDD_TPL_SELFTEST_CHILD -u SDD_MUTANT -u SDD_MUTANT_FIRST SDD_TEST_JOBS=1 FAILFAST_LOG="$log" FAILFAST_RED="${4:-}" FAILFAST_SLOW="$2" FAILFAST_124="${3:-}" \
     "$1/tests/run-all.sh" > "$TIMEOUT_OUT" 2>&1 || TIMEOUT_RC=$?
   TIMEOUT_STEPS="$(cat "$log")"
 }
 
 timeout_world "$WORK/slow" "s/^\(  \"$TIMEOUT_STEP_NAME\")\) echo [0-9][0-9]* ;;\$/\1 echo 1 ;;/"
+# The recovery world needs a green lint step as well as green sensors.
+for helper in sdd-link-agents sdd-worker; do
+  cp "$WORK/slow/bin/sdd" "$WORK/slow/bin/$helper" || broken "timeout probe: cannot stub $helper"
+done
+cp "$ROOT/tests/app-probe-fixture.sh" "$WORK/slow/tests/" || broken 'timeout probe: cannot copy the app fixture'
 SLOW_T0=$SECONDS
 timeout_run "$WORK/slow" "$TIMEOUT_STEP_FILE" "$EARLY_124_FILE"
 SLOW_T=$((SECONDS - SLOW_T0))
@@ -1914,6 +1928,36 @@ else
   fail 'surface: a step that outlives its timeout is red and named, and the suite goes on' \
        "rc 1, ONE timeout line — '$TIMEOUT_STEP_NAME timed out after 1 s', none for $EARLY_124_FILE's own 124 —, steps run after $TIMEOUT_STEP_FILE, well under the stub's 30 s" \
        "rc $TIMEOUT_RC in ${SLOW_T}s, steps: $(tr '\n' ' ' <<< "$TIMEOUT_STEPS"), timeout line: $(grep -c 'timed out after' "$TIMEOUT_OUT" || true)"
+fi
+
+timeout_counts() { # timeout_counts <steps> <output> <sensor> — attempts and warnings
+  printf '%s %s' "$(grep -cxF "$3" <<< "$1" || true)" "$(grep -cF 'retrying (2/2)' <<< "$2" || true)"
+}
+
+RETRY_SERIAL=1
+if [ -z "${SDD_MUTANT:-}" ]; then
+  RETRY_SERIAL=0
+  while read -r world slow recover early red expected; do
+    sensor="$TIMEOUT_STEP_FILE"
+    [ "$early" = - ] || sensor="$EARLY_124_FILE"
+    start=$SECONDS
+    FAILFAST_RECOVER="${recover#-}" timeout_run "$WORK/slow" "${slow#-}" "${early#-}" "${red#-}"
+    observed="$TIMEOUT_RC $(timeout_counts "$TIMEOUT_STEPS" "$(cat "$TIMEOUT_OUT")" "$sensor")"
+    printf '  retry %s: rc, attempts, warnings = %s in %s s\n' "$world" "$observed" "$((SECONDS - start))"
+    if [ "$observed" != "$expected" ] ||
+       [ "$(grep -cxF "$CENSUS_STEP_FILE" <<< "$TIMEOUT_STEPS" || true)" != 1 ] ||
+       { [ "$TIMEOUT_RC" = 1 ] && ! grep -qF '1 suite(s) failed' "$TIMEOUT_OUT"; }; then
+      RETRY_SERIAL=1
+      cat "$TIMEOUT_OUT"
+    fi
+  done <<CASES
+green - - - - 0 1 0
+recovered $TIMEOUT_STEP_FILE yes - - 0 2 1
+expired $TIMEOUT_STEP_FILE - - - 1 2 1
+retry-red $TIMEOUT_STEP_FILE yes - $TIMEOUT_STEP_FILE 1 2 1
+red - - - $TIMEOUT_STEP_FILE 1 1 0
+early-124 - - $EARLY_124_FILE - 1 1 0
+CASES
 fi
 
 timeout_world "$WORK/census" "/^  \"$CENSUS_STEP_NAME\")/d"
@@ -2021,8 +2065,12 @@ n="${0##*/}${1:+ $1}"
 printf '+%s|%s|%s|%s|%s|%s\n' "$n" "${SDD_STATE_DIR:-unset}" "${SDD_TEST_JOBS:-unset}" \
   "$(awk '/^SigIgn:/ { print $2 }' /proc/self/status)" "$(find "/proc/$$/fd" -lname '*/slot.*' | grep -c .)" \
   "$(nice)" >> "$POOL_LOG"
-printf 'out of %s\n' "$n"
-printf 'err of %s\n' "$n" >&2
+if [ "$n" = "${POOL_RECOVER:-}" ] && [ "$(grep -cF "+$n|" "$POOL_LOG")" = 1 ]; then
+  printf '  ok    partial output of %s\n' "$n"
+  exec sleep 30
+fi
+printf '  ok    out of %s\n' "$n"
+printf '  ok    err of %s\n' "$n" >&2
 # The subshell that writes the verdict is two above timeout. One at a time that pid would be this
 # sensor's own, so the kill asks for the 1 the pool hands down.
 if [ "$n" = "${POOL_ORPHAN:-}" ] && [ "${SDD_TEST_JOBS:-}" = 1 ]; then
@@ -2071,7 +2119,7 @@ if [ "$POOL_THREE_RC" = "$POOL_SERIAL_RC" ] && cmp -s "$WORK/pool-serial.out" "$
   pass 'surface: side by side the suite prints what it prints one at a time, with the same steps and rc'
 else
   fail 'surface: side by side the suite prints what it prints one at a time, with the same steps and rc' \
-       "rc $POOL_SERIAL_RC, each step once, and the output of the serial run byte by byte" \
+       "rc $POOL_SERIAL_RC, same attempt counts, and the output of the serial run byte by byte" \
        "rc $POOL_THREE_RC, $(diff "$WORK/pool-serial.out" "$WORK/pool-three.out" | head -n 6 | tr '\n' ' ')"
 fi
 # The timed-out stub never logs its end, so it counts as alive to the last: the peak is read on a
@@ -2174,6 +2222,329 @@ if [ "$POOL_WIPED" = "gone $POOL_PEAK_RC $POOL_STEPS 0,blocked 1 $POOL_STARTED 1
 else
   fail 'surface: slots that vanish in the middle of a run are made again, or end it in red' \
        "gone $POOL_PEAK_RC $POOL_STEPS 0,blocked 1 <fewer than $POOL_STEPS> 1, — as: world, rc, steps started, times it said why" "$POOL_WIPED"
+fi
+
+pool_race_wait() {
+  local i file
+  # 60 s: one suite waits here for another to end, beside whatever else the machine is running.
+  for ((i = 0; i < 1200; i++)); do
+    for file in "$@"; do [ ! -f "$file" ] || return 0; done
+    sleep 0.05
+  done
+  printf 'race barrier not reached: %s\n' "$*" >&2
+  return 1
+}
+
+# The real suite and Check reader share a clean Git fixture. The stubs and the witness count
+# invocations independently of the reader's announcements and keep the outer pool out of it.
+pool_reuse() (
+  local tree="$WORK/pool-reuse-${1:-plain}" log="$WORK/reuse.log" out="$WORK/reuse.out"
+  local table wrong kept='' cache base rc=0 calls world wanted
+  local sensor="$TIMEOUT_STEP_FILE" neighbor=check-gates.sh
+  cp -r "$POOL" "$tree" || exit 1
+  cp "$ROOT/tests/check-checkpoint.sh" "$tree/tests/checkpoint-reader.sh" || exit 1
+  cp "$tree/bin/sdd" "$tree/bin/sdd-link-agents" && cp "$tree/bin/sdd" "$tree/bin/sdd-worker" || exit 1
+  CDPATH='' cd "$tree" || exit 1
+  git init -q && git config user.name Fixture && git config user.email fixture@example.invalid &&
+    git config core.hooksPath /dev/null || exit 1
+  if [[ "${1:-}" = race || "${1:-}" = preparing ]]; then
+    local -x RACE="$WORK/$1"
+    mkdir -p "$RACE" || exit 1
+    export -f pool_race_wait
+    cat > "$tree/tests/check-dry-run.sh" <<'STUB'
+#!/usr/bin/env bash
+case "${RACE_ROLE:-}:${0##*/}" in
+  newer:check-dry-run.sh)
+    touch "$RACE/newer-sensor"
+    pool_race_wait "$RACE/release-newer" || exit 88
+    printf 'programmed failure in the newer suite\n'
+    exit 1 ;;
+  older:check-entrypoint.sh)
+    touch "$RACE/older-sensor"
+    pool_race_wait "$RACE/release-older-sensor" || exit 88 ;;
+esac
+STUB
+    # Hold the oldest capture before its first sensor log can be copied.
+    cp "$tree/tests/check-dry-run.sh" "$tree/tests/check-entrypoint.sh" || exit 1
+  fi
+  table="$tree/checkpoint.md"; wrong="$tree/wrong.md"
+  {
+    printf '| ID | Incremento | Check (comando → esperado) | Status | Commit |\n'
+    printf '|---|---|---|---|---|\n'
+    printf '| I1 | sensor | `o=$(bash tests/%s 2>&1); r=$?; n=$(grep -c '\''^  ok    .* of %s$'\'' <<< "$o"); echo "$r $n"` → `0 2` | done | abc1234 |\n' "$sensor" "$sensor"
+    printf '| I2 | neighbor | `o=$(bash tests/%s 2>&1); r=$?; n=$(grep -c '\''^  ok    .* of %s$'\'' <<< "$o"); echo "$r $n"` → `0 2` | done | abc1234 |\n' "$neighbor" "$neighbor"
+  } > "$table"
+  sed '/^| I1 /s/ → `0 2`/ → `0 3`/' "$table" > "$wrong" || exit 1
+  git add . && git commit -qm fixture && base="$(git rev-parse --verify HEAD)" || exit 1
+  # shellcheck source=tests/pool.sh
+  . "$tree/tests/pool.sh" || exit 1
+  if declare -F pool_kept >/dev/null; then kept="$(pool_kept "$tree")" || exit 1; fi
+  trap 'if [ -n "$kept" ]; then rm -rf -- "$kept"; fi' EXIT
+
+  reuse_run() {
+    : > "$log"; rc=0
+    pool_env "${REUSE_JOBS:-3}" "$log" "$@" > "$out" 2>&1 || rc=$?
+  }
+  reuse_replay() {
+    REUSE_JOBS="${2:-3}" reuse_run bash "$tree/tests/checkpoint-reader.sh" --green "$1"
+    calls="$(pool_names "$log")"
+    calls="$(grep -cxF "$sensor" <<< "$calls" || true) $(grep -cxF "$neighbor" <<< "$calls" || true)"
+  }
+
+  if [[ "${1:-}" = race || "${1:-}" = preparing ]]; then
+    local older newer older_capture='' older_rc=0 newer_rc=0 replay
+    local older_barrier=older-sensor newer_jobs=3
+    if [ "$1" = preparing ]; then
+      older_barrier='older-status'; newer_jobs=1
+      reuse_run "$tree/tests/run-all.sh"
+      [ "$rc" = 0 ] && cache="$(pool_kept_run "$kept")" &&
+        [ "$(cat "$cache/head")" = "$base" ] || { cat "$out"; exit 1; }
+      local -x RACE_GIT
+      RACE_GIT="$(command -v git)" || exit 1
+      mkdir "$RACE/bin" || exit 1
+      cat > "$RACE/bin/git" <<'SHIM'
+#!/usr/bin/env bash
+if [ "${RACE_ROLE:-}" = older ] && [ "${3:-}" = status ] &&
+   [ "${4:-}" = --porcelain ] && [ ! -e "$RACE/older-status" ]; then
+  touch "$RACE/older-status"
+  pool_race_wait "$RACE/release-older-sensor" || exit 88
+fi
+exec "$RACE_GIT" "$@"
+SHIM
+      chmod +x "$RACE/bin/git" || exit 1
+      export PATH="$RACE/bin:$PATH"
+    fi
+    trap 'touch "$RACE/release-older-sensor" "$RACE/release-newer"; wait
+          if [ -n "$kept" ]; then rm -rf -- "$kept"; fi' EXIT
+    RACE_ROLE=older pool_env 3 "$RACE/older.log" timeout --foreground -k 3 150 "$tree/tests/run-all.sh" > "$RACE/older.out" 2>&1 &
+    older=$!
+    pool_race_wait "$RACE/$older_barrier" || { cat "$RACE/older.out"; exit 1; }
+    if [ "$1" = race ]; then
+      older_capture="$(pool_kept_run "$kept")" || exit 1
+    else
+      [ ! -e "$cache" ] && [ ! -e "$RACE/older-sensor" ] || exit 1
+    fi
+    RACE_ROLE=newer pool_env "$newer_jobs" "$RACE/newer.log" timeout --foreground -k 3 150 "$tree/tests/run-all.sh" > "$RACE/newer.out" 2>&1 &
+    newer=$!
+    pool_race_wait "$RACE/newer-sensor" || { cat "$RACE/newer.out"; exit 1; }
+    touch "$RACE/release-older-sensor"
+    wait "$older" || older_rc=$?
+    touch "$RACE/release-newer"
+    wait "$newer" || newer_rc=$?
+    printf 'concurrent suites: older rc %s, newer rc %s\n' "$older_rc" "$newer_rc"
+    [ "$older_rc $newer_rc" = '0 1' ] && grep -qF 'suite green' "$RACE/older.out" &&
+      grep -qFx 'programmed failure in the newer suite' "$RACE/newer.out" &&
+      [ "$(pool_clean_commit "$tree")" = "$base" ] || { cat "$RACE/older.out" "$RACE/newer.out"; exit 1; }
+
+    POOL_RED="$sensor" reuse_replay "$table"
+    replay="$rc $calls"
+    cp "$out" "$RACE/parallel.out" || exit 1
+    printf 'parallel replay: rc %s, calls %s\n' "$rc" "$calls"
+    POOL_RED="$sensor" reuse_replay "$table" 1
+    printf 'cold replay: rc %s, calls %s\n' "$rc" "$calls"
+    [ "$replay" = '1 1 1' ] && [ "$rc $calls" = "$replay" ] &&
+      grep -qF "I1: expected '0 2', got '1 2'" "$RACE/parallel.out" &&
+      grep -qF "I1: expected '0 2', got '1 2'" "$out" &&
+      grep -qF "I2 is green (prints '0 2', rc 0)" "$RACE/parallel.out" &&
+      grep -qF "I2 is green (prints '0 2', rc 0)" "$out" || { cat "$RACE/parallel.out" "$out"; exit 1; }
+    [ ! -e "$older_capture" ] || { printf 'the older capture is still there\n'; exit 1; }
+    exit 0
+  fi
+
+  if [ "${1:-}" = retry ]; then
+    local start=$SECONDS
+    POOL_RECOVER="$sensor" reuse_run "$tree/tests/run-all.sh"
+    calls="$(pool_names "$log")"
+    wanted="$rc $(timeout_counts "$calls" "$(cat "$out")" "$sensor") $(grep -cxF "$neighbor" <<< "$calls" || true)"
+    printf 'parallel recovered: rc, attempts, warnings, neighbor = %s in %s s\n' "$wanted" "$((SECONDS - start))"
+    [ "$wanted" = '0 2 1 1' ] &&
+      [ "$(grep -F "+$sensor|" "$log" | sort -u | wc -l)" = 1 ] &&
+      grep -qF "$TIMEOUT_STEP_NAME exceeded its 1 s timeout, retrying (2/2)" "$out" &&
+      grep -qxF "  ok    partial output of $sensor" "$out" || { cat "$out"; exit 1; }
+    reuse_replay "$wrong"
+    printf 'after recovery: rc %s, calls %s\n' "$rc" "$calls"
+    [ "$rc $calls" = '1 1 0' ] && grep -qF "I1: expected '0 3', got '0 2'" "$out" &&
+      grep -qF "I2 is green (prints '0 2', rc 0)" "$out" || { cat "$out"; exit 1; }
+
+    POOL_RED="$sensor" reuse_run "$tree/tests/run-all.sh"
+    calls="$(pool_names "$log")"
+    [ "$rc $(timeout_counts "$calls" "$(cat "$out")" "$sensor")" = '1 1 0' ] || { cat "$out"; exit 1; }
+    reuse_replay "$table"
+    printf 'after ordinary failure: rc %s, calls %s\n' "$rc" "$calls"
+    [ "$rc $calls" = '0 1 1' ] || { cat "$out"; exit 1; }
+    exit 0
+  fi
+
+  if [ "${1:-}" = twin ]; then
+    reuse_run "$tree/tests/run-all.sh"
+    [ "$rc" = 0 ] && cp -r -- "$(pool_kept_run "$kept")" "$kept/run.twin00" || { cat "$out"; exit 1; }
+    POOL_RED="$sensor" reuse_replay "$table"
+    printf 'two captures: rc %s, calls %s\n' "$rc" "$calls"
+    [ "$rc $calls" = '1 1 1' ] || { cat "$out"; exit 1; }
+    exit 0
+  fi
+
+  if [ "${1:-}" = unreadable ]; then
+    local mode unreadable='' parallel
+    mkdir "$WORK/reuse-shim" || exit 1
+    # The refusal comes from find itself: root would read a directory whatever its mode.
+    cat > "$WORK/reuse-shim/find" <<'SHIM'
+#!/usr/bin/env bash
+if [ -n "${REUSE_UNREADABLE:-}" ] && [ "$1" = "$REUSE_UNREADABLE" ]; then
+  [ ! -r "$1" ] || echo 'capture listing was denied while the directory stayed readable'
+  exit 1
+fi
+exec /usr/bin/find "$@"
+SHIM
+    chmod +x "$WORK/reuse-shim/find" || exit 1
+    for mode in intact unreadable; do
+      reuse_run "$tree/tests/run-all.sh"
+      [ "$rc" = 0 ] || { cat "$out"; exit 1; }
+      POOL_RED="$sensor" reuse_replay "$table"
+      printf '%s green control: rc %s, calls %s\n' "$mode" "$rc" "$calls"
+      [ "$rc $calls" = '0 0 0' ] || { cat "$out"; exit 1; }
+
+      : > "$kept/keep" || exit 1
+      if [ "$mode" = unreadable ]; then unreadable="$kept"; fi
+      REUSE_JOBS=1 REUSE_UNREADABLE="$unreadable" PATH="$WORK/reuse-shim:$PATH" \
+        POOL_RED="$sensor" reuse_run "$tree/tests/run-all.sh"
+      [ "$rc" = 1 ] && grep -qF "1 suite(s) failed" "$out" &&
+        [ "$(pool_clean_commit "$tree")" = "$base" ] || { cat "$out"; exit 1; }
+      [ -f "$kept/keep" ] || { printf 'unrelated file removed during invalidation\n'; exit 1; }
+      if [ "$mode" = unreadable ]; then
+        grep -qxF 'capture listing was denied while the directory stayed readable' "$out" || { cat "$out"; exit 1; }
+      fi
+
+      POOL_RED="$sensor" reuse_replay "$table"
+      parallel="$rc $calls"
+      grep -E 'I1: expected|I2 is green' "$out" > "$WORK/reuse-parallel"
+      POOL_RED="$sensor" reuse_replay "$table" 1
+      printf '%s after serial red: parallel %s; cold %s %s (rc and calls)\n' "$mode" "$parallel" "$rc" "$calls"
+      [ "$parallel" = '1 1 1' ] && [ "$rc $calls" = "$parallel" ] &&
+        cmp -s "$WORK/reuse-parallel" <(grep -E 'I1: expected|I2 is green' "$out") &&
+        grep -qF "I1: expected '0 2', got '1 2'" "$out" &&
+        grep -qF "I2 is green (prints '0 2', rc 0)" "$out" || { cat "$WORK/reuse-parallel" "$out"; exit 1; }
+    done
+    exit 0
+  fi
+
+  if [ "${1:-}" = checkout ]; then
+    local other="$WORK/reuse-other"
+    # A linked worktree shares the common Git directory and commit, but needs its own suite proof.
+    git worktree add -q --detach "$other" "$base" || exit 1
+    [ "$(pool_clean_commit "$tree")" = "$base" ] &&
+      [ "$(pool_clean_commit "$other")" = "$base" ] || exit 1
+
+    reuse_run "$tree/tests/run-all.sh"
+    [ "$rc" = 0 ] || { cat "$out"; exit 1; }
+    local -x POOL_RED="$sensor"
+    reuse_replay "$table"
+    printf 'source checkout: rc %s, calls %s\n' "$rc" "$calls"
+    [ "$rc $calls" = '0 0 0' ] || { cat "$out"; exit 1; }
+
+    reuse_replay "$other/checkpoint.md"
+    printf 'other checkout: rc %s, calls %s\n' "$rc" "$calls"
+    [ "$rc $calls" = '1 1 1' ] && grep -qF "I1: expected '0 2', got '1 2'" "$out" &&
+      grep -qF "I2 is green (prints '0 2', rc 0)" "$out" || { cat "$out"; exit 1; }
+    exit 0
+  fi
+
+  [ -z "${1:-}" ] || exit 1
+  reuse_replay "$table"
+  printf 'cold: rc %s, calls %s\n' "$rc" "$calls"
+  [ "$rc $calls" = '0 1 1' ] || { cat "$out"; exit 1; }
+  grep -F 'is green' "$out" > "$WORK/reuse-cold"
+  reuse_run "$tree/tests/run-all.sh"
+  [ "$rc" = 0 ] || { cat "$out"; exit 1; }
+  reuse_replay "$table"
+  printf 'warm: rc %s, calls %s\n' "$rc" "$calls"
+  [ "$rc $calls" = '0 0 0' ] && cmp -s "$WORK/reuse-cold" <(grep -F 'is green' "$out") ||
+    { cat "$out"; exit 1; }
+  reuse_replay "$wrong"
+  printf 'wrong expected value: rc %s, calls %s\n' "$rc" "$calls"
+  [ "$rc $calls" = '1 0 0' ] && grep -qF "I1: expected '0 3', got '0 2'" "$out" ||
+    { cat "$out"; exit 1; }
+
+  for world in commit dirty red missing; do
+    [ -z "$(git status --porcelain)" ] || exit 1
+    reuse_run "$tree/tests/run-all.sh"
+    cache="$(pool_kept_run "$kept")" || exit 1
+    [ "$rc" = 0 ] && [ "$(cat "$cache/head")" = "$(git rev-parse HEAD)" ] &&
+      [ -f "$cache/$sensor" ] && [ -f "$cache/$neighbor" ] || { cat "$out"; exit 1; }
+    wanted='1 1 1'
+    case "$world" in
+      commit)
+        git commit -q --allow-empty -m 'new HEAD' && [ "$(git rev-parse HEAD)" != "$base" ] || exit 1 ;;
+      dirty)
+        : > dirt
+        [ "$(git status --porcelain)" = '?? dirt' ] || exit 1 ;;
+      red)
+        POOL_RED=check-dry-run.sh reuse_run "$tree/tests/run-all.sh"
+        cache="$(pool_kept_run "$kept")" || exit 1
+        [ "$rc" = 1 ] && [ ! -e "$cache/head" ] || { cat "$out"; exit 1; } ;;
+      missing)
+        mv -- "$cache/$sensor" "$WORK/reuse-missing" &&
+          [ ! -e "$cache/$sensor" ] && [ -f "$cache/$neighbor" ] && [ -f "$cache/head" ] || exit 1
+        wanted='1 1 0' ;;
+    esac
+    POOL_RED="$sensor" reuse_replay "$table"
+    printf '%s: rc %s, calls %s\n' "$world" "$rc" "$calls"
+    [ "$rc $calls" = "$wanted" ] && grep -qF "I1: expected '0 2', got '1 2'" "$out" &&
+      grep -qF "I2 is green (prints '0 2', rc 0)" "$out" || { cat "$out"; exit 1; }
+    if [ "$world" = dirty ]; then mv -- dirt "$WORK/reuse-dirt" || exit 1; fi
+  done
+)
+if [ -z "${SDD_MUTANT:-}" ]; then
+  REUSE_DESC='surface: green suite reuse passes one hit and four fallbacks'
+  if REUSE_REPORT="$(pool_reuse 2>&1)"; then
+    printf '  %s\n' "$(tr '\n' ';' <<< "$REUSE_REPORT")"
+    pass "$REUSE_DESC"
+  else
+    fail "$REUSE_DESC" 'same clean verdict, 0 extra calls on reuse, 1 per fallback' "$REUSE_REPORT"
+  fi
+  RACE_DESC='surface: a newer red suite invalidates an older concurrent run'
+  if RACE_REPORT="$(pool_reuse race 2>&1)"; then
+    printf '  %s\n' "$(tr '\n' ';' <<< "$RACE_REPORT")"
+    pass "$RACE_DESC"
+  else
+    fail "$RACE_DESC" 'older rc 0, newer rc 1, both replays rc 1 with one call per sensor' "$RACE_REPORT"
+  fi
+  PREPARING_DESC='surface: a newer serial red suite invalidates an older run still preparing its capture'
+  if PREPARING_REPORT="$(pool_reuse preparing 2>&1)"; then
+    printf '  %s\n' "$(tr '\n' ';' <<< "$PREPARING_REPORT")"
+    pass "$PREPARING_DESC"
+  else
+    fail "$PREPARING_DESC" 'older rc 0, newer rc 1, both replays rc 1 with one call per sensor' "$PREPARING_REPORT"
+  fi
+  TWIN_DESC='surface: two suite captures at once answer no Check'
+  if TWIN_REPORT="$(pool_reuse twin 2>&1)"; then
+    printf '  %s\n' "$TWIN_REPORT"
+    pass "$TWIN_DESC"
+  else
+    fail "$TWIN_DESC" 'rc 1 with one call per sensor' "$TWIN_REPORT"
+  fi
+  UNREADABLE_DESC='surface: an unreadable capture directory cannot preserve stale suite proof'
+  if UNREADABLE_REPORT="$(pool_reuse unreadable 2>&1)"; then
+    printf '  %s\n' "$(tr '\n' ';' <<< "$UNREADABLE_REPORT")"
+    pass "$UNREADABLE_DESC"
+    pass 'surface: capture listing failure is exercised regardless of read privileges'
+  else
+    fail "$UNREADABLE_DESC" 'green control reuses; after serial red, both replays fail with one call per sensor' "$UNREADABLE_REPORT"
+  fi
+  CHECKOUT_DESC='surface: a green suite cannot answer Checks of another checkout'
+  if CHECKOUT_REPORT="$(pool_reuse checkout 2>&1)"; then
+    printf '  %s\n' "$(tr '\n' ';' <<< "$CHECKOUT_REPORT")"
+    pass "$CHECKOUT_DESC"
+  else
+    fail "$CHECKOUT_DESC" 'same clean SHA, source rc 0 with no calls, other rc 1 with one call per sensor' "$CHECKOUT_REPORT"
+  fi
+  RETRY_REUSE=0
+  if RETRY_REPORT="$(pool_reuse retry 2>&1)"; then
+    printf '  %s\n' "$(tr '\n' ';' <<< "$RETRY_REPORT")"
+  else
+    RETRY_REUSE=1
+    printf '  retry reuse: %s\n' "$RETRY_REPORT"
+  fi
 fi
 
 # An interrupt takes every running step with it, whoever receives it: the group (Ctrl-C at a
@@ -2522,7 +2893,7 @@ fi
 # under SDD_MUTANT run() stops at the timed-out step with rc 124, its own number, and the catalogue
 # reads 124 as INCONCLUSIVE (rc_verdict below). DIFFERENTIAL — the same SLOW world twice in mutant
 # mode: the slow step alone answers 124 and stops there; a sensor that exits 124 on its own, well
-# inside its deadline (EARLY_124_FILE keeps its real one, so no second boundary can fake the clock),
+# inside its deadline (EARLY_124_FILE keeps its real one),
 # is a red step like any other and answers 1. Reading the rc alone gives 124
 # to both.
 timeout_mutant_run() { # timeout_mutant_run <slow sensor or empty> <sensor exiting 124 at once or empty> — PUBLISHES TIMEOUT_RC / TIMEOUT_STEPS / TIMEOUT_OUT
@@ -2538,12 +2909,81 @@ timeout_mutant_run "" "$EARLY_124_FILE"
 if [ "$MUT_SLOW_RC" = 124 ] && grep -qF "  ✗ $TIMEOUT_STEP_NAME timed out after 1 s" <<< "$MUT_SLOW_OUT" \
    && [ "$(tail -n 1 <<< "$MUT_SLOW_STEPS")" = "$TIMEOUT_STEP_FILE" ] \
    && [ "$TIMEOUT_RC" = 1 ] && ! grep -qF 'timed out after' "$TIMEOUT_OUT" \
-   && [ "$(tail -n 1 <<< "$TIMEOUT_STEPS")" = "$EARLY_124_FILE" ]; then
+   && [ "$(tail -n 1 <<< "$TIMEOUT_STEPS")" = "$EARLY_124_FILE" ] \
+   && [ "$(timeout_counts "$MUT_SLOW_STEPS" "$MUT_SLOW_OUT" "$TIMEOUT_STEP_FILE")" = '1 0' ] \
+   && [ "$(timeout_counts "$TIMEOUT_STEPS" "$(cat "$TIMEOUT_OUT")" "$EARLY_124_FILE")" = '1 0' ]; then
+  RETRY_MUTANT=0
   pass 'surface: inside a mutant a timeout is not a kill'
 else
+  RETRY_MUTANT=1
   fail 'surface: inside a mutant a timeout is not a kill' \
        "slow step: rc 124, its timeout line, and the suite stopped there; a sensor's own 124: rc 1, no timeout line" \
        "slow: rc $MUT_SLOW_RC, steps: $(tr '\n' ' ' <<< "$MUT_SLOW_STEPS"); own 124: rc $TIMEOUT_RC, steps: $(tr '\n' ' ' <<< "$TIMEOUT_STEPS")"
+fi
+
+if [ -z "${SDD_MUTANT:-}" ]; then
+  RETRY_DESC='surface: only a real timeout retries once outside mutants and skips reuse'
+  if [ "$RETRY_SERIAL $RETRY_REUSE $RETRY_MUTANT" = '0 0 0' ]; then
+    pass "$RETRY_DESC"
+  else
+    fail "$RETRY_DESC" 'serial, reuse and mutant checks all green' "$RETRY_SERIAL $RETRY_REUSE $RETRY_MUTANT"
+  fi
+
+  # A half-second exit across a wall-clock second used to look like a full second to SECONDS.
+  # Run the real suite CLI and accept only samples that cross the boundary before the deadline.
+  boundary="$WORK/early-boundary"
+  cp -r "$WORK/slow" "$boundary" || broken 'cannot copy the deadline fixture'
+  cat > "$boundary/tests/$TIMEOUT_STEP_FILE" <<'SENSOR'
+#!/usr/bin/env bash
+started=$EPOCHREALTIME
+fraction=${started#*.}
+printf 'boundary attempt\n'
+if (( 10#$fraction >= 650000 && 10#$fraction < 900000 )); then
+  sleep 0.5
+  ended=$EPOCHREALTIME
+  if [[ "${ended%.*}" != "${started%.*}" ]] &&
+     (( 10#${ended/./} - 10#${started/./} < 800000 )); then
+    printf 'boundary crossed before deadline\n'
+  fi
+fi
+exit 124
+SENSOR
+  boundary_failed=0
+  for mode in serial parallel mutant; do
+    options=(SDD_TEST_JOBS=1)
+    case "$mode" in
+      parallel) options=(SDD_TEST_JOBS=3 SDD_TEST_SLOTS="$boundary/slots") ;;
+      mutant) options+=(SDD_MUTANT=1) ;;
+    esac
+    boundary_out="$boundary/$mode.out"
+    for ((sample=0; sample<20; sample++)); do
+      # Sweep launch phases because each dispatch mode reaches the sensor at a different offset.
+      phase=$((sample % 10))
+      phase_deadline=$((SECONDS + 2))
+      while [[ "${EPOCHREALTIME#*.}" != "$phase"* ]] && [ "$SECONDS" -lt "$phase_deadline" ]; do
+        sleep 0.015
+      done
+      boundary_rc=0
+      env -u SDD_TPL_SELFTEST_CHILD -u SDD_MUTANT -u SDD_MUTANT_FIRST \
+        "${options[@]}" "$boundary/tests/run-all.sh" > "$boundary_out" 2>&1 || boundary_rc=$?
+      if grep -qFx 'boundary crossed before deadline' "$boundary_out"; then break; fi
+    done
+    boundary_attempts=$(grep -cxF 'boundary attempt' "$boundary_out" || true)
+    printf '  own 124 %s: rc %s, %s attempt(s)\n' "$mode" "$boundary_rc" "$boundary_attempts"
+    if [ "$boundary_rc $boundary_attempts" != '1 1' ] ||
+       ! grep -qFx 'boundary crossed before deadline' "$boundary_out" ||
+       ! grep -qF '✗ failed' "$boundary_out" ||
+       grep -Eq 'retrying|timed out|inconclusive' "$boundary_out"; then
+      boundary_failed=1
+      cat "$boundary_out"
+    fi
+  done
+  BOUNDARY_DESC='surface: a sensor exiting 124 before its deadline never retries'
+  if [ "$boundary_failed" = 0 ]; then
+    pass "$BOUNDARY_DESC"
+  else
+    fail "$BOUNDARY_DESC" 'one ordinary failure across the second boundary in each dispatch mode' 'see CLI logs above'
+  fi
 fi
 
 # The other half lives in the catalogue: rc_verdict classifies a mutant's suite rc, and it is

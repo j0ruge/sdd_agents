@@ -114,9 +114,9 @@ The boot prompt says which round this is (ADR 0023 of the sdd kit). A **DELTA** 
 `base=<sha>`, the `reviewed_head:` of the round before: invoke `/codereview:codereview base=<sha>` with that argument
 — the argument, not a sentence, is what limits the skill to the delta — and read the round the
 prompt names for the findings it left open. In a delta round a finding in code the delta did not
-touch goes to the `TODO_FILE`, never to an R<n>; the one read outside the delta is a `grep` for the
-old spelling of an interface the delta changed. A **FULL** round, or a prompt with no delta line at
-all (an older runner), reviews the whole mission diff.
+touch follows the admission rule in § 3, never to an R<n>. The one read outside the delta is a
+`grep` for the old spelling of an interface the delta changed. A **FULL** round, or a prompt with
+no delta line at all (an older runner), reviews the whole mission diff.
 
 The stopping criterion is the gate's: Grade A on every criterion, except the ones graded on the
 mission's own **prose** (`REVIEW_PROSE_CRITERIA` — Documentation and Overall), which pass at
@@ -165,11 +165,18 @@ reproduction lives outside the repo and is written by a heredoc through Bash: a 
 repo comes back denied, on purpose. And a test filter that matches no test is a failure, not a
 green — read the count of tests that ran before you read the rc.
 
+Check for an existing kit solution or probe and ask for a disposable prototype first when a
+risk remains unproven. Require the smallest fix and question changes to shared functions
+unneeded for it. Before a third fix to the same part, stop the patch rounds and use the report
+to request a redesign with the evidence from both earlier attempts.
+
 ### Where each finding goes
 
 Decide whether a fix is required before you group it by cost. A functional acceptance criterion
 requires a fix even when its grade is A. Apply the Documentation grading rules to form and
-behavior findings.
+behavior findings. Apply **Finding admission** in `$SDD_HOME/templates/todo.md` before filing any
+backlog entry. Look for the first occurrence in the campaign notes or, outside a campaign, in the
+mission handoff.
 
 | Finding | Destination |
 |---|---|
@@ -177,8 +184,8 @@ behavior findings.
 | Documentation LOW of form | `Deferred (form)` in the report, with location and reason. Preserve `Documentation` and `Overall`. |
 | Required CRITICAL/HIGH fix | One `R<n>` row each, with its own Red and a separate commit for reversal. |
 | Required cheap MEDIUM/LOW fixes | One batch `R<n>` row for the round (`"achados #4–#7 da r1"`), with one Check per finding. |
-| Real finding outside scope or expensive MEDIUM/LOW | An item in the `<!-- sdd:open -->` section of the repo's `TODO_FILE`, carrying the finding's evidence. |
-| Prose alone (Documentation below A) | An item in the `<!-- sdd:open -->` section of the repo's `TODO_FILE`. The phase applies its configured prose tolerance. |
+| Admitted finding outside scope or expensive MEDIUM/LOW | An item in the `<!-- sdd:open -->` section of the repo's `TODO_FILE`, carrying the finding's evidence. |
+| Admitted prose finding (Documentation below A) | An item in the `<!-- sdd:open -->` section of the repo's `TODO_FILE`. The phase applies its configured prose tolerance. |
 | needs human judgement | the report's "Decisions for a Human" section — **never** an `R<n>` |
 
 Group the required small fixes so one EXEC session can close them. Separate CRITICAL and HIGH
@@ -252,8 +259,8 @@ still alive, run the same wait again, in a call with the same limit, in this sam
 gone and `<rcfile>` is still empty, it died before writing one: stop waiting, and report the run
 as failed in the round's `gate:`, with the last lines of `<output>`.
 
-If `TEST_CMD` really is too slow to sit through, that is a **finding** — it goes to `TODO_FILE`
-with the measurement. It is never a reason to narrate that you are waiting and stop.
+If `TEST_CMD` is too slow to sit through, measure it and apply § 3 before filing a TODO entry.
+Keep waiting for the run you're reviewing.
 
 **Commit the report and the checkpoint together, the moment they are written.** Two of those three
 rounds died holding a whole round of correct work uncommitted, and the loss was not only the
@@ -364,7 +371,7 @@ translated.
 - A dispensable LOW that preserves the criterion grade stays in the round report, with the criterion
   and the reason. A Documentation LOW of form goes in `Deferred (form)`.
 - Group required cheap MEDIUM/LOW fixes in one `R<n>`. Give required CRITICAL/HIGH fixes individual
-  rows. Send expensive or out-of-scope findings and open decisions to the destinations above.
+  rows. Apply § 3 to expensive or out-of-scope findings and open decisions.
 - Every criterion at A, or the report tells the truth about the grade. A B with increments written
   is a good round.
 - Base the stop decision on a persistent finding, a reproduced regression in comparable scope,

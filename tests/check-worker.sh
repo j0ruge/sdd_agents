@@ -3065,12 +3065,14 @@ kit_snapshot_probe() (
   cat > "$RR/tests/ledger.sh" <<'SUITE'
 set -uo pipefail
 ROOT="$(pwd -P)"
-SDD="$ROOT/bin/sdd"
 MISSION=20260101-fixture
 case "$ROOT" in /tmp/*) ;; *) exit 1 ;; esac
 OUTSIDE="$(mktemp -d /tmp/sdd-ledger-outside-XXXXXX)" || exit 1
 FIX="$OUTSIDE"
 trap 'rm -rf "$OUTSIDE"' EXIT
+# The ledger probe uses the snapshot runner as a plain installation.
+mkdir -p "$OUTSIDE/kit" && cp -r "$ROOT/"{bin,config,templates} "$OUTSIDE/kit/" || exit 1
+SDD="$OUTSIDE/kit/bin/sdd"
 fail() { printf '%s: expected %s, got %s\n' "$1" "$2" "$3" >&2; exit 1; }
 assert_eq() {
   [ "$2" = "$3" ] || fail "$@"

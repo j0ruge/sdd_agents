@@ -148,8 +148,9 @@ again to explain a stop.
 5. One line in `<campaign-dir>/journal.md`, append-only: `- <instant> · <lot> · <act> · <outcome>`,
    the instant from `date '+%Y-%m-%d %H:%M'` run in the same batch of commands, never from memory.
    Never in the checkout the `sdd` on the PATH resolves to while an `sdd run` is alive, and no other
-   file of the campaign directory either: the runner arms its kit guard on that checkout in every
-   run (`kit_guard_arm`), and a line appended there stops the run with `KIT-TOUCHED`, rc 3. The
+   file of the campaign directory either: a run of a mission of the kit executes that checkout itself
+   and arms its kit guard on it (`kit_guard_arm`), so a line appended there stops the run with
+   `KIT-TOUCHED`, rc 3. A target's run uses a pinned copy, but its linked agents read that checkout. The
    kit's own campaign is in that checkout when its directory is passed there: while a run you
    launched is alive, keep its lines outside that checkout and append them once the run has ended.
 6. Back to 1, and after every wait too: a ceiling or a delegation read before a wait does not hold

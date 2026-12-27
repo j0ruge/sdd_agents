@@ -26,7 +26,6 @@ set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/isolate-git.sh"
 
 ROOT="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SDD="$ROOT/bin/sdd"
 FIX="$(mktemp -d "${TMPDIR:-/tmp}/sdd-autonomy-XXXXXX")"
 MISSION="20260101-fixture"
 fails=0
@@ -49,6 +48,9 @@ while IFS= read -r effort_var; do unset "$effort_var"; done < <(compgen -v EFFOR
 # and check-dry-run.sh — which is why the two assertions at the end of this file pin it.
 OUTSIDE="$(mktemp -d "${TMPDIR:-/tmp}/sdd-autonomy-outside-XXXXXX")"
 trap 'stop_page_server 2>/dev/null; rm -rf "$FIX" "$OUTSIDE"' EXIT
+
+sdd_fixture_plain_kit "$ROOT" "$OUTSIDE/fixture-kit" || exit 1
+SDD="$OUTSIDE/fixture-kit/bin/sdd"
 
 pass() { printf '  ok    %s\n' "$1"; }
 # Inside a mutant the first red assertion is the verdict: fail() ends the sensor there, AFTER
@@ -5910,9 +5912,14 @@ cp -r "$ROOT/bin" "$ROOT/templates" "$ROOT/config" "$ROOT/agents" "$FAKEKIT/"
 # And the kit's own ignore rules: the guard reads the kit through `git status`, which honours them,
 # and regime 2c measures one of them (editor temp files are not the kit).
 cp "$ROOT/.gitignore" "$FAKEKIT/"
+# These guard probes start at the selected kit, including trees already dirty
+# when the guard takes its first sample. The pin probe restores the real entry point.
+sed -i 's/^  kit_pin_project "\$@"$/  :/' "$FAKEKIT/bin/sdd"
 ( cd "$FAKEKIT" && git init -q -b main && git config user.email "fixture@example.com" \
-    && git config user.name "Fixture" && git add -A && git commit -qm "chore: the kit" ) >/dev/null
+    && git config user.name "Fixture" && git add -A && git commit -qm "chore: the kit" \
+    && git switch -q --detach ) >/dev/null
 
+# The guard stubs edit the detached active checkout; main seeds the pin probe.
 # The same four directories with NO `git init`, which is the whole difference: a kit installed as a
 # plain copy is the world `autonomy_kit_stamp` warns about, and regime 6 is the only one that needs
 # it. Built next to the checkout rather than derived from it so neither can drift into the other.
@@ -6122,10 +6129,11 @@ kitguard_ff_case() {
   local scenario="$1" expected="$2" kit="$OUTSIDE/ff-kit-$1" target="$OUTSIDE/ff-target-$1"
   local before after want rc=0 setup_rc=0 log transcript expected_counts real_git
   local flag="$OUTSIDE/ff-status-error-$1" shim="$OUTSIDE/ff-shim-$1"
-  git clone -q --shared "$FAKEKIT" "$kit" || { fail "kit-guard FF $scenario could not clone the kit"; return; }
+  git clone -q --shared -b main "$FAKEKIT" "$kit" || { fail "kit-guard FF $scenario could not clone the kit"; return; }
   kitguard_ff_history "$kit" "$scenario" > "$OUTSIDE/ff-history-$scenario.log" 2>&1
   setup_rc=$?
   if [ "$setup_rc" -ne 0 ]; then fail "kit-guard FF $scenario could not prepare its history"; return; fi
+  git -C "$kit" switch -q --detach || { fail "kit-guard FF $scenario could not detach the active kit"; return; }
   before="$(git -C "$kit" rev-parse HEAD)"
   want="$(git -C "$kit" rev-parse origin/main)"
   if [[ "$scenario" == dirty-edit || "$scenario" == stationary-error || "$scenario" == root-error ]]; then want="$before"; fi
@@ -6141,7 +6149,7 @@ if [ -e "$flag" ] && [ "\${1:-}" = -C ] && [ "\${2:-}" = "$kit" ]; then
     printf 'changed after the tree read\n' >> "$kit/bin/ff-canary"
     : > "$shim/late-edit"
   fi
-  if [ "$scenario" = root-error ] && [ "\${3:-}" = rev-parse ] && [ "\${4:-}" = --show-toplevel ]; then
+  if [ "$scenario" = root-error ] && [ -e "$shim/root-armed" ] && [ "\${3:-}" = rev-parse ] && [ "\${4:-}" = --show-toplevel ]; then
     : > "$shim/root-read-failed"
     exit 97
   fi
@@ -6175,7 +6183,8 @@ if [ "\$n" -eq 1 ]; then
         env -u GIT_REFLOG_ACTION git -C "$kit" merge -q --ff-only origin/main
       fi
       ;;
-    stationary-error|root-error) : ;;
+    stationary-error) : ;;
+    root-error) : > "$shim/root-armed" ;;
     dirty-edit)
       printf 'edited during the session\n' >> "$kit/docs/ff-journal.md"
       ;;
@@ -6710,12 +6719,14 @@ assert_eq "kit-guard: a dirty name holding a newline is one path — edited agai
 #    run it finally mattered on would scroll past unread. This regime is why the guard compares
 #    the kit root against REPO_ROOT rather than merely asking "did the kit change".
 kitguard_reset
+git -C "$FAKEKIT" switch -q main || exit 1
 kitguard_world "$FAKEKIT"
 kitguard_stub "$FAKEKIT"
 # The kit HEAD this run is LAUNCHED from — read before the run, for the runner_sha probe below.
 KG3_LAUNCH="$(git -C "$FAKEKIT" rev-parse --short HEAD)"
 KG3_ERR="$( cd "$FAKEKIT" && "$FAKEKIT/bin/sdd" run "$MISSION" 2>&1 >/dev/null )"
 KG3_LOG="$(cat "$FAKEKIT/.sdd/logs/$MISSION/pipeline.log" 2>/dev/null || true)"
+git -C "$FAKEKIT" switch -q --detach || exit 1
 assert_eq "kit-guard: a mission whose own repo IS the kit is left alone — the guard must not cry wolf" \
   "moved:1 lines:0 warns:0" \
   "moved:$(kitguard_touched) lines:$(grep -c 'KIT-TOUCHED' <<< "$KG3_LOG") warns:$(grep -c 'changed during' <<< "$KG3_ERR")"
@@ -8096,6 +8107,753 @@ assert_eq "the session is handed the runner's own check of a clean tree" "1" \
 GN7="$OUTSIDE/green-suite-commits"
 NW_TEST="git commit --allow-empty -qm moved" nowork_world "$GN7" "done" '{sha}' 0
 assert_eq "nor one that moved HEAD while it ran" "0 0 no-log" "$(green_note "$GN7" EXEC)"
+
+# The kit and mission are sibling worktrees. The test script and the session both
+# write witnesses outside Git, so a reused result cannot masquerade as an execution.
+suite_reuse_world() {
+  local kit="$1" target="$2" scenario="$3" mission_path="docs/handoffs/$MISSION"
+  local base
+  mkdir -p "$kit"
+  cp -R "$ROOT"/{bin,agents,commands,config,templates} "$kit/"
+  ( cd "$kit" &&
+    git init -q -b main &&
+    git config user.name Fixture &&
+    git config user.email fixture@example.com &&
+    DEFAULT_BRANCH=main ./bin/sdd install >/dev/null &&
+    mkdir -p "$mission_path" docs/qa/{charters,reports} &&
+    printf 'base\n' > file.txt &&
+    printf 'move me\n' > "$mission_path/movable.md" &&
+    printf 'base outside\n' > outside.md &&
+    printf 'charter\n' > docs/qa/charters/c1.md &&
+    git add -A && git commit -qm 'Fixture base' &&
+    git switch -qc journey ) || return 1
+  base="$(git -C "$kit" rev-parse --short HEAD)"
+  (
+    cd "$kit" || exit 1
+    printf '%s\n' '---' "missao: $MISSION" 'branch: journey' 'aprovacao: auto' '---' > "$mission_path/00-missao.md"
+    : > "$mission_path/01-plano.md"
+    cat > "$mission_path/checkpoint.md" <<ROW
+| ID | Incremento | Check (comando → esperado) | Status | Commit |
+|---|---|---|---|---|
+| I1 | Fixture | `true` → 0 | pending | $base |
+ROW
+    cat > .sdd/config.sh <<CFG
+PROJECT_NAME="sdd_agents"
+DEFAULT_BRANCH="main"
+TEST_CMD="bash '$target.check'"
+E2E_CMD=""
+HANDOFF_DIR="docs/handoffs"
+QA_DOCS_PATH="docs/qa"
+JIRA_ENABLED=false
+CFG
+    if [ "$scenario" = e2e ]; then
+      mkdir -p docs/qa/reports
+      printf -- '- **Started:** fixture · **Status:** closed\n' > docs/qa/reports/2026-01-01-r.md
+      printf "E2E_CMD=\"bash '%s.check'\"\nAPP_URL=\"http://127.0.0.1:1\"\n" "$target" >> .sdd/config.sh
+    fi
+    git add -A && git commit -qm 'Fixture mission' && git switch -q --detach main
+  ) || return 1
+  if [[ "$scenario" == project* ]]; then
+    git clone -q -b journey "$kit" "$target" &&
+      git -C "$target" config user.name Fixture &&
+      git -C "$target" config user.email fixture@example.com &&
+      git -C "$target" branch --quiet --no-track main origin/main || return 1
+  else
+    git -C "$kit" worktree add -q "$target" journey || return 1
+  fi
+  cat > "$target.check" <<WITNESS
+#!/usr/bin/env bash
+case "\$SDD_CHECK_TAG" in
+  sdd-session-*) tally='$target.session-calls' ;;
+  *) tally='$target.calls' ;;
+esac
+printf '%s %s\n' "\$(git rev-parse HEAD)" "\$SDD_CHECK_TAG" >> "\$tally"
+case "\$SDD_CHECK_TAG" in
+  *-e2e-*) echo 'fixture E2E failed'; exit 17 ;;
+esac
+echo 'fixture suite executed'
+WITNESS
+}
+
+suite_reuse_stub() {
+  local target="$1"
+  cat > "$OUTSIDE/stub/claude" <<STUB
+#!/usr/bin/env bash
+set -e
+cd "$target"
+mission_path="docs/handoffs/$MISSION"
+case "\$*" in
+  *'You are in phase EXEC'*)
+    phase=EXEC
+    sed -i 's/| pending |/| done |/' "\$mission_path/checkpoint.md"
+    printf -- '---\nfase: EXEC\nstatus: done\n---\n' > "\$mission_path/20-handoff-exec.md"
+    ;;
+  *'You are in phase QA'*)
+    phase=QA
+    printf -- '---\nfase: QA\nstatus: done\ngate: fixture walked the journey\n---\n' > "\$mission_path/30-handoff-qa.md"
+    ;;
+  *'You are in phase REVIEW'*)
+    phase=REVIEW
+    if [[ "\$*" != *'TEST_CMD already ran green on this commit'* ]]; then
+      SDD_CHECK_TAG=sdd-session-review bash "$target.check" > "$target.session-log"
+    fi
+    cat > "\$mission_path/40-review-r1.md" <<MD
+---
+fase: REVIEW
+gate: fixture walked each review criterion
+reviewed_head: \$(git rev-parse HEAD)
+---
+### Overall Grade
+
+$(sed -n '/^| Criterion |/,/^$/p' "$ROOT/templates/review.md" | sed -e 's/<A>/A/g' -e 's/<[^|]*>/clean/g')
+MD
+    ;;
+  *'You are in phase DOCS'*) cat "$STREAM_SAMPLE"; exit 0 ;;
+  *) exit 97 ;;
+esac
+printf '%s\n' "\$*" > "$target.prompt.\$phase"
+git add -A
+git commit -qm "Fixture \$phase"
+git rev-parse HEAD > "$target.head.\$phase"
+cat "$STREAM_SAMPLE"
+STUB
+  chmod +x "$OUTSIDE/stub/claude"
+}
+
+suite_reuse_review_ci() (
+  local kit="$1" target="$2" reviewed="$3" published="$4"
+  local mission="$target/docs/handoffs/$MISSION" stub="$target.ci-stub" before expected observed
+  [ "$reviewed" != "$published" ] &&
+    grep -qxF "reviewed_head: $reviewed" "$mission/40-review-r1.md" || return 1
+  mkdir "$stub" || return 1
+  cat > "$stub/gh" <<'GH' || return 1
+#!/usr/bin/env bash
+case "$*" in
+  'pr view 1 --json headRefOid,mergeable,state')
+    printf '{"headRefOid":"%s","mergeable":"MERGEABLE","state":"OPEN"}\n' "$FIXTURE_CI_HEAD" ;;
+  'repo view --json nameWithOwner -q .nameWithOwner') echo fixture/repo ;;
+  'api user --jq .id') echo 123 ;;
+  "api --method POST repos/fixture/repo/statuses/$FIXTURE_CI_HEAD -f context=local/ci -f state="*)
+    state="${!#}"
+    state="${state#state=}"
+    printf '%s %s\n' "$state" "$FIXTURE_CI_HEAD" >> "$FIXTURE_CI_CALLS"
+    printf '{"context":"local/ci","state":"%s","creator":{"id":123}}\n' "$state" ;;
+  *) exit 97 ;;
+esac
+GH
+  chmod +x "$stub/gh" || return 1
+  before="$(cat "$target.calls")" || return 1
+  PATH="$stub:$PATH" FIXTURE_CI_HEAD="$published" FIXTURE_CI_CALLS="$target.calls" \
+    env -u SDD_CHECK_TAG "$kit/bin/sdd-worker" review-ci "$mission" 1 || return 1
+  expected="$(printf '%s\n' "$before" "pending $published" "$published " "success $published")"
+  observed="$(cat "$target.calls")"
+  if [ "$observed" != "$expected" ]; then
+    printf '  fixture review-ci: expected trace <%s>, got <%s>\n' "$expected" "$observed" >&2
+    return 1
+  fi
+  printf '  fixture review-ci: reviewed=%s published=%s calls=1\n' "$reviewed" "$published"
+)
+
+suite_reuse_journey() {
+  local scenario="$1" expected_calls="$2" expected_reuses="$3" expected_rc="$4" expected_gates="$5"
+  local kit="$OUTSIDE/suite-kit-$scenario" target="$OUTSIDE/suite-run-$scenario"
+  local origin qa_head review_head rc=0 gates notices calls elapsed=0
+  suite_reuse_world "$kit" "$target" "$scenario" || return 1
+  suite_reuse_stub "$target" || return 1
+  local install="$kit"
+  case "$scenario" in
+    project-plain-external) install="$OUTSIDE/suite-plain-external" ;;
+    project-plain-nested)
+      install="$target/.sdd/local-kit"
+      printf '%s\n' '/.sdd/local-kit/' >> "$target/.git/info/exclude" || return 1
+      ;;
+  esac
+  if [ "$install" != "$kit" ]; then
+    mkdir -p "$install" &&
+      cp -R "$kit"/{bin,agents,commands,config,templates} "$install/" &&
+      [ ! -e "$install/.git" ] && [ ! -L "$install/.git" ] &&
+      [ -z "$(git -C "$target" status --porcelain --untracked-files=all --ignore-submodules=none)" ] ||
+      return 1
+  fi
+  mkdir -p "$SDD_STATE_DIR"
+  : > "$LEDGER"
+  local started=$SECONDS
+  (
+    cd "$target" || exit 1
+    if [ "$scenario" = e2e ]; then
+      # Replace only the app's TCP connect, leaving the runner's escalation intact.
+      local tcp_stub="$target.tcp-stub"
+      mkdir -p "$tcp_stub"
+      cat > "$tcp_stub/timeout" <<'TCP'
+#!/usr/bin/env bash
+if [ "${4:-}" = 'exec 3<>"/dev/tcp/$0/$1"' ]; then
+  echo 'Connection refused' >&2
+  exit 1
+fi
+exec "$FIXTURE_TIMEOUT" "$@"
+TCP
+      chmod +x "$tcp_stub/timeout"
+      export FIXTURE_TIMEOUT
+      FIXTURE_TIMEOUT="$(command -v timeout)"
+      export PATH="$tcp_stub:$PATH"
+    fi
+    HOME="$target.home" "$install/bin/sdd" run "$MISSION" --max-phases 3
+  ) > "$target.output" 2>&1 || rc=$?
+  elapsed=$((SECONDS - started))
+  gates="$(rows 'select(.event == "session") | "\(.phase)=\(.gate)"' | paste -sd ' ')"
+  calls="$(grep -c . "$target.calls" 2>/dev/null || true)"
+  notices="$(grep -cF 'reusing TEST_CMD from ' "$target.output")"
+  printf '  fixture %s: %ss rc=%s calls=%s reuse=%s gates=%s\n' "$scenario" "$elapsed" "$rc" "$calls" "$notices" "$gates"
+  cat "$target.calls" 2>/dev/null
+  grep -F 'reusing TEST_CMD from ' "$target.output" || true
+  if [ "$rc $calls $notices $gates" != "$expected_rc $expected_calls $expected_reuses $expected_gates" ]; then
+    cat "$target.output" >&2
+    return 1
+  fi
+  origin="$(cat "$target.head.EXEC")"
+  qa_head="$(cat "$target.head.QA")"
+  grep -qFx 'fixture suite executed' "$target"/.sdd/logs/"$MISSION"/gate-exec-test-*.log || return 1
+  grep -qF "already ran green on this commit, $origin," "$target.prompt.QA" || return 1
+  if [ "$scenario" = eligible ]; then
+    review_head="$(cat "$target.head.REVIEW")"
+    [ "$(cut -d' ' -f1 "$target.calls")" = "$origin" ] &&
+      grep -qF "gate-qa-test: reusing TEST_CMD from $origin for $qa_head" "$target.output" &&
+      grep -qF "gate-review-test: reusing TEST_CMD from $origin for $review_head" "$target.output" &&
+      ! grep -qF 'TEST_CMD already ran green' "$target.prompt.REVIEW" &&
+      grep -qFx "$qa_head sdd-session-review" "$target.session-calls" || return 1
+    printf '  fixture REVIEW session: 1 independent TEST_CMD call at %s\n' "$qa_head"
+    if suite_reuse_review_ci "$kit" "$target" "$qa_head" "$review_head"; then
+      pass "review-ci measures the published head independently of gate reuse"
+    else
+      fail "review-ci measures the published head independently of gate reuse" \
+        "one suite call on $review_head between pending and success" "missing or different review-ci trace"
+      return 1
+    fi
+    local next
+    for next in real dry; do
+      : > "$target.calls"
+      local -a args=(--max-phases 1)
+      [ "$next" = real ] || args+=(--dry-run)
+      ( cd "$target" && "$kit/bin/sdd" run "$MISSION" "${args[@]}" ) > "$target.$next" 2>&1 || return 1
+      [ "$(cut -d' ' -f1 "$target.calls")" = "$review_head" ] &&
+        ! grep -qF 'reusing TEST_CMD from ' "$target.$next" || return 1
+      printf '  fixture %s invocation: 1 new TEST_CMD call at %s\n' "$next" "$review_head"
+    done
+  elif [ "$scenario" = e2e ]; then
+    [ "$(rows 'select(.event == "blocked") | .kind')" = app-down ] &&
+      grep -qF "$qa_head sdd-gate-qa-e2e-" "$target.calls" &&
+      grep -qFx 'fixture E2E failed' "$target"/.sdd/logs/"$MISSION"/gate-qa-e2e-*.log &&
+      grep -qE 'app is down.*gate-qa-e2e-' "$target.output" || return 1
+  elif [ "$install" != "$kit" ]; then
+    review_head="$(cat "$target.head.REVIEW")"
+    [ "$(sed -E 's/-[[:digit:]]{8}-[[:digit:]]{6}-[^ ]+$//' "$target.calls")" = \
+      "$(printf '%s\n' "$origin sdd-gate-exec-test" "$qa_head sdd-gate-qa-test" "$review_head sdd-gate-review-test")" ] &&
+      [ -z "$(rows 'select(.event == "session" and (.kit_sha != null or .runner_sha != null))')" ] ||
+      return 1
+  fi
+}
+
+# Exercise the same gate command reader with changes that would stop an actual
+# session at the hat guard. Each case starts with a fresh proof and Git index.
+suite_reuse_controls() {
+  local kit="$OUTSIDE/suite-kit-eligible" driver="$OUTSIDE/suite-kit-eligible/bin/reuse-probe"
+  local mode target rc failed=0
+  cat > "$kit/bin/sdd-codex" <<'CODEX'
+#!/usr/bin/env bash
+[ "$1" = --sandbox-check ] || exit 97
+printf '%s\n' "${3:-} ${4:-}" >> "$REPO_ROOT.profile"
+bash -c "$2"
+CODEX
+  {
+    sed '$d' "$kit/bin/sdd"
+    cat <<'PROBE'
+
+cd "$1"
+REPO_ROOT="$PWD"
+MISSION="$2"
+HANDOFF_DIR=docs/handoffs
+MISSION_DIR="$REPO_ROOT/$HANDOFF_DIR/$MISSION"
+AUTONOMY_INVOCATION=run
+PHASE_ENGINE=claude
+DRY_RUN=0
+mode="$3"
+calls="$REPO_ROOT.calls"
+mission="$HANDOFF_DIR/$MISSION"
+suite_witness() {
+  git rev-parse HEAD >> "$calls"
+  printf 'fixture executed\n'
+  [ ! -f "$REPO_ROOT.fail" ]
+}
+if [ "$mode" = positive ]; then
+  git switch -qc publisher-fixture
+  sed -i 's/^branch: journey$/branch: publisher-fixture/' "$mission/00-missao.md"
+  git add -A && git commit -qm 'Fixture publisher branch'
+fi
+if [ "$mode" = submodule ]; then
+  command git -c protocol.file.allow=always submodule add -q "$SDD_HOME" dep
+  git config -f .gitmodules submodule.dep.ignore all
+  git add .gitmodules dep
+  git commit -qm 'Fixture submodule'
+fi
+TEST_CMD=suite_witness
+if [ "$mode" = profile ]; then
+  export -f suite_witness
+  export REPO_ROOT calls
+  PHASE_ENGINE=codex
+  CODEX_TEST_LOOPBACK=off
+fi
+if [ "$mode" = during ]; then
+  TEST_CMD='suite_witness; if [ -e "$REPO_ROOT.move" ]; then
+    mv "$REPO_ROOT.move" "$REPO_ROOT.moved"
+    echo during > "$mission/during.md"
+    git add -A && git commit -qm "Fixture moved during TEST_CMD"
+  fi'
+  : > "$REPO_ROOT.move"
+fi
+run_check_cmd "$TEST_CMD" gate-exec-test
+origin="$(cat "$calls")"
+origin_log="$LAST_CHECK_LOG" origin_tag="$LAST_CHECK_TAG"
+
+case "$mode" in
+  outside|mixed|red) echo outside >> file.txt ;;
+  other) mkdir -p "$HANDOFF_DIR/20260102-other"; echo other > "$HANDOFF_DIR/20260102-other/notes.md" ;;
+  prefix) mkdir -p "$mission-extra"; echo other > "$mission-extra/notes.md" ;;
+  rename-in) git mv outside.md "$mission/renamed.md" ;;
+  rename-out) git mv "$mission/movable.md" moved.md ;;
+  divergent) git switch -q --detach HEAD^ ;;
+  empty) git commit --allow-empty -qm 'Fixture empty delta' ;;
+  missing-log) mv "$LAST_CHECK_LOG" "$REPO_ROOT.missing-log" ;;
+esac
+if [ "$mode" != empty ]; then
+  if [ "$mode" != outside ]; then echo docs > "$mission/progress.md"; fi
+  git add -A && git commit -qm 'Fixture gate delta'
+fi
+if [ "$mode" = red ]; then
+  : > "$REPO_ROOT.fail"
+  invalidate_checks
+  rc=0
+  run_check_cmd "$TEST_CMD" gate-qa-test || rc=$?
+  [ "$rc" = 1 ]
+  mv "$REPO_ROOT.fail" "$REPO_ROOT.failed"
+  git show "$origin:file.txt" > file.txt
+  echo post-red >> "$mission/progress.md"
+  git add -A && git commit -qm 'Fixture documentary delta after red'
+fi
+case "$mode" in
+  tracked) echo edit >> file.txt ;;
+  staged) echo edit >> file.txt; git add file.txt ;;
+  untracked) git config status.showUntrackedFiles no; echo edit > untracked.txt ;;
+  submodule) echo edit >> dep/bin/sdd ;;
+  config) TEST_CMD='suite_witness && true' ;;
+  profile) CODEX_TEST_LOOPBACK=on ;;
+  git-error|git-error-inside)
+    git() {
+      if [ "${3:-}" = diff ] && [ "${4:-}" = --quiet ] &&
+        { [ "$mode" = git-error ] || [[ "${!#}" != *exclude* ]]; }; then return 128; fi
+      command git "$@"
+    } ;;
+esac
+invalidate_checks
+run_check_cmd "$TEST_CMD" gate-review-test
+head="$(git rev-parse HEAD)"
+printf '  fixture %s: rc=0 calls=%s origin=%s HEAD=%s\n' "$mode" "$(wc -l < "$calls")" "$origin" "$head"
+case "$mode" in
+  positive)
+    [ "$(cat "$calls")" = "$origin" ]
+    [ "$LAST_CHECK_LOG" = "$origin_log" ] && [ "$LAST_CHECK_TAG" = "$origin_tag" ] || exit 1
+    [ -z "$(green_suite_note REVIEW)" ]
+    # The publisher runs an independent suite, then records the commit it measured.
+    invalidate_checks
+    run_check_cmd "$TEST_CMD" publisher-test
+    verified_head="$(tail -1 "$calls")"
+    [ "$(wc -l < "$calls")" = 2 ] && [ "$verified_head" = "$head" ] || exit 1
+    url=https://github.com/fixture/repo/pull/1
+    gh() {
+      [ "$1 $2" = "pr view" ] || return 97
+      printf '%s\nOPEN\n%s\n' "$url" "$(git rev-parse HEAD)"
+    }
+    printf -- '---\nfase: PR\npr_url: %s\nverified_head: %s\n---\n' "$url" "$verified_head" > "$mission/50-pr.md"
+    git add -A && git commit -qm 'Fixture publisher evidence'
+    gate_PR || { printf '%s\n' "$GATE_WHY" >&2; exit 1; }
+    echo outside >> file.txt
+    git add -A && git commit -qm 'Fixture unmeasured publisher change'
+    if gate_PR; then exit 1; fi
+    [[ "$GATE_WHY" == *'file.txt changed between verified_head'* ]] || { printf '%s\n' "$GATE_WHY" >&2; exit 1; }
+    printf '  fixture publisher: measured %s, accepted mission delta, rejected external change\n' "$verified_head"
+    ;;
+  profile)
+    [ "$(cat "$REPO_ROOT.profile")" = $' \n--qa-host 127.0.0.1' ] &&
+      [ "$(wc -l < "$calls")" = 2 ] && [ "$(tail -1 "$calls")" = "$head" ] ;;
+  red)
+    [ "$(wc -l < "$calls")" = 3 ] && [ "$(tail -1 "$calls")" = "$head" ] &&
+      [ "$LAST_CHECK_LOG" != "$origin_log" ] ;;
+  *)
+    [ "$(wc -l < "$calls")" = 2 ] && [ "$(tail -1 "$calls")" = "$head" ] &&
+      [ "$LAST_CHECK_LOG" != "$origin_log" ] ;;
+esac
+PROBE
+  } > "$driver"
+  for mode in positive outside other prefix mixed rename-in rename-out divergent empty     git-error git-error-inside tracked staged untracked submodule during config profile missing-log red; do
+    target="$OUTSIDE/suite-control-$mode"
+    git -C "$kit" worktree add -q --detach "$target" journey || return 1
+    rc=0
+    bash "$driver" "$target" "$MISSION" "$mode" || rc=$?
+    if [ "$rc" != 0 ]; then
+      printf '  fixture %s failed with rc=%s\n' "$mode" "$rc" >&2
+      failed=1
+    fi
+  done
+  return "$failed"
+}
+
+echo "== kit gates reuse the last measured suite within one run =="
+suite_reuse_ok=true
+suite_reuse_journey eligible 1 2 0 'EXEC=pass QA=pass REVIEW=pass' || suite_reuse_ok=false
+suite_reuse_journey project 3 0 0 'EXEC=pass QA=pass REVIEW=pass' || suite_reuse_ok=false
+suite_reuse_journey e2e 2 1 3 'EXEC=pass QA=fail' || suite_reuse_ok=false
+suite_reuse_controls || suite_reuse_ok=false
+assert_eq "kit gates reuse only a clean mission delta in one run" true "$suite_reuse_ok"
+plain_suite_ok=true
+suite_reuse_journey project-plain-external 3 0 0 'EXEC=pass QA=pass REVIEW=pass' || plain_suite_ok=false
+suite_reuse_journey project-plain-nested 3 0 0 'EXEC=pass QA=pass REVIEW=pass' || plain_suite_ok=false
+assert_eq "nested plain kit uses fresh project gate tests" true "$plain_suite_ok"
+
+# One Git origin built from the runner under test. The stub witnesses the
+# actual template grant, the selected agent, and every process admission.
+kit_pin_probe() (
+  set -Ee
+  trap 'printf "pin fixture stopped at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
+  local origin_mode="$1" world="$OUTSIDE/pin-$1" kit target linked cmd rc
+  local base initial_short identity copy next next_short next_copy rev entered start stops
+  kit="$world/origin"
+  mkdir -p "$world"/{home,stub,witness/{project,linked,close}}
+  export HOME="$world/home" SDD_STATE_DIR="$world/state" PATH="$world/stub:$PATH"
+  mkdir -p "$SDD_STATE_DIR"
+  git clone -q -b main "$FAKEKIT" "$kit"
+  cp -p "$ROOT/bin/sdd" "$kit/bin/sdd"
+  git -C "$kit" config user.name Fixture
+  git -C "$kit" config user.email fixture@example.com
+  printf 'base journal\n' > "$kit/TODO.md"
+  git -C "$kit" add bin/sdd TODO.md
+  git -C "$kit" commit -qm 'Fixture journal'
+  if [ "$origin_mode" = detached ]; then
+    git -C "$kit" switch -q --detach
+    test -d "$kit/.git"
+    rc=0
+    git -C "$kit" symbolic-ref --quiet HEAD >/dev/null || rc=$?
+    test "$rc" = 1
+  fi
+  base="$(git -C "$kit" rev-parse HEAD)"
+  initial_short="$(git -C "$kit" rev-parse --short HEAD)"
+  rev="$(git -C "$kit" log -1 --first-parent --format=%h HEAD -- bin agents templates config)"
+  identity="$(printf '%s' "$kit/.git" | sha256sum)"
+  copy="$HOME/.cache/sdd/kits/${identity%% *}/$base"
+  target="$world/project"
+  linked="$world/linked"
+  kitguard_world "$target" "$kit"
+  kitguard_world "$linked" "$kit"
+  ln -sfn "$kit/agents/sdd-executor.md" "$linked/.claude/agents/sdd-executor.md"
+
+  export PIN_WITNESS="$world/witness"
+  cat > "$world/stub/claude" <<STUB
+#!/usr/bin/env bash
+set -euo pipefail
+witness="\$PIN_WITNESS/\${PWD##*/}"
+n=1
+if [ -f "\$witness"/sessions ]; then n=\$((\$(cat "\$witness"/sessions) + 1)); fi
+printf '%s\\n' "\$n" > "\$witness"/sessions
+printf '%s\\n' "\$@" > "\$witness"/args
+if [ "\$PWD" = '$target' ] && [ "\$n" -eq 1 ]; then
+  printf 'journal edited during execution\\n' >> '$kit/TODO.md'
+elif [ '$origin_mode' = branch ] && [ "\$PWD" = '$target' ] && [ "\$n" -eq 2 ]; then
+  git -C '$kit' add TODO.md
+  git -C '$kit' commit -qm 'Fixture journal update'
+fi
+if [ -e "\$witness"/edit-agent ] && [ "\$n" -eq 3 ]; then
+  printf 'divergent agent\\n' >> '$kit/agents/sdd-executor.md'
+fi
+if [ -e "\$witness"/hold ]; then
+  : > "\$witness"/ready
+  deadline=\$((SECONDS + 60))
+  until [ -e "\$witness"/release ]; do
+    if [ "\$SECONDS" -ge "\$deadline" ]; then echo 'pin fixture release timed out' >&2; exit 98; fi
+    sleep 0.1
+  done
+fi
+if [ -e "\$witness"/mutate ]; then
+  for arg in "\$@"; do
+    case "\$arg" in
+      Read\(//*'/templates/**)')
+        active="\${arg#Read(/}"
+        printf 'active copy edited during execution\\n' >> "\${active%/templates/**)}/TODO.md"
+        ;;
+    esac
+  done
+fi
+cat '$STREAM_SAMPLE'
+STUB
+  chmod +x "$world/stub/claude"
+  printf 'already dirty before execution\n' >> "$kit/TODO.md"
+  ( cd "$target" && "$kit/bin/sdd" run "$MISSION" --help ) > "$world/help.log" 2>&1
+  ( cd "$target" && "$kit/bin/sdd" run "$MISSION" --dry-run ) > "$world/dry-run.log" 2>&1
+  ( cd "$target" && "$kit/bin/sdd" status "$MISSION" --no-gates ) > "$world/status.log" 2>&1
+  test ! -e "$HOME/.cache/sdd/kits"
+  test ! -e "$PIN_WITNESS/project/sessions"
+  # No progress is intentional. The old runner stops after one session with
+  # KIT-TOUCHED. A pinned run reaches the ordinary two-session no-progress stop.
+  rc=0 start=$SECONDS
+  ( cd "$target" && timeout -k 5 90 "$kit/bin/sdd" run "$MISSION" ) > "$world/origin-edit.log" 2>&1 || rc=$?
+  entered="$(cat "$PIN_WITNESS/project/sessions" 2>/dev/null || printf 0)"
+  stops="$(grep -cF '  KIT-TOUCHED  ' "$target/.sdd/logs/$MISSION/pipeline.log" || true)"
+  printf 'pin %s origin edit: rc=%s sessions=%s kit-touched=%s sha=%s duration=%ss\n' \
+    "$origin_mode" "$rc" "$entered" "$stops" "$base" "$((SECONDS-start))"
+  if [ "$rc $entered $stops" != '3 2 0' ]; then
+    cat "$world/origin-edit.log" >&2
+    return 1
+  fi
+  if [ "$origin_mode" = detached ]; then
+    test "$(git -C "$kit" rev-parse HEAD)" = "$base"
+    grep -qxF 'already dirty before execution' "$kit/TODO.md"
+    grep -qxF 'journal edited during execution' "$kit/TODO.md"
+    jq -es 'any(.[]; .event == "blocked" and .kind == "no-progress")' \
+      "$SDD_STATE_DIR/autonomy-log.jsonl" > /dev/null
+    pass "detached primary origin edit leaves the project run uninterrupted"
+  fi
+  test "$(grep -cF "Pinned kit $base at $copy" "$world/origin-edit.log")" = 1
+  grep -qxF "Read(/$copy/templates/**)" "$PIN_WITNESS/project/args"
+  grep -qxF -- '--agent' "$PIN_WITNESS/project/args"
+  grep -qxF 'sdd-executor' "$PIN_WITNESS/project/args"
+  ! grep -qF "Read(/$kit/" "$PIN_WITNESS/project/args"
+  test "$(git -C "$copy" rev-parse HEAD)" = "$base"
+  test "$(git -C "$copy" status --porcelain --untracked-files=all)" = ''
+  test "$(git -C "$copy" show HEAD:TODO.md)" = "$(cat "$copy/TODO.md")"
+  jq -es --arg sha "$initial_short" --arg rev "$rev" --arg repo "$target" '
+    map(select(.event == "session")) | length == 2 and all(
+      .kit_sha == $sha and .runner_sha == $sha and .kit_rev == $rev and
+      .kit_dirty == false and .kit_rev_dirty == false and .repo == $repo)' \
+    "$SDD_STATE_DIR/autonomy-log.jsonl" > /dev/null
+
+  if [ "$origin_mode" = detached ]; then
+    pass "detached primary kit uses a clean managed copy"
+    return 0
+  fi
+
+  # A newer origin commit creates a single cold copy under concurrent admission.
+  # Hold the first project open and also probe the checkout lock while it is held.
+  next="$(git -C "$kit" rev-parse HEAD)"
+  test "$next" != "$base"
+  next_short="$(git -C "$kit" rev-parse --short HEAD)"
+  next_copy="${copy%/*}/$next"
+  : > "$PIN_WITNESS/project/hold"
+  local first second first_rc=0 second_rc=0 busy_rc=0 deadline
+  ( cd "$target" && timeout -k 5 90 "$kit/bin/sdd" retry "$MISSION" ) > "$world/retry.log" 2>&1 &
+  first=$!
+  ( cd "$linked" && timeout -k 5 90 "$kit/bin/sdd" run "$MISSION" ) > "$world/linked.log" 2>&1 &
+  second=$!
+  deadline=$((SECONDS + 60))
+  until [ -e "$PIN_WITNESS/project/ready" ]; do
+    if ! kill -0 "$first" 2>/dev/null || [ "$SECONDS" -ge "$deadline" ]; then break; fi
+    sleep 0.1
+  done
+  if [ -e "$PIN_WITNESS/project/ready" ]; then
+    ( cd "$target" && timeout -k 5 15 "$kit/bin/sdd" close "$MISSION" ) > "$world/busy.log" 2>&1 || busy_rc=$?
+  fi
+  : > "$PIN_WITNESS/project/release"
+  wait "$first" || first_rc=$?
+  wait "$second" || second_rc=$?
+  printf 'pin concurrent cold copy: retry=%s run=%s same checkout=%s sha=%s\n' "$first_rc" "$second_rc" "$busy_rc" "$next"
+  test "$first_rc $second_rc $busy_rc" = '3 3 75'
+  grep -qF 'CHECKOUT-BUSY' "$world/busy.log"
+  grep -qxF "Read(/$next_copy/templates/**)" "$PIN_WITNESS/project/args"
+  grep -qxF "Read(/$next_copy/templates/**)" "$PIN_WITNESS/linked/args"
+  test "$(cat "$PIN_WITNESS/linked/sessions")" = 2
+  test "$(git -C "$kit" worktree list --porcelain | awk -v path="$next_copy" '$0 == "worktree " path {n++} END {print n+0}')" = 1
+  test "$(git -C "$next_copy" status --porcelain --untracked-files=all)" = ''
+  jq -es --arg sha "$next_short" --arg rev "$rev" '
+    map(select(.event == "session" and .kit_sha == $sha)) | length == 3 and all(
+      .runner_sha == $sha and .kit_rev == $rev and .kit_dirty == false and .kit_rev_dirty == false)' \
+    "$SDD_STATE_DIR/autonomy-log.jsonl" > /dev/null
+
+  ( cd "$target" && "$kit/bin/sdd" close "$MISSION" ) > "$world/close-no-jira.log" 2>&1
+  grep -qF 'JIRA_ENABLED=false' "$world/close-no-jira.log"
+  grep -qF "$next_copy" "$world/close-no-jira.log"
+  test "$(cat "$PIN_WITNESS/project/sessions")" = 3
+
+  # CLOSE has its own provider path. Measure it with a behavior revision, a
+  # merged PR and a Jira status that becomes Done only after the stub ran.
+  local close_target="$world/close" new_sha new_short new_copy
+  kitguard_world "$close_target" "$kit"
+  sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$close_target/.sdd/config.sh"
+  printf '%s\n' '---' 'issue: FIX-1' '---' > "$close_target/docs/handoffs/$MISSION/10-ticket.md"
+  printf '%s\n' '---' 'pr_url: https://example.invalid/pull/1' '---' > "$close_target/docs/handoffs/$MISSION/50-pr.md"
+  local close_head
+  close_head="$(git -C "$close_target" rev-parse HEAD)"
+  printf '# fixture behavior update\n' >> "$kit/bin/sdd-link-agents"
+  git -C "$kit" add bin/sdd-link-agents
+  git -C "$kit" commit -qm 'Fixture behavior update'
+  new_sha="$(git -C "$kit" rev-parse HEAD)"
+  new_short="$(git -C "$kit" rev-parse --short HEAD)"
+  new_copy="${copy%/*}/$new_sha"
+  cat > "$world/stub/gh" <<STUB
+#!/usr/bin/env bash
+[ "\$1 \$2" = 'pr view' ] || exit 97
+printf '%s\\n' MERGED '$close_head'
+STUB
+  cat > "$world/stub/acli" <<'STUB'
+#!/usr/bin/env bash
+[ "$1 $2 $3" = 'jira workitem search' ] || exit 97
+if [ -f "$PIN_WITNESS/close/sessions" ]; then printf '[{"key":"FIX-1"}]\n'; else printf '[]\n'; fi
+STUB
+  chmod +x "$world/stub/gh" "$world/stub/acli"
+  ( cd "$close_target" && "$kit/bin/sdd" close "$MISSION" ) > "$world/close-jira.log" 2>&1
+  test "$(cat "$PIN_WITNESS/close/sessions")" = 1
+  grep -qxF "Read(/$new_copy/templates/**)" "$PIN_WITNESS/close/args"
+  if grep -qxF -- '--agent' "$PIN_WITNESS/close/args"; then return 1; fi
+  jq -es --arg sha "$new_short" --arg repo "$close_target" '
+    map(select(.event == "close" and .verified == true)) | length == 1 and all(
+      .kit_sha == $sha and .runner_sha == $sha and .kit_rev == $sha and
+      .kit_dirty == false and .kit_rev_dirty == false and .repo == $repo)' \
+    "$SDD_STATE_DIR/autonomy-log.jsonl" > /dev/null
+
+  # Return the origin to the previous commit to exercise divergence against
+  # the same cached copy. Leave the behavior commit as the last fetched ref.
+  git -C "$kit" update-ref refs/remotes/origin/main "$new_sha"
+  git -C "$kit" reset -q --hard "$next"
+  git -C "$kit" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+
+  : > "$PIN_WITNESS/linked/edit-agent"
+  rc=0
+  ( cd "$linked" && "$kit/bin/sdd" run "$MISSION" ) > "$world/divergent-inline.log" 2>&1 || rc=$?
+  test "$rc" = 1
+  grep -qF 'linked agent sdd-executor' "$world/divergent-inline.log"
+  test "$(cat "$PIN_WITNESS/linked/sessions")" = 3
+  for cmd in run retry; do
+    rc=0
+    ( cd "$linked" && "$kit/bin/sdd" "$cmd" "$MISSION" ) > "$world/divergent-$cmd.log" 2>&1 || rc=$?
+    test "$rc" = 1
+    grep -qF 'linked agent sdd-executor' "$world/divergent-$cmd.log"
+    test "$(cat "$PIN_WITNESS/linked/sessions")" = 3
+  done
+  ln -sfn "$kit/agents/absent.md" "$linked/.claude/agents/sdd-executor.md"
+  rc=0
+  ( cd "$linked" && "$kit/bin/sdd" run "$MISSION" ) > "$world/broken-link.log" 2>&1 || rc=$?
+  test "$rc" = 1
+  grep -qF 'linked agent sdd-executor' "$world/broken-link.log"
+  test "$(cat "$PIN_WITNESS/linked/sessions")" = 3
+
+  # The regular agent in the first project still reaches the active-copy guard.
+  : > "$PIN_WITNESS/project/mutate"
+  rc=0
+  ( cd "$target" && "$kit/bin/sdd" run "$MISSION" ) > "$world/active-edit.log" 2>&1 || rc=$?
+  test "$rc" = 3
+  test "$(cat "$PIN_WITNESS/project/sessions")" = 4
+  grep -qF KIT-TOUCHED "$target/.sdd/logs/$MISSION/pipeline.log"
+  test "$(grep -cF 'commit(s) behind origin/main in kit behavior paths' "$world/active-edit.log")" = 1
+  grep -qF 'what changed: paths:  M TODO.md' "$world/active-edit.log"
+
+  # A later command finds the dirty copy and refuses it at admission.
+  # A changed HOME must not relabel the executable as a manual installation.
+  mkdir -p "$world/other-home"
+  rc=0
+  ( cd "$target" && HOME="$world/other-home" "$next_copy/bin/sdd" retry "$MISSION" ) \
+    > "$world/direct-dirty-copy.log" 2>&1 || rc=$?
+  test "$rc" = 1
+  grep -qF "cannot verify the pinned kit at $next_copy" "$world/direct-dirty-copy.log"
+  test "$(cat "$PIN_WITNESS/project/sessions")" = 4
+
+  rc=0
+  ( cd "$target" && "$kit/bin/sdd" retry "$MISSION" ) > "$world/dirty-copy.log" 2>&1 || rc=$?
+  test "$rc" = 1
+  grep -qF "$next_copy" "$world/dirty-copy.log"
+  test "$(cat "$PIN_WITNESS/project/sessions")" = 4
+  grep -qxF 'active copy edited during execution' "$next_copy/TODO.md"
+  local clone="$world/second-clone" clone_identity clone_copy
+  git clone -q -b main "$kit" "$clone"
+  clone_identity="$(printf '%s' "$clone/.git" | sha256sum)"
+  clone_copy="$HOME/.cache/sdd/kits/${clone_identity%% *}/$next"
+  ( cd "$target" && "$clone/bin/sdd" close "$MISSION" ) > "$world/second-clone.log" 2>&1
+  grep -qF "$clone_copy" "$world/second-clone.log"
+  test "$(git -C "$clone_copy" rev-parse HEAD)" = "$next"
+  test "$(git -C "$clone_copy" rev-parse --path-format=absolute --git-common-dir)" = "$clone/.git"
+  git -C "$clone" reset -q --hard "$base"
+  # A redirected cache entry and an unrelated clone must never share a copy.
+  local redirected_copy="${clone_copy%/*}/$base"
+  ln -s "$copy" "$redirected_copy"
+  rc=0
+  ( cd "$target" && "$clone/bin/sdd" retry "$MISSION" ) > "$world/redirected-copy.log" 2>&1 || rc=$?
+  test "$rc" = 1
+  test -L "$redirected_copy"
+  grep -qF "$redirected_copy" "$world/redirected-copy.log"
+  test "$(cat "$PIN_WITNESS/project/sessions")" = 4
+
+  local manual="$world/manual" clean_target="$world/manual-clean" dirty_target="$world/manual-dirty"
+  local worktrees
+  git -C "$kit" worktree add -q --detach "$manual" "$base"
+  worktrees="$(git -C "$kit" worktree list --porcelain)"
+  kitguard_world "$clean_target" "$kit"
+  kitguard_world "$dirty_target" "$kit"
+  mkdir -p "$PIN_WITNESS"/{manual-clean,manual-dirty}
+  rc=0 start=$SECONDS
+  ( cd "$clean_target" && timeout -k 5 30 "$manual/bin/sdd" run "$MISSION" --max-phases 1 ) \
+    > "$world/manual-clean.log" 2>&1 || rc=$?
+  entered="$(cat "$PIN_WITNESS/manual-clean/sessions" 2>/dev/null || printf 0)"
+  printf 'manual kit clean: rc=%s sessions=%s sha=%s duration=%ss\n' "$rc" "$entered" "$base" "$((SECONDS-start))"
+  test "$rc $entered" = '0 1'
+  grep -qxF "Read(/$manual/templates/**)" "$PIN_WITNESS/manual-clean/args"
+  test "$(git -C "$kit" worktree list --porcelain)" = "$worktrees"
+  jq -es --arg repo "$clean_target" --arg sha "$initial_short" '
+    map(select(.event == "session" and .repo == $repo)) | length == 1 and all(
+      .kit_sha == $sha and .runner_sha == $sha and .kit_dirty == false)' \
+    "$SDD_STATE_DIR/autonomy-log.jsonl" > /dev/null
+  pass "clean manual kit admits a project run without another copy"
+
+  ln -sfn "$kit/agents/sdd-executor.md" "$dirty_target/.claude/agents/sdd-executor.md"
+  rc=0
+  ( cd "$dirty_target" && timeout -k 5 30 "$manual/bin/sdd" run "$MISSION" --max-phases 1 ) \
+    > "$world/manual-linked.log" 2>&1 || rc=$?
+  test "$rc" = 1
+  grep -qF 'linked agent sdd-executor' "$world/manual-linked.log"
+  test ! -e "$PIN_WITNESS/manual-dirty/sessions"
+  pass "clean manual kit refuses a divergent linked agent"
+
+  printf 'uncommitted change in manual kit\n' >> "$manual/TODO.md"
+  rc=0 start=$SECONDS
+  ( cd "$dirty_target" && timeout -k 5 30 "$manual/bin/sdd" run "$MISSION" --max-phases 1 ) \
+    > "$world/manual-dirty.log" 2>&1 || rc=$?
+  entered="$(cat "$PIN_WITNESS/manual-dirty/sessions" 2>/dev/null || printf 0)"
+  local dirty_rows
+  dirty_rows="$(jq -s --arg repo "$dirty_target" 'map(select(.event == "session" and .repo == $repo)) | length' \
+    "$SDD_STATE_DIR/autonomy-log.jsonl")"
+  printf 'manual kit dirty: rc=%s sessions=%s ledger=%s sha=%s duration=%ss\n' \
+    "$rc" "$entered" "$dirty_rows" "$base" "$((SECONDS-start))"
+  if [ "$rc $entered $dirty_rows" != '1 0 0' ] ||
+    ! grep -qF "manual kit worktree at $manual has uncommitted changes" "$world/manual-dirty.log"; then
+    cat "$world/manual-dirty.log" >&2
+    return 1
+  fi
+  test "$(git -C "$manual" status --porcelain --untracked-files=all)" = ' M TODO.md'
+  test "$(git -C "$kit" worktree list --porcelain)" = "$worktrees"
+  pass "dirty manual kit is refused before a project session"
+
+  printf 'pin refusals: divergent inline retry and fresh sessions=0 dirty or redirected copy sessions=0 active copy edits=1 stop=KIT-TOUCHED\n'
+  printf 'pin close: Jira off rc=0 and sessions=0, Jira on rc=0 and sessions=1, behavior sha=%s\n' "$new_sha"
+)
+
+echo "== project kit selection =="
+kit_pin_probe branch
+kit_pin_rc=$?
+pin_grant_rc=0
+if pin_grant_output="$(python3 -B "$ROOT/tests/check-worker-admission.py" "$ROOT" grant 2>&1)"; then
+  pass "pinned kit preserves the delegated grant through coordinated admission"
+else
+  pin_grant_rc=$?
+  fail "pinned kit preserves the delegated grant through coordinated admission" \
+    "a coordinated session on the managed copy with the authorized cap and refusals after grant changes" \
+    "$pin_grant_output"
+fi
+assert_eq "project runs pin one clean kit and guard linked agents" "0 0" "$kit_pin_rc $pin_grant_rc"
+kit_pin_probe detached
+assert_eq "detached primary kit scenario completed" 0 "$?"
 
 echo "== no-work: an unreadable checkpoint cell stops the line before any session =="
 # The incident, in its unrecoverable variant: a `done` row whose Commit cell names a commit that

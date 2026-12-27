@@ -113,3 +113,33 @@ pool_stop() {
   for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "${all[@]}" 2>/dev/null || return 0; sleep 0.2; done
   kill -KILL "${all[@]}" 2>/dev/null || true
 }
+
+# pool_kept <root> — private directory for this checkout's suite output.
+pool_kept() {
+  local base="/tmp/.sdd-suite-$EUID" root key kept
+  root="$(CDPATH='' cd -- "$1" && pwd -P)" || return 1
+  key="$(printf '%s' "$root" | sha256sum)" || return 1
+  mkdir -m 700 -- "$base" 2>/dev/null || true
+  [ -d "$base" ] && [ ! -L "$base" ] && [ -O "$base" ] && [ -w "$base" ] &&
+    [ "$(stat -c %a -- "$base")" = 700 ] || return 1
+  kept="$base/${key%% *}"
+  [ ! -L "$kept" ] || return 1
+  if [ -e "$kept" ]; then
+    [ -d "$kept" ] && [ -O "$kept" ] && [ -w "$kept" ] &&
+      [ "$(stat -c %a -- "$kept")" = 700 ] || return 1
+  fi
+  printf '%s\n' "$kept"
+}
+
+# The one capture there is. Two mean that suites started together: neither answers.
+pool_kept_run() {
+  local -a runs=("$1"/run.*)
+  [ "${#runs[@]}" = 1 ] && [ -d "${runs[0]}" ] && [ ! -L "${runs[0]}" ] && printf '%s\n' "${runs[0]}"
+}
+
+# A Git error leaves no proof of a clean commit.
+pool_clean_commit() {
+  local dirt
+  dirt="$(GIT_OPTIONAL_LOCKS=0 git -C "$1" status --porcelain --untracked-files=all --ignore-submodules=none 2>/dev/null)" &&
+    [ -z "$dirt" ] && git -C "$1" rev-parse --verify --quiet HEAD
+}
