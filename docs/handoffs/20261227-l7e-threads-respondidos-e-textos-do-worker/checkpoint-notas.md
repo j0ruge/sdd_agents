@@ -145,3 +145,4 @@
 - 2026-12-27 15:36 · `R2` · R2 sabotage: omitida o fecho do grupo da reformatação (linha 4855) → Bash recusou a sintaxe
 - 2026-12-27 15:36 · `R2` · Verificação em cópia limpa do commit. O isolamento de Git dos sensores retira o apontamento para o Git gravável do harness na árvore original.
 - 2026-12-27 15:36 · `R2` · Verde em `e884ae3e`: `nice -n 10 bash tests/run-all.sh` retornou 0 em 678 s, com 197 provas do worker. O leitor idêntico ao do runtime confirmou cinco Checks em 49 s. R2 retornou `0 1 1`.
+- 2026-12-27 15:49 · `QA` · Revalidação após R2 em `009c62cd`: suíte verde do runner com 197 provas do worker, recorte de 12 provas sem falhas e cinco Checks verdes. F1 retornou `0 1 0` e o replay confirmou PR integrado e `sdd close` em `run` e `status`.
