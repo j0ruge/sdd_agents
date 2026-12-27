@@ -1061,6 +1061,7 @@ run_check_cmd() {
   case "$label" in
     gate-exec-test|gate-qa-test|gate-review-test)
       if [ "$AUTONOMY_INVOCATION" = run ] && [ "$DRY_RUN" != 1 ] && [ -n "$MISSION" ] &&
+        [[ -e "$SDD_HOME/.git" || -L "$SDD_HOME/.git" ]] &&
         repo_git="$(git_common_dir_abs "$REPO_ROOT")" && [ -n "$repo_git" ] &&
         kit_git="$(git_common_dir_abs "$SDD_HOME")" && [ "$repo_git" = "$kit_git" ]; then
         scope="${HANDOFF_DIR%/}/$(mission_id "$MISSION")"

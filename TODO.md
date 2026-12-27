@@ -342,7 +342,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — found by `Claude` no lançamento da missão `20261221-l8a-os-reincidentes` (2026-12-22)
 
 - [ ] **Duas tabelas completas em itens seguidos de lista fazem o leitor da DOCS recusar à toa** —
-  `bin/sdd:2563` (`docs_checklist_rows`) — a segunda tabela é lida como continuação da primeira, e o cabeçalho
+  `bin/sdd:2601` (`docs_checklist_rows`) — a segunda tabela é lida como continuação da primeira, e o cabeçalho
   dela vira um status inválido. Nada pendente escapa. Aceito pelo dono em 2026-12-24 como limite do L8a. Direção:
   o marcador de lista encerra a tabela anterior.
   Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md`

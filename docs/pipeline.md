@@ -147,11 +147,12 @@ by watching `tail -F`. The key is documented in `config/schema.md`.
 ### When gates reuse a green suite
 
 During one real `sdd run` of a kit mission, the EXEC, QA and REVIEW gates can use the last
-successful `TEST_CMD` from that process. The kit and mission must share a Git common directory,
-and the suite must have started and ended on the same clean commit. Reuse requires the same command
-and execution context, a readable original log and a clean descendant whose nonempty diff is
-confined to the current mission's handoff directory. A rename across that boundary counts on
-both sides. Ignored files are outside the Git cleanliness check.
+successful `TEST_CMD` from that process. The kit installation must have its own `.git` marker and
+share a Git common directory with the mission. The suite must have started and ended on the same
+clean commit. Reuse requires the same command and execution context, a readable original log
+and a clean descendant whose nonempty diff is confined to the current mission's handoff
+directory. A rename across that boundary counts on both sides. Ignored files are outside the
+Git cleanliness check.
 
 The gate prints the measured SHA, the SHA it is serving and the original log. The measured SHA
 remains the reference for the next comparison. A new real suite invalidates the earlier result

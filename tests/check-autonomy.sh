@@ -8153,7 +8153,7 @@ CFG
     fi
     git add -A && git commit -qm 'Fixture mission' && git switch -q --detach main
   ) || return 1
-  if [ "$scenario" = project ]; then
+  if [[ "$scenario" == project* ]]; then
     git clone -q -b journey "$kit" "$target" &&
       git -C "$target" config user.name Fixture &&
       git -C "$target" config user.email fixture@example.com &&
@@ -8260,6 +8260,21 @@ suite_reuse_journey() {
   local origin qa_head review_head rc=0 gates notices calls elapsed=0
   suite_reuse_world "$kit" "$target" "$scenario" || return 1
   suite_reuse_stub "$target" || return 1
+  local install="$kit"
+  case "$scenario" in
+    project-plain-external) install="$OUTSIDE/suite-plain-external" ;;
+    project-plain-nested)
+      install="$target/.sdd/local-kit"
+      printf '%s\n' '/.sdd/local-kit/' >> "$target/.git/info/exclude" || return 1
+      ;;
+  esac
+  if [ "$install" != "$kit" ]; then
+    mkdir -p "$install" &&
+      cp -R "$kit"/{bin,agents,commands,config,templates} "$install/" &&
+      [ ! -e "$install/.git" ] && [ ! -L "$install/.git" ] &&
+      [ -z "$(git -C "$target" status --porcelain --untracked-files=all --ignore-submodules=none)" ] ||
+      return 1
+  fi
   mkdir -p "$SDD_STATE_DIR"
   : > "$LEDGER"
   local started=$SECONDS
@@ -8282,7 +8297,7 @@ TCP
       FIXTURE_TIMEOUT="$(command -v timeout)"
       export PATH="$tcp_stub:$PATH"
     fi
-    HOME="$target.home" "$kit/bin/sdd" run "$MISSION" --max-phases 3
+    HOME="$target.home" "$install/bin/sdd" run "$MISSION" --max-phases 3
   ) > "$target.output" 2>&1 || rc=$?
   elapsed=$((SECONDS - started))
   gates="$(rows 'select(.event == "session") | "\(.phase)=\(.gate)"' | paste -sd ' ')"
@@ -8329,6 +8344,12 @@ TCP
       grep -qF "$qa_head sdd-gate-qa-e2e-" "$target.calls" &&
       grep -qFx 'fixture E2E failed' "$target"/.sdd/logs/"$MISSION"/gate-qa-e2e-*.log &&
       grep -qE 'app is down.*gate-qa-e2e-' "$target.output" || return 1
+  elif [ "$install" != "$kit" ]; then
+    review_head="$(cat "$target.head.REVIEW")"
+    [ "$(sed -E 's/-[[:digit:]]{8}-[[:digit:]]{6}-[^ ]+$//' "$target.calls")" = \
+      "$(printf '%s\n' "$origin sdd-gate-exec-test" "$qa_head sdd-gate-qa-test" "$review_head sdd-gate-review-test")" ] &&
+      [ -z "$(rows 'select(.event == "session" and (.kit_sha != null or .runner_sha != null))')" ] ||
+      return 1
   fi
 }
 
@@ -8492,6 +8513,10 @@ suite_reuse_journey project 3 0 0 'EXEC=pass QA=pass REVIEW=pass' || suite_reuse
 suite_reuse_journey e2e 2 1 3 'EXEC=pass QA=fail' || suite_reuse_ok=false
 suite_reuse_controls || suite_reuse_ok=false
 assert_eq "kit gates reuse only a clean mission delta in one run" true "$suite_reuse_ok"
+plain_suite_ok=true
+suite_reuse_journey project-plain-external 3 0 0 'EXEC=pass QA=pass REVIEW=pass' || plain_suite_ok=false
+suite_reuse_journey project-plain-nested 3 0 0 'EXEC=pass QA=pass REVIEW=pass' || plain_suite_ok=false
+assert_eq "nested plain kit uses fresh project gate tests" true "$plain_suite_ok"
 
 # One Git origin built from the runner under test. The stub witnesses the
 # actual template grant, the selected agent, and every process admission.
