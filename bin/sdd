@@ -14749,8 +14749,18 @@ kit_pin_project() {
   [ "$project" != "$common" ] || return 0
   git -C "$SDD_HOME" symbolic-ref --quiet HEAD >/dev/null 2>&1 || rc=$?
   [ "$rc" -le 1 ] || die "cannot read the kit ref at $SDD_HOME — $remedy"
-  # Manually selected detached installations keep their existing lifecycle.
+  # A manually selected linked worktree runs in place after checking its tree.
   if [ "$rc" = 1 ] && [ "$managed" = 0 ]; then
+    local gitdir status
+    gitdir="$(git -C "$SDD_HOME" rev-parse --absolute-git-dir 2>/dev/null)" &&
+      gitdir="$(realpath -e -- "$gitdir")" ||
+      die "cannot verify the Git directory of the kit at $SDD_HOME — $remedy"
+    if [ "$gitdir" != "$common" ]; then
+      status="$(GIT_OPTIONAL_LOCKS=0 git -C "$SDD_HOME" -c core.fsmonitor=false status $CLEAN_TREE_FLAGS)" ||
+        die "cannot verify the manual kit worktree at $SDD_HOME — $remedy"
+      [ -z "$status" ] ||
+        die "manual kit worktree at $SDD_HOME has uncommitted changes — use a clean kit worktree"
+    fi
     PINNED_PROJECT_KIT=1
     return 0
   fi

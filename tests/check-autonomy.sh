@@ -8692,6 +8692,47 @@ STUB
   test -L "$redirected_copy"
   grep -qF "$redirected_copy" "$world/redirected-copy.log"
   test "$(cat "$PIN_WITNESS/project/sessions")" = 4
+
+  local manual="$world/manual" clean_target="$world/manual-clean" dirty_target="$world/manual-dirty"
+  local worktrees
+  git -C "$kit" worktree add -q --detach "$manual" "$base"
+  worktrees="$(git -C "$kit" worktree list --porcelain)"
+  kitguard_world "$clean_target" "$kit"
+  kitguard_world "$dirty_target" "$kit"
+  mkdir -p "$PIN_WITNESS"/{manual-clean,manual-dirty}
+  rc=0 start=$SECONDS
+  ( cd "$clean_target" && timeout -k 5 30 "$manual/bin/sdd" run "$MISSION" --max-phases 1 ) \
+    > "$world/manual-clean.log" 2>&1 || rc=$?
+  entered="$(cat "$PIN_WITNESS/manual-clean/sessions" 2>/dev/null || printf 0)"
+  printf 'manual kit clean: rc=%s sessions=%s sha=%s duration=%ss\n' "$rc" "$entered" "$base" "$((SECONDS-start))"
+  test "$rc $entered" = '0 1'
+  grep -qxF "Read(/$manual/templates/**)" "$PIN_WITNESS/manual-clean/args"
+  test "$(git -C "$kit" worktree list --porcelain)" = "$worktrees"
+  jq -es --arg repo "$clean_target" --arg sha "$initial_short" '
+    map(select(.event == "session" and .repo == $repo)) | length == 1 and all(
+      .kit_sha == $sha and .runner_sha == $sha and .kit_dirty == false)' \
+    "$SDD_STATE_DIR/autonomy-log.jsonl" > /dev/null
+  pass "clean manual kit admits a project run without another copy"
+
+  printf 'uncommitted change in manual kit\n' >> "$manual/TODO.md"
+  rc=0 start=$SECONDS
+  ( cd "$dirty_target" && timeout -k 5 30 "$manual/bin/sdd" run "$MISSION" --max-phases 1 ) \
+    > "$world/manual-dirty.log" 2>&1 || rc=$?
+  entered="$(cat "$PIN_WITNESS/manual-dirty/sessions" 2>/dev/null || printf 0)"
+  local dirty_rows
+  dirty_rows="$(jq -s --arg repo "$dirty_target" 'map(select(.event == "session" and .repo == $repo)) | length' \
+    "$SDD_STATE_DIR/autonomy-log.jsonl")"
+  printf 'manual kit dirty: rc=%s sessions=%s ledger=%s sha=%s duration=%ss\n' \
+    "$rc" "$entered" "$dirty_rows" "$base" "$((SECONDS-start))"
+  if [ "$rc $entered $dirty_rows" != '1 0 0' ] ||
+    ! grep -qF "manual kit worktree at $manual has uncommitted changes" "$world/manual-dirty.log"; then
+    cat "$world/manual-dirty.log" >&2
+    return 1
+  fi
+  test "$(git -C "$manual" status --porcelain --untracked-files=all)" = ' M TODO.md'
+  test "$(git -C "$kit" worktree list --porcelain)" = "$worktrees"
+  pass "dirty manual kit is refused before a project session"
+
   printf 'pin refusals: divergent inline retry and fresh sessions=0 dirty or redirected copy sessions=0 active copy edits=1 stop=KIT-TOUCHED\n'
   printf 'pin close: Jira off rc=0 and sessions=0, Jira on rc=0 and sessions=1, behavior sha=%s\n' "$new_sha"
 )
