@@ -4743,16 +4743,34 @@ reply_guidance='Before asking the worker to reply, verify that the disposition c
 # Each rule belongs to the step or act where the session makes the decision.
 guidance_missing() {
   local loop review conflict transitions visible
-  # Fence indentation is relative to the active list margin. Keep the margins and
-  # the original prose so examples cannot supply rules or introduce fake headings.
+  # Classify blocks against their enclosing list margin before changing the
+  # stack. Keep prose verbatim so examples cannot supply rules or fake headings.
   visible="$(python3 -c 'from bisect import bisect_right
 import re, sys
 document = sys.stdin.read()
 row = re.compile(r"([^\n]*)\n?")
-item = re.compile(r"(?:[0-9]{1,9}[.)]|[-+*]) {1,4}(?=\S)")
+item = re.compile(r"(?:([0-9]{1,9})[.)]|[-+*])(?= |$)")
 fence = re.compile(r"(`{3,})([^`]*)$|(~{3,})(.*)$")
 comment = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 paragraph_break = re.compile(r"#{1,6}(?: |$)|>|<!--|(?:- *){3,}$|(?:\* *){3,}$|(?:_ *){3,}$")
+setext = re.compile(r"(?:=+|-+) *$")
+
+
+def block_kind(content, relative, continuing):
+    if relative > 3:
+        return "text", None
+    if marker := fence.match(content):
+        return "fence", marker
+    if paragraph_break.match(content) or (continuing and setext.match(content)):
+        return "boundary", None
+    if marker := item.match(content):
+        # An ordered list can interrupt prose only if its first item starts at one.
+        interrupts = (marker[1] is None or int(marker[1]) == 1) and content[marker.end():].strip()
+        if not continuing or interrupts:
+            return "item", marker
+    return "text", None
+
+
 margins = [0]
 paragraph = False
 opening = ""
@@ -4768,37 +4786,30 @@ while offset < len(document):
                 opening = ""
             offset = line.end()
             continue
-        # Classify a dedent at the enclosing margin before dropping the open item.
-        # Four extra spaces there make a marker part of the continuing paragraph.
-        enclosing = bisect_right(margins, indent)
-        relative_indent = indent - margins[enclosing - 1]
-        lazy = (
-            paragraph and enclosing < len(margins)
-            and (relative_indent > 3 or not (
-                item.match(content) or fence.match(content) or paragraph_break.match(content)
-            ))
-        )
         if not content:
             paragraph = False
-        elif not lazy:
-            opening = ""
-            paragraph = paragraph and indent >= margins[-1]
-            del margins[enclosing:]
-            while indent <= margins[-1] + 3 and (marker := item.match(content)):
-                indent += marker.end()
-                margins.append(indent)
-                paragraph = False
-                content = content[marker.end():]
-            if indent <= margins[-1] + 3 and (marker := fence.match(content)):
-                opening = marker[1] or marker[3]
-                paragraph = False
-                offset = line.end()
-                continue
-            paragraph = (
-                not paragraph_break.match(content)
-                and (paragraph or indent <= margins[-1] + 3)
-                and not (paragraph and re.fullmatch(r"(?:=+|-+) *", content))
-            )
+        else:
+            enclosing = bisect_right(margins, indent)
+            relative = indent - margins[enclosing - 1]
+            # A dedented marker starts a block in the enclosing list or at top level.
+            continuing = paragraph and enclosing == len(margins)
+            kind, marker = block_kind(content, relative, continuing)
+            if kind != "text" or not paragraph:
+                opening = ""
+                del margins[enclosing:]
+                while kind == "item":
+                    body = content[marker.end():]
+                    content = body.lstrip(" ")
+                    padding = len(body) - len(content)
+                    marker_end = indent + marker.end()
+                    margins.append(marker_end + (padding if content and padding <= 4 else 1))
+                    indent = marker_end + padding
+                    kind, marker = block_kind(content, indent - margins[-1], False)
+                paragraph = bool(content) and kind == "text" and indent <= margins[-1] + 3
+                if kind == "fence":
+                    opening = marker[1] or marker[3]
+                    offset = line.end()
+                    continue
     hidden = document.find("<!--", offset, line.end())
     if hidden >= 0:
         sys.stdout.write(document[offset:hidden])
@@ -5071,6 +5082,49 @@ if [ -z "$got" ]; then
 else
   fail 'F6 ignores fenced examples after nested lazy prose' \
     'nested lazy prose keeps the fence in its item; only the active F6 condition satisfies the guard' "$got"
+fi
+
+got=""
+ordinal_f6="$BOX/ordinal-f6.md"
+for continuation in "" "2. " "2) "; do
+  sed -E "/^   (Merge that row by union only when it preserves.*)$/s//\\
+\\
+   1. The earlier procedure started at operation\\
+      ${continuation}Its instructions were illustrated below.\\
+         ~~~text\\
+       \\1\\
+         ~~~\\
+\\
+   \\1/" "$COMMAND" > "$ordinal_f6"
+  f6_missing="$(guidance_missing "$ordinal_f6")"
+  [ -z "$f6_missing" ] || got="${got:+$got; }active guard after '${continuation}' rejected: $f6_missing"
+  COMMAND="$ordinal_f6" control "F6 condition only in the fence after '${continuation}'" \
+    guidance_missing 'conflict: bounded F6 union' \
+    's/^   Merge that row by union only when it preserves.*/   Merge that row by union even if it loses pending work./'
+done
+control 'an ordinal starting at one opens a child item within a paragraph' \
+  guidance_missing 'conflict: bounded F6 union' \
+  '/^   \(Merge that row by union only when it preserves.*\)$/s//\
+\n   1. The earlier procedure started at operation\
+\n      01) This child item gives an example.\
+\n             ~~~text\
+\n          \1\
+\n             ~~~\
+\n\n   Merge that row by union even if it loses pending work./'
+control 'an empty marker ends a nested item at the enclosing margin' \
+  guidance_missing 'conflict: bounded F6 union' \
+  '/^   \(Merge that row by union only when it preserves.*\)$/s//\
+\n   1. The earlier procedure started at operation\
+\n    4.\
+\n      ~~~text\
+\n   \1\
+\n      ~~~\
+\n\n   Merge that row by union even if it loses pending work./'
+if [ -z "$got" ]; then
+  pass 'F6 ignores a fenced guard after an ordinal paragraph continuation'
+else
+  fail 'F6 ignores a fenced guard after an ordinal paragraph continuation' \
+    'an ordinal in a paragraph preserves its margin unless it starts a new item; only the active guard counts' "$got"
 fi
 
 # The review act reads the delta from the runner (ADR 0023): its subsection names `sdd review-base`,
