@@ -4743,16 +4743,47 @@ reply_guidance='Before asking the worker to reply, verify that the disposition c
 # Each rule belongs to the step or act where the session makes the decision.
 guidance_missing() {
   local loop review conflict transitions visible
-  # Remove comments and fenced examples before reading headings or list steps. A closer
-  # uses the opening marker and at least its length, including within the F6 list item.
+  # Fence indentation is relative to the active list margin. Keep the margins and
+  # the original prose so examples cannot supply rules or introduce fake headings.
   visible="$(python3 -c 'import re, sys
-hidden = re.compile(
-    r"<!--.*?(?:-->|\Z)"
-    r"|^ {0,3}(?P<fence>(?P<marker>[`~])(?P=marker){2,})[^\n]*\n"
-    r".*?(?:^ {0,3}(?P=fence)(?P=marker)*[ \t]*$|\Z)",
-    re.MULTILINE | re.DOTALL,
-)
-sys.stdout.write(hidden.sub("", sys.stdin.read()))' < "$1")"
+document = sys.stdin.read()
+row = re.compile(r"([^\n]*)\n?")
+item = re.compile(r"(?:[0-9]{1,9}[.)]|[-+*]) {1,4}(?=\S)")
+fence = re.compile(r"(`{3,})([^`]*)$|(~{3,})(.*)$")
+comment = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+margins = [0]
+opening = ""
+offset = 0
+while offset < len(document):
+    line = row.match(document, offset)
+    if offset == 0 or document[offset - 1] == "\n":
+        expanded = line[1].expandtabs(4)
+        content = expanded.lstrip(" ")
+        indent = len(expanded) - len(content)
+        if opening and (not content or indent >= margins[-1]):
+            if indent <= margins[-1] + 3 and re.fullmatch(opening + opening[0] + r"*[ \t]*", content):
+                opening = ""
+            offset = line.end()
+            continue
+        if content:
+            opening = ""
+            while indent < margins[-1]:
+                margins.pop()
+            while indent <= margins[-1] + 3 and (marker := item.match(content)):
+                indent += marker.end()
+                margins.append(indent)
+                content = content[marker.end():]
+            if indent <= margins[-1] + 3 and (marker := fence.match(content)):
+                opening = marker[1] or marker[3]
+                offset = line.end()
+                continue
+    hidden = document.find("<!--", offset, line.end())
+    if hidden >= 0:
+        sys.stdout.write(document[offset:hidden])
+        offset = comment.match(document, hidden).end()
+    else:
+        sys.stdout.write(line[0])
+        offset = line.end()' < "$1")"
   loop="$(section "$1" 'The loop' | awk '/^5[.] / { on = 1 } /^6[.] / { exit } on')"
   review="$(section /dev/stdin 'The acts' <<< "$visible" | awk '/^### `review`$/ { on = 1; next } /^### / { on = 0 } on')"
   conflict="$(section /dev/stdin 'The five stops' <<< "$visible" | awk '/^3[.] / { on = 1 } /^4[.] / { exit } on')"
@@ -4851,9 +4882,9 @@ fi
 
 got=""
 [ -z "$m" ] || got="missing in the intact procedure: $m"
+fence_reply_mutation="s/\n($reply_pattern)/\n\n\`\`\`text\n\1\n\`\`\`\n\nUse a published disposition commit without verifying the fix before replying./"
 control 'confirmation in a fenced example' guidance_missing 'review: confirm the fix before replying' \
-  '/^Before asking the worker to reply/i ```text
-/^invoking the write\.$/a ```\nUse a published disposition commit without verifying the fix before replying.'
+  -zE "$fence_reply_mutation"
 control 'LOW exception in a fenced example' guidance_missing 'review: behavioral LOW in the current round' \
   's/ Do not open a round solely for that LOW\./\n\n```text\nDo not open a round solely for that LOW.\n```\nOpen a round solely for that LOW./'
 control 'F6 condition in an indented fenced example' guidance_missing 'conflict: bounded F6 union' \
@@ -4884,14 +4915,21 @@ else
     'reflow accepted and the same negative control rejected after reflow' "$got"
 fi
 
+make_reply_wraps() {
+  local source="$1" start="$2" end="$3"
+  sed -zE "s/\n($reply_pattern)/\n${reply_guidance/worker to/worker\\nto}/" "$source" > "$start"
+  sed -zE "s/\n($reply_pattern)/\n${reply_guidance/the write./the\\nwrite.}/" "$source" > "$end"
+}
+
 wrap_start="$BOX/reflowed-start.md"
 wrap_end="$BOX/reflowed-end.md"
-sed 's/^Before asking the worker to reply,/Before asking the worker\nto reply,/' "$COMMAND" > "$wrap_start"
-sed 's/^invoking the write\.$/invoking the\nwrite./' "$COMMAND" > "$wrap_end"
+make_reply_wraps "$COMMAND" "$wrap_start" "$wrap_end"
 got=""
+if cmp -s "$wrap_start" "$wrap_end"; then
+  got='the fixture wraps are identical'
+fi
 for wrapped in "$wrap_start" "$reflowed" "$wrap_end"; do
   label="${wrapped##*/}"
-  cmp -s "$COMMAND" "$wrapped" && got="${got:+$got; }$label was not reflowed"
   reflow_missing="$(guidance_missing "$wrapped")"
   [ -z "$reflow_missing" ] || got="${got:+$got; }$label rejected: $reflow_missing"
   COMMAND="$wrapped" control "$label" guidance_missing 'review: confirm the fix before replying' \
@@ -4904,6 +4942,56 @@ if [ -z "$got" ]; then
 else
   fail 'commented reply control accepts equivalent paragraph wraps' \
     'each wrap accepted and its commented confirmation rejected alone' "$got"
+fi
+
+got="${m:+missing in the intact procedure: $m}"
+control 'F6 condition in a four-space fence' guidance_missing 'conflict: bounded F6 union' \
+  '/^   Merge that row by union only when it preserves/i\
+\
+    ~~~text
+/^   Merge that row by union only when it preserves/a\
+    ~~~\n\n   Merge that row by union even if it loses pending work.'
+f6_fence_mutation='/^3\. \*\*`conflict`/i\
+\
+    ```text\n   The preceding item ends its unclosed example.
+/^   Merge that row by union only when it preserves/i\
+\
+    ~~~~text <!--\n    ~~~\n       ~~~~\n    ````
+/^   Merge that row by union only when it preserves/a\
+     ~~~~~\n\n   Merge that row by union even if it loses pending work.'
+control 'F6 condition in a fence relative to its list item' guidance_missing 'conflict: bounded F6 union' \
+  "$f6_fence_mutation"
+sed 's/Merge that row by union even if it loses pending work\./Merge that row by union only when it preserves the facts and pending work from both sides. <!-- active guard -->/' \
+  "$BOX/command-copy" > "$BOX/f6-fence-with-guard.md"
+f6_missing="$(guidance_missing "$BOX/f6-fence-with-guard.md")"
+[ -z "$f6_missing" ] || got="${got:+$got; }active rule after the closing fence rejected: $f6_missing"
+if [ -z "$got" ]; then
+  pass 'a fence inside the F6 list item cannot satisfy its guard'
+else
+  fail 'a fence inside the F6 list item cannot satisfy its guard' \
+    'the conditional union is required in the list prose' "$got"
+fi
+
+got=""
+for wrapped in "$wrap_start" "$reflowed" "$wrap_end"; do
+  label="${wrapped##*/}"
+  make_reply_wraps "$wrapped" "$BOX/replayed-start.md" "$BOX/replayed-end.md"
+  cmp -s "$wrap_start" "$BOX/replayed-start.md" && cmp -s "$wrap_end" "$BOX/replayed-end.md" ||
+    got="${got:+$got; }$label could not reproduce both fixture wraps"
+  COMMAND="$wrapped" control "$label comment" guidance_missing 'review: confirm the fix before replying' \
+    -zE "$comment_reply_mutation"
+  grep -qF "<!-- $reply_guidance -->" <<< "$(tr '\n' ' ' < "$BOX/command-copy")" ||
+    got="${got:+$got; }$label did not comment the entire confirmation"
+  COMMAND="$wrapped" control "$label fence" guidance_missing 'review: confirm the fix before replying' \
+    -zE "$fence_reply_mutation"
+  grep -qF "\`\`\`text $reply_guidance \`\`\`" <<< "$(tr '\n' ' ' < "$BOX/command-copy")" ||
+    got="${got:+$got; }$label did not fence the entire confirmation"
+done
+if [ -z "$got" ]; then
+  pass 'guidance controls accept an already reflowed source paragraph'
+else
+  fail 'guidance controls accept an already reflowed source paragraph' \
+    'the fixture wraps and whole-paragraph controls work from equivalent input' "$got"
 fi
 
 # The review act reads the delta from the runner (ADR 0023): its subsection names `sdd review-base`,
