@@ -1,0 +1,23 @@
+---
+missao: 20261227-l7e-threads-respondidos-e-textos-do-worker
+atualizado: 2026-12-27 11:09
+---
+
+# Checkpoint — Threads respondidos e orientações do worker
+
+> O runner lê esta tabela. Cada incremento entrega um conserto verificável, o marcador `RESOLVED by` dos seus itens e, por último, a atualização do status e do SHA curto nu. Os resultados das suítes e as provas de execução ficam nas notas da missão.
+
+| ID | Incremento | Check (comando → esperado) | Status | Commit |
+|---|---|---|---|---|
+| I1 | Exigir prova do autor e responder ao bot sem reabrir | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    resolved threads require PR author evidence$' <<< "$o"); echo "$r $n"` → `0 1` | pending | — |
+| I2 | Orientar a rodada, F6, o diário e a saída do pipeline | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    worker guidance covers the round and checkout boundaries$' <<< "$o"); k=$(bash tests/check-kaizen.sh 2>&1); s=$?; a=$(grep -c '^  ok    run and status point to review below A$' <<< "$k"); echo "$r $n $s $a"` → `0 1 0 1` | pending | — |
+
+> As notas de execução ficam em `checkpoint-notas.md`, append-only. Depois da suíte inteira verde, no mesmo commit e com a árvore limpa, os Checks leem a saída que ela já produziu (ADR 0039). Não substituir o vermelho funcional por erro de infraestrutura.
+
+## Insumos dos Checks da REVIEW (opcional)
+
+Sem declaração de insumos. Rodar a suíte inteira primeiro e os Checks logo depois, no mesmo commit.
+
+## Incrementos de fix (QA e REVIEW)
+
+A QA acrescenta `F<n>` para defeitos sanáveis, com regressão e nova passagem pela jornada afetada. A REVIEW acrescenta `R<n>` conforme o contrato do kit. Os consertos MEDIUM/LOW baratos requeridos da rodada ficam na mesma leva, com as provas correspondentes. Julgamentos humanos permanecem nos handoffs.
