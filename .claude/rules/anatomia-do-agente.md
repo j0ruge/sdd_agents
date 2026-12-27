@@ -607,9 +607,9 @@ concorrente continua atribuída ao chapéu; a guarda de kit não lê o rótulo. 
 `cmd_run` pede desenho próprio (Y2 do `CONTEXT.md`). A identidade do repo deixou de ser o obstáculo —
 o ledger lê o `.git` comum desde `c514e36`, e worktree do mesmo repo é o mesmo repo. A exceção é a
 **missão do próprio kit**, desde o lote 5 (#235, ADR 0016 §2): o `sdd` do PATH é o checkout
-principal do kit, e o `kit_guard_check` de todo `sdd run` de alvo compara o `HEAD` e o
-`status --porcelain` dele, então um `00-missao.md` não rastreado gravado ali durante o EXEC de um
-alvo para aquela corrida com `KIT-TOUCHED`. Por isso o `/sdd-plan` (passo 2 de *Before anything
+principal do kit, e uma missão do próprio kit lançada por ele o executa direto, sem cópia fixa
+(ADR 0040): um `00-missao.md` não rastreado gravado ali durante uma fase para aquela corrida com
+`KIT-TOUCHED`. A corrida de projeto usa a cópia fixa e não vê essa mudança. Por isso o `/sdd-plan` (passo 2 de *Before anything
 else*) escreve a missão do kit num worktree ligado, e a sessão **interativa** a executa lá — nunca
 um `sdd run` a partir do checkout principal; dentro dele `health`, `preflight` e `install` rodam
 por `./bin/sdd`. Desde a ADR 0022 §7, sob o worker da campanha, a missão do kit roda também por

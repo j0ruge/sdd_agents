@@ -5,7 +5,7 @@ O dono escreveu "Pode aprovar" em 27/12/2026, antes de o plano ficar pronto. Est
 **O que muda**
 
 1. **Suíte reaproveitada, só em missão do kit.** Se depois da última suíte verde só a pasta da missão mudou, o gate usa aquele resultado e diz de qual commit ele veio. Na dúvida, roda de novo. A suíte do `review-ci`, antes do merge, roda sempre inteira.
-2. **Kit fixo nos projetos.** `sdd run`, `sdd retry` e `sdd close` rodam de uma cópia do kit no commit do momento. Editar o kit no meio de uma corrida deixa de pará-la.
+2. **Kit fixo nos projetos.** `sdd run`, `sdd retry` e `sdd close` rodam de uma cópia do kit no commit do momento. Editar o checkout principal do kit no meio de uma corrida deixa de pará-la, salvo quando a edição muda um agente ligado. Editar a cópia em uso ainda para.
 
 **Escolhas do grill**
 
