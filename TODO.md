@@ -72,14 +72,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Contrato e configuração
 
-- [ ] **A regra de entrada do `TODO.md` ficou pela metade nos chapéus** — `agents/sdd-executor.md:179`
-  (`TODO_FILE`) — sete lugares ainda mandam registrar todo achado fora de escopo: executor, QA, revisor, DOCS,
-  planner, kaizen e o `commands/sdd-plan.md`. Nada diz onde procurar a primeira ocorrência de um achado visto uma
-  vez. Apontado pelo CodeRabbit no PR #647. Direção: na mesma mudança, escrever nos chapéus as regras do dono de
-  2026-12-25, menor mudança primeiro e achado sem projeto real se ignora
-  RESOLVED by 4520c280
-  — found by `sdd-planner` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-24)
-
 - [ ] **O `pr-ready` só aceita a conversa fechada que diz "Fixed in", até quando nada foi consertado** —
   `bin/sdd-worker:2039` (`review_reply_body`) — no #646 e no #657, achado recusado com motivo teve de levar a frase de
   consertado, e a resposta com o motivo real deu `changed after its disposition`. Direção: uma segunda frase fixa,
@@ -124,15 +116,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Fonte: `docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/45-docs.md`
   — descoberto por `sdd-docs` na missão `20261226-l9c-menos-codigo-e-menos-repeticao` (2026-12-26)
 
-- [ ] **A ADR 0039 inclui mutantes na invalidação de capturas da suíte** —
-  `docs/adr/0039-reuse-green-suite-sensor-output.md:23`
-  (`A normal full suite reserves`) — a redação anterior também abrangia mutantes.
-  Na fixture da r3, `SDD_MUTANT=1` deu rc 0 e conservou a única captura anterior.
-  Direção: delimitar a regra à suíte normal e explicitar a exceção para a leitura operacional.
-  RESOLVED by 1d6bbb6e
-  Fonte: `docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/40-review-r3.md`
-  — descoberto por `sdd-reviewer` na missão `20261226-l9c-menos-codigo-e-menos-repeticao` (2026-12-26)
-
 - [ ] **Documentar as quatro verificações da retro do worker Codex** —
   `commands/sdd-worker.md:502` (`before pushing`) — o piloto de j0ruge/skills#12 mostrou quatro lacunas.
   Em revisão pontual, `--max-phases 1` saiu 0 com REVIEW em B. Ler o veredito de `sdd why <missão> REVIEW`.
@@ -145,15 +128,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Idioma
 
 ### Custo e escala
-
-- [ ] **Os Checks repetem os sensores que a suíte do gate acabou de rodar no mesmo commit** —
-  `tests/check-checkpoint.sh:2294` (`red_beside`) — na r4 do L9a, 13 Checks levaram 630 s depois de uma suíte
-  verde de 444 s. O dono autorizou aproveitar o resultado (mesmo commit, árvore limpa, só verde). O I3 do L9a
-  tentou ler o trecho do sensor no log e saiu depois de 11 consertos em 7 h (`ff563bf3` a `553e967f`, revertidos).
-  Direção, pedida pelo dono: voltar mais simples, sem interpretar a célula do Check nem recortar o log
-  RESOLVED by 0cfb81fd
-  Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r4.md`
-  — descoberto por `claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
 ### Sem seção — chegaram depois da última classificação
 
