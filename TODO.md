@@ -72,11 +72,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Contrato e configuração
 
-- [ ] **A regra de entrada do `TODO.md` ficou pela metade nos chapéus** — `agents/sdd-executor.md:176`
+- [ ] **A regra de entrada do `TODO.md` ficou pela metade nos chapéus** — `agents/sdd-executor.md:179`
   (`TODO_FILE`) — sete lugares ainda mandam registrar todo achado fora de escopo: executor, QA, revisor, DOCS,
   planner, kaizen e o `commands/sdd-plan.md`. Nada diz onde procurar a primeira ocorrência de um achado visto uma
   vez. Apontado pelo CodeRabbit no PR #647. Direção: na mesma mudança, escrever nos chapéus as regras do dono de
   2026-12-25, menor mudança primeiro e achado sem projeto real se ignora
+  RESOLVED by 4520c280
   — found by `sdd-planner` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-24)
 
 - [ ] **O `pr-ready` só aceita a conversa fechada que diz "Fixed in", até quando nada foi consertado** —
@@ -86,7 +87,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — found by `Claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
 - [ ] **O exemplo de F no chapéu de QA passa no lint e falha ao executar o Check** —
-  `agents/sdd-qa.md:134` (`green AND re-walk`) — o esperado do exemplo fica fora das crases. A célula em `done`
+  `agents/sdd-qa.md:139` (`green AND re-walk`) — o esperado do exemplo fica fora das crases. A célula em `done`
   passa em `--check`, mas `--green` dá rc 1 antes de executar o comando. Direção: mostrar um Check executável com
   a regressão e a jornada e verificar a célula no leitor.
   Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r5.md`
@@ -116,6 +117,22 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
+- [ ] **O guia de entrada do kit acumula detalhes de operação** — `CLAUDE.md:81`
+  (`Achado fora de escopo`) — o guia tem 619 linhas e toda sessão que segue `AGENTS.md` precisa carregá-lo.
+  O princípio 5 reúne convenção, histórico e inventário de portas. Direção: manter a rota e as invariantes no guia,
+  levar as provas e o inventário ao manual operacional e medir a redução de linhas carregadas no boot.
+  Fonte: `docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/45-docs.md`
+  — descoberto por `sdd-docs` na missão `20261226-l9c-menos-codigo-e-menos-repeticao` (2026-12-26)
+
+- [ ] **A ADR 0039 inclui mutantes na invalidação de capturas da suíte** —
+  `docs/adr/0039-reuse-green-suite-sensor-output.md:23`
+  (`A normal full suite reserves`) — a redação anterior também abrangia mutantes.
+  Na fixture da r3, `SDD_MUTANT=1` deu rc 0 e conservou a única captura anterior.
+  Direção: delimitar a regra à suíte normal e explicitar a exceção para a leitura operacional.
+  RESOLVED by 1d6bbb6e
+  Fonte: `docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/40-review-r3.md`
+  — descoberto por `sdd-reviewer` na missão `20261226-l9c-menos-codigo-e-menos-repeticao` (2026-12-26)
+
 - [ ] **Documentar as quatro verificações da retro do worker Codex** —
   `commands/sdd-worker.md:502` (`before pushing`) — o piloto de j0ruge/skills#12 mostrou quatro lacunas.
   Em revisão pontual, `--max-phases 1` saiu 0 com REVIEW em B. Ler o veredito de `sdd why <missão> REVIEW`.
@@ -134,6 +151,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   verde de 444 s. O dono autorizou aproveitar o resultado (mesmo commit, árvore limpa, só verde). O I3 do L9a
   tentou ler o trecho do sensor no log e saiu depois de 11 consertos em 7 h (`ff563bf3` a `553e967f`, revertidos).
   Direção, pedida pelo dono: voltar mais simples, sem interpretar a célula do Check nem recortar o log
+  RESOLVED by 0cfb81fd
   Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r4.md`
   — descoberto por `claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
@@ -190,7 +208,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto pela retro do retrofit-watch ao instalar o kit no `expiry_guardian` (2026-11-23)
 
 - [ ] **O teste de autocontenção lê "só os três arquivos", e a sessão nova acusa o que o kit já garante** —
-  `agents/sdd-planner.md:357` (`reading **only**`) — a fase EXEC abre com `--agent sdd-executor` (`bin/sdd:6152`),
+  `agents/sdd-planner.md:359` (`reading **only**`) — a fase EXEC abre com `--agent sdd-executor` (`bin/sdd:6152`),
   e o fluxo `approve` → TICKET commita a missão e cria a branch. A primeira rodada, só com os três arquivos, deu
   três bloqueantes que não eram: a branch e a pasta da missão fora do git, a permissão de escrever no
   `.sdd/config.sh` (`writes: ""` é escrever em qualquer lugar) e o formato da nota (`agents/sdd-executor.md:217`).
@@ -266,7 +284,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto pela sessão orquestradora nas campanhas `20261203-som-do-dotp-2014` e
   `20261205-animacoes-do-dotp-2014` do dotp-remake (2026-12-05)
 
-- [ ] **A nota de sabotagem de um `R<n>` de segredo repete o literal que ele tirou** — `agents/sdd-executor.md:126`
+- [ ] **A nota de sabotagem de um `R<n>` de segredo repete o literal que ele tirou** — `agents/sdd-executor.md:128`
   (`R<n> sabotage:`) — no L2 da M4 do `expiry_guardian`, o R1 tirou dois literais de token de um teste, e as
   notas "posta de volta a linha apagada `…`" os citaram. O Check do R1 passa o pré-scan de segredos sobre o
   diff da missão, notas inclusive: voltou a `0 3`, o R2 marcou o R1 `blocked` e o run saiu com rc 3.
@@ -357,7 +375,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
 - [ ] **A receita de fechamento do planner aceita o item reaberto e depois apagado sem registro** —
-  `agents/sdd-planner.md:322` (`may_be_absent`) — com o item ausente, ela confia no recibo antigo e não olha se o
+  `agents/sdd-planner.md:317` (`may_be_absent`) — com o item ausente, ela confia no recibo antigo e não olha se o
   título voltou depois dele. Direção: procurar o título nos commits depois do recibo e recusar se reapareceu.
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 

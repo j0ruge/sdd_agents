@@ -78,9 +78,8 @@ a próxima sessão precisa saber está em `docs/handoffs/<missão>/`. Um prompt 
 **4. Sem arquivo de estado.** A fase corrente é **derivada** dos artefatos. Isso dá resume de
 graça depois de qualquer morte de sessão e elimina a classe de bug "estado mente sobre o disco".
 
-**5. Achado fora de escopo → `TODO.md`.** Qualquer coisa relevante que não cabe na missão atual
-vira entrada no `TODO.md` do repo-alvo (ou **deste** repo, se for melhoria do kit). Nunca desviar
-o escopo; nunca perder o achado. Formato, esqueleto e ciclo de vida: `templates/todo.md` — fonte
+**5. Achado fora de escopo.** Encaminhe os achados admissíveis ao `TODO.md` do repo-alvo (ou
+**deste** repo, se for melhoria do kit), conforme a regra de admissão abaixo. Formato, esqueleto e ciclo de vida: `templates/todo.md` — fonte
 única e semente do `sdd install`, uma variante por `OUTPUT_LANG` (`templates/todo.pt-BR.md` é a
 deste repo). Duas seções, cada uma com seu marcador na linha abaixo do `##`: a dos achados abertos
 (`<!-- sdd:open -->`) e a dos registros **decididos, que não se reabrem** (`<!-- sdd:decided -->`).
@@ -171,14 +170,13 @@ entrada na linha `RECURRED`, medida e fora do teto: a volta é o sinal mais fort
 e se perdia, porque o item no teto não tinha onde somá-la e o "e por" em prosa ninguém contava. A
 regra inteira mora no template; aqui fica o porquê.
 
-**Nem tudo que é verdade é achado — a régua de admissão (D15).** Um achado entra no `TODO.md`
-quando **o sensor afirma medir o que não mede** (fail-open) ou quando **o defeito tem consumidor
-fora da suíte do próprio kit**. Fora disso, a dívida vai para o **cabeçalho do sensor**, na seção
+**Limites dos sensores (D15).** Uma redundância conhecida sem impacto fora da suíte do kit
+vai para o **cabeçalho do sensor**, na seção
 de limites declarados, e não para o backlog: uma regra sem probe próprio cuja redundância é
 *declarada* — "esta regra é pega por outro caminho, e o cabeçalho diz isso" — deixa de ser defeito
 no instante em que está escrita. Dívida declarada é limite; dívida calada é o fail-open que a
 régua existe para separar dela.
-A régua ataca a **taxa de nascimento**, não o estoque, e é por isso que ela vem antes de qualquer
+A admissão de achados, abaixo, ataca a **taxa de nascimento**, não o estoque, e é por isso que ela vem antes de qualquer
 faxina: 16 itens fechados contra 29 nascidos em duas missões é um arquivo que cresce por acúmulo
 de verdades, não de problemas. Quem aplica é a triagem do `sdd kaizen` e quem escreve o achado.
 ⚠️ Ela **não** é licença para declarar tudo e esvaziar o backlog: um fail-open segue entrando
@@ -186,13 +184,11 @@ mesmo depois de escrito no cabeçalho — escrever não conserta, só deixa de m
 primeira vez à família do `check-todo.sh` (6 itens): dois saíram para o cabeçalho do sensor,
 quatro ficaram porque são fail-open, e a catraca desceu 76 → 74 num diff com autor.
 
-**Visto uma vez e contornado ainda não é achado.** O incômodo que apareceu numa missão só, foi
-contornado na hora, não parou corrida nenhuma e não deu veredito errado fica nas notas da campanha
-(ou no handoff, fora de campanha), com o texto inteiro. Se voltar, entra no `TODO.md`, já com a linha
-`RECURRED`. Duas coisas entram já na primeira vez: o sensor ou gate que afirma medir o que não mede,
-e o passo escrito do kit (comando, ato do worker, chapéu) que, seguido como está, vai cobrar de novo
-da próxima missão uma rodada de revisão, uma suíte ou commits à mão. Contornar uma vez não conserta o
-passo.
+**Admissão de achados.** A [regra de admissão](templates/todo.pt-BR.md) exige impacto em projeto
+real e prevê registro imediato de falha de segurança, perda de dados, falso verde e passo do kit
+que vai voltar a cobrar trabalho de outro projeto. Procure a primeira ocorrência nas notas da
+campanha ou, fora de campanha, no handoff da missão. Um incômodo contornado fica ali na íntegra
+na primeira vez quando a corrida prossegue com o veredito correto.
 
 **Crescer é permitido; crescer calado, não.** O `sdd health` emite a contagem de achados abertos
 como o achado `todo-findings <N>`, e `tests/health-baseline.txt` a congela. A catraca morde nos
@@ -474,7 +470,7 @@ e *"esse mundo não existe"* são afirmações diferentes, e o comentário escre
 régua que este arquivo já aplica a *"comentário que afirma paridade não é paridade"*. Se o probe
 não sair, diga no comentário **qual mundo você não conseguiu construir**, nunca que ele não existe;
 e regra que sobrevive por ser inalcançável hoje, mas que decide **qual falha** o defeito produz,
-fica com a ausência de probe declarada no cabeçalho, pela régua de admissão do D15.
+fica com a ausência de probe declarada no cabeçalho, pela régua do D15.
 
 ⚠️ **O probe de sabotagem prova primeiro que sabotou o que dizia sabotar.** Duas rodadas desta casa
 concluíram "sobrevive" sem ter testado a regra: uma ancorada em número de linha (apagou a linha

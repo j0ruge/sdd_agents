@@ -1065,6 +1065,21 @@ the suite while a step runs (`timeout --foreground`).
 
 ---
 
+## A suite step exceeds its timeout
+
+**Symptom:** `tests/run-all.sh` prints `exceeded its … timeout, retrying (2/2)` for a step.
+
+**How the kit reacts:** in a normal suite, a deadline confirmed by GNU `timeout` gives that step
+one more attempt with the same deadline. The second attempt determines the step's verdict.
+A process that exits on its own with 124 or 137 fails on the first attempt. Inside a mutant,
+the first confirmed timeout ends the measurement as inconclusive with rc 124.
+
+**What you do:** read both attempts in the suite log. If the second succeeds, a later
+`--green` runs that sensor again when a Check requests it. The outputs of other eligible
+steps remain available for reuse. See [ADR 0039](adr/0039-reuse-green-suite-sensor-output.md).
+
+---
+
 ## The Checks or the suite end red only when they run side by side
 
 **Symptom:** one of these lines, in `tests/run-all.sh` or in `tests/check-checkpoint.sh --green`:

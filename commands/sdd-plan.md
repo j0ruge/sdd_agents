@@ -486,11 +486,12 @@ answers, including in code fences.
      branch and committed by hand, with no rule for it.
    - **On the mission branch** (`git branch --show-current` is the `branch:` of `00-missao.md`)
      → commit only the plan-owned paths it lists with `git add -- <paths>` and
-     `git commit -- <paths>`, never `-a`. Findings in `TODO_FILE` go in their own commit, which
-     moves the `todo-findings` line of `tests/health-baseline.txt` in the same diff when the repo
-     carries that ratchet (the kit does). A finding already open gains an entry on the item's
-     `RECURRED` line (`~/repos/sdd_agents/templates/todo.md`), never a new item, and that entry
-     moves no ratchet: the count of findings stays.
+     `git commit -- <paths>`, never `-a`. Apply **Finding admission** in
+     `~/repos/sdd_agents/templates/todo.md` before committing findings. Look for the first occurrence
+     in the campaign notes or, outside a campaign, in the mission handoff. New `TODO_FILE` entries
+     go in their own commit with the `todo-findings` line of `tests/health-baseline.txt` when the
+     repo has that ratchet. An equivalent open item gains an entry on its `RECURRED` line and
+     leaves the count unchanged.
    - **Anywhere else** → commit nothing, and name the paths to the human: a commit on the branch
      you stand on lands the plan or the finding where the mission does not run.
 

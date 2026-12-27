@@ -264,6 +264,11 @@ menos chances de ver um teste que falha só às vezes. Pasta que uma etapa cria 
 `.gitignore`: a guarda de kit de outra etapa a leria como edição do kit (`checkout_folders`, no
 `check-health.sh`). Limite: Checks de repo-alvo seguem um por vez, porque podem dividir banco ou porta e
 o kit não tem como saber.
+
+No kit, o `--green` também pode aproveitar a saída individual da suíte verde do mesmo checkout
+e commit limpos. A célula continua avaliando sua expressão. A elegibilidade e o recuo estão
+no [manual da REVIEW](../../docs/pipeline.md#review--grade-a-where-a-sensor-exists-b-tolerated-on-prose).
+
 Desde `20260917-o-numero-do-adr-nao-e-prosa` o
 `gate_PLAN` também cobra o `adr:` sob `ADR_CHECK=block`, e o comentário do gate **nomeia o dono do
 artefato** — `sdd-planner`, com o humano na sala —, que é a segunda metade da régua do princípio 1.

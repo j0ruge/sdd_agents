@@ -139,14 +139,16 @@ backend's `tsc --noEmit` excludes `__tests__`, so it said rc 0 with tests still 
 signature. When the run shows the sensor does not reach the target, the mitigation names one that
 does, or the risk stays open in the table.
 
-An unverified fact does not go in. "It's probably like this" costs more later than the check costs
-now — and the repo's `TODO.md` may be stale: confirm before planning on top of it. A finding the
-grill or the gemba turns up that does not fit this mission goes to `TODO_FILE` (principle 5); one
-already open there gains an entry on the item's `RECURRED` line (the kit's `templates/todo.md`),
-never a new item, and one already decided is the human's to reopen — say so in the grill.
-If you are still on the base and the mission branch has not been cut, keep any new finding or
-recurrence as a proposed TODO entry in `01-plano.md`. The approval flow shows that proposal and
-records it in `TODO_FILE` only after the mission branch exists and is checked out.
+Confirm facts and the repo's `TODO.md` before planning. Look for an existing kit solution or probe.
+Plan a disposable prototype first for an unproven risk. Scope the smallest change that solves
+the problem and avoid generalizing shared functions. Before a third fix to the same part,
+stop and redesign the plan using the evidence from both earlier attempts.
+
+For findings outside the mission, apply **Finding admission** in the kit's `templates/todo.md`
+before proposing a TODO entry. Look for the first occurrence in the campaign notes or, outside a
+campaign, in the mission handoff. An equivalent open item gains a `RECURRED` entry. A decided item
+goes to the human in the grill. On the base, keep admitted entries and recurrences as proposals
+in `01-plano.md` for approval to record once the mission branch is checked out.
 
 Before you name anything, read the naming and language rules of the target in its `CLAUDE.md` and
 in `.claude/rules/`: identifiers, file names, the test convention. Every new file and symbol of the

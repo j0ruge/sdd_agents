@@ -36,8 +36,9 @@ An index file **routes**; depth lives in `references/` or in specific docs.
   blows the next agent's context window. **A doc that blows the window is a broken doc.**
 - When adding content, ask first: *does this route, or does this go deep?* Depth goes to the
   specific file, with a one-line link in the index.
-- A long existing document you touched that is clearly bloated: record the split proposal in
-  `TODO_FILE`. Do not refactor somebody else's doc in the middle of this mission.
+- For a bloated document you touched, apply **Finding admission** in `$SDD_HOME/templates/todo.md`
+  before filing a split proposal. Look for the first occurrence in the campaign notes or, outside a
+  campaign, in the mission handoff. Keep the split out of this mission.
 
 ## 3. What to update (and what not to)
 
@@ -133,9 +134,9 @@ on every comma, so `` `a.md`, `b.md` `` is two documents and `` `a.md`, section 
 **A comment in the code belongs to the code, not to you.** A drifted comment in a file your
 `writes:` does not cover (`bin/`, `src/`, `tests/`) is the same boundary: never edit it. Mark the
 row `⛔` with the proposed text, naming the file and the function in Evidence, or — when the fix is
-not worth a new run of the mutation catalogue — record it in the `TODO_FILE`. The REVIEW phase
-sends such a finding to an `R<n>` batch for EXEC; when one already carries it, the row is `n/a`
-with that `R<n>`.
+not worth a new run of the mutation catalogue — apply the admission rule in § 2 before filing
+it in `TODO_FILE`. The REVIEW phase sends such a finding to an `R<n>` batch for EXEC. When one
+already carries it, the row is `n/a` with that `R<n>`.
 
 Use one block per excerpt. The first line names the repository-relative path and a full, unique
 line that will immediately precede the excerpt in the destination. The anchor may be a heading

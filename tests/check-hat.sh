@@ -1946,6 +1946,73 @@ checkpoint_and_todo_prose_probes() {
   fi
 }
 
+# This measures the instructions where each role makes the decision. QA checks their meaning
+# and compares the localized rule with the English source.
+hat_section() {
+  awk -v heading="$2" '
+    index($0, heading) == 1 { inside=1; next }
+    inside && /^## / { exit }
+    inside { print }
+  ' "$1"
+}
+
+prose_has() {
+  local prose="$1" pattern
+  shift
+  for pattern in "$@"; do
+    grep -qE -- "$pattern" <<< "$prose" || return 1
+  done
+}
+
+simplicity_and_admission_probes() {
+  local path section prose roles=0 entries=0 rules=0
+  while read -r path section; do
+    prose="$(hat_section "$ROOT/agents/sdd-$path.md" "$section" | tr '\n' ' ' | tr -s ' ')"
+    if prose_has "$prose" 'existing (kit )?(solution|probe)' 'disposable prototype' \
+        'smallest (change|fix)' '([Aa]void generalizing|unrelated changes to) shared functions|shared functions unneeded' \
+        '[Bb]efore a third fix to the same part, stop[^.]*redesign' '(both earlier|the first two) (attempts|fixes)'; then
+      roles=$((roles + 1))
+    fi
+  done <<'ROLES'
+planner ## 2.
+executor ## 3.
+qa ## 4.
+reviewer ## 3.
+ROLES
+
+  while read -r path section; do
+    prose="$(hat_section "$ROOT/$path" "$section" | tr '\n' ' ' | tr -s ' ')"
+    if prose_has "$prose" '[Aa]pply \*\*Finding admission\*\*' 'templates/todo\.md' \
+        'first occurrence' 'campaign notes' 'handoff'; then
+      entries=$((entries + 1))
+    fi
+  done <<'ENTRIES'
+agents/sdd-planner.md ## 2.
+agents/sdd-executor.md ## 4.
+agents/sdd-qa.md ## 7.
+agents/sdd-reviewer.md ## 3.
+agents/sdd-docs.md ## 2.
+agents/sdd-kaizen.md ## 5.
+commands/sdd-plan.md ## When the artifacts exist
+ENTRIES
+
+  prose="$(sed -n '/^> \*\*Finding admission\./,/^>$/p' "$ROOT/templates/todo.md" | cut -c3- | tr '\n' ' ' | tr -s ' ')"
+  if prose_has "$prose" 'Ignore findings with no impact on a real project' \
+      'security failure, data loss,? or a (sensor or )?gate that approves what it did not measure' \
+      'File these exceptions at the first occurrence' 'worked around.*stopped no run.*gave no wrong verdict' \
+      'campaign notes.*handoff' 'comes back.*RECURRED' 'RECURRED.*already open' \
+      'written kit step.*will again cost another project'; then
+    rules=$((rules + 1))
+  fi
+
+  local desc='hat: four roles apply KISS and seven entry points filter findings'
+  if [ "$roles $entries $rules" = '4 7 1' ]; then
+    pass "$desc"
+  else
+    fail "$desc (simplicity $roles/4, admission $entries/7, common rule $rules/1)"
+  fi
+}
+
 # A target can have an ADR with the same number. The qualifier belongs on the citation's
 # own line, including when the citation is the label of a Markdown link.
 check_adr_citations() {
@@ -2106,6 +2173,7 @@ reviewer_later_code_probes
 judge_base_probes
 judge_sweep_probes
 checkpoint_and_todo_prose_probes
+simplicity_and_admission_probes
 adr_citation_probes
 selftest || exit $?
 if [ "$fails" -eq 0 ]; then printf '  ok    %d hat(s) declare their boundary\n' "$n"; exit 0; fi
