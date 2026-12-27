@@ -2,9 +2,9 @@
 missao: 20261227-l9b-kit-fixo-e-suite-reaproveitada
 fase: EXEC
 status: done
-sessao: 01a2b603-f0fc-7cb2-a318-0f48386ba563
-data: 2026-12-27 03:15
-gate: `nice -n 10 bash tests/run-all.sh` devolveu rc 0 em 470 s sobre o conteúdo de `66d9ef91`, com a sonda de I2 aprovada e 1.080 âncoras de mutação válidas.
+sessao: 01a2b63f-e4a3-73b0-8238-fa92d422f6da
+data: 2026-12-27 04:03
+gate: `nice -n 10 bash tests/run-all.sh` devolveu rc 0 em 466 s sobre o conteúdo de `61538a05`, com as duas marcas de F1 e 1.080 âncoras de mutação válidas.
 ---
 
 # Handoff — EXEC — Kit fixo por corrida e suíte reaproveitada
@@ -16,14 +16,15 @@ gate: `nice -n 10 bash tests/run-all.sh` devolveu rc 0 em 470 s sobre o conteúd
 
 Os gates do próprio kit reaproveitam uma suíte verde elegível sobre registros da missão.
 Em projetos, `run`, `retry` e `close` usam uma cópia destacada do commit selecionado para a chamada.
-A suíte integral passou. A QA começa pelos controles de alteração da origem, do agente ligado e da cópia ativa.
+F1 recusa o worktree vinculado e destacado com alterações locais antes da sessão.
+A suíte integral passou. A QA começa pelo reteste da cópia manual limpa e suja.
 
 ## Estado do repo
 
 - **Branch** `feat/20261227-l9b-kit-fixo-e-suite-reaproveitada`.
-- **Último commit de implementação** `66d9ef91`.
+- **Último commit de implementação** `61538a05`.
 - **Árvore de trabalho** limpa após o commit de registro de EXEC.
-- **Suíte** `nice -n 10 bash tests/run-all.sh` com rc 0 em 470 s sobre o conteúdo de `66d9ef91`.
+- **Suíte** `nice -n 10 bash tests/run-all.sh` devolveu rc 0 em 466 s sobre o conteúdo de `61538a05`.
 - **E2E** vazio na configuração deste repositório. As jornadas de integração usam provedores simulados.
 
 ## O que foi feito
@@ -31,17 +32,24 @@ A suíte integral passou. A QA começa pelos controles de alteração da origem,
 - `cab0ca90` — I1 reduziu de três execuções reais para uma a jornada elegível de EXEC, QA e REVIEW. Os dois avisos apontaram para o SHA e o log da execução original.
 - `66d9ef91` — I2 isolou a versão executada em projetos e conferiu os links de agentes antes das sessões Claude com `--agent`. A guarda da cópia ativa e a posse do checkout do projeto continuam em vigor.
 
+### Ciclo de QA — F1
+
+- `61538a05` — O runner confere a limpeza do worktree vinculado e destacado escolhido manualmente antes da admissão. Uma edição local gera um diagnóstico com o caminho da cópia.
+- **Vermelho**. Com `25ff9995` e a nova sonda em `bash tests/check-autonomy.sh`, o sensor devolveu rc 1. O worktree limpo abriu uma sessão com rc 0 em menos de 1 s. A edição de `TODO.md` no mesmo worktree também permitiu uma chamada ao provedor e uma sessão no ledger com rc 0 em 1 s. HEAD da cópia `f5b1d2958736ed0638ae4f32662405fde0997df2`.
+- **Verde**. Na suíte sobre o conteúdo de `61538a05`, o worktree limpo abriu uma sessão com rc 0 em 1 s, com os templates da instalação selecionada e a lista de worktrees intacta. A cópia suja devolveu rc 1 em menos de 1 s, com zero chamadas ao provedor, zero sessões no ledger e a edição local preservada. HEAD da cópia `468e911b26a43dd099b73890b2284edee3db3407`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Checks e commits de I1 e I2. |
+| `checkpoint.md` | Checks e commits de I1, I2 e F1. |
+| `30-handoff-qa.md` | Reprodução independente, na entrada F1. |
 | `tests/check-autonomy.sh` | Jornadas de reúso, fixação, concorrência e recusas. |
 | `anatomy-proposal.md` | Trechos para o mantenedor aplicar na regra protegida durante DOCS. |
 
 ## Boot da próxima fase
 
-Leia `00-missao.md`, a seção de I2 de `01-plano.md` e o checkpoint. Rode
+Comece pela entrada F1 de [30-handoff-qa.md](30-handoff-qa.md) e pela linha F1 do checkpoint. Repita a reprodução com o runner do HEAD. A cópia limpa deve abrir uma sessão pela instalação escolhida. A cópia suja deve devolver rc 1 antes de abrir sessão e indicar o caminho no diagnóstico. Rode
 `nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/checkpoint.md`.
 A fixture cria um kit Git e projetos descartáveis, usa um ledger privado e simula Claude, GitHub e Jira.
 O repositório configura a suíte em `tests/run-all.sh`. A reprodução independente dispensa um

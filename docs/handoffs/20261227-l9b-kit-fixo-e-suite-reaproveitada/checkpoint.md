@@ -1,6 +1,6 @@
 ---
 missao: 20261227-l9b-kit-fixo-e-suite-reaproveitada
-atualizado: 2026-12-27 03:37
+atualizado: 2026-12-27 04:03
 ---
 
 # Checkpoint — Kit fixo por corrida e suíte reaproveitada
@@ -11,7 +11,7 @@ atualizado: 2026-12-27 03:37
 |---|---|---|---|---|
 | I1 | Reusar a suíte verde nos gates da mesma corrida do kit | `o=$(bash tests/check-autonomy.sh 2>&1); r=$?; n=$(grep -c '^  ok    kit gates reuse only a clean mission delta in one run$' <<< "$o"); echo "$r $n"` → `0 1` | done | cab0ca90 |
 | I2 | Fixar o kit de projetos em run, retry e close | `o=$(bash tests/check-autonomy.sh 2>&1); r=$?; n=$(grep -c '^  ok    project runs pin one clean kit and guard linked agents$' <<< "$o"); echo "$r $n"` → `0 1` | done | 66d9ef91 |
-| F1 | Recusar cópia manual suja e repetir a jornada com cópia limpa (F1 de `30-handoff-qa.md`) | `o=$(bash tests/check-autonomy.sh 2>&1); r=$?; d=$(grep -c '^  ok    dirty manual kit is refused before a project session$' <<< "$o"); c=$(grep -c '^  ok    clean manual kit admits a project run without another copy$' <<< "$o"); echo "$r $d $c"` → `0 1 1` | pending | — |
+| F1 | Recusar cópia manual suja e repetir a jornada com cópia limpa (F1 de `30-handoff-qa.md`) | `o=$(bash tests/check-autonomy.sh 2>&1); r=$?; d=$(grep -c '^  ok    dirty manual kit is refused before a project session$' <<< "$o"); c=$(grep -c '^  ok    clean manual kit admits a project run without another copy$' <<< "$o"); echo "$r $d $c"` → `0 1 1` | done | 61538a05 |
 
 ## Insumos dos Checks da REVIEW (opcional)
 
