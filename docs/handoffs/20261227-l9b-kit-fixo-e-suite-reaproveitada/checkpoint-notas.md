@@ -109,3 +109,4 @@
 - 2026-12-27 06:05 · `DOCS` · Manual, F11 e KAIZEN_LOG sincronizados em `d7dfbadf`. TODO validado com 44 âncoras e proposta de anatomia registrada em `45-docs.md`.
 - 2026-12-27 06:19 · `QA` · Reteste em f97cccaf com árvore limpa: suíte do gate de EXEC verde, cinco Checks verdes e reteste focal rc 0 em 51 s. F1 confirmado.
 - 2026-12-27 06:19 · `F2` · Reprodução na entrada F2 de 30-handoff-qa.md: a instalação sem Git no projeto fez uma execução e dois reúsos. O controle externo fez três execuções e zero reúsos. Check pendente para EXEC.
+- 2026-12-27 06:45 · `F2` · Vermelho com a sonda em `3fcc650d` (rc 1 em 420 s): uma execução e dois reúsos na instalação interna. Verde em `43ee0328` (`nice -n 10 bash tests/run-all.sh`, rc 0 em 468 s): três execuções e zero reúsos nas duas instalações sem Git, uma execução e dois reúsos na missão elegível do kit. Check `0 1 1`.
