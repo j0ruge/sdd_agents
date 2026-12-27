@@ -94,3 +94,5 @@
 - 2026-12-27 14:33 · `R1` · R1 sabotage: omitida a chamada da prova de F6 → o Check perdeu a linha de aprovação correspondente
 - 2026-12-27 14:33 · `R1` · R1 sabotage: tornada inócua a edição de F6 → falhou a prova de união de F6
 - 2026-12-27 14:33 · `R1` · Verde em `ec7e9a3b`: `nice -n 10 bash tests/run-all.sh` passou em 8 min 3 s, com 195 provas do worker. No mesmo SHA, o leitor idêntico ao do runtime conferiu os quatro Checks em 46 s. R1 retornou `0 1 1 1`.
+
+- 2026-12-27 14:44 · `QA` · Revalidação pós-R1 em `2f3c27e273214f89c889c75e4dc625de7c3d068d`: suíte verde do runner, dez provas focadas do worker sem falhas, três jornadas de terminal com GitHub simulado e quatro Checks verdes. F1 retornou `0 1 0`.
