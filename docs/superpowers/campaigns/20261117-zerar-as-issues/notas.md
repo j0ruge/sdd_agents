@@ -205,7 +205,7 @@ Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r9.md`
 ## Repetições que sobraram depois da L9c
 
 **Situação.** Em 2026-12-26 a L9c levou cerca de 10 h, do lançamento ao merge. Três repetições pesaram:
-- a DOCS mudou `CLAUDE.md`, `.md` abaixo de `docs/` e registros, e a QA rodou de novo (14 min com a suíte do gate);
+- a DOCS mudou `CLAUDE.md`, `.md` abaixo de `docs/` e registros, e a QA rodou de novo (13 min com a suíte do gate);
 - cinco consertos da REVIEW ou da QA (F1, R1, R2, F2 e R4) abriram, cada um, uma sessão e uma suíte só para ele;
 - entre a última sessão da corrida e o merge, a suíte rodou quatro vezes inteira, e só texto mudou.
 Fonte: `docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/checkpoint-notas.md`
@@ -214,4 +214,4 @@ Fonte: `docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/checkpoint-not
 **Lição.** Levar ao desenho da L9b, com o dono: não repetir a suíte quando só a pasta da missão ou texto mudou, e
 juntar os consertos pequenos de uma revisão numa sessão e numa suíte.
 
-**Confiança.** alta nos tempos, que saem do `pipeline.log`. A solução ainda não foi desenhada.
+**Confiança.** alta nos tempos até as 23:44, que saem do `pipeline.log`. As suítes seguintes foram contadas pelo worker. A solução ainda não foi desenhada.
