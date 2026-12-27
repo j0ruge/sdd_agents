@@ -14760,9 +14760,9 @@ kit_pin_project() {
         die "cannot verify the manual kit worktree at $SDD_HOME — $remedy"
       [ -z "$status" ] ||
         die "manual kit worktree at $SDD_HOME has uncommitted changes — use a clean kit worktree"
+      PINNED_PROJECT_KIT=1
+      return 0
     fi
-    PINNED_PROJECT_KIT=1
-    return 0
   fi
 
   { [ "$managed" = 1 ] || [ -n "${HOME:-}" ]; } && read_extra_dir_ok "$cache" ||

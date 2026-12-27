@@ -5912,12 +5912,14 @@ cp -r "$ROOT/bin" "$ROOT/templates" "$ROOT/config" "$ROOT/agents" "$FAKEKIT/"
 # And the kit's own ignore rules: the guard reads the kit through `git status`, which honours them,
 # and regime 2c measures one of them (editor temp files are not the kit).
 cp "$ROOT/.gitignore" "$FAKEKIT/"
+# These guard probes start at the selected kit, including trees already dirty
+# when the guard takes its first sample. The pin probe restores the real entry point.
+sed -i 's/^  kit_pin_project "\$@"$/  :/' "$FAKEKIT/bin/sdd"
 ( cd "$FAKEKIT" && git init -q -b main && git config user.email "fixture@example.com" \
     && git config user.name "Fixture" && git add -A && git commit -qm "chore: the kit" \
     && git switch -q --detach ) >/dev/null
 
-# The old guard regimes exercise a manually selected detached installation.
-# Its active checkout is the one the stubs edit, and main seeds the pin probe.
+# The guard stubs edit the detached active checkout; main seeds the pin probe.
 # The same four directories with NO `git init`, which is the whole difference: a kit installed as a
 # plain copy is the world `autonomy_kit_stamp` warns about, and regime 6 is the only one that needs
 # it. Built next to the checkout rather than derived from it so neither can drift into the other.
@@ -8245,7 +8247,7 @@ TCP
       FIXTURE_TIMEOUT="$(command -v timeout)"
       export PATH="$tcp_stub:$PATH"
     fi
-    "$kit/bin/sdd" run "$MISSION" --max-phases 3
+    HOME="$target.home" "$kit/bin/sdd" run "$MISSION" --max-phases 3
   ) > "$target.output" 2>&1 || rc=$?
   elapsed=$((SECONDS - started))
   gates="$(rows 'select(.event == "session") | "\(.phase)=\(.gate)"' | paste -sd ' ')"
@@ -8454,17 +8456,26 @@ assert_eq "kit gates reuse only a clean mission delta in one run" true "$suite_r
 kit_pin_probe() (
   set -Ee
   trap 'printf "pin fixture stopped at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
-  local world="$OUTSIDE/pin" kit="$OUTSIDE/pin/origin" target linked cmd rc
-  local base initial_short identity copy next next_short next_copy rev entered start
+  local origin_mode="$1" world="$OUTSIDE/pin-$1" kit target linked cmd rc
+  local base initial_short identity copy next next_short next_copy rev entered start stops
+  kit="$world/origin"
   mkdir -p "$world"/{home,stub,witness/{project,linked,close}}
   export HOME="$world/home" SDD_STATE_DIR="$world/state" PATH="$world/stub:$PATH"
   mkdir -p "$SDD_STATE_DIR"
   git clone -q -b main "$FAKEKIT" "$kit"
+  cp -p "$ROOT/bin/sdd" "$kit/bin/sdd"
   git -C "$kit" config user.name Fixture
   git -C "$kit" config user.email fixture@example.com
   printf 'base journal\n' > "$kit/TODO.md"
-  git -C "$kit" add TODO.md
+  git -C "$kit" add bin/sdd TODO.md
   git -C "$kit" commit -qm 'Fixture journal'
+  if [ "$origin_mode" = detached ]; then
+    git -C "$kit" switch -q --detach
+    test -d "$kit/.git"
+    rc=0
+    git -C "$kit" symbolic-ref --quiet HEAD >/dev/null || rc=$?
+    test "$rc" = 1
+  fi
   base="$(git -C "$kit" rev-parse HEAD)"
   initial_short="$(git -C "$kit" rev-parse --short HEAD)"
   rev="$(git -C "$kit" log -1 --first-parent --format=%h HEAD -- bin agents templates config)"
@@ -8487,7 +8498,7 @@ printf '%s\\n' "\$n" > "\$witness"/sessions
 printf '%s\\n' "\$@" > "\$witness"/args
 if [ "\$PWD" = '$target' ] && [ "\$n" -eq 1 ]; then
   printf 'journal edited during execution\\n' >> '$kit/TODO.md'
-elif [ "\$PWD" = '$target' ] && [ "\$n" -eq 2 ]; then
+elif [ '$origin_mode' = branch ] && [ "\$PWD" = '$target' ] && [ "\$n" -eq 2 ]; then
   git -C '$kit' add TODO.md
   git -C '$kit' commit -qm 'Fixture journal update'
 fi
@@ -8526,10 +8537,20 @@ STUB
   rc=0 start=$SECONDS
   ( cd "$target" && timeout -k 5 90 "$kit/bin/sdd" run "$MISSION" ) > "$world/origin-edit.log" 2>&1 || rc=$?
   entered="$(cat "$PIN_WITNESS/project/sessions" 2>/dev/null || printf 0)"
-  printf 'pin origin edit: rc=%s sessions=%s sha=%s duration=%ss\n' "$rc" "$entered" "$base" "$((SECONDS-start))"
-  if [ "$rc $entered" != '3 2' ] || grep -F KIT-TOUCHED "$target/.sdd/logs/$MISSION/pipeline.log" >/dev/null; then
+  stops="$(grep -cF '  KIT-TOUCHED  ' "$target/.sdd/logs/$MISSION/pipeline.log" || true)"
+  printf 'pin %s origin edit: rc=%s sessions=%s kit-touched=%s sha=%s duration=%ss\n' \
+    "$origin_mode" "$rc" "$entered" "$stops" "$base" "$((SECONDS-start))"
+  if [ "$rc $entered $stops" != '3 2 0' ]; then
     cat "$world/origin-edit.log" >&2
     return 1
+  fi
+  if [ "$origin_mode" = detached ]; then
+    test "$(git -C "$kit" rev-parse HEAD)" = "$base"
+    grep -qxF 'already dirty before execution' "$kit/TODO.md"
+    grep -qxF 'journal edited during execution' "$kit/TODO.md"
+    jq -es 'any(.[]; .event == "blocked" and .kind == "no-progress")' \
+      "$SDD_STATE_DIR/autonomy-log.jsonl" > /dev/null
+    pass "detached primary origin edit leaves the project run uninterrupted"
   fi
   test "$(grep -cF "Pinned kit $base at $copy" "$world/origin-edit.log")" = 1
   grep -qxF "Read(/$copy/templates/**)" "$PIN_WITNESS/project/args"
@@ -8544,6 +8565,11 @@ STUB
       .kit_sha == $sha and .runner_sha == $sha and .kit_rev == $rev and
       .kit_dirty == false and .kit_rev_dirty == false and .repo == $repo)' \
     "$SDD_STATE_DIR/autonomy-log.jsonl" > /dev/null
+
+  if [ "$origin_mode" = detached ]; then
+    pass "detached primary kit uses a clean managed copy"
+    return 0
+  fi
 
   # A newer origin commit creates a single cold copy under concurrent admission.
   # Hold the first project open and also probe the checkout lock while it is held.
@@ -8714,6 +8740,15 @@ STUB
     "$SDD_STATE_DIR/autonomy-log.jsonl" > /dev/null
   pass "clean manual kit admits a project run without another copy"
 
+  ln -sfn "$kit/agents/sdd-executor.md" "$dirty_target/.claude/agents/sdd-executor.md"
+  rc=0
+  ( cd "$dirty_target" && timeout -k 5 30 "$manual/bin/sdd" run "$MISSION" --max-phases 1 ) \
+    > "$world/manual-linked.log" 2>&1 || rc=$?
+  test "$rc" = 1
+  grep -qF 'linked agent sdd-executor' "$world/manual-linked.log"
+  test ! -e "$PIN_WITNESS/manual-dirty/sessions"
+  pass "clean manual kit refuses a divergent linked agent"
+
   printf 'uncommitted change in manual kit\n' >> "$manual/TODO.md"
   rc=0 start=$SECONDS
   ( cd "$dirty_target" && timeout -k 5 30 "$manual/bin/sdd" run "$MISSION" --max-phases 1 ) \
@@ -8738,8 +8773,10 @@ STUB
 )
 
 echo "== project kit selection =="
-kit_pin_probe
+kit_pin_probe branch
 assert_eq "project runs pin one clean kit and guard linked agents" 0 "$?"
+kit_pin_probe detached
+assert_eq "detached primary kit scenario completed" 0 "$?"
 
 echo "== no-work: an unreadable checkpoint cell stops the line before any session =="
 # The incident, in its unrecoverable variant: a `done` row whose Commit cell names a commit that

@@ -42,6 +42,7 @@ A cópia automática ocupa aproximadamente 20 MB por versão usada e fica em
 o vínculo Git com o clone, o HEAD destacado, a limpeza do índice e da árvore
 e os caminhos dos templates. A regra de leitura aponta para os templates
 da cópia. Permissões de escrita do chapéu continuam sendo as do projeto.
+O checkout principal usa a cópia automática mesmo com o HEAD destacado.
 Um worktree vinculado e destacado, escolhido manualmente, é usado no lugar.
 Alterações locais detectadas pelo Git ou falha na leitura do estado desse
 worktree impedem a admissão da corrida e geram um diagnóstico com seu caminho.
