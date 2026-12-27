@@ -345,3 +345,59 @@
 - 2026-12-27 17:45 · `R4` · O leitor na cópia sob /tmp com a raiz externa ausente recebeu rc 1 do worker. A suíte na cópia limpa passou com SDD_MUTATION_FIXTURE_ROOT apontando para o checkout gravável da missão.
 - 2026-12-27 17:45 · `R4` · A suíte limpa de `b81b72eb` retornou 0 em 484 s, com 201 provas do worker. Sete Checks verdes em 44 s. R4 retornou `0 1 1`.
 2026-12-27 18:12 · `R5` · Achado 1 da REVIEW r5. A continuação sem recuo mantém o parágrafo no item de F6 para Markdown, mas o leitor perde a margem. A cópia contrária passa no leitor e o recorte da entrada íntegra retorna rc 1, com uma falha em dez provas. R5 pendente para redesenhar o tratamento local do item.
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4754 de `tests/check-worker.sh` → leitor Python recusou a execução (NameError)
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4756 de `tests/check-worker.sh` → leitor Python recusou a execução (NameError)
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4770 de `tests/check-worker.sh` → comentário descartado pelo interpretador
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4771 de `tests/check-worker.sh` → leitor Python recusou a execução (SyntaxError)
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4772 de `tests/check-worker.sh` → leitor Python recusou a execução (SyntaxError)
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4773 de `tests/check-worker.sh` → prova F6 fences survive a lazy continuation of the list paragraph reprovada
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4774 de `tests/check-worker.sh` → leitor Python recusou a execução (SyntaxError)
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4775 de `tests/check-worker.sh` → prova worker guidance covers the round and checkout boundaries reprovada
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4776 de `tests/check-worker.sh` → prova worker guidance covers the round and checkout boundaries reprovada
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4777 de `tests/check-worker.sh` → prova fenced examples do not satisfy review and F6 guidance checks reprovada
+- 2026-12-27 18:42 · `R5` · R5 sabotage: reposta a linha original 4768 de `tests/check-worker.sh` → prova worker guidance covers the round and checkout boundaries reprovada
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4779 de `tests/check-worker.sh` → o recorte inicial passou. A cópia com dedent do item aninhado manteve a margem indevida
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4785 de `tests/check-worker.sh` → o recorte inicial passou. A cópia com item filho começando por = aceitou uma condição cercada
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4789 de `tests/check-worker.sh` → o recorte inicial passou. A cópia com cerca interna encerrada pelo dedent perdeu a condição ativa
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4792 de `tests/check-worker.sh` → leitor Python recusou a execução (SyntaxError)
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4793 de `tests/check-worker.sh` → leitor Python recusou a execução (SyntaxError)
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4794 de `tests/check-worker.sh` → o recorte inicial passou. A cópia com bloco indentado antes do dedent perdeu a condição ativa
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4795 de `tests/check-worker.sh` → prova FAIL after-setext: <conflict: bounded F6 union> (esperado <>) reprovada
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 4796 de `tests/check-worker.sh` → leitor Python recusou a execução (SyntaxError)
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5012 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5013 de `tests/check-worker.sh` → linha em branco dispensada pelo Bash entre dois comandos independentes
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5014 de `tests/check-worker.sh` → variável da fixture ficou indefinida e o recorte encerrou
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5015 de `tests/check-worker.sh` → Bash tentou executar texto da fixture como comando
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5016 de `tests/check-worker.sh` → edição da fixture ficou inválida e o recorte encerrou
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5017 de `tests/check-worker.sh` → a asserção anterior já deixa got vazio no caminho verde. O reset dá autonomia ao diagnóstico quando a prova anterior falha
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5018 de `tests/check-worker.sh` → prova F6 fences survive a lazy continuation of the list paragraph reprovada
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5019 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5020 de `tests/check-worker.sh` → a cerca pode interromper o parágrafo com ou sem a linha em branco. As duas entradas têm a mesma regra ativa
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5021 de `tests/check-worker.sh` → prova F6 fences survive a lazy continuation of the list paragraph reprovada
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5022 de `tests/check-worker.sh` → prova F6 fences survive a lazy continuation of the list paragraph reprovada
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5023 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5024 de `tests/check-worker.sh` → variável da fixture ficou indefinida e o recorte encerrou
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5025 de `tests/check-worker.sh` → prova F6 fences survive a lazy continuation of the list paragraph reprovada
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5026 de `tests/check-worker.sh` → variável da fixture ficou indefinida e o recorte encerrou
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5027 de `tests/check-worker.sh` → variável da fixture ficou indefinida e o recorte encerrou
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5028 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5029 de `tests/check-worker.sh` → prova F6 fences survive a lazy continuation of the list paragraph reprovada
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5030 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5031 de `tests/check-worker.sh` → variável da fixture ficou indefinida e o recorte encerrou
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5032 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5033 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5034 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5035 de `tests/check-worker.sh` → o controle complementar inverteu a condição ativa após a cerca externa. Omitir a leitura fez essa cópia indevida passar
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5036 de `tests/check-worker.sh` → o controle complementar inverteu a condição ativa após a cerca externa. Omitir a comparação fez essa cópia indevida passar
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5037 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5038 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5039 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5040 de `tests/check-worker.sh` → prova F6 fences survive a lazy continuation of the list paragraph reprovada
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5041 de `tests/check-worker.sh` → na cópia com condição ativa invertida, a omissão perdeu o diagnóstico de R5 e deixou o recorte com dez provas
+- 2026-12-27 18:42 · `R5` · R5 sabotage: omitida a linha 5042 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 18:42 · `R5` · A suíte de base em `205428e0` retornou rc 0 em 500 s, com 201 provas do worker.
+- 2026-12-27 18:42 · `R5` · Antes do conserto, o recorte deu rc 1, com dez provas verdes e uma falha. A versão com a condição cercada após a linha sem recuo recebeu saída vazia.
+- 2026-12-27 18:42 · `R5` · O protótipo conferiu a classificação de cercas e parágrafos com Markdown-it 3.0.0. Com o conserto, as 11 provas passaram no procedimento original e na cópia íntegra com a continuação sem recuo.
+- 2026-12-27 18:42 · `R5` · A sabotagem inicial detectou 39 de 50 omissões ou reposições. Sete verificações complementares detectaram quatro perdas de estado e três perdas na própria asserção. As quatro omissões equivalentes constam acima.
+- 2026-12-27 18:42 · `R5` · O leitor dos Checks descartou o cache no checkout original porque o isolamento usa os metadados do worktree vinculado. A chamada foi interrompida após o aviso. A prova final usa um clone local do commit, com a raiz de fixtures apontando para o checkout da missão.
+- 2026-12-27 18:42 · `R5` · Em `de3c4c9a`, na cópia limpa, a suíte retornou rc 0 em 506 s, com 202 provas do worker. Os oito Checks passaram em 28 s e R5 retornou `0 1`.
