@@ -2,10 +2,10 @@
 missao: 20261227-l7e-threads-respondidos-e-textos-do-worker
 fase: QA
 status: done
-sessao: 01a2b90c-9984-7782-85d7-e94e9f37818d
-data: 2026-12-27 16:53
-gate: Em f22461fe147b9aa0cf7473593249be1dbb8b0358, tests/run-all.sh retornou rc 0 com suite green e 199 provas do worker no log .sdd/logs/20261227-l7e-threads-respondidos-e-textos-do-worker/gate-exec-test-20261227-163957-qWPZPQ.log. O recorte abaixo de tests/check-worker.sh retornou rc 0 com 14 provas e 0 falhas. O pr-ready recusou thread_A sem participação do autor e review-findings --resolve registrou uma resposta na jornada autorizada, sem reabrir, resolver novamente ou duplicar na retomada. R3 detectou as três regras confinadas a exemplos e comentou as duas frases da confirmação nas três quebras. TMPDIR=/tmp TMP=/tmp TEMP=/tmp timeout --kill-after=5s 150s nice -n 10 bash tests/check-kaizen.sh retornou rc 0. Na fixture 20260102-donemission, run e status indicaram pr-ready com o PR aberto, review abaixo de A, PR merged com sdd close após a integração e PR closed no encerramento. TMPDIR=/tmp TMP=/tmp TEMP=/tmp timeout --kill-after=5s 180s nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/checkpoint.md retornou rc 0 com I1 0 1, I2 0 1 0 1, F1 0 1 0, R1 0 1 1 1, R2 0 1 1 e R3 0 1 1.
-qa_tested_head: f22461fe147b9aa0cf7473593249be1dbb8b0358
+sessao: 01a2b948-3010-7f90-99d2-876e242a87e0
+data: 2026-12-27 17:57
+gate: Em 91ec32e63825a39d7ff2e488e8f7ce8649f0b389, tests/run-all.sh retornou rc 0 com suite green e 201 provas do worker em .sdd/logs/20261227-l7e-threads-respondidos-e-textos-do-worker/gate-exec-test-20261227-174544-C4nUnz.log. O recorte de tests/check-worker.sh em O que foi feito retornou rc 0 nas três entradas, com 16 provas no original e 10 em cada quebra equivalente. pr-ready recusou thread_A sem participação do autor, e review-findings --resolve respondeu uma vez ao bot na jornada autorizada, com o thread ainda fechado e sem duplicata na retomada. Em R4 a cerca relativa ao item de F6 produziu só o diagnóstico de união limitada, e comentar ou cercar a confirmação reformatada produziu só o diagnóstico da confirmação. TMPDIR=/tmp TMP=/tmp TEMP=/tmp timeout --kill-after=5s 180s nice -n 10 bash tests/check-kaizen.sh retornou rc 0. run e status orientaram pr-ready para PR aberto, review se a nota ficar abaixo de A, e exibiram PR merged e sdd close após a integração. TMPDIR=/tmp TMP=/tmp TEMP=/tmp timeout --kill-after=5s 180s nice -n 10 bash tests/check-checkpoint.sh --green docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/checkpoint.md retornou rc 0 com sete Checks verdes, F1 0 1 0 e R4 0 1 1.
+qa_tested_head: 91ec32e63825a39d7ff2e488e8f7ce8649f0b389
 ---
 
 # Handoff — QA — Threads respondidos e orientações do worker
@@ -15,52 +15,71 @@ qa_tested_head: f22461fe147b9aa0cf7473593249be1dbb8b0358
 
 ## TL;DR
 
-Três jornadas de terminal revalidadas após R3 com GitHub simulado. Os seis Checks passaram.
+Três jornadas de terminal revalidadas após R4 com GitHub simulado. Os sete Checks passaram.
 O ciclo teve um achado de QA, encaminhado como F1, corrigido e retestado. Zero achados novos.
 Zero specs de navegador e zero decisões humanas de QA.
 
 ## Estado do repo
 
 - **Branch** `feat/20261227-l7e-threads-respondidos-e-textos-do-worker`, sem upstream configurado.
-- **Commit avaliado** `f22461fe147b9aa0cf7473593249be1dbb8b0358`, que registra a entrega de R3 (`3c126a37`).
+- **Commit avaliado** `91ec32e63825a39d7ff2e488e8f7ce8649f0b389`, que inclui R4 (`b81b72eb`).
 - **Árvore de trabalho** limpa durante as medições.
-- **Suíte** `tests/run-all.sh` registrou `suite green`, com 199 provas do worker no commit avaliado. [Log do runner](../../../.sdd/logs/20261227-l7e-threads-respondidos-e-textos-do-worker/gate-exec-test-20261227-163957-qWPZPQ.log)
+- **Suíte** `tests/run-all.sh` registrou `suite green`, com 201 provas do worker no commit avaliado. [Log do runner](../../../.sdd/logs/20261227-l7e-threads-respondidos-e-textos-do-worker/gate-exec-test-20261227-174544-C4nUnz.log)
 - **E2E** Jornadas de terminal, com `E2E_CMD` vazio e `APP_URL` ausente.
 
 ## O que foi feito
 
 - `e32f4144` — `sdd-worker pr-ready "$MD" "$PRN"` recusou `thread_A` com rc 1 após resolução por terceiro sem participação posterior do autor. O comentário inicial do autor e a resposta posterior de outra conta foram recusados. Resolução pelo autor e resposta dele em página posterior devolveram `ready <sha>` com rc 0.
-- `e32f4144` — `sdd-worker review-findings "$MD" "$PRN" --resolve` registrou uma única chamada `reply thread_A <sha>` no cenário autorizado. A releitura confirmou o texto exato e o thread encerrado pelo mesmo bot. A retomada terminou com rc 0 e uma única escrita acumulada.
-- `7b4ef0a9` e `38a0664d` — `sdd run 20260102-donemission` e `sdd status 20260102-donemission` orientaram `pr-ready` no HEAD publicado com PR aberto. Com piso B, ambos concluíram e indicaram retomar `review` abaixo de A. O piso A recusou a rodada B mais nova. Com `MERGED`, ambos exibiram `PR merged` e indicaram `sdd close`. Com `CLOSED`, ambos exibiram `PR closed`. [Reteste de F1](#f1--pr-integrado-aparece-como-aberto)
-- `ec7e9a3b`, `e884ae3e` e `3c126a37` — O sensor confirmou a exigência de verificar o conserto antes de responder, a regra de LOW de comportamento na rodada corrente, os limites da união de F6 e a orientação do diário. As regras confinadas a comentários HTML ou a exemplos cercados foram rejeitadas. Nas três quebras equivalentes, a orientação ativa passou e o controle comentou as duas frases completas, com diagnóstico exclusivo da confirmação.
+- `e32f4144` — `sdd-worker review-findings "$MD" "$PRN" --resolve` registrou uma chamada `reply thread_A <sha>` no caso autorizado. A releitura confirmou o texto exato no mesmo thread, ainda encerrado pelo bot. A retomada terminou com rc 0 e uma única escrita acumulada.
+- `7b4ef0a9` e `38a0664d` — `sdd run 20260102-donemission` e `sdd status 20260102-donemission` orientaram `pr-ready` no HEAD publicado quando o PR estava aberto. Com piso B, ambos concluíram e indicaram retomar `review` abaixo de A. O piso A recusou a rodada B mais nova. Com `MERGED`, ambos exibiram `PR merged` e indicaram `sdd close`. Com `CLOSED`, ambos exibiram `PR closed`. O `run` preservou o lembrete de kaizen. [Reteste de F1](#f1--pr-integrado-aparece-como-aberto)
+- `ec7e9a3b`, `e884ae3e` e `3c126a37` — O sensor confirmou a verificação do conserto antes da resposta, o LOW de comportamento na rodada corrente, os limites da união de F6 e a orientação do diário. Rejeitou as regras confinadas a comentários HTML ou a exemplos cercados.
+- `b81b72eb` — Na cerca de quatro espaços e na combinação de marcadores e recuos relativos ao item de F6, a única saída foi `conflict: bounded F6 union`. Com a condição ativa após o fechamento da cerca, a saída ficou vazia. Com a quebra depois de `worker` ou de `the`, o texto íntegro passou e comentar ou cercar as duas frases produziu apenas `review: confirm the fix before replying`.
 
-Da raiz do kit, este recorte repete as 14 provas de prontidão, resposta e procedimento.
+Repita da raiz do kit. O recorte executa 16 provas na entrada original e 10 provas do procedimento em cada uma das duas quebras. O leitor do checkpoint reutiliza as saídas da suíte verde do mesmo SHA e executa o replay de F1.
 
 ```bash
 set -o pipefail
 qa_worker_slice() {
   printf '%s\n' 'set -uo pipefail' '. "$PWD/tests/isolate-git.sh"' 'ROOT=$PWD'
-  sed -n '497,552p;993,1011p;1700,1955p;3373,3444p;3491,3994p;4522p;4588,4594p' tests/check-worker.sh
-  printf '%s\n' 'COMMAND="$ROOT/commands/sdd-worker.md"'
-  sed -n '4741,4907p' tests/check-worker.sh
-  printf '%s\n' 'printf "worker: %s provas, %s falhas\n" "$PROBES" "$fails"' '(( PROBES == 14 && fails == 0 ))'
+  sed -n '497,552p' tests/check-worker.sh
+  if [ "$1" = original ]; then
+    sed -n '993,1011p;1700,1955p;3373,3444p;3491,3994p' tests/check-worker.sh
+  fi
+  sed -n '4522p;4588,4594p' tests/check-worker.sh
+  cat <<'SOURCE'
+COMMAND="$ROOT/commands/sdd-worker.md"
+case "$1" in
+  worker) sed 's/^Before asking the worker to reply,/Before asking the worker\nto reply,/' "$COMMAND" > "$BOX/input.md" ;;
+  the) sed 's/^invoking the write\.$/invoking the\nwrite./' "$COMMAND" > "$BOX/input.md" ;;
+esac
+if [ "$1" != original ]; then
+  cmp -s "$COMMAND" "$BOX/input.md" && exit 2
+  COMMAND="$BOX/input.md"
+fi
+SOURCE
+  sed -n '4741,4996p' tests/check-worker.sh
+  printf '%s\n' 'printf "%s: %s provas, %s falhas\n" "$1" "$PROBES" "$fails"' '(( PROBES == $2 && fails == 0 ))'
 }
-qa_worker_slice | bash -n &&
-qa_worker_slice | TMPDIR=/tmp TMP=/tmp TEMP=/tmp timeout --kill-after=5s 180s nice -n 10 bash
+for variant in original worker the; do
+  expected=10
+  [ "$variant" != original ] || expected=16
+  qa_worker_slice "$variant" | bash -n &&
+    qa_worker_slice "$variant" | TMPDIR=/tmp TMP=/tmp TEMP=/tmp timeout --kill-after=5s 180s nice -n 10 bash -s -- "$variant" "$expected" ||
+    exit "$?"
+done
 ```
 
-O recorte retornou `worker: 14 provas, 0 falhas`. O leitor de checkpoint reutilizou a saída dos sensores
-da suíte verde no mesmo SHA e repetiu o replay de F1.
+O recorte saiu com rc 0 nas três entradas. A leitura do checkpoint confirmou I1 `0 1`, I2 `0 1 0 1`, F1 `0 1 0`, R1 `0 1 1 1` e R2, R3 e R4 `0 1 1`. Os comandos `bash tests/check-todo.sh --anchors TODO.md`, `bash tests/check-todo.sh --check TODO.md` e `bash tests/check-todo.sh --resolved TODO.md` saíram com rc 0. O TODO contém os cinco marcadores de resolução da missão.
 
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | I1, I2, F1, R1, R2 e R3 em `done`, com os seis Checks verdes. |
-| [Log da suíte](../../../.sdd/logs/20261227-l7e-threads-respondidos-e-textos-do-worker/gate-exec-test-20261227-163957-qWPZPQ.log) | Linha `suite green` e as asserções dos sensores no commit avaliado. |
-| [Handoff de execução](20-handoff-exec.md#retorno-da-review-r3--r3) | Correção e controles negativos de R3. |
-| [F1](#f1--pr-integrado-aparece-como-aberto) | Reprodução original e reteste após R3. |
-| [Procedimento do worker](../../../commands/sdd-worker.md) | Regras de confirmação do conserto, LOW, F6 e diário. |
+| [Checkpoint](checkpoint.md) | I1, I2, F1 e R1–R4 em `done`, com os sete Checks verdes. |
+| [Log da suíte](../../../.sdd/logs/20261227-l7e-threads-respondidos-e-textos-do-worker/gate-exec-test-20261227-174544-C4nUnz.log) | `suite green` e as asserções dos sensores no commit avaliado. |
+| [Handoff de execução](20-handoff-exec.md#retorno-da-review-r4--r4) | Correção e controles negativos de R4. |
+| [F1](#f1--pr-integrado-aparece-como-aberto) | Reprodução original e reteste após R4. |
+| [Procedimento do worker](../../../commands/sdd-worker.md) | Orientações sobre confirmação do conserto, LOW, F6 e diário. |
 
 ### F1 — PR integrado aparece como aberto
 
@@ -71,7 +90,7 @@ da suíte verde no mesmo SHA e repetiu o replay de F1.
 - Na versão com o defeito, o gate reconhecia `MERGED`, mas seu veredito e os resumos de `status` e `run` usavam `PR open` incondicionalmente. O procedimento e o guia repetiam essa leitura.
 - O conserto `38a0664d` passa o estado confirmado pelo gate PR aos dois resumos. O sensor cobre `MERGED` e `CLOSED` e conserva os controles de PR aberto em A e B. O procedimento e o guia destinam `pr-ready` aos PRs abertos e `sdd close` ao pós-merge.
 - `bash tests/check-checkpoint.sh --red docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/checkpoint.md` confirmou o vermelho de F1. A célula imprimiu `0 0 1`, com sensor existente verde, asserção nova ausente e jornada reproduzida em vermelho.
-- Reteste após R3 em `f22461fe147b9aa0cf7473593249be1dbb8b0358`, com a árvore limpa. O Check retornou `0 1 0` e o replay abaixo saiu com rc 0. Em `MERGED`, `sdd run` e `sdd status` saíram com rc 0, exibiram `pipeline complete — PR merged.` e indicaram `after the merge: sdd close 20260102-donemission`. A regressão de `tests/check-kaizen.sh` também confirmou `PR merged: https://example.com/pr/1` no gate de `status` e a ausência de instruções de `pr-ready` e `resume review` com PR integrado. Os controles passaram com PR aberto em A e B e com PR encerrado sem merge.
+- Reteste após R4 em `91ec32e63825a39d7ff2e488e8f7ce8649f0b389`, com a árvore limpa. O Check retornou `0 1 0`. A reprodução abaixo saiu com rc 0 e a regressão de `tests/check-kaizen.sh` passou. Em `MERGED`, `sdd run` e `sdd status` saíram com rc 0, exibiram `pipeline complete — PR merged.` e indicaram `after the merge: sdd close 20260102-donemission`. A linha do gate de `status` informou `PR merged: https://example.com/pr/1`. As mensagens de prontidão e retomada de revisão ficaram restritas ao PR aberto. Os controles também passaram com PR aberto em A e B e com PR encerrado sem merge.
 
 Execute da raiz do kit. Os cenários de controle usam PR aberto nas rodadas A e B. Na variação integrada, rc 2 identifica falha de montagem ou de chegada ao fim da jornada. Rc 1 identifica a afirmação incorreta. Após o conserto, o replay deve dar rc 0.
 
@@ -104,11 +123,11 @@ QA
 
 ## Boot da próxima fase
 
-Comece pelo [checkpoint](checkpoint.md) e pela [entrega de R3](20-handoff-exec.md#retorno-da-review-r3--r3).
-No delta de R3, confira que os exemplos cercados em `review` e F6 ficam fora da prosa medida e que
-o controle de comentário cobre as duas frases completas da confirmação nas três quebras.
-Use o recorte acima para rever essas provas e `bash tests/check-kaizen.sh` para repetir a saída de
-`run` e `status`. A seção [F1](#f1--pr-integrado-aparece-como-aberto) guarda a reprodução consumida pelo Check.
+Comece pelo [checkpoint](checkpoint.md) e pela [entrega de R4](20-handoff-exec.md#retorno-da-review-r4--r4).
+Revise as duas asserções de R4 em `tests/check-worker.sh` no delta de `b81b72eb`. O recorte acima
+repete a cerca relativa ao item de F6 e as quebras da confirmação depois de `worker` e de `the`.
+Use `bash tests/check-kaizen.sh` para conferir os estados de PR exibidos por `run` e `status`.
+A seção [F1](#f1--pr-integrado-aparece-como-aberto) guarda a reprodução consumida pelo Check.
 
 ## Pendências / Decisions for a Human
 
@@ -117,7 +136,7 @@ Nenhuma decisão humana originada nesta revalidação.
 ## Riscos e não-feitos
 
 - As jornadas usaram API e PRs simulados. A conferência de que a disposição corresponde a um conserto cabe ao ato `review`, conforme o plano.
-- F6 e diário foram verificados no procedimento e nos controles negativos do sensor.
+- F6 e diário foram verificados na leitura do procedimento e nos controles negativos do sensor.
 - F1 tem reprodução neste handoff. A consulta a `docs/qa/bugs/` encontrou zero registros abertos e nenhum vínculo a F1.
 
 ## Achados fora de escopo
