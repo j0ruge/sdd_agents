@@ -222,3 +222,125 @@
 - 2026-12-27 16:39 · `R3` · Verde em `3c126a37`: suíte rc 0 em 534 s, com 199 provas do worker. O leitor idêntico ao do runtime confirmou seis Checks em 37 s. R3 retornou `0 1 1`.
 - 2026-12-27 16:53 · `QA` · R3 revalidada em `f22461fe147b9aa0cf7473593249be1dbb8b0358`. Três jornadas de terminal com GitHub simulado, 14 provas no recorte e seis Checks verdes. F1 retestado com rc 0 pelo replay de `30-handoff-qa.md`.
 - 2026-12-27 17:07 · `REVIEW` · R4 recebe os achados 1–2 da r4. Cerca dentro da lista de F6 aprovou ordem contrária em oito provas e duas quebras equivalentes reprovaram os controles. Test Coverage B.
+- 2026-12-27 17:45 · `R4` · R4 sabotage: reposta a linha 4746 de `tests/check-worker.sh` → sobreviveu no recorte (linha de formatação ou comentário, sem efeito de execução)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: reposta a linha 4747 de `tests/check-worker.sh` → sobreviveu no recorte (linha de formatação ou comentário, sem efeito de execução)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4746 de `tests/check-worker.sh` → sobreviveu no recorte (linha de formatação ou comentário, sem efeito de execução)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4747 de `tests/check-worker.sh` → sobreviveu no recorte (linha de formatação ou comentário, sem efeito de execução)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: reposta a linha 4749 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: reposta a linha 4750 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: reposta a linha 4751 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: reposta a linha 4752 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: reposta a linha 4753 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: reposta a linha 4754 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: reposta a linha 4755 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4749 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4750 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4751 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4752 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4753 de `tests/check-worker.sh` → `commented guidance does not satisfy review and F6 checks` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4754 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4755 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4756 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4757 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4758 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4759 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4760 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4761 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4762 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4763 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4764 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4765 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4766 de `tests/check-worker.sh` → teto de 30 s
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4767 de `tests/check-worker.sh` → `fenced examples do not satisfy review and F6 guidance checks` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4768 de `tests/check-worker.sh` → `fenced examples do not satisfy review and F6 guidance checks` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4769 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4770 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4771 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4772 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4773 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4774 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4775 de `tests/check-worker.sh` → teto de 30 s
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4776 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4777 de `tests/check-worker.sh` → `fenced examples do not satisfy review and F6 guidance checks` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4778 de `tests/check-worker.sh` → sobreviveu no recorte (a próxima iteração relê o delimitador já no estado de cerca e o descarta)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4779 de `tests/check-worker.sh` → sobreviveu no recorte (o avanço já colocou o leitor depois do delimitador e o estado de cerca ainda oculta todo o conteúdo)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4780 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4781 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4782 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4783 de `tests/check-worker.sh` → teto de 30 s
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4784 de `tests/check-worker.sh` → teto de 30 s
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4785 de `tests/check-worker.sh` → `worker guidance covers the round and checkout boundaries` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4786 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4885 de `tests/check-worker.sh` → recorte recusou a execução, rc 1
+- 2026-12-27 17:45 · `R4` · R4 sabotage: reposta a linha 4855 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: reposta a linha 4856 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4887 de `tests/check-worker.sh` → `fenced examples do not satisfy review and F6 guidance checks` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4918 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4919 de `tests/check-worker.sh` → recorte recusou a execução, rc 1
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4920 de `tests/check-worker.sh` → `commented reply control accepts equivalent paragraph wraps` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4921 de `tests/check-worker.sh` → `commented reply control accepts equivalent paragraph wraps` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4922 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4923 de `tests/check-worker.sh` → sobreviveu no recorte (linha de formatação ou comentário, sem efeito de execução)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: reposta a linha 4889 de `tests/check-worker.sh` → `guidance controls accept an already reflowed source paragraph` falhou na entrada já reformatada `review-end`
+- 2026-12-27 17:45 · `R4` · R4 sabotage: reposta a linha 4890 de `tests/check-worker.sh` → `guidance controls accept an already reflowed source paragraph` falhou na entrada já reformatada `review-start`
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4926 de `tests/check-worker.sh` → `commented reply control accepts equivalent paragraph wraps` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4928 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4929 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4930 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: reposta a linha 4894 de `tests/check-worker.sh` → `commented reply control accepts equivalent paragraph wraps` falhou na entrada já reformatada `canonical-start`
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4945 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4946 de `tests/check-worker.sh` → sobreviveu no recorte (linha de formatação ou comentário, sem efeito de execução)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4947 de `tests/check-worker.sh` → sobreviveu no recorte (o bloco anterior já terminou com diagnóstico vazio no controle íntegro. A prova original também acusa orientação ausente)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4948 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou com o diagnóstico invertido
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4949 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4950 de `tests/check-worker.sh` → sobreviveu no recorte (separador que insere uma linha em branco. A cerca continua válida dentro do item quando removido)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4951 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4952 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4953 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4954 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4955 de `tests/check-worker.sh` → sobreviveu no recorte (separador que insere uma linha em branco. A cerca continua válida dentro do item quando removido)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4956 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4957 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4958 de `tests/check-worker.sh` → sobreviveu no recorte (separador que insere uma linha em branco. A cerca continua válida dentro do item quando removido)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4959 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4960 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4961 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4962 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou com o diagnóstico invertido
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4963 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4964 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4965 de `tests/check-worker.sh` → recorte recusou a execução, rc 1
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4966 de `tests/check-worker.sh` → recorte recusou a execução, rc 1
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4967 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou com o diagnóstico invertido
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4968 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4969 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4970 de `tests/check-worker.sh` → `a fence inside the F6 list item cannot satisfy its guard` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4971 de `tests/check-worker.sh` → sobreviveu no recorte (ramo de diagnóstico executado depois de a prova já estar vermelha)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4972 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4973 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4974 de `tests/check-worker.sh` → sobreviveu no recorte (linha de formatação ou comentário, sem efeito de execução)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4975 de `tests/check-worker.sh` → sobreviveu no recorte (o bloco anterior já terminou com diagnóstico vazio no controle íntegro. A prova original também acusa orientação ausente)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4976 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4977 de `tests/check-worker.sh` → sobreviveu no recorte (o nome da cópia complementa a mensagem de erro. O diagnóstico e a verificação ainda são executados)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4978 de `tests/check-worker.sh` → `guidance controls accept an already reflowed source paragraph` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4979 de `tests/check-worker.sh` → `guidance controls accept an already reflowed source paragraph` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4980 de `tests/check-worker.sh` → `guidance controls accept an already reflowed source paragraph` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4981 de `tests/check-worker.sh` → `guidance controls accept an already reflowed source paragraph` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4982 de `tests/check-worker.sh` → `guidance controls accept an already reflowed source paragraph` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4983 de `tests/check-worker.sh` → `guidance controls accept an already reflowed source paragraph` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4984 de `tests/check-worker.sh` → `guidance controls accept an already reflowed source paragraph` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4985 de `tests/check-worker.sh` → `guidance controls accept an already reflowed source paragraph` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4986 de `tests/check-worker.sh` → `guidance controls accept an already reflowed source paragraph` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4987 de `tests/check-worker.sh` → `guidance controls accept an already reflowed source paragraph` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4988 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4989 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4990 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4991 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4992 de `tests/check-worker.sh` → `guidance controls accept an already reflowed source paragraph` falhou
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4993 de `tests/check-worker.sh` → sobreviveu no recorte (ramo de diagnóstico executado depois de a prova já estar vermelha)
+- 2026-12-27 17:45 · `R4` · R4 sabotage: omitida a linha 4994 de `tests/check-worker.sh` → Bash recusou a sintaxe
+- 2026-12-27 17:45 · `R4` · Na base `1accb418`, `nice -n 10 bash tests/run-all.sh` retornou 1 em 515 s. O worker passou com 199 provas. A asserção de encerramento por HUP contou dois processos restantes no sensor de saúde.
+- 2026-12-27 17:45 · `R4` · Antes do conserto, oito provas passaram e duas reproduziram os achados. A cerca interna de F6 aprovou a ordem contrária e os controles perderam as duas reformatações equivalentes.
+- 2026-12-27 17:45 · `R4` · As dez provas do recorte passaram em cada entrada, com a formatação do checkout e com as quebras da REVIEW. As cercas preservam a regra ativa depois do fechamento. Comentário e cerca abrangem a confirmação inteira e têm diagnóstico exclusivo.
+- 2026-12-27 17:45 · `R4` · A suíte no conteúdo de `b81b72eb` retornou 0 em 501 s, com 201 provas do worker. A asserção de HUP passou nesta execução.
+- 2026-12-27 17:45 · `R4` · O leitor na cópia sob /tmp com a raiz externa ausente recebeu rc 1 do worker. A suíte na cópia limpa passou com SDD_MUTATION_FIXTURE_ROOT apontando para o checkout gravável da missão.
+- 2026-12-27 17:45 · `R4` · A suíte limpa de `b81b72eb` retornou 0 em 484 s, com 201 provas do worker. Sete Checks verdes em 44 s. R4 retornou `0 1 1`.

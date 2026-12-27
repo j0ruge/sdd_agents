@@ -2,9 +2,9 @@
 missao: 20261227-l7e-threads-respondidos-e-textos-do-worker
 fase: EXEC
 status: done
-sessao: 01a2b8ee-fa2c-75f1-b2da-7d128671632f
-data: 2026-12-27 16:39
-gate: SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/run-all.sh em 3c126a37f0097b550cf019640346bf298e020658 → rc 0 em 534 s, com 199 provas do worker. nice -n 10 bash tests/check-checkpoint.sh --green .r3-proof/checkpoint.md no mesmo SHA e com o mesmo ambiente → rc 0 em 37 s, I1 0 1, I2 0 1 0 1, F1 0 1 0, R1 0 1 1 1, R2 0 1 1 e R3 0 1 1. Saídas em /tmp/sdd-l7e-exec-r3.mhYjtd29/green-suite.log e /tmp/sdd-l7e-exec-r3.mhYjtd29/checks.log.
+sessao: 01a2b91e-2192-7ed2-8b12-d14bd5582c2e
+data: 2026-12-27 17:45
+gate: SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/run-all.sh em b81b72eb7a1c7384c6d3e359e62f9f7862d5202b → rc 0 em 484 s, com 201 provas do worker. nice -n 10 bash tests/check-checkpoint.sh --green .r4-proof/checkpoint.md no mesmo SHA e ambiente → rc 0 em 44 s, I1 0 1, I2 0 1 0 1, F1 0 1 0, R1 0 1 1 1, R2 0 1 1, R3 0 1 1 e R4 0 1 1. Saídas em /tmp/sdd-l7e-r4.bh5mnv/clean.log e /tmp/sdd-l7e-r4.bh5mnv/checks.log.
 ---
 
 # Handoff — EXEC — Threads respondidos e orientações do worker
@@ -14,16 +14,16 @@ gate: SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TM
 
 ## TL;DR
 
-R3 faz o sensor de revisão e F6 descartar regras guardadas em exemplos cercados.
-O controle comenta a confirmação inteira nas três quebras testadas.
-A QA revalida o procedimento com as variantes da revisão e as jornadas com GitHub simulado.
+R4 faz o sensor de F6 ler o recuo da cerca a partir da margem do item.
+Os controles de comentário e de cerca abrangem a confirmação inteira nas duas quebras da REVIEW.
+A suíte passou com 201 provas do worker. A QA revalida essas variantes e as jornadas com GitHub simulado.
 
 ## Estado do repo
 
 - **Branch** `feat/20261227-l7e-threads-respondidos-e-textos-do-worker`.
-- **Último commit verificado** `3c126a37`.
+- **Último commit verificado** `b81b72eb`.
 - **Working tree** limpa na cópia de verificação durante a suíte e a leitura dos Checks.
-- **Suíte** `nice -n 10 bash tests/run-all.sh`, rc 0 em 534 s, com 199 provas do worker.
+- **Suíte** `nice -n 10 bash tests/run-all.sh`, rc 0 em 484 s, com 201 provas do worker.
 - **E2E** `E2E_CMD` vazio. As jornadas usam as fixtures da suíte.
 
 ## O que foi feito
@@ -79,11 +79,25 @@ A QA revalida o procedimento com as variantes da revisão e as jornadas com GitH
   para a prova estão justificadas nas notas.
 - O Check de R3 retornou `0 1 1`. O leitor confirmou os seis Checks na árvore limpa de `3c126a37`.
 
+## Retorno da REVIEW r4 — R4
+
+- `b81b72eb` — O sensor reconhece cercas pela margem do item de lista. A prova rejeita a
+  condição de F6 dentro do exemplo e aceita a condição ativa depois do fechamento. Os
+  controles localizam as duas frases da confirmação em conjunto e reproduzem as mesmas
+  quebras a partir do documento que já vem reformatado.
+- O recorte de TDD voltou vermelho nos dois achados. Depois do conserto, as dez provas
+  passaram com a formatação do checkout e com cada uma das duas quebras da REVIEW.
+- A sabotagem por linha, em cópias com grupo de processos próprio, limite de 30 s e teto
+  de 192 MiB, detectou 93 das 116 omissões ou reposições. Houve 6 verificações
+  complementares. As 17 sobreviventes restantes estão justificadas nas notas.
+- O Check de R4 retornou `0 1 1`. Os sete Checks ficaram verdes em `b81b72eb`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Checks de I1, I2, F1, R1, R2 e R3 e commits dos consertos. |
+| [Checkpoint](checkpoint.md) | Checks de I1, I2, F1 e R1–R4 e commits dos consertos. |
+| [REVIEW r4](40-review-r4.md#achados-da-rodada) | Cerca relativa ao item de F6 e duas quebras equivalentes. |
 | [REVIEW r3](40-review-r3.md#achados-da-rodada) | Três exemplos cercados e duas quebras equivalentes que motivaram R3. |
 | [REVIEW r2](40-review-r2.md#achados-da-rodada) | Reproduções de R2 para comentários e reformatação. |
 | [REVIEW r1](40-review-r1.md#achados-da-rodada) | Três lacunas cobertas em R1 e o achado registrado no TODO. |
@@ -95,7 +109,7 @@ A QA revalida o procedimento com as variantes da revisão e as jornadas com GitH
 
 ## Boot da próxima fase
 
-Leia [o checkpoint](checkpoint.md), os [achados da REVIEW r3](40-review-r3.md#achados-da-rodada)
+Leia [o checkpoint](checkpoint.md), os [achados da REVIEW r4](40-review-r4.md#achados-da-rodada)
 e [a reprodução de F1](30-handoff-qa.md#f1--pr-integrado-aparece-como-aberto).
 Na raiz do kit, rode `nice -n 10 bash tests/run-all.sh` e
 `nice -n 10 bash tests/check-checkpoint.sh --green <caminho-do-checkpoint>`. A suíte e os Checks usam GitHub simulado.
@@ -117,6 +131,14 @@ Na raiz do kit, rode `nice -n 10 bash tests/run-all.sh` e
    Repita as três cópias que transferem a regra para um exemplo cercado. Cada uma deve apontar
    apenas sua regra ausente. Nas três versões reformatadas, a orientação íntegra deve passar e o
    controle deve comentar as duas frases completas, com diagnóstico exclusivo da confirmação.
+
+6. Confira R4 em `bash tests/check-worker.sh`. O Check deve retornar `0 1 1`.
+   Na variante de F6 com cerca de quatro espaços, o único diagnóstico deve ser
+   `conflict: bounded F6 union`. Nas cópias com quebra depois de `worker` ou de `the`,
+   confirme que a orientação íntegra passa e que comentar ou cercar as duas frases produz
+   apenas `review: confirm the fix before replying`. Em uma cópia sob `/tmp`, aponte
+   `SDD_MUTATION_FIXTURE_ROOT` para o checkout gravável da missão para as fixtures
+   que exigem uma raiz fora de `/tmp`.
 
 ## Pendências / Decisions for a Human
 
