@@ -117,10 +117,19 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
+- [ ] **O guia de entrada do kit acumula detalhes de operação** — `CLAUDE.md:81`
+  (`Achado fora de escopo`) — o guia tem 619 linhas e toda sessão que segue `AGENTS.md` precisa carregá-lo.
+  O princípio 5 reúne convenção, histórico e inventário de portas. Direção: manter a rota e as invariantes no guia,
+  levar as provas e o inventário ao manual operacional e medir a redução de linhas carregadas no boot.
+  Fonte: `docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/45-docs.md`
+  — descoberto por `sdd-docs` na missão `20261226-l9c-menos-codigo-e-menos-repeticao` (2026-12-26)
+
 - [ ] **A ADR 0039 inclui mutantes na invalidação de capturas da suíte** —
-  `docs/adr/0039-reuse-green-suite-sensor-output.md:23` (`Each suite reserves`) — a regra descrita também abrange
-  mutantes. Na fixture da r3, `SDD_MUTANT=1` deu rc 0 e conservou a única captura anterior. Direção: delimitar
-  a regra à suíte normal e explicitar a exceção para a leitura operacional.
+  `docs/adr/0039-reuse-green-suite-sensor-output.md:23`
+  (`A normal full suite reserves`) — a redação anterior também abrangia mutantes.
+  Na fixture da r3, `SDD_MUTANT=1` deu rc 0 e conservou a única captura anterior.
+  Direção: delimitar a regra à suíte normal e explicitar a exceção para a leitura operacional.
+  RESOLVED by 1d6bbb6e
   Fonte: `docs/handoffs/20261226-l9c-menos-codigo-e-menos-repeticao/40-review-r3.md`
   — descoberto por `sdd-reviewer` na missão `20261226-l9c-menos-codigo-e-menos-repeticao` (2026-12-26)
 
