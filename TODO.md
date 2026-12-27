@@ -86,7 +86,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-reviewer` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
 - [ ] **Ninguém confere de tempos em tempos se o que usamos de terceiros tem versão nova** —
-  `bin/sdd:8962` (`KIT_THIRD_PARTY_SKILLS`) — skills, plugins e ferramentas externas (a lista está em *Credits* do
+  `bin/sdd:8975` (`KIT_THIRD_PARTY_SKILLS`) — skills, plugins e ferramentas externas (a lista está em *Credits* do
   `README.md`) só mudam quando alguém lembra. Direção: conferência periódica, com aviso quando vencer (proposta: a cada
   30 dias, pelo `sdd health`), que lista o que tem versão nova. Atualizar um de cada vez, lendo o que mudou, com a
   suíte e o `sdd health` verdes antes e depois, e com a versão anterior guardada para voltar.
@@ -98,7 +98,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/checkpoint-notas.md` — descoberto por `sdd-executor`
   na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-28)
 
-- [ ] **O EXEC Codex não consegue repetir o TEST_CMD que usa loopback** — `bin/sdd:6742` (`[ "$hat" = sdd-qa ]`)
+- [ ] **O EXEC Codex não consegue repetir o TEST_CMD que usa loopback** — `bin/sdd:6755` (`[ "$hat" = sdd-qa ]`)
   Na S11 do `ui24_agent`, o preflight com `CODEX_TEST_LOOPBACK=on` (kit local `cf1f794b`) passou 18.810 testes.
   No EXEC, o mesmo `uv run pytest -q` passou 18.806 e falhou nos quatro testes de sockets locais.
   Direção: oferecer ao EXEC um modo de repetir apenas o `TEST_CMD` pelo sandbox já usado pelos gates.
@@ -155,7 +155,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto pela sessão orquestradora na campanha `20261123-curso-ddd` do `curso-ddd` (2026-11-23)
 
 - [ ] **Sob merge delegado, o run diz que só falta o merge com a REVIEW em B, e o `pr-ready` recusa** —
-  `bin/sdd:11707` (`pipeline complete`) — a spec do merge delegado (§1 e M5) diz que o piso B do
+  `bin/sdd:11720` (`pipeline complete`) — a spec do merge delegado (§1 e M5) diz que o piso B do
   `REVIEW_PROSE_CRITERIA` não basta ao dono e que a régua é do alvo, mas nada a configura: o `curso-ddd` ficou
   com o `REVIEW_PROSE_MIN_GRADE="B"` do starter. A r3 deu Documentation B, o `gate_REVIEW` passou, e o run disse
   `only the merge is left`; o dono pediu o merge, o `pr-ready` deu `not-ready review: … every row must read A`
@@ -163,7 +163,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `merge` com o piso abaixo de A no worktree da missão, e o fim do run nomeia o próximo ato do worker.
   — descoberto pela sessão orquestradora na campanha `20261123-curso-ddd` do `curso-ddd` (2026-11-24)
 
-- [ ] **O `sdd install` grava um `TEST_CMD` vermelho num repo Node sem script `test`** — `bin/sdd:7328`
+- [ ] **O `sdd install` grava um `TEST_CMD` vermelho num repo Node sem script `test`** — `bin/sdd:7343`
   (`npm test`) — o `node_test_cmd` encadeia os scripts de gate e termina sempre em `npm test`, declarado ou
   não, e sempre com `npm`, mesmo com `bun.lock`. No `expiry_guardian` (só `build`, `lint`, `dev`, sem `test`;
   `bun.lock` e `bunfig.toml`) saiu `npm run lint && npm run build && npm test`, e o `sdd preflight` reprovou
@@ -208,7 +208,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   dizer que o leitor caiu no modo estrito e por qual mescla.
   — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
 
-- [ ] **Campanha em Codex acumula cópias de agente defasadas sem aviso** — `bin/sdd:8721` (`PHASE_ENGINE`)
+- [ ] **Campanha em Codex acumula cópias de agente defasadas sem aviso** — `bin/sdd:8735` (`PHASE_ENGINE`)
   — o check `agent … stale` do preflight só roda com `PHASE_ENGINE=claude`, e no Codex o runner lê
   `$SDD_HOME/agents/<hat>.md`. No `expiry_guardian`, seis cópias de `.claude/agents/` ficaram atrás do kit
   `0ad6113e` e só apareceram ao passar a campanha a `harness: claude` (JRC-Brasil/expiry_guardian#26).
@@ -236,7 +236,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   do template mandar reapontar no mesmo commit — found by `Claude` (2026-12-16)
 
 - [ ] **O `sdd approve` aceita só o ADR do `adr:`, e um plano com dois ADRs precisa de três commits à mão** —
-  `bin/sdd:10964` (`approval_check_changes`) — a aprovação recusa mudança fora da pasta da missão e do arquivo do
+  `bin/sdd:10977` (`approval_check_changes`) — a aprovação recusa mudança fora da pasta da missão e do arquivo do
   `adr:`, e só esse ADR vira `accepted`. No L8 do `expiry_guardian`, com o ADR 0015 no `adr:` e o 0018 ligado pelo
   `sdd adr new --spec`, o relay pôs o 0018 `proposed` num commit (`e68a19e`), rodou o `sdd approve` (`7727556`, só o
   0015) e passou o 0018 a `accepted` em outro (`33916cf`). O roteiro saiu do plano, e nada confere o segundo ADR
@@ -249,7 +249,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `0 new shape violation(s) … (2 inherited)`; a base, na árvore dela, deu `0 off target`. Sem correção verificada.
   Direção: medir a cópia de `<ref>` na árvore de `<ref>` — found by `Claude` (2026-12-16)
 
-- [ ] **O `sdd preflight` trava o relançamento de uma missão que já rodou fases** — `bin/sdd:8834` (`_pf_dirty_msg`)
+- [ ] **O `sdd preflight` trava o relançamento de uma missão que já rodou fases** — `bin/sdd:8847` (`_pf_dirty_msg`)
   e `commands/sdd-worker.md:319` (`A failed preflight`) — o relançamento repete o preflight do começo da missão. No L3
   do som, o sensor do F1 da QA estava vermelho por desenho, e o preflight recusou a suíte; o dono relançou sem ele. No
   L1 das animações, depois de um I<n> `blocked`, as fumaças do Godot tinham gerado 36 `*.cs.uid` sem rastreio, e deu
@@ -295,7 +295,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   o mesmo fingerprint e nenhum comentário editado. A resposta anterior era prosa de 756 caracteres.
   Após registrar a resposta com a forma esperada, o `pr-ready` deu `ready`. Direção: identificar a prova que
   falhou, preservando a exigência de confirmar ambas — found by `Claude` (2026-12-15)
-- [ ] **O `sdd close` não lista as resoluções quando a base mora noutro worktree** — `bin/sdd:14869`
+- [ ] **O `sdd close` não lista as resoluções quando a base mora noutro worktree** — `bin/sdd:14890`
   (`close_return_home`) — se a branch base já está no checkout principal, o `checkout` falha e a função
   retorna antes de `close_list_resolved`. No checkout principal desatualizado, `cmd_close` (`bin/sdd:14907`)
   chama `resolve_mission` antes de buscar a base. Depois de j0ruge/dotp-remake#83, a lista só saiu quando o

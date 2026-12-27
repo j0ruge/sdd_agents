@@ -147,7 +147,7 @@ esac
     return failures
 
 
-def runner_cases(box, env):
+def runner_cases(box, env, runner):
     repo = box / "repo"
     mission = repo / "docs/handoffs" / MISSION
     mission.mkdir(parents=True)
@@ -225,7 +225,7 @@ printf '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0
             case_env = dict(env, FIXTURE_EDIT=edit)
             if name == "standalone":
                 del case_env["SDD_DELEGATED_MISSION_CAP_USD"]
-            result = subprocess.run([str(ROOT / "bin/sdd"), verb, MISSION, *extra], cwd=repo,
+            result = subprocess.run([str(runner), verb, MISSION, *extra], cwd=repo,
                                     env=case_env, text=True, capture_output=True, timeout=20)
             calls = marker.read_text().splitlines()
             sessions = [line for line in calls if line.startswith("claude|")]
@@ -237,7 +237,7 @@ printf '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0
                                 f"output={(result.stdout + result.stderr)[-1800:]}")
     cfg.write_text(initial)
     marker.write_text("")
-    result = subprocess.run([str(ROOT / "bin/sdd"), "run", MISSION, "--max-phases", "2"], cwd=repo,
+    result = subprocess.run([str(runner), "run", MISSION, "--max-phases", "2"], cwd=repo,
                             env=dict(env, FIXTURE_EDIT="inline"), text=True, capture_output=True, timeout=20)
     if (marker.read_text().splitlines() != ["gate", "claude|60"] or result.returncode != 1
             or "60" in result.stdout.splitlines() or "could not be loaded" not in result.stderr):
@@ -246,7 +246,7 @@ printf '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0
     return failures
 
 
-def grant_cases(box, env):
+def grant_cases(box, env, runner):
     repo = box / "repo"
     campaign = repo / "docs/campaigns/grant"
     mission = repo / "docs/handoffs" / MISSION
@@ -395,7 +395,7 @@ exec "$FIXTURE_REAL_DATE" "$@"
             shutil.rmtree(repo / ".sdd/logs", ignore_errors=True)
             extra = ["--max-phases", "1"] if verb == "run" else []
             result = subprocess.run(
-                [str(ROOT / "bin/sdd"), verb, MISSION, *extra], cwd=repo,
+                [str(runner), verb, MISSION, *extra], cwd=repo,
                 env=dict(env, FIXTURE_RENEW=renewal, SDD_DELEGATED_RUN_GRANT=digest,
                          SDD_DELEGATED_MISSION_CAP_USD=signed_cap),
                 text=True, capture_output=True, timeout=20)
@@ -440,11 +440,19 @@ with tempfile.TemporaryDirectory(prefix="sdd-admission-") as tmp:
     (box / "runner").mkdir()
     mode = sys.argv[2:]
     failures = []
+    kit = box / "kit"
+    for directory in ("bin", "agents", "templates", "config"):
+        shutil.copytree(ROOT / directory, kit / directory)
+    for args in (("init", "-qb", "main"), ("add", "--all"),
+                 ("-c", "user.email=fixture@example.com", "-c", "user.name=Fixture",
+                  "commit", "-qm", "Kit fixture")):
+        subprocess.run(["git", *args], cwd=kit, env=env, check=True, timeout=15)
+    runner = kit / "bin/sdd"
     if mode not in (["runner"], ["grant"]):
         failures.extend(launch_cases(box / "launch", env))
     if mode not in (["launch"], ["grant"]):
-        failures.extend(runner_cases(box / "runner", env))
+        failures.extend(runner_cases(box / "runner", env, runner))
     if mode == ["grant"]:
-        failures.extend(grant_cases(box / "runner", env))
+        failures.extend(grant_cases(box / "runner", env, runner))
     if failures:
         sys.exit("\n".join(failures))

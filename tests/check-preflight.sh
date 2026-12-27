@@ -42,6 +42,8 @@ FIX="$(mktemp -d "${TMPDIR:-/tmp}/sdd-preflight-XXXXXX")"
 fails=0
 trap 'rm -rf "$FIX"' EXIT
 
+sdd_fixture_plain_kit "$ROOT" "$FIX/fixture-kit" || exit 1
+
 pass() { printf '  ok    %s\n' "$1"; }
 # Inside a mutant the first red assertion is the verdict: fail() ends the sensor there, AFTER
 # printing, so the mutant's log still names it. The census in check-health.sh holds all nine.
@@ -2322,7 +2324,7 @@ rr_do() {
   rm -f "$RR_STUB/argv"; rm -rf "$RXF/run-state"
   ( cd "$RR" && git checkout -q main 2>/dev/null; git reset -q --hard 2>/dev/null; git clean -qfd 2>/dev/null ) || true
   o="$( cd "$RR" && PATH="$RR_STUB:$PATH" HOME="$h" SDD_SKILLS_ROOT="$r" READ_EXTRA="$x" \
-        SDD_STATE_DIR="$RXF/run-state" "$SDD" "$@" 2>&1 )" || rc=$?
+        SDD_STATE_DIR="$RXF/run-state" "$FIX/fixture-kit/bin/sdd" "$@" 2>&1 )" || rc=$?
   [ ! -f "$RR_STUB/argv" ] || s=1
   printf '%s\nrc=%s\nsession=%s\n' "$o" "$rc" "$s"
 }
@@ -3461,7 +3463,7 @@ ks_kit() { # ks_kit <dir> — a kit copy committed on main, pushed, origin/HEAD 
   local d="$1" x
   mkdir -p "$d/bin" || return 1
   cp "$SDD" "$ROOT/bin/sdd-coordination.py" "$d/bin/" || return 1
-  for x in agents templates config commands; do ln -s "$ROOT/$x" "$d/$x"; done
+  cp -r "$ROOT"/{agents,templates,config,commands} "$d/" || return 1
   git init -q --bare -b main "$d.remote.git" || return 1
   ( cd "$d" && git init -q -b main && git config user.email "fixture@example.com" \
       && git config user.name "Fixture" && git add -A && git commit -qm "kit" \
@@ -3512,8 +3514,9 @@ ks_side_pf="$( READ_EXTRA="" "$KS/side/bin/sdd" preflight 2>&1 )" || true
 ks_side_dry="$(ks_say "$KS/side" main 1)"
 # The run and retry doors: over KP_REPO, whose phases the stub claude never reaches (no agent mirror
 # is installed there, so the precondition of run_phase stops each before the session).
-ks_side_run="$( cd "$KP_REPO" && SDD_STATE_DIR="$FIX/.stub/ks-state" READ_EXTRA="" "$KS/side/bin/sdd" run 20260101-kitpath 2>&1 )" || true
-ks_side_retry="$( cd "$KP_REPO" && SDD_STATE_DIR="$FIX/.stub/ks-state" READ_EXTRA="" "$KS/side/bin/sdd" retry 20260101-kitpath 2>&1 )" || true
+mkdir -p "$KS/home"
+ks_side_run="$( cd "$KP_REPO" && HOME="$KS/home" SDD_STATE_DIR="$FIX/.stub/ks-state" READ_EXTRA="" "$KS/side/bin/sdd" run 20260101-kitpath 2>&1 )" || true
+ks_side_retry="$( cd "$KP_REPO" && HOME="$KS/home" SDD_STATE_DIR="$FIX/.stub/ks-state" READ_EXTRA="" "$KS/side/bin/sdd" retry 20260101-kitpath 2>&1 )" || true
 assert_eq "a kit checkout off its default branch is named once per process, with the branch it is on" \
   "fn:1 side:1 preflight:1 run:1 retry:1 dry:0" \
   "fn:$(grep -cF -- "$KS_OFF 'side', not of its default branch 'main'" <<< "$ks_side") side:$(grep -c "'side'" <<< "$ks_side") preflight:$(grep -cF -- "$KS_OFF 'side'" <<< "$ks_side_pf") run:$(grep -cF -- "$KS_OFF 'side'" <<< "$ks_side_run") retry:$(grep -cF -- "$KS_OFF 'side'" <<< "$ks_side_retry") dry:$(grep -c . <<< "$ks_side_dry")"

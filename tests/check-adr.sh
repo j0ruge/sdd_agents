@@ -239,6 +239,8 @@ STATE="$(mktemp -d "${TMPDIR:-/tmp}/sdd-adr-state-XXXXXX")"
 export SDD_STATE_DIR="$STATE"
 trap 'rm -rf "$BOX" "$STATE"' EXIT
 
+sdd_fixture_plain_kit "$ROOT" "$STATE/fixture-kit" || exit 1
+
 # fixture <name> [config line]... — a git repo with the kit installed; prints its path.
 #
 # No test may spend tokens or reach the network. The stub on PATH makes that impossible by
@@ -1188,7 +1190,7 @@ LEDGER_FILE=""
 run_ledger() {
   local d="$1" st="$2"; shift 2
   rm -f "$st/autonomy-log.jsonl"
-  ( cd "$d" && PATH="$d/.stub:$PATH" SDD_STATE_DIR="$st" "$SDD" run "$@" ) >/dev/null 2>&1
+  ( cd "$d" && PATH="$d/.stub:$PATH" SDD_STATE_DIR="$st" "$STATE/fixture-kit/bin/sdd" run "$@" ) >/dev/null 2>&1
   ADR_RC=$?
   LEDGER_FILE="$st/autonomy-log.jsonl"
 }

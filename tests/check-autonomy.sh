@@ -26,7 +26,6 @@ set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/isolate-git.sh"
 
 ROOT="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SDD="$ROOT/bin/sdd"
 FIX="$(mktemp -d "${TMPDIR:-/tmp}/sdd-autonomy-XXXXXX")"
 MISSION="20260101-fixture"
 fails=0
@@ -49,6 +48,9 @@ while IFS= read -r effort_var; do unset "$effort_var"; done < <(compgen -v EFFOR
 # and check-dry-run.sh — which is why the two assertions at the end of this file pin it.
 OUTSIDE="$(mktemp -d "${TMPDIR:-/tmp}/sdd-autonomy-outside-XXXXXX")"
 trap 'stop_page_server 2>/dev/null; rm -rf "$FIX" "$OUTSIDE"' EXIT
+
+sdd_fixture_plain_kit "$ROOT" "$OUTSIDE/fixture-kit" || exit 1
+SDD="$OUTSIDE/fixture-kit/bin/sdd"
 
 pass() { printf '  ok    %s\n' "$1"; }
 # Inside a mutant the first red assertion is the verdict: fail() ends the sensor there, AFTER
@@ -5911,8 +5913,11 @@ cp -r "$ROOT/bin" "$ROOT/templates" "$ROOT/config" "$ROOT/agents" "$FAKEKIT/"
 # and regime 2c measures one of them (editor temp files are not the kit).
 cp "$ROOT/.gitignore" "$FAKEKIT/"
 ( cd "$FAKEKIT" && git init -q -b main && git config user.email "fixture@example.com" \
-    && git config user.name "Fixture" && git add -A && git commit -qm "chore: the kit" ) >/dev/null
+    && git config user.name "Fixture" && git add -A && git commit -qm "chore: the kit" \
+    && git switch -q --detach ) >/dev/null
 
+# The old guard regimes exercise a manually selected detached installation.
+# Its active checkout is the one the stubs edit, and main seeds the pin probe.
 # The same four directories with NO `git init`, which is the whole difference: a kit installed as a
 # plain copy is the world `autonomy_kit_stamp` warns about, and regime 6 is the only one that needs
 # it. Built next to the checkout rather than derived from it so neither can drift into the other.
@@ -6122,10 +6127,11 @@ kitguard_ff_case() {
   local scenario="$1" expected="$2" kit="$OUTSIDE/ff-kit-$1" target="$OUTSIDE/ff-target-$1"
   local before after want rc=0 setup_rc=0 log transcript expected_counts real_git
   local flag="$OUTSIDE/ff-status-error-$1" shim="$OUTSIDE/ff-shim-$1"
-  git clone -q --shared "$FAKEKIT" "$kit" || { fail "kit-guard FF $scenario could not clone the kit"; return; }
+  git clone -q --shared -b main "$FAKEKIT" "$kit" || { fail "kit-guard FF $scenario could not clone the kit"; return; }
   kitguard_ff_history "$kit" "$scenario" > "$OUTSIDE/ff-history-$scenario.log" 2>&1
   setup_rc=$?
   if [ "$setup_rc" -ne 0 ]; then fail "kit-guard FF $scenario could not prepare its history"; return; fi
+  git -C "$kit" switch -q --detach || { fail "kit-guard FF $scenario could not detach the active kit"; return; }
   before="$(git -C "$kit" rev-parse HEAD)"
   want="$(git -C "$kit" rev-parse origin/main)"
   if [[ "$scenario" == dirty-edit || "$scenario" == stationary-error || "$scenario" == root-error ]]; then want="$before"; fi
@@ -6141,7 +6147,7 @@ if [ -e "$flag" ] && [ "\${1:-}" = -C ] && [ "\${2:-}" = "$kit" ]; then
     printf 'changed after the tree read\n' >> "$kit/bin/ff-canary"
     : > "$shim/late-edit"
   fi
-  if [ "$scenario" = root-error ] && [ "\${3:-}" = rev-parse ] && [ "\${4:-}" = --show-toplevel ]; then
+  if [ "$scenario" = root-error ] && [ -e "$shim/root-armed" ] && [ "\${3:-}" = rev-parse ] && [ "\${4:-}" = --show-toplevel ]; then
     : > "$shim/root-read-failed"
     exit 97
   fi
@@ -6175,7 +6181,8 @@ if [ "\$n" -eq 1 ]; then
         env -u GIT_REFLOG_ACTION git -C "$kit" merge -q --ff-only origin/main
       fi
       ;;
-    stationary-error|root-error) : ;;
+    stationary-error) : ;;
+    root-error) : > "$shim/root-armed" ;;
     dirty-edit)
       printf 'edited during the session\n' >> "$kit/docs/ff-journal.md"
       ;;
@@ -6710,12 +6717,14 @@ assert_eq "kit-guard: a dirty name holding a newline is one path — edited agai
 #    run it finally mattered on would scroll past unread. This regime is why the guard compares
 #    the kit root against REPO_ROOT rather than merely asking "did the kit change".
 kitguard_reset
+git -C "$FAKEKIT" switch -q main || exit 1
 kitguard_world "$FAKEKIT"
 kitguard_stub "$FAKEKIT"
 # The kit HEAD this run is LAUNCHED from — read before the run, for the runner_sha probe below.
 KG3_LAUNCH="$(git -C "$FAKEKIT" rev-parse --short HEAD)"
 KG3_ERR="$( cd "$FAKEKIT" && "$FAKEKIT/bin/sdd" run "$MISSION" 2>&1 >/dev/null )"
 KG3_LOG="$(cat "$FAKEKIT/.sdd/logs/$MISSION/pipeline.log" 2>/dev/null || true)"
+git -C "$FAKEKIT" switch -q --detach || exit 1
 assert_eq "kit-guard: a mission whose own repo IS the kit is left alone — the guard must not cry wolf" \
   "moved:1 lines:0 warns:0" \
   "moved:$(kitguard_touched) lines:$(grep -c 'KIT-TOUCHED' <<< "$KG3_LOG") warns:$(grep -c 'changed during' <<< "$KG3_ERR")"
@@ -8439,6 +8448,257 @@ suite_reuse_journey project 3 0 0 'EXEC=pass QA=pass REVIEW=pass' || suite_reuse
 suite_reuse_journey e2e 2 1 3 'EXEC=pass QA=fail' || suite_reuse_ok=false
 suite_reuse_controls || suite_reuse_ok=false
 assert_eq "kit gates reuse only a clean mission delta in one run" true "$suite_reuse_ok"
+
+# One Git origin built from the runner under test. The stub witnesses the
+# actual template grant, the selected agent, and every process admission.
+kit_pin_probe() (
+  set -Ee
+  trap 'printf "pin fixture stopped at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
+  local world="$OUTSIDE/pin" kit="$OUTSIDE/pin/origin" target linked cmd rc
+  local base initial_short identity copy next next_short next_copy rev entered start
+  mkdir -p "$world"/{home,stub,witness/{project,linked,close}}
+  export HOME="$world/home" SDD_STATE_DIR="$world/state" PATH="$world/stub:$PATH"
+  mkdir -p "$SDD_STATE_DIR"
+  git clone -q -b main "$FAKEKIT" "$kit"
+  git -C "$kit" config user.name Fixture
+  git -C "$kit" config user.email fixture@example.com
+  printf 'base journal\n' > "$kit/TODO.md"
+  git -C "$kit" add TODO.md
+  git -C "$kit" commit -qm 'Fixture journal'
+  base="$(git -C "$kit" rev-parse HEAD)"
+  initial_short="$(git -C "$kit" rev-parse --short HEAD)"
+  rev="$(git -C "$kit" log -1 --first-parent --format=%h HEAD -- bin agents templates config)"
+  identity="$(printf '%s' "$kit/.git" | sha256sum)"
+  copy="$HOME/.cache/sdd/kits/${identity%% *}/$base"
+  target="$world/project"
+  linked="$world/linked"
+  kitguard_world "$target" "$kit"
+  kitguard_world "$linked" "$kit"
+  ln -sfn "$kit/agents/sdd-executor.md" "$linked/.claude/agents/sdd-executor.md"
+
+  export PIN_WITNESS="$world/witness"
+  cat > "$world/stub/claude" <<STUB
+#!/usr/bin/env bash
+set -euo pipefail
+witness="\$PIN_WITNESS/\${PWD##*/}"
+n=1
+if [ -f "\$witness"/sessions ]; then n=\$((\$(cat "\$witness"/sessions) + 1)); fi
+printf '%s\\n' "\$n" > "\$witness"/sessions
+printf '%s\\n' "\$@" > "\$witness"/args
+if [ "\$PWD" = '$target' ] && [ "\$n" -eq 1 ]; then
+  printf 'journal edited during execution\\n' >> '$kit/TODO.md'
+elif [ "\$PWD" = '$target' ] && [ "\$n" -eq 2 ]; then
+  git -C '$kit' add TODO.md
+  git -C '$kit' commit -qm 'Fixture journal update'
+fi
+if [ -e "\$witness"/edit-agent ] && [ "\$n" -eq 3 ]; then
+  printf 'divergent agent\\n' >> '$kit/agents/sdd-executor.md'
+fi
+if [ -e "\$witness"/hold ]; then
+  : > "\$witness"/ready
+  deadline=\$((SECONDS + 60))
+  until [ -e "\$witness"/release ]; do
+    if [ "\$SECONDS" -ge "\$deadline" ]; then echo 'pin fixture release timed out' >&2; exit 98; fi
+    sleep 0.1
+  done
+fi
+if [ -e "\$witness"/mutate ]; then
+  for arg in "\$@"; do
+    case "\$arg" in
+      Read\(//*'/templates/**)')
+        active="\${arg#Read(/}"
+        printf 'active copy edited during execution\\n' >> "\${active%/templates/**)}/TODO.md"
+        ;;
+    esac
+  done
+fi
+cat '$STREAM_SAMPLE'
+STUB
+  chmod +x "$world/stub/claude"
+  printf 'already dirty before execution\n' >> "$kit/TODO.md"
+  ( cd "$target" && "$kit/bin/sdd" run "$MISSION" --help ) > "$world/help.log" 2>&1
+  ( cd "$target" && "$kit/bin/sdd" run "$MISSION" --dry-run ) > "$world/dry-run.log" 2>&1
+  ( cd "$target" && "$kit/bin/sdd" status "$MISSION" --no-gates ) > "$world/status.log" 2>&1
+  test ! -e "$HOME/.cache/sdd/kits"
+  test ! -e "$PIN_WITNESS/project/sessions"
+  # No progress is intentional. The old runner stops after one session with
+  # KIT-TOUCHED. A pinned run reaches the ordinary two-session no-progress stop.
+  rc=0 start=$SECONDS
+  ( cd "$target" && timeout -k 5 90 "$kit/bin/sdd" run "$MISSION" ) > "$world/origin-edit.log" 2>&1 || rc=$?
+  entered="$(cat "$PIN_WITNESS/project/sessions" 2>/dev/null || printf 0)"
+  printf 'pin origin edit: rc=%s sessions=%s sha=%s duration=%ss\n' "$rc" "$entered" "$base" "$((SECONDS-start))"
+  if [ "$rc $entered" != '3 2' ] || grep -F KIT-TOUCHED "$target/.sdd/logs/$MISSION/pipeline.log" >/dev/null; then
+    cat "$world/origin-edit.log" >&2
+    return 1
+  fi
+  test "$(grep -cF "Pinned kit $base at $copy" "$world/origin-edit.log")" = 1
+  grep -qxF "Read(/$copy/templates/**)" "$PIN_WITNESS/project/args"
+  grep -qxF -- '--agent' "$PIN_WITNESS/project/args"
+  grep -qxF 'sdd-executor' "$PIN_WITNESS/project/args"
+  ! grep -qF "Read(/$kit/" "$PIN_WITNESS/project/args"
+  test "$(git -C "$copy" rev-parse HEAD)" = "$base"
+  test "$(git -C "$copy" status --porcelain --untracked-files=all)" = ''
+  test "$(git -C "$copy" show HEAD:TODO.md)" = "$(cat "$copy/TODO.md")"
+  jq -es --arg sha "$initial_short" --arg rev "$rev" --arg repo "$target" '
+    map(select(.event == "session")) | length == 2 and all(
+      .kit_sha == $sha and .runner_sha == $sha and .kit_rev == $rev and
+      .kit_dirty == false and .kit_rev_dirty == false and .repo == $repo)' \
+    "$SDD_STATE_DIR/autonomy-log.jsonl" > /dev/null
+
+  # A newer origin commit creates a single cold copy under concurrent admission.
+  # Hold the first project open and also probe the checkout lock while it is held.
+  next="$(git -C "$kit" rev-parse HEAD)"
+  test "$next" != "$base"
+  next_short="$(git -C "$kit" rev-parse --short HEAD)"
+  next_copy="${copy%/*}/$next"
+  : > "$PIN_WITNESS/project/hold"
+  local first second first_rc=0 second_rc=0 busy_rc=0 deadline
+  ( cd "$target" && timeout -k 5 90 "$kit/bin/sdd" retry "$MISSION" ) > "$world/retry.log" 2>&1 &
+  first=$!
+  ( cd "$linked" && timeout -k 5 90 "$kit/bin/sdd" run "$MISSION" ) > "$world/linked.log" 2>&1 &
+  second=$!
+  deadline=$((SECONDS + 60))
+  until [ -e "$PIN_WITNESS/project/ready" ]; do
+    if ! kill -0 "$first" 2>/dev/null || [ "$SECONDS" -ge "$deadline" ]; then break; fi
+    sleep 0.1
+  done
+  if [ -e "$PIN_WITNESS/project/ready" ]; then
+    ( cd "$target" && timeout -k 5 15 "$kit/bin/sdd" close "$MISSION" ) > "$world/busy.log" 2>&1 || busy_rc=$?
+  fi
+  : > "$PIN_WITNESS/project/release"
+  wait "$first" || first_rc=$?
+  wait "$second" || second_rc=$?
+  printf 'pin concurrent cold copy: retry=%s run=%s same checkout=%s sha=%s\n' "$first_rc" "$second_rc" "$busy_rc" "$next"
+  test "$first_rc $second_rc $busy_rc" = '3 3 75'
+  grep -qF 'CHECKOUT-BUSY' "$world/busy.log"
+  grep -qxF "Read(/$next_copy/templates/**)" "$PIN_WITNESS/project/args"
+  grep -qxF "Read(/$next_copy/templates/**)" "$PIN_WITNESS/linked/args"
+  test "$(cat "$PIN_WITNESS/linked/sessions")" = 2
+  test "$(git -C "$kit" worktree list --porcelain | awk -v path="$next_copy" '$0 == "worktree " path {n++} END {print n+0}')" = 1
+  test "$(git -C "$next_copy" status --porcelain --untracked-files=all)" = ''
+  jq -es --arg sha "$next_short" --arg rev "$rev" '
+    map(select(.event == "session" and .kit_sha == $sha)) | length == 3 and all(
+      .runner_sha == $sha and .kit_rev == $rev and .kit_dirty == false and .kit_rev_dirty == false)' \
+    "$SDD_STATE_DIR/autonomy-log.jsonl" > /dev/null
+
+  ( cd "$target" && "$kit/bin/sdd" close "$MISSION" ) > "$world/close-no-jira.log" 2>&1
+  grep -qF 'JIRA_ENABLED=false' "$world/close-no-jira.log"
+  grep -qF "$next_copy" "$world/close-no-jira.log"
+  test "$(cat "$PIN_WITNESS/project/sessions")" = 3
+
+  # CLOSE has its own provider path. Measure it with a behavior revision, a
+  # merged PR and a Jira status that becomes Done only after the stub ran.
+  local close_target="$world/close" new_sha new_short new_copy
+  kitguard_world "$close_target" "$kit"
+  sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$close_target/.sdd/config.sh"
+  printf '%s\n' '---' 'issue: FIX-1' '---' > "$close_target/docs/handoffs/$MISSION/10-ticket.md"
+  printf '%s\n' '---' 'pr_url: https://example.invalid/pull/1' '---' > "$close_target/docs/handoffs/$MISSION/50-pr.md"
+  local close_head
+  close_head="$(git -C "$close_target" rev-parse HEAD)"
+  printf '# fixture behavior update\n' >> "$kit/bin/sdd-link-agents"
+  git -C "$kit" add bin/sdd-link-agents
+  git -C "$kit" commit -qm 'Fixture behavior update'
+  new_sha="$(git -C "$kit" rev-parse HEAD)"
+  new_short="$(git -C "$kit" rev-parse --short HEAD)"
+  new_copy="${copy%/*}/$new_sha"
+  cat > "$world/stub/gh" <<STUB
+#!/usr/bin/env bash
+[ "\$1 \$2" = 'pr view' ] || exit 97
+printf '%s\\n' MERGED '$close_head'
+STUB
+  cat > "$world/stub/acli" <<'STUB'
+#!/usr/bin/env bash
+[ "$1 $2 $3" = 'jira workitem search' ] || exit 97
+if [ -f "$PIN_WITNESS/close/sessions" ]; then printf '[{"key":"FIX-1"}]\n'; else printf '[]\n'; fi
+STUB
+  chmod +x "$world/stub/gh" "$world/stub/acli"
+  ( cd "$close_target" && "$kit/bin/sdd" close "$MISSION" ) > "$world/close-jira.log" 2>&1
+  test "$(cat "$PIN_WITNESS/close/sessions")" = 1
+  grep -qxF "Read(/$new_copy/templates/**)" "$PIN_WITNESS/close/args"
+  if grep -qxF -- '--agent' "$PIN_WITNESS/close/args"; then return 1; fi
+  jq -es --arg sha "$new_short" --arg repo "$close_target" '
+    map(select(.event == "close" and .verified == true)) | length == 1 and all(
+      .kit_sha == $sha and .runner_sha == $sha and .kit_rev == $sha and
+      .kit_dirty == false and .kit_rev_dirty == false and .repo == $repo)' \
+    "$SDD_STATE_DIR/autonomy-log.jsonl" > /dev/null
+
+  # Return the origin to the previous commit to exercise divergence against
+  # the same cached copy. Leave the behavior commit as the last fetched ref.
+  git -C "$kit" update-ref refs/remotes/origin/main "$new_sha"
+  git -C "$kit" reset -q --hard "$next"
+  git -C "$kit" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+
+  : > "$PIN_WITNESS/linked/edit-agent"
+  rc=0
+  ( cd "$linked" && "$kit/bin/sdd" run "$MISSION" ) > "$world/divergent-inline.log" 2>&1 || rc=$?
+  test "$rc" = 1
+  grep -qF 'linked agent sdd-executor' "$world/divergent-inline.log"
+  test "$(cat "$PIN_WITNESS/linked/sessions")" = 3
+  for cmd in run retry; do
+    rc=0
+    ( cd "$linked" && "$kit/bin/sdd" "$cmd" "$MISSION" ) > "$world/divergent-$cmd.log" 2>&1 || rc=$?
+    test "$rc" = 1
+    grep -qF 'linked agent sdd-executor' "$world/divergent-$cmd.log"
+    test "$(cat "$PIN_WITNESS/linked/sessions")" = 3
+  done
+  ln -sfn "$kit/agents/absent.md" "$linked/.claude/agents/sdd-executor.md"
+  rc=0
+  ( cd "$linked" && "$kit/bin/sdd" run "$MISSION" ) > "$world/broken-link.log" 2>&1 || rc=$?
+  test "$rc" = 1
+  grep -qF 'linked agent sdd-executor' "$world/broken-link.log"
+  test "$(cat "$PIN_WITNESS/linked/sessions")" = 3
+
+  # The regular agent in the first project still reaches the active-copy guard.
+  : > "$PIN_WITNESS/project/mutate"
+  rc=0
+  ( cd "$target" && "$kit/bin/sdd" run "$MISSION" ) > "$world/active-edit.log" 2>&1 || rc=$?
+  test "$rc" = 3
+  test "$(cat "$PIN_WITNESS/project/sessions")" = 4
+  grep -qF KIT-TOUCHED "$target/.sdd/logs/$MISSION/pipeline.log"
+  test "$(grep -cF 'commit(s) behind origin/main in kit behavior paths' "$world/active-edit.log")" = 1
+  grep -qF 'what changed: paths:  M TODO.md' "$world/active-edit.log"
+
+  # A later command finds the dirty copy and refuses it at admission.
+  # A changed HOME must not relabel the executable as a manual installation.
+  mkdir -p "$world/other-home"
+  rc=0
+  ( cd "$target" && HOME="$world/other-home" "$next_copy/bin/sdd" retry "$MISSION" ) \
+    > "$world/direct-dirty-copy.log" 2>&1 || rc=$?
+  test "$rc" = 1
+  grep -qF "cannot verify the pinned kit at $next_copy" "$world/direct-dirty-copy.log"
+  test "$(cat "$PIN_WITNESS/project/sessions")" = 4
+
+  rc=0
+  ( cd "$target" && "$kit/bin/sdd" retry "$MISSION" ) > "$world/dirty-copy.log" 2>&1 || rc=$?
+  test "$rc" = 1
+  grep -qF "$next_copy" "$world/dirty-copy.log"
+  test "$(cat "$PIN_WITNESS/project/sessions")" = 4
+  grep -qxF 'active copy edited during execution' "$next_copy/TODO.md"
+  local clone="$world/second-clone" clone_identity clone_copy
+  git clone -q -b main "$kit" "$clone"
+  clone_identity="$(printf '%s' "$clone/.git" | sha256sum)"
+  clone_copy="$HOME/.cache/sdd/kits/${clone_identity%% *}/$next"
+  ( cd "$target" && "$clone/bin/sdd" close "$MISSION" ) > "$world/second-clone.log" 2>&1
+  grep -qF "$clone_copy" "$world/second-clone.log"
+  test "$(git -C "$clone_copy" rev-parse HEAD)" = "$next"
+  test "$(git -C "$clone_copy" rev-parse --path-format=absolute --git-common-dir)" = "$clone/.git"
+  git -C "$clone" reset -q --hard "$base"
+  # A redirected cache entry and an unrelated clone must never share a copy.
+  local redirected_copy="${clone_copy%/*}/$base"
+  ln -s "$copy" "$redirected_copy"
+  rc=0
+  ( cd "$target" && "$clone/bin/sdd" retry "$MISSION" ) > "$world/redirected-copy.log" 2>&1 || rc=$?
+  test "$rc" = 1
+  test -L "$redirected_copy"
+  grep -qF "$redirected_copy" "$world/redirected-copy.log"
+  test "$(cat "$PIN_WITNESS/project/sessions")" = 4
+  printf 'pin refusals: divergent inline retry and fresh sessions=0 dirty or redirected copy sessions=0 active copy edits=1 stop=KIT-TOUCHED\n'
+  printf 'pin close: Jira off rc=0 and sessions=0, Jira on rc=0 and sessions=1, behavior sha=%s\n' "$new_sha"
+)
+
+echo "== project kit selection =="
+kit_pin_probe
+assert_eq "project runs pin one clean kit and guard linked agents" 0 "$?"
 
 echo "== no-work: an unreadable checkpoint cell stops the line before any session =="
 # The incident, in its unrecoverable variant: a `done` row whose Commit cell names a commit that

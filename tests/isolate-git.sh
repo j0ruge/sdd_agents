@@ -63,3 +63,10 @@ unset -f _sdd_isolate_git
 SDD_SKILLS_ROOT="${TMPDIR:-/tmp}/sdd-suite-no-skills-$(id -u)"
 mkdir -p "$SDD_SKILLS_ROOT" 2>/dev/null || true
 export SDD_SKILLS_ROOT
+
+
+# Tests of project behavior use a plain installation made from the files
+# under test. They must not cache a checkout of the developer's last commit.
+sdd_fixture_plain_kit() {
+  mkdir -p "$2" && cp -r "$1"/{agents,bin,commands,config,templates,tests} "$2/"
+}

@@ -13,7 +13,6 @@ set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/isolate-git.sh"
 
 ROOT="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SDD="$ROOT/bin/sdd"
 FIX="$(mktemp -d "${TMPDIR:-/tmp}/sdd-gates-XXXXXX")"
 MISSION="20260101-fixture"
 MDIR=""
@@ -41,6 +40,9 @@ export SDD_STATE_DIR="$SDD_STATE_FIX"
 CLOSE_REMOTE_DIR=""
 SHA256_FIX=""
 trap 'stop_page_server 2>/dev/null; rm -rf "$FIX" "$SDD_STATE_FIX" ${CLOSE_REMOTE_DIR:+"$CLOSE_REMOTE_DIR"} ${SHA256_FIX:+"$SHA256_FIX"} ${NORUN_DIR:+"$NORUN_DIR"}' EXIT
+
+sdd_fixture_plain_kit "$ROOT" "$SDD_STATE_FIX/fixture-kit" || exit 1
+SDD="$SDD_STATE_FIX/fixture-kit/bin/sdd"
 
 pass() { printf '  ok    %s\n' "$1"; }
 # Inside a mutant the first red assertion is the verdict: fail() ends the sensor there, AFTER
@@ -8266,7 +8268,7 @@ assert_eq "close: the CLOSE journal row records the effort the session ran at" \
 # never $ROOT, which is logical. Lines are matched WHOLE, and the scan starts at the `--model` line:
 # the prompt rides before it, and a prompt line must not answer for the flags. An argv the stub
 # never wrote reads `no-allowedTools`, so a session that was not spent cannot pass.
-close_kit_home="$(CDPATH='' cd -P "$ROOT" && pwd)"
+close_kit_home="$(CDPATH='' cd -P "${SDD%/bin/sdd}" && pwd)"
 close_rules_of() { # <argv, one per line> → ok|no-allowedTools|no-rule|not-read-only:<arg>|add-dir
   want="Read(/$close_kit_home/templates/**)" awk '
     { a[NR] = $0 }

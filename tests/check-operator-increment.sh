@@ -4,9 +4,11 @@ set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/isolate-git.sh"
 
 ROOT="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SDD="$ROOT/bin/sdd"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/sdd-operator-increment-XXXXXX")" || exit 1
 trap 'rm -rf -- "$WORK"' EXIT
+
+sdd_fixture_plain_kit "$ROOT" "$WORK/fixture-kit" || exit 1
+SDD="$WORK/fixture-kit/bin/sdd"
 export SDD_STATE_DIR="$WORK/state" SDD_FIXTURE_LAUNCHES="$WORK/launches" PHASE_ENGINE=claude
 export SDD_FIXTURE_PAGER="$WORK/pager"
 export SDD_PHASE_PROGRESS=off
