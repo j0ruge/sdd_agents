@@ -1002,11 +1002,9 @@ e2e_red_history() {
 declare -A _CHECK_RC=()
 declare -A _CHECK_LOG=()
 LAST_CHECK_LOG=""
-# The commit the last TEST_CMD ran green on, and its log. One setter, run_check_cmd, which clears it
-# before every run of TEST_CMD, and one reader, green_suite_note, which compares it with the tree of
-# the moment. No probe for the clear: a red suite on an unmoved commit leads to the resumed retry,
-# which gets another prompt, or to the stop, so I could not build a fresh boot that reads a stale value.
-GREEN_SUITE_HEAD="" GREEN_SUITE_LOG=""
+# The last real green TEST_CMD and its execution context. Only run_check_cmd publishes it.
+# green_suite_note needs the measured HEAD; gate reuse may serve a later mission-only commit.
+GREEN_SUITE_HEAD="" GREEN_SUITE_LOG="" GREEN_SUITE_TAG="" GREEN_SUITE_KEY="" GREEN_SUITE_SCOPE=""
 # The rc of the last run_check_cmd, on BOTH paths (the execution and the memo), beside
 # LAST_CHECK_LOG: test_cmd_red_why reads it to tell a suite that did not start from a red one.
 LAST_CHECK_RC=0
@@ -1019,25 +1017,62 @@ declare -A _CHECK_TAG=()
 # that reads it in run_check_cmd.
 CHECK_ANNOUNCE=0
 
+# Only gate calls in the same real kit run can carry a suite across a mission commit.
+# Require both a nonempty mission delta and an empty outside delta. Git's quiet diff
+# uses 1 for a difference and a separate status for errors.
+reusable_suite_head() {
+  local key="$1" scope="$2" head diff_rc=0
+  [[ "$GREEN_SUITE_HEAD" =~ ^[0-9a-f]{40,64}$ ]] &&
+    [ "$key" = "$GREEN_SUITE_KEY" ] && [ "$scope" = "$GREEN_SUITE_SCOPE" ] &&
+    [ -f "$GREEN_SUITE_LOG" ] && [ -r "$GREEN_SUITE_LOG" ] || return 1
+  head="$(clean_head)"
+  [ -n "$head" ] && [ "$head" != "$GREEN_SUITE_HEAD" ] || return 1
+  git -C "$REPO_ROOT" merge-base --is-ancestor "$GREEN_SUITE_HEAD" "$head" 2>/dev/null || return 1
+  local -a diff=(git -C "$REPO_ROOT" diff --quiet --no-ext-diff --no-textconv --no-renames --ignore-submodules=none
+    "$GREEN_SUITE_HEAD" "$head" --)
+  "${diff[@]}" ":(top,literal,exclude)$scope/" 2>/dev/null || return 1
+  "${diff[@]}" ":(top,literal)$scope/" 2>/dev/null || diff_rc=$?
+  [ "$diff_rc" = 1 ] || return 1
+  printf '%s\n' "$head"
+}
+
 run_check_cmd() {
   local cmd="$1" label="${2:-check}" logfile rc=0
   [ -n "$cmd" ] || return 0
-  local key="$cmd" check_hostport="" check_host=""
+  local purpose=test check_hostport="" check_host=""
+  if [[ "$label" == *-e2e ]]; then purpose=e2e; fi
   if [ "${PHASE_ENGINE:-claude}" = codex ]; then
-    if [[ "$label" == *-e2e ]]; then
+    if [ "$purpose" = e2e ]; then
       if [ -n "$APP_URL" ] && check_hostport="$(app_url_hostport "$APP_URL")"; then
         check_host="${check_hostport%% *}"
       fi
     elif [ "$cmd" = "$TEST_CMD" ] && [ "$CODEX_TEST_LOOPBACK" = on ]; then
       check_host=127.0.0.1
     fi
-    key="codex:$check_host"$'\n'"$cmd"
   fi
+  local key="$purpose:${PHASE_ENGINE:-claude}:$check_host"$'\n'"$cmd"
   if [ -n "${_CHECK_RC[$key]+x}" ]; then
     LAST_CHECK_LOG="${_CHECK_LOG[$key]}"
     LAST_CHECK_RC="${_CHECK_RC[$key]}"
     LAST_CHECK_TAG="${_CHECK_TAG[$key]}"
     return "${_CHECK_RC[$key]}"
+  fi
+  local scope="" reused_head="" repo_git kit_git
+  case "$label" in
+    gate-exec-test|gate-qa-test|gate-review-test)
+      if [ "$AUTONOMY_INVOCATION" = run ] && [ "$DRY_RUN" != 1 ] && [ -n "$MISSION" ] &&
+        [[ -e "$SDD_HOME/.git" || -L "$SDD_HOME/.git" ]] &&
+        repo_git="$(git_common_dir_abs "$REPO_ROOT")" && [ -n "$repo_git" ] &&
+        kit_git="$(git_common_dir_abs "$SDD_HOME")" && [ "$repo_git" = "$kit_git" ]; then
+        scope="${HANDOFF_DIR%/}/$(mission_id "$MISSION")"
+      fi ;;
+  esac
+  if [ -n "$scope" ] && reused_head="$(reusable_suite_head "$key" "$scope")"; then
+    _CHECK_LOG[$key]="$GREEN_SUITE_LOG" _CHECK_TAG[$key]="$GREEN_SUITE_TAG" _CHECK_RC[$key]=0
+    LAST_CHECK_LOG="$GREEN_SUITE_LOG" LAST_CHECK_TAG="$GREEN_SUITE_TAG" LAST_CHECK_RC=0
+    printf '  %s: reusing TEST_CMD from %s for %s (see %s)\n' \
+      "$label" "$GREEN_SUITE_HEAD" "$reused_head" "$GREEN_SUITE_LOG" >&2
+    return 0
   fi
   # The page that asks "where am I" says it is about to wait, and for what. Measured in ui24_agent:
   # 1 min 57 s of silence after the TICKET line while gate_EXEC ran the suite, and a `timeout 60`
@@ -1072,7 +1107,7 @@ run_check_cmd() {
   # the preflight all run through here, so this one redirection covers the three.
   local tag; tag="sdd-$(basename "$logfile" .log)"
   local clean_before=""
-  if [ "$cmd" = "$TEST_CMD" ]; then GREEN_SUITE_HEAD="" clean_before="$(clean_head)"; fi
+  if [ "$purpose" = test ] && [ "$cmd" = "$TEST_CMD" ]; then GREEN_SUITE_HEAD="" clean_before="$(clean_head)"; fi
   if [ "${PHASE_ENGINE:-claude}" = codex ]; then
     local -a check=(--sandbox-check "$cmd")
     if [ -n "$check_host" ]; then check+=(--qa-host "$check_host"); fi
@@ -1081,7 +1116,10 @@ run_check_cmd() {
   else
     ( cd "$REPO_ROOT" && export SDD_CHECK_TAG="$tag" && eval "$cmd" ) </dev/null >"$logfile" 2>&1 || rc=$?
   fi
-  if [ "$rc" = 0 ] && [ -n "$clean_before" ]; then GREEN_SUITE_HEAD="$clean_before" GREEN_SUITE_LOG="$logfile"; fi
+  if [ "$rc" = 0 ] && [ -n "$clean_before" ] && [ "$(clean_head)" = "$clean_before" ]; then
+    GREEN_SUITE_HEAD="$clean_before" GREEN_SUITE_LOG="$logfile" GREEN_SUITE_TAG="$tag"
+    GREEN_SUITE_KEY="$key" GREEN_SUITE_SCOPE="$scope"
+  fi
   _CHECK_TAG[$key]="$tag"
   LAST_CHECK_TAG="$tag"
   _CHECK_RC[$key]="$rc"
@@ -1182,7 +1220,7 @@ clean_head() {
 # What the runner just measured, told to the session it opens on the same tree. In
 # 20261221-l8a-os-reincidentes every QA session opened on the commit gate_EXEC had just run the
 # suite on, and ran it again: ten suites of ~31 min. EXEC, QA and REVIEW read the same note.
-# Every gate still runs TEST_CMD itself. Git status leaves ignored files out of the comparison.
+# Reusing a gate result leaves the measured HEAD unchanged. Git status ignores ignored files.
 green_suite_note() { # green_suite_note <step>
   case "$1" in EXEC|QA|QA:*|REVIEW) ;; *) return 0 ;; esac
   [ -n "$GREEN_SUITE_HEAD" ] && [ "$(clean_head)" = "$GREEN_SUITE_HEAD" ] || return 0
@@ -4557,7 +4595,14 @@ AUTONOMY_RUNNER_NOTED=0
 # file again, so whatever a session commits into the kit later, this is the runner executing. Every
 # ledger row carries it as `runner_sha` beside the `kit_sha` autonomy_kit_stamp reads off the disk
 # (autonomy_append). Empty when the kit is not a git checkout.
-AUTONOMY_RUNNER_SHA="$( git -C "$SDD_HOME" rev-parse --short HEAD 2>/dev/null || true )"
+# Discovery from a plain installation nested in another checkout would stamp
+# the enclosing repository as the kit. The kit's own Git marker is required.
+kit_head_short() {
+  [ -e "$SDD_HOME/.git" ] || [ -L "$SDD_HOME/.git" ] || return 0
+  git -C "$SDD_HOME" rev-parse --short HEAD 2>/dev/null || true
+}
+
+AUTONOMY_RUNNER_SHA="$(kit_head_short)"
 readonly AUTONOMY_RUNNER_SHA
 
 autonomy_log_path() { printf '%s/autonomy-log.jsonl' "${SDD_STATE_DIR:-$HOME/.sdd}"; }
@@ -5080,7 +5125,7 @@ AUTONOMY_KIT_STAMP=""
 AUTONOMY_KIT_REV=""
 autonomy_kit_stamp() {
   local sha rev_full rev=""
-  sha="$( git -C "$SDD_HOME" rev-parse --short HEAD 2>/dev/null || true )"
+  sha="$(kit_head_short)"
   if [ -z "$sha" ]; then
     # Someone installed the kit as a plain copy, not a git checkout: every row born from here
     # gets kit_sha:null and is permanently EXCLUDED from the judge's comparable-sessions count —
@@ -6640,6 +6685,12 @@ run_phase() {
   local hat; hat="$(phase_hat "$pstep")"
   if [ -n "$hat" ] && [ ! -f "$SDD_HOME/agents/$hat.md" ]; then
     die "hat $hat has no agents/$hat.md under $SDD_HOME — a missing hat would write anywhere"
+  fi
+  local mirror="$REPO_ROOT/.claude/agents/$agent.md"
+  if [ "$PINNED_PROJECT_KIT" = 1 ] && [ "$PHASE_ENGINE" = claude ] &&
+      [ -n "$agent" ] && [ -L "$mirror" ]; then
+    [ -f "$mirror" ] && cmp -s -- "$mirror" "$SDD_HOME/agents/$agent.md" ||
+      die "linked agent $agent at $mirror differs from the pinned kit or cannot be read — restore a matching agent at the link target or install a regular project copy before retrying"
   fi
   if [ "$PHASE_ENGINE" = claude ] && [ -n "$agent" ] && [ ! -f "$REPO_ROOT/.claude/agents/$agent.md" ]; then
     # The remedy depends on the checkout (L4 item 14): in a linked worktree the mirrors are the
@@ -13901,8 +13952,9 @@ kaizen_reminder() {
   # a judge that reads a DIFFERENT set of numbers. In a target repo the human would open the kit,
   # run the command, and be told something about the kit's own missions that has nothing to do with
   # the run that just finished. Same question cmd_kaizen asks to decide where it may run at all.
-  local kit_id here_id
+  local kit_id here_id kit_location="$SDD_HOME"
   kit_id="$( REPO_ROOT="$SDD_HOME" ledger_repo_root )"; here_id="$( ledger_repo_root )"
+  if [ "$PINNED_PROJECT_KIT" = 1 ] && [ -n "$kit_id" ]; then kit_location="$kit_id"; fi
   if [ -n "$kit_id" ] && [ "$kit_id" = "$here_id" ]; then
     dim "  autonomy series: $n mission(s) on kit $sha without a verdict — run 'sdd kaizen' in the kit repo, from a linked worktree of it (ADR 0017; the kit is $SDD_HOME), for the next kit mission plan$suffix"
     return 0
@@ -13917,7 +13969,7 @@ kaizen_reminder() {
   # that just finished contributed, `sdd run` carries no ledger option to widen it with, and a
   # reminder that answered with other projects' missions would be reporting somebody else's work
   # as this repo's.
-  dim "  autonomy series: $n mission(s) of this repo on kit $sha are in the ledger. The kaizen judge counts them (ADR 0005) — run 'sdd kaizen' in the kit repo, from a linked worktree of it (ADR 0017; the kit is $SDD_HOME).$suffix"
+  dim "  autonomy series: $n mission(s) of this repo on kit $sha are in the ledger. The kaizen judge counts them (ADR 0005) — run 'sdd kaizen' in the kit repo, from a linked worktree of it (ADR 0017; the kit is $kit_location).$suffix"
 }
 
 # KAIZEN gate — same convention as every gate (0/1, reason in GATE_WHY), but NOT in PHASES:
@@ -14620,6 +14672,121 @@ coordination_owner() {
   fi
 }
 
+# The cache lock covers preparation only. The checkout coordinator still owns
+# admission and all session lifetime limits in the project.
+kit_pin_prepare() (
+  local dir="$1" common="$2" sha="$3" cache="$4"
+  local parent="${dir%/*}" lock="${dir}.lock"
+  umask 077
+  [ "$(realpath -m -- "$dir")" = "$dir" ] || return 1
+  mkdir -p -- "$parent" || return 1
+  [ "$(stat -c '%u:%a' -- "$cache")" = "$EUID:700" ] &&
+    [ "$(stat -c '%u:%a' -- "$parent")" = "$EUID:700" ] || return 1
+  [ ! -L "$lock" ] || return 1
+  exec 9>>"$lock" || return 1
+  flock -x -w 60 9 || return 1
+  if [ ! -e "$dir" ] && [ ! -L "$dir" ]; then
+    git -C "$SDD_HOME" --no-replace-objects -c core.hooksPath=/dev/null \
+      worktree add --quiet --detach "$dir" "$sha" || return 1
+  fi
+  kit_pin_ready "$dir" "$common" "$sha"
+)
+
+kit_pin_ready() {
+  local dir="$1" common="$2" sha="$3"
+  local top gitdir link status actual_common rc=0
+  [ -d "$dir" ] && [ "$(realpath -e -- "$dir")" = "$dir" ] &&
+    [ "$(stat -c '%u:%a' -- "$dir")" = "$EUID:700" ] || return 1
+  [ -f "$dir/.git" ] && [ ! -L "$dir/.git" ] || return 1
+  top="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || return 1
+  [ "$top" = "$dir" ] || return 1
+  actual_common="$(git_common_dir_abs "$dir")" &&
+    [ "$(realpath -e -- "$actual_common")" = "$common" ] || return 1
+  gitdir="$(git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null)" || return 1
+  [[ "$gitdir" == "$common/worktrees/"* ]] || return 1
+  IFS= read -r link < "$gitdir/gitdir" || return 1
+  case "$link" in
+    /*) ;;
+    *) link="$gitdir/$link" ;;
+  esac
+  [ "$(realpath -e -- "$link")" = "$dir/.git" ] || return 1
+  git -C "$dir" symbolic-ref --quiet HEAD >/dev/null 2>&1 || rc=$?
+  [ "$rc" = 1 ] || return 1
+  [ "$(git -C "$dir" --no-replace-objects rev-parse --verify HEAD 2>/dev/null)" = "$sha" ] || return 1
+  status="$(GIT_OPTIONAL_LOCKS=0 git -C "$dir" -c core.fsmonitor=false status $CLEAN_TREE_FLAGS)" || return 1
+  [ -z "$status" ] && [ -x "$dir/bin/sdd" ] && [ -f "$dir/bin/sdd" ] &&
+    [ ! -L "$dir/bin" ] && [ ! -L "$dir/bin/sdd" ] &&
+    [ -d "$dir/templates" ] && [ ! -L "$dir/templates" ] &&
+    read_extra_dir_ok "$dir/templates"
+}
+
+PINNED_PROJECT_KIT=0
+kit_pin_project() {
+  local arg kit_top common project identity sha dir rc=0
+  local cache="${HOME:-}/.cache/sdd/kits" managed_cache="${SDD_HOME%/*/*}" managed=0
+  case "${1:-}" in
+    run) for arg in "${@:2}"; do [ "$arg" != --dry-run ] || return 0; done ;;
+    retry|close) ;;
+    *) return 0 ;;
+  esac
+  # Identify a managed copy by its physical layout, including on a direct
+  # invocation or when HOME differs from the one that prepared it.
+  if [[ "$managed_cache" == */.cache/sdd/kits ]]; then
+    managed=1
+    cache="$managed_cache"
+  fi
+  local remedy="inspect the kit with 'git -C $SDD_HOME worktree list'; repair access or remove only an unused, clean copy with 'git worktree remove'"
+  if [ ! -e "$SDD_HOME/.git" ] && [ ! -L "$SDD_HOME/.git" ]; then
+    [ "$managed" = 0 ] || die "cannot verify the pinned kit at $SDD_HOME — $remedy"
+    return 0
+  fi
+  kit_top="$(git -C "$SDD_HOME" rev-parse --show-toplevel 2>/dev/null)" &&
+    [ "$kit_top" = "$SDD_HOME" ] || die "cannot verify the Git root of the kit at $SDD_HOME — $remedy"
+  common="$(git_common_dir_abs "$SDD_HOME")" && common="$(realpath -e -- "$common")" ||
+    die "cannot verify the Git identity of the kit at $SDD_HOME — $remedy"
+  project="$(git rev-parse --show-toplevel 2>/dev/null)" || return 0
+  project="$(git_common_dir_abs "$project")" && project="$(realpath -e -- "$project")" ||
+    die "cannot verify the project Git identity — check that git can read the project checkout"
+  [ "$project" != "$common" ] || return 0
+  git -C "$SDD_HOME" symbolic-ref --quiet HEAD >/dev/null 2>&1 || rc=$?
+  [ "$rc" -le 1 ] || die "cannot read the kit ref at $SDD_HOME — $remedy"
+  # A manually selected linked worktree runs in place after checking its tree.
+  if [ "$rc" = 1 ] && [ "$managed" = 0 ]; then
+    local gitdir status
+    gitdir="$(git -C "$SDD_HOME" rev-parse --absolute-git-dir 2>/dev/null)" &&
+      gitdir="$(realpath -e -- "$gitdir")" ||
+      die "cannot verify the Git directory of the kit at $SDD_HOME — $remedy"
+    if [ "$gitdir" != "$common" ]; then
+      status="$(GIT_OPTIONAL_LOCKS=0 git -C "$SDD_HOME" -c core.fsmonitor=false status $CLEAN_TREE_FLAGS)" ||
+        die "cannot verify the manual kit worktree at $SDD_HOME — $remedy"
+      [ -z "$status" ] ||
+        die "manual kit worktree at $SDD_HOME has uncommitted changes — use a clean kit worktree"
+      PINNED_PROJECT_KIT=1
+      return 0
+    fi
+  fi
+
+  { [ "$managed" = 1 ] || [ -n "${HOME:-}" ]; } && read_extra_dir_ok "$cache" ||
+    die "cannot prepare a pinned kit under $cache — use a HOME with plain path components"
+  sha="$(git -C "$SDD_HOME" --no-replace-objects rev-parse --verify HEAD 2>/dev/null)" &&
+    [[ "$sha" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] ||
+    die "cannot resolve the kit HEAD at $SDD_HOME — $remedy"
+  identity="$(printf '%s' "$common" | sha256sum)" ||
+    die "cannot derive the pinned kit path for $SDD_HOME — check sha256sum"
+  dir="$cache/${identity%% *}/$sha"
+  if [ "$managed" = 1 ]; then
+    [ "$SDD_HOME" = "$dir" ] && kit_pin_ready "$dir" "$common" "$sha" ||
+      die "cannot verify the pinned kit at $SDD_HOME — $remedy"
+    PINNED_PROJECT_KIT=1
+    return 0
+  fi
+  kit_stale_check
+  kit_pin_prepare "$dir" "$common" "$sha" "$cache" ||
+    die "cannot prepare a clean pinned kit at $dir — $remedy"
+  info "Pinned kit $sha at $dir (uncommitted origin changes ignored)" >&2
+  exec "$dir/bin/sdd" "$@" || die "cannot execute the pinned kit at $dir — $remedy"
+}
+
 main() {
   local admission=0 arg
   case "${1:-}" in
@@ -14641,6 +14808,7 @@ main() {
   for arg in "$@"; do
     case "$arg" in -h|--help) cmd_help; return 0 ;; esac
   done
+  kit_pin_project "$@"
   coordination_enter "$@" || admission=$?
   if [ "$COORDINATION_ADMITTED" != 1 ]; then
     if [ "$admission" -eq 75 ]; then

@@ -23,7 +23,7 @@
 | F8 | O plano mede contra a base, não contra os incrementos anteriores | **fechada** pelo I4 de `20261008-lote-6-as-quatro-que-faltam`: o parágrafo no § 4 do `sdd-planner`, segurado pelo probe `hat:` do `tests/check-hat.sh` | nada | — |
 | F9 | A sessão lê o que o boot manda ler | plano nascido do `sdd kaizen` em 2026-10-20 e levado ao grill do `/sdd-plan` no mesmo dia (7 decisões, todas no recomendado; ADR 0019), aprovado `humano-2026-10-20` (`c7f9ad8`): `docs/handoffs/20261020-a-sessao-le-o-que-o-boot-manda/`, 6 incrementos (a regra só de leitura dos templates no `run_phase` e no `sdd close`, a sessão isolada do preflight, a negativa nomeada no journal, o `READ_EXTRA` e os avisos do preflight); os três achados da janela saíram para o `TODO.md` pelo #309. **Executada** de forma interativa no worktree `~/repos/sdd_agents-f9`: os seis incrementos e a rodada de conserto da revisão final (R1 `f9f3b34`, R2 `5f05cf4`) feitos, suíte verde em `259222b` (2027 `ok`), catálogo 716 → 742 mutantes (`--anchors`); a sonda isolada lê o template com a regra e é `DENIED` sem ela (2026-10-20 22:59, 2.1.304), e o preflight fica vermelho com o `kit_read_rules` sabotado; a DOCS escreveu a entrada do `KAIZEN_LOG.md` | o PR com `@codex review`, os consertos da revisão numa leva, depois o `./bin/sdd health` (carimbo) e o merge humano; depois do merge, o yokoten do `READ_EXTRA` no lighthouse e no jrc-libs | o PR e a revisão dele |
 | F10 | Reincidência no `TODO.md` | nasceu de um pedido do dono no relay do `/sdd-plan` da 3.4b do `dotp-remake` (2026-10-23): o achado que volta ganha a linha `RECURRED`, medida pelo `tests/check-todo.sh` (regra 6), e a issue espelhada ganha a label `reincidente`; ADR 0020, proposta. [spec](2026-10-23-reincidencia-no-todo-design.md) · [plano](../plans/2026-10-23-reincidencia-no-todo.md), 9 tarefas em duas partes. **Parte 1 (o kit) em execução** no worktree `~/repos/sdd_agents-reincidencia` (`feat/reincidencia-no-todo`), com as Tasks 1–4 feitas: o sensor (`fc69e16`, `5745b51`), o formato e a regra nos escritores (`b0c80aa`, `50cbe96`), o ADR (`a97f21b`, `ed95165`) e a migração das três voltas escritas à mão no `TODO.md` do kit (`a48f7f4`); a revisão final do branch pediu um conserto, feito no mesmo branch (a gramática e a dobra da duplicata no template, a obrigação do `--fix` do espelho no ADR e no Task 7) | o PR da Parte 1 (Task 5) com `@codex review`, o carimbo e o merge humano; a Parte 2 (o espelho e o `retrofit-watch`, em `~/repos/skills`) só abre com a Parte 1 na `main`, e até ela sair o `--fix --write` do espelho não roda num `TODO.md` com `RECURRED` de mais de 120 caracteres | o PR da Parte 1 e a revisão dele |
-| F11 | Vários kits ao mesmo tempo | nasceu de um pedido do dono em 2026-10-24, no fim da 3.4b do `dotp-remake`; desenho não iniciado ([§ F11](#f11--vários-kits-ao-mesmo-tempo)) | planejar com o dono pelo `/sdd-plan`: o que cada corrida fixa, e o que muda no ledger, na guarda do kit e na janela do juiz | **decisão humana** |
+| F11 | Vários kits ao mesmo tempo | entregue no L9b, com cópia por clone e commit ([§ F11](#f11--vários-kits-ao-mesmo-tempo)) | medir as próximas corridas reais com o kit atualizado | manutenção manual das cópias |
 | F12 | Na direção do CompozyOS | nasceu de um pedido do dono em 2026-12-24: o CompozyOS é a fonte de inspiração do kit ([regra](../../../.claude/rules/fonte-de-inspiracao.md), [estudo](2026-12-24-a-direcao-do-compozyos.md)). O estudo escolhe cinco adoções em ordem de ganho, e o dono aprovou as cinco em 2026-12-24, com o kit simples. A 2 está no #645 | a adoção 1 (fechar a classe, não o caso), depois a 4 e a 5, uma por vez e com a medida de cada uma | a 3 é a F11: direção aprovada, desenho com o dono |
 | F13 | O `sdd-watcher`, o worker sempre ligado | nasceu de um pedido do dono em 2026-12-24: o worker acha sozinho as issues do GitHub e do Jira dos projetos que o dono mandar vigiar, e trata as tarefas que aparecerem; desenho não iniciado ([§ F13](#f13--o-worker-sempre-ligado)) | nada agora: vem depois da fila da campanha, da F11 e das adoções da F12 | **decisão humana** no desenho (`/sdd-plan`) |
 
@@ -427,33 +427,21 @@ incremento.
 
 ## F11 — Vários kits ao mesmo tempo
 
-Pedido do dono em 2026-10-24: rodar vários kits ao mesmo tempo. Hoje toda corrida de alvo
-(`sdd run`) executa o mesmo checkout, o `~/repos/sdd_agents` (o `sdd` do PATH), e a guarda do kit
-é armada a cada fase (no `bin/sdd`, o `kit_guard_arm` antes de cada sessão de fase e o
-`kit_guard_check` depois). Duas consequências, medidas no mesmo dia:
+O dono pediu em 2026-10-24 que projetos pudessem executar versões diferentes do kit ao mesmo
+tempo. Em dezembro de 2026, o ledger do `expiry_guardian` registrou 21 paradas `kit-touched`,
+20 com o mesmo SHA antes e depois. A edição local da origem bastava para parar a corrida.
 
-- **O kit não avança com corrida em voo.** Se o HEAD ou a árvore do kit mudam dentro de uma fase, a
-  corrida para (a escalada `kit-touched`). Se mudam entre duas fases, a guarda, rearmada no começo
-  da seguinte, não vê: essa fase lê os agentes e os templates do disco novo, mas o runner já
-  carregado segue o antigo, e o journal só ganha a linha `RUNNER` com os dois shas uma vez por
-  processo (`AUTONOMY_RUNNER_NOTED`), na primeira linha do ledger que sai com o HEAD do kit
-  diferente do lançado. Por isso, na 3.4b do `dotp-remake`, só o `git merge --ff-only` do checkout
-  esperou o fim da corrida: o PR #322 foi mergeado no GitHub com ela em voo (`64114d2`), e o #321
-  não foi mergeado durante ela.
-- **Nenhuma corrida consegue ficar na sua versão do kit.** O runner de cada processo fica no sha do
-  lançamento (o `AUTONOMY_RUNNER_SHA`), mas os agentes e os templates vêm do disco comum: para
-  começar uma corrida numa versão nova é preciso avançar o checkout, e isso muda o que leem as que
-  estão em voo.
+O L9b fixa o commit por chamada real de `sdd run`, `sdd retry` ou `sdd close` em projetos.
+Uma cópia gerenciada por clone e SHA pode atender corridas diferentes ao mesmo tempo. A reprodução
+com edição do diário passou de uma parada para zero. A QA confirmou a origem principal em branch
+e destacada, o bloqueio de uma cópia manual suja e a parada quando a própria cópia ativa muda.
+Um agente Claude ligado à origem ainda impede a próxima sessão se divergir. O ledger registra a
+versão executada, com o eixo do juiz definido pela ADR 0014.
 
-Medido de novo em 2026-12-24, no `~/.sdd/autonomy-log.jsonl`: 21 paradas `kit-touched` só em dezembro (de 02 a 16), todas no
-`expiry_guardian`, e em 20 delas o commit do kit era o mesmo antes e depois, só a árvore não commitada mudou. O
-L8a da campanha `20261117-zerar-as-issues` já roda de uma cópia destacada do kit, montada à mão.
-
-O que o desenho tem de responder, com o dono: o que cada corrida fixa no início (um checkout ou uma
-cópia do kit por corrida, ou só o sha); como o `kit_sha` e o `kit_rev` do ledger (ADR 0014) e a
-janela do juiz (F3) contam corridas de versões diferentes; e o que vira o `sdd` do PATH. Não
-confundir com a **Y2** do `CONTEXT.md` (duas missões no mesmo repo-alvo, por `git worktree`), que
-segue adiada: as duas podem acabar no mesmo desenho, e quem planejar decide.
+A medida em projetos reais depende da adoção do kit atualizado. A manutenção das cópias fica com
+o operador. [ADR 0040](../../adr/0040-pin-project-kit-and-reuse-mission-only-gate-suite.md) ·
+[Operação](../../pipeline.md#the-kit-a-project-runs) ·
+[QA do L9b](../../handoffs/20261227-l9b-kit-fixo-e-suite-reaproveitada/30-handoff-qa.md)
 
 ---
 

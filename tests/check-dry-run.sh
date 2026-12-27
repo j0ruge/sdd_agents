@@ -18,7 +18,6 @@ set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/isolate-git.sh"
 
 ROOT="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SDD="$ROOT/bin/sdd"
 FIX="$(mktemp -d "${TMPDIR:-/tmp}/sdd-dryrun-XXXXXX")"
 MISSION="20260101-fixture"
 fails=0
@@ -47,6 +46,9 @@ while IFS= read -r effort_var; do unset "$effort_var"; done < <(compgen -v EFFOR
 SDD_STATE_FIX="$(mktemp -d "${TMPDIR:-/tmp}/sdd-dryrun-state-XXXXXX")"
 export SDD_STATE_DIR="$SDD_STATE_FIX"
 trap 'rm -rf "$FIX" "$SDD_STATE_FIX"' EXIT
+
+sdd_fixture_plain_kit "$ROOT" "$SDD_STATE_FIX/fixture-kit" || exit 1
+SDD="$SDD_STATE_FIX/fixture-kit/bin/sdd"
 
 pass() { printf '  ok    %s\n' "$1"; }
 # Inside a mutant the first red assertion is the verdict: fail() ends the sensor there, AFTER
@@ -342,7 +344,7 @@ assert_eq "and no phase is left on the single-blob format" "0" \
 # The scan starts at the LAST `--model` field: the boot prompt rides on the same line, word by word
 # inside its `$'…'`, and a prompt that ever said "--add-dir" must not answer for the flags.
 echo "== every phase may read the kit templates, and only read them =="
-kit_home_phys="$(CDPATH='' cd -P "$ROOT" && pwd)"
+kit_home_phys="$(CDPATH='' cd -P "${SDD%/bin/sdd}" && pwd)"
 read_rules_of() { # read_rules_of <argv> — <phase>=ok|no-rule|not-read-only:<arg>|add-dir per block
   want="$(printf '%q' "Read(/$kit_home_phys/templates/**)")" awk '
     /^--- DRY RUN: phase .* ---$/ { blk = $5; next }

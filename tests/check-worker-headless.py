@@ -206,6 +206,10 @@ def lifecycle(box):
         stub.write_text("#!/bin/sh\nexit 97\n")
         stub.chmod(0o700)
 
+    kit = box / "plain-kit"
+    for directory in ("bin", "agents", "templates", "config"):
+        shutil.copytree(ROOT / directory, kit / directory)
+    runner_bin = kit / "bin/sdd"
     repo = box / "repo"
     campaign = repo / "docs/campaigns" / SLUG
     campaign.mkdir(parents=True)
@@ -387,7 +391,7 @@ signed:
         assert "137" in failed_notice["SDD_GATE_WHY"] and failed_notice["SDD_GATE_WHY"] in stop_records.read_text()
         assert "pager failed (rc 42)" in log.read_text()
 
-        runner_process = subprocess.Popen([RUNNER, "run", MISSION], cwd=runner, start_new_session=True,
+        runner_process = subprocess.Popen([runner_bin, "run", MISSION], cwd=runner, start_new_session=True,
                                           env=dict(env, HEADLESS_RUNNER="yes"), stdin=subprocess.DEVNULL,
                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         wait_for((box / "runner-ready").exists, "real checkout runner")

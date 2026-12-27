@@ -144,6 +144,27 @@ bound. L6 of the 2026-09-03
 audit — before it the kit had zero notification sites, and the human learned the line had stopped
 by watching `tail -F`. The key is documented in `config/schema.md`.
 
+### When gates reuse a green suite
+
+During one real `sdd run` of a kit mission, the EXEC, QA and REVIEW gates can use the last
+successful `TEST_CMD` from that process. The kit installation must have its own `.git` marker and
+share a Git common directory with the mission. The suite must have started and ended on the same
+clean commit. Reuse requires the same command and execution context, a readable original log
+and a clean descendant whose nonempty diff is confined to the current mission's handoff
+directory. A rename across that boundary counts on both sides. Ignored files are outside the
+Git cleanliness check.
+
+The gate prints the measured SHA, the SHA it is serving and the original log. The measured SHA
+remains the reference for the next comparison. A new real suite invalidates the earlier result
+before starting, and uncertain Git results require a fresh run. The next full suite checks the
+mission records again, including checkpoint shape.
+
+Target projects and other invocations run their own suites. E2E has its own result and log even
+when its command text equals `TEST_CMD`, and the app probe still evaluates an E2E failure.
+The boot note and the Check sensor replay require the measured HEAD. The publisher measures its
+own `verified_head`, and `sdd-worker review-ci` runs the full suite on the published PR head.
+[ADR 0040](adr/0040-pin-project-kit-and-reuse-mission-only-gate-suite.md)
+
 ## The gates
 
 ### PLAN — the only one the runner does not execute
@@ -1138,6 +1159,39 @@ which is worse than not running it.
 - `sdd adr check` speaks text and an exit code; there is no `--json` until something needs more
   than the rc (`TODO.md`).
 
+## The kit a project runs
+
+A real `sdd run`, `sdd retry` or `sdd close` in another Git project selects the kit's current
+commit before checkout admission. From the main kit checkout, including a detached main checkout,
+the runner prepares or reuses a detached Git worktree under
+`~/.cache/sdd/kits/<clone-identity>/<full-sha>`. The clone identity comes from the physical Git common
+directory. Preparation is serialized per copy. The runner announces the SHA and path and leaves
+local origin changes out. A later invocation from the origin can select a newer commit.
+
+The managed copy must belong to the expected clone and have the expected detached HEAD, a clean
+index and worktree, an executable runner and a usable template path. A manually selected detached
+linked worktree runs in place if clean. Failure to prepare or verify a copy stops before a
+session. A plain installation without Git runs in place with a warning and a null `kit_sha`.
+Kit missions, help, dry runs and auxiliary commands use their usual entry points.
+
+The selected copy supplies the runner, its agents and the template read rules. Claude still loads
+installed project agents. Before each session using `--agent`, including an inline retry, the
+runner verifies that a linked agent can be read and matches the selected kit. Editing or updating
+the link target can therefore stop a later session with a diagnostic. The project's checkout owner
+and delegated grant still govern admission.
+
+Each managed copy uses about 20 MB. List the kit worktrees and inspect the selected copy before
+removing it. Confirm that the copy is clean and no invocation is using or preparing it, then use
+Git to remove it.
+
+```bash
+git -C "$kit_root" worktree list --porcelain
+git -C "$kit_copy" status --porcelain --untracked-files=all --ignore-submodules=none
+git -C "$kit_root" worktree remove "$kit_copy"
+```
+
+[ADR 0040](adr/0040-pin-project-kit-and-reuse-mission-only-gate-suite.md)
+
 ## The kit guard
 
 The kit is not the target repo, and a session running a mission for some other repo has no business
@@ -1147,7 +1201,7 @@ review — and the autonomy rows of that very run then stamped the sha of the co
 made, recording a kit version that existed only because the run created it.
 
 Around every session that can commit — the two in `sdd run`'s loop, `sdd retry`, and `sdd close` —
-the runner samples the kit's `HEAD` plus its working-tree state before and after. A divergence
+the runner samples the executing kit copy's `HEAD` and working tree before and after. A divergence
 outside the documentation exception gets one `warn` and one `KIT-TOUCHED` line in
 `.sdd/logs/<mission>/pipeline.log`, naming both stamps.
 Since #233 the working-tree sample is the dirty tree **by path and content** (`kit_guard_tree`: one
@@ -1158,8 +1212,8 @@ before it, a kit already dirty when the phase opened could be edited again — a
 same ` M` file once more — and the guard compared `dirty` with `dirty` and said nothing. The reason
 now says **what changed**: `— what changed: commits: <up to five, %h %s>; paths: <new paths, (content
 changed), (mode changed), (index changed), (no longer dirty)>`, appended after the sentence so the ledger's 200-character cut keeps
-the admission and the terminal's `BLOCKED` line carries the whole clause. The price, accepted: a
-human who keeps the kit dirty and saves a file in it while a target's phase runs stops that line.
+the admission and the terminal's `BLOCKED` line carries the whole clause. Editing the active copy
+during a phase can stop the run. Edits in the main checkout are outside that sample.
 
 [ADR 0031](adr/0031-kit-guard-external-docs-fast-forward.md) defines the documentation exception.
 The runner checks one external fast-forward entry in the kit's reflog, equal verified dirty trees,
@@ -1172,13 +1226,9 @@ its samples when the advance is verified. A failed dirty-tree read still stops t
 
 Since `20260903-a-fronteira-do-chapeu` it **stops the line**: an unproven difference arms `KIT_TOUCHED_WHY`,
 and `hat_crossed_escalation` — the one door it shares with the hat guard below — turns it into rc 3
-and a `kit-touched` ledger row after the session's own row. The cost is named on both sides: a human
-editing the kit in another terminal while a mission runs is a real false positive, and now it
-costs one more `sdd run` (the run stops, the human reads, the run resumes) — the price the spec's
-D6 accepts for a guard that was furrowed in `2d28d13`. Both `kit-touched` rows of the real ledger
-were that false positive (one a human commit, one an uncommitted edit), so the row's `gate_why` says
-only what the runner measured — the kit moved during the phase — and that who moved it was not
-measured (issue #139). Two things it deliberately
+and a `kit-touched` ledger row after the session's own row. The row's `gate_why` reports that the
+executing kit moved during the phase. The guard does not attribute the change to an author
+(issue #139). Two things it deliberately
 does not do: it stays quiet when the mission's own repo *is* the kit (a kit mission edits the kit
 for a living, and a warning on every phase of it teaches its only reader to scroll past), and it
 arms nothing during `--dry-run`, because a projection opens no session for a change to be
@@ -1982,9 +2032,9 @@ linked worktree of the kit is the kit, compared by the same common-dir identity 
 judges the previous kit change and gives birth to the kit's next mission plan — detection without
 closure is inventory, not improvement.
 
-It does not run in the checkout the `sdd` on the PATH resolves into (ADR 0017): every target's
-`sdd run` on the machine executes that checkout, and its kit guard stops them with `KIT-TOUCHED` when
-a KAIZEN session commits there. The real run dies before any session and names the command — `git -C
+The judge still refuses the checkout the `sdd` on the PATH resolves into (ADR 0017).
+That checkout supplies the version for later project invocations. The real run stops before
+any session and names the command — `git -C
 <root> fetch && git -C <root> worktree add ../<repo>-kaizen --no-track -b kaizen/<YYYYMMDD>
 origin/<DEFAULT_BRANCH>`, then `sdd kaizen` from there; `--dry-run` there warns with the same
 sentence and projects, and `--series` reads as before. With no `sdd` on the PATH nothing is refused.

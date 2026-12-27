@@ -55,11 +55,11 @@ writes the artifacts from memory, and their headings are the contract the gates 
 2. **If this checkout is the kit that `sdd` runs from, move to a linked worktree before writing
    anything.** Resolve `sdd="$(readlink -f "$(command -v sdd)")"` and compare it with the root from
    step 1: when it lies under that root (`case "$sdd" in "$root"/*)` — the slash keeps a sibling
-   such as `<root>-lote-5` out), every `sdd run` of every other repository on this machine executes
+   such as `<root>-lote-5` out), a run of a mission of the kit launched through that `sdd` executes
    this checkout, and its kit guard compares this checkout's `HEAD` and `git status --porcelain`
-   before and after each phase. One untracked `00-missao.md` written here while a target's EXEC
-   runs stops that run with `KIT-TOUCHED` (rc 3); a linked worktree, dirty or with commits, moves
-   neither. So, before writing any artifact:
+   before and after each phase. One untracked `00-missao.md` written here while such a run is in a
+   phase stops it with `KIT-TOUCHED` (rc 3); a linked worktree, dirty or with commits, moves
+   neither. Runs of other repositories use a pinned copy (ADR 0040 of the sdd kit). So, before writing any artifact:
    - create the worktree beside this checkout, on a provisional branch cut from the remote's
      `DEFAULT_BRANCH` — `git fetch`, then
      `git worktree add ../<repo>-<slug> --no-track -b <provisional> origin/<DEFAULT_BRANCH>` — or
@@ -84,8 +84,8 @@ writes the artifacts from memory, and their headings are the contract the gates 
      which the worktree shares with this checkout, so both outlive `git worktree remove`
      (ADR 0021 of the sdd kit).
 
-   When `sdd` is not on the PATH, or resolves outside this root, skip this step: no run of another
-   repository executes this checkout. The one exception is the second exit of step 1: when another
+   When `sdd` is not on the PATH, or resolves outside this root, skip this step: no run launched
+   through it executes this checkout. The one exception is the second exit of step 1: when another
    command holds this checkout, this step applies to any repository.
 
    **In a target with a run in flight** (step 1 found another command holding the checkout), the same
@@ -153,7 +153,7 @@ When step 2 moved you, hand the planner two more orders, and hold it to them:
   both again at every hand-back, before you relay the question. If either changed, stop: show the
   human the paths and the `HEAD` that changed, and never delete or reset anything there yourself —
   a path in that checkout may belong to another writer. In batch 9 a relative `2>e` of the
-  planner left `?? e` in the main checkout, and a target's `sdd run` in flight would have stopped
+  planner left `?? e` in the main checkout, and a run executing that checkout would have stopped
   with `KIT-TOUCHED` (rc 3). When the worktree exists because a run holds the main checkout (the
   exit of step 1 for a checkout another command holds), compare at each hand-back only the paths outside the directory of the mission in flight,
   and do not stop on a `HEAD` that run moves: its commits and its mission's files are its own, and
