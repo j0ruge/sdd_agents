@@ -74,3 +74,17 @@
 - 2026-12-28 04:13 · `R1` · R1 sabotage: Gravar a entrada do pai em vez da entrada da skill → o controle do link dedicado falhou.
 - 2026-12-28 04:13 · `R1` · R1 sabotage: Validar o diretório pai em vez da entrada gravada → o controle da gramática do caminho da skill falhou.
 - 2026-12-28 04:13 · `R1` · Baseline verde em `53a05eb6`. Check de `1 0 0` para `0 1 1` em `41f526e8`, com 3.291 aprovações na suíte após corrigir o SC2034 da fixture. Nove sabotagens com rc 1, grupo próprio, teto de 30 s e 512 MiB. Controle íntegro com rc 0 antes e depois. Declarações locais, delimitadores e prosa conferidos por sintaxe, lint e leitura, sem asserção funcional independente.
+- 2026-12-28 04:40 · `R2` · R2 sabotage: Aceitar qualquer forma devolvida pelo jq → falhou `install says it could not read a manifest with multiple documents`.
+- 2026-12-28 04:40 · `R2` · R2 sabotage: Ocultar a falha do jq → falhou `install diagnoses truncated JSON`.
+- 2026-12-28 04:40 · `R2` · R2 sabotage: Ignorar o diagnóstico de forma → falhou `install says it could not read a manifest with multiple documents`.
+- 2026-12-28 04:40 · `R2` · R2 sabotage: Pular a validação estrita → falhou `install rejects invalid Node JSON silently accepted by jq`.
+- 2026-12-28 04:40 · `R2` · R2 sabotage: Perder o import do leitor JSON → falhou `install accepts a UTF-8 BOM, JSON numbers and quoted leading zeros`.
+- 2026-12-28 04:40 · `R2` · R2 sabotage: Perder o argumento de caminho do manifesto → falhou `install accepts a UTF-8 BOM, JSON numbers and quoted leading zeros`.
+- 2026-12-28 04:40 · `R2` · R2 sabotage: Remover o suporte ao BOM → falhou `install accepts a UTF-8 BOM, JSON numbers and quoted leading zeros`.
+- 2026-12-28 04:40 · `R2` · R2 sabotage: Converter inteiro arbitrário em número do Python → falhou `install accepts a UTF-8 BOM, JSON numbers and quoted leading zeros`.
+- 2026-12-28 04:40 · `R2` · R2 sabotage: Aceitar constantes numéricas fora da gramática JSON → falhou `install rejects non-JSON numeric constants`.
+- 2026-12-28 04:40 · `R2` · R2 sabotage: Ocultar a falha da validação estrita → falhou `install rejects invalid Node JSON silently accepted by jq`.
+- 2026-12-28 04:40 · `R2` · R2 sabotage: Usar o leitor de scripts no preflight mesmo com manifesto inválido → falhou `preflight does not infer missing scripts from invalid JSON`.
+- 2026-12-28 04:40 · `R2` · R2 sabotage: Suprimir o aviso de leitura no preflight → falhou `preflight diagnoses an unreadable manifest alongside a manual gate`.
+- 2026-12-28 04:40 · `R2` · R2 sabotage: Deixar de verificar os scripts de manifesto válido → falhou `preflight still names scripts in a valid manifest outside a manual gate`.
+- 2026-12-28 04:40 · `R2` · Baseline verde em `1b98c379` com 3.291 aprovações. Check de `1 0 0` para `0 1 1` em `750dc213`, com 3.298 aprovações na suíte. 13 sabotagens deram rc 1 com grupo próprio, 45 s e 512 MiB por processo. O controle íntegro passou antes e depois. No teste de catálogo, a cópia íntegra passou e a cópia sabotada saiu com rc 1. Prosa, declarações locais e delimitadores foram conferidos por leitura, sintaxe e lint.
