@@ -8103,6 +8103,7 @@ printf 'MERGED\n' > "$FIX/.sdd/logs/close-pr-state"
 cat > "$FIX/.stub/gh" <<'STUB'
 #!/usr/bin/env bash
 [ "${1:-}" = "pr" ] && [ "${2:-}" = "view" ] || { echo "unexpected gh call: $*" >&2; exit 9; }
+[ -z "${CLOSE_EXPECTED_PR:-}" ] || [ "${3:-}" = "$CLOSE_EXPECTED_PR" ] || exit 9
 cat .sdd/logs/close-pr-state
 if [ "${4:-}" = --json ] && [ "${5:-}" = state,headRefOid ] && [ -f .sdd/logs/close-pr-head ]; then
   cat .sdd/logs/close-pr-head
@@ -8662,6 +8663,78 @@ CLOSE_NO_JIRA_SUM="$(md5sum "$FIX/close-findings.md")" || exit 1
 assert_eq "sdd close lists the real resolution and omits its quoted example" \
   "rc:0 base:1 example:0 unchanged:1" \
   "rc:$CLOSE_RC_OUT base:$(grep -Fxc -- "$CLOSE_BASE_ROW" <<< "$CLOSE_OUT") example:$(has "$CLOSE_OUT" 'Quoted resolution example') unchanged:$([ "$CLOSE_SUM" = "$CLOSE_NO_JIRA_SUM" ] && echo 1 || echo 0)"
+
+# The base is checked out in a stale primary checkout. Only the remote has the integrated TODO
+# and the second mission's PR handoff. The first close must leave both worktrees where they are.
+close_checkout_snapshot() {
+  local index
+  index="$(git -C "$1" rev-parse --path-format=absolute --git-path index)" || return 1
+  GIT_OPTIONAL_LOCKS=0 git -C "$1" rev-parse --abbrev-ref HEAD &&
+    git -C "$1" rev-parse HEAD &&
+    sha256sum "$index" &&
+    GIT_OPTIONAL_LOCKS=0 git -C "$1" status --porcelain --untracked-files=all &&
+    GIT_OPTIONAL_LOCKS=0 git -C "$1" diff HEAD --binary
+}
+close_cross_home="$CLOSE_REMOTE_DIR/cross-home"
+close_cross_work="$CLOSE_REMOTE_DIR/cross-mission"
+close_cross_peer="$CLOSE_REMOTE_DIR/cross-peer"
+close_cross_remote="fixture/origin"
+close_cross_ref="refs/heads/close-cross-base"
+close_cross_id="20260102-remote-close"
+git clone -qs --no-checkout -b close-resolved-base "$FIX" "$close_cross_home" &&
+  git -C "$close_cross_home" checkout -qb "$CLOSE_HOME" "$CLOSE_START" &&
+  git -C "$close_cross_home" remote add "$close_cross_remote" "$CLOSE_REMOTE_DIR/origin.git" &&
+  git -C "$close_cross_home" config "branch.$CLOSE_HOME.remote" "$close_cross_remote" &&
+  git -C "$close_cross_home" config "branch.$CLOSE_HOME.merge" "$close_cross_ref" &&
+  git -C "$close_cross_home" worktree add -qb close-cross-mission "$close_cross_work" "$CLOSE_START" &&
+  git -C "$close_cross_home" worktree add -q --detach "$close_cross_peer" close-resolved-base || exit 1
+close_cross_pr="docs/handoffs/$close_cross_id/50-pr.md"
+mkdir -p "$close_cross_peer/${close_cross_pr%/*}" &&
+  printf -- '---\nfase: PR\npr_url: https://github.com/fixture/repo/pull/8\n---\n' > "$close_cross_peer/$close_cross_pr" &&
+  git -C "$close_cross_peer" add -- "$close_cross_pr" &&
+  git -C "$close_cross_peer" -c user.name=Fixture -c user.email=fixture@example.com commit -qm 'fixture: integrate the remote mission' &&
+  git -C "$close_cross_peer" push -q "$CLOSE_REMOTE_DIR/origin.git" "HEAD:$close_cross_ref" || exit 1
+close_cross_tip="$(git -C "$close_cross_peer" rev-parse HEAD)" || exit 1
+for close_cross_checkout in "$close_cross_home" "$close_cross_work"; do
+  mkdir -p "$close_cross_checkout/.sdd/logs" &&
+    printf 'MERGED\n' > "$close_cross_checkout/.sdd/logs/close-pr-state" &&
+    printf '%s\n' "$CLOSE_PR_HEAD" > "$close_cross_checkout/.sdd/logs/close-pr-head" || exit 1
+done
+close_cross_home_before="$(close_checkout_snapshot "$close_cross_home")" || exit 1
+close_cross_work_before="$(close_checkout_snapshot "$close_cross_work")" || exit 1
+close_cross_want="$CLOSE_BASE_ROW"$'\n'"$CLOSE_SQUASH_ROW"
+close_cross_fails="$fails"
+
+close_cross_rc=0
+close_cross_out="$(cd "$close_cross_work" && CLOSE_EXPECTED_PR=https://github.com/fixture/repo/pull/7 "$SDD" close "$MISSION" 2>&1)" || close_cross_rc=$?
+assert_eq "close lists exactly the two proofs when the base is checked out elsewhere" \
+  "rc:0 occupied:1 fetched:$close_cross_tip
+$close_cross_want" \
+  "rc:$close_cross_rc occupied:$(has "$close_cross_out" 'could not return') fetched:$(git -C "$close_cross_work" rev-parse --verify "refs/remotes/$close_cross_remote/${close_cross_ref##*/}" 2>/dev/null)
+$(grep '^close-findings[.]md:' <<< "$close_cross_out")"
+assert_eq "close preserves the primary checkout and the mission worktree" \
+  "$close_cross_home_before"$'\n'"$close_cross_work_before" \
+  "$(close_checkout_snapshot "$close_cross_home")"$'\n'"$(close_checkout_snapshot "$close_cross_work")"
+
+git -C "$close_cross_home" remote set-url "$close_cross_remote" "$CLOSE_REMOTE_DIR/nowhere.git" || exit 1
+close_cross_rc=0
+close_cross_out="$(cd "$close_cross_work" && "$SDD" close "$MISSION" 2>&1)" || close_cross_rc=$?
+assert_eq "close refuses to list cached findings after a failed fetch" "rc:0 fetch:1 rows:0" \
+  "rc:$close_cross_rc fetch:$(has "$close_cross_out" 'could not fetch') rows:$(has "$close_cross_out" '^close-findings[.]md:')"
+close_cross_rc=0
+close_cross_out="$(cd "$close_cross_home" && "$SDD" close "$close_cross_id" 2>&1)" || close_cross_rc=$?
+assert_eq "close cannot look up a missing mission from a cached ref" "rc:1 fetch:1 missing:1 rows:0" \
+  "rc:$close_cross_rc fetch:$(has "$close_cross_out" 'could not fetch') missing:$(has "$close_cross_out" 'not found') rows:$(has "$close_cross_out" '^close-findings[.]md:')"
+git -C "$close_cross_home" remote set-url "$close_cross_remote" "$CLOSE_REMOTE_DIR/origin.git" || exit 1
+
+close_cross_rc=0
+close_cross_out="$(cd "$close_cross_home" && CLOSE_EXPECTED_PR=https://github.com/fixture/repo/pull/8 "$SDD" close "$close_cross_id" 2>&1)" || close_cross_rc=$?
+assert_eq "close finds the exact remote mission and fast-forwards the stale primary checkout" \
+  "rc:0 tip:$close_cross_tip
+$close_cross_want" \
+  "rc:$close_cross_rc tip:$(git -C "$close_cross_home" rev-parse HEAD)
+$(grep '^close-findings[.]md:' <<< "$close_cross_out")"
+if [ "$fails" = "$close_cross_fails" ]; then pass "close reads the fetched base across worktrees"; fi
 
 git -C "$FIX" branch -q --unset-upstream "$CLOSE_HOME" || exit 1
 sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$FIX/.sdd/config.sh"

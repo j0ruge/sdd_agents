@@ -1060,6 +1060,13 @@ The commit must be an ancestor of the base or, after a squash, of the locally av
 this mission's PR that the command confirmed as `MERGED`. Without a verified PR or a local head,
 only base ancestry counts. The command lists findings for review and never edits the file.
 
+When another worktree holds the base branch, `sdd close` keeps both checkouts in place. It
+reads the regular `TODO_FILE` blob from the commit returned by a successful bounded fetch
+for that branch and uses the same commit for the base ancestry proof. If the fetch fails,
+the command reports the failure and omits the list. A stale checkout can also look up a
+missing exact mission's PR and JIRA artifacts in that fetched commit. Local lookup still
+accepts unique abbreviations and rejects ambiguous ones.
+
 When a mission Check verifies the closure of a TODO item, keep the exact title, fix SHA,
 and committed resolution record in the mission evidence. The planner's recipe verifies the
 recorded link to the fix in Git, requires the marker on the live item while it remains present,

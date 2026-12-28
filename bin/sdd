@@ -381,23 +381,26 @@ mission_id() {
   printf '%s\n' "$id"
 }
 
-# Accepts the full name (20260814-spinner) or a unique prefix/slug.
+# Accepts the full name (20260814-spinner) or a unique prefix/slug. Close can also look up a
+# missing exact name in the fetched base, after the local search has ruled out ambiguity.
 resolve_mission() {
-  local want="${1:-}" base="$REPO_ROOT/$HANDOFF_DIR" matches=()
+  local want="${1:-}" fallback="${2:-}" base="$REPO_ROOT/$HANDOFF_DIR" matches=()
   [ -n "$want" ] || die "missing mission name (e.g. sdd status 20260814-spinner)"
   [[ "$want" != -* ]] || die "'$want' is an option, not a mission — see 'sdd help'"
-  [ -d "$base" ] || die "$HANDOFF_DIR/ does not exist in the target repo — no mission planned yet"
 
   if [ -d "$base/$want" ]; then
     MISSION="$want"
   else
     local d
     while IFS= read -r d; do matches+=("$(basename "$d")"); done \
-      < <(find "$base" -mindepth 1 -maxdepth 1 -type d -name "*${want}*" | sort)
+      < <(if [ -d "$base" ]; then find "$base" -mindepth 1 -maxdepth 1 -type d -name "*${want}*" | sort; fi)
     case "${#matches[@]}" in
       # The remedy for the other way `sdd status` goes wrong rides along (item I of TODO.md): the
       # plain page runs the gates, and a wait read as a hang is followed by a guess at the name.
-      0) die "mission '$want' not found in $HANDOFF_DIR/ — 'sdd status <mission> --no-gates' reads a mission off the disk without running a gate" ;;
+      0)
+        if [ -n "$fallback" ] && "$fallback" "$want"; then return 0; fi
+        [ -d "$base" ] || die "$HANDOFF_DIR/ does not exist in the target repo — no mission planned yet"
+        die "mission '$want' not found in $HANDOFF_DIR/ — 'sdd status <mission> --no-gates' reads a mission off the disk without running a gate" ;;
       1) MISSION="${matches[0]}" ;;
       *) die "'$want' is ambiguous: ${matches[*]}" ;;
     esac
@@ -6639,7 +6642,7 @@ session_git_label() { printf 'sdd:%s:%s\n' "$1" "${2:0:8}"; }
 # Capture once before dispatch so a launch and its eventual session agree even if the file changes.
 mission_campaign() {
   local campaign
-  campaign="$(frontmatter "$MISSION_DIR/00-missao.md" campaign)"
+  campaign="$(frontmatter "${1:-$MISSION_DIR/00-missao.md}" campaign)"
   case "$campaign" in
     '<'* ) ;; # An unfilled mission template does not name a campaign.
     * ) printf '%s' "$campaign" ;;
@@ -15163,15 +15166,14 @@ post_merge_hint() {
 # the session was already on it, which used to return early — fetch its upstream and
 # `merge --ff-only`. Same asymmetry as above, warn and never die: no upstream, no network, a local
 # upstream (`.`) or a diverged branch each leave the sha where it was and say so. The fetch is
-# bounded (`timeout 30`, `GIT_TERMINAL_PROMPT=0`): with no timeout(1) it is SKIPPED, because an
-# unbounded fetch could hang the close, and the fast-forward is still tried against the upstream
-# already on the machine — a local merge does not hang. The `ok` says whether anything moved.
-close_return_home() { # close_return_home <verified|unverified> <PR head or empty> <PR number or empty>
-  local seen="${1:-unverified}" pr_head="${2:-}" pr_number="${3:-}" current out rc=0 where
+# bounded (`timeout 30`, `GIT_TERMINAL_PROMPT=0`). A fresh remote commit supplies the read-only
+# listing when another worktree holds the branch. The `ok` says whether the local base moved.
+close_return_home() { # close_return_home <verified|unverified> <PR head> <PR number> [fetched base]
+  local seen="${1:-unverified}" pr_head="${2:-}" pr_number="${3:-}" base="${4:-}" current out rc=0 where
   [ -n "${DEFAULT_BRANCH:-}" ] || return 0
   current="$( git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "" )"
   [ -n "$current" ] || return 0
-  if [ -n "$( git -C "$REPO_ROOT" status --porcelain 2>/dev/null )" ]; then
+  if [ -n "$( GIT_OPTIONAL_LOCKS=0 git -C "$REPO_ROOT" status --porcelain 2>/dev/null )" ]; then
     if [ "$current" = "$DEFAULT_BRANCH" ]; then
       warn "on '$DEFAULT_BRANCH' with uncommitted changes — not fast-forwarding it; 'git pull --ff-only' once you have dealt with them"
     else
@@ -15184,6 +15186,14 @@ close_return_home() { # close_return_home <verified|unverified> <PR head or empt
     out="$( git -C "$REPO_ROOT" checkout "$DEFAULT_BRANCH" 2>&1 )" || rc=$?
     if [ "$rc" -ne 0 ]; then
       warn "could not return to '$DEFAULT_BRANCH' — still on '$current'. git said: $out"
+      out="$(git -C "$REPO_ROOT" worktree list --porcelain)" || return 0
+      grep -Fx "branch refs/heads/$DEFAULT_BRANCH" <<< "$out" >/dev/null || return 0
+      if [ -z "$base" ] && ! base="$(close_fetch_base "staying on '$current'")"; then
+        warn "could not confirm a fresh base for the resolved findings"
+        return 0
+      fi
+      info "reading resolved findings from fetched '$DEFAULT_BRANCH' (${base:0:12})"
+      close_list_resolved "$seen" "$pr_head" "$base"
       return 0
     fi
     # The claim is earned by the merge check and by nothing else, so the predicate names the one
@@ -15195,7 +15205,7 @@ close_return_home() { # close_return_home <verified|unverified> <PR head or empt
       where="back on '$DEFAULT_BRANCH' — 50-pr.md names no pr_url, so the merge was not verified"
     fi
   fi
-  close_fast_forward_base "$where"
+  close_fast_forward_base "$where" "$base" || return 0
   out="$( GIT_OPTIONAL_LOCKS=0 git -C "$REPO_ROOT" status --porcelain 2>/dev/null )" || return 0
   [ -z "$out" ] || return 0
   close_list_resolved "$seen" "$pr_head"
@@ -15204,29 +15214,40 @@ close_return_home() { # close_return_home <verified|unverified> <PR head or empt
   fi
 }
 
-close_fast_forward_base() {
-  local where="$1" upstream remote merge before after out rc=0
-  upstream="$( git -C "$REPO_ROOT" rev-parse --abbrev-ref "$DEFAULT_BRANCH@{upstream}" 2>/dev/null || true )"
-  if [ -z "$upstream" ]; then ok "$where; no upstream, nothing to fast-forward"; return 0; fi
-  # Remote and branch from the config, never split off the abbreviated name: a remote may carry a
-  # `/` of its own, and a local upstream (`.`) has nothing to fetch.
-  remote="$( git -C "$REPO_ROOT" config --get "branch.$DEFAULT_BRANCH.remote" 2>/dev/null || true )"
-  merge="$( git -C "$REPO_ROOT" config --get "branch.$DEFAULT_BRANCH.merge" 2>/dev/null || true )"
-  if [ -n "$remote" ] && [ "$remote" != "." ] && [ -n "$merge" ]; then
-    if ! command -v timeout >/dev/null 2>&1; then
-      warn "$where; no timeout(1) to bound the fetch of $upstream — run 'git pull --ff-only' by hand"
-    else
-      rc=0
-      out="$( GIT_TERMINAL_PROMPT=0 timeout 30 git -C "$REPO_ROOT" fetch --quiet "$remote" "$merge" 2>&1 )" || rc=$?
-      if [ "$rc" -ne 0 ]; then
-        warn "$where, but could not fetch $upstream — run 'git pull --ff-only' by hand. git said: $(head -1 <<< "$out")"
-        return 0
-      fi
-    fi
+# Return the commit from this fetch. Status 2 means there is no remote upstream to fetch.
+close_fetch_base() {
+  local where="$1" remote merge out rc=0
+  remote="$(git -C "$REPO_ROOT" config --get "branch.$DEFAULT_BRANCH.remote")" || return 2
+  merge="$(git -C "$REPO_ROOT" config --get "branch.$DEFAULT_BRANCH.merge")" || return 2
+  [ -n "$remote" ] && [ "$remote" != "." ] && [ -n "$merge" ] || return 2
+  if ! command -v timeout >/dev/null 2>&1; then
+    warn "$where; no timeout(1) to bound the fetch of $merge from $remote — run 'git pull --ff-only' by hand"
+    return 1
   fi
+  out="$(GIT_TERMINAL_PROMPT=0 timeout 30 git -C "$REPO_ROOT" fetch --quiet --no-tags \
+    --no-recurse-submodules -- "$remote" "$merge" 2>&1)" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    warn "$where, but could not fetch $merge from $remote. git said: $(head -1 <<< "$out")"
+    return 1
+  fi
+  git -C "$REPO_ROOT" rev-parse --verify 'FETCH_HEAD^{commit}' || return 1
+}
+
+close_fast_forward_base() {
+  local where="$1" base="$2" upstream before after out rc=0 fetch_rc=0
+  if [ -z "$base" ]; then
+    base="$(close_fetch_base "$where")" || fetch_rc=$?
+    [ "$fetch_rc" -ne 1 ] || return 1
+  fi
+  upstream="$(git -C "$REPO_ROOT" rev-parse --abbrev-ref "$DEFAULT_BRANCH@{upstream}" 2>/dev/null || true)"
+  if [ -z "$base" ]; then
+    if [ -z "$upstream" ]; then ok "$where; no upstream, nothing to fast-forward"; return 0; fi
+    base="$DEFAULT_BRANCH@{upstream}"
+  fi
+  upstream="${upstream:-${base:0:12}}"
   before="$( git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || true )"
   rc=0
-  out="$( git -C "$REPO_ROOT" merge --ff-only --quiet "$DEFAULT_BRANCH@{upstream}" 2>&1 )" || rc=$?
+  out="$( git -C "$REPO_ROOT" merge --ff-only --quiet "$base" 2>&1 )" || rc=$?
   if [ "$rc" -ne 0 ]; then
     warn "$where, but '$DEFAULT_BRANCH' could not fast-forward to $upstream — it has diverged, or git refused; nothing was forced, reconcile by hand. git said: $(head -1 <<< "$out")"
     return 0
@@ -15239,14 +15260,32 @@ close_fast_forward_base() {
   fi
 }
 
+# Read a regular file at a literal path in the fetched tree, without materializing the tree.
+close_read_fetched() (
+  local base="$1" path="$2" reader="$3" entry snapshot
+  shift 3
+  entry="$(git -C "$REPO_ROOT" ls-tree --format='%(objectmode) %(objectname)' "$base" -- ":(literal)$path")" || return 1
+  [[ "$entry" =~ ^100(644|755)\ ([0-9a-f]+)$ ]] || return 1
+  snapshot="$(mktemp)" || return 1
+  trap 'rm -f -- "$snapshot"' EXIT
+  git -C "$REPO_ROOT" cat-file blob "${BASH_REMATCH[2]}" > "$snapshot" && "$reader" "$snapshot" "$@"
+)
+
+close_todo_rows() { bash "$SDD_HOME/tests/check-todo.sh" --resolved "$1" 2>/dev/null; }
+
 # A squash proof only covers this mission's PR. If its head is not in the local repository it
 # proves nothing. For another PR, the TODO template describes how to look up its head by hash.
-close_list_resolved() { # close_list_resolved <verified|unverified> <PR head or empty>
-  local seen="$1" pr_head="$2" sensor="$SDD_HOME/tests/check-todo.sh" todo="$REPO_ROOT/$TODO_FILE"
-  local rows line hashes title hash oid proof evidence
+close_list_resolved() { # close_list_resolved <verified|unverified> <PR head> [fetched base]
+  local seen="$1" pr_head="$2" base="${3:-HEAD}" rows line hashes title hash oid proof evidence
   local -a item_hashes=() findings=()
-  [ -f "$todo" ] && [ -f "$sensor" ] || return 0
-  rows="$(bash "$sensor" --resolved "$todo" 2>/dev/null)" || return 0
+  if [ "$#" -eq 3 ]; then
+    rows="$(close_read_fetched "$base" "$TODO_FILE" close_todo_rows)" || {
+      warn "could not read resolved findings from '$TODO_FILE' at ${base:0:12}"
+      return 0
+    }
+  else
+    rows="$(close_todo_rows "$REPO_ROOT/$TODO_FILE")" || return 0
+  fi
   [ -n "$rows" ] || return 0
   if ! [[ "$pr_head" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then pr_head=""; fi
 
@@ -15258,7 +15297,7 @@ close_list_resolved() { # close_list_resolved <verified|unverified> <PR head or 
       # Disambiguate in the object database, not the ref namespace. Only a unique commit counts.
       oid="$(git -C "$REPO_ROOT" rev-parse --disambiguate="$hash" 2>/dev/null)" || continue 2
       [ "$(git -C "$REPO_ROOT" cat-file -t "$oid" 2>/dev/null)" = commit ] || continue 2
-      if git -C "$REPO_ROOT" merge-base --is-ancestor "$oid" "refs/heads/$DEFAULT_BRANCH" 2>/dev/null; then
+      if git -C "$REPO_ROOT" merge-base --is-ancestor "$oid" "$base" 2>/dev/null; then
         proof="in $DEFAULT_BRANCH"
       elif [ "$seen" = verified ] && [ -n "$pr_head" ] &&
         git -C "$REPO_ROOT" merge-base --is-ancestor "$oid" "$pr_head" 2>/dev/null; then
@@ -15290,15 +15329,27 @@ close_list_open_pr_lines() { # close_list_open_pr_lines <PR number or empty>
   printf '%s line(s) still give PR #%s as open:\n%s\n' "$(grep -c '^' <<< "$rows")" "$pr_number" "$rows"
 }
 
+# Set the close command's lookup result only when the exact fetched mission names a PR.
+close_find_fetched_mission() {
+  local id base url
+  id="$(mission_id "$1")"
+  [[ "$id" =~ $MISSION_ID_RE ]] || return 1
+  base="$(close_fetch_base "looking up '$id'")" || return 1
+  url="$(close_read_fetched "$base" "$HANDOFF_DIR/$id/50-pr.md" frontmatter pr_url)" || return 1
+  [[ "$url" =~ ^https?://[^[:space:]]+/pull/[0-9]+$ ]] || return 1
+  MISSION="$id" MISSION_DIR="$REPO_ROOT/$HANDOFF_DIR/$id" fetched_base="$base" prurl="$url"
+}
+
 cmd_close() {
+  local fetched_base="" prurl=""
   load_config
-  resolve_mission "${1:-}"
+  resolve_mission "${1:-}" close_find_fetched_mission
   PIPELINE_LOG="$(log_dir)/pipeline.log"
 
   # The merge check sits ABOVE the JIRA fork, once, because both arms end in close_return_home and
   # "post-merge" is what makes leaving the mission branch safe (#182: the JIRA-less arm returned
   # early, before both the check and the trip home, and left the human on a spent branch).
-  local prurl; prurl="$(frontmatter "$MISSION_DIR/50-pr.md" pr_url)"
+  if [ -z "$fetched_base" ]; then prurl="$(frontmatter "$MISSION_DIR/50-pr.md" pr_url)"; fi
   local merge_seen=unverified pr_head="" pr_number=""
   if [ -n "$prurl" ]; then
     local merged pr_view
@@ -15314,10 +15365,16 @@ cmd_close() {
 
   if [ "$JIRA_ENABLED" != "true" ]; then
     info "JIRA_ENABLED=false — nothing to close in JIRA"
-    close_return_home "$merge_seen" "$pr_head" "$pr_number"
+    close_return_home "$merge_seen" "$pr_head" "$pr_number" "$fetched_base"
     return 0
   fi
-  local issue; issue="$(frontmatter "$MISSION_DIR/10-ticket.md" issue)"
+  local issue
+  if [ -n "$fetched_base" ]; then
+    issue="$(close_read_fetched "$fetched_base" "$HANDOFF_DIR/$MISSION/10-ticket.md" frontmatter issue)" &&
+      [[ "$issue" =~ ^[A-Z][A-Z0-9_]*-[0-9]+$ ]] || die "could not read a valid issue from the fetched 10-ticket.md"
+  else
+    issue="$(frontmatter "$MISSION_DIR/10-ticket.md" issue)"
+  fi
   [ -n "$issue" ] || die "no 'issue:' found in 10-ticket.md — did the TICKET phase run?"
 
   local acli_bin="${SDD_ACLI_BIN:-acli}"
@@ -15344,7 +15401,7 @@ To see what it saw:  $acli_bin jira workitem search --jql \"key = $issue AND sta
     # nobody spent would be the same class of lie as the rc this whole function stopped believing.
     pipeline_log_line "$(date -Iseconds)  CLOSE  issue=$issue  session=none  rc=0  verified=true  log=none"
     ok "$issue is already Done — JIRA confirms it, and no session was spent"
-    close_return_home "$merge_seen" "$pr_head" "$pr_number"
+    close_return_home "$merge_seen" "$pr_head" "$pr_number" "$fetched_base"
     return 0
   fi
 
@@ -15424,7 +15481,11 @@ blocks the transition, say what it is and stop — but do not stop to request pe
   if [ -n "$EFFORT_TICKET" ]; then close_effort=(--effort "$EFFORT_TICKET"); fi
   mapfile -t close_read_rules < <(kit_read_rules)
   mapfile -t close_mcp_tools < <(hat_mcp_tools "$selected_mcp")
-  LAST_PHASE_CAMPAIGN="$(mission_campaign)"
+  if [ -n "$fetched_base" ]; then
+    LAST_PHASE_CAMPAIGN="$(close_read_fetched "$fetched_base" "$HANDOFF_DIR/$MISSION/00-missao.md" mission_campaign)" || LAST_PHASE_CAMPAIGN=""
+  else
+    LAST_PHASE_CAMPAIGN="$(mission_campaign "$MISSION_DIR/00-missao.md")"
+  fi
   ( cd "$REPO_ROOT" && launch_with_mcp "$selected_mcp" env "${HARNESS_EFFORT_UNSET[@]}" "GIT_REFLOG_ACTION=$LAST_PHASE_GIT_LABEL" claude -p "$close_prompt" \
       --model "$MODEL_TICKET" ${close_effort[@]+"${close_effort[@]}"} --permission-mode "$PERMISSION_MODE" \
       --output-format stream-json --verbose \
@@ -15480,7 +15541,7 @@ blocks the transition, say what it is and stop — but do not stop to request pe
     if [ "$rc" -ne 0 ]; then dim "  (the close session exited $rc — see $close_logs — but the issue is Done, so the artifact decides)"; fi
     ok "$issue closed — JIRA confirms it is Done"
     # The paid arm passes the same merge evidence as the tested already-Done arm.
-    close_return_home "$merge_seen" "$pr_head" "$pr_number"
+    close_return_home "$merge_seen" "$pr_head" "$pr_number" "$fetched_base"
     return 0
   fi
   # THREE outcomes, not two, and the third is why this branch exists: "I asked and JIRA said no" and
