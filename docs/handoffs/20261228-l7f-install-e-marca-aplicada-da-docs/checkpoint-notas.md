@@ -58,3 +58,5 @@
 - 2026-12-28 02:37 · `I2` · Baseline em `624ad618` com rc 0. Check vermelho `0 0 0` antes da edição e verde `0 5 0` em `3a58d5ec`. O instalador sincronizou só o publisher.
 - 2026-12-28 02:37 · `I2` · A primeira fixture herdou `GIT_DIR` e `GIT_WORK_TREE`. O commit acidental `c259a951` saiu da branch com o diff de I2 preservado. A fixture isolada confirmou uma pendência com `⛔ → aplicado em <SHA>` e `drift checklist complete` com `✅` em `Status` e o SHA em `Evidence`.
 - 2026-12-28 02:37 · `I2` · Suíte completa com rc 0 em `3a58d5ec`; `--green` confirmou I1 e I2. Recibo de I2 `3a58d5ec` conferido com a receita do planner, saída `resolved`.
+
+- 2026-12-28 02:51 · `F1` · Reprodução em `30-handoff-qa.md`, seção F1. A primeira instalação sem `HOME` retorna rc 1 e não grava `.sdd/config.sh` em `21e33c590c0f8d028a3caa488aff3976131af47a`. O sensor e a nova passagem pela jornada ficam para EXEC e QA.
