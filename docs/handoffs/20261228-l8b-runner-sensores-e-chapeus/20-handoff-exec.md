@@ -2,25 +2,25 @@
 missao: 20261228-l8b-runner-sensores-e-chapeus
 fase: EXEC
 status: done
-sessao: 01a2be59-f2c9-7d91-b92c-9c4cc3ea4d68
-data: 2026-12-28 17:53
-gate: "Na árvore do conserto `dd5c0593715ae4131a532efe441b8a848d6eb5b3`, `tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas. `bash tests/check-gates.sh` retornou rc 0. O Check de F1 retornou `0 1 1`."
+sessao: 01a2bec7-b2fa-75b0-b366-976c35465448
+data: 2026-12-28 19:52
+gate: "Na árvore de `4a00847a3f6ba638722ac9703c0130c5ec08c330`, `nice -n 10 bash tests/run-all.sh` retornou rc 0, `suite green` em 23 etapas. O Check de R3 em `checkpoint.md` retornou `0 1 0 1`. Saídas em `/tmp/sdd-r3.HO7w3n/suite-final.log` e `/tmp/sdd-r3.HO7w3n/check-final.log`."
 ---
 
 # Handoff — EXEC — Runner, sensores e chapéus
 
 ## TL;DR
 
-Os seis incrementos do plano e F1 passaram. No checkout atrasado, `sdd close` encontrou a missão exata
-na base recém-obtida, consultou o PR correto e avançou a base por fast-forward. QA deve repetir o Check
-e a jornada de F1 e atualizar o SHA testado.
+R1–R3 fecharam os quatro defeitos da primeira REVIEW. O fechamento usa a missão comprovada e o
+commit do próprio fetch. O baseline detecta a remoção de links internos e o aceite com barra inicial
+valida todos os ADRs declarados. QA retesta as jornadas CLI na árvore revisada.
 
 ## Estado do repo
 
 - **Branch** `feat/20261228-l8b-runner-sensores-e-chapeus`
-- **Conserto de F1** `dd5c0593` e árvore avaliada `dd5c0593715ae4131a532efe441b8a848d6eb5b3`
-- **Suíte** `tests/run-all.sh` → rc 0, `suite green`, 23 etapas
-- **E2E** `E2E_CMD` vazio. As jornadas do runner foram exercitadas por fixtures locais.
+- **Conserto de R3** `4a00847a` e árvore funcional avaliada `4a00847a3f6ba638722ac9703c0130c5ec08c330`
+- **Suíte** `nice -n 10 bash tests/run-all.sh` → rc 0, `suite green`, 23 etapas
+- **E2E** `E2E_CMD` vazio. As jornadas do runner usam repositórios Git descartáveis e stubs locais.
 
 ## O que foi feito
 
@@ -43,11 +43,27 @@ e a jornada de F1 e atualizar o SHA testado.
   avançou a base até o commit remoto. Os controles de fetch recusado e de fechamento entre
   worktrees passaram. A abreviação única selecionou seu PR, e a ambígua foi recusada antes da consulta.
 
+## Consertos da REVIEW r1
+
+- `6efc78ae` · R1 recusa o fechamento quando o fetch da missão exata é inconclusivo. A fixture
+  confirma a precedência da missão exata e preserva a abreviação inequívoca.
+- `438d8adc` · R2 vincula a consulta do PR e o fast-forward ao commit obtido pelo próprio comando,
+  mesmo quando outro fetch substitui `FETCH_HEAD` e a referência de acompanhamento.
+- `4a00847a` · R3 resolve destinos de âncoras em objetos Git do baseline. A remoção de um link interno
+  passou de zero violações novas para uma. Os controles incluem destino externo, ciclo, destino
+  ausente, barra final, conteúdo ilegível e links que atravessam diretórios internos.
+- `4a00847a` · R3 usa o caminho canônico da missão para validar os vínculos de ADR no aceite. O mesmo
+  teste mede a grafia canônica e a grafia com barra inicial, com dois ADRs válidos, vínculo inválido
+  e controles de escopo e de alteração de linhas de status.
+- A sabotagem em cópias descartáveis confirmou as regressões funcionais. Os controles íntegros
+  passaram sob grupo de processos próprio, 45 s e 384 MiB por processo. Os resultados estão em
+  `checkpoint-notas.md` e os logs do turno em `/tmp/sdd-r3.HO7w3n`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Sete Checks executáveis e os SHAs funcionais. |
+| `checkpoint.md` | Dez Checks executáveis e os SHAs funcionais. |
 | `TODO.md` | Marcadores de resolução conferidos por título. |
 | `anatomy-proposal.md` | Texto para DOCS encaminhar à publicação da rule protegida. |
 
@@ -74,12 +90,13 @@ e reabertura sem resolução.
 
 ## Boot da próxima fase
 
-Em QA, leia a seção F1 de `30-handoff-qa.md`. Rode o Check de F1 em `checkpoint.md` e execute
-o bloco de reprodução do handoff de QA a partir da raiz do kit. Nos casos `stale` e `control`,
-confira rc 0, uma única consulta a `pull/8` e o HEAD final no tip remoto. Atualize o reteste de F1
-e `qa_tested_head` em `30-handoff-qa.md`. A reprodução usa fixtures Git descartáveis e stubs locais.
+Em QA, leia a seção **Consertos da REVIEW r1** e as linhas R1–R3 de `checkpoint.md`. Da raiz do kit,
+rode `bash tests/check-gates.sh` e `bash tests/check-todo.sh`. Confira `0 1 1 1` em R1 e R2 e `0 1 0 1`
+em R3. As fixtures exercitam o fechamento em checkout atrasado, o fetch concorrente, a base ocupada,
+o aceite de dois ADRs pela grafia com barra inicial e a perda do destino de uma âncora.
+Registre em `30-handoff-qa.md` o resultado das jornadas e o `qa_tested_head` avaliado.
 
-Em REVIEW, confira os controles negativos dos seis Checks planejados e a correspondência literal dos 13 recibos.
+Em REVIEW, confira os quatro achados de `40-review-r1.md` e os Checks das linhas R1–R3.
 Em DOCS, leve a proposta de anatomia para `45-docs.md` e registre a medição em `KAIZEN_LOG.md`.
 
 ## Pendências / Decisions for a Human
@@ -97,4 +114,5 @@ Nenhuma decisão em aberto para o EXEC.
 
 ## Achados fora de escopo
 
-Nenhum achado fora de escopo admitido durante o I6.
+- A divergência entre o quadro PLAN-AUTO e o extrato de aceite segue no `TODO.md`, no item
+  **O aceite deixa as medições do PLAN-AUTO com status de rascunho**, registrado pela REVIEW r1.

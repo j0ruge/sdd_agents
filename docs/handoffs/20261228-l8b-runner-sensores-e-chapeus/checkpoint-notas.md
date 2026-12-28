@@ -99,3 +99,61 @@
 - 2026-12-28 19:30 · `R2` · R2 sabotage: voltar a ler o OID de FETCH_HEAD → `close uses the base fetched by this invocation with competing fetches` reprovou.
 - 2026-12-28 19:30 · `R2` · R2 sabotage: ignorar o retorno de falha do fetch → `close refuses to list cached findings after a failed fetch` reprovou.
 - 2026-12-28 19:30 · `R2` · A suíte de base em `37527847` e a suíte da árvore do conserto `438d8adc` terminaram com rc 0 e `suite green` em 23 etapas. Na regressão focada em vermelho, o segundo fetch sobrescreveu `FETCH_HEAD` e a referência de acompanhamento. O fechamento consultou o PR 9 e avançou para o commit concorrente. No verde, consultou só o PR 8, avançou para o OID do próprio fetch e removeu a referência temporária e a reserva. O Check retornou `0 1 1 1`, incluindo a precedência da missão exata e as duas provas quando a base está em outro worktree. ShellCheck, 36 âncoras do TODO e 1.080 âncoras de mutação passaram. O controle íntegro da sabotagem passou com grupo próprio, 45 s e 384 MiB por processo. Uma execução intermediária teve o ShellCheck encerrado por sinal e timeout no teste de instalação do planner. Ambos passaram na suíte final. Logs em `/tmp/sdd-r2.2tjFma`.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a abertura da função de leitura de entradas → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover o comando que lê a entrada histórica → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover o fechamento da função de leitura de entradas → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a leitura da entrada do TODO histórico → o controle de violação herdada do TODO histórico reprovou.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: repor a abertura da consulta antiga do TODO com sua continuação → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: repor a continuação da consulta antiga do TODO → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover o fechamento reposicionado de `historical_blob` → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a abertura do resolvedor de âncoras → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a inicialização do estado do resolvedor → o controle de violação herdada do TODO histórico reprovou.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a abertura do laço de componentes → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a extração do componente corrente → o controle de violação herdada do TODO histórico reprovou.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a abertura do ramo para caminhos com barra → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: não consumir o componente antes da barra → limite de 45 s atingido.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: ignorar a exigência de diretório após a barra final → o controle de destinos inválidos passou a contar uma violação nova.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a separação do ramo para o último componente → limite de 45 s atingido.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a atribuição no ramo do último componente → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover o fechamento dos ramos de consumo dos componentes → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a abertura da escolha por componente → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: deixar de pular componentes vazios e pontos → o controle de destinos inválidos passou a contar uma violação nova.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a abertura do ramo de diretório pai → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: permitir a subida a partir da raiz → o controle de destinos inválidos passou a contar uma violação nova.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: deixar de retirar o nome do último diretório → a remoção do link foi classificada como herdada.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: deixar o diretório pai cair na consulta Git → o controle de destinos inválidos passou a contar uma violação nova.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover o fechamento da escolha por componente → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a leitura da entrada do componente → o controle de violação herdada do TODO histórico reprovou.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a abertura da escolha por modo Git → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: deixar de acumular o diretório visitado → o controle de âncora histórica fora do alvo reprovou.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a abertura do ramo de link → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: retirar o limite de 40 links → limite de 45 s atingido.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: não contar os links seguidos → limite de 45 s atingido.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: deixar de ler o blob do link → o controle de link histórico externo reprovou.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: deixar o marcador final no texto do link → a remoção do link foi classificada como herdada.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a abertura da escolha pelo destino do link → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: deixar de reconhecer um link para a raiz do repositório → o controle do link para a raiz reprovou.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover o fechamento da escolha pelo destino do link → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a montagem do caminho após o link → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a seleção dos modos de arquivo regular → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: não publicar o OID do arquivo regular → o controle de âncora histórica fora do alvo reprovou.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a finalização do ramo de arquivo regular → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: ignorar uma entrada ausente ou de modo incompatível → o controle de destinos inválidos passou a contar uma violação nova.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover o fechamento da escolha por modo Git → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover o fechamento do laço de componentes → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a única instrução do ramo histórico de `anchor_scan` → `bash -n` reprovou a estrutura.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: substituir a leitura nova pela consulta antiga sem links → a remoção do link foi classificada como herdada.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: permitir um link absoluto para fora do repositório → o controle de destinos inválidos passou a contar uma violação nova.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: preservar a barra após subir um diretório → o controle de destinos inválidos passou a contar uma violação nova.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: repor a consulta antiga antes da nova, mantendo a atribuição que a sobrescreve → controle verde, pois a atribuição seguinte substitui o OID anterior nesta fixture.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: devolver uma leitura Git vazia sem erro → o controle de violação herdada do TODO histórico reprovou.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: pular o laço de componentes → o controle de âncora histórica fora do alvo reprovou.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: desconsiderar o destino lido do link → a remoção do link foi classificada como herdada.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover a inicialização do caminho relativo da missão → `approval covers the declared ADR set` reprovou.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: deixar o último componente pendente → o controle de âncora histórica fora do alvo reprovou.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: remover o caminho canônico para o arquivo da missão → `approval covers the declared ADR set` reprovou.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: voltar a usar `MISSION_DIR` literal no arquivo do aceite → `approval accepts slash-prefixed mission names with declared ADRs` reprovou.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: repor o caminho antigo antes da nova atribuição canônica → controle verde, pois a atribuição seguinte substitui o caminho anterior.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: retirar a declaração local das variáveis de ADR do comando isolado → controle verde, pois o processo do comando termina sem outro consumidor das variáveis.
+- 2026-12-28 19:52 · `R3` · R3 sabotage: repor a declaração e atribuição antigas após o caminho já calculado → controle verde, pois a atribuição repete o mesmo caminho canônico.
+- 2026-12-28 19:52 · `R3` · Em `14f3959a`, `bash tests/run-all.sh` retornou rc 0 em 23 etapas. No vermelho, a remoção do link gerou zero violações novas e o aceite com barra recusou o vínculo canônico. Na árvore de `4a00847a`, o Check deu `0 1 0 1`, ShellCheck passou, 36 âncoras do TODO ficaram no alvo e as 1.080 âncoras de mutação se aplicaram. A suíte final `nice -n 10 bash tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas. Os controles íntegros da sabotagem passaram com grupo próprio, 45 s e 384 MiB por processo. Um ensaio da suíte foi interrompido para ajustar SC2155 e outro para ampliar os controles de destino externo. Logs em `/tmp/sdd-r3.HO7w3n`.
