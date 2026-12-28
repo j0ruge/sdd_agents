@@ -4,6 +4,30 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-28 08:01 — Verificações reais e autorização inicial na instalação
+
+Missão `20261228-l7f-install-e-marca-aplicada-da-docs`.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Instalação com `bun.lock`, `lint` e `build`, sem `test` | 1 invocação de script ausente na cadeia terminada em `npm test` | 0 invocações de scripts ausentes. O instalador grava `bun run lint && bun run build` |
+| Skill de REVIEW instalada e resolvida pelo preflight | 0 entradas iniciais, com pedido para acrescentar uma | 1 entrada válida na fixture, 0 pedidos de leitura para a skill. A reinstalação simples e com `--force` preservou o arquivo byte a byte |
+| Link de plugin para um diretório ancestral, reproduzido na r1 | 1 arquivo alheio à skill coberto no controle de leitura | 0 arquivos alheios cobertos. O controle com link dedicado cobre a pasta da skill |
+| Manifesto com `retries:01`, reproduzido na r1 | 1 comando ativo gravado apesar de `EJSONPARSE` no npm | 0 comandos ativos. `TEST_CMD="TODO"` com diagnóstico e recusa no preflight |
+| Proposta aplicada na fixture da DOCS | 1 área pendente com `⛔ → aplicado em <SHA>` em `Status` | 0 áreas pendentes após commitar o checklist com `✅` em `Status` e o SHA em `Evidence`. A proposta permaneceu no relatório |
+
+O sensor de preflight cobre a cadeia de scripts, a validação do manifesto e o alcance da leitura.
+A orientação de aplicação está no [modelo do PR](templates/pr-body.md), no
+[publisher](agents/sdd-publisher.md) e no [pipeline](docs/pipeline.md). O procedimento que a QA
+percorreu inclui o commit do checklist. A revisão apontou que o texto omitia esse passo, e
+`de355ef3` o explicitou nos três destinos.
+
+[EXEC](docs/handoffs/20261228-l7f-install-e-marca-aplicada-da-docs/20-handoff-exec.md) ·
+[QA](docs/handoffs/20261228-l7f-install-e-marca-aplicada-da-docs/30-handoff-qa.md) ·
+[Reproduções da r1](docs/handoffs/20261228-l7f-install-e-marca-aplicada-da-docs/40-review-r1.md#achados-da-rodada)
+
+---
+
 ## 2026-12-27 22:44 — Prontidão com prova do autor e fim de corrida honesto
 
 Missão `20261227-l7e-threads-respondidos-e-textos-do-worker`.

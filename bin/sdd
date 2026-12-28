@@ -7248,15 +7248,15 @@ kit_stale_check() {
 # the session is paid for before the DENIED line says so. Each is printed with `bad`, and one `die`
 # after the loop names the stop — the die is HERE, in the caller's shell, never inside `$( )`. Under
 # `--dry-run` (DRY_RUN=1) they are warnings, and the projection goes on. Missing and unreachable stay
-# warnings in both voices: no READ_EXTRA entry fixes either, and a skill the roots of the convention
+# warnings in every voice: no READ_EXTRA entry fixes either, and a skill the roots of the convention
 # do not hold may still be where the harness finds it. The skill is looked for in the form the phase
 # invokes (phase_skills_wanted); the rules are kit_read_rules' own (read_rules_cover).
 #
 # A skill found is not a skill the phases can READ: its references live outside the repo, and the
 # session gets only kit_read_rules' rules (ADR 0019 §2). The harness checks the path asked for AND
 # the resolved one, so the directory found and its `readlink -f` must both be covered; a skill
-# either misses is named with the entry to add (skill_read_entry). Nothing is granted here — the
-# permission still comes only from READ_EXTRA. The `||` after readlink has no probe: it never fails
+# either misses is named with the entry to add (skill_read_entry). In `install`, the entries that
+# cover both paths are published in INSTALL_READ_EXTRA (ADR 0041). The `||` after readlink never fails
 # on a directory just found, and it decides only that a race costs a sentence about that directory
 # instead of killing the command under `set -e`.
 # One miss hands NO entry: the directory found is covered and only its target is not, because the
@@ -7279,10 +7279,12 @@ kit_stale_check() {
 # found (Codex r7 #2 on PR #315): the harness loads the plugin from that install, so the phase boots
 # without the skill whatever else the cache holds. Its own sentence, with skill_findable's reason —
 # the registry and the installPath — and the remedy, and it keeps the "present" line from printing.
-# Sensor: tests/check-preflight.sh (both voices, and the differential between them).
+# Sensor: tests/check-preflight.sh (installation and the preflight and run voices).
 phase_skills_check() {
   local voice="${1:-preflight}" sk skills_root missing_skills="" broken_skills="" stops=0
   local sk_real sk_entry sk_via sk_cache
+  local sk_absolute sk_target sk_suffix previous_reads
+  if [ "$voice" = "install" ]; then INSTALL_READ_EXTRA=""; fi
   skills_root="${SDD_SKILLS_ROOT:-$HOME/.claude}"
   phase_skills_wanted
   # _skill_stop <sentence> — a class that stops the line under `run`, a warning anywhere else.
@@ -7315,6 +7317,38 @@ phase_skills_check() {
       continue
     fi
     sk_entry="$(skill_read_entry "$SKILL_FOUND_DIR" "$skills_root")"
+    if [ "$voice" = "install" ]; then
+      sk_absolute="$sk_entry"
+      case "$sk_entry" in '$HOME/'*) sk_absolute="${HOME:-}/${sk_entry#'$HOME/'}" ;; esac
+      # An alias may resolve to a shared directory. Grant only the corresponding installed skill.
+      sk_target="$(readlink -f -- "$sk_absolute" 2>/dev/null)" || sk_target=""
+      if [ "$sk_target" != "$sk_absolute" ]; then
+        sk_suffix="${SKILL_FOUND_DIR#"$sk_absolute"/}"
+        if [[ "$sk_absolute/" == "${sk_target%/}/"* || "$sk_real" != "$sk_target/$sk_suffix" ]]; then
+          warn "skill $sk is found in $SKILL_FOUND_DIR$sk_via, but install refuses automatic read access through '$sk_target'.
+        Review the skill location and configure READ_EXTRA in .sdd/config.sh."
+          continue
+        fi
+        sk_entry="$sk_entry/$sk_suffix"
+        sk_absolute="$sk_absolute/$sk_suffix"
+      fi
+      if ! read_extra_dir_ok "$sk_absolute"; then
+        warn "skill $sk is found in $SKILL_FOUND_DIR$sk_via, but the grammar of the read rules
+        refuses '$sk_absolute'. Move or rename it and configure READ_EXTRA in .sdd/config.sh."
+        continue
+      fi
+      previous_reads="$READ_EXTRA"
+      READ_EXTRA="${READ_EXTRA}${READ_EXTRA:+ }$sk_absolute"
+      # Keep the candidate only if the same rules preflight reads cover both paths.
+      if read_rules_cover "$SKILL_FOUND_DIR" && read_rules_cover "$sk_real"; then
+        INSTALL_READ_EXTRA="${INSTALL_READ_EXTRA}${INSTALL_READ_EXTRA:+ }$sk_entry"
+        continue
+      fi
+      READ_EXTRA="$previous_reads"
+      warn "skill $sk is found in $SKILL_FOUND_DIR$sk_via, but '$sk_entry' cannot cover both paths.
+        Review the skill location and configure READ_EXTRA in .sdd/config.sh."
+      continue
+    fi
     sk_cache=""
     case "$SKILL_FOUND_DIR" in
       "$skills_root/plugins/cache"/*) sk_cache="
@@ -7347,21 +7381,16 @@ phase_skills_check() {
   fi
 }
 
-# node_gate_scripts → the package.json scripts that belong INSIDE TEST_CMD, one per line, in the
-# order a gate should run them (cheapest first, so a lint error does not wait on a build).
-#
-# The runner reads exactly one sensor, TEST_CMD, and the starter says so beside the key: lint and
-# build go inside it. `sdd install` still wrote a bare `npm test` for every package.json, whatever
-# scripts the repo declared — measured on 2026-09-24, four of six Node repos carrying the kit had
-# `lint`, `build` or `typecheck` outside the gate, and a mission there passes EXEC and REVIEW with
-# them red. Only these three names: they are the convention, and a script the kit does not know
-# (`e2e`, `format`) is not something to chain in on a guess.
+# node_gate_scripts [extra names] → usable scripts in gate order. Preflight checks the auxiliary
+# gates only. Install also asks for the exact test key.
 NODE_GATE_SCRIPTS=(lint typecheck build)
 node_gate_scripts() {
   local pkg="$REPO_ROOT/package.json" s
   [ -f "$pkg" ] || return 0
-  for s in "${NODE_GATE_SCRIPTS[@]}"; do
-    if jq -e --arg s "$s" '.scripts[$s] // empty' "$pkg" >/dev/null 2>&1; then printf '%s\n' "$s"; fi
+  for s in "${NODE_GATE_SCRIPTS[@]}" "$@"; do
+    if jq -e --arg s "$s" '.scripts | objects | .[$s] | strings | test("\\S")' "$pkg" >/dev/null 2>&1; then
+      printf '%s\n' "$s"
+    fi
   done
   return 0
 }
@@ -7370,29 +7399,43 @@ node_gate_scripts() {
 # the `|` delimiter escaped. One definition for every value cmd_install substitutes.
 sed_replacement() { printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g'; }
 
-# node_manifest_unread → why node_gate_scripts cannot read the gate scripts, or nothing.
-#
-# node_gate_scripts answers "none" in two worlds: a package.json that declares no lint, typecheck
-# or build, and one it could not READ — jq absent (`sdd install` does not require it) or a manifest
-# that is not JSON. Both came out as silence: install wrote a bare `npm test` and preflight's
-# outside-the-gate warning never fired, which is the defect the helper exists to close, reached by
-# a missing binary. It is a separate predicate, and not a global set inside node_gate_scripts,
-# because every caller reads that one through `< <( )`, a subshell where a global dies.
+# node_manifest_unread → why package.json cannot be read as a single manifest, or nothing.
 node_manifest_unread() {
-  local pkg="$REPO_ROOT/package.json"
+  local pkg="$REPO_ROOT/package.json" unread
   [ -f "$pkg" ] || return 0
   if ! command -v jq >/dev/null 2>&1; then printf 'jq is not installed'; return 0; fi
-  jq empty "$pkg" >/dev/null 2>&1 || printf 'package.json does not parse as JSON'
+  unread="$(jq -rs 'if length == 1 and (.[0] | type == "object") then empty
+    else "package.json must contain a single JSON object" end' "$pkg" 2>/dev/null)" \
+    || { printf 'package.json does not parse as JSON'; return 0; }
+  if [ -n "$unread" ]; then printf '%s' "$unread"; return 0; fi
+  # jq accepts leading zeros and non-JSON constants. Validate the original manifest, retaining
+  # npm's UTF-8 BOM handling and avoiding numeric conversion for integers we never use.
+  python3 -I -S -c '
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8-sig") as manifest:
+    json.load(manifest, parse_int=str, parse_constant=int)
+' "$pkg" 2>/dev/null || printf 'package.json does not parse as JSON'
   return 0
 }
 
-# node_test_cmd → the TEST_CMD `sdd install` writes for a Node repo: every gate script, then the suite.
+# node_test_cmd → the declared gate commands, cheapest first, or TODO for an empty chain.
 node_test_cmd() {
-  local s chain=""
+  local manager=npm s command chain=""
+  if [ -f "$REPO_ROOT/bun.lock" ] || [ -f "$REPO_ROOT/bun.lockb" ]; then
+    manager=bun
+  elif [ -f "$REPO_ROOT/pnpm-lock.yaml" ]; then
+    manager=pnpm
+  elif [ -f "$REPO_ROOT/yarn.lock" ]; then
+    manager=yarn
+  fi
   while IFS= read -r s; do
-    [ -n "$s" ] && chain="${chain}npm run $s && "
-  done < <(node_gate_scripts)
-  printf '%snpm test\n' "$chain"
+    if [ "$s" = test ] && [ "$manager" != bun ]; then command="$manager test"
+    else command="$manager run $s"; fi
+    chain="${chain}${chain:+ && }$command"
+  done < <(node_gate_scripts test)
+  printf '%s\n' "${chain:-TODO}"
 }
 
 # node_scripts_outside_test_cmd <cmd> → the gate scripts <cmd> never names, space-separated.
@@ -7752,7 +7795,9 @@ cmd_install() {
     # repo with two manifests is usually a JS project with a helper in another language.
     test_cmd="TODO"
     local node_unread=""
-    if   [ -f "$REPO_ROOT/package.json" ];   then test_cmd="$(node_test_cmd)"; node_unread="$(node_manifest_unread)"
+    if   [ -f "$REPO_ROOT/package.json" ]; then
+      node_unread="$(node_manifest_unread)"
+      if [ -z "$node_unread" ]; then test_cmd="$(node_test_cmd)"; fi
     elif [ -f "$REPO_ROOT/pyproject.toml" ]; then test_cmd="pytest -q"
     elif [ -f "$REPO_ROOT/Cargo.toml" ];     then test_cmd="cargo test"
     elif [ -f "$REPO_ROOT/go.mod" ];         then test_cmd="go test ./..."
@@ -7766,6 +7811,22 @@ cmd_install() {
     # about the consequence.
     [ -f "$SDD_HOME/config/starter.conf" ] \
       || die "the kit at $SDD_HOME has no config/starter.conf — .sdd/config.sh would be created empty, and the next 'sdd install' would report it as already existing. Re-copy or re-clone the kit."
+    local starter="$SDD_HOME/config/starter.conf"
+    local phase_engine install_reads_sed
+    local INSTALL_READ_EXTRA="" READ_EXTRA="" JIRA_ENABLED E2E_CMD APP_URL
+    phase_engine="$(config_read_key "$starter" PHASE_ENGINE)"
+    if [ "${phase_engine:-claude}" = claude ]; then
+      JIRA_ENABLED="$(config_read_key "$starter" JIRA_ENABLED)"
+      E2E_CMD="$(config_read_key "$starter" E2E_CMD)"
+      APP_URL="$(config_read_key "$starter" APP_URL)"
+      if [ -n "${SDD_SKILLS_ROOT:-${HOME:-}}" ]; then
+        phase_skills_check install
+      else
+        warn "skill discovery skipped: neither HOME nor SDD_SKILLS_ROOT is set. READ_EXTRA remains empty.
+        Configure READ_EXTRA in .sdd/config.sh when the skills are available."
+      fi
+    fi
+    install_reads_sed="$(sed_replacement "$INSTALL_READ_EXTRA")"
     # `&` in a sed REPLACEMENT means "the matched text", so a composed `npm run lint && npm test`
     # came out as `npm run lint <TEST_CMD><TEST_CMD> npm test` — measured, in the probe that asserts
     # the composed value. `\` and the `|` delimiter are escaped for the same reason, and for EVERY
@@ -7780,13 +7841,20 @@ cmd_install() {
         -e "s|<DEFAULT_BRANCH>|$branch_sed|g" \
         -e "s|<TEST_CMD>|$test_cmd_sed|g" \
         -e "s|<SDD_HOME>|$home_sed|g" \
-        "$SDD_HOME/config/starter.conf" > "$CONFIG_FILE"
+        -e "s|^READ_EXTRA=.*|READ_EXTRA=\"$install_reads_sed\"|" \
+        "$starter" > "$CONFIG_FILE"
     ok ".sdd/config.sh created (base branch: $branch, from $branch_from — confirm it)"
+    [ -z "$INSTALL_READ_EXTRA" ] || ok "READ_EXTRA authorized: $INSTALL_READ_EXTRA"
     [ "$branch_guess" -eq 0 ] || warn "DEFAULT_BRANCH=\"$branch\" is a guess: no origin/HEAD, the remote named no HEAD,
         and neither origin/main nor origin/master exists, so it is the branch this install ran on.
         Confirm DEFAULT_BRANCH in .sdd/config.sh before 'sdd run' opens a PR against it."
-    [ -z "$node_unread" ] || warn "could not read package.json's scripts ($node_unread) — TEST_CMD
-        is a bare 'npm test'. If the repo declares lint, typecheck or build, chain them in by hand."
+    if [ -n "$node_unread" ]; then
+      warn "could not read package.json's scripts ($node_unread) — TEST_CMD remains TODO.
+        Configure TEST_CMD in .sdd/config.sh with a real check."
+    elif [ -f "$REPO_ROOT/package.json" ] && [ "$test_cmd" = TODO ]; then
+      warn "package.json declares no usable lint, typecheck, build or test script — TEST_CMD remains TODO.
+        Configure TEST_CMD in .sdd/config.sh with a real check."
+    fi
   fi
 
   # The three paths the runner cannot work without, all NAMED in the config just written — which is
@@ -8654,12 +8722,15 @@ cmd_preflight() {
     TODO|"") ;;
     *)
       local outside unread; unread="$(node_manifest_unread)"
-      [ -z "$unread" ] || warn "could not read package.json's scripts ($unread) — whether TEST_CMD
+      if [ -n "$unread" ]; then
+        warn "could not read package.json's scripts ($unread) — whether TEST_CMD
         leaves out lint, typecheck or build was NOT checked, so this silence is not an ok."
-      outside="$(node_scripts_outside_test_cmd "$TEST_CMD")"
-      [ -z "$outside" ] || warn "TEST_CMD leaves out package.json script(s): ${outside}— the runner reads
+      else
+        outside="$(node_scripts_outside_test_cmd "$TEST_CMD")"
+        [ -z "$outside" ] || warn "TEST_CMD leaves out package.json script(s): ${outside}— the runner reads
         no other sensor, so a mission passes every gate with them red. Chain them in (npm run <script>
-        && … && npm test), unless leaving them out is deliberate." ;;
+        && … && npm test), unless leaving them out is deliberate."
+      fi ;;
   esac
 
   # The kit's own suite skips its lint step when shellcheck is absent ("linter absent — skipped") and

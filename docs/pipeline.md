@@ -738,7 +738,9 @@ for another file, fails with `no proposed text: <document>`) and passes out loud
 `drift checklist complete — N ⛔ row(s) wait for a human to apply the proposed text in the PR:
 <documents>`. It proves each `⛔` has a proposal naming its document, never that the text is right;
 `sdd-publisher` carries it into the PR's decisions-for-a-human checklist, and the human judges and
-applies it there.
+applies it there. After applying and committing the excerpts, set the corresponding row's `Status`
+in `45-docs.md` to `✅` alone and record the application commit SHA in `Evidence`.
+Commit `45-docs.md` too, since the gate refuses an uncommitted checklist.
 
 The delegated merge adds a separate proof. For each `⛔` document, the marked sections quote every
 proposed excerpt below a line naming the repository-relative path and the unique full line that
@@ -1451,7 +1453,8 @@ The **project** adds its own after the templates' rule (ADR 0019 §2): each entr
 read-only rule, and an entry that is a symlink also gets its resolved target's rule, because the
 harness checks both paths — when the target's own name passes the same grammar; a target that does
 not gets no rule, and a read there is a `DENIED` line. `load_config` refuses an entry that is not a
-literal absolute directory, before any session; the kit itself grants nothing beyond its templates.
+literal absolute directory, before any session. The first `sdd install` seeds the key for the enabled
+Claude phases (ADR 0041), and the project owns it from then on.
 `tests/check-dry-run.sh` asserts the rules per block, with and without the key, and
 `tests/check-gates.sh` each refusal.
 `sdd preflight` warns, with no session, about an entry this machine does not have and about a skill

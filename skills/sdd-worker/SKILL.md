@@ -1,6 +1,6 @@
 ---
 name: sdd-worker
-description: Orchestrate a signed SDD campaign, resume its planner, or report its next action and budget.
+description: Orchestrate a signed SDD campaign, resume its planner, report its next action and budget, or check the status of a standalone SDD mission.
 ---
 
 Resolve the installed `sdd` or `sdd-worker` with `command -v` and `readlink -f`. The parent of

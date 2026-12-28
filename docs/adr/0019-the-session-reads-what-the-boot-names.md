@@ -81,6 +81,10 @@ read costs the phases only the templates.
 
 ### §2 — The project declares the skill directories in `READ_EXTRA`
 
+[ADR 0041](0041-seed-read-extra-on-install.md) amends this section for new configurations.
+The installer supplies the initial entries for enabled Claude phases, and the project owns the
+configuration from then on.
+
 `READ_EXTRA` is a config key, empty by default, validated in `load_config` and never at the point
 of use, because a `die` there would land in a subshell (the `HAT_WRITES_EXTRA` lesson). Its
 entries are absolute directories after expansion: written `$HOME/…` in the tracked
@@ -95,8 +99,8 @@ accented letter alike. A value that holds a newline dies too. `kit_read_rules` e
 as well, but only when that target passes the same grammar: the machine chose its name, not the
 config. A target that fails it gets no rule, and a read there is denied and named in the journal.
 A directory that does not exist is a `warn` of `sdd preflight`, never a `die`: a plugin missing on
-another machine must not stop the line. The kit grants nothing beyond its own templates, and each
-target declares its skills. `sdd preflight` names, with no session and never as a failure, each
+another machine must not stop the line. The effective configuration declares the external skill
+directories. `sdd preflight` names, with no session and never as a failure, each
 skill it finds that no rule covers, with the entry to add (for a plugin, the parent without the
 version), and a declared skill whose symlink target the grammar refuses, with no entry to add, since
 no entry reaches that target. It looks each skill up by the form its phase invokes it by, never by

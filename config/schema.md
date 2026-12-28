@@ -58,13 +58,17 @@ a key the runner never reads is a promise the user cannot collect on, and this s
 such keys — for a lint, a build and bringing the environment up — until they were removed. Adding
 one back means wiring the read in `bin/sdd` in the **same** commit.
 
-For a Node repo, `sdd install` writes that chain for you: every one of `lint`, `typecheck` and
-`build` that `package.json` declares, in that order (cheapest first), then `npm test` — so
-`npm run lint && npm run build && npm test` for a repo with no `typecheck`. No other script name is
-chained in on a guess. `sdd preflight` warns when a `TEST_CMD` written by hand leaves one of those
-three out (a warn, since leaving a slow build out can be deliberate), and warns separately when it
-could not read the scripts at all — `jq` missing or a `package.json` that is not JSON — so a silence
-there is never mistaken for an ok.
+For a Node repo, `sdd install` chains the usable `package.json` scripts in this order: `lint`,
+`typecheck`, `build`, `test`. It chooses the first package manager with a matching lockfile:
+Bun (`bun.lock` or `bun.lockb`), pnpm (`pnpm-lock.yaml`), Yarn (`yarn.lock`), then npm as the
+fallback. Bun always uses `bun run <script>`, including for `test`. With `bun.lock` and only
+`lint` and `build` declared, for example, the result is `bun run lint && bun run build`.
+Install uses jq to discover scripts and Python 3 to validate the original JSON. A manifest that
+jq accepts with invalid JSON syntax, such as a number with a leading zero, still fails validation.
+When jq is unavailable, the manifest is invalid, or there is no usable gate script, install
+explains the cause and leaves `TEST_CMD="TODO"` for the project to configure. Preflight refuses
+that pending value. For a manually configured command, preflight diagnoses an unreadable manifest
+or checks the readable manifest for omitted auxiliary scripts (`lint`, `typecheck`, `build`).
 
 **Opt-in: the `TODO.md` lint inside `TEST_CMD`.** The findings file has a shape
 (`templates/todo.md`) and the kit's sensor measures it, but nothing runs that sensor in a target's
@@ -190,6 +194,19 @@ make the key a trap for an operator declaring an exception that was never needed
 
 ## What the phases read beyond the repo
 
+When it first creates the config, `sdd install` seeds `READ_EXTRA` with the valid entries the
+shared preflight lookup resolves for the enabled Claude phases (ADR 0041). It prints the
+authorizations and reports skills it could not find or cover. Entries under
+`$HOME` keep it literal and the others are written as absolute paths.
+The installer uses the plugin directory above its versions when that path resolves to itself.
+When that directory redirects, the installer grants the installed skill directory only if the
+link lands outside the ancestors of the cache entry and the skill path has no additional redirect.
+Otherwise it warns and leaves that authorization unset. Without either `HOME` or an explicit
+`SDD_SKILLS_ROOT`, the installer warns and creates the config with an empty `READ_EXTRA`.
+The project can edit those entries. Subsequent installs preserve the existing configuration
+byte for byte, including with `--force`.
+Configurations already created survive a revert of the installer.
+
 | Key | Required | Default | What it is |
 |---|---|---|---|
 | `READ_EXTRA` | no | empty | Directories **this project's** phases read outside the repo — the references of a skill they depend on (`ticket`, `codereview`, `qa-*`). Absolute directories separated by spaces, on **one line**, written `$HOME/…` so the tracked `.sdd/config.sh` names no user (the file is sourced, and the value is validated expanded). Each entry becomes the read-only rule the kit's templates already get, `Read(/<dir>/**)`, which `kit_read_rules` hands to the phases and to `sdd close` — never to the template probe of `sdd preflight`, which carries the templates' rule alone, since an entry that covers the kit (`$HOME`, with the kit below it) would read the template in its place; writing there stays denied. An entry that is a symlink also gets the rule of its `readlink -f` target, because the harness checks the path asked for and the resolved one. `load_config` refuses the run, naming the entry, when an entry is not a literal absolute directory — relative (a `~` inside quotes is not expanded, so it is relative), a trailing `/`, an empty, `.` or `..` component, or any character but letters, digits, `.`, `_` and `-` in a name — and when the value holds a newline. A directory that does not exist is **not** refused: a plugin missing on another machine must not stop the line, and `sdd preflight` warns about it instead — as it warns about every skill it finds that no entry covers (the directory found and its `readlink -f` target), naming the entry to add: for a plugin, the parent without the version, written `$HOME/…`. `sdd run` and `sdd retry` say the same sentences at launch, before any gate or session, and there a skill found that no entry covers, and a broken install, **stop** the line (`die`; under `--dry-run` a warning); a skill not found, and a target the grammar refuses, stay warnings (`docs/failure-modes.md`, "`sdd run` stops at launch"). Each skill is looked up by the form its phase invokes it by: plain (`ticket`, `qa-*`) in the skills directories first, and `codereview:codereview`, the REVIEW's, never in a plain directory. A plugin skill is the copy whose `installPath` the harness's registry (`~/.claude/plugins/installed_plugins.json`, `user` scope) records under the plugin's own key (`<plugin>@<marketplace>`; another plugin that ships a skill of the same name does not count — the reader is `plugin_install_paths`, shared with `sdd health`), else a copy from the cache: for `codereview:codereview` only when the registry records no install of the plugin, and only from the plugin's own tree (`…/plugins/cache/<marketplace>/codereview/<version>/skills/codereview`; another plugin's `skills/codereview` never counts), for a skill invoked plain the first directory of its name, also when no recorded install holds it; for `codereview:codereview`, a registry that records the plugin with no install holding the skill is a broken install, warned with the registry and the `installPath` (reinstall the plugin), and never replaced by a copy from the cache; a warning about a directory under the plugin cache names that file, because the cache may hold more than one copy. The one exception hands no entry: when the directory found is covered and only its symlink target is not, because the grammar refuses the target's name, no entry can reach that target, and the warning names it and says to move or rename it. Empty ⇒ the phases read the repo and the kit's templates, nothing else. The kit's own templates path is held to the same grammar: a kit that lives under a path with a space or a glob character gets **no** templates rule (a glob would widen it), and `sdd preflight` fails naming that path, with the remedy — move the kit to a literal path. |
@@ -202,9 +219,9 @@ READ_EXTRA="$HOME/.claude/skills/ticket $HOME/.claude/skills/qa-report $HOME/.cl
 The skill's references live under `~/.claude/`, outside the target repo, and under
 `--permission-mode acceptEdits --allowedTools Bash` the harness denies a `Read` there. Measured in
 the window of `bad6168`: the REVIEW of one target had 30 `Read`s of the `codereview` skill's
-references denied, and a TICKET stopped `blocked` until the operator widened the settings by hand. The kit cannot
-know where a machine keeps its skills, so it grants nothing beyond its own templates (ADR 0019 §2),
-and each project declares what its phases need.
+references denied, and a TICKET stopped `blocked` until the operator widened the settings by hand. The runner
+grants nothing beyond the kit's templates and what `READ_EXTRA` declares. The first install seeds
+that key with what it finds on this machine (ADR 0041), and the project owns it from then on.
 
 Declare the **skill's own directory**, and for a plugin the **parent without the version**
 (`…/plugins/cache/<marketplace>/<plugin>`): the cache path carries the version, and it changed from
