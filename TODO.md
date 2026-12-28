@@ -153,7 +153,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   O worker também não tem roteiro da troca: harness, `exec_model`, `allow_unknown_cost`, `PHASE_ENGINE`,
   reassinatura e cópias.
   Direção: avisar cópia defasada nos dois engines e um passo de troca de harness no `commands/sdd-worker.md`
-  — found by `Claude` (2026-12-07)
+  RESOLVED by e675830a — found by `Claude` (2026-12-07)
 - [ ] **O `budget` esconde as sessões Codex sem custo depois da troca de harness** — `bin/sdd-worker:1049`
   (`campaign known`) — a linha `billing — … unknown session(s)` só sai com `harness = codex`. Ao passar a
   campanha `20261203-m4-interface` do `expiry_guardian` a `claude`, as 39 sessões do L1, com custo `null`,
@@ -193,7 +193,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   L1 das animações, depois de um I<n> `blocked`, as fumaças do Godot tinham gerado 36 `*.cs.uid` sem rastreio, e deu
   `working tree dirty`; o preflight inicial passou com o worktree novo. Direção: um gate de retomada que reconheça
   a falha esperada de F<n> ou R<n> e a origem comprovada dos artefatos gerados pela própria fase.
-  — descoberto pela sessão orquestradora nas campanhas `20261203-som-do-dotp-2014` e
+  RESOLVED by e675830a — descoberto pela sessão orquestradora nas campanhas `20261203-som-do-dotp-2014` e
   `20261205-animacoes-do-dotp-2014` do dotp-remake (2026-12-05)
 
 - [ ] **A nota de sabotagem de um `R<n>` de segredo repete o literal que ele tirou** — `agents/sdd-executor.md:128`
