@@ -1,0 +1,36 @@
+---
+missao: 20261228-l8b-runner-sensores-e-chapeus
+atualizado: 2026-12-28 11:24
+---
+
+# Checkpoint — Runner, sensores e chapéus
+
+> Arquivo lido por máquina. Manter as cinco colunas, uma linha por incremento e os tokens `pending`, `doing`, `done` e `blocked`. Cada Check contém comando e esperado entre crases, sem pipe na célula. A saída mesclada exige padrão ancorado em `^  ok    `.
+>
+> Executar uma suíte por vez, com `nice -n 10` na invocação externa e sem definir `SDD_TEST_JOBS`. Atualizar o checkpoint por último, depois do commit. A coluna Commit recebe somente o SHA curto nu, sem crases. Os recibos dos títulos de TODO ficam associados ao conserto na evidência da EXEC.
+
+| ID | Incremento | Check (comando → esperado) | Status | Commit |
+|---|---|---|---|---|
+| I1 | Medir a âncora na árvore certa | `o=$(bash tests/check-todo.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    rule: anchors use the relevant tree (' <<< "$o"); echo "$r0 $n0"` → `0 1` | pending | — |
+| I2 | Distinguir descarte de mescla | `o=$(bash tests/check-checkpoint.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    null discard keeps real merges guarded$' <<< "$o"); echo "$r0 $n0"` → `0 1` | pending | — |
+| I3 | Retomar pela evidência da missão e avisar sobre cópias | `o=$(bash tests/check-preflight.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    resume checks phase evidence and agent copies$' <<< "$o"); o=$(bash tests/check-worker.sh 2>&1); r1=$?; n1=$(grep -c '^  ok    launch accepts only the selected resume$' <<< "$o"); echo "$r0 $n0 $r1 $n1"` → `0 1 0 1` | pending | — |
+| I4 | Validar e aprovar todos os ADRs declarados | `o=$(bash tests/check-gates.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    approval covers the declared ADR set$' <<< "$o"); echo "$r0 $n0"` → `0 1` | pending | — |
+| I5 | Listar resoluções com a base em outro worktree | `o=$(bash tests/check-gates.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    close reads the fetched base across worktrees$' <<< "$o"); echo "$r0 $n0"` → `0 1` | pending | — |
+| I6 | Simplificar consertos repetidos, alinhar chapéus e lembrar versões | `o=$(bash tests/check-autonomy.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    three hats share repeated fix locations$' <<< "$o"); o=$(bash tests/check-health.sh 2>&1); r1=$?; n1=$(grep -c '^  ok    third party reminder only warns when due$' <<< "$o"); echo "$r0 $n0 $r1 $n1"` → `0 1 0 1` | pending | — |
+
+> As notas de execução ficam em `checkpoint-notas.md`, no layout append-only do kit. O boot fornece as notas recentes. Não escrever narrativa dentro da tabela. Registrar nas notas as medições, os controles negativos e os nomes dos testes atingidos exclusivamente pela restrição de socket local quando a opção estiver ligada.
+>
+> Atos externos exigem registro commitado com seu SHA. Passos posteriores ao merge não são incrementos desta tabela.
+
+## Insumos dos Checks da REVIEW (opcional)
+
+Sem opt-in nesta missão. Os sensores usam repositórios descartáveis, histórico Git, configurações, stubs de comandos e boot do runner. Não foi comprovado um conjunto estático completo de insumos para dispensar execuções. Usar o leitor do kit e conservar as evidências de REVIEW vinculadas ao SHA revisado. Os sensores pedidos por mais de uma célula mantêm a forma canônica para o compartilhamento de execução suportado pelo leitor.
+
+## Incrementos de fix (QA e REVIEW)
+
+A fase que encontra o defeito acrescenta a linha `pending` na tabela. O EXEC recebe o trabalho pela derivação normal da fase.
+
+- `F<n>` pertence à QA. O Check executável exige o teste de regressão e a repetição verde da jornada atingida. Falha que exige julgamento humano genuíno segue o contrato existente do handoff.
+- `R<n>` pertence à REVIEW. Um incremento por correção CRITICAL/HIGH exigida. Reunir os MEDIUM/LOW baratos e exigidos em um lote por rodada, com prova de cada achado, incluindo a correção exigida pelo aceite funcional. Demais destinos seguem o contrato do reviewer.
+- Com dois consertos concluídos na mesma parte e novo defeito ali, REVIEW ou QA abre um único incremento `simplificar e refazer <parte>`, sem duplicar uma linha já aberta. Referenciar as duas tentativas e preservar os testes que demonstram os casos. O EXEC retira os remendos e produz a versão mais simples que passa nesses testes. Não abrir um terceiro remendo nem introduzir parada ou confirmação humana.
+- Uma nota de sabotagem que envolva segredo descreve a natureza da linha e o resultado da verificação sem reproduzir o literal. Toda linha concluída recebe o SHA nu do commit correspondente.
