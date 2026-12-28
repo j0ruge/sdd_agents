@@ -1,6 +1,6 @@
 ---
 missao: 20261228-l8b-runner-sensores-e-chapeus
-atualizado: 2026-12-28 13:11
+atualizado: 2026-12-28 13:52
 ---
 
 # Checkpoint — Runner, sensores e chapéus
@@ -13,7 +13,7 @@ atualizado: 2026-12-28 13:11
 |---|---|---|---|---|
 | I1 | Medir a âncora na árvore certa | `o=$(bash tests/check-todo.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    rule: anchors use the relevant tree (' <<< "$o"); echo "$r0 $n0"` → `0 1` | done | 1ad2a1ff |
 | I2 | Distinguir descarte de mescla | `o=$(bash tests/check-checkpoint.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    null discard keeps real merges guarded$' <<< "$o"); echo "$r0 $n0"` → `0 1` | done | 8f0dc94e |
-| I3 | Retomar pela evidência da missão e avisar sobre cópias | `o=$(bash tests/check-preflight.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    resume checks phase evidence and agent copies$' <<< "$o"); o=$(bash tests/check-worker.sh 2>&1); r1=$?; n1=$(grep -c '^  ok    launch accepts only the selected resume$' <<< "$o"); echo "$r0 $n0 $r1 $n1"` → `0 1 0 1` | pending | — |
+| I3 | Retomar pela evidência da missão e avisar sobre cópias | `o=$(bash tests/check-preflight.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    resume checks phase evidence and agent copies$' <<< "$o"); o=$(bash tests/check-worker.sh 2>&1); r1=$?; n1=$(grep -c '^  ok    launch accepts only the selected resume$' <<< "$o"); echo "$r0 $n0 $r1 $n1"` → `0 1 0 1` | done | e675830a |
 | I4 | Validar e aprovar todos os ADRs declarados | `o=$(bash tests/check-gates.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    approval covers the declared ADR set$' <<< "$o"); echo "$r0 $n0"` → `0 1` | pending | — |
 | I5 | Listar resoluções com a base em outro worktree | `o=$(bash tests/check-gates.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    close reads the fetched base across worktrees$' <<< "$o"); echo "$r0 $n0"` → `0 1` | pending | — |
 | I6 | Simplificar consertos repetidos, alinhar chapéus e lembrar versões | `o=$(bash tests/check-autonomy.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    three hats share repeated fix locations$' <<< "$o"); o=$(bash tests/check-health.sh 2>&1); r1=$?; n1=$(grep -c '^  ok    third party reminder only warns when due$' <<< "$o"); echo "$r0 $n0 $r1 $n1"` → `0 1 0 1` | pending | — |
