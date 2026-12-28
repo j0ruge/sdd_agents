@@ -114,9 +114,10 @@ target repo. Fill it **from what is in the handoffs**, inventing nothing and sof
   code, in the right place to decide. It also carries every `⛔` row of `45-docs.md`, with its
   proposed text and each location quoted, as a checklist item the human applies before the merge — a path the
   harness refused the DOCS session, which only the human may write. One item per document, the
-  `⛔` and the document's name on the same line (`- [ ] ⛔ \`<document>\` — …`): the runner reads
-  the body back, and a `⛔` document not named on a `⛔` line fails `gate_PR`. Keep the item and
-  its quoted excerpts in the body after application. If approved wording changes, carry the revised
+  `⛔` and the document's name on the same line. For example:
+  `` - [ ] ⛔ `<document>` — Apply each excerpt at the indicated location. After applying and committing the excerpts, set the corresponding row's `Status` in `45-docs.md` to `✅` alone and record the application commit SHA in `Evidence`. ``
+  The runner reads the body back, and a `⛔` document not named on a `⛔` line fails `gate_PR`.
+  Keep the item and its quoted excerpts in the body after application. If approved wording changes, carry the revised
   proposal from `45-docs.md` into the same item. Check each question
   of `00-missao.md` against the later handoffs: one a later handoff answered stays in the list,
   ticked (`- [x]`), with the answer in one line and the file that gave it — it never disappears;

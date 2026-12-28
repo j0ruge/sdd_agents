@@ -738,7 +738,8 @@ for another file, fails with `no proposed text: <document>`) and passes out loud
 `drift checklist complete — N ⛔ row(s) wait for a human to apply the proposed text in the PR:
 <documents>`. It proves each `⛔` has a proposal naming its document, never that the text is right;
 `sdd-publisher` carries it into the PR's decisions-for-a-human checklist, and the human judges and
-applies it there.
+applies it there. After applying and committing the excerpts, set the corresponding row's `Status`
+in `45-docs.md` to `✅` alone and record the application commit SHA in `Evidence`.
 
 The delegated merge adds a separate proof. For each `⛔` document, the marked sections quote every
 proposed excerpt below a line naming the repository-relative path and the unique full line that

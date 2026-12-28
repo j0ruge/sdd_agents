@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-28
+
+- Report the actual PR state when a run ends. Require `pr-ready` on the published head before
+  reporting an open PR as ready to merge, and the owner's explicit yes before `sdd close`.
+- Merge by union only on the F6 row of the deferred kit work index, and only when the result
+  preserves facts and pending work from both sides.
+- Keep campaign records outside the guarded kit checkout during the run. Reconcile verified
+  results and append them to the campaign journal after the runner exits.
+- With a confirmed fix and the PR author authenticated, post and verify a reply when another
+  identified account already closed a thread containing only the bot finding. Keep the thread closed.
+
 ## 2026-12-22
 
 - Preserve the selected mission, the PR procedure arguments, and the full runner stop line
