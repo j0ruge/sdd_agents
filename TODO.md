@@ -133,7 +133,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `bun.lock` e `bunfig.toml`) saiu `npm run lint && npm run build && npm test`, e o `sdd preflight` reprovou
   (`TEST_CMD FAILED (rc 1)`); reproduzido num repo de rascunho, onde o `npm test` sozinho sai com rc 1.
   Direção: só pôr o `npm test` quando `scripts.test` existe, e escolher o runner pelo lockfile
-  (`bun.lock`/`bun.lockb` → `bun run`, `pnpm-lock.yaml` → `pnpm`, `yarn.lock` → `yarn`).
+  (`bun.lock`/`bun.lockb` → `bun run`, `pnpm-lock.yaml` → `pnpm`, `yarn.lock` → `yarn`). RESOLVED by f85c02d3
   — descoberto pela retro do retrofit-watch ao instalar o kit no `expiry_guardian` (2026-11-23)
 
 - [ ] **O `sdd install` deixa vazio o `READ_EXTRA` que o `sdd preflight` pede logo em seguida** —
@@ -142,7 +142,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   starter com a chave vazia. Todo alvo novo nasce com a REVIEW sem ler as references da skill, a mesma
   leitura negada que a fase do `1fcb66cc` sofreu em 2026-11-18, até alguém copiar o aviso à mão.
   Direção: o install semear o `READ_EXTRA` com as entradas que a busca do preflight resolve (o mesmo
-  `plugin_install_paths`), e avisar só do que não achou.
+  `plugin_install_paths`), e avisar só do que não achou. RESOLVED by f85c02d3
   — descoberto pela retro do retrofit-watch ao instalar o kit no `expiry_guardian` (2026-11-23)
 
 - [ ] **O teste de autocontenção lê "só os três arquivos", e a sessão nova acusa o que o kit já garante** —
