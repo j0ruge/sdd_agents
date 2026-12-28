@@ -112,6 +112,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **O procedimento trata todo `run` com rc 0 como PR aberto** — `commands/sdd-worker.md:128`
   (`rc 0`) — com MERGED ou CLOSED, o runner sai 0 e informa o estado, mas o roteiro ainda manda publicar.
   Direção: condicionar a transição ao PR aberto e alinhar a proposta de anatomia ao estado confirmado.
+  RESOLVED by f461b3f8
   Fonte: `docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/40-review-r1.md`
   — found by `sdd-reviewer` na missão `20261227-l7e-threads-respondidos-e-textos-do-worker` (2026-12-27)
 
@@ -228,7 +229,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   campanha `20261203-m4-interface` do `expiry_guardian` a `claude`, as 39 sessões do L1, com custo `null`,
   sumiram da saída, que ficou em `campaign US$ 0.00 of 550.00`. Direção: listar as sessões de custo
   desconhecido da campanha qualquer que seja o harness atual — found by `Claude` (2026-12-07)
-- [ ] **Os blocos do `/sdd-worker` que leem `BASH_REMATCH` falham no zsh do Bash tool** — `commands/sdd-worker.md:449`
+- [ ] **Os blocos do `/sdd-worker` que leem `BASH_REMATCH` falham no zsh do Bash tool** — `commands/sdd-worker.md:460`
   (`BASH_REMATCH`) — no Claude Code o Bash tool roda zsh, e lá `[[ =~ ]]` não preenche `BASH_REMATCH`. Com o log
   terminando em `sdd run rc=0`, o bloco deu `rc` vazio, e nem o ramo `unknown` nem o `3` roda: nada classifica a
   parada. O `grant_pattern` do lançamento e o `ready` do `merge_checked` têm a mesma forma. No `expiry_guardian` o
@@ -316,7 +317,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `8 kit agent(s) checked`.
   Direção: o ato `plan` conferir as cópias e trazê-las num commit antes do planner — found by `Claude` (2026-12-16)
 - [ ] **O worker não tem como esperar o recibo do Codex, e cada sessão reescreve a espera** —
-  `commands/sdd-worker.md:682` (`wait for its receipt`) — o ato `review` manda pedir o `@codex review` e esperar o
+  `commands/sdd-worker.md:694` (`wait for its receipt`) — o ato `review` manda pedir o `@codex review` e esperar o
   recibo no head, com a parada `no-receipt` aos 60 minutos, mas nem o comando nem o `bin/sdd-worker` trazem o laço.
   No L8 do `expiry_guardian`, o handoff apontava o laço do #63 "no transcript desta sessão", perdido no `/clear`, e a
   espera foi reescrita à mão. O `codex-review-state:v1` é editado no lugar: no JRC-Brasil/expiry_guardian#64, o

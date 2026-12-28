@@ -3,8 +3,8 @@ missao: 20261227-l7e-threads-respondidos-e-textos-do-worker
 fase: EXEC
 status: done
 sessao: 01a2b9e3-8753-7e11-bea8-c6091394d317
-data: 2026-12-27 21:03
-gate: SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/run-all.sh em c44dd3642e2767a464d829df8f412cab901a515a, na cópia limpa /tmp/sdd-l7e-r8.OyPGuX/clean, rc 0 em 464 s e 205 provas do worker. SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/check-checkpoint.sh --green .sdd-review-fixture-r8.exec/checkpoint.md no mesmo SHA, rc 0 em 29 s, onze Checks verdes e R8 0 1. Saídas em /tmp/sdd-l7e-r8.OyPGuX/suite.log e /tmp/sdd-l7e-r8.OyPGuX/checks.log.
+data: 2026-12-27 22:44
+gate: tests/run-all.sh e os Checks de I1, I2, F1 e R1 medidos no HEAD revisado. O SHA, a duração e o rc estão no gate da rodada mais nova da REVIEW.
 ---
 
 # Handoff — EXEC — Threads respondidos e orientações do worker
@@ -14,9 +14,9 @@ gate: SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TM
 
 ## TL;DR
 
-R8 faz o sensor ignorar a condição de F6 em blocos de código recuados após os marcadores vazios `-` e `2.`.
-As duas cópias com a condição também em prosa são aceitas, assim como o controle de R7.
-A suíte passou com 205 provas do worker e os onze Checks ficaram verdes. A QA repete as jornadas locais.
+I1, I2, F1 e R1 entregues. R2 a R8 foram retirados do plano por decisão do dono, e `f461b3f8` devolve
+o sensor das orientações à versão do R1. O mesmo commit condiciona o ato `pr` ao PR aberto.
+As seções dos retornos r2 a r8, abaixo, são registro histórico.
 
 ## Estado do repo
 

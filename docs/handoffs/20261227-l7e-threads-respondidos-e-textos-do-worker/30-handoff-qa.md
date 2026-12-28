@@ -18,6 +18,10 @@ qa_tested_head: f5acb62205eccb41f34c4ae36b6396ecb050488f
 Três jornadas de terminal revalidadas após R7, com GitHub simulado e dez Checks verdes.
 O ciclo teve um achado de QA, corrigido e retestado em F1. Zero achados novos, specs de navegador ou decisões humanas de QA.
 
+> **Depois desta sessão:** `f461b3f8` alterou só o sensor das orientações e o texto do roteiro. `bin/` é
+> idêntico ao que a QA percorreu em `f5acb622`. A QA não foi repetida. O recorte por número de linha
+> de `tests/check-worker.sh`, abaixo, vale para o commit avaliado, não para o atual.
+
 ## Estado do repo
 
 - **Branch** `feat/20261227-l7e-threads-respondidos-e-textos-do-worker`, sem upstream configurado.
