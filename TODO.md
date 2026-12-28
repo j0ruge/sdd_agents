@@ -171,7 +171,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   ainda aponta o que o conserto tirou. No JRC-Brasil/expiry_guardian#57, o `b9043fb` tirou "oito jornadas" do
   `DESIGN.md`, e o item marcado deu âncora fora do alvo. O contorno foi reapontar a âncora para o que o conserto
   escreveu (`b20d48e`). Direção: o lint medir a âncora do item `RESOLVED by` no pai do hash, ou o ciclo de vida
-  do template mandar reapontar no mesmo commit — found by `Claude` (2026-12-16)
+  do template mandar reapontar no mesmo commit RESOLVED by 1ad2a1ff — found by `Claude` (2026-12-16)
 
 - [ ] **O `sdd approve` aceita só o ADR do `adr:`, e um plano com dois ADRs precisa de três commits à mão** —
   `bin/sdd:11067` (`approval_check_changes`) — a aprovação recusa mudança fora da pasta da missão e do arquivo do
@@ -185,7 +185,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   contra os arquivos do HEAD. Um PR que desloca o arquivo ancorado sem tocar o `TODO.md` faz a base falhar igual, e
   a violação sai herdada. No JRC-Brasil/expiry_guardian#58, o `--anchors` deu `2 off target`, e o `--baseline` deu
   `0 new shape violation(s) … (2 inherited)`; a base, na árvore dela, deu `0 off target`. Sem correção verificada.
-  Direção: medir a cópia de `<ref>` na árvore de `<ref>` — found by `Claude` (2026-12-16)
+  Direção: medir a cópia de `<ref>` na árvore de `<ref>` RESOLVED by 1ad2a1ff — found by `Claude` (2026-12-16)
 
 - [ ] **O `sdd preflight` trava o relançamento de uma missão que já rodou fases** — `bin/sdd:8936` (`_pf_dirty_msg`)
   e `commands/sdd-worker.md:319` (`A failed preflight`) — o relançamento repete o preflight do começo da missão. No L3
