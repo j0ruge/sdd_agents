@@ -198,8 +198,8 @@
 # cannot follow is one more grep to anchor.
 #
 # DECLARED LIMITS of the merge (issue #269, lote 9). r2_merges reads the text raw, so a `&>` or a
-# `>&` inside quotes counts as a merge, and so does `>/dev/null 2>&1`, which sends both streams to
-# the null device: both CLOSED. A merge through a third descriptor (`3>&1 2>&3`, or `2>&10` after an
+# `>&` inside quotes counts as a merge (CLOSED). An adjacent, unquoted `>/dev/null 2>&1` in that
+# order discards both streams. A merge through a third descriptor (`3>&1 2>&3`, or `2>&10` after an
 # `exec 10>&1`) is not followed, and fails OPEN: `2>&` onto any descriptor but 1 merges nothing
 # here (the substring test before it read `2>&10` as a merge by accident). The null device is the
 # exact word `/dev/null` before a blank, `;`, `&`, `)`, a backtick or the end of the text; quoted
@@ -263,6 +263,8 @@
 # blanks are read, each with or without a star (` *`), so `'^[[:space:]]*✓ '` or `'^\s*✓ '` is
 # refused although it anchors — closed, and the message names the shape that passes. A star with
 # no blank before it (`'^*✓ '`) is refused too: in an ERE or a PCRE it may quantify the caret away.
+# This anchor recognizes lines with U+2713 at the start after optional blanks. Repeated case IDs
+# and IDs in group names still match a broad pattern. ANSI color before the mark prevents a match.
 #
 # NOT measured either: whether the anchor's assertion text matches an assertion that exists. A
 # Check anchored on `^  ok    ` for a sentence no sensor ever prints returns 0 instead of 1 and
@@ -494,6 +496,7 @@ R2_NAME_RE='(^|[[:space:];&|(`!{])([A-Za-z_][A-Za-z0-9_]*)$'
 R2_INDIRECT_RE='(^|[^A-Za-z0-9_])(eval|declare|typeset|local)([[:space:]]|$)'
 R2_FD_ONE_RE='^0*1([^0-9]|$)'
 R2_NULL_RE='^/dev/null([[:space:];&)`]|$)'
+R2_NULL_DISCARD_RE='[[:blank:]](>[[:blank:]]*/dev/null[[:blank:]]+2>&[[:blank:]]*1)([[:space:];&)<>|]|$)'
 # The stderr onto a path of the stdout, read on the text with its quotes removed (PR #274).
 R2_STDOUT_RE='[^0-9]2(>>|>[|]|<>|>)[[:blank:]]*(/dev/stdout|/dev/fd/1|/proc/[^[:space:]]+/fd/1)([[:space:];&)|`]|$)'
 # The stderr into a process substitution, read on the raw text (issue #278).
@@ -512,6 +515,7 @@ R2_REDIR_RE='^([0-9]*)(<<<|<>|<&|<|>>|>&|>[|]|>)'
 #   - `&>` and `&>>` send both streams to their file, whatever its name (`&>1` writes a file `1`);
 #     `>&` and `1>&` do the same when the target is no descriptor (`>&f`, never `>&2` or `>&-`);
 #   - those four except into the null device, spelt exactly `/dev/null`: no grep reads it;
+#   - an adjacent `>/dev/null 2>&1` outside quoted words also discards both streams in that order;
 #   - `2>`, `2>>`, `2>|` or `2<>` onto a path of the stdout (`/dev/stdout`, `/dev/fd/1`, or
 #     `/proc/<anything with no blank>/fd/1`), the `2` after no digit, quotes removed (R2_STDOUT_RE);
 #   - the same four into a process substitution (`2> >(cat)`, blanks optional), the `2` after no
@@ -520,12 +524,24 @@ R2_REDIR_RE='^([0-9]*)(<<<|<>|<&|<|>>|>&|>[|]|>)'
 # is the cheap filter: it names an operator of every form, or the form escapes it (PR #274).
 r2_merges() {
   local LC_ALL=C
-  local t=" $1" n i j op w
+  local t=" $1" n i j op w discard=0 word_end=0
+  local R2_W_V R2_W_K R2_W_E R2_X R2_END
   n="${#t}"
   case "$t" in *'>&'* | *'<&'* | *'&>'* | *'2>'* | *'2<>'*) ;; *) return 1 ;; esac
   [[ "${t//[\"\']/}" =~ $R2_STDOUT_RE ]] && return 0
   [[ "$t" =~ $R2_PROCSUB_RE ]] && return 0
+  [[ "$t" =~ $R2_NULL_DISCARD_RE ]] && discard=1
   for ((i = 1; i + 1 < n; i++)); do
+    if [ "$discard" -eq 1 ] && [ "$i" -ge "$word_end" ]; then
+      # Keep the raw merge scan. Only exempt a discard written as shell operators.
+      case "${t:i:2}" in
+        "'"*|'"'*|'\'*|"\$'"|'$"') r2_word "$t" "$i"; word_end="$R2_W_E" ;;
+        '>'*)
+          if [[ "${t:i-1}" =~ ^$R2_NULL_DISCARD_RE ]]; then
+            i=$((i + ${#BASH_REMATCH[1]} - 1)); continue
+          fi ;;
+      esac
+    fi
     op="${t:i:2}"
     case "$op" in '>&' | '<&' | '&>') ;; *) continue ;; esac
     j=$((i + 2))
@@ -3680,6 +3696,26 @@ selftest() {
   done
   [ "$FAILS" -eq "$ps_f0" ] && \
     rule_ok "a process substitution that takes stderr counts as a merge ($((PROBES - ps_p0)) probe(s))"
+
+  local discard_f0="$FAILS" discard="$box/mg-ordered-discard.md" redirects
+  for redirects in '' 'lint 2>/dev/null; ' 'lint >/dev/null 2>&1; ' 'lint > /dev/null 2>& 1; '; do
+    cp_head "$discard"
+    cp_row "$discard" I1 "\`o=\$(bash t.sh 2>&1); ${redirects}grep -c '${OK_ANCHOR}alpha' <<< \"\$o\"; grep -c . <<< \"\$l\"\` → \`1 1\`"
+    probe "a clean capture with '${redirects:-no outside redirects}' keeps its own anchor" \
+      0 '1 under the anchor rule' "$discard"
+  done
+  for redirects in 'lint 2>&1 >/dev/null' 'lint >log 2>&1' 'lint 2>/dev/null 2>&1' \
+    'lint >/dev/null 2>&1; lint >log 2>&1' 'lint >/dev/null; lint 2>&1' \
+    'lint >/dev/null >log 2>&1' 'lint "/tmp >/dev/null 2>&1"' \
+    'lint \>/dev/null 2>&1'; do
+    cp_head "$discard"
+    cp_row "$discard" I1 "\`o=\$(bash t.sh 2>&1); $redirects; grep -c '${OK_ANCHOR}alpha' <<< \"\$o\"; grep -c . <<< \"\$l\"\` → \`1 1\`"
+    probe "'$redirects' keeps the strict anchor rule" 1 '1 of 2 pattern(s) anchored' "$discard"
+  done
+  cp_head "$discard"
+  cp_row "$discard" I1 "\`o=\$(bash t.sh 2>&1); lint >/dev/null 2>&1; grep -c alpha <<< \"\$o\"\` → \`1\`"
+  probe 'an ordered null discard leaves the merged capture guarded' 1 '0 of 1 pattern(s) anchored' "$discard"
+  [ "$FAILS" -ne "$discard_f0" ] || pass 'null discard keeps real merges guarded'
 
   # ── each word of a grep is read by its value, quotes and escapes removed (issue #270, half 1) ──
   # grep receives what bash hands it: quotes and escapes gone, glued parts joined, redirections

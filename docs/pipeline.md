@@ -223,6 +223,10 @@ branches. That mode checks the marker and links together. If a linked checkpoint
 columns, the diagnostic identifies the row and calls out the ban on pipes in Check cells, including
 escaped pipes. Plans already approved without the marker retain their legacy format.
 
+In a Check, adjacent `>/dev/null 2>&1` discards both streams in that order. A `✓` anchor
+matches passing lines. Set `NO_COLOR=1` and count distinct IDs from final case names when
+the expected value counts cases.
+
 Each increment's `Where` field names the writable paths and the responsible phase. For a protected
 destination under `.claude/`, name the path and the person authorized to apply the proposal from
 the PR. Name a file in the mission folder where EXEC can write and check the proposed text. The
