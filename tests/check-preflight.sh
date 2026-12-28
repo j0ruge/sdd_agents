@@ -3775,6 +3775,192 @@ assert_eq "the default branch of the kit is its own remote HEAD, never the DEFAU
 
 # ---------------------------------------------------------------------------
 echo
+# The launch exception requires the branch, mission identity and journal of a real phase.
+resume_repo="$FIX/resume repo"
+resume_kit="$FIX/fixture-kit"
+resume_id=20261228-resume
+resume_other=20261228-other
+resume_dir="$resume_repo/plans/$resume_id"
+resume_journal="$resume_repo/.sdd/logs/$resume_id/pipeline.log"
+mkdir -p "$resume_dir" "${resume_journal%/*}" "$resume_repo/.sdd" "$resume_repo/.agents/skills/codereview"
+git init -q -b resume "$resume_repo" || exit 1
+cat > "$resume_repo/.sdd/config.sh" <<EOF
+PROJECT_NAME="resume-fixture"
+DEFAULT_BRANCH="main"
+TEST_CMD="bash suite.sh fix-red extra-red"
+HANDOFF_DIR="plans"
+JIRA_ENABLED=false
+ADR_CHECK=off
+EOF
+cat > "$resume_dir/00-missao.md" <<EOF
+---
+missao: $resume_id
+branch: resume
+aprovacao: fixture
+---
+EOF
+printf '# fixture\n' > "$resume_repo/.agents/skills/codereview/SKILL.md"
+printf '.sdd/logs/\n' > "$resume_repo/.gitignore"
+cat > "$resume_repo/suite.sh" <<'EOF'
+failed=0
+for failure in "$@"; do
+  if [ -f "$failure" ]; then printf 'failed: %s\n' "$failure"; failed=1; fi
+done
+exit "$failed"
+EOF
+cat > "$resume_kit/bin/sdd-codex" <<'EOF'
+#!/usr/bin/env bash
+case "$1" in
+  --preflight) [ "${RESUME_LOGIN_FAIL:-0}" = 0 ] ;;
+  --sandbox-check) exec bash -c "$2" ;;
+  *) exit 92 ;;
+esac
+EOF
+chmod +x "$resume_kit/bin/sdd-codex"
+mkdir -p "$FIX/resume-bin" "$FIX/resume-home"
+printf '#!/bin/sh\n[ "$*" = "auth status" ]\n' > "$FIX/resume-bin/gh"
+chmod +x "$FIX/resume-bin/gh"
+
+resume_checkpoint() {
+  printf '| ID | Increment | Check | Status | Commit |\n|---|---|---|---|---|\n%s\n' "$@" > "$resume_dir/checkpoint.md"
+}
+resume_commit() {
+  git -C "$resume_repo" add -A && git -C "$resume_repo" commit --allow-empty -qm 'Record fixture state'
+}
+resume_event() {
+  printf '%s  QA  agent=sdd-qa  model=fixture  effort=settings engine=codex  session=3a80f12a-8f18-4077-8358-558cd54c75ff  rc=0  dur=1s  cost_usd=?  log=%s/QA-20261228-121000-3a80f12a.json\n' \
+    "$(date -Iseconds)" "$1"
+}
+resume_preflight() {
+  resume_rc=0
+  resume_out="$(CDPATH='' cd "$resume_repo" && HOME="$FIX/resume-home" PATH="$FIX/resume-bin:$PATH" PHASE_ENGINE=codex "$resume_kit/bin/sdd" preflight 2>&1)" || resume_rc=$?
+}
+resume_verdict() {
+  local label="$1" expected="$2" signal="$3"
+  shift 3
+  resume_preflight
+  if [ "$resume_rc" != "$expected" ] || ! grep -Fq -- "$signal" <<< "$resume_out"; then
+    resume_errors+=" $label(rc=$resume_rc, wanted $expected and $signal);"
+  fi
+  if [ "$#" -gt 0 ] && grep -Fq -- "$1" <<< "$resume_out"; then
+    resume_errors+=" $label(unexpected $1);"
+  fi
+}
+resume_errors=
+resume_red='TEST_CMD FAILED (rc 1)'
+resume_warn="resume $resume_id: TEST_CMD failed (rc 1); pending fixes:"
+resume_green='TEST_CMD ran green'
+resume_checkpoint '| F1 | fix | fixture | pending | — |'
+resume_commit || exit 1
+git -C "$resume_repo" branch main || exit 1
+resume_verdict first-green 0 "$resume_green"
+touch "$resume_repo/fix-red"
+resume_commit || exit 1
+resume_verdict first-red 1 "$resume_red" "$resume_warn"
+: > "$resume_journal"
+resume_verdict empty-log 1 "$resume_red" "$resume_warn"
+printf '%s\n' '2026-12-28T12:10:00-03:00  PHASE  QA  reason="prepared"' \
+  '2026-12-28T12:10:00-03:00  APPROVE  QA' '2026-12-28T12:10:00-03:00  DRY-RUN  QA' > "$resume_journal"
+resume_verdict preparation 1 "$resume_red" "$resume_warn"
+mkdir -p "$resume_repo/.sdd/logs/$resume_other"
+resume_event "$resume_repo/.sdd/logs/$resume_other" > "$resume_repo/.sdd/logs/$resume_other/pipeline.log"
+resume_verdict other-mission 1 "$resume_red" "$resume_warn"
+cat "$resume_repo/.sdd/logs/$resume_other/pipeline.log" > "$resume_journal"
+resume_verdict foreign-event 1 "$resume_red" "$resume_warn"
+resume_event "${resume_journal%/*}" > "$resume_journal"
+resume_verdict pending-f 0 "$resume_warn F1; output: " "$resume_green"
+resume_log="${resume_out##*pending fixes: F1; output: }"
+resume_log="${resume_log%%$'\n'*}"
+if [ ! -f "$resume_log" ] || ! grep -qx 'failed: fix-red' "$resume_log"; then
+  resume_errors+=' missing red-suite log;'
+fi
+
+git -C "$resume_repo" switch -qc other || exit 1
+resume_verdict branch-mismatch 1 "$resume_red" "$resume_warn"
+git -C "$resume_repo" switch -q resume || exit 1
+mkdir -p "$resume_repo/plans/$resume_other"
+sed "s/$resume_id/$resume_other/" "$resume_dir/00-missao.md" > "$resume_repo/plans/$resume_other/00-missao.md"
+resume_verdict ambiguous-branch 1 "$resume_red" "$resume_warn"
+mv "$resume_repo/plans/$resume_other" "$FIX/resume-other-spec"
+sed -i "s/$resume_id/$resume_other/" "$resume_dir/00-missao.md"
+resume_verdict identity-mismatch 1 "$resume_red" "$resume_warn"
+sed -i "s/$resume_other/$resume_id/" "$resume_dir/00-missao.md"
+
+resume_head="$(git -C "$resume_repo" rev-parse --short HEAD)"
+resume_checkpoint "| F1 | fix | fixture | done | $resume_head |" \
+  '| RF3 | wrong id | fixture | pending | — |' '| R4 | stopped | fixture | blocked | — |' \
+  'R2 | review fix | literal \| in check | doing | — |'
+resume_verdict doing-r 0 "$resume_warn R2; output: " "$resume_green"
+RESUME_LOGIN_FAIL=1 resume_verdict failed-login 1 'Codex capability or login check failed'
+resume_checkpoint '| I2 | slice | fixture | pending | — |' '| F1 | stopped | fixture | blocked | — |' \
+  "| R2 | already fixed | fixture | done | $resume_head |" '| F3x | wrong id | fixture | pending | — |'
+resume_verdict no-active-fix 1 "$resume_red" "$resume_warn"
+
+resume_checkpoint '| F1 | fix | fixture | pending | — |'
+touch "$resume_repo/extra-red"
+resume_verdict both-fail 0 "$resume_warn F1; output: " "$resume_green"
+git -C "$resume_repo" mv fix-red fix-green || exit 1
+resume_checkpoint "| F1 | fix | fixture | done | $resume_head |"
+resume_commit || exit 1
+resume_verdict second-failure 1 "$resume_red" "$resume_warn"
+if (
+  cd "$resume_repo" || exit 1
+  SDD_HOME="$resume_kit"
+  # shellcheck disable=SC1090
+  source <(sed -e '$d' -e '/^SDD_HOME=/d' "$resume_kit/bin/sdd")
+  export PHASE_ENGINE=codex
+  load_config
+  resolve_mission "$resume_id"
+  if gate_EXEC; then exit 1; fi
+  [[ "$GATE_WHY" == *TEST_CMD* ]] && grep -qx 'failed: extra-red' "$LAST_CHECK_LOG"
+); then :; else resume_errors+=' gate accepted the remaining failure or missed its log;'; fi
+
+git -C "$resume_repo" mv extra-red extra-green || exit 1
+resume_checkpoint '| I1 | stopped | fixture | blocked | — |'
+resume_commit || exit 1
+mkdir -p "$resume_repo/generated"
+for idx in {01..36}; do touch "$resume_repo/generated/$idx.cs.uid"; done
+resume_verdict dirty-resume 0 "resume $resume_id: working tree dirty (36 paths)" 'working tree clean'
+if ! grep -Fq 'generated/01.cs.uid' <<< "$resume_out" || ! grep -Fq 'and 26 more' <<< "$resume_out"; then
+  resume_errors+=' missing paths or count;'
+fi
+resume_review_rc=0
+resume_review_out="$("$ROOT/bin/sdd-worker" review-suite "$resume_dir" "$(git -C "$resume_repo" rev-parse HEAD)" 2>&1)" || resume_review_rc=$?
+if [ "$resume_review_rc" -eq 0 ] || [[ "$resume_review_out" != *'review checkout requires a clean checkout'* ]] ||
+   [ "$(git -C "$resume_repo" status --porcelain --untracked-files=all | wc -l)" -ne 36 ]; then
+  resume_errors+=' review did not refuse the preserved leftovers;'
+fi
+if (
+  cd "$resume_repo" || exit 1
+  SDD_HOME="$resume_kit"
+  # shellcheck disable=SC1090
+  source <(sed -e '$d' -e '/^SDD_HOME=/d' "$resume_kit/bin/sdd")
+  load_config
+  resolve_mission "$resume_id"
+  if gate_EXEC || [ "$GATE_EXEC_BLOCKED" != 1 ]; then exit 1; fi
+  session_leftovers
+  [[ "$LEFTOVER_DIRTY_N" = 36 && "$LEFTOVER_DIRTY" == *generated/01.cs.uid* ]]
+); then :; else resume_errors+=' boot missed the leftovers;'; fi
+
+git -C "$resume_repo" switch -qc initial || exit 1
+resume_verdict dirty-initial 1 'working tree dirty — the pipeline needs a clean base'
+git -C "$resume_repo" switch -q resume || exit 1
+mv "$resume_repo/generated" "$FIX/resume-generated"
+cp "$resume_repo/.git/index" "$FIX/resume-index"
+printf 'bad index\n' > "$resume_repo/.git/index"
+resume_verdict failed-status 1 'git status failed in'
+cp "$FIX/resume-index" "$resume_repo/.git/index"
+
+resume_verdict absent-copy 0 "$resume_green" 'not installed — run'
+mkdir -p "$resume_repo/.claude/agents"
+printf '.claude/agents/\n' >> "$resume_repo/.git/info/exclude"
+printf 'older copy\n' > "$resume_repo/.claude/agents/sdd-executor.md"
+resume_verdict stale-copy 0 'warn  agent sdd-executor.md stale' 'fail  agent sdd-executor.md stale'
+if ! grep -Fq 'sdd install --force' <<< "$resume_out"; then resume_errors+=' missing sync command;'; fi
+cp "$resume_kit/agents/sdd-executor.md" "$resume_repo/.claude/agents/sdd-executor.md"
+resume_verdict matching-copy 0 "$resume_green" 'agent sdd-executor.md stale'
+assert_eq 'resume checks phase evidence and agent copies' '' "$resume_errors"
+
 if [ "$fails" -eq 0 ]; then printf '  ok    preflight measures the GNU userland instead of assuming it\n'; exit 0; fi
 printf '%d preflight check(s) failed\n' "$fails" >&2
 exit 1

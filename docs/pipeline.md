@@ -144,6 +144,20 @@ bound. L6 of the 2026-09-03
 audit — before it the kit had zero notification sites, and the human learned the line had stopped
 by watching `tail -F`. The key is documented in `config/schema.md`.
 
+### Preflight on a resumed mission
+
+Preflight identifies a resume when the current branch matches exactly one mission under
+`HANDOFF_DIR` and that mission's `pipeline.log` records a phase session. A resume with a failing
+`TEST_CMD` may proceed when its checkpoint has a `pending` or `doing` F/R increment. The warning
+names the mission, exit status, increment IDs and suite log. On a dirty resume, preflight reports
+the path count and the first ten paths. The next phase receives the remaining worktree changes
+as session leftovers. The EXEC gate still requires a green suite after the fixes and the worker's
+review suite requires a clean checkout. Initial launches keep the clean-tree and suite checks,
+including the existing scaffold warning for targets that still need a manifest.
+
+Preflight requires installed, matching agent copies under Claude. Codex reads the kit's agent
+sources and warns when an installed Claude copy differs, with the command to sync it.
+
 ### When gates reuse a green suite
 
 During one real `sdd run` of a kit mission, the EXEC, QA and REVIEW gates can use the last

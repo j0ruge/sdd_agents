@@ -3171,7 +3171,7 @@ mut_PRE_dirty_paths_unnamed() {
 }
 # L4 item 11: the exclude file is named even when a tracked path is dirty.
 mut_PRE_dirty_exclude_always_named() {
-  sed -i '/^cmd_preflight() {/,/^}/ s|^    if ! grep -qv '"'"'^?? '"'"' <<< "\$_pf_dirty"; then$|    if true; then|' "$1"
+  sed -i '/^cmd_preflight() {/,/^}/ s|^    if \[ -z "\$resume_mission" \] && ! grep -qv '"'"'^?? '"'"' <<< "\$_pf_dirty"; then$|    if [ -z "$resume_mission" ]; then|' "$1"
 }
 # L4 item 6: the Bash probe's ok reads the answer again, not the Bash tool_result.
 mut_PRE_bash_probe_reads_answer() {
@@ -4295,10 +4295,10 @@ mut_PRE_agents_checked_silent() {
   sed -i 's@then ok "$n kit agent(s) checked"; fi$@then :; fi@' "$1"
 }
 mut_PRE_agents_checked_miscounted() {
-  sed -i '/^    local a name copy n=0 fails_before_agents=/,/kit agent(s) checked/ s@^      n=$((n + 1))$@      n=$((n + 2))@' "$1"
+  sed -i '/^  local a name copy n=0 fails_before_agents=/,/kit agent(s) checked/ s@^    n=$((n + 1))$@    n=$((n + 2))@' "$1"
 }
 mut_PRE_agents_checked_despite_fail() {
-  sed -i 's@if \[ "$n" -gt 0 \] && \[ "$fails" -eq "$fails_before_agents" \]; then ok@if [ "$n" -gt 0 ]; then ok@' "$1"
+  sed -i 's@\&\& \[ "$fails" -eq "$fails_before_agents" \]; then ok@; then ok@' "$1"
 }
 mut_PRE_agents_checked_preflight_wide() {
   sed -i 's@\[ "$fails" -eq "$fails_before_agents" \]; then ok "$n kit agent@[ "$fails" -eq 0 ]; then ok "$n kit agent@' "$1"

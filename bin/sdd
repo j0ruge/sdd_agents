@@ -8186,6 +8186,37 @@ planner_skills_check() {
   fi
 }
 
+# A preflight resume is evidence from the current branch and its own completed phase journal.
+preflight_resume_mission() {
+  local branch="$1" spec spec_branch dir id mission="" journal records record phase agent path
+  local phase_record='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[^ ]+  (EXEC|QA|REVIEW|DOCS|PR|TICKET)  agent=(sdd-[a-z]+)?  model=[^ ]+  effort=[^ ]+( engine=codex)?  session=[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}  rc=[0-9]+  dur=[0-9]+s  cost_usd=[^ ]+  log='
+  [ -n "$branch" ] || return 1
+  for spec in "$REPO_ROOT/$HANDOFF_DIR"/*/00-missao.md; do
+    [ -f "$spec" ] || continue
+    dir="${spec%/*}"; id="${dir##*/}"
+    [[ ! -L "$dir" && ! -L "$spec" ]] || return 1
+    spec_branch="$(frontmatter "$spec" branch)" || return 1
+    [ "$spec_branch" = "$branch" ] || continue
+    [[ -z "$mission" && "$id" =~ $MISSION_ID_RE ]] || return 1
+    [ "$(frontmatter "$spec" missao)" = "$id" ] || return 1
+    mission="$id"
+  done
+  [ -n "$mission" ] || return 1
+  dir="$(MISSION="$mission" log_dir)"
+  journal="$dir/pipeline.log"
+  [[ -f "$journal" && ! -L "$journal" && ! -L "$dir" ]] || return 1
+  records="$(LC_ALL=C grep -E "$phase_record" "$journal")" || return 1
+  while read -r _ phase agent record; do
+    [[ "$agent" == "agent=$(phase_hat "$phase")" || "$phase $agent" == 'QA agent=' ]] || continue
+    path="${record#*  log=}"
+    if [[ "$path" == "$dir/"*.json && "${path#"$dir/"}" != */* ]]; then
+      printf '%s\n' "$mission"
+      return 0
+    fi
+  done <<< "$records"
+  return 1
+}
+
 cmd_preflight() {
   load_config
   step "preflight — $PROJECT_NAME ($REPO_ROOT)"
@@ -8672,6 +8703,9 @@ cmd_preflight() {
   fi
 
   # --- config ---
+  local branch resume_mission
+  branch="$(git -C "$REPO_ROOT" branch --show-current)"
+  resume_mission="$(preflight_resume_mission "$branch")" || resume_mission=""
   bash -n "$CONFIG_FILE" && ok "config syntax valid"
   case "$TEST_CMD" in
     TODO|"") _fail "TEST_CMD not configured in .sdd/config.sh" ;;
@@ -8691,7 +8725,7 @@ cmd_preflight() {
         # the preflight would be running whatever someone typed into a key it had just rejected.
         # Through run_check_cmd, which already memoises and already puts the output in the mission
         # log rather than on the runner's stdout.
-        local test_rc=0 missing_manifest="" st_pid st_comm st_n=0
+        local test_rc=0 missing_manifest="" st_pid st_comm st_n=0 resume_fixes=""
         run_check_cmd "$TEST_CMD" "preflight-test" || test_rc=$?
         # What the command left running (L4 item 3), said BEFORE the verdict: the supervisor's own
         # notice comes after "preflight ok", and every kit command that runs TEST_CMD outside a
@@ -8706,7 +8740,13 @@ cmd_preflight() {
         done <<< "$(test_cmd_stragglers "$LAST_CHECK_TAG")"
         if [ "$test_rc" -eq 0 ]; then
           ok "TEST_CMD ran green ($TEST_CMD)"
-        elif missing_manifest="$(test_cmd_missing_manifest "$TEST_CMD" "$LAST_CHECK_LOG")"; then
+        elif [ -n "$resume_mission" ] && [ -f "$LAST_CHECK_LOG" ] &&
+          resume_fixes="$(MISSION_DIR="$REPO_ROOT/$HANDOFF_DIR/$resume_mission" checkpoint_rows |
+            awk -F "$CK_SEP" '$1 ~ /^[FR][0-9]+$/ && ($4 == "pending" || $4 == "doing") && !seen[$1]++ {
+              printf "%s%s", sep, $1; sep = " "
+            }')" && [ -n "$resume_fixes" ]; then
+          warn "resume $resume_mission: TEST_CMD failed (rc $test_rc); pending fixes: $resume_fixes; output: $LAST_CHECK_LOG"
+        elif [ -z "$resume_mission" ] && missing_manifest="$(test_cmd_missing_manifest "$TEST_CMD" "$LAST_CHECK_LOG")"; then
           warn "TEST_CMD failed and $missing_manifest does not exist yet ($TEST_CMD) — expected if I1 creates the scaffold;
         from EXEC on, this is a hard gate. Output: $LAST_CHECK_LOG"
         else
@@ -8857,35 +8897,35 @@ $todo_first
       warn ".claude/settings.json missing — ddd/kaizen plugins not enabled in the repo"
     fi
 
-    # --- installed agents ---
-    # `cmp -s` and not `[ -f ]`: what the harness loads is the COPY in .claude/agents/, so a source
-    # that was fixed proves nothing about the text the agent will actually run. Presence-only made
-    # the "N kit agent(s) checked" line below a label over a comparison that never happened, and it
-    # bit for real — 2132cf5 edited agents/sdd-kaizen.md, the copy stayed behind, green in
-    # everything. Two failures and not one: absent and stale are different repairs, and telling an
-    # operator to install a file that is right there on disk sends them the wrong way.
-    local a name copy n=0 fails_before_agents="$fails"
-    for a in "$SDD_HOME"/agents/sdd-*.md; do
-      [ -e "$a" ] || continue
-      n=$((n + 1))
-      name="$(basename "$a")"
-      copy="$REPO_ROOT/.claude/agents/$name"
-      if [ ! -f "$copy" ]; then
-        _fail "agent $name not installed — run 'sdd install'"
-      elif ! cmp -s "$a" "$copy"; then
-        _fail "agent $name stale — .claude/agents/$name no longer matches $a.
-          The harness loads the copy, so this agent keeps running the old text while the kit source
-          looks corrected. Run 'sdd install --force' (or 'sdd install' to see the diff first)."
-      fi
-    done
-    # Only claims "checked" when no AGENT failed — saying it right after six failure lines is the
-    # output contradicting itself, which is the kind of lie the kit forbids in the gates. Counted
-    # across this block and not across the whole preflight: `fails -eq 0` let a red `gh auth` above
-    # silence the line over eight copies that all matched, and made it unobservable in every offline
-    # fixture (issue #83).
-    if [ "$n" -gt 0 ] && [ "$fails" -eq "$fails_before_agents" ]; then ok "$n kit agent(s) checked"; fi
-
   fi
+
+  # --- installed agents ---
+  # `cmp -s` and not `[ -f ]`: what the harness loads is the COPY in .claude/agents/, so a source
+  # that was fixed proves nothing about the text the agent will actually run. Presence-only made
+  # the "N kit agent(s) checked" line below a label over a comparison that never happened, and it
+  # bit for real — 2132cf5 edited agents/sdd-kaizen.md, the copy stayed behind, green in
+  # everything. Two failures and not one: absent and stale are different repairs, and telling an
+  # operator to install a file that is right there on disk sends them the wrong way.
+  local a name copy n=0 fails_before_agents="$fails" stale
+  for a in "$SDD_HOME"/agents/sdd-*.md; do
+    [ -e "$a" ] || continue
+    n=$((n + 1))
+    name="$(basename "$a")"
+    copy="$REPO_ROOT/.claude/agents/$name"
+    if [ ! -f "$copy" ]; then
+      [ "$PHASE_ENGINE" != claude ] || _fail "agent $name not installed — run 'sdd install'"
+    elif ! cmp -s "$a" "$copy"; then
+      stale="agent $name stale — .claude/agents/$name no longer matches $a.
+        Run 'sdd install --force' (or 'sdd install' to see the diff first)."
+      if [ "$PHASE_ENGINE" = claude ]; then _fail "$stale"; else warn "$stale"; fi
+    fi
+  done
+  # Only claims "checked" when no AGENT failed — saying it right after six failure lines is the
+  # output contradicting itself, which is the kind of lie the kit forbids in the gates. Counted
+  # across this block and not across the whole preflight: `fails -eq 0` let a red `gh auth` above
+  # silence the line over eight copies that all matched, and made it unobservable in every offline
+  # fixture (issue #83).
+  if [ "$PHASE_ENGINE" = claude ] && [ "$n" -gt 0 ] && [ "$fails" -eq "$fails_before_agents" ]; then ok "$n kit agent(s) checked"; fi
 
   # --- the qa bug template carries the genre field ----------------------------
   # Anchor 3 of gate_QA blocks on an ABSENT `Closable by:`, and nothing but `sdd install` ever
@@ -8920,27 +8960,31 @@ $todo_first
   done < <(hat_writes_extra_each)
 
   # --- git state ---
-  local branch; branch="$( cd "$REPO_ROOT" && git branch --show-current )"
   ok "current branch: $branch"
   warn_if_on_base_branch
   # The paths are named (up to ten, the rest counted): the human ran `git status` to learn what this
   # had already read (item 11 of the L4). When every one is untracked it is often data the app writes
   # beside the code, and the exclude file is named as the way out — git reads it, nobody commits it.
   local _pf_dirty _pf_dirty_n _pf_dirty_msg _pf_exclude
+  local -a status_args=(--porcelain)
+  [ -z "$resume_mission" ] || status_args+=(--untracked-files=all)
   # A git status that fails is said by itself (r1 #1 of the L4): its sentinel used to start with `?? `,
   # and the untracked test below read the failure as "every path untracked" and named the exclude.
-  if ! _pf_dirty="$( cd "$REPO_ROOT" && git status --porcelain )"; then
+  if ! _pf_dirty="$( git -C "$REPO_ROOT" status "${status_args[@]}" )"; then
     _fail "git status failed in $REPO_ROOT — the working tree could not be read, so no path is named (its error is above)"
   elif [ -n "$_pf_dirty" ]; then
     _pf_dirty_n="$(grep -c '' <<< "$_pf_dirty")" || true
     _pf_dirty_msg="working tree dirty — the pipeline needs a clean base to attribute commits to increments:"
+    if [ -n "$resume_mission" ]; then
+      _pf_dirty_msg="resume $resume_mission: working tree dirty ($_pf_dirty_n paths) — inspect session leftovers before editing:"
+    fi
     _pf_dirty_msg+=$'\n'"$(head -n 10 <<< "$_pf_dirty" | sed 's/^/        /')"
     [ "${_pf_dirty_n:-0}" -le 10 ] || _pf_dirty_msg+=$'\n'"        … and $((_pf_dirty_n - 10)) more"
-    if ! grep -qv '^?? ' <<< "$_pf_dirty"; then
+    if [ -z "$resume_mission" ] && ! grep -qv '^?? ' <<< "$_pf_dirty"; then
       _pf_exclude="$( cd "$REPO_ROOT" && git rev-parse --git-path info/exclude )" || _pf_exclude=".git/info/exclude"
       _pf_dirty_msg+=$'\n'"        every one of them is untracked: data the app writes outside git can be listed in $_pf_exclude, which git reads and never commits"
     fi
-    _fail "$_pf_dirty_msg"
+    if [ -n "$resume_mission" ]; then warn "$_pf_dirty_msg"; else _fail "$_pf_dirty_msg"; fi
   else
     ok "working tree clean"
   fi
