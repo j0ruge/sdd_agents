@@ -11239,7 +11239,8 @@ cmd_approve() {
     shift
   fi
   resolve_mission "${1:-}"
-  local m="$MISSION_DIR/00-missao.md"
+  local mission_rel; mission_rel="$HANDOFF_DIR/$(mission_id "$MISSION")"
+  local m="$REPO_ROOT/$mission_rel/00-missao.md"
 
   # The gate's own diagnosis, taken from the gate: this command exists to satisfy gate_PLAN, and a
   # human told "missing 01-plano.md" by `sdd status` must not hear something different from the
@@ -11276,7 +11277,7 @@ cmd_approve() {
 
   plan_risk_links required || die "$GATE_WHY"
   plan_readback_ready || die "$GATE_WHY"
-  local mission_rel adr_values adr_value; mission_rel="$HANDOFF_DIR/$(mission_id "$MISSION")"
+  local adr_values adr_value
   adr_values="$(approval_adr_path "$m" quiet)" || die "approval refused: invalid ADR declaration"
   approval_check_changes "$mission_rel" "$adr_values"
 

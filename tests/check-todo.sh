@@ -2488,7 +2488,7 @@ EOF
   bl_commit anchor-link || return 92
   mv -- "$bl/src/link.sh" "$box/unused-link.sh" || return 92
   baseline_says 0 '0 new shape violation(s) against anchor-link (1 inherited)' \
-    'a historical symlink is an absent target' --baseline anchor-link
+    'a historical symlink outside the repository is an absent target' --baseline anchor-link
   bl_todo "$good"
   historical_blob=$(git -C "$bl" rev-parse anchor-base:src/code.sh) || return 92
   historical_blob="$bl/.git/objects/${historical_blob:0:2}/${historical_blob:2}"
@@ -2498,6 +2498,51 @@ EOF
   mv -- "$bl/hidden-object" "$historical_blob" || return 92
   rule_end 12 'anchors use the relevant tree'
   git -C "$bl" cat-file blob anchor-base:src/code.sh > "$bl/src/code.sh" || return 92
+
+  local link_fails="$FAILS" symlink_blob
+  mkdir -p "$bl/src/links" || return 92
+  ln -s -- ../code.sh "$bl/src/links/target.sh" || return 92
+  ln -s -- links//target.sh "$bl/src/chain.sh" || return 92
+  ln -s -- src "$bl/alias" || return 92
+  ln -s -- "$bl" "$bl/absolute-alias" || return 92
+  ln -s -- './code.sh/' "$bl/src/not-a-dir.sh" || return 92
+  ln -s -- $'code.sh\n' "$bl/src/newline.sh" || return 92
+  ln -s -- loop.sh "$bl/src/loop.sh" || return 92
+  ln -s -- missing/code.sh "$bl/src/dangling.sh" || return 92
+  ln -s -- /src/code.sh "$bl/absolute-outside.sh" || return 92
+  ln -s -- ../../src/code.sh "$bl/src/escapes.sh" || return 92
+  ln -s -- ../../../code.sh "$bl/src/links/escapes.sh" || return 92
+  bl_todo "${good/code.sh:20/chain.sh:20}" \
+    "${good/src\/code.sh:20/alias\/code.sh:20}" \
+    "${good/src/absolute-alias\/src}" \
+    "${good/code.sh:20/not-a-dir.sh:20}" \
+    "${good/code.sh:20/newline.sh:20}" \
+    "${good/code.sh:20/loop.sh:20}" \
+    "${good/code.sh:20/dangling.sh:20}" \
+    "${good/src\/code.sh:20/absolute-outside.sh:20}" \
+    "${good/code.sh:20/escapes.sh:20}" \
+    "${good/code.sh:20/links\/escapes.sh:20}"
+  bl_commit internal-links || return 92
+  baseline_says 0 '0 new shape violation(s) against internal-links (7 inherited)' \
+    'only links that cannot reach a regular file are invalid in both trees' --baseline internal-links
+  mv -- "$bl/src/chain.sh" "$box/removed-chain.sh" || return 92
+  baseline_says 1 '1 new shape violation(s) against internal-links (7 inherited)' \
+    'removing the chain makes its anchor violation new' --baseline internal-links
+  mv -- "$bl/alias" "$box/removed-alias" || return 92
+  baseline_says 1 '2 new shape violation(s) against internal-links (7 inherited)' \
+    'a historical directory alias also leads to its committed target' --baseline internal-links
+  mv -- "$bl/absolute-alias" "$box/removed-absolute-alias" || return 92
+  baseline_says 1 '3 new shape violation(s) against internal-links (7 inherited)' \
+    'a link to the repository root can reach tracked content in the commit' --baseline internal-links
+  symlink_blob=$(git -C "$bl" rev-parse internal-links:src/chain.sh) || return 92
+  symlink_blob="$bl/.git/objects/${symlink_blob:0:2}/${symlink_blob:2}"
+  mv -- "$symlink_blob" "$box/hidden-link-object" || return 92
+  baseline_says 93 'could not read historical blob' \
+    'an unreadable link is a measurement failure' --baseline internal-links
+  mv -- "$box/hidden-link-object" "$symlink_blob" || return 92
+  if [ "$FAILS" -eq "$link_fails" ]; then
+    printf '  ok    anchors detect the removal of a valid internal symlink\n'
+  fi
 
   # ── Rule 8: under --baseline, a bare PR number of a new item names a merged PR of this repository ──
   # A bare `PR #N` reads as a pull request of THIS repository, and the issue mirror links it there.
@@ -3194,13 +3239,16 @@ ANCHOR_SYMBOL_MIN=4
 ANCHOR_BASE_OVERRIDE=''
 ANCHOR_COMMIT=''
 
+historical_tree_entry() {
+  git -C "$1" ls-tree --format='%(objectmode) %(objectname)' "$2" -- ":(literal)$3" || return 93
+}
+
 # historical_file_oid <root> <commit> <path> — an absent or non-regular entry has no blob to scan.
 historical_file_oid() {
   local root="$1" commit="$2" path entry
   path="$(realpath -ms -- "$root/$3")" || return 93
   [[ "$path" == "$root/"* ]] || return 0
-  entry="$(git -C "$root" ls-tree --format='%(objectmode) %(objectname)' "$commit" \
-    -- ":(literal)${path#"$root/"}")" || return 93
+  entry="$(historical_tree_entry "$root" "$commit" "${path#"$root/"}")" || return $?
   case "$entry" in 100644\ * | 100755\ *) printf '%s\n' "${entry#* }" ;; esac
 }
 
@@ -3209,6 +3257,47 @@ historical_blob() {
     printf '  FAIL  could not read historical blob %s in %s\n' "$2" "$1" >&2
     return 93
   }
+}
+
+# Resolve each component in the commit. Link targets are paths in that same tree, and a
+# parent component can only move within it. A final slash still requires a directory.
+historical_anchor_oid() {
+  local root="$1" commit="$2" pending="$3" parent='' part entry link followed=0
+  while [ -n "$pending" ]; do
+    part="${pending%%/*}"
+    if [[ "$pending" == */* ]]; then
+      pending="${pending#*/}"
+      pending="${pending:-.}"
+    else
+      pending=''
+    fi
+    case "$part" in
+      ''|.) continue ;;
+      ..)
+        [ -n "$parent" ] || return 0
+        parent="${parent%"${parent##*/}"}"
+        parent="${parent%/}"
+        continue ;;
+    esac
+    entry="$(historical_tree_entry "$root" "$commit" "${parent:+$parent/}$part")" || return $?
+    case "$entry" in
+      040000\ *) parent="${parent:+$parent/}$part" ;;
+      120000\ *)
+        [ "$followed" -lt 40 ] || return 0
+        followed=$((followed + 1))
+        link="$(historical_blob "$root" "${entry#* }" && printf .)" || return $?
+        link="${link%.}"
+        case "$link" in
+          "$root"|"$root"/*) parent=''; link=".${link#"$root"}" ;;
+          /*|'') return 0 ;;
+        esac
+        pending="$link${pending:+/$pending}" ;;
+      100644\ *|100755\ *)
+        [ -n "$pending" ] || printf '%s\n' "${entry#* }"
+        return 0 ;;
+      *) return 0 ;;
+    esac
+  done
 }
 
 # anchor_base <file> — the repository the anchors of <file> are resolved against: the toplevel of
@@ -3280,7 +3369,7 @@ anchor_scan() {
     # "Of this repository" is about the FILE: resolved, it must sit under the resolved base. `-f`
     # alone follows a `..` out of the repo and a symlink whose target lives elsewhere.
     if [ -n "$ANCHOR_COMMIT" ]; then
-      target="$(historical_file_oid "$base" "$ANCHOR_COMMIT" "$path")" || return $?
+      target="$(historical_anchor_oid "$base" "$ANCHOR_COMMIT" "$path")" || return $?
     else
       target="$(realpath -e -- "$base/$path" 2>/dev/null)" || target=''
       case "$target" in "$breal"/*) [ -f "$target" ] || target='' ;; *) target='' ;; esac

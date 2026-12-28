@@ -41,7 +41,8 @@ Take the PRs in the order they will merge. For each one, on its branch, from the
    - `tests/check-todo.sh --findings-baseline TODO.md tests/health-baseline.txt` → `ok findings baseline matches the open count`;
    - `tests/check-todo.sh --check TODO.md --baseline origin/main` → `0 new shape violation(s)`.
      The sensor measures the base TODO and its anchors in the base commit and the current ones
-     in the working tree. Historical anchors must name regular files in the base commit.
+     in the working tree. A historical anchor can reach a regular file through links resolved
+     entirely within the base commit.
      The options keep this order: `--baseline` before `--check` is rc 96 (`unknown option`).
 5. **Commit the merge** with the two files, and push the branch (`git push`, no force).
 6. **Wait for the checks** of the new head. The kit's repository has no CI workflow; the checks

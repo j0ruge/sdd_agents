@@ -263,7 +263,8 @@ frontmatter by hand — which is the failure the command exists to end.
 
 Before asking for confirmation and again after entering the mission branch, the command validates
 all ADR paths in a list and checks for changes outside the mission directory and the declared
-files. Approval also refuses anchors on status lines it would update. See [approval refusals in the
+files. A mission name with a leading slash uses the same repository-relative path for ADR
+backlinks and approval scope. Approval also refuses anchors on status lines it would update. See [approval refusals in the
 PLAN-only guide](plan-only.md#per-mission) for which paths are listed and how to retry.
 The planner puts proposed TODO entries in the plan until the mission branch exists. The operator
 presents them at approval and records them in the TODO on the mission branch. On YES, approval

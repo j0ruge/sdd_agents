@@ -5950,7 +5950,8 @@ else
 fi
 
 approval_adr_set_probe() (
-  local repo="$SDD_STATE_FIX/approval-adr-set" dir="docs/handoffs/$AM"
+  local variant="$1" mission_arg="$2"
+  local repo="$SDD_STATE_FIX/approval-adr-set-$variant" dir="docs/handoffs/$AM"
   local spec="$dir/00-missao.md" first=docs/adr/0001-first.md second=docs/adr/0002-second.md
   local out rc head first_blob second_blob spec_blob index kind touched
   mkdir -p "$repo/.sdd" "$repo/$dir" || exit 90
@@ -5968,7 +5969,7 @@ approval_adr_set_probe() (
   sed -i "s#^adr:.*#adr: $first, $second#" "$spec"
   sed -i "s#\*\*Spec\*\*: TBD#**Spec**: $dir/01-plano.md#" "$second"
   rc=0
-  out="$("$SDD" approve "$AM" <<< y 2>&1)" || rc=$?
+  out="$("$SDD" approve "$mission_arg" <<< y 2>&1)" || rc=$?
   [[ $rc -eq 1 && $out == *"$second"*'points somewhere else'* ]]     || { printf 'wrong second backlink (rc %s): %s\n' "$rc" "$out"; exit 1; }
   [[ $(git rev-parse HEAD) == "$head" ]] && grep -qx 'aprovacao:' "$spec"     && grep -qF -- '- **Status**: proposed (' "$first" \
     && grep -qF -- '- **Status**: proposed (' "$second" || exit 1
@@ -5989,7 +5990,7 @@ approval_adr_set_probe() (
     spec_blob="$(git hash-object "$spec")"
     index="$(git hash-object .git/index)"
     rc=0
-    out="$("$SDD" approve "$AM" <<< y 2>&1)" || rc=$?
+    out="$("$SDD" approve "$mission_arg" <<< y 2>&1)" || rc=$?
     printf '%s (rc %s): %s\n' "$kind" "$rc" "$out"
     [[ $rc -eq 1 && $(git rev-parse HEAD) == "$head" && $(git hash-object "$first") == "$first_blob"       && $(git hash-object "$second") == "$second_blob" && $(git hash-object "$spec") == "$spec_blob"       && ! -e $dir/04-ancoras-aprovadas.json ]] || exit 1
     case "$kind" in
@@ -6006,7 +6007,7 @@ approval_adr_set_probe() (
     esac || exit 1
   done
 
-  out="$("$SDD" approve "$AM" <<< y 2>&1)" || { printf '%s\n' "$out"; exit 1; }
+  out="$("$SDD" approve "$mission_arg" <<< y 2>&1)" || { printf '%s\n' "$out"; exit 1; }
   touched="$(git show --format= --name-only HEAD)"
   [[ $touched == "$first"$'\n'"$second"$'\n'"$spec"$'\n'"$dir/04-ancoras-aprovadas.json" ]] || exit 1
   for kind in "$first" "$second"; do
@@ -6018,12 +6019,20 @@ approval_adr_set_probe() (
   [[ $out == *"$second"*'does not exist'* ]] || { printf '%s\n' "$out"; exit 1; }
 )
 
-if APPROVE_ADR_SET_OUT="$(approval_adr_set_probe)"; then
+if APPROVE_ADR_SET_OUT="$(approval_adr_set_probe canonical "$AM")"; then
   pass "approval covers the declared ADR set"
 else
   fail "approval covers the declared ADR set" \
        "both linked ADRs accepted together, and invalid links, out-of-scope changes and mutable anchors refused" \
        "$APPROVE_ADR_SET_OUT"
+fi
+
+if APPROVE_ADR_ALIAS_OUT="$(approval_adr_set_probe slash "/$AM")"; then
+  pass "approval accepts slash-prefixed mission names with declared ADRs"
+else
+  fail "approval accepts slash-prefixed mission names with declared ADRs" \
+       "the slash form applies the same ADR link and scope checks and accepts both linked ADRs" \
+       "$APPROVE_ADR_ALIAS_OUT"
 fi
 
 plan_risk_probe() (
