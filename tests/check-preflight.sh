@@ -2716,7 +2716,7 @@ MULTI="$FIX/multi"
 mkdir -p "$MULTI"
 ( cd "$MULTI" && git init -q -b main \
   && git config user.email "fixture@example.com" && git config user.name "Fixture" \
-  && printf '{}\n' > package.json && printf 'module x\n' > go.mod \
+  && printf '{"scripts":{"test":"true"}}\n' > package.json && printf 'module x\n' > go.mod \
   && git add -A && git commit -qm "init" ) >/dev/null 2>&1
 ( cd "$MULTI" && "$SDD" install >/dev/null 2>&1 )
 multi_test_cmd="$( . "$MULTI/.sdd/config.sh" >/dev/null 2>&1; printf '%s' "${TEST_CMD:-}" )" || true
@@ -2909,6 +2909,114 @@ assert_eq "install keeps a bare npm test when the repo declares no gate script" 
   'TEST_CMD="npm test"' \
   "$(grep -oE '^TEST_CMD="[^"]*"' "$FIX/node-bare/.sdd/config.sh" 2>/dev/null || echo 'no TEST_CMD line')"
 
+# A registered plugin from a competing cache copy, under a HOME outside the repo.
+NODE_INSTALL="$FIX/node-bun"
+NODE_HOME="$RXF/sk8"
+NODE_CONFIG="$NODE_INSTALL/.sdd/config.sh"
+node_target "$NODE_INSTALL" '{"lint":"true","build":"true","dev":"true"}'
+touch "$NODE_INSTALL/bun.lock" "$NODE_INSTALL/pnpm-lock.yaml" "$NODE_INSTALL/yarn.lock"
+node_install() { # node_install <repo> <home> <skills root> [install options]
+  local repo="$1" user_home="$2" skills="$3"
+  shift 3
+  ( cd "$repo" && HOME="$user_home" SDD_SKILLS_ROOT="$skills" PHASE_ENGINE=claude "$SDD" install "$@" 2>&1 )
+}
+node_config_line() { grep -oE "^$2=\"[^\"]*\"" "$1/.sdd/config.sh"; }
+
+node_seed_expected='$HOME/.claude/plugins/cache/aa-mk/codereview'
+node_seed_hint="$(rx_run "$NODE_HOME" "$RX_SK8_ROOT" "")"
+assert_has "the preflight control recommends the registered plugin's parent" \
+  "READ_EXTRA entry to add: $node_seed_expected" "$node_seed_hint"
+node_install_out="$(node_install "$NODE_INSTALL" "$NODE_HOME" "$RX_SK8_ROOT")"
+assert_eq "install uses declared Node gates and seeds preflight reads" \
+  "TEST_CMD=\"bun run lint && bun run build\" / READ_EXTRA=\"$node_seed_expected\"" \
+  "$(node_config_line "$NODE_INSTALL" TEST_CMD) / $(node_config_line "$NODE_INSTALL" READ_EXTRA)"
+assert_has "install reports the seeded read authorizations" \
+  "READ_EXTRA authorized: $node_seed_expected" "$node_install_out"
+assert_lacks "install does not report a seeded skill as pending" 'READ_EXTRA entry to add:' "$node_install_out"
+
+# A stub accepts the generated command without executing scripts in the fixture.
+printf '#!/bin/sh\n[ "$1" = run ] && { [ "$2" = lint ] || [ "$2" = build ]; }\n' > "$FIX/.stub/bun"
+chmod +x "$FIX/.stub/bun"
+node_seed_preflight="$( cd "$NODE_INSTALL" && PHASE_ENGINE=claude rx_run "$NODE_HOME" "$RX_SK8_ROOT" "" )"
+assert_eq "preflight finds the seeded skill without asking for read access" \
+  'missing=0,warned=0,link=0,entry=' "$(rx_skill "$node_seed_preflight")"
+assert_has "preflight reaches the skill presence verdict" \
+  'third-party skills present (codereview:codereview)' "$node_seed_preflight"
+cp "$NODE_CONFIG" "$FIX/node-config-original"
+node_install "$NODE_INSTALL" "$NODE_HOME" "$RX_SK14_ROOT" >/dev/null
+assert_eq "a second install keeps the configuration byte for byte" "same" \
+  "$(cmp -s "$NODE_CONFIG" "$FIX/node-config-original" && printf same || printf changed)"
+node_install "$NODE_INSTALL" "$NODE_HOME" "$RX_SK14_ROOT" --force >/dev/null
+assert_eq "install --force also keeps the configuration byte for byte" "same" \
+  "$(cmp -s "$NODE_CONFIG" "$FIX/node-config-original" && printf same || printf changed)"
+
+node_target "$FIX/node-bun-lockb" '{"test":"true"}'
+touch "$FIX/node-bun-lockb/bun.lockb"
+node_install "$FIX/node-bun-lockb" "$RX_HOME" "$RX_SK14_ROOT" > "$FIX/node-broken.log"
+assert_eq "bun.lockb selects explicit script invocation for test" \
+  'TEST_CMD="bun run test"' "$(node_config_line "$FIX/node-bun-lockb" TEST_CMD)"
+assert_eq "install leaves reads empty for a broken registered copy" \
+  'READ_EXTRA=""' "$(node_config_line "$FIX/node-bun-lockb" READ_EXTRA)"
+assert_has "install names the broken copy despite the older cache copy" \
+  "skill codereview:codereview is not where the harness loads it: $RX_SK14_ROOT/plugins/installed_plugins.json" \
+  "$(cat "$FIX/node-broken.log")"
+
+node_target "$FIX/node-pnpm" '{"lint":"true","test":"true"}'
+touch "$FIX/node-pnpm/pnpm-lock.yaml" "$FIX/node-pnpm/yarn.lock"
+node_missing_out="$(node_install "$FIX/node-pnpm" "$RX_HOME" "$EMPTY_SKILLS")"
+assert_eq "pnpm-lock.yaml selects pnpm before yarn.lock" \
+  'TEST_CMD="pnpm run lint && pnpm test"' "$(node_config_line "$FIX/node-pnpm" TEST_CMD)"
+assert_eq "install leaves reads empty when the skill is absent" \
+  'READ_EXTRA=""' "$(node_config_line "$FIX/node-pnpm" READ_EXTRA)"
+assert_has "install reports the skill that is absent" 'skills not found: codereview:codereview' "$node_missing_out"
+
+node_target "$FIX/node-yarn" '{"typecheck":"true","test":"true"}'
+touch "$FIX/node-yarn/yarn.lock"
+NODE_INVALID_HOME="$RXF/invalid home"
+NODE_INVALID_ROOT="$NODE_INVALID_HOME/.claude"
+mkdir -p "$NODE_INVALID_ROOT/plugins/cache/mk/codereview/1.0.0/skills/codereview"
+node_invalid_out="$(node_install "$FIX/node-yarn" "$NODE_INVALID_HOME" "$NODE_INVALID_ROOT")"
+assert_eq "yarn.lock selects yarn for the configured scripts" \
+  'TEST_CMD="yarn run typecheck && yarn test"' "$(node_config_line "$FIX/node-yarn" TEST_CMD)"
+assert_eq "install rejects the expanded READ_EXTRA entry when HOME has spaces" \
+  'READ_EXTRA=""' "$(node_config_line "$FIX/node-yarn" READ_EXTRA)"
+assert_has "install explains why the skill path cannot be granted" 'grammar of the read rules' "$node_invalid_out"
+
+node_target "$FIX/node-symlink" '{"test":"true"}'
+NODE_LINK_ROOT="$RXF/node-link/.claude"
+NODE_LINK_COPY="$NODE_LINK_ROOT/plugins/cache/mk/codereview/1.0.0"
+mkdir -p "$NODE_LINK_COPY/skills" "$RXF/node-link/real"
+ln -s "$RXF/node-link/real" "$NODE_LINK_COPY/skills/codereview"
+printf '{"version":2,"plugins":{"codereview@mk":[{"scope":"user","installPath":"%s"}]}}\n' \
+  "$NODE_LINK_COPY" > "$NODE_LINK_ROOT/plugins/installed_plugins.json"
+node_link_out="$(node_install "$FIX/node-symlink" "$RX_HOME" "$NODE_LINK_ROOT")"
+assert_eq "install leaves reads empty when the candidate does not cover the skill's symlink target" \
+  'READ_EXTRA=""' "$(node_config_line "$FIX/node-symlink" READ_EXTRA)"
+assert_has "install explains why the plugin parent cannot cover a symlink target elsewhere" \
+  'cannot cover both paths' "$node_link_out"
+
+node_target "$FIX/node-codex" '{"test":"true"}'
+( cd "$FIX/node-codex" && HOME="$NODE_HOME" SDD_SKILLS_ROOT="$RX_SK8_ROOT" PHASE_ENGINE=codex "$SDD" install >/dev/null 2>&1 )
+assert_eq "a Codex install does not grant access to the Claude cache" \
+  'READ_EXTRA=""' "$(node_config_line "$FIX/node-codex" READ_EXTRA)"
+
+node_target "$FIX/node-multi-json" '{"test":"true"}'
+printf '{"scripts":{"test":"true"}}\n' >> "$FIX/node-multi-json/package.json"
+node_multi_json_out="$(node_install "$FIX/node-multi-json" "$RX_HOME" "$EMPTY_SKILLS")"
+assert_eq "install keeps TEST_CMD pending for more than one JSON document" \
+  'TEST_CMD="TODO"' "$(node_config_line "$FIX/node-multi-json" TEST_CMD)"
+assert_has "install says it could not read a manifest with multiple documents" \
+  "package.json must contain a single JSON object" "$node_multi_json_out"
+
+node_target "$FIX/node-no-gates" '{"dev":"true","test:arch":"true","test":" ","lint":123,"typecheck":null,"build":""}'
+node_todo_out="$(node_install "$FIX/node-no-gates" "$RX_HOME" "$EMPTY_SKILLS")"
+assert_eq "a manifest without usable gate scripts keeps TEST_CMD pending" \
+  'TEST_CMD="TODO"' "$(node_config_line "$FIX/node-no-gates" TEST_CMD)"
+assert_has "install explains the pending Node gate" 'no usable lint, typecheck, build or test script' "$node_todo_out"
+node_todo_preflight="$( cd "$FIX/node-no-gates" && PHASE_ENGINE=claude rx_run "$RX_HOME" "$EMPTY_SKILLS" "" )"
+assert_has "preflight refuses the pending Node gate" 'TEST_CMD not configured in .sdd/config.sh' "$node_todo_preflight"
+assert_lacks "preflight does not approve the pending Node gate" 'TEST_CMD ran green' "$node_todo_preflight"
+
 nw_case() { # nw_case <TEST_CMD> <expected: warn|quiet> <description>
   # Escaped for sed: `&` in a replacement is the matched text, and every value here carries `&&`.
   local v; v="$(printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g')"
@@ -2993,6 +3101,8 @@ out2="$( cd "$FIX/prefix-red" && "$SDD" preflight 2>&1 )"
 node_target "$FIX/bad-json" '{}'
 printf '{"name": \n' > "$FIX/bad-json/package.json"
 inst3="$( cd "$FIX/bad-json" && "$SDD" install 2>&1 )"
+assert_eq "install keeps TEST_CMD pending for an invalid manifest" \
+  'TEST_CMD="TODO"' "$(node_config_line "$FIX/bad-json" TEST_CMD)"
 sed -i 's|^TEST_CMD=.*|TEST_CMD="npm test"|' "$FIX/bad-json/.sdd/config.sh"
 out3="$( cd "$FIX/bad-json" && PATH="$FIX/.npmstub:$PATH" "$SDD" preflight 2>&1 )"
 assert_eq "a manifest the runner cites while it exists (malformed) is still a fail" "FAILED, no warn" \
@@ -3025,8 +3135,8 @@ done
 node_target "$FIX/no-jq" '{"lint":"true","test":"true"}'
 inst5="$( cd "$FIX/no-jq" && PATH="$nojq" "$SDD" install 2>&1 )"
 assert_eq "install without jq says so, and does not blame the JSON" \
-  "jq: said / json: not blamed / TEST_CMD: bare" \
-  "jq: $(grep -qF "could not read package.json's scripts (jq is not installed)" <<< "$inst5" && printf said || printf silent) / json: $(grep -qF 'does not parse as JSON' <<< "$inst5" && printf blamed || printf 'not blamed') / TEST_CMD: $([ "$(grep -oE '^TEST_CMD="[^"]*"' "$FIX/no-jq/.sdd/config.sh" 2>/dev/null)" = 'TEST_CMD="npm test"' ] && printf bare || printf other)"
+  "jq: said / json: not blamed / TEST_CMD: pending" \
+  "jq: $(grep -qF "could not read package.json's scripts (jq is not installed)" <<< "$inst5" && printf said || printf silent) / json: $(grep -qF 'does not parse as JSON' <<< "$inst5" && printf blamed || printf 'not blamed') / TEST_CMD: $([ "$(grep -oE '^TEST_CMD="[^"]*"' "$FIX/no-jq/.sdd/config.sh" 2>/dev/null)" = 'TEST_CMD="TODO"' ] && printf pending || printf other)"
 
 # --- every value install substitutes is escaped for sed, not only TEST_CMD -------------------
 # `&` in a sed replacement is "the matched text": a branch named `feat/a&b` came out of the starter

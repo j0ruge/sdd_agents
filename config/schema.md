@@ -58,13 +58,15 @@ a key the runner never reads is a promise the user cannot collect on, and this s
 such keys — for a lint, a build and bringing the environment up — until they were removed. Adding
 one back means wiring the read in `bin/sdd` in the **same** commit.
 
-For a Node repo, `sdd install` writes that chain for you: every one of `lint`, `typecheck` and
-`build` that `package.json` declares, in that order (cheapest first), then `npm test` — so
-`npm run lint && npm run build && npm test` for a repo with no `typecheck`. No other script name is
-chained in on a guess. `sdd preflight` warns when a `TEST_CMD` written by hand leaves one of those
-three out (a warn, since leaving a slow build out can be deliberate), and warns separately when it
-could not read the scripts at all — `jq` missing or a `package.json` that is not JSON — so a silence
-there is never mistaken for an ok.
+For a Node repo, `sdd install` chains the usable `package.json` scripts in this order: `lint`,
+`typecheck`, `build`, `test`. It chooses the first package manager with a matching lockfile:
+Bun (`bun.lock` or `bun.lockb`), pnpm (`pnpm-lock.yaml`), Yarn (`yarn.lock`), then npm as the
+fallback. Bun always uses `bun run <script>`, including for `test`. With `bun.lock` and only
+`lint` and `build` declared, for example, the result is `bun run lint && bun run build`.
+When there is no usable gate script or the manifest cannot be read, install explains the cause
+and leaves `TEST_CMD="TODO"` for the project to configure. Preflight refuses that pending value.
+For a manually configured command, preflight still warns about omitted auxiliary scripts
+(`lint`, `typecheck`, `build`) and separately reports an unreadable manifest.
 
 **Opt-in: the `TODO.md` lint inside `TEST_CMD`.** The findings file has a shape
 (`templates/todo.md`) and the kit's sensor measures it, but nothing runs that sensor in a target's
@@ -189,6 +191,13 @@ says so. Narrowing would turn the widest hat in the pipeline into the narrowest;
 make the key a trap for an operator declaring an exception that was never needed.
 
 ## What the phases read beyond the repo
+
+When it first creates the config, `sdd install` seeds `READ_EXTRA` with the valid entries the
+shared preflight lookup resolves for the enabled Claude phases (ADR 0041). It prints the
+authorizations and reports skills it could not find or cover. Entries keep the literal `$HOME`
+and the plugin directory above its versions. The project can edit those entries. Subsequent
+installs preserve the existing configuration byte for byte, including with `--force`.
+Configurations already created survive a revert of the installer.
 
 | Key | Required | Default | What it is |
 |---|---|---|---|
