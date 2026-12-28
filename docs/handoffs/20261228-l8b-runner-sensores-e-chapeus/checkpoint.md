@@ -1,6 +1,6 @@
 ---
 missao: 20261228-l8b-runner-sensores-e-chapeus
-atualizado: 2026-12-28 11:24
+atualizado: 2026-12-28 12:48
 ---
 
 # Checkpoint — Runner, sensores e chapéus
@@ -11,7 +11,7 @@ atualizado: 2026-12-28 11:24
 
 | ID | Incremento | Check (comando → esperado) | Status | Commit |
 |---|---|---|---|---|
-| I1 | Medir a âncora na árvore certa | `o=$(bash tests/check-todo.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    rule: anchors use the relevant tree (' <<< "$o"); echo "$r0 $n0"` → `0 1` | pending | — |
+| I1 | Medir a âncora na árvore certa | `o=$(bash tests/check-todo.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    rule: anchors use the relevant tree (' <<< "$o"); echo "$r0 $n0"` → `0 1` | done | 1ad2a1ff |
 | I2 | Distinguir descarte de mescla | `o=$(bash tests/check-checkpoint.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    null discard keeps real merges guarded$' <<< "$o"); echo "$r0 $n0"` → `0 1` | pending | — |
 | I3 | Retomar pela evidência da missão e avisar sobre cópias | `o=$(bash tests/check-preflight.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    resume checks phase evidence and agent copies$' <<< "$o"); o=$(bash tests/check-worker.sh 2>&1); r1=$?; n1=$(grep -c '^  ok    launch accepts only the selected resume$' <<< "$o"); echo "$r0 $n0 $r1 $n1"` → `0 1 0 1` | pending | — |
 | I4 | Validar e aprovar todos os ADRs declarados | `o=$(bash tests/check-gates.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    approval covers the declared ADR set$' <<< "$o"); echo "$r0 $n0"` → `0 1` | pending | — |
