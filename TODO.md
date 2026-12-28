@@ -135,7 +135,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `FORCE_COLOR` ou `CI` no ambiente, a cor vem antes do `✓` e o Check dá 0 com o incremento certo; o `NO_COLOR`
   vence (tinyrainbow 2.0.0, `chunk-BVHSVHOK.js:59`). Nenhum dos dois está nos limites declarados. Direção:
   declará-los, e o planner escrever `NO_COLOR=1` e contar ids distintos (` > <id> — `, `sort -u` por herestring).
-  — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
+  RESOLVED by 8f0dc94e — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
 
 - [ ] **Um `>/dev/null 2>&1` fora das capturas põe a regra 2 no modo estrito, e o FAIL não diz por quê** —
   `tests/check-checkpoint.sh:499` (`R2_NULL_DISCARD_RE`) — num Check que lê o `$o` só por greps
@@ -144,7 +144,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   blind"); reproduzido em quatro células mínimas. Um descarte para `/dev/null` não mistura nada que um grep
   leia, e a mensagem aponta os greps, e não a mescla. Direção: tratar o descarte como sem mescla, ou o FAIL
   dizer que o leitor caiu no modo estrito e por qual mescla.
-  — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
+  RESOLVED by 8f0dc94e — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
 
 - [ ] **Campanha em Codex acumula cópias de agente defasadas sem aviso** — `bin/sdd:8817` (`PHASE_ENGINE`)
   — o check `agent … stale` do preflight só roda com `PHASE_ENGINE=claude`, e no Codex o runner lê
