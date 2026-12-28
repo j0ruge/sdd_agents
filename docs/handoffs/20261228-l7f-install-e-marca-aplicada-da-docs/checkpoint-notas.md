@@ -64,3 +64,13 @@
 - 2026-12-28 03:30 · `F1` · QA retestou em `6da21a6fc1de913fa3004d652eed89cbeb4789bf`. Check `0 1` e instalação sem `HOME` nem `SDD_SKILLS_ROOT` com rc 0, aviso de descoberta pendente, `TEST_CMD="npm test"` e `READ_EXTRA=""`. Evidência na entrada F1 de `30-handoff-qa.md`.
 - 2026-12-28 03:42 · `R1` · Achado 1 da r1. Uma entrada do plugin tomou o HOME fictício como destino e ampliou a regra.
 - 2026-12-28 03:42 · `R2` · Achado 2 da r1. Manifesto aceito pelo jq gerou npm test e o npm retornou EJSONPARSE.
+- 2026-12-28 04:13 · `R1` · R1 sabotage: Suprimir a resolução do diretório → a recusa do HOME e o controle do link dedicado falharam.
+- 2026-12-28 04:13 · `R1` · R1 sabotage: Pular o ramo do caminho redirecionado → a recusa do HOME e o controle do link dedicado falharam.
+- 2026-12-28 04:13 · `R1` · R1 sabotage: Perder o sufixo da skill → o controle do link dedicado falhou.
+- 2026-12-28 04:13 · `R1` · R1 sabotage: Remover a recusa de destino ancestral → o controle do HOME falhou.
+- 2026-12-28 04:13 · `R1` · R1 sabotage: Permitir um redirecionamento adicional abaixo do plugin → o controle do segundo link falhou.
+- 2026-12-28 04:13 · `R1` · R1 sabotage: Ocultar o motivo do aviso → os controles do HOME e do segundo link falharam.
+- 2026-12-28 04:13 · `R1` · R1 sabotage: Deixar a instalação prosseguir após a recusa → os controles do HOME e do segundo link falharam.
+- 2026-12-28 04:13 · `R1` · R1 sabotage: Gravar a entrada do pai em vez da entrada da skill → o controle do link dedicado falhou.
+- 2026-12-28 04:13 · `R1` · R1 sabotage: Validar o diretório pai em vez da entrada gravada → o controle da gramática do caminho da skill falhou.
+- 2026-12-28 04:13 · `R1` · Baseline verde em `53a05eb6`. Check de `1 0 0` para `0 1 1` em `41f526e8`, com 3.291 aprovações na suíte após corrigir o SC2034 da fixture. Nove sabotagens com rc 1, grupo próprio, teto de 30 s e 512 MiB. Controle íntegro com rc 0 antes e depois. Declarações locais, delimitadores e prosa conferidos por sintaxe, lint e leitura, sem asserção funcional independente.
