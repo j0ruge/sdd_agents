@@ -5,9 +5,11 @@ data: <YYYY-MM-DD>
 
 # Plano — <título da missão>
 
-> **Teste de autocontenção:** uma sessão nova, sem nenhuma memória da conversa que gerou este
-> plano, lendo apenas `00-missao.md` + `01-plano.md` + `checkpoint.md`, consegue executar?
-> Se a resposta for "só se souber X", **X vai escrito aqui**.
+> **Teste de autocontenção:** uma sessão nova recebe o checkout, os três artefatos e o contrato do
+> executor do kit que forneceu os templates. O aceite regular commita a missão e prepara a branch
+> declarada, ou o TICKET Claude registra a branch criada. No aceite automático, confirme a preparação.
+> O boot fornece a configuração, os templates e as notas recentes. Os três artefatos precisam indicar
+> onde começar I1, a mudança, o Check e o resultado esperado.
 
 ## Contexto verificado (não re-descobrir)
 

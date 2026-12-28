@@ -60,14 +60,14 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — found by `Claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
 - [ ] **O exemplo de F no chapéu de QA passa no lint e falha ao executar o Check** —
-  `agents/sdd-qa.md:139` (`green AND re-walk`) — o esperado do exemplo fica fora das crases. A célula em `done`
+  `agents/sdd-qa.md:140` (`bash tests/journey.sh`) — o esperado do exemplo fica fora das crases. A célula em `done`
   passa em `--check`, mas `--green` dá rc 1 antes de executar o comando. Direção: mostrar um Check executável com
   a regressão e a jornada e verificar a célula no leitor.
   Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r5.md`
   — descoberto por `sdd-reviewer` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
 - [ ] **Ninguém confere de tempos em tempos se o que usamos de terceiros tem versão nova** —
-  `bin/sdd:9101` (`KIT_THIRD_PARTY_SKILLS`) — skills, plugins e ferramentas externas (a lista está em *Credits* do
+  `bin/sdd:9286` (`Third-party version review`) — skills, plugins e ferramentas externas (a lista está em *Credits* do
   `README.md`) só mudam quando alguém lembra. Direção: conferência periódica, com aviso quando vencer (proposta: a cada
   30 dias, pelo `sdd health`), que lista o que tem versão nova. Atualizar um de cada vez, lendo o que mudou, com a
   suíte e o `sdd health` verdes antes e depois, e com a versão anterior guardada para voltar.
@@ -79,12 +79,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/checkpoint-notas.md` — descoberto por `sdd-executor`
   na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-28)
 
-- [ ] **O EXEC Codex não consegue repetir o TEST_CMD que usa loopback** — `bin/sdd:6766` (`[ "$hat" = sdd-qa ]`)
+- [ ] **O EXEC Codex não consegue repetir o TEST_CMD que usa loopback** —
+  `agents/sdd-executor.md:105` (`CODEX_TEST_LOOPBACK=on`)
   Na S11 do `ui24_agent`, o preflight com `CODEX_TEST_LOOPBACK=on` (kit local `cf1f794b`) passou 18.810 testes.
   No EXEC, o mesmo `uv run pytest -q` passou 18.806 e falhou nos quatro testes de sockets locais.
   Direção: oferecer ao EXEC um modo de repetir apenas o `TEST_CMD` pelo sandbox já usado pelos gates.
   Aceite: reproduzir a suíte no EXEC e no preflight com a opção ligada e medir o comportamento com ela desligada.
-  — registrado a pedido do dono durante a S11 do `ui24_agent` (2026-12-12)
+  — pedido do dono na S11 do `ui24_agent` (2026-12-12)
 
 ### Saída humana e cosmética
 
@@ -120,13 +121,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 > quem mexer num deles o move para a seção a que ele pertence.
 
 - [ ] **O teste de autocontenção lê "só os três arquivos", e a sessão nova acusa o que o kit já garante** —
-  `agents/sdd-planner.md:362` (`reading **only**`) — a fase EXEC abre com `--agent sdd-executor` (`bin/sdd:6152`),
-  e o fluxo `approve` → TICKET commita a missão e cria a branch. A primeira rodada, só com os três arquivos, deu
+  `agents/sdd-planner.md:363` (`executor contract from the kit`) — o boot abre com `--agent sdd-executor`.
+  O fluxo `approve` → TICKET commita a missão e prepara a branch. A rodada só com os três arquivos deu
   três bloqueantes que não eram: a branch e a pasta da missão fora do git, a permissão de escrever no
   `.sdd/config.sh` (`writes: ""` é escrever em qualquer lugar) e o formato da nota (`agents/sdd-executor.md:217`).
   A segunda, com o `sdd-executor.md`, deu zero. Direção: o § 5 e o `templates/plano.md:9` dão à sessão do teste
   a definição do executor e dizem o que o runner já faz. Vizinho do item do critério c, que é outro defeito.
-  — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
+  — por `claude` em `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
 
 - [ ] **O Check pela marca `✓` conta linhas, e não casos, e fica vermelho quando o runner pinta a marca** —
   `tests/check-checkpoint.sh:258` (`DECLARED LIMITS of the pass mark`) — a regra 2 aceita
@@ -174,7 +175,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   do template mandar reapontar no mesmo commit RESOLVED by 1ad2a1ff — found by `Claude` (2026-12-16)
 
 - [ ] **O `sdd approve` aceita só o ADR do `adr:`, e um plano com dois ADRs precisa de três commits à mão** —
-  `bin/sdd:11143` (`approval_check_changes`) — a aprovação recusa mudança fora da pasta da missão e do arquivo do
+  `bin/sdd:11161` (`approval_check_changes`) — a aprovação recusa mudança fora da pasta da missão e do arquivo do
   `adr:`, e só esse ADR vira `accepted`. No L8 do `expiry_guardian`, com o ADR 0015 no `adr:` e o 0018 ligado pelo
   `sdd adr new --spec`, o relay pôs o 0018 `proposed` num commit (`e68a19e`), rodou o `sdd approve` (`7727556`, só o
   0015) e passou o 0018 a `accepted` em outro (`33916cf`). O roteiro saiu do plano, e nada confere o segundo ADR
@@ -196,9 +197,9 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   RESOLVED by e675830a — descoberto pela sessão orquestradora nas campanhas `20261203-som-do-dotp-2014` e
   `20261205-animacoes-do-dotp-2014` do dotp-remake (2026-12-05)
 
-- [ ] **A nota de sabotagem de um `R<n>` de segredo repete o literal que ele tirou** — `agents/sdd-executor.md:128`
-  (`R<n> sabotage:`) — no L2 da M4 do `expiry_guardian`, o R1 tirou dois literais de token de um teste, e as
-  notas "posta de volta a linha apagada `…`" os citaram. O Check do R1 passa o pré-scan de segredos sobre o
+- [ ] **A nota de sabotagem de um `R<n>` de segredo repete o literal que ele tirou** —
+  `agents/sdd-executor.md:135` (`Keep the literal out`) — no L2 da M4 do `expiry_guardian`, o R1 tirou dois literais de
+  token de um teste e as notas de sabotagem os citaram. O Check do R1 passa o pré-scan de segredos sobre o
   diff da missão, notas inclusive: voltou a `0 3`, o R2 marcou o R1 `blocked` e o run saiu com rc 3.
   Direção: descrever a linha posta de volta, sem citá-la, quando ela é o que um scanner do Check lê — found by
   `Claude` (2026-12-08)
@@ -224,7 +225,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   o mesmo fingerprint e nenhum comentário editado. A resposta anterior era prosa de 756 caracteres.
   Após registrar a resposta com a forma esperada, o `pr-ready` deu `ready`. Direção: identificar a prova que
   falhou, preservando a exigência de confirmar ambas — found by `Claude` (2026-12-15)
-- [ ] **O `sdd close` não lista as resoluções quando a base mora noutro worktree** — `bin/sdd:15171`
+- [ ] **O `sdd close` não lista as resoluções quando a base mora noutro worktree** — `bin/sdd:15186`
   (`close_return_home`) — se a branch base já está no checkout principal, o `checkout` falha e a função
   retorna antes de `close_list_resolved`. No checkout principal desatualizado, `cmd_close` (`bin/sdd:15293`)
   chama `resolve_mission` antes de buscar a base. Depois de j0ruge/dotp-remake#83, a lista só saiu quando o

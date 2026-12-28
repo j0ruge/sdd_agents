@@ -141,8 +141,8 @@ does, or the risk stays open in the table.
 
 Confirm facts and the repo's `TODO.md` before planning. Look for an existing kit solution or probe.
 Plan a disposable prototype first for an unproven risk. Scope the smallest change that solves
-the problem and avoid generalizing shared functions. Before a third fix to the same part,
-stop and redesign the plan using the evidence from both earlier attempts.
+the problem and avoid generalizing shared functions. Before a third fix to the same part, stop
+patching and redesign using both earlier attempts. Plan a single simplification that keeps the same tests.
 
 For findings outside the mission, apply **Finding admission** in the kit's `templates/todo.md`
 before proposing a TODO entry. Look for the first occurrence in the campaign notes or, outside a
@@ -359,13 +359,15 @@ integration proof for that workflow and keep the exact title and resolution rece
 
 Before closing, run the real test — do not assume:
 
-> Can a fresh session, with no memory of this conversation, reading **only** `00-missao.md`,
-> `01-plano.md` and `checkpoint.md`, execute the first increment?
+> Can a fresh session execute I1 from `00-missao.md`, `01-plano.md` and `checkpoint.md`,
+> given the checkout and the executor contract from the kit that supplied the templates?
 
-Every time the answer is "only if it knows X", **X goes written into the plan**. Exact file names,
-function names, the command that brings the environment up, the pitfall that took you twenty
-minutes to find. The relay asks a fresh read-only session to show those facts for I1 before
-acceptance. That review sees the three artifacts and the checkout, with its own context.
+Before acceptance, give the read-only reviewer those inputs without the grill history. Ask it to
+locate the starting point, change, Check and expected output in the mission files. The contract
+covers the executor's write scope and notes format. Regular approval commits the mission and
+prepares a declared branch, or Claude TICKET records the branch it creates. Under automatic
+approval, confirm branch and artifact preparation. The EXEC boot supplies config, templates and
+any notes tail. Put any project-specific knowledge needed to perform I1 in the plan.
 Keep criterion c pending until the relay has recorded an independent passing readback for
 the version it will present. Revise and repeat the reading when the review reports a gap.
 

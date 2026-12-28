@@ -280,6 +280,10 @@ the whole mission directory there along with its declared ADR files. This is
 `gate_KAIZEN`'s "the loop never approves its own plan" enforced a second time, at the gate
 `sdd run` actually asks.
 
+For an independent plan readback, use the three draft artifacts, the checkout and the executor
+contract from the kit that supplied the templates. Apply the documented approval, TICKET and boot
+guarantees when locating the starting point, change, Check and expected result of I1.
+
 ### TICKET — skipped when there is no JIRA
 
 **Passes when:** `JIRA_ENABLED=false` (skip recorded), or `10-ticket.md` exists with `issue:`
@@ -304,6 +308,15 @@ standing on. `branch:` absent from `10-ticket.md` passes — that is every missi
 field existed.
 
 ### EXEC — one session per increment
+
+The EXEC, REVIEW and QA boots show up to five places with two distinct completed F/R fixes.
+Git hunk headings approximate the location. Confirm both commits before opening or reusing a
+single simplification for a confirmed new defect there. The executor removes the earlier patches,
+covers the missing case and keeps the tests that proved the earlier fixes.
+
+With `CODEX_TEST_LOOPBACK=on`, Codex EXEC records the names of tests that failed solely because
+the session denied local sockets. The EXEC gate still requires the full suite with loopback after
+the last increment. Other failures follow the regular EXEC rules.
 
 Every new `sdd approve` commits an anchor receipt. Plans marked `plan_anchors: v1`
 require the local anchor block. A draft without the marker still needs the block
@@ -879,6 +892,11 @@ and remove nothing (ADR 0021 §4). The refusal names its own remedy —
 `no green mutation catalogue for this content — run 'sdd health'` — because a gate that stops the
 line without naming the command sends the operator to run the fast suite, watch it go green, and
 conclude the runner is lying.
+
+The default health report also reminds operators to check third-party versions when the last
+recorded review is at least 30 days old or its date cannot be verified. It reads local Git history
+and leaves the health verdict to the existing checks. See [Credits](../README.md#credits) for the
+inventory and review commit convention.
 
 The requirement is scoped by **artifact** (`tests/check-mutation.sh` exists under this root?) and
 never by the identity of the repository, so a target repo never meets it: the PR, and the `⛔`

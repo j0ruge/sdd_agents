@@ -7988,7 +7988,6 @@ fp_attrs="$(cat "$OUTSIDE/fix-attrs")"
 assert_eq "the kit names bash and python functions in its hunk headers" "1 1 1 1" \
   "$(grep -cFx 'bin/sdd: diff: bash' <<< "$fp_attrs") $(grep -cFx 'bin/sdd-codex: diff: python' <<< "$fp_attrs") $(grep -cE '^@@ .* @@ shared_place' <<< "$fp_attrs") $(grep -cE '^@@ .* @@ def python_place' <<< "$fp_attrs")"
 fp_first="$(git -C "$FP" rev-parse --short HEAD)"
-fp_before="$( cd "$FP" && "$SDD" boot "$MISSION" REVIEW )"
 (
   cd "$FP" || exit 1
   sed -i 's/new/newer/' work.sh tests/excluded.sh notes.md "docs/handoffs/$MISSION/excluded.sh"
@@ -8003,6 +8002,10 @@ fp_second="$(git -C "$FP" rev-parse --short HEAD)"
 fp_third="$(git -C "$FP" rev-parse --short HEAD)"
 cat >> "$FP_CHECKPOINT" <<EOF
 | F1 | first | \`true\` → 0 | done | $fp_first |
+| F1 | same ID again | \`true\` → 0 | done | $fp_second |
+EOF
+fp_before="$( cd "$FP" && "$SDD" boot "$MISSION" REVIEW )"
+cat >> "$FP_CHECKPOINT" <<EOF
 | R1 | second | \`true\` → 0 | done | $fp_second |
 | R2 | third | \`true\` → 0 | done | $fp_third |
 | R3 | pending | \`true\` → 0 | pending | $fp_third |
@@ -8014,8 +8017,10 @@ fp_exec="$( cd "$FP" && "$SDD" boot "$MISSION" EXEC )"
 fp_docs="$( cd "$FP" && "$SDD" boot "$MISSION" DOCS )"
 fp_expected_line='work\.sh.*shared_place.*F1, R1$'
 fp_hidden='single_place|excluded\.sh|notes\.md|bin/sdd-codex.*python_place|R[234].*single_place'
-assert_eq "REVIEW and QA are told the places two or more fix items touched" "1 1 0 0" \
-  "$(grep -cE "$fp_expected_line" <<< "$fp_review") $(grep -cE "$fp_expected_line" <<< "$fp_qa") $(grep -cE "$fp_hidden" <<< "$fp_review"$'\n'"$fp_qa") $(grep -cF 'Repeated fix locations' <<< "$fp_before"$'\n'"$fp_exec"$'\n'"$fp_docs")"
+fp_all="$fp_review"$'\n'"$fp_qa"$'\n'"$fp_exec"
+fp_judges="$fp_review"$'\n'"$fp_qa"
+assert_eq "three hats share repeated fix locations" "1 1 1 0 0 2 1 0" \
+  "$(grep -cE "$fp_expected_line" <<< "$fp_review") $(grep -cE "$fp_expected_line" <<< "$fp_qa") $(grep -cE "$fp_expected_line" <<< "$fp_exec") $(grep -cE "$fp_hidden" <<< "$fp_all") $(grep -cF 'Repeated fix locations' <<< "$fp_before"$'\n'"$fp_docs") $(grep -cF 'simplificar e refazer <parte>' <<< "$fp_judges") $(grep -cF 'Remove the earlier patches' <<< "$fp_exec") $(nw_testruns "$FP")"
 
 echo "== the boot prompt names the suite the gate just ran green on this commit =="
 # In 20261221-l8a-os-reincidentes every QA session opened on the commit gate_EXEC had just run the

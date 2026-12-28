@@ -44,3 +44,28 @@ parágrafo sobre `ADR_CHECK=block`:
 O Check de I4, em `tests/check-gates.sh`, exige `0 1` para o grupo
 `approval covers the declared ADR set`. O grupo comprova o aceite de dois ADRs no mesmo
 commit e a recusa de vínculo incorreto, mudança externa ou âncora no status do segundo ADR.
+
+## I6 — Contexto, verificação e sandbox
+
+Em `.claude/rules/anatomia-do-agente.md`, acrescentar à seção 3:
+
+> A leitura independente de PLAN recebe os três artefatos, o checkout e o contrato
+> do executor do mesmo kit dos templates. O boot de EXEC, REVIEW e QA lista os
+> lugares em que dois F/R distintos e concluídos tocaram o mesmo arquivo e cabeçalho
+> de hunk. Confirmado novo defeito, REVIEW ou QA reúne a evidência numa única
+> simplificação. O EXEC retira os remendos, cobre o caso ausente e preserva os testes.
+
+Na seção 4, junto às instruções de sabotagem:
+
+> Quando um scanner mede a remoção de um segredo, registrar arquivo, natureza da
+> mudança e resultado. Manter o literal fora da nota, do diff de evidência e do relatório.
+
+Na seção 6, ao descrever `CODEX_TEST_LOOPBACK`:
+
+> Com a opção ligada, EXEC Codex registra os testes atingidos exclusivamente por
+> recusa de socket local do sandbox e prossegue. O gate executa a suíte com loopback
+> após a conclusão dos incrementos. Uma regressão de socket pode aparecer só nesse
+> ponto. Falhas de outras causas ou sem diagnóstico seguem as regras usuais.
+
+O Check de I6 mede o boot dos três chapéus e o lembrete de conferência.
+A prova de loopback usa a fixture do adaptador em `tests/check-codex-runner.sh`.

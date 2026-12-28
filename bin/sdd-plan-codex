@@ -319,7 +319,12 @@ def independent_readback(root, mission, path, state):
         "Begin your response with APTO or LACUNA on a separate line. "
         "Identify where to start I1, the change to make, its Check and expected output. "
         "Say LACUNA if the plan does not provide any of those facts. "
-        "Do not edit files or rely on the planner's prior conversation.\n\n"
+        "Do not edit files or rely on the planner's prior conversation.\n"
+        "Use the supplied executor contract for write scope and note format. Regular approval commits "
+        "the mission and prepares the declared branch; Codex TICKET uses that branch. Check preparation "
+        "under automatic approval. The EXEC boot supplies config, templates and any notes tail.\n\n"
+        "--- Executor contract from the same kit as the templates ---\n"
+        f"{(KIT / 'agents/sdd-executor.md').read_text(encoding='utf-8')}\n\n"
     ) + "\n\n".join(f"--- {name} ---\n{snapshot['artifacts'][name]}" for name in TEMPLATES)
     command = [str(KIT / "bin/sdd-codex"), "--hat", "sdd-planner", "--read-only",
                "--model", state.get("model", LEGACY_MODEL),

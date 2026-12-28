@@ -280,8 +280,10 @@ For a plan that declares `plan_readback: v1`, obtain the independent review afte
 is complete and before presenting it for acceptance. In Codex, run
 `sdd-plan-codex readback <mission>` in the mission worktree. In Claude, save a snapshot locally with
 `python3 <kit>/bin/sdd-plan-readback.py snapshot <mission-directory>`. Give a new read-only session
-the three artifacts from that snapshot and the checkout with no grill history. Ask for `APTO`
-or `LACUNA` on the first line, followed by the starting point, change and Check for I1.
+the three artifacts from that snapshot, the checkout and `<kit>/agents/sdd-executor.md` from the
+same kit as the templates. Follow the planner's self-containment test for approval, TICKET and
+boot context. Ask for `APTO` or `LACUNA` on the first line, followed by the starting point, change,
+Check and expected output for I1.
 Pass the reviewer's assessment on stdin to
 `python3 <kit>/bin/sdd-plan-readback.py record <mission-directory> <fingerprint>`.
 Use the receipt as the evidence for criterion c when you present the plan. The readback writes

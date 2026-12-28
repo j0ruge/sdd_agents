@@ -369,6 +369,12 @@ Each one is installed separately, under its own license.
 | [markdown-it-py](https://github.com/executablebooks/markdown-it-py) | Chris Sewell (Executable Books Project) | MIT | the optional reference parser for generated DOCS checklists |
 | [ShellCheck](https://github.com/koalaman/shellcheck) | Vidar Holen | GPL-3.0 | the lint step of the kit's own suite |
 
+`sdd health` reminds you to compare installed versions after 30 days or when the latest review
+cannot be dated. Record a completed review in a commit with the exact subject
+`chore(deps): conferir versões de terceiros` and the results in its body. The reminder uses the
+commit date from local kit history. Update components individually, retain the previous version
+and run the suite and health checks before and after each update.
+
 ### Copied excerpts
 
 Fixtures in `tests/` carry a few lines of the report and bug templates of `qa-execution` and `qa-report` (MIT,
