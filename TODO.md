@@ -179,7 +179,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `sdd adr new --spec`, o relay pôs o 0018 `proposed` num commit (`e68a19e`), rodou o `sdd approve` (`7727556`, só o
   0015) e passou o 0018 a `accepted` em outro (`33916cf`). O roteiro saiu do plano, e nada confere o segundo ADR
   antes do EXEC. Sem correção verificada. Direção: o `adr:` listar os arquivos que o dono revisa no mesmo
-  aceite, com a guarda de escopo aplicada a todos os caminhos — found by `Claude` (2026-12-17)
+  aceite, com a guarda de escopo aplicada a todos os caminhos RESOLVED by 1320e41c — found by `Claude` (2026-12-17)
 - [ ] **O `--baseline` do `check-todo` chama de herdada a âncora que o próprio PR tirou do alvo** —
   `tests/check-todo.sh:3198` (`historical_file_oid`) — ele media a cópia do `TODO.md` em `<ref>`
   contra os arquivos do HEAD. Um PR que desloca o arquivo ancorado sem tocar o `TODO.md` faz a base falhar igual, e
