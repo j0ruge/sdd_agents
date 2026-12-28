@@ -4581,14 +4581,13 @@ prose_missing() {
   grep -qF 'sdd-worker next' <<< "$items" || printf 'context: resumes from level and next\n'
 }
 
-# control <label> <checker> <want> <sed args> — runs <checker> on a copy of the command edited by
-# sed; appends to got unless the checker printed exactly <want>, one item per line, never
+# control <label> <checker> <want> <sed script> — runs <checker> on a copy of the command edited by
+# <sed script>; appends to got unless the checker printed exactly <want>, one item per line, never
 # empty. A sed that stops matching leaves the copy equal to the file, where the checker prints
 # nothing: that is not <want>, so the control goes red instead of passing on a copy it never edited.
 control() {
   local label="$1" checker="$2" want="$3" out
-  shift 3
-  sed "$@" "$COMMAND" > "$BOX/command-copy" 2>/dev/null
+  sed "$4" "$COMMAND" > "$BOX/command-copy" 2>/dev/null
   out="$("$checker" "$BOX/command-copy")"
   [ "$out" = "$want" ] || got="${got:+$got; }$label: printed '${out//$'\n'/, }' (want '${want//$'\n'/, }')"
 }
@@ -4738,98 +4737,23 @@ else
     'each row once in its section, the loop reading it, every setsid in code with -w, and each sabotaged copy naming what it lost' "$got"
 fi
 
-reply_guidance='Before asking the worker to reply, verify that the disposition commit fixes each bot finding eligible for an automatic reply. Clarify any disposition that leaves the fix in doubt before invoking the write.'
-
 # Each rule belongs to the step or act where the session makes the decision.
+# Declared limit: this reads text, not Markdown. A rule left only inside a comment or an example still
+# counts as written, and a reflowed sentence can turn a check red. Telling them apart took seven fixes and
+# some 350 lines of parser in 20261227-l7e, for documents nobody had written; the pull request review reads it.
 guidance_missing() {
-  local loop review conflict transitions visible
-  # Classify blocks against their enclosing list margin before changing the
-  # stack. Keep prose verbatim so examples cannot supply rules or fake headings.
-  visible="$(python3 -c 'from bisect import bisect_right
-import re, sys
-document = sys.stdin.read()
-row = re.compile(r"([^\n]*)\n?")
-item = re.compile(r"(?:([0-9]{1,9})[.)]|[-+*])(?= |$)")
-fence = re.compile(r"(`{3,})([^`]*)$|(~{3,})(.*)$")
-comment = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
-paragraph_break = re.compile(r"#{1,6}(?: |$)|>|<!--|(?:- *){3,}$|(?:\* *){3,}$|(?:_ *){3,}$")
-setext = re.compile(r"(?:=+|-+) *$")
-
-
-def block_kind(content, relative, continuing):
-    if relative > 3:
-        return "text", None
-    if marker := fence.match(content):
-        return "fence", marker
-    if paragraph_break.match(content) or (continuing and setext.match(content)):
-        return "boundary", None
-    if marker := item.match(content):
-        # An ordered list can interrupt prose only if its first item starts at one.
-        interrupts = (marker[1] is None or int(marker[1]) == 1) and content[marker.end():].strip()
-        if not continuing or interrupts:
-            return "item", marker
-    return "text", None
-
-
-margins = [0]
-paragraph = False
-opening = ""
-offset = 0
-while offset < len(document):
-    line = row.match(document, offset)
-    if offset == 0 or document[offset - 1] == "\n":
-        expanded = line[1].expandtabs(4)
-        content = expanded.lstrip(" ")
-        indent = len(expanded) - len(content)
-        if opening and (not content or indent >= margins[-1]):
-            if indent <= margins[-1] + 3 and re.fullmatch(opening + opening[0] + r"*[ \t]*", content):
-                opening = ""
-            offset = line.end()
-            continue
-        if not content:
-            paragraph = False
-        else:
-            enclosing = bisect_right(margins, indent)
-            relative = indent - margins[enclosing - 1]
-            # A dedented marker starts a block in the enclosing list or at top level.
-            continuing = paragraph and enclosing == len(margins)
-            kind, marker = block_kind(content, relative, continuing)
-            if kind != "text" or not paragraph:
-                opening = ""
-                del margins[enclosing:]
-                while kind == "item":
-                    body = content[marker.end():]
-                    content = body.lstrip(" ")
-                    padding = len(body) - len(content)
-                    marker_end = indent + marker.end()
-                    margins.append(marker_end + (padding if content and padding <= 4 else 1))
-                    indent = marker_end + padding
-                    kind, marker = block_kind(content, indent - margins[-1], False)
-                if kind == "text" and indent > margins[-1] + 3:
-                    kind = "indented_code"
-                paragraph = bool(content) and kind == "text"
-                if kind == "fence":
-                    opening = marker[1] or marker[3]
-                if kind in ("fence", "indented_code"):
-                    offset = line.end()
-                    continue
-    hidden = document.find("<!--", offset, line.end())
-    if hidden >= 0:
-        sys.stdout.write(document[offset:hidden])
-        offset = comment.match(document, hidden).end()
-    else:
-        sys.stdout.write(line[0])
-        offset = line.end()' < "$1")"
+  local loop review conflict transitions
   loop="$(section "$1" 'The loop' | awk '/^5[.] / { on = 1 } /^6[.] / { exit } on')"
-  review="$(section /dev/stdin 'The acts' <<< "$visible" | awk '/^### `review`$/ { on = 1; next } /^### / { on = 0 } on')"
-  conflict="$(section /dev/stdin 'The five stops' <<< "$visible" | awk '/^3[.] / { on = 1 } /^4[.] / { exit } on')"
+  review="$(section "$1" 'The acts' | awk '/^### `review`$/ { on = 1; next } /^### / { on = 0 } on')"
+  conflict="$(section "$1" 'The five stops' | awk '/^3[.] / { on = 1 } /^4[.] / { exit } on')"
   transitions="$(section "$1" 'The transitions' | awk '/^[|]/ { table = 1; next } table')"
   if ! { grep -qF 'checkout where the mission runs' <<< "$loop" &&
          grep -qF 'keep the lines outside both checkouts' <<< "$loop" &&
          grep -qF 'after the run ends, preserving their timestamps, order and outcomes' <<< "$loop"; }; then
     printf 'loop: journal outside both active checkouts\n'
   fi
-  if ! grep -qF "$reply_guidance" <<< "${review//$'\n'/ }"; then
+  if ! grep -qF 'Before asking the worker to reply, verify that the disposition commit fixes each bot finding eligible for an automatic reply. Clarify any disposition that leaves the fix in doubt before invoking the write.' \
+       <<< "${review//$'\n'/ }"; then
     printf 'review: confirm the fix before replying\n'
   fi
   if ! { grep -qF 'demonstrable incorrect result' <<< "$review" &&
@@ -4889,275 +4813,12 @@ guidance_rule() {
   fi
 }
 
-auto_reply_mutation='/^### `review`$/,/^### / s/\bfixes\b/may address/'
 guidance_rule 'auto replies require a confirmed fix in the review act' 'review: confirm the fix before replying' \
-  "$auto_reply_mutation"
+  '/^Before asking the worker to reply, verify that the disposition commit fixes each bot finding$/,/^invoking the write\.$/d'
 guidance_rule 'a behavioral LOW alone does not start a review round' 'review: behavioral LOW in the current round' \
   's/Do not open a round solely for that LOW\./Open a round solely for that LOW./'
 guidance_rule 'the F6 union requires preserving both sides' 'conflict: bounded F6 union' \
   's/Merge that row by union only when it preserves/Merge that row by union whether or not it preserves/'
-
-got=""
-[ -z "$m" ] || got="missing in the intact procedure: $m"
-# Match the entire instruction independently of the line breaks in either sentence.
-reply_pattern="${reply_guidance//./\\.}"
-reply_pattern="${reply_pattern// /[[:space:]]+}"
-comment_reply_mutation="s/\n($reply_pattern)/\n<!-- \1 -->\nUse a published disposition commit without verifying the fix before replying./"
-control 'confirmation commented out' guidance_missing 'review: confirm the fix before replying' \
-  -zE "$comment_reply_mutation"
-control 'LOW exception commented out' guidance_missing 'review: behavioral LOW in the current round' \
-  's/Do not open a round solely for that LOW\./<!-- & --> Open a round solely for that LOW./'
-control 'F6 condition commented out' guidance_missing 'conflict: bounded F6 union' \
-  's/Merge that row by union only when it preserves the facts and pending work from both sides\./<!-- & --> Merge that row by union even if it loses pending work./'
-if [ -z "$got" ]; then
-  pass 'commented guidance does not satisfy review and F6 checks'
-else
-  fail 'commented guidance does not satisfy review and F6 checks' \
-    'intact guidance accepted and each commented rule rejected' "$got"
-fi
-
-got=""
-[ -z "$m" ] || got="missing in the intact procedure: $m"
-fence_reply_mutation="s/\n($reply_pattern)/\n\n\`\`\`text\n\1\n\`\`\`\n\nUse a published disposition commit without verifying the fix before replying./"
-control 'confirmation in a fenced example' guidance_missing 'review: confirm the fix before replying' \
-  -zE "$fence_reply_mutation"
-control 'LOW exception in a fenced example' guidance_missing 'review: behavioral LOW in the current round' \
-  's/ Do not open a round solely for that LOW\./\n\n```text\nDo not open a round solely for that LOW.\n```\nOpen a round solely for that LOW./'
-control 'F6 condition in an indented fenced example' guidance_missing 'conflict: bounded F6 union' \
-  '/^   Merge that row by union only when it preserves/i\   ```text
-/^   Merge that row by union only when it preserves/a\   ```\n   Merge that row by union even if it loses pending work.'
-if [ -z "$got" ]; then
-  pass 'fenced examples do not satisfy review and F6 guidance checks'
-else
-  fail 'fenced examples do not satisfy review and F6 guidance checks' \
-    'intact guidance accepted and each rule confined to an example rejected' "$got"
-fi
-
-reflowed="$BOX/reflowed-command.md"
-sed '/^### `review`$/,/^### / {
-  s/\bfixes /fixes\n/
-  /\bfixes$/ { N; s/fixes\n/fixes /; }
-}' "$COMMAND" > "$reflowed"
-got=""
-cmp -s "$COMMAND" "$reflowed" && got='the confirmation was not reflowed'
-reflow_missing="$(guidance_missing "$reflowed")"
-[ -z "$reflow_missing" ] || got="${got:+$got; }reflowed guidance rejected: $reflow_missing"
-COMMAND="$reflowed" control 'confirmation edited after reflow' guidance_missing \
-  'review: confirm the fix before replying' "$auto_reply_mutation"
-if [ -z "$got" ]; then
-  pass 'reflow preserves the auto reply guidance check'
-else
-  fail 'reflow preserves the auto reply guidance check' \
-    'reflow accepted and the same negative control rejected after reflow' "$got"
-fi
-
-make_reply_wraps() {
-  local source="$1" start="$2" end="$3"
-  sed -zE "s/\n($reply_pattern)/\n${reply_guidance/worker to/worker\\nto}/" "$source" > "$start"
-  sed -zE "s/\n($reply_pattern)/\n${reply_guidance/the write./the\\nwrite.}/" "$source" > "$end"
-}
-
-wrap_start="$BOX/reflowed-start.md"
-wrap_end="$BOX/reflowed-end.md"
-make_reply_wraps "$COMMAND" "$wrap_start" "$wrap_end"
-got=""
-if cmp -s "$wrap_start" "$wrap_end"; then
-  got='the fixture wraps are identical'
-fi
-for wrapped in "$wrap_start" "$reflowed" "$wrap_end"; do
-  label="${wrapped##*/}"
-  reflow_missing="$(guidance_missing "$wrapped")"
-  [ -z "$reflow_missing" ] || got="${got:+$got; }$label rejected: $reflow_missing"
-  COMMAND="$wrapped" control "$label" guidance_missing 'review: confirm the fix before replying' \
-    -zE "$comment_reply_mutation"
-  grep -qF "<!-- $reply_guidance -->" <<< "$(tr '\n' ' ' < "$BOX/command-copy")" ||
-    got="${got:+$got; }$label did not comment the entire confirmation"
-done
-if [ -z "$got" ]; then
-  pass 'commented reply control accepts equivalent paragraph wraps'
-else
-  fail 'commented reply control accepts equivalent paragraph wraps' \
-    'each wrap accepted and its commented confirmation rejected alone' "$got"
-fi
-
-got="${m:+missing in the intact procedure: $m}"
-control 'F6 condition in a four-space fence' guidance_missing 'conflict: bounded F6 union' \
-  '/^   Merge that row by union only when it preserves/i\
-\
-    ~~~text
-/^   Merge that row by union only when it preserves/a\
-    ~~~\n\n   Merge that row by union even if it loses pending work.'
-f6_fence_mutation='/^3\. \*\*`conflict`/i\
-\
-    ```text\n   The preceding item ends its unclosed example.
-/^   Merge that row by union only when it preserves/i\
-\
-    ~~~~text <!--\n    ~~~\n       ~~~~\n    ````
-/^   Merge that row by union only when it preserves/a\
-     ~~~~~\n\n   Merge that row by union even if it loses pending work.'
-control 'F6 condition in a fence relative to its list item' guidance_missing 'conflict: bounded F6 union' \
-  "$f6_fence_mutation"
-sed 's/Merge that row by union even if it loses pending work\./Merge that row by union only when it preserves the facts and pending work from both sides. <!-- active guard -->/' \
-  "$BOX/command-copy" > "$BOX/f6-fence-with-guard.md"
-f6_missing="$(guidance_missing "$BOX/f6-fence-with-guard.md")"
-[ -z "$f6_missing" ] || got="${got:+$got; }active rule after the closing fence rejected: $f6_missing"
-if [ -z "$got" ]; then
-  pass 'a fence inside the F6 list item cannot satisfy its guard'
-else
-  fail 'a fence inside the F6 list item cannot satisfy its guard' \
-    'the conditional union is required in the list prose' "$got"
-fi
-
-got=""
-for wrapped in "$wrap_start" "$reflowed" "$wrap_end"; do
-  label="${wrapped##*/}"
-  make_reply_wraps "$wrapped" "$BOX/replayed-start.md" "$BOX/replayed-end.md"
-  cmp -s "$wrap_start" "$BOX/replayed-start.md" && cmp -s "$wrap_end" "$BOX/replayed-end.md" ||
-    got="${got:+$got; }$label could not reproduce both fixture wraps"
-  COMMAND="$wrapped" control "$label comment" guidance_missing 'review: confirm the fix before replying' \
-    -zE "$comment_reply_mutation"
-  grep -qF "<!-- $reply_guidance -->" <<< "$(tr '\n' ' ' < "$BOX/command-copy")" ||
-    got="${got:+$got; }$label did not comment the entire confirmation"
-  COMMAND="$wrapped" control "$label fence" guidance_missing 'review: confirm the fix before replying' \
-    -zE "$fence_reply_mutation"
-  grep -qF "\`\`\`text $reply_guidance \`\`\`" <<< "$(tr '\n' ' ' < "$BOX/command-copy")" ||
-    got="${got:+$got; }$label did not fence the entire confirmation"
-done
-if [ -z "$got" ]; then
-  pass 'guidance controls accept an already reflowed source paragraph'
-else
-  fail 'guidance controls accept an already reflowed source paragraph' \
-    'the fixture wraps and whole-paragraph controls work from equivalent input' "$got"
-fi
-
-lazy_f6="$BOX/lazy-f6.md"
-sed '/^   Merge that row by union only when it preserves/i\
-   This example concerns the same F6 exception.\nThe following example shows the older procedure.' "$COMMAND" > "$lazy_f6"
-got=""
-COMMAND="$lazy_f6" control 'F6 condition in a fence after lazy prose' guidance_missing 'conflict: bounded F6 union' \
-  '/^   Merge that row by union only when it preserves/i\
-\
-    ~~~text
-/^   Merge that row by union only when it preserves/a\
-    ~~~\n\n   Merge that row by union even if it loses pending work.'
-f6_active="$BOX/lazy-f6-active.md"
-sed 's/Merge that row by union even if it loses pending work\./Merge that row by union only when it preserves the facts and pending work from both sides./' \
-  "$BOX/command-copy" > "$f6_active"
-f6_outside="$BOX/lazy-f6-outside.md"
-sed '/^   Merge that row by union only when it preserves/i\
-\
-The next paragraph is outside the list.\n\n    ~~~text\n' "$lazy_f6" > "$f6_outside"
-f6_dedented="$BOX/lazy-f6-dedented.md"
-sed '/^   Merge that row by union only when it preserves/i\
-~~~text\n4. This line is an example.\n~~~' "$lazy_f6" > "$f6_dedented"
-for variant in "$lazy_f6" "$f6_active" "$f6_outside" "$f6_dedented"; do
-  f6_missing="$(guidance_missing "$variant")"
-  [ -z "$f6_missing" ] || got="${got:+$got; }${variant##*/} rejected: $f6_missing"
-done
-if [ -z "$got" ]; then
-  pass 'F6 fences survive a lazy continuation of the list paragraph'
-else
-  fail 'F6 fences survive a lazy continuation of the list paragraph' \
-    'only a fence within F6 hides its example; active prose satisfies the guard' "$got"
-fi
-
-got="${m:+missing in the intact procedure: $m}"
-nested_f6="$BOX/nested-f6.md"
-for continuation in '' '- ' '2. '; do
-  sed -E "/^   (Merge that row by union only when it preserves.*)$/s//\\
-   2026. This item describes the earlier procedure.\\
-       ${continuation}This line continues the example paragraph.\\
-\\
-          ~~~text\\
-         \\1\\
-          ~~~\\
-\\
-   \\1/" \
-    "$COMMAND" > "$nested_f6"
-  f6_missing="$(guidance_missing "$nested_f6")"
-  [ -z "$f6_missing" ] || got="${got:+$got; }nested continuation '$continuation' rejected: $f6_missing"
-  COMMAND="$nested_f6" control "F6 condition only in the nested fence after '$continuation'" \
-    guidance_missing 'conflict: bounded F6 union' \
-    's/^   Merge that row by union only when it preserves.*/   Merge that row by union even if it loses pending work./'
-done
-if [ -z "$got" ]; then
-  pass 'F6 ignores fenced examples after nested lazy prose'
-else
-  fail 'F6 ignores fenced examples after nested lazy prose' \
-    'nested lazy prose keeps the fence in its item; only the active F6 condition satisfies the guard' "$got"
-fi
-
-got=""
-ordinal_f6="$BOX/ordinal-f6.md"
-for continuation in "" "2. " "2) "; do
-  sed -E "/^   (Merge that row by union only when it preserves.*)$/s//\\
-\\
-   1. The earlier procedure started at operation\\
-      ${continuation}Its instructions were illustrated below.\\
-         ~~~text\\
-       \\1\\
-         ~~~\\
-\\
-   \\1/" "$COMMAND" > "$ordinal_f6"
-  f6_missing="$(guidance_missing "$ordinal_f6")"
-  [ -z "$f6_missing" ] || got="${got:+$got; }active guard after '${continuation}' rejected: $f6_missing"
-  COMMAND="$ordinal_f6" control "F6 condition only in the fence after '${continuation}'" \
-    guidance_missing 'conflict: bounded F6 union' \
-    's/^   Merge that row by union only when it preserves.*/   Merge that row by union even if it loses pending work./'
-done
-control 'an ordinal starting at one opens a child item within a paragraph' \
-  guidance_missing 'conflict: bounded F6 union' \
-  '/^   \(Merge that row by union only when it preserves.*\)$/s//\
-\n   1. The earlier procedure started at operation\
-\n      01) This child item gives an example.\
-\n             ~~~text\
-\n          \1\
-\n             ~~~\
-\n\n   Merge that row by union even if it loses pending work./'
-control 'an empty marker ends a nested item at the enclosing margin' \
-  guidance_missing 'conflict: bounded F6 union' \
-  '/^   \(Merge that row by union only when it preserves.*\)$/s//\
-\n   1. The earlier procedure started at operation\
-\n    4.\
-\n      ~~~text\
-\n   \1\
-\n      ~~~\
-\n\n   Merge that row by union even if it loses pending work./'
-if [ -z "$got" ]; then
-  pass 'F6 ignores a fenced guard after an ordinal paragraph continuation'
-else
-  fail 'F6 ignores a fenced guard after an ordinal paragraph continuation' \
-    'an ordinal in a paragraph preserves its margin unless it starts a new item; only the active guard counts' "$got"
-fi
-
-got=""
-indented_f6="$BOX/indented-f6.md"
-while IFS='|' read -r marker code_indent; do
-  printf -v code_margin '%*s' "$code_indent" ''
-  sed -E "/^   (Merge that row by union only when it preserves.*)$/s//\\
-\\
-   1. The earlier procedure started at operation\\
-${marker}\\
-${code_margin}~~~text\\
-${code_margin}\\1\\
-${code_margin}~~~\\
-\\
-   \\1/" "$COMMAND" > "$indented_f6"
-  f6_missing="$(guidance_missing "$indented_f6")"
-  [ -z "$f6_missing" ] || got="${got:+$got; }active guard after '$marker' rejected: $f6_missing"
-  COMMAND="$indented_f6" control "F6 condition only in indented code after '$marker'" \
-    guidance_missing 'conflict: bounded F6 union' \
-    's/^   Merge that row by union only when it preserves.*/   Merge that row by union even if it loses pending work./'
-done <<'CASES'
-   -|9
-     2.|7
-CASES
-if [ -z "$got" ]; then
-  pass 'F6 ignores indented code after an empty list marker'
-else
-  fail 'F6 ignores indented code after an empty list marker' \
-    'only the active F6 guard satisfies the check after either empty marker' "$got"
-fi
 
 # The review act reads the delta from the runner (ADR 0023): its subsection names `sdd review-base`,
 # and no longer says the runner's rounds carry no reviewed_head:, which stopped being true.

@@ -657,4 +657,4 @@ accept B for configured prose criteria. When the PR is open, finish the `pr` act
 - A mission of the kit runs by `sdd run` in the mission's linked worktree, through the `sdd` on the
   PATH — the main checkout, which the mission does not edit; from the main checkout it stays
   forbidden. The kit's `gate_PR` leaves rc 2 when only the mutation stamp is missing, which the
-  worker reads as it reads an rc 0: the pull request is open, and its `pr` act comes next.
+  worker reads as an rc 0 with the pull request open: its `pr` act comes next.

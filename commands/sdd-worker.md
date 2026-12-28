@@ -125,7 +125,7 @@ act still passes its own `allows` call (step 3):
 
 | After | The act | Why |
 |---|---|---|
-| `run`, rc 0 | `pr` | the run opened the pull request, and its body still owes the owner the grill answers and the bots that did not review |
+| `run`, rc 0 | `pr` | with the pull request open, its body still owes the owner the grill answers and the bots that did not review; a run that reports it merged or closed has no `pr` act (below) |
 | `run` of a mission of the kit, rc 2, the pull request open and only the stamp missing | `pr` | the kit's `gate_PR` waits for the mutation stamp, which a mission's pull request of the kit merges without: the run left what an rc 0 leaves |
 | Codex `run`, rc 2 and `PR needs worker publish` | `pr` | publish under the signed `pr` act before continuing |
 | `pr` | `review` | the body is written, and the round comes next |
@@ -138,10 +138,11 @@ act still passes its own `allows` call (step 3):
 When the PR is open, require `ready <sha>` from `sdd-worker pr-ready <mission-dir> <pr>`
 on the published head before reporting merge readiness. If it reports a grade below A, resume `review`.
 For a merged PR, use `sdd close <mission>` to finish the post-merge steps.
+For a PR closed without a merge, stop and report it to the owner.
 
-A new session finds the last act of each lot in the journal's tail: a `run` with rc 0, or with
-rc 2 for a mission of the kit with only the stamp missing, and no `pr` line after it is a `pr`
-still to do, though the pull request is open and `next` says `review`. A Codex run journaled
+A new session finds the last act of each lot in the journal's tail: a `run` with rc 0 and the
+pull request open, or with rc 2 for a mission of the kit with only the stamp missing, and no `pr`
+line after it is a `pr` still to do, though the pull request is open and `next` says `review`. A Codex run journaled
 with `PR needs worker publish` also resumes at `pr`, even if `next` still finds no pull request.
 Scan the journal for unresolved merge intents and post-merge entries before calling `next`,
 even when its tail names another lot. Neither a lost merge response nor a pending
@@ -439,7 +440,8 @@ tail --pid="$pid" -f /dev/null
 Wait on that PID (`tail --pid=<pid> -f /dev/null`, or a monitor whose condition is
 `! kill -0 <pid>`), never on `pgrep -f`, which matches its own command line (M23). Then read the
 final `sdd run rc=` line of the log retained for this invocation.
-An rc 0 is the pull request open; an rc 2 is a human step the runner
+An rc 0 is a complete pipeline, and its last lines say whether the pull request is open, merged or
+closed (**The transitions**); an rc 2 is a human step the runner
 names, except the rc 2 of a mission of the kit with the pull request open and only the stamp
 missing, which goes on as an rc 0 does (**A mission of the kit**). On `PR needs worker publish`,
 continue at the signed `pr` act. An rc 3 is an escalation the runner already paged, with the
