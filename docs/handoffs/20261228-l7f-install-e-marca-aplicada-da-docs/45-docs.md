@@ -15,8 +15,8 @@ gate: Em `1b738cd95dd5bd94069297ccf8c9e39ed32a797f`, `npm_config_update_notifier
 ## TL;DR
 
 O README orienta a revisão de `TEST_CMD` e `READ_EXTRA` na primeira instalação. A ADR 0019 aponta para a decisão vigente e o KAIZEN_LOG registra as comparações das fixtures.
-O checklist traz uma proposta para a seção 2 de `.claude/rules/anatomia-do-agente.md`, a ser aplicada por pessoa autorizada no PR.
-O publisher leva a proposta completa ao PR e conserva os dois achados de documentação já registrados na fila.
+A proposta para a seção 2 de `.claude/rules/anatomia-do-agente.md` foi aplicada em `de355ef3`, que também fechou os dois achados de prosa da REVIEW.
+O PR cita a redação aplicada para o dono conferir.
 
 ## Estado do repo
 
@@ -61,8 +61,8 @@ O publisher leva a proposta completa ao PR e conserva os dois achados de documen
 ## Boot da próxima fase
 
 1. Leia o checklist acima, a seção de texto proposto e as escolhas do grill em [00-missao.md](00-missao.md).
-2. Rode `bash bin/sdd why 20261228-l7f-install-e-marca-aplicada-da-docs DOCS` na raiz. A conclusão deve listar a proposta para `.claude/rules/anatomia-do-agente.md`.
-3. Monte o corpo do PR a partir de [templates/pr-body.md](../../../templates/pr-body.md). Leve a localização e o trecho integral da anatomia ao checklist humano. Preserve a proposta após a aplicação.
+2. Rode `bash bin/sdd why 20261228-l7f-install-e-marca-aplicada-da-docs DOCS` na raiz. A conclusão deve ser `drift checklist complete`, sem linha `⛔`.
+3. Monte o corpo do PR a partir de [templates/pr-body.md](../../../templates/pr-body.md). Cite a localização e o trecho da anatomia aplicado em `de355ef3` para o dono conferir.
 
 ## Pendências / Decisions for a Human
 
@@ -87,10 +87,10 @@ In `.claude/rules/anatomia-do-agente.md`, after `as regras da varredura (`mut_RU
 
 ## Achados fora de escopo
 
-A seção aberta de [TODO.md](../../../TODO.md) contém as duas entradas da REVIEW verificadas nesta fase. Ambas têm título, local, símbolo, direção, fonte e autoria. Os três itens com recibo seguem na fila até a limpeza pós-merge.
+A seção aberta de [TODO.md](../../../TODO.md) contém as duas entradas da REVIEW verificadas nesta fase. Ambas têm título, local, símbolo, direção, fonte e autoria. Os cinco itens com recibo seguem na fila até a limpeza pós-merge.
 
-- **A orientação de aplicação da DOCS omite o commit do checklist** · `templates/pr-body.md:57` (`45-docs.md`).
-- **A documentação de READ_EXTRA generaliza a grafia com HOME** · `config/schema.md:197` (`authorizations and reports`).
+- **A orientação de aplicação da DOCS omite o commit do checklist** · `templates/pr-body.md:57` (`45-docs.md`) · conserto `de355ef3`, recibo `0c5c8bfd`.
+- **A documentação de READ_EXTRA generaliza a grafia com HOME** · `config/schema.md:197` (`authorizations and reports`) · conserto `de355ef3`, recibo `0c5c8bfd`.
 - **O `⛔` que o humano aplica não tem grafia que o `gate_DOCS` aceite, e a DOCS roda de novo** · conserto `be8a05e9`, recibo `3a58d5ec`.
 - **O `sdd install` grava um `TEST_CMD` vermelho num repo Node sem script `test`** · conserto `f85c02d3`, recibo `77248348`.
 - **O `sdd install` deixa vazio o `READ_EXTRA` que o `sdd preflight` pede logo em seguida** · conserto `f85c02d3`, recibo `77248348`.

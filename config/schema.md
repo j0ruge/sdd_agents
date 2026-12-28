@@ -219,9 +219,9 @@ READ_EXTRA="$HOME/.claude/skills/ticket $HOME/.claude/skills/qa-report $HOME/.cl
 The skill's references live under `~/.claude/`, outside the target repo, and under
 `--permission-mode acceptEdits --allowedTools Bash` the harness denies a `Read` there. Measured in
 the window of `bad6168`: the REVIEW of one target had 30 `Read`s of the `codereview` skill's
-references denied, and a TICKET stopped `blocked` until the operator widened the settings by hand. The kit cannot
-know where a machine keeps its skills, so it grants nothing beyond its own templates (ADR 0019 §2),
-and each project declares what its phases need.
+references denied, and a TICKET stopped `blocked` until the operator widened the settings by hand. The runner
+grants nothing beyond the kit's templates and what `READ_EXTRA` declares. The first install seeds
+that key with what it finds on this machine (ADR 0041), and the project owns it from then on.
 
 Declare the **skill's own directory**, and for a plugin the **parent without the version**
 (`…/plugins/cache/<marketplace>/<plugin>`): the cache path carries the version, and it changed from

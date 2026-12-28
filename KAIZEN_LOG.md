@@ -19,7 +19,8 @@ Missão `20261228-l7f-install-e-marca-aplicada-da-docs`.
 O sensor de preflight cobre a cadeia de scripts, a validação do manifesto e o alcance da leitura.
 A orientação de aplicação está no [modelo do PR](templates/pr-body.md), no
 [publisher](agents/sdd-publisher.md) e no [pipeline](docs/pipeline.md). O procedimento que a QA
-percorreu inclui o commit do checklist. A revisão deixou a explicitação desse passo na fila.
+percorreu inclui o commit do checklist. A revisão apontou que o texto omitia esse passo, e
+`de355ef3` o explicitou nos três destinos.
 
 [EXEC](docs/handoffs/20261228-l7f-install-e-marca-aplicada-da-docs/20-handoff-exec.md) ·
 [QA](docs/handoffs/20261228-l7f-install-e-marca-aplicada-da-docs/30-handoff-qa.md) ·
