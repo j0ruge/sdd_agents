@@ -62,7 +62,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **O exemplo de F no chapéu de QA passa no lint e falha ao executar o Check** —
   `agents/sdd-qa.md:140` (`bash tests/journey.sh`) — o esperado do exemplo fica fora das crases. A célula em `done`
   passa em `--check`, mas `--green` dá rc 1 antes de executar o comando. Direção: mostrar um Check executável com
-  a regressão e a jornada e verificar a célula no leitor.
+  a regressão e a jornada e verificar a célula no leitor. RESOLVED by 6e18dadf
   Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r5.md`
   — descoberto por `sdd-reviewer` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
@@ -71,7 +71,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `README.md`) só mudam quando alguém lembra. Direção: conferência periódica, com aviso quando vencer (proposta: a cada
   30 dias, pelo `sdd health`), que lista o que tem versão nova. Atualizar um de cada vez, lendo o que mudou, com a
   suíte e o `sdd health` verdes antes e depois, e com a versão anterior guardada para voltar.
-  — descoberto por `Claude`, a pedido do dono (2026-12-24)
+  RESOLVED by 6e18dadf — descoberto por `Claude`, a pedido do dono (2026-12-24)
 
 - [ ] **O worker não ignora disposições em cercas recuadas** — `bin/sdd-worker:1880` (`review_dispositions`) —
   No mawk, o leitor deixa espaços antes do delimitador recuado. Pode tratar exemplo como evidência de revisão.
@@ -85,7 +85,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   No EXEC, o mesmo `uv run pytest -q` passou 18.806 e falhou nos quatro testes de sockets locais.
   Direção: oferecer ao EXEC um modo de repetir apenas o `TEST_CMD` pelo sandbox já usado pelos gates.
   Aceite: reproduzir a suíte no EXEC e no preflight com a opção ligada e medir o comportamento com ela desligada.
-  — pedido do dono na S11 do `ui24_agent` (2026-12-12)
+  RESOLVED by 6e18dadf — pedido do dono na S11 do `ui24_agent` (2026-12-12)
 
 ### Saída humana e cosmética
 
@@ -127,7 +127,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `.sdd/config.sh` (`writes: ""` é escrever em qualquer lugar) e o formato da nota (`agents/sdd-executor.md:217`).
   A segunda, com o `sdd-executor.md`, deu zero. Direção: o § 5 e o `templates/plano.md:9` dão à sessão do teste
   a definição do executor e dizem o que o runner já faz. Vizinho do item do critério c, que é outro defeito.
-  — por `claude` em `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
+  RESOLVED by 6e18dadf — por `claude` em `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
 
 - [ ] **O Check pela marca `✓` conta linhas, e não casos, e fica vermelho quando o runner pinta a marca** —
   `tests/check-checkpoint.sh:258` (`DECLARED LIMITS of the pass mark`) — a regra 2 aceita
@@ -202,7 +202,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   token de um teste e as notas de sabotagem os citaram. O Check do R1 passa o pré-scan de segredos sobre o
   diff da missão, notas inclusive: voltou a `0 3`, o R2 marcou o R1 `blocked` e o run saiu com rc 3.
   Direção: descrever a linha posta de volta, sem citá-la, quando ela é o que um scanner do Check lê — found by
-  `Claude` (2026-12-08)
+  `Claude` (2026-12-08) · RESOLVED by 6e18dadf
 - [ ] **O `publish_grill` do worker é barrado pelo Claude Code por causa do `rm`** — `commands/sdd-worker.md:556`
   (`rm -f -- "$body"`) — rodado num `bash -c`, o bloco foi recusado pela checagem de remoção do Claude Code
   ("passes a shell -c script that runs rm"), e o corpo de JRC-Brasil/expiry_guardian#29 não saiu. Funcionou
