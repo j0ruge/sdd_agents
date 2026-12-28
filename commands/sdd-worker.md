@@ -108,12 +108,12 @@ again to explain a stop.
 4. The act, as the section below writes it.
 5. One line in `<campaign-dir>/journal.md`, append-only: `- <instant> · <lot> · <act> · <outcome>`,
    the instant from `date '+%Y-%m-%d %H:%M'` run in the same batch of commands, never from memory.
-   Never in the checkout the `sdd` on the PATH resolves to while an `sdd run` is alive, and no other
-   file of the campaign directory either: a run of a mission of the kit executes that checkout itself
-   and arms its kit guard on it (`kit_guard_arm`), so a line appended there stops the run with
-   `KIT-TOUCHED`, rc 3. A target's run uses a pinned copy, but its linked agents read that checkout. The
-   kit's own campaign is in that checkout when its directory is passed there: while a run you
-   launched is alive, keep its lines outside that checkout and append them once the run has ended.
+   While `sdd run` is alive, keep the campaign files untouched in both the checkout the `sdd` on the
+   PATH resolves to and the checkout where the mission runs. A kit mission arms `kit_guard_arm` on
+   the kit checkout, where an append can cause `KIT-TOUCHED`, rc 3. In a target project, an append
+   in the mission checkout can stop a phase for writing outside its allowed paths.
+   If the campaign shares either checkout, keep the lines outside both checkouts and append them
+   after the run ends, preserving their timestamps, order and outcomes.
 6. Back to 1, and after every wait too: a ceiling or a delegation read before a wait does not hold
    after it.
 
@@ -125,7 +125,7 @@ act still passes its own `allows` call (step 3):
 
 | After | The act | Why |
 |---|---|---|
-| `run`, rc 0 | `pr` | the run opened the pull request, and its body still owes the owner the grill answers and the bots that did not review |
+| `run`, rc 0 | `pr` | with the pull request open, its body still owes the owner the grill answers and the bots that did not review; a run that reports it merged or closed has no `pr` act (below) |
 | `run` of a mission of the kit, rc 2, the pull request open and only the stamp missing | `pr` | the kit's `gate_PR` waits for the mutation stamp, which a mission's pull request of the kit merges without: the run left what an rc 0 leaves |
 | Codex `run`, rc 2 and `PR needs worker publish` | `pr` | publish under the signed `pr` act before continuing |
 | `pr` | `review` | the body is written, and the round comes next |
@@ -134,7 +134,15 @@ act still passes its own `allows` call (step 3):
 | follow-up PR with `review=pending` | `review` on that PR, then `merge` under its own gates | the mission PR's review does not cover the follow-up |
 | every wait: the owner's yes, a bot, a deadline, a run | step 1, `budget` | the ceiling read before the wait, and the delegation, may have moved since |
 
-A new session finds the last act of each lot in the journal's tail: a `run` with rc 0, or with
+`pipeline complete` reports the current PR state. The runner can accept B for configured prose criteria.
+When the PR is open, require `ready <sha>` from `sdd-worker pr-ready <mission-dir> <pr>`
+on the published head before reporting merge readiness. If it reports a grade below A, resume `review`.
+For a merged PR, use `sdd close <mission>` to finish the post-merge steps. It is the owner's act, in no
+level: ask for an explicit yes first, because with a Jira issue still open it authorizes the transition.
+Under Codex it refuses that case, and the owner closes the issue.
+For a PR closed without a merge, stop and report it to the owner.
+
+A new session finds the last act of each lot in the journal's tail: a `run` with rc 0 (PR open), or with
 rc 2 for a mission of the kit with only the stamp missing, and no `pr` line after it is a `pr`
 still to do, though the pull request is open and `next` says `review`. A Codex run journaled
 with `PR needs worker publish` also resumes at `pr`, even if `next` still finds no pull request.
@@ -434,7 +442,8 @@ tail --pid="$pid" -f /dev/null
 Wait on that PID (`tail --pid=<pid> -f /dev/null`, or a monitor whose condition is
 `! kill -0 <pid>`), never on `pgrep -f`, which matches its own command line (M23). Then read the
 final `sdd run rc=` line of the log retained for this invocation.
-An rc 0 is the pull request open; an rc 2 is a human step the runner
+An rc 0 is a complete pipeline, and its last lines say whether the pull request is open, merged or
+closed (**The transitions**); an rc 2 is a human step the runner
 names, except the rc 2 of a mission of the kit with the pull request open and only the stamp
 missing, which goes on as an rc 0 does (**A mission of the kit**). On `PR needs worker publish`,
 continue at the signed `pr` act. An rc 3 is an escalation the runner already paged, with the
@@ -620,7 +629,8 @@ review_scope() (
 Only rc 0 selects a round. Its first line is the verified PR head and its second is the
 `sdd review-base` verdict. On rc 3, read GitHub again through the loop before acting. The
 `CONFLICTING` path uses the PR's base and the existing integration rules. On a merge conflict,
-follow the `conflict` stop below, including its exception for the findings file and its ratchet.
+follow the `conflict` stop below, including the findings file and its ratchet and the bounded
+F6 exception under The five stops.
 On `integrated <sha>`, or after finishing a merge with only those allowed conflicts, run
 `TEST_CMD`. Publish the integrated head to the PR branch only if the suite passes. Return through
 the loop and measure scope again on the published head before making a round. A failed fetch or
@@ -679,7 +689,10 @@ its frontmatter, the `git rev-parse HEAD` the round read, and the suite's result
 and one whose grade table leaves out the row of any of its eight criteria.
 The runner's REVIEW rounds write `reviewed_head:` too, but a commit after it outside the mission
 folder (the DOCS phase's) leaves `pr-ready` waiting for this one. Fix what the round finds and review
-again, until every criterion is A. Commit and push the round.
+again, until every criterion is A. Fix a LOW with a demonstrable incorrect result for a specific
+input in the current round with a regression test. Do not open a round solely for that LOW.
+Defer prose-only and record-only LOWs. Apply the findings admission rule to cases that affect
+no real project. Commit and push the round.
 After pushing the round, request `@codex review` on the published head, wait for its receipt and the other bot reviews, then read the findings.
 If a disposition commit changes only the mission folder, push it, request `@codex review` again, wait for reviews on that head and reread the findings before `review-ci`.
 If any commit after `reviewed_head` touches a path outside the mission folder, restart the review round as for a code fix, with the new head as its input.
@@ -687,11 +700,16 @@ If any commit after `reviewed_head` touches a path outside the mission folder, r
 Inventory the findings with `sdd-worker review-findings <mission-dir> <pr>`.
 Fix what the bots find in code and restart the review round on the new head.
 Record dispositions in the round and account for any resulting commits as described above.
+Before asking the worker to reply, verify that the disposition commit fixes each bot finding
+eligible for an automatic reply. Clarify any disposition that leaves the fix in doubt before
+invoking the write.
 Run `sdd-worker review-findings <mission-dir> <pr> --resolve` from the clean published checkout
 and wait for the bots' responses. The verb uses the published round to reply with the fix commit.
 It fetches the thread again and checks the unchanged finding, the exact worker reply and the
 open PR head before resolving the thread, including when reusing a reply from a previous attempt.
-It reads the resolution back and only handles a single bot finding with no other reply.
+It reads the resolution back. For a thread already closed by another identified account, it can
+post and verify a reply when the PR author is authenticated and the single bot finding is still
+the only comment. The thread stays closed.
 Its final decision uses a fresh inventory of reviews and threads on the open PR head.
 Leave human, unhandled and ambiguous threads for the authorized reviewer. On unreadable evidence,
 an unverified write or remaining findings, record the reason and stop the act.
@@ -910,6 +928,10 @@ twice.
 1. **`no-receipt`**: no Codex receipt for the head 60 minutes after the explicit `@codex review`.
 2. **`below-a`**: a criterion still graded below A when a positive `REVIEW_MAX_ITER` in the mission checkout is reached, or when the findings leave no actionable change for another round. By default review has no round ceiling. Recheck budget before each round.
 3. **`conflict`**: a merge conflict with the base outside the findings file and its ratchet.
+   The additional exception covers only the F6 row of `docs/superpowers/specs/2026-09-23-a-gaveta-do-kit.md`.
+   Merge that row by union only when it preserves the facts and pending work from both sides.
+   Record the F6 resolution in the merge commit and the journal.
+   Ambiguity, information loss or a conflict outside these exceptions still stops the act.
 4. **`mission-ceiling`**: the saved `sdd run` diagnostic names `mission-ceiling` (the mission spent its `BUDGET_MISSION_USD`); or `sdd-worker budget` answered `no mission cap — …`, the config of the campaign's checkout or of a mission's worktree sets that key over the signed cap, or the delegation signs a mission cap of zero, which the runner reads as no ceiling, or one below one cent.
 5. **`campaign-ceiling`**: `sdd-worker budget` leaves rc 1 on its `campaign US$ <spent> of <ceiling>` or `campaign known US$ <spent> of <ceiling>` line when the measured spend reached the ceiling.
 

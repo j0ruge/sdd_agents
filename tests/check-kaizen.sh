@@ -1066,12 +1066,16 @@ loud_stub() {
     > "$OUTSIDE/stub/claude"
   chmod +x "$OUTSIDE/stub/claude"
 }
-# gh answers `gh pr view <url> --json url,state,headRefOid` — the url, OPEN, and the HEAD of the
-# repository it runs in, which is the head of the mission there: the PR carries what the mission closed.
+# gh answers `gh pr view <url> --json url,state,headRefOid` with the url, fixture state and
+# mission HEAD.
 gh_stub_confirms_pr() {
   cat > "$OUTSIDE/stub/gh" <<'STUB'
 #!/usr/bin/env bash
-if [ "$1" = "pr" ] && [ "$2" = "view" ]; then printf '%s\nOPEN\n' "$3"; git rev-parse HEAD; exit 0; fi
+if [ "$1" = "pr" ] && [ "$2" = "view" ]; then
+  printf '%s\n' "$3" "${FIXTURE_PR_STATE:-OPEN}"
+  git rev-parse HEAD
+  exit 0
+fi
 exit 1
 STUB
   chmod +x "$OUTSIDE/stub/gh"
@@ -1326,6 +1330,8 @@ assert_eq "the end of sdd run names sdd close as the step after the merge" "1" \
 status_out="$( cd "$FIX" && "$KSDD" status 20260102-donemission 2>&1 )"; rc=$?
 assert_eq "sdd status of a complete mission names sdd close as the step after the merge" "0 1" \
   "$rc $(grep -cF 'after the merge: sdd close 20260102-donemission —' <<< "$status_out")"
+assert_eq "the all-A round with an open PR guides both commands to readiness" "1 1" \
+  "$(grep -cF 'pipeline complete — PR open. For delegated merge, check pr-ready' <<< "$out") $(grep -cF 'pipeline complete — PR open. For delegated merge, check pr-ready' <<< "$status_out")"
 assert_eq "and reminds: missions accumulated on the current kit without a verdict" "yes" \
   "$(grep -q "autonomy series: 3 mission(s) on kit aaa1111 without a verdict" <<< "$out" && echo yes || echo no)"
 assert_eq "pointing at sdd kaizen, from a linked worktree of the kit" "yes" \
@@ -1364,6 +1370,46 @@ out="$( cd "$FIX" && SDD_STATE_DIR="$OUTSIDE/empty" "$KSDD" run 20260102-donemis
 assert_eq "with an empty ledger the pipeline still completes (rc 0)" "0" "$rc"
 assert_eq "and the reminder stays silent" "no" \
   "$(grep -q 'autonomy series:' <<< "$out" && echo yes || echo no)"
+
+# Keep r1 at A and publish a newer round accepted by the runner's prose floor.
+sed '/^| Documentation |/ s/| A |/| B |/' "$DMDIR/40-review-r1.md" > "$DMDIR/40-review-r2.md"
+git -C "$FIX" add -- "$DMDIR/40-review-r2.md" &&
+  git -C "$FIX" commit -qm "test: a newer round with documentation at B" || exit 1
+
+below_a=""
+strict_status="$( cd "$FIX" && REVIEW_PROSE_MIN_GRADE=A "$KSDD" status 20260102-donemission 2>&1 )"
+if ! grep -qF '40-review-r2.md: Documentation = B' <<< "$strict_status"; then
+  below_a="the A floor did not reject the newer B round: $strict_status"$'\n'
+fi
+for verb in run status; do
+  out="$( cd "$FIX" && REVIEW_PROSE_MIN_GRADE=B "$KSDD" "$verb" 20260102-donemission 2>&1 )"; rc=$?
+  completion="$(grep -F 'pipeline complete' <<< "$out")"
+  if [ "$rc" != 0 ] || [ "$(grep -c . <<< "$completion")" != 1 ] ||
+     ! grep -qF 'PR open. For delegated merge, check pr-ready on the published head' <<< "$completion" ||
+     ! grep -qF 'If the latest review is below A, resume review.' <<< "$completion" ||
+     grep -qF 'only the merge is left' <<< "$out" ||
+     ! grep -qF 'after the merge: sdd close 20260102-donemission —' <<< "$out" ||
+     { [ "$verb" = run ] && ! grep -qF 'autonomy series: 3 mission(s) on kit aaa1111 without a verdict' <<< "$out"; }; then
+    below_a+="$verb (rc $rc): $out"$'\n'
+  fi
+done
+assert_eq "run and status point to review below A" "" "$below_a"
+
+for pr_state in MERGED CLOSED; do
+  state_mismatch=""
+  for verb in run status; do
+    out="$( cd "$FIX" && FIXTURE_PR_STATE="$pr_state" REVIEW_PROSE_MIN_GRADE=B "$KSDD" "$verb" 20260102-donemission 2>&1 )"; rc=$?
+    if [ "$rc" != 0 ] ||
+       ! grep -qF "pipeline complete — PR ${pr_state,,}." <<< "$out" ||
+       grep -qiE 'PR open|pr-ready|resume review' <<< "$out" ||
+       { [ "$verb" = status ] && ! grep -qF "PR ${pr_state,,}: https://example.com/pr/1" <<< "$out"; } ||
+       { [ "$pr_state" = MERGED ] && ! grep -qF 'sdd close 20260102-donemission' <<< "$out"; } ||
+       { [ "$verb" = run ] && ! grep -qF 'autonomy series: 3 mission(s) on kit aaa1111 without a verdict' <<< "$out"; }; then
+      state_mismatch+="$verb (rc $rc): $out"$'\n'
+    fi
+  done
+  assert_eq "run and status reflect the ${pr_state,,} PR" "" "$state_mismatch"
+done
 
 echo "== reminder: outside the kit it tells the truth about the judge =="
 # The reminder counts THIS repo's missions and then used to send every reader, from every repo, to

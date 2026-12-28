@@ -412,6 +412,13 @@ item que falha. A rodada mais nova exige A em todos os critérios. Pela
 marcado com ⛔ na checklist da DOCS deve constar no local indicado do documento nesse HEAD.
 Se a redação aprovada mudar, atualize a proposta. Conserve-a no corpo do PR depois de aplicar.
 [Requisitos do merge delegado](../../docs/worker.md#pull-request-readiness).
+
+O runner aceita o piso configurado para critérios de prosa. Quando `sdd run` e `sdd status`
+chegam a `pipeline complete`, dizem o estado real do PR. Com o PR aberto, mandam consultar
+`pr-ready` no HEAD publicado, e a rodada mais nova abaixo de A devolve a sessão ao ato `review`.
+O `pr-ready` só conta como tratado o thread resolvido pela conta do autor do PR ou com resposta
+dela depois do achado. Resolvido por outra conta sem essa resposta, ele recusa e nomeia o thread.
+
 Desde `20261121-l4-preflight-health-e-sensores` o `sdd preflight` deixa de afirmar o que não
 mediu. A sonda do `Bash` dá `ok` pelo `tool_result` de uma chamada `Bash` que carrega o marcador,
 nunca pela resposta, e o stream que o `jq` não lê tem motivo próprio. O mesmo stream lista os hooks
@@ -730,12 +737,18 @@ o stream mais novo como em curso), e o journal ganhou a linha `LEFTOVER <X> stre
 antes da sessão nova que abre sobre essa sobra (no `run_phase`, nunca no retry, que não leva o
 bloco); `QA_MAX_ITER`/`REVIEW_MAX_ITER`; `--max-budget-usd` por
 fase (`phase_budget_usd`).
-O merge do PR é humano. Se a QA for a próxima fase e o app não responder, `sdd status` manda
+O merge do PR é do humano, que pode delegá-lo numa campanha. Se a QA for a próxima fase e o app não responder, `sdd status` manda
 restaurá-lo e distingue o handoff `done` em disco da e2e que não pôde revalidar.
 Ao terminar a corrida, `sdd run` e `sdd status` indicam `sdd close` após o merge, com ou sem JIRA.
 De volta à base limpa, o fechamento lista as resoluções comprovadas sem remover itens.
 Se confirmou o PR como `MERGED` e a URL termina com o número do PR, também lista as linhas
 versionadas que ainda o dão como aberto, fora dos handoffs, sem editar os arquivos.
+
+No merge delegado, a sessão exige `ready <sha>` de `sdd-worker pr-ready` no HEAD publicado.
+Durante o run, ela preserva os arquivos da campanha tanto no checkout do kit no PATH quanto no
+checkout da missão. Se o diário estiver numa dessas árvores, guarda as linhas fora das duas e as
+anexa depois que o processo termina, com os instantes, a ordem e os resultados originais.
+
 Desde a auditoria: teto por missão
 (`BUDGET_MISSION_USD`, com zero numérico desabilitando e todo valor positivo sendo aplicado),
 `ON_ESCALATION_CMD` em todo rc 3 depois da tentativa de escrita durável, limitado a cinco segundos

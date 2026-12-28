@@ -1745,6 +1745,7 @@ gh_pr_reviews() {
 
 REVIEW_PAGE_JQ='
   def node_id: type == "string" and test("^[A-Za-z0-9_+/=-]+$");
+  def account_login: type == "string" and test("^[A-Za-z0-9_-]+(\\[bot\\])?$");
   def count: type == "number" and . >= 0 and floor == .;
   def connection: (.totalCount | count) and (.nodes | type) == "array" and
     (.pageInfo.hasNextPage | type) == "boolean" and
@@ -1755,18 +1756,20 @@ REVIEW_PAGE_JQ='
 
 # Re-read a long thread by ID and require the original prefix so a moved snapshot fails closed.
 gh_review_comments() {
-  local root="$1" thread="$2" id total resolved query page page_count more next
+  local root="$1" thread="$2" id total resolved resolver query page page_count more next
   local cursor="" seen=0 pages=""
   local -a args
-  read -r id total resolved <<< "$(jq -r '[.id,.comments.totalCount,.isResolved] | @tsv' <<< "$thread")"
-  query='query($thread:ID!,$cursor:String){node(id:$thread){... on PullRequestReviewThread{id isResolved'
+  read -r id total resolved resolver <<< "$(jq -r \
+    '[.id,.comments.totalCount,.isResolved,(.resolvedBy.login // "")] | @tsv' <<< "$thread")"
+  query='query($thread:ID!,$cursor:String){node(id:$thread){... on PullRequestReviewThread{id isResolved resolvedBy{login}'
   query+=' comments(first:100,after:$cursor){totalCount pageInfo{hasNextPage endCursor} nodes{id body author{login __typename}}}}}}'
   while :; do
     args=(api graphql -f "query=$query" -f "thread=$id")
     if [ -n "$cursor" ]; then args+=(-f "cursor=$cursor"); fi
     if ! gh_at "$root" "${args[@]}" ||
-       ! page="$(jq -ces --arg id "$id" --argjson total "$total" --argjson resolved "$resolved" "$REVIEW_PAGE_JQ"'
-          | .data.node | select(.id == $id and .isResolved == $resolved)
+       ! page="$(jq -ces --arg id "$id" --argjson total "$total" --argjson resolved "$resolved" \
+         --arg resolver "$resolver" "$REVIEW_PAGE_JQ"'
+          | .data.node | select(.id == $id and .isResolved == $resolved and (.resolvedBy.login // "") == $resolver)
           | .comments | select(connection and .totalCount == $total and all(.nodes[]; comment))
         ' 2>/dev/null <<< "$GH_OUT")"; then
       gh_unread "gh api graphql (comments of review thread $id) failed or answered an invalid page"; return 3
@@ -1794,32 +1797,36 @@ gh_review_comments() {
 }
 
 gh_review_threads() {
-  local root="$1" repo="$2" pr="$3" query page page_total count more next
-  local cursor="" total=-1 seen=0 pages=""
+  local root="$1" repo="$2" pr="$3" query page page_total count more next page_author
+  local cursor="" total=-1 seen=0 pages="" pr_author=""
   local long_threads thread full expanded=""
   local -a args
   query='query($cursor:String){repository(owner:"'"${repo%%/*}"'",name:"'"${repo#*/}"'"){pullRequest(number:'"$pr"'){'
-  query+='reviewThreads(first:100,after:$cursor){totalCount pageInfo{hasNextPage endCursor}'
-  query+=' nodes{id isResolved comments(first:2){totalCount nodes{id body author{login __typename}}}}}}}}'
+  query+='author{login} reviewThreads(first:100,after:$cursor){totalCount pageInfo{hasNextPage endCursor}'
+  query+=' nodes{id isResolved resolvedBy{login} comments(first:2){totalCount nodes{id body author{login __typename}}}}}}}}'
   while :; do
     args=(api graphql -f "query=$query")
     if [ -n "$cursor" ]; then args+=(-f "cursor=$cursor"); fi
     if ! gh_at "$root" "${args[@]}" ||
        ! page="$(jq -ces "$REVIEW_PAGE_JQ"'
-      | .data.repository.pullRequest.reviewThreads
+      | .data.repository.pullRequest as $pr
+      | select($pr.author.login | . == null or account_login)
+      | $pr.reviewThreads
       | select(connection and
           all(.nodes[]; (.id | node_id) and (.isResolved | type) == "boolean" and
+            (.resolvedBy.login | . == null or account_login) and
             ((.isResolved and (has("comments") | not)) or ((.comments.totalCount | count) and .comments.totalCount > 0 and
               (.comments.nodes | type) == "array" and
               (.comments.nodes | length) == ([.comments.totalCount, 2] | min) and
-              all(.comments.nodes[]; comment)))))' 2>/dev/null <<< "$GH_OUT")"; then
+              all(.comments.nodes[]; comment)))))
+      | . + {prAuthor: ($pr.author.login // "")}' 2>/dev/null <<< "$GH_OUT")"; then
       gh_unread "gh api graphql (review threads of #$pr) failed or answered an invalid page"; return 3
     fi
-    read -r page_total count more next <<< "$(jq -r '
-      [.totalCount, (.nodes | length), .pageInfo.hasNextPage, (.pageInfo.endCursor // "-")] | @tsv' <<< "$page")"
-    if [ "$total" -eq -1 ]; then total="$page_total"; fi
+    read -r page_total count more next page_author <<< "$(jq -r '
+      [.totalCount, (.nodes | length), .pageInfo.hasNextPage, (.pageInfo.endCursor // "-"), .prAuthor] | @tsv' <<< "$page")"
+    if [ "$total" -eq -1 ]; then total="$page_total"; pr_author="$page_author"; fi
     seen=$((seen + count))
-    if [ "$page_total" -ne "$total" ] || [ "$seen" -gt "$total" ] ||
+    if [ "$page_total" -ne "$total" ] || [ "$page_author" != "$pr_author" ] || [ "$seen" -gt "$total" ] ||
        { [ "$more" = true ] && { [ "$count" -eq 0 ] || [ "$seen" -eq "$total" ] || [ "$next" = "$cursor" ]; }; }; then
       gh_unread "gh api graphql answered inconsistent review thread pages for #$pr"; return 3
     fi
@@ -1831,6 +1838,7 @@ gh_review_threads() {
      ! GH_THREADS="$(jq -ces 'add | select((map(.id) | unique | length) == length)' <<< "$pages")"; then
     gh_unread "gh api graphql answered incomplete or duplicate review thread pages for #$pr"; return 3
   fi
+  GH_PR_AUTHOR="$pr_author"
   long_threads="$(jq -c '.[] | select(.comments.totalCount > 2)' <<< "$GH_THREADS")" || return 3
   if [ -z "$long_threads" ]; then return 0; fi
   while IFS= read -r thread; do
@@ -1968,7 +1976,7 @@ review_acknowledged_finding() {
 review_findings_ready() {
   local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" dir="$6" request items item record id open total original
   local claims missing_comment history="${7:-}"
-  local followups followup login=""
+  local followups followup thread_without_author login=""
   request="$(jq -r '[.[] | select(.activeRequest)][0] | if . == null then "" else "\(.author) (review \(.id))" end' <<< "$GH_REVIEWS")"
   if [ -n "$request" ]; then printf 'not-ready findings: changes requested by %s\n' "$request"; return 1; fi
   items="$(jq -c '.[] | select(.finding)' <<< "$GH_REVIEWS")"
@@ -2034,6 +2042,14 @@ review_findings_ready() {
       fi
     done <<< "$followups"
   done <<< "$items"
+  thread_without_author="$(jq -r --arg author "$GH_PR_AUTHOR" '
+    first(.[] | select(.isResolved and ($author == "" or
+      (.resolvedBy.login != $author and (any(.comments.nodes[1:][]?; .author.login == $author) | not)))) | .id)
+    // empty
+  ' <<< "$GH_THREADS")" || return 3
+  if [ -n "$thread_without_author" ]; then
+    printf 'not-ready threads: resolved thread %s has no verified PR author participation\n' "$thread_without_author"; return 1
+  fi
 }
 
 review_reply_body() {
@@ -2048,10 +2064,12 @@ review_reply_login() {
 }
 
 review_thread_stage() {
-  jq -r --argjson before "$1" --arg login "$2" --arg body "$3" '
+  jq -r --argjson before "$1" --arg login "$2" --arg body "$3" --arg author "$GH_PR_AUTHOR" '
     map(select(.id == $before.id))[0]
     | if . == null then "changed"
-      elif .isResolved then "resolved"
+      elif $before.isResolved and
+        (.isResolved != true or $author != $login or .resolvedBy.login != $before.resolvedBy.login) then "changed"
+      elif .isResolved and ($before.isResolved | not) then "resolved"
       elif .comments.nodes[0] != $before.comments.nodes[0] then "changed"
       elif .comments.totalCount == 1 then "new"
       elif .comments.totalCount == 2 and
@@ -2068,11 +2086,16 @@ review_pr_still_open() {
 }
 
 review_resolve_thread() {
-  local root="$1" repo="$2" pr="$3" head="$4" login="$5" record="$6" sha="$7" id body stage
-  id="$(jq -r .id <<< "$record")"
+  local root="$1" repo="$2" pr="$3" head="$4" login="$5" record="$6" sha="$7" id closed body stage
+  read -r id closed <<< "$(jq -r '[.id,.isResolved] | @tsv' <<< "$record")"
   body="$(review_reply_body "$sha" "$record")"
+  if [ "$closed" = true ]; then
+    [ "$login" = "$GH_PR_AUTHOR" ] || return 0
+    gh_review_threads "$root" "$repo" "$pr" || return $?
+  fi
   stage="$(review_thread_stage "$record" "$login" "$body")" || return 3
-  if [ "$stage" = resolved ] || [ "$stage" = changed ]; then return 0; fi
+  if [ "$stage" = resolved ] || [ "$stage" = changed ] ||
+     { [ "$closed" = true ] && [ "$stage" != new ]; }; then return 0; fi
   if [ "$stage" = new ]; then
     review_pr_still_open "$root" "$pr" "$head" || return $?
     if ! gh_at "$root" api graphql -f \
@@ -2088,9 +2111,14 @@ review_resolve_thread() {
   gh_review_threads "$root" "$repo" "$pr" || return $?
   stage="$(review_thread_stage "$record" "$login" "$body")" || return 3
   if [ "$stage" != replied ]; then
-    printf 'not-ready threads: reply or finding on thread %s changed before resolution\n' "$id"
+    if [ "$closed" = true ]; then
+      printf 'not-ready threads: could not verify reply on resolved thread %s\n' "$id"
+    else
+      printf 'not-ready threads: reply or finding on thread %s changed before resolution\n' "$id"
+    fi
     return 1
   fi
+  if [ "$closed" = true ]; then return 0; fi
   review_pr_still_open "$root" "$pr" "$head" || return $?
   if ! gh_at "$root" api graphql -f \
        'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}' -f "id=$id" ||
@@ -2144,8 +2172,14 @@ cmd_review_findings() {
       review_followup_records "$root" "$repo" "$pr" "$item" || return 3
       continue
     fi
-    if ! jq -e '.isResolved == false and .comments.totalCount <= 2 and
-      .comments.nodes[0].author.__typename == "Bot"' >/dev/null <<< "$record" ||
+    if ! jq -e --arg author "$GH_PR_AUTHOR" '
+      .comments.nodes[0].author as $bot | $bot.__typename == "Bot" and
+      (if .isResolved then
+        .comments.totalCount == 1 and $author != "" and
+        .resolvedBy.login != null and .resolvedBy.login != $author and
+        ($bot.login | test("^[A-Za-z0-9_-]+(\\[bot\\])?$")) and $bot.login != $author
+       else .comments.totalCount <= 2 end)
+    ' >/dev/null <<< "$record" ||
        ! sha="$(review_disposition_commit "$root" "$head" "$dispositions" "$record")"; then continue; fi
     if [ -z "$login" ]; then login="$(review_reply_login "$root")" || return $?; fi
     review_resolve_thread "$root" "$repo" "$pr" "$head" "$login" "$record" "$sha" || return $?

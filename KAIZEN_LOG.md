@@ -4,6 +4,26 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-27 22:44 — Prontidão com prova do autor e fim de corrida honesto
+
+Missão `20261227-l7e-threads-respondidos-e-textos-do-worker`.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| I1 · thread de bot resolvido por outra conta, sem resposta do autor do PR | aceito, rc 0 | recusado, rc 1, com o ID do thread |
+| F1 · texto final de `run` e `status` com o PR já integrado | dizia PR aberto | diz `PR merged` e indica `sdd close` |
+| Sensor das orientações, em `tests/check-worker.sh` | 342 linhas a mais que no R1, depois de sete consertos em mais de seis horas | versão do R1, com o limite declarado em três linhas |
+
+**O que o último par ensinou:** da segunda à oitava rodada, a revisão só achou defeito em cópias que
+ela mesma alterou. A regra do dono já mandava parar no terceiro conserto da mesma parte, mas o vigia da
+corrida só avisava no fim. O worker passa a ler cada rodada quando ela termina.
+
+[EXEC](docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/20-handoff-exec.md) ·
+[QA](docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/30-handoff-qa.md) ·
+[Consertos retirados](docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/checkpoint.md#consertos-retirados-do-plano-r2-a-r8)
+
+---
+
 ## 2026-12-27 06:04 — Kit fixo por chamada e suíte reaproveitada
 
 Missão `20261227-l9b-kit-fixo-e-suite-reaproveitada`.
