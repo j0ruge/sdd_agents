@@ -2922,6 +2922,24 @@ node_install() { # node_install <repo> <home> <skills root> [install options]
 }
 node_config_line() { grep -oE "^$2=\"[^\"]*\"" "$1/.sdd/config.sh"; }
 
+node_target "$FIX/node-no-home" '{"test":"true"}'
+node_no_home_rc=0
+node_no_home_out="$( cd "$FIX/node-no-home" &&
+  env -u HOME -u SDD_SKILLS_ROOT PHASE_ENGINE=claude "$SDD" install 2>&1 )" || node_no_home_rc=$?
+assert_eq "install creates a Node config without HOME and leaves reads empty" \
+  '0 / TEST_CMD="npm test" / READ_EXTRA=""' \
+  "$node_no_home_rc / $(node_config_line "$FIX/node-no-home" TEST_CMD 2>/dev/null) / $(node_config_line "$FIX/node-no-home" READ_EXTRA 2>/dev/null)"
+assert_has "install warns that skill discovery is pending when there is no skills root" \
+  'skill discovery skipped: neither HOME nor SDD_SKILLS_ROOT is set. READ_EXTRA remains empty.' "$node_no_home_out"
+
+node_target "$FIX/node-explicit-root" '{"test":"true"}'
+node_explicit_rc=0
+( cd "$FIX/node-explicit-root" &&
+  env -u HOME SDD_SKILLS_ROOT="$RX_SK8_ROOT" PHASE_ENGINE=claude "$SDD" install >/dev/null 2>&1 ) || node_explicit_rc=$?
+assert_eq "install uses an explicit skills root without HOME" \
+  "0 / READ_EXTRA=\"$RX_SK8_ROOT/plugins/cache/aa-mk/codereview\"" \
+  "$node_explicit_rc / $(node_config_line "$FIX/node-explicit-root" READ_EXTRA 2>/dev/null)"
+
 node_seed_expected='$HOME/.claude/plugins/cache/aa-mk/codereview'
 node_seed_hint="$(rx_run "$NODE_HOME" "$RX_SK8_ROOT" "")"
 assert_has "the preflight control recommends the registered plugin's parent" \
