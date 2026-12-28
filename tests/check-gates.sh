@@ -8692,14 +8692,18 @@ git clone -qs --no-checkout -b close-resolved-base "$FIX" "$close_cross_home" &&
   git -C "$close_cross_home" worktree add -q --detach "$close_cross_peer" close-resolved-base || exit 1
 close_cross_pr="docs/handoffs/$close_cross_id/50-pr.md"
 close_cross_neighbor="docs/handoffs/$close_cross_id-neighbor/50-pr.md"
+close_cross_unpublished="docs/handoffs/20260102-remote/50-pr.md"
 mkdir -p "$close_cross_peer/${close_cross_neighbor%/*}" &&
   cp "$MDIR/50-pr.md" "$close_cross_peer/$close_cross_neighbor" &&
-  git -C "$close_cross_peer" add -- "$close_cross_neighbor" &&
+  cp "$MDIR/10-ticket.md" "$close_cross_peer/${close_cross_neighbor%/*}/10-ticket.md" &&
+  git -C "$close_cross_peer" add -- "${close_cross_neighbor%/*}" &&
   git -C "$close_cross_peer" -c user.name=Fixture -c user.email=fixture@example.com commit -qm 'fixture: add the neighboring mission' || exit 1
 close_cross_neighbor_tip="$(git -C "$close_cross_peer" rev-parse HEAD)" || exit 1
 mkdir -p "$close_cross_peer/${close_cross_pr%/*}" &&
+  mkdir -p "$close_cross_peer/${close_cross_unpublished%/*}" &&
+  printf -- '---\npr_url: invalid\n---\n' > "$close_cross_peer/$close_cross_unpublished" &&
   printf -- '---\nfase: PR\npr_url: https://github.com/fixture/repo/pull/8\n---\n' > "$close_cross_peer/$close_cross_pr" &&
-  git -C "$close_cross_peer" add -- "$close_cross_pr" &&
+  git -C "$close_cross_peer" add -- "$close_cross_pr" "$close_cross_unpublished" &&
   git -C "$close_cross_peer" -c user.name=Fixture -c user.email=fixture@example.com commit -qm 'fixture: integrate the remote mission' &&
   git -C "$close_cross_peer" push -q "$CLOSE_REMOTE_DIR/origin.git" "HEAD:$close_cross_ref" || exit 1
 close_cross_tip="$(git -C "$close_cross_peer" rev-parse HEAD)" || exit 1
@@ -8748,14 +8752,67 @@ $(grep '^close-findings[.]md:' <<< "$close_cross_out")"
 if [ "$fails" = "$close_cross_fails" ]; then pass "close reads the fetched base across worktrees"; fi
 
 close_cross_calls="$CLOSE_REMOTE_DIR/close-stale.calls"
-: > "$close_cross_calls"
+close_stale_run() {
+  : > "$close_cross_calls"
+  close_cross_rc=0
+  close_cross_out="$(cd "$close_cross_stale" && CLOSE_PR_CALLS="$close_cross_calls" \
+    "$SDD" close "$1" 2>&1)" || close_cross_rc=$?
+}
+close_cross_neighbor_url=https://github.com/fixture/repo/pull/7
+git -C "$close_cross_stale" remote set-url origin "$CLOSE_REMOTE_DIR/nowhere.git" || exit 1
+sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$close_cross_stale/.sdd/config.sh"
+printf 'done\n' > "$CLOSE_CTL"
+: > "$CLOSE_ACLI_LOG"
+close_stale_run "$close_cross_id"
+assert_eq "close rejects the neighboring mission after a failed exact fetch" \
+  "rc:1 fetch:1 unresolved:1 pr: jira:0 tip:$close_cross_neighbor_tip" \
+  "rc:$close_cross_rc fetch:$(has "$close_cross_out" 'could not fetch') unresolved:$(has "$close_cross_out" 'remote lookup is inconclusive') pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
+sed -i 's/^JIRA_ENABLED=true$/JIRA_ENABLED=false/' "$close_cross_stale/.sdd/config.sh"
+close_stale_run 'neighbor'
+assert_eq "close keeps a unique local slug available when the upstream is unreachable" \
+  "rc:0 calls:$close_cross_neighbor_url" "rc:$close_cross_rc calls:$(cat "$close_cross_calls")"
+close_stale_run "$close_cross_id-neighbor"
+assert_eq "close uses a local exact match when the upstream is unreachable" \
+  "rc:0 calls:$close_cross_neighbor_url" "rc:$close_cross_rc calls:$(cat "$close_cross_calls")"
+git -C "$close_cross_stale" branch -q --unset-upstream "$CLOSE_HOME" || exit 1
+close_stale_run "$close_cross_id-neigh"
+assert_eq "close allows a unique dated abbreviation when no upstream is configured" \
+  "rc:0 calls:$close_cross_neighbor_url" "rc:$close_cross_rc calls:$(cat "$close_cross_calls")"
+git -C "$close_cross_stale" remote set-url origin "$CLOSE_REMOTE_DIR/origin.git" &&
+  git -C "$close_cross_stale" branch -q --set-upstream-to="origin/${close_cross_ref##*/}" || exit 1
+
+CLOSE_EXPECTED_PR=https://github.com/fixture/repo/pull/8 close_stale_run '20260102-remote'
+assert_eq "close refuses an exact fetched mission without a usable PR handoff" \
+  "rc:1 handoff:1 calls: tip:$close_cross_neighbor_tip" \
+  "rc:$close_cross_rc handoff:$(has "$close_cross_out" 'valid pr_url') calls:$(cat "$close_cross_calls") tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
+
+close_lookup_stub="$CLOSE_REMOTE_DIR/lookup-failure"
+close_lookup_git="$(command -v git)" || exit 1
+mkdir -p "$close_lookup_stub" || exit 1
+cat > "$close_lookup_stub/git" <<'STUB'
+#!/usr/bin/env bash
+if [ "${3:-}" = ls-tree ] && [[ "${@: -1}" == ":(literal)$CLOSE_LOOKUP_PATH" ]]; then exit 128; fi
+exec "$CLOSE_LOOKUP_GIT" "$@"
+STUB
+chmod +x "$close_lookup_stub/git" || exit 1
+PATH="$close_lookup_stub:$PATH" CLOSE_LOOKUP_GIT="$close_lookup_git" \
+  CLOSE_LOOKUP_PATH="${close_cross_pr%/*}" CLOSE_EXPECTED_PR=https://github.com/fixture/repo/pull/9 \
+  close_stale_run "$close_cross_id"
+assert_eq "close refuses to use an abbreviation when the fetched tree cannot be inspected" \
+  "rc:1 inspect:1 calls: tip:$close_cross_neighbor_tip" \
+  "rc:$close_cross_rc inspect:$(has "$close_cross_out" 'could not inspect') calls:$(cat "$close_cross_calls") tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
+
 close_cross_exact_url=https://github.com/fixture/repo/pull/8
-close_cross_rc=0
-close_cross_out="$(cd "$close_cross_stale" && CLOSE_PR_CALLS="$close_cross_calls" \
-  CLOSE_EXPECTED_PR="$close_cross_exact_url" "$SDD" close "$close_cross_id" 2>&1)" || close_cross_rc=$?
+close_stale_run "/$close_cross_id/"
 assert_eq "close resolves the exact fetched mission before local abbreviations" \
   "rc:0 tip:$close_cross_tip calls:$close_cross_exact_url" \
   "rc:$close_cross_rc tip:$(git -C "$close_cross_stale" rev-parse HEAD) calls:$(cat "$close_cross_calls")"
+close_stale_run "$close_cross_id-neigh"
+assert_eq "close allows a unique dated abbreviation after confirming exact absence on the base" \
+  "rc:0 calls:$close_cross_neighbor_url" "rc:$close_cross_rc calls:$(cat "$close_cross_calls")"
+close_stale_run 'remote-close'
+assert_eq "close rejects an ambiguous abbreviation before looking up a PR" \
+  "rc:1 ambiguous:1 calls:" "rc:$close_cross_rc ambiguous:$(has "$close_cross_out" 'is ambiguous') calls:$(cat "$close_cross_calls")"
 
 git -C "$FIX" branch -q --unset-upstream "$CLOSE_HOME" || exit 1
 sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$FIX/.sdd/config.sh"

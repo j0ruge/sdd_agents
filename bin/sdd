@@ -381,18 +381,14 @@ mission_id() {
   printf '%s\n' "$id"
 }
 
-# Accepts the full name (20260814-spinner) or a unique prefix/slug. Close can also look up a
-# missing exact name in the fetched base, after the local search has ruled out ambiguity.
+# Accepts the full name (20260814-spinner) or a unique prefix/slug from the local checkout.
 resolve_mission() {
-  local want="${1:-}" fallback="${2:-}" base="$REPO_ROOT/$HANDOFF_DIR" matches=()
+  local want="${1:-}" base="$REPO_ROOT/$HANDOFF_DIR" matches=()
   [ -n "$want" ] || die "missing mission name (e.g. sdd status 20260814-spinner)"
   [[ "$want" != -* ]] || die "'$want' is an option, not a mission — see 'sdd help'"
 
   if [ -d "$base/$want" ]; then
     MISSION="$want"
-  elif [ -n "$fallback" ] && "$fallback" "$want"; then
-    # For close, an exact match on the fetched base takes precedence over local abbreviations.
-    return 0
   else
     local d
     while IFS= read -r d; do matches+=("$(basename "$d")"); done \
@@ -15346,21 +15342,28 @@ close_list_open_pr_lines() { # close_list_open_pr_lines <PR number or empty>
   printf '%s line(s) still give PR #%s as open:\n%s\n' "$(grep -c '^' <<< "$rows")" "$pr_number" "$rows"
 }
 
-# Set the close command's lookup result only when the exact fetched mission names a PR.
-close_find_fetched_mission() {
-  local id base url
-  id="$(mission_id "$1")"
-  [[ "$id" =~ $MISSION_ID_RE ]] || return 1
-  base="$(close_fetch_base "looking up '$id'")" || return 1
-  url="$(close_read_fetched "$base" "$HANDOFF_DIR/$id/50-pr.md" frontmatter pr_url)" || return 1
-  [[ "$url" =~ ^https?://[^[:space:]]+/pull/[0-9]+$ ]] || return 1
-  MISSION="$id" MISSION_DIR="$REPO_ROOT/$HANDOFF_DIR/$id" fetched_base="$base" prurl="$url"
-}
-
 cmd_close() {
-  local fetched_base="" prurl=""
+  local want="${1:-}" id path entry fetched_base="" prurl=""
   load_config
-  resolve_mission "${1:-}" close_find_fetched_mission
+  id="$(mission_id "$want")"
+  path="$HANDOFF_DIR/$id"
+  if [[ "$id" =~ $MISSION_ID_RE ]] && [ ! -d "$REPO_ROOT/$HANDOFF_DIR/$want" ]; then
+    if fetched_base="$(close_fetch_base "looking up '$id'")"; then
+      entry="$(git -C "$REPO_ROOT" ls-tree "$fetched_base" -- ":(literal)$path")" ||
+        die "could not inspect '$id' on the fetched base"
+      if [ -z "$entry" ]; then fetched_base=""; fi
+    elif [ "$?" -ne 2 ]; then
+      die "mission '$id' not found locally and the remote lookup is inconclusive"
+    fi
+  fi
+  if [ -n "$fetched_base" ]; then
+    MISSION="$id" MISSION_DIR="$REPO_ROOT/$path"
+    prurl="$(close_read_fetched "$fetched_base" "$HANDOFF_DIR/$MISSION/50-pr.md" frontmatter pr_url)" &&
+      [[ "$prurl" =~ ^https?://[^[:space:]]+/pull/[0-9]+$ ]] ||
+      die "could not read a valid pr_url for '$id' on the fetched base"
+  else
+    resolve_mission "$want"
+  fi
   PIPELINE_LOG="$(log_dir)/pipeline.log"
 
   # The merge check sits ABOVE the JIRA fork, once, because both arms end in close_return_home and

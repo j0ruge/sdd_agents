@@ -1081,10 +1081,14 @@ only base ancestry counts. The command lists findings for review and never edits
 When another worktree holds the base branch, `sdd close` keeps both checkouts in place. It
 reads the regular `TODO_FILE` blob from the commit returned by a successful bounded fetch
 for that branch and uses the same commit for the base ancestry proof. If the fetch fails,
-the command reports the failure and omits the list. When the requested mission is absent locally,
-`sdd close` looks for an exact match on the freshly fetched base before trying local abbreviations.
-It can read the exact mission's PR and JIRA artifacts from that commit. Local lookup accepts unique
-abbreviations and rejects ambiguous ones.
+the command reports the failure and omits the list.
+
+When a full mission ID is absent locally, `sdd close` checks for that exact ID on the freshly
+fetched base. An inconclusive lookup or an exact remote mission without a valid PR handoff stops
+the command before any PR or JIRA query. For a verified exact match, the command reads the PR and
+JIRA artifacts from the fetched commit. If the fetched tree confirms the ID is absent, or if the
+base has no remote upstream, local lookup can resolve a unique abbreviation. Short slugs are
+resolved locally, and ambiguous abbreviations are rejected.
 
 When a mission Check verifies the closure of a TODO item, keep the exact title, fix SHA,
 and committed resolution record in the mission evidence. The planner's recipe verifies the
