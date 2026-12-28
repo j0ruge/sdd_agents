@@ -229,7 +229,8 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   retorna antes de `close_list_resolved`. No checkout principal desatualizado, `cmd_close` (`bin/sdd:15293`)
   chama `resolve_mission` antes de buscar a base. Depois de j0ruge/dotp-remake#83, a lista só saiu quando o
   operador atualizou o checkout principal. Direção: usar a referência remota verificada para a consulta
-  de resoluções e da missão, preservando o checkout que já detém a base — found by `Claude` (2026-12-15)
+  de resoluções e da missão, preservando o checkout que já detém a base.
+  RESOLVED by 341938bf — found by `Claude` (2026-12-15)
 
 - [ ] **Campanha `harness: claude` com `plan_model` do Codex não tem relay de planejamento assinável** —
   `bin/sdd-worker:218` (`requires harness: codex`) — o `codex_cost_consent` de `:1133` exige `allow_unknown_cost: true`
