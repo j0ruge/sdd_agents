@@ -45,7 +45,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
 
 - [ ] **O LOW de comportamento que a rodada do worker manda ao chore volta como achado do Codex** —
-  `commands/sdd-worker.md:680` (`Fix what the round finds`) — sob a régua A (decisão do dono, 2026-11-18) o
+  `commands/sdd-worker.md:691` (`Fix what the round finds`) — sob a régua A (decisão do dono, 2026-11-18) o
   LOW vai ao chore, mas o item `codex` do `pr-ready` pede recibo sem achado aberto. Duas vezes o Codex deu P2
   a um LOW deixado ao chore e a rodada voltou ao PR: no PR #457 (`af6d490`, um dos LOW da r4) e no PR #458
   (`f2559cb`, o LOW 3 da r3, consertado em `3000409`; 38 min do recibo ao merge). Os três LOW só de
@@ -310,7 +310,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   exceção assinada só para o planejamento Codex, com a checagem de orçamento em cada turno
   — found by `Claude` (2026-12-16)
 - [ ] **O ato `plan` deixa o planner ler um `sdd-planner.md` defasado no worktree do alvo** —
-  `commands/sdd-worker.md:195` (`git worktree add <mission-worktree>`) — o worktree sai da base do alvo, e as cópias
+  `commands/sdd-worker.md:207` (`git worktree add <mission-worktree>`) — o worktree sai da base do alvo, e as cópias
   de `.claude/agents/` só são conferidas no preflight do `run`. No L7 do `expiry_guardian`, o worktree cortado de
   `80b2b57` com o kit em `b9a681c0` tinha 5 agentes diferentes, o `sdd-planner.md` entre eles (`cmp`). Resolveu um
   `sdd install --force` num commit próprio (`c51cbeb`) antes do plano, e o preflight do `run` deu
