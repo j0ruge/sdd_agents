@@ -49,13 +49,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **A orientação de aplicação da DOCS omite o commit do checklist** —
   `templates/pr-body.md:57` (`45-docs.md`) — após registrar `✅` e o SHA, o gate recusa o checklist sujo.
   Na fixture, o commit de `45-docs.md` fez a mesma linha passar sem perder a proposta.
-  Direção: explicitar o commit do checklist nos três destinos da orientação.
+  Direção: explicitar o commit do checklist nos três destinos da orientação. RESOLVED by de355ef3
   Fonte: `docs/handoffs/20261228-l7f-install-e-marca-aplicada-da-docs/40-review-r1.md`
   — descoberto por `sdd-reviewer` na missão `20261228-l7f-install-e-marca-aplicada-da-docs` (2026-12-28)
 
 - [ ] **A documentação de READ_EXTRA generaliza a grafia com HOME** —
   `config/schema.md:197` (`authorizations and reports`) — F1 gravou caminho absoluto com raiz explícita.
-  Direção: explicar a grafia no schema, na ADR 0041 e na proposta de atualização da anatomia.
+  Direção: explicar a grafia no schema, na ADR 0041 e na proposta da anatomia. RESOLVED by de355ef3
   Fonte: `docs/handoffs/20261228-l7f-install-e-marca-aplicada-da-docs/40-review-r1.md`
   — descoberto por `sdd-reviewer` na missão `20261228-l7f-install-e-marca-aplicada-da-docs` (2026-12-28)
 

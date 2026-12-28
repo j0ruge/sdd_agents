@@ -39,10 +39,10 @@ O publisher leva a proposta completa ao PR e conserva os dois achados de documen
 |---|---|---|---|
 | Instalação e revisão da configuração inicial | `README.md` | ✅ | Roteiro de primeira instalação e reinstalação em `1b738cd9`. |
 | I1 e R2 · montagem de `TEST_CMD` em Node e diagnóstico do manifesto | `config/schema.md`, `config/starter.conf` | ✅ | Scripts utilizáveis, lockfiles e pendência em `f85c02d3`. Validação JSON estrita e diagnóstico no preflight em `750dc213`. |
-| I1, F1 e R1 · leitura inicial de skills com Claude | `config/schema.md`, `config/starter.conf` | ✅ | Descoberta compartilhada e preservação da configuração em `f85c02d3`. Ausência de `HOME` em `72b8c0b5`. Escopo de links em `41f526e8`. A grafia com raiz explícita está registrada no TODO. |
+| I1, F1 e R1 · leitura inicial de skills com Claude | `config/schema.md`, `config/starter.conf` | ✅ | Descoberta compartilhada e preservação da configuração em `f85c02d3`. Ausência de `HOME` em `72b8c0b5`. Escopo de links em `41f526e8`. Grafia de caminho absoluto explicada em `de355ef3`. |
 | Política de autorização inicial de leitura | `docs/adr/0019-the-session-reads-what-the-boot-names.md`, `docs/adr/0041-seed-read-extra-on-install.md` | ✅ | ADR 0041 aceita em `25b9b9ca` e atualizada em `41f526e8`. Referência na ADR 0019 em `1b738cd9`. |
-| Autorização inicial no contrato dos agentes | `.claude/rules/anatomia-do-agente.md` | ⛔ | Seção 2. Substituir as três linhas do parágrafo que começa com «Depois da regra dos templates vêm as do **projeto**» pelo trecho proposto, antes de «ganha também a regra do alvo resolvido». |
-| I2 · registro da aplicação de propostas | `templates/pr-body.md`, `agents/sdd-publisher.md`, `.claude/agents/sdd-publisher.md`, `docs/pipeline.md` | ✅ | Status e evidência em células separadas e proposta preservada em `be8a05e9`. Fonte e espelho idênticos. O passo de commitar o checklist está registrado no TODO. |
+| Autorização inicial no contrato dos agentes | `.claude/rules/anatomia-do-agente.md` | ✅ | Seção 2, proposta aplicada em `de355ef3`. |
+| I2 · registro da aplicação de propostas | `templates/pr-body.md`, `agents/sdd-publisher.md`, `.claude/agents/sdd-publisher.md`, `docs/pipeline.md` | ✅ | Status e evidência em células separadas e proposta preservada em `be8a05e9`. Fonte e espelho idênticos. O passo de commitar o checklist entrou em `de355ef3`. |
 | I2 · descrição da skill e histórico da L7e | `skills/sdd-worker/SKILL.md`, `skills/sdd-worker/CHANGELOG.md` | ✅ | Consulta avulsa e nota histórica conferidas com o roteiro em `be8a05e9`. |
 | Antes e depois das jornadas | `KAIZEN_LOG.md` | ✅ | Bloco novo com o ID inteiro e medidas das fixtures em `1b738cd9`. |
 | Recibos, achados da REVIEW e âncoras deslocadas | `TODO.md` | ✅ | Recibos em `77248348` e `3a58d5ec`. Dois achados de prosa em `53a05eb6`. As 40 âncoras passaram. |
@@ -66,11 +66,11 @@ O publisher leva a proposta completa ao PR e conserva os dois achados de documen
 
 ## Pendências / Decisions for a Human
 
-- Aplicar a proposta da seção 2 da anatomia no PR. Após commitar a regra, registrar somente `✅` em `Status` e o SHA da aplicação em `Evidence`. Commitar também o checklist atualizado.
+- O worker aplicou a proposta da seção 2 da anatomia em `de355ef3`, sob a delegação do dono. O dono confere a redação no PR.
 
 ## Riscos e não-feitos
 
-- Os achados de prosa 3 e 4 da REVIEW continuam abertos para tratamento na fila. O segundo cobre a grafia absoluta observada quando a raiz explícita fica fora de `HOME`.
+- O worker fechou os achados de prosa 3 e 4 da REVIEW em `de355ef3`, depois desta fase.
 - A comparação de whitespace desde `a426be07` aponta três ocorrências anteriores a DOCS em `03-leitura-independente.md`. O diff da fase passou em `git diff --check`.
 
 ## Texto proposto
