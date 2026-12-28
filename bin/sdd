@@ -7283,7 +7283,7 @@ kit_stale_check() {
 phase_skills_check() {
   local voice="${1:-preflight}" sk skills_root missing_skills="" broken_skills="" stops=0
   local sk_real sk_entry sk_via sk_cache
-  local sk_absolute previous_reads
+  local sk_absolute sk_target sk_suffix previous_reads
   if [ "$voice" = "install" ]; then INSTALL_READ_EXTRA=""; fi
   skills_root="${SDD_SKILLS_ROOT:-$HOME/.claude}"
   phase_skills_wanted
@@ -7320,6 +7320,18 @@ phase_skills_check() {
     if [ "$voice" = "install" ]; then
       sk_absolute="$sk_entry"
       case "$sk_entry" in '$HOME/'*) sk_absolute="${HOME:-}/${sk_entry#'$HOME/'}" ;; esac
+      # An alias may resolve to a shared directory. Grant only the corresponding installed skill.
+      sk_target="$(readlink -f -- "$sk_absolute" 2>/dev/null)" || sk_target=""
+      if [ "$sk_target" != "$sk_absolute" ]; then
+        sk_suffix="${SKILL_FOUND_DIR#"$sk_absolute"/}"
+        if [[ "$sk_absolute/" == "${sk_target%/}/"* || "$sk_real" != "$sk_target/$sk_suffix" ]]; then
+          warn "skill $sk is found in $SKILL_FOUND_DIR$sk_via, but install refuses automatic read access through '$sk_target'.
+        Review the skill location and configure READ_EXTRA in .sdd/config.sh."
+          continue
+        fi
+        sk_entry="$sk_entry/$sk_suffix"
+        sk_absolute="$sk_absolute/$sk_suffix"
+      fi
       if ! read_extra_dir_ok "$sk_absolute"; then
         warn "skill $sk is found in $SKILL_FOUND_DIR$sk_via, but the grammar of the read rules
         refuses '$sk_absolute'. Move or rename it and configure READ_EXTRA in .sdd/config.sh."

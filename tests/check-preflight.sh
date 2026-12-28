@@ -3013,6 +3013,67 @@ assert_eq "install leaves reads empty when the candidate does not cover the skil
 assert_has "install explains why the plugin parent cannot cover a symlink target elsewhere" \
   'cannot cover both paths' "$node_link_out"
 
+# A redirected plugin directory must not give its entire destination a read rule.
+node_redirected_plugin() {
+  local repo="$1" user_home="$2" destination="$3" version="$4"
+  local root="$user_home/.claude" plugin="$user_home/.claude/plugins/cache/mk/codereview"
+  node_target "$repo" '{"test":"true"}' || return
+  mkdir -p "${plugin%/*}" || return
+  ln -s "$destination" "$plugin" || return
+  printf '{"version":2,"plugins":{"codereview@mk":[{"scope":"user","installPath":"%s"}]}}\n' \
+    "$plugin/$version" > "$root/plugins/installed_plugins.json" || return
+  node_install "$repo" "$user_home" "$root"
+}
+node_plugin_coverage() (
+  cd "$1" || exit 1
+  export HOME="$2"
+  shift 2
+  export SDD_HOME="$ROOT"
+  # shellcheck disable=SC1090
+  source <(sed -e '$d' -e '/^SDD_HOME=/d' "$SDD")
+  load_config
+  for path in "$@"; do
+    if read_rules_cover "$path"; then printf ' covered'; else printf ' denied'; fi
+  done
+)
+
+NODE_BROAD_HOME="$RXF/node-broad-home"
+NODE_PLUGIN_HOME="$RXF/node-plugin-home"
+NODE_PLUGIN_REAL="$RXF/dedicated-plugin"
+NODE_PLUGIN_SUFFIX=1.0.0/skills/codereview
+mkdir -p "$NODE_BROAD_HOME/$NODE_PLUGIN_SUFFIX" "$NODE_PLUGIN_REAL/$NODE_PLUGIN_SUFFIX"
+touch "$NODE_BROAD_HOME/unrelated.txt" "$NODE_PLUGIN_REAL/unrelated.txt" "$NODE_PLUGIN_REAL/$NODE_PLUGIN_SUFFIX/SKILL.md"
+
+node_broad_rc=0
+node_broad_out="$(node_redirected_plugin "$FIX/node-broad-plugin" "$NODE_BROAD_HOME" "$NODE_BROAD_HOME" 1.0.0)" || node_broad_rc=$?
+assert_eq "install refuses broad read access through a plugin symlink" \
+  '0 / READ_EXTRA="" / warning=1 / denied' \
+  "$node_broad_rc / $(node_config_line "$FIX/node-broad-plugin" READ_EXTRA) / warning=$(grep -cF "refuses automatic read access through '$NODE_BROAD_HOME'" <<< "$node_broad_out") /$(node_plugin_coverage "$FIX/node-broad-plugin" "$NODE_BROAD_HOME" "$NODE_BROAD_HOME/unrelated.txt")"
+
+node_plugin_rc=0
+node_redirected_plugin "$FIX/node-dedicated-plugin" "$NODE_PLUGIN_HOME" "$NODE_PLUGIN_REAL" 1.0.0 >/dev/null || node_plugin_rc=$?
+node_plugin_entry=".claude/plugins/cache/mk/codereview/$NODE_PLUGIN_SUFFIX"
+assert_eq "install preserves access through a dedicated plugin symlink" \
+  "0 / READ_EXTRA=\"\$HOME/$node_plugin_entry\" / covered covered denied" \
+  "$node_plugin_rc / $(node_config_line "$FIX/node-dedicated-plugin" READ_EXTRA) /$(node_plugin_coverage \
+    "$FIX/node-dedicated-plugin" "$NODE_PLUGIN_HOME" "$NODE_PLUGIN_HOME/$node_plugin_entry/SKILL.md" \
+    "$NODE_PLUGIN_REAL/$NODE_PLUGIN_SUFFIX/SKILL.md" "$NODE_PLUGIN_REAL/unrelated.txt")"
+
+# A second redirect can point outside the corresponding skill directory.
+mkdir -p "$NODE_PLUGIN_REAL/2.0.0/skills"
+ln -s "$NODE_PLUGIN_REAL" "$NODE_PLUGIN_REAL/2.0.0/skills/codereview"
+node_nested_out="$(node_redirected_plugin "$FIX/node-nested-plugin" "$RXF/node-nested-home" "$NODE_PLUGIN_REAL" 2.0.0)"
+assert_eq "install refuses an additional redirect below a linked plugin directory" \
+  'READ_EXTRA=""' "$(node_config_line "$FIX/node-nested-plugin" READ_EXTRA)"
+assert_has "install warns about the target of an additional skill redirect" \
+  "refuses automatic read access through '$NODE_PLUGIN_REAL'" "$node_nested_out"
+
+mkdir -p "$NODE_PLUGIN_REAL/3+0/skills/codereview"
+node_invalid_link_out="$(node_redirected_plugin "$FIX/node-invalid-plugin" "$RXF/node-invalid-version" "$NODE_PLUGIN_REAL" 3+0)"
+assert_eq "install validates the narrower linked skill entry before writing it" \
+  'READ_EXTRA=""' "$(node_config_line "$FIX/node-invalid-plugin" READ_EXTRA)"
+assert_has "install names the invalid narrower skill entry" 'grammar of the read rules' "$node_invalid_link_out"
+
 node_target "$FIX/node-codex" '{"test":"true"}'
 ( cd "$FIX/node-codex" && HOME="$NODE_HOME" SDD_SKILLS_ROOT="$RX_SK8_ROOT" PHASE_ENGINE=codex "$SDD" install >/dev/null 2>&1 )
 assert_eq "a Codex install does not grant access to the Claude cache" \
