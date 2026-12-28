@@ -24,7 +24,7 @@ A DOCS está concluída com uma proposta de anatomia a levar ao PR.
 - **Branch** `feat/20261228-l7f-install-e-marca-aplicada-da-docs`, sem upstream configurado.
 - **Último commit avaliado** `a254a027524ae8df36fc7cf3ae1ca7765c0b9997` — `docs(l7f): registrar a deriva e encaminhar a proposta de anatomia`.
 - **Working tree** limpa durante os retestes. As fixtures ficaram em diretório temporário fora da worktree.
-- **Suíte** `tests/run-all.sh` → `suite green`, rc 0 e 3.298 aprovações na execução de entrada. [Log do runner](../../../.sdd/logs/20261228-l7f-install-e-marca-aplicada-da-docs/gate-exec-test-20261228-081018-FTGo9h.log)
+- **Suíte** `tests/run-all.sh` → `suite green`, rc 0 e 3.298 aprovações na execução de entrada. Log local do runner, fora do Git.
 - **E2E** `E2E_CMD` vazio e `APP_URL` ausente. A interface verificada foi a linha de comando.
 
 ## O que foi feito
