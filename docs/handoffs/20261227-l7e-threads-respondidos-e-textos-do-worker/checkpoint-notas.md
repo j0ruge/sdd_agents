@@ -576,3 +576,41 @@
 - 2026-12-27 20:19 · `R7` · Em `1e3776ba`, na cópia limpa, a suíte retornou rc 0 em 489 s, com 204 provas do worker. Os dez Checks passaram em 47 s e R7 retornou `0 1`. Registros em `/tmp/sdd-l7e-exec-r7.UOGtF1/suite.log` e `/tmp/sdd-l7e-exec-r7.UOGtF1/checks.log`.
 - 2026-12-27 20:31 · `QA` · Em `f5acb62205eccb41f34c4ae36b6396ecb050488f`, três jornadas de terminal revalidadas após R7. A suíte do runner passou com 204 provas do worker, os dez Checks passaram e o replay de F1 confirmou `PR merged` e `sdd close` nos dois verbos. A condição de F6 cercada produziu só o diagnóstico esperado e a condição ativa deu saída vazia. Zero achados novos. Registros em `/tmp/sdd-l7e-qa-r7.oyVIYJ`.
 - 2026-12-27 20:43 · `R8` · Achado 1 da REVIEW r8. O leitor aceita a condição de F6 exibida apenas em bloco de código recuado após marcador vazio. R8 ficou pending para provar a recusa e o controle ativo.
+- 2026-12-27 21:03 · `R8` · Suíte de base em `2f7c1755` retornou rc 0 em 480 s, com 204 provas do worker. Com apenas a regressão nova, o recorte de F6 retornou rc 1 em 5 s. Os dois marcadores aceitaram indevidamente a condição que estava só no código. Registros em `/tmp/sdd-l7e-r8.OyPGuX/baseline.log` e `/tmp/sdd-l7e-r8.OyPGuX/red.log`.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 4808 de `tests/check-worker.sh` → reprovaram as 14 provas do recorte, incluindo `F6 ignores indented code after an empty list marker`.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 4809 de `tests/check-worker.sh` → Python recusou o bloco sem corpo e as 14 provas do recorte reprovaram.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 4810 de `tests/check-worker.sh` → reprovaram `F6 fences survive a lazy continuation of the list paragraph` e `F6 ignores a fenced guard after an ordinal paragraph continuation`.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: reposta a linha de atribuição anterior no ponto da linha 4808 de `tests/check-worker.sh` → equivalente, pois a atribuição da linha 4810 prevaleceu.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 4813 de `tests/check-worker.sh` → reprovou `F6 ignores indented code after an empty list marker`.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5133 de `tests/check-worker.sh` → com o controle anterior verde, `got` já é vazio. Se o controle anterior falhar, a omissão apenas repete seu diagnóstico.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5134 de `tests/check-worker.sh` → Bash acusou `indented_f6` indefinida.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5135 de `tests/check-worker.sh` → Bash acusou `code_indent` indefinida.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5136 de `tests/check-worker.sh` → Bash acusou `code_margin` indefinida.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5137 de `tests/check-worker.sh` → Bash recusou a expressão com aspas sem par.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5138 de `tests/check-worker.sh` → uma quebra em branco basta para iniciar a lista, e o Markdown-it confirmou os mesmos blocos e diagnósticos.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5139 de `tests/check-worker.sh` → o oráculo das fixtures perdeu o item ordinal precedente que estabelece a margem da reprodução.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5140 de `tests/check-worker.sh` → o oráculo detectou a troca de `code_block` por `fence` e a perda dos dois marcadores.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5141 de `tests/check-worker.sh` → o oráculo de fidelidade detectou a perda da abertura com tis. O recuo sozinho ainda forma `code_block` e preserva a recusa.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5142 de `tests/check-worker.sh` → o oráculo detectou a perda da condição no código nos quatro documentos.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5143 de `tests/check-worker.sh` → o oráculo de fidelidade detectou a perda do fechamento com tis. O recuo sozinho ainda forma `code_block` e preserva a recusa.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5144 de `tests/check-worker.sh` → a volta à margem de F6 já encerra o bloco recuado. O Markdown-it confirmou a mesma classificação nos quatro documentos.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5145 de `tests/check-worker.sh` → Bash recusou a expressão com aspas sem par.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5146 de `tests/check-worker.sh` → o oráculo registrou só as duas cópias negativas e perdeu as chamadas para as duas cópias ativas.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5147 de `tests/check-worker.sh` → a injeção do diagnóstico nas duas cópias ativas ficou indevidamente verde. A mesma injeção com a linha presente reprovou R8 em ambos os marcadores.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5148 de `tests/check-worker.sh` → o oráculo perdeu as duas cópias negativas do R8 e encontrou dois arquivos vazios.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5149 de `tests/check-worker.sh` → Bash acusou o terceiro argumento de `control` indefinido.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5150 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5151 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5152 de `tests/check-worker.sh` → o oráculo perdeu as duas cópias do marcador vazio `-`.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5153 de `tests/check-worker.sh` → o oráculo perdeu as duas cópias do ordinal vazio `2.`.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5154 de `tests/check-worker.sh` → Bash acusou o delimitador ausente. O oráculo registrou conteúdo adicional processado como linhas da tabela.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5155 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5156 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5157 de `tests/check-worker.sh` → `F6 ignores indented code after an empty list marker` reprovou mesmo com os diagnósticos corretos.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5158 de `tests/check-worker.sh` → a injeção de erro deixou de emitir o diagnóstico da reprovação e reduziu o recorte a 13 provas.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5159 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5160 de `tests/check-worker.sh` → Bash recusou a sintaxe.
+- 2026-12-27 21:03 · `R8` · R8 sabotage: omitida a linha 5161 de `tests/check-worker.sh` → a linha em branco só separa os recortes. As 14 provas e as quatro cópias permanecem iguais.
+- 2026-12-27 21:03 · `R8` · O recorte de QA passou com 20 provas no original e 14 em cada uma das cinco variantes, incluindo os dois marcadores vazios. Markdown-it 3.0.0 confirmou os quatro documentos da regressão, 672 variantes geradas e o controle do ordinal alinhado. A sabotagem correu em grupo de processos próprio, com prazo de 40 s e teto de 192 MiB. Registros em `/tmp/sdd-l7e-r8.OyPGuX`.
+- 2026-12-27 21:03 · `R8` · Sintaxe, ShellCheck, `git diff --check`, os 43 alvos e os cinco marcadores do TODO passaram. Gitleaks retornou zero achados no diff de código.
+- 2026-12-27 21:03 · `R8` · Em `c44dd3642e2767a464d829df8f412cab901a515a`, na cópia limpa, a suíte retornou rc 0 em 464 s com 205 provas do worker. Os onze Checks passaram em 29 s e R8 retornou `0 1`. Registros em `/tmp/sdd-l7e-r8.OyPGuX/suite.log` e `/tmp/sdd-l7e-r8.OyPGuX/checks.log`.

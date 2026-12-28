@@ -2,9 +2,9 @@
 missao: 20261227-l7e-threads-respondidos-e-textos-do-worker
 fase: EXEC
 status: done
-sessao: 01a2b9b0-d90e-7eb2-92c6-08d646117053
-data: 2026-12-27 20:19
-gate: SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/run-all.sh em 1e3776bac13b82ee83784c18a3ec252c5f12c1eb, na cópia limpa /tmp/sdd-l7e-exec-r7.UOGtF1/clean, rc 0 em 489 s e 204 provas do worker. SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/check-checkpoint.sh --green .sdd-review-fixture-r7.exec/checkpoint.md no mesmo SHA, rc 0 em 47 s, dez Checks verdes e R7 0 1. Saídas em /tmp/sdd-l7e-exec-r7.UOGtF1/suite.log e /tmp/sdd-l7e-exec-r7.UOGtF1/checks.log.
+sessao: 01a2b9e3-8753-7e11-bea8-c6091394d317
+data: 2026-12-27 21:03
+gate: SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/run-all.sh em c44dd3642e2767a464d829df8f412cab901a515a, na cópia limpa /tmp/sdd-l7e-r8.OyPGuX/clean, rc 0 em 464 s e 205 provas do worker. SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TMP=/tmp TEMP=/tmp nice -n 10 bash tests/check-checkpoint.sh --green .sdd-review-fixture-r8.exec/checkpoint.md no mesmo SHA, rc 0 em 29 s, onze Checks verdes e R8 0 1. Saídas em /tmp/sdd-l7e-r8.OyPGuX/suite.log e /tmp/sdd-l7e-r8.OyPGuX/checks.log.
 ---
 
 # Handoff — EXEC — Threads respondidos e orientações do worker
@@ -14,16 +14,16 @@ gate: SDD_MUTATION_FIXTURE_ROOT=/home/joruge/repos/sdd_agents-l7e TMPDIR=/tmp TM
 
 ## TL;DR
 
-R7 classifica os ordinais na margem do parágrafo antes de atribuir uma cerca a um item.
-O leitor rejeita a condição de F6 mostrada só na cerca e aceita a regra ativa depois dela.
-A suíte passou com 204 provas do worker e os dez Checks ficaram verdes. A QA repete as jornadas locais.
+R8 faz o sensor ignorar a condição de F6 em blocos de código recuados após os marcadores vazios `-` e `2.`.
+As duas cópias com a condição também em prosa são aceitas, assim como o controle de R7.
+A suíte passou com 205 provas do worker e os onze Checks ficaram verdes. A QA repete as jornadas locais.
 
 ## Estado do repo
 
 - **Branch** `feat/20261227-l7e-threads-respondidos-e-textos-do-worker`.
-- **Último commit verificado** `1e3776ba`.
+- **Último commit verificado** `c44dd364`.
 - **Working tree** limpa na cópia onde foram executados a suíte e os Checks.
-- **Suíte** `nice -n 10 bash tests/run-all.sh`, rc 0 em 489 s, com 204 provas do worker.
+- **Suíte** `nice -n 10 bash tests/run-all.sh`, rc 0 em 464 s, com 205 provas do worker.
 - **E2E** `E2E_CMD` vazio. As jornadas usam as fixtures da suíte.
 
 ## O que foi feito
@@ -149,11 +149,31 @@ A suíte passou com 204 provas do worker e os dez Checks ficaram verdes. A QA re
   `/tmp/sdd-l7e-exec-r7.UOGtF1/sabotage.tsv`, `/tmp/sdd-l7e-exec-r7.UOGtF1/complements.tsv`, `/tmp/sdd-l7e-exec-r7.UOGtF1/omissao-4806.extra.log`,
   `/tmp/sdd-l7e-exec-r7.UOGtF1/omissao-4812.extra.log` e `/tmp/sdd-l7e-exec-r7.UOGtF1/negative-controls.tsv`.
 
+## Retorno da REVIEW r8 — R8
+
+- `c44dd364` — O sensor classifica como bloco de código o conteúdo recuado quatro ou mais colunas
+  em relação à margem aplicável quando abre um bloco. No caso de `-`, a margem do item vazio é 5
+  e o código começa na coluna de recuo 9. No caso de `2.`, a linha de recuo 7 volta ao item de F6,
+  cuja margem é 3. Assim, uma condição exibida só no código não autoriza a união.
+- A suíte de base passou em 480 s, no commit `2f7c1755`. No vermelho, apenas com a prova nova,
+  o recorte de F6 retornou rc 1. Os dois marcadores devolveram saída vazia onde deveria aparecer
+  `conflict: bounded F6 union`. Com o conserto, o diagnóstico saiu só nas variantes sem a condição
+  ativa. Registros em `/tmp/sdd-l7e-r8.OyPGuX/baseline.log`, `/tmp/sdd-l7e-r8.OyPGuX/red.log` e `/tmp/sdd-l7e-r8.OyPGuX/repro-green.log`.
+- A comparação com Markdown-it 3.0.0 confirmou as quatro cópias de R8 e 672 combinações
+  de recuo, marcador, cerca e texto ativo. O recorte de QA passou com 20 provas no original
+  e 14 em cada variante `worker`, `the`, `f6`, `r8-bullet` e `r8-ordinal`. Registros em
+  `/tmp/sdd-l7e-r8.OyPGuX/fixture-oracle.log`, `/tmp/sdd-l7e-r8.OyPGuX/differential.log`, `/tmp/sdd-l7e-r8.OyPGuX/prototype.log` e `/tmp/sdd-l7e-r8.OyPGuX/qa.log`.
+- A sabotagem por linha usou cópias descartáveis com grupo de processos próprio, prazo de 40 s
+  e teto de 192 MiB. As omissões foram confrontadas com o recorte, as quatro fixtures ou a
+  injeção de erro na condição ativa. As equivalências estão justificadas nas notas.
+  Registros em `/tmp/sdd-l7e-r8.OyPGuX/sabotage.tsv`, `/tmp/sdd-l7e-r8.OyPGuX/supplement.tsv` e `/tmp/sdd-l7e-r8.OyPGuX/oracle-mutations.log`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Checks de I1, I2, F1 e R1–R7 e commits dos consertos. |
+| [Checkpoint](checkpoint.md) | Checks de I1, I2, F1 e R1–R8 e commits dos consertos. |
+| [REVIEW r8](40-review-r8.md#reprodução-independente) | Pares com a condição em bloco recuado e em prosa após os marcadores vazios. |
 | [REVIEW r7](40-review-r7.md#reprodução-independente) | Reprodução da condição cercada e ativa após um ordinal que continua o parágrafo. |
 | [REVIEW r6](40-review-r6.md#achados-da-rodada) | Seis variantes da continuação aninhada. |
 | [REVIEW r5](40-review-r5.md#achados-da-rodada) | Reprodução da continuação sem recuo no item de F6. |
@@ -169,7 +189,7 @@ A suíte passou com 204 provas do worker e os dez Checks ficaram verdes. A QA re
 
 ## Boot da próxima fase
 
-Leia [o checkpoint](checkpoint.md), a [reprodução da REVIEW r7](40-review-r7.md#reprodução-independente)
+Leia [o checkpoint](checkpoint.md), a [reprodução da REVIEW r8](40-review-r8.md#reprodução-independente)
 e [a reprodução de F1](30-handoff-qa.md#f1--pr-integrado-aparece-como-aberto).
 Na raiz do kit, rode `nice -n 10 bash tests/run-all.sh` e
 `nice -n 10 bash tests/check-checkpoint.sh --green <caminho-do-checkpoint>`. A suíte e os Checks usam GitHub simulado.
@@ -215,7 +235,14 @@ Na raiz do kit, rode `nice -n 10 bash tests/run-all.sh` e
 9. Confira R7 em `bash tests/check-worker.sh`. O Check deve retornar `0 1`. Repita o bloco
    de reprodução da REVIEW r7 e confira a recusa da condição cercada e o aceite da ativa.
    No recorte de QA, inclua de `reply_guidance=` até antes do comentário
-   `# The review act reads the delta`. Espere 19 provas no original e 13 nas três variantes.
+   `# The review act reads the delta`. Após R8, espere 20 provas no original e 14 nas três variantes.
+
+10. Confira R8 em `bash tests/check-worker.sh`. O Check deve retornar `0 1`. Repita a
+    reprodução com `-` e `2.` vazios e com as duas entradas de ordinal alinhado de R7.
+    A condição exibida só em código deve produzir apenas `conflict: bounded F6 union`.
+    As três entradas que também trazem a condição em prosa devem dar saída vazia.
+    Reexecute o recorte com as duas variantes de marcador vazio que mantêm a condição ativa.
+    Espere 14 provas verdes em cada uma.
 
 ## Pendências / Decisions for a Human
 

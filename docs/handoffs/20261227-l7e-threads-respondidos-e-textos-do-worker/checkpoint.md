@@ -1,6 +1,6 @@
 ---
 missao: 20261227-l7e-threads-respondidos-e-textos-do-worker
-atualizado: 2026-12-27 20:43
+atualizado: 2026-12-27 21:03
 ---
 
 # Checkpoint — Threads respondidos e orientações do worker
@@ -19,7 +19,7 @@ atualizado: 2026-12-27 20:43
 | R5 | Achado 1 da r5. Preservar o contexto do item de F6 após uma continuação de parágrafo sem recuo | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    F6 fences survive a lazy continuation of the list paragraph$' <<< "$o"); echo "$r $n"` → `0 1` | done | de3c4c9a |
 | R6 | Achado 1 da r6. Distinguir o marcador aparente na continuação aninhada da regra ativa de F6 | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    F6 ignores fenced examples after nested lazy prose$' <<< "$o"); echo "$r $n"` → `0 1` | done | f8666db5 |
 | R7 | Achado 1 da r7. Distinguir os ordinais que continuam o parágrafo e ocultar o exemplo cercado de F6 | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    F6 ignores a fenced guard after an ordinal paragraph continuation$' <<< "$o"); echo "$r $n"` → `0 1` | done | 1e3776ba |
-| R8 | Achado 1 da r8. Excluir a condição de F6 exibida apenas em bloco de código recuado após marcador vazio | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    F6 ignores indented code after an empty list marker$' <<< "$o"); echo "$r $n"` → `0 1` | pending | — |
+| R8 | Achado 1 da r8. Excluir a condição de F6 exibida apenas em bloco de código recuado após marcador vazio | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    F6 ignores indented code after an empty list marker$' <<< "$o"); echo "$r $n"` → `0 1` | done | c44dd364 |
 
 > As notas de execução ficam em `checkpoint-notas.md`, append-only. Depois da suíte inteira verde, no mesmo commit e com a árvore limpa, os Checks leem a saída que ela já produziu (ADR 0039). Não substituir o vermelho funcional por erro de infraestrutura.
 
