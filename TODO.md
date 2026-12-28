@@ -44,32 +44,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r20.md`
   — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
 
-- [ ] **O LOW de comportamento que a rodada do worker manda ao chore volta como achado do Codex** —
-  `commands/sdd-worker.md:691` (`Fix what the round finds`) — sob a régua A (decisão do dono, 2026-11-18) o
-  LOW vai ao chore, mas o item `codex` do `pr-ready` pede recibo sem achado aberto. Duas vezes o Codex deu P2
-  a um LOW deixado ao chore e a rodada voltou ao PR: no PR #457 (`af6d490`, um dos LOW da r4) e no PR #458
-  (`f2559cb`, o LOW 3 da r3, consertado em `3000409`; 38 min do recibo ao merge). Os três LOW só de
-  comentário da r5 do PR #460 ele não levantou. Direção (decisão do dono, toca a régua A): o `review` conserta
-  na leva o LOW que nomeia entrada e saída errada. Só prosa ou registro vai ao chore. RESOLVED by 7b4ef0a9
-  — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-21)
-
-- [ ] **O `pr-ready` conta como fechado o thread que o próprio bot resolveu, sem resposta do worker** —
-  `bin/sdd-worker:1805` (`reviewThreads`) — o item `threads` lê só o `isResolved`. No PR #458, 14 dos 16
-  threads foram resolvidos pelo `coderabbitai[bot]`, 12 sem resposta do worker, com o bot sem cota (`Review
-  limit reached` sobre `4ef8e23..f2559cb`), e o verbo deu `ready`. Os 12 eram consertos reais, mas o thread
-  que o bot fecha porque a linha mudou passa calado. Vizinho de "Nenhum ato do worker resolve os threads".
-  Direção: ler `resolvedBy` e os autores, e contar como aberto, pelo id, o thread resolvido por outra conta
-  sem resposta da conta do PR. RESOLVED by e32f4144
-  — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-21)
-
-- [ ] **A parada `conflict` do worker leva ao dono a linha de estado que os dois lados reescreveram** —
-  `commands/sdd-worker.md:925` (`conflict`) — só o conflito no `TODO.md` e na catraca fica com o worker. No L4
-  (`20261121-l4-preflight-health-e-sensores`) o publisher parou (`b03993b`) num conflito com a `main` do PR #460 na
-  linha F6 da gaveta, que todo lote reescreve: cada lado com a sua frase, e a união resolveu (`67d69db`), mas a
-  campanha esperou o dono das 04:25 às 07:49. Direção (decisão do dono): a parada lista, com o `TODO.md` e a
-  catraca, a união da linha F6, registrada no merge e no diário. RESOLVED by 7b4ef0a9
-  — registrado a pedido do dono na parada `conflict` do L4, campanha `20261117-zerar-as-issues` (2026-11-22)
-
 ### Contrato e configuração
 
 - [ ] **O `review-ci` publica falha quando faltam insumos no checkout** —
@@ -116,13 +90,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Comentário e registro
 
-- [ ] **O procedimento trata todo `run` com rc 0 como PR aberto** — `commands/sdd-worker.md:128`
-  (`rc 0`) — com MERGED ou CLOSED, o runner sai 0 e informa o estado, mas o roteiro ainda manda publicar.
-  Direção: condicionar a transição ao PR aberto e alinhar a proposta de anatomia ao estado confirmado.
-  RESOLVED by f461b3f8
-  Fonte: `docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/40-review-r1.md`
-  — found by `sdd-reviewer` na missão `20261227-l7e-threads-respondidos-e-textos-do-worker` (2026-12-27)
-
 - [ ] **O guia de entrada do kit acumula detalhes de operação** — `CLAUDE.md:81`
   (`Achado fora de escopo`) — o guia tem 619 linhas e toda sessão que segue `AGENTS.md` precisa carregá-lo.
   O princípio 5 reúne convenção, histórico e inventário de portas. Direção: manter a rota e as invariantes no guia,
@@ -159,24 +126,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   hash (`9c373d2`). Direção: a linha `- [ ] ⛔` do corpo do PR (`agents/sdd-publisher.md:79`) e o
   `docs/pipeline.md:521` dizem que o `⛔` aplicado vira `✅` com o hash do commit.
   — descoberto pelo relay da missão `20261117-plano-7-b1-a-mesa-cheia` do `dotp-remake` (2026-11-18)
-
-- [ ] **No alvo, o checkout da campanha é o da missão, e uma linha do journal durante o run para a fase** —
-  `commands/sdd-worker.md:103` (`journal.md`) — o passo 5 só proíbe o journal no checkout do kit, e a seção do
-  worktree (linha 122) supõe a missão fora do checkout da campanha. No `curso-ddd` os dois são o mesmo, no ramo da
-  missão. Medido numa fixture com o `hat_guard_check` (`bin/sdd:5197`): uma linha nova num journal limpo durante a
-  REVIEW dá `touched 1 path(s) outside its writes`, o `hat-crossed`; com o journal já sujo antes da fase, nada; na
-  EXEC, nada. Direção: o passo 5 vale também para esse checkout. RESOLVED by 7b4ef0a9
-  — descoberto pela sessão orquestradora na campanha `20261123-curso-ddd` do `curso-ddd` (2026-11-23)
-
-- [ ] **Sob merge delegado, o run diz que só falta o merge com a REVIEW em B, e o `pr-ready` recusa** —
-  `bin/sdd:11739` (`pipeline complete`) — a spec do merge delegado (§1 e M5) diz que o piso B do
-  `REVIEW_PROSE_CRITERIA` não basta ao dono e que a régua é do alvo, mas nada a configura: o `curso-ddd` ficou
-  com o `REVIEW_PROSE_MIN_GRADE="B"` do starter. A r3 deu Documentation B, o `gate_REVIEW` passou, e o run disse
-  `only the merge is left`; o dono pediu o merge, o `pr-ready` deu `not-ready review: … every row must read A`
-  (rc 1), e o ato `review` fez a r4 com o PR aberto, como na 5a do M5. Direção: o `allows run` avisa no nível
-  O fim do run nomeia o próximo ato do worker. RESOLVED by 7b4ef0a9
-  — descoberto pela sessão orquestradora na campanha `20261123-curso-ddd` do `curso-ddd` (2026-11-24)
-  RECURRED 1: expiry_guardian/20261220-vdr-catalogo-de-equipamentos (2026-12-21)
 
 - [ ] **O `sdd install` grava um `TEST_CMD` vermelho num repo Node sem script `test`** — `bin/sdd:7354`
   (`npm test`) — o `node_test_cmd` encadeia os scripts de gate e termina sempre em `npm test`, declarado ou
