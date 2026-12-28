@@ -52,7 +52,7 @@ export PATH="$HOME/repos/sdd_agents/bin:$PATH"     # or ln -s .../bin/sdd ~/.loc
 
 cd ~/repos/my-project
 sdd install            # creates .sdd/config.sh and copies .claude/agents/sdd-*.md
-$EDITOR .sdd/config.sh # set TEST_CMD, E2E_CMD, APP_URL, OUTPUT_LANG, JIRA_ENABLED...
+$EDITOR .sdd/config.sh # review TEST_CMD and READ_EXTRA, then set E2E_CMD, APP_URL, OUTPUT_LANG...
 sdd preflight          # checks CLI tools, GNU userland, Git capabilities, agent-browser and a clean tree
 ```
 
@@ -63,7 +63,12 @@ both the agents and slash commands are linked to this kit, so updates reach ever
 `sdd install --force` never writes through those links (a broken one included): it reports them and
 leaves them alone.
 
-`sdd install` is idempotent: running it again shows the agent diff instead of overwriting.
+For Node projects, the first install builds `TEST_CMD` from declared gate scripts. If it leaves
+`TEST_CMD="TODO"`, follow the installer warning and set a working command before preflight.
+[Verification commands](config/schema.md#verification-commands-the-runners-sensors)
+
+Reinstalling preserves `.sdd/config.sh`, including with `--force`. A regular reinstall shows
+agent diffs for review.
 `sdd preflight` compares the installed copies with the kit source **byte for byte** and fails on a
 stale one: the harness loads `.claude/agents/`, so a corrected source proves nothing on its own.
 
@@ -73,10 +78,9 @@ read rule for the kit's templates on its allowlist, that they can read the kit's
 ([ADR 0019](docs/adr/0019-the-session-reads-what-the-boot-names.md)) — that is what makes it
 valuable, and what makes it cost money. Do not run it in a loop.
 
-A skill a phase invokes (REVIEW's `codereview:codereview` in every mission) has to be readable by
-the sessions: when it lives outside the repo, declare its directory in `READ_EXTRA`. `sdd run` and
-`sdd retry` **stop before any session** on one that no rule covers, naming the entry to add — see
-[`docs/failure-modes.md`](docs/failure-modes.md#sdd-run-stops-at-launch-sdd-stops-before-any-session).
+On first install, the kit reports which external skill directories it authorized in `READ_EXTRA`
+for the enabled Claude phases. Review those entries and address any warnings before running a
+mission. [External skill reads](config/schema.md#what-the-phases-read-beyond-the-repo)
 
 The kit is English. The **artifacts** of a mission — handoffs, checkpoint, commit messages, PR
 body — are written in whatever the target repo declares in `OUTPUT_LANG`; leave it empty and the
