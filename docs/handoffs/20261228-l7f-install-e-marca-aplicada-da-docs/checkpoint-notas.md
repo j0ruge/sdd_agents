@@ -61,3 +61,4 @@
 
 - 2026-12-28 02:51 · `F1` · Reprodução em `30-handoff-qa.md`, seção F1. A primeira instalação sem `HOME` retorna rc 1 e não grava `.sdd/config.sh` em `21e33c590c0f8d028a3caa488aff3976131af47a`. O sensor e a nova passagem pela jornada ficam para EXEC e QA.
 - 2026-12-28 03:14 · `F1` · Baseline em `1589da06` e suíte em `72b8c0b5` com rc 0. Check de `1 0` com `HOME: unbound variable` para `0 1`. A instalação em Git descartável saiu com rc 0, exibiu o aviso e gravou `TEST_CMD="npm test"` e `READ_EXTRA=""`.
+- 2026-12-28 03:30 · `F1` · QA retestou em `6da21a6fc1de913fa3004d652eed89cbeb4789bf`. Check `0 1` e instalação sem `HOME` nem `SDD_SKILLS_ROOT` com rc 0, aviso de descoberta pendente, `TEST_CMD="npm test"` e `READ_EXTRA=""`. Evidência na entrada F1 de `30-handoff-qa.md`.
