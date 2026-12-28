@@ -8103,6 +8103,7 @@ printf 'MERGED\n' > "$FIX/.sdd/logs/close-pr-state"
 cat > "$FIX/.stub/gh" <<'STUB'
 #!/usr/bin/env bash
 [ "${1:-}" = "pr" ] && [ "${2:-}" = "view" ] || { echo "unexpected gh call: $*" >&2; exit 9; }
+if [ -n "${CLOSE_PR_CALLS:-}" ]; then printf '%s\n' "${3:-}" >> "$CLOSE_PR_CALLS"; fi
 [ -z "${CLOSE_EXPECTED_PR:-}" ] || [ "${3:-}" = "$CLOSE_EXPECTED_PR" ] || exit 9
 cat .sdd/logs/close-pr-state
 if [ "${4:-}" = --json ] && [ "${5:-}" = state,headRefOid ] && [ -f .sdd/logs/close-pr-head ]; then
@@ -8678,6 +8679,7 @@ close_checkout_snapshot() {
 close_cross_home="$CLOSE_REMOTE_DIR/cross-home"
 close_cross_work="$CLOSE_REMOTE_DIR/cross-mission"
 close_cross_peer="$CLOSE_REMOTE_DIR/cross-peer"
+close_cross_stale="$CLOSE_REMOTE_DIR/cross-stale"
 close_cross_remote="fixture/origin"
 close_cross_ref="refs/heads/close-cross-base"
 close_cross_id="20260102-remote-close"
@@ -8689,13 +8691,22 @@ git clone -qs --no-checkout -b close-resolved-base "$FIX" "$close_cross_home" &&
   git -C "$close_cross_home" worktree add -qb close-cross-mission "$close_cross_work" "$CLOSE_START" &&
   git -C "$close_cross_home" worktree add -q --detach "$close_cross_peer" close-resolved-base || exit 1
 close_cross_pr="docs/handoffs/$close_cross_id/50-pr.md"
+close_cross_neighbor="docs/handoffs/$close_cross_id-neighbor/50-pr.md"
+mkdir -p "$close_cross_peer/${close_cross_neighbor%/*}" &&
+  cp "$MDIR/50-pr.md" "$close_cross_peer/$close_cross_neighbor" &&
+  git -C "$close_cross_peer" add -- "$close_cross_neighbor" &&
+  git -C "$close_cross_peer" -c user.name=Fixture -c user.email=fixture@example.com commit -qm 'fixture: add the neighboring mission' || exit 1
+close_cross_neighbor_tip="$(git -C "$close_cross_peer" rev-parse HEAD)" || exit 1
 mkdir -p "$close_cross_peer/${close_cross_pr%/*}" &&
   printf -- '---\nfase: PR\npr_url: https://github.com/fixture/repo/pull/8\n---\n' > "$close_cross_peer/$close_cross_pr" &&
   git -C "$close_cross_peer" add -- "$close_cross_pr" &&
   git -C "$close_cross_peer" -c user.name=Fixture -c user.email=fixture@example.com commit -qm 'fixture: integrate the remote mission' &&
   git -C "$close_cross_peer" push -q "$CLOSE_REMOTE_DIR/origin.git" "HEAD:$close_cross_ref" || exit 1
 close_cross_tip="$(git -C "$close_cross_peer" rev-parse HEAD)" || exit 1
-for close_cross_checkout in "$close_cross_home" "$close_cross_work"; do
+git clone -q --no-checkout -b "${close_cross_ref##*/}" "$CLOSE_REMOTE_DIR/origin.git" "$close_cross_stale" &&
+  git -C "$close_cross_stale" checkout -qb "$CLOSE_HOME" "$close_cross_neighbor_tip" &&
+  git -C "$close_cross_stale" branch -q --set-upstream-to="origin/${close_cross_ref##*/}" || exit 1
+for close_cross_checkout in "$close_cross_home" "$close_cross_work" "$close_cross_stale"; do
   mkdir -p "$close_cross_checkout/.sdd/logs" &&
     printf 'MERGED\n' > "$close_cross_checkout/.sdd/logs/close-pr-state" &&
     printf '%s\n' "$CLOSE_PR_HEAD" > "$close_cross_checkout/.sdd/logs/close-pr-head" || exit 1
@@ -8735,6 +8746,16 @@ $close_cross_want" \
   "rc:$close_cross_rc tip:$(git -C "$close_cross_home" rev-parse HEAD)
 $(grep '^close-findings[.]md:' <<< "$close_cross_out")"
 if [ "$fails" = "$close_cross_fails" ]; then pass "close reads the fetched base across worktrees"; fi
+
+close_cross_calls="$CLOSE_REMOTE_DIR/close-stale.calls"
+: > "$close_cross_calls"
+close_cross_exact_url=https://github.com/fixture/repo/pull/8
+close_cross_rc=0
+close_cross_out="$(cd "$close_cross_stale" && CLOSE_PR_CALLS="$close_cross_calls" \
+  CLOSE_EXPECTED_PR="$close_cross_exact_url" "$SDD" close "$close_cross_id" 2>&1)" || close_cross_rc=$?
+assert_eq "close resolves the exact fetched mission before local abbreviations" \
+  "rc:0 tip:$close_cross_tip calls:$close_cross_exact_url" \
+  "rc:$close_cross_rc tip:$(git -C "$close_cross_stale" rev-parse HEAD) calls:$(cat "$close_cross_calls")"
 
 git -C "$FIX" branch -q --unset-upstream "$CLOSE_HOME" || exit 1
 sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$FIX/.sdd/config.sh"

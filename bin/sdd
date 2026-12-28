@@ -390,6 +390,9 @@ resolve_mission() {
 
   if [ -d "$base/$want" ]; then
     MISSION="$want"
+  elif [ -n "$fallback" ] && "$fallback" "$want"; then
+    # For close, an exact match on the fetched base takes precedence over local abbreviations.
+    return 0
   else
     local d
     while IFS= read -r d; do matches+=("$(basename "$d")"); done \
@@ -398,7 +401,6 @@ resolve_mission() {
       # The remedy for the other way `sdd status` goes wrong rides along (item I of TODO.md): the
       # plain page runs the gates, and a wait read as a hang is followed by a guess at the name.
       0)
-        if [ -n "$fallback" ] && "$fallback" "$want"; then return 0; fi
         [ -d "$base" ] || die "$HANDOFF_DIR/ does not exist in the target repo — no mission planned yet"
         die "mission '$want' not found in $HANDOFF_DIR/ — 'sdd status <mission> --no-gates' reads a mission off the disk without running a gate" ;;
       1) MISSION="${matches[0]}" ;;
