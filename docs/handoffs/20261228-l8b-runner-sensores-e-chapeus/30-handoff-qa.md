@@ -2,10 +2,10 @@
 missao: 20261228-l8b-runner-sensores-e-chapeus
 fase: QA
 status: done
-sessao: 01a2be3f-eff0-7f41-acf6-5c3c9ab2e807
-data: 2026-12-28 17:30
-gate: No commit ad6c58377d8355752cc18568eb17490bffea37bc, `tests/run-all.sh` → rc 0, `suite green`, saída em `.sdd/logs/20261228-l8b-runner-sensores-e-chapeus/gate-exec-test-20261228-165401-NGjFc2.log`. `nice -n 10 bash tests/check-preflight.sh` → rc 0, retomada por F/R, 36 caminhos preservados e segunda falha recusada. `nice -n 10 bash tests/check-worker.sh` → rc 0, lançamento seletivo por evidência da missão. `nice -n 10 bash tests/check-gates.sh` → rc 0, dois ADRs num commit e duas provas listadas com a base em outro worktree. `nice -n 10 bash tests/check-autonomy.sh` → rc 0, reincidência nos três boots e zero chamadas de TEST_CMD com incremento aberto. `nice -n 10 bash tests/check-health.sh` → rc 0, o aviso aparece a partir de 30 dias e preserva o resultado. `nice -n 10 bash tests/check-codex-runner.sh` → rc 0, perfis offline e 127.0.0.1 confirmados no adaptador simulado. `nice -n 10 bash /tmp/sdd-l8b-qa.AFrhiG/close-exact.sh` (bloco da seção F1) → a fixture com missão vizinha consultou o PR 7 e retornou rc 1, enquanto o controle consultou o PR 8 e retornou rc 0. Defeito encaminhado como F1.
-qa_tested_head: ad6c58377d8355752cc18568eb17490bffea37bc
+sessao: 01a2be75-054e-7263-adf8-006ffe22337b
+data: 2026-12-28 18:06
+gate: 'No SHA c64edfa3c5c24c7a9fd79cb5c79db0cf2adbe3f8, o runner executou `tests/run-all.sh` com rc 0 e `suite green` em 23 etapas. Saída em `.sdd/logs/20261228-l8b-runner-sensores-e-chapeus/gate-exec-test-20261228-175326-kHg2ht.log`. No mesmo SHA, `bash tests/check-gates.sh`, pelo Check de F1 em `checkpoint.md`, retornou rc 0 e as duas marcas esperadas (`0 1 1`). `nice -n 10 bash "$qa_tmp/close-exact.sh"` (seção F1) confirmou rc 0 em `stale` e `control`, uma única consulta ao PR 8 por caso e avanço por fast-forward até o tip remoto. Na QA inicial sobre ad6c58377d8355752cc18568eb17490bffea37bc, `nice -n 10 bash tests/check-preflight.sh` confirmou a retomada e a recusa de uma segunda falha, `nice -n 10 bash tests/check-worker.sh` confirmou o lançamento seletivo, `nice -n 10 bash tests/check-gates.sh` aprovou dois ADRs e listou duas provas com a base ocupada, `nice -n 10 bash tests/check-autonomy.sh` entregou a reincidência aos três chapéus, `nice -n 10 bash tests/check-health.sh` avisou a partir de 30 dias sem mudar o rc e `nice -n 10 bash tests/check-codex-runner.sh` confirmou os dois perfis. Os seis sensores retornaram rc 0.'
+qa_tested_head: c64edfa3c5c24c7a9fd79cb5c79db0cf2adbe3f8
 ---
 
 # Handoff — QA — Runner, sensores e chapéus
@@ -15,20 +15,25 @@ qa_tested_head: ad6c58377d8355752cc18568eb17490bffea37bc
 
 ## TL;DR
 
-Sete jornadas de terminal em seis sensores, todos com rc 0. A reprodução adicional de `sdd close` confirmou um defeito de seleção de missão.
-Um achado virou `F1` para o EXEC. Foram produzidas zero specs de navegador e encaminhadas zero decisões ao humano.
+QA percorreu sete jornadas de terminal em seis sensores e repetiu o fechamento de F1.
+O único achado virou F1, corrigido pelo EXEC e verificado neste reteste.
+Zero specs de navegador e zero decisões para o humano.
 
 ## Estado do repo
 
-- **Branch:** `feat/20261228-l8b-runner-sensores-e-chapeus`, sem upstream configurado. A base da missão é `main`.
-- **Último commit avaliado:** `ad6c58377d8355752cc18568eb17490bffea37bc` (`ad6c5837`), `docs(checkpoint): registrar o conserto do teste de retomada`.
-- **Working tree:** limpo durante as medições.
-- **Suíte:** `tests/run-all.sh` → rc 0, `suite green`. Baseline do runner no SHA avaliado, registrada em `.sdd/logs/20261228-l8b-runner-sensores-e-chapeus/gate-exec-test-20261228-165401-NGjFc2.log`.
-- **E2E:** rota de terminal com `E2E_CMD` vazio e `APP_URL` ausente.
+- **Branch** `feat/20261228-l8b-runner-sensores-e-chapeus`, sem upstream configurado. A base da missão é `main`.
+- **Último commit avaliado** `c64edfa3c5c24c7a9fd79cb5c79db0cf2adbe3f8` — `docs(exec): registrar o F1 e devolver a missão à QA`.
+- **Working tree** limpo durante as medições.
+- **Suíte** `tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas no gate de EXEC. Saída em `.sdd/logs/20261228-l8b-runner-sensores-e-chapeus/gate-exec-test-20261228-175326-kHg2ht.log`.
+- **E2E** Jornada de terminal, com `E2E_CMD` vazio e `APP_URL` ausente.
 
 ## O que foi feito
 
-`ad6c58377d8355752cc18568eb17490bffea37bc` foi a árvore das medições abaixo. As fixtures usaram diretórios temporários, repositórios locais e respostas simuladas para integrações externas.
+- `f35e2094` — QA registrou as jornadas iniciais e encaminhou o defeito de seleção de missão em F1.
+- `dd5c0593` — EXEC corrigiu a precedência da busca e adicionou a regressão ao sensor de fechamento.
+- `c64edfa3` — QA repetiu o Check e a jornada de F1 na árvore entregue pelo EXEC.
+
+Jornadas da QA inicial no SHA `ad6c58377d8355752cc18568eb17490bffea37bc`. As fixtures usaram diretórios temporários, repositórios locais e stubs de integrações externas.
 
 | Jornada | Comando | Observação |
 |---|---|---|
@@ -46,11 +51,11 @@ A saída da suíte do runner também contém `anchors use the relevant tree (12 
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | F1 em `pending`, com Check para a regressão e para a jornada entre worktrees. |
-| `checkpoint-notas.md` | Uma entrada de QA que aponta para a reprodução de F1. |
-| `30-handoff-qa.md` | Evidência das jornadas e reprodução autônoma de F1. |
+| `checkpoint.md` | F1 em `done` no conserto `dd5c0593`, com Check para a regressão e a jornada. |
+| `checkpoint-notas.md` | Encaminhamento de F1 e registro do reteste. |
+| `30-handoff-qa.md` | Reprodução original e reteste de F1 abaixo. |
 
-O registro existente em `docs/qa/bugs/` tem cinco itens `verified` e um `fixed`. Nenhum F concluído apontava para um bug `open` a retestar.
+O registro em `docs/qa/bugs/` tem cinco itens `verified` e um `fixed`. F1 está vinculado à reprodução abaixo.
 
 ### F1 — Priorizar a missão exata no fechamento
 
@@ -60,9 +65,9 @@ O registro existente em `docs/qa/bugs/` tem cinco itens `verified` e um `fixed`.
 
 **Esperado.** Com a missão exata disponível na base recém-obtida, a execução `stale` consulta somente `pull/8`, retorna rc 0 e atualiza a base local por fast-forward. Conservar a resolução de abreviações inequívocas, a recusa das ambíguas e os controles de fetch recusado.
 
-**Localização.** Em `bin/sdd:397`, `resolve_mission` aplica a correspondência parcial local antes de chamar `close_find_fetched_mission`, reservada ao caso de zero correspondências. A correção pertence à resolução de `sdd close`. A ordem dos demais comandos que usam `resolve_mission` fica fora do incremento.
+**Localização na árvore da reprodução.** Em `bin/sdd:397`, `resolve_mission` aplica a correspondência parcial local antes de chamar `close_find_fetched_mission`, reservada ao caso de zero correspondências. A correção pertence à resolução de `sdd close`. A ordem dos demais comandos que usam `resolve_mission` fica fora do incremento.
 
-**Reprodução.** Da raiz do kit, salve o bloco como `/tmp/sdd-close-exact.sh` e rode `nice -n 10 bash /tmp/sdd-close-exact.sh`.
+**Reprodução.** Na raiz do kit, defina `qa_tmp=$(mktemp -d /tmp/sdd-l8b-qa-close.XXXXXX)`, salve o bloco em `"$qa_tmp/close-exact.sh"` e rode `nice -n 10 bash "$qa_tmp/close-exact.sh"`.
 
 ```bash
 #!/usr/bin/env bash
@@ -125,13 +130,17 @@ for case_name in stale control; do
 done
 ```
 
-**Reteste pendente.** Usar a fixture de `tests/check-gates.sh` para escrever primeiro a regressão `close resolves the exact fetched mission before local abbreviations`. Medir a consulta ao PR correto e o rc do fechamento. Repetir a jornada `close reads the fetched base across worktrees`. Com a medição atual, a célula lê `0 0 1`. O resultado exigido após o conserto é `0 1 1`.
+**Reteste concluído.** No SHA `c64edfa3c5c24c7a9fd79cb5c79db0cf2adbe3f8`, o Check de F1 de `checkpoint.md` executou `bash tests/check-gates.sh` com rc 0 e retorno `0 1 1`. Os grupos `close resolves the exact fetched mission before local abbreviations` e `close reads the fetched base across worktrees` passaram uma vez cada. A fixture listou as duas provas de integração com a base ocupada, preservou os dois worktrees e recusou tanto a listagem quanto a busca por evidência em cache após fetch recusado.
+
+Na repetição de `nice -n 10 bash "$qa_tmp/close-exact.sh"` sobre esse mesmo SHA, `stale` e `control` retornaram rc 0 e cada um consultou uma única vez `https://github.com/fixture/repo/pull/8`. Os dois saíram de HEADs distintos e terminaram em `b64b19d63efa8075f611d9c0c401397cb43199aa`, o `refs/heads/main` da base remota da fixture. Em ambos, `sdd close` registrou o fast-forward para `origin/main`.
 
 ## Boot da próxima fase
 
-EXEC começa pela seção F1 deste arquivo e pela fixture de fechamento de `tests/check-gates.sh`. Reproduza a escolha do PR vizinho, observe a regressão vermelha e faça o menor ajuste no lookup de `sdd close`. Rode o Check da linha F1 e repita o fechamento da missão exata no checkout atrasado. Ao receber F1 em `done`, QA deve repetir o sensor e a jornada, atualizar o resultado de F1 e registrar o novo `qa_tested_head`.
+REVIEW começa pelo Check e pelos resultados da seção F1, pela tabela de `checkpoint.md` e pelo diff de `dd5c0593`.
+Confira a precedência da missão exata, os controles com fetch recusado e o fechamento com a base ocupada em `tests/check-gates.sh`.
+Confira também os controles negativos dos seis Checks planejados em `01-plano.md` e a correspondência literal dos 13 recibos na tabela de `20-handoff-exec.md`.
 
-Em REVIEW, confira os controles negativos dos seis Checks planejados e a correspondência literal dos 13 recibos com os títulos. Em DOCS, a proposta de `anatomy-proposal.md` segue para `45-docs.md`, com as medições em `KAIZEN_LOG.md`.
+Em DOCS, leve `anatomy-proposal.md` para `45-docs.md` e registre as medições em `KAIZEN_LOG.md`.
 
 ## Pendências / Decisions for a Human
 
@@ -139,8 +148,8 @@ Zero decisões pendentes.
 
 ## Riscos e não-feitos
 
-- A prova de loopback cobre o perfil escolhido pelo runner no adaptador simulado. A janela documentada permanece até a suíte final de EXEC com loopback efetivo.
-- F1 segue aberto até a regressão e a repetição da jornada passarem no SHA do conserto.
+- A prova de loopback usa o adaptador simulado para conferir o perfil escolhido. Com `CODEX_TEST_LOOPBACK=on`, uma regressão de socket local pode aparecer só no gate do último incremento.
+- O fechamento foi exercitado com remotos Git descartáveis e um stub de `gh`. A integração e a limpeza do TODO seguem a prova pós-merge da ADR 0025.
 
 ## Achados fora de escopo
 
