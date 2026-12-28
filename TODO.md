@@ -46,19 +46,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Contrato e configuração
 
-- [ ] **A orientação de aplicação da DOCS omite o commit do checklist** —
-  `templates/pr-body.md:57` (`45-docs.md`) — após registrar `✅` e o SHA, o gate recusa o checklist sujo.
-  Na fixture, o commit de `45-docs.md` fez a mesma linha passar sem perder a proposta.
-  Direção: explicitar o commit do checklist nos três destinos da orientação. RESOLVED by de355ef3
-  Fonte: `docs/handoffs/20261228-l7f-install-e-marca-aplicada-da-docs/40-review-r1.md`
-  — descoberto por `sdd-reviewer` na missão `20261228-l7f-install-e-marca-aplicada-da-docs` (2026-12-28)
-
-- [ ] **A documentação de READ_EXTRA generaliza a grafia com HOME** —
-  `config/schema.md:197` (`authorizations and reports`) — F1 gravou caminho absoluto com raiz explícita.
-  Direção: explicar a grafia no schema, na ADR 0041 e na proposta da anatomia. RESOLVED by de355ef3
-  Fonte: `docs/handoffs/20261228-l7f-install-e-marca-aplicada-da-docs/40-review-r1.md`
-  — descoberto por `sdd-reviewer` na missão `20261228-l7f-install-e-marca-aplicada-da-docs` (2026-12-28)
-
 - [ ] **O `review-ci` publica falha quando faltam insumos no checkout** —
   `bin/sdd-worker:1604` (`ci_snapshot`) — o snapshot copia os insumos ignorados disponíveis.
   No JRC-Brasil/expiry_guardian#78, faltaram o Prisma Client gerado e as dependências do legado.
@@ -131,32 +118,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 > evento que o reabre — pela régua D15, ausência de consumidor é decisão adiada, não achado. Os
 > itens abaixo são achados de verdade que foram apendados ao fim do arquivo e nunca classificados;
 > quem mexer num deles o move para a seção a que ele pertence.
-
-- [ ] **O `⛔` que o humano aplica não tem grafia que o `gate_DOCS` aceite, e a DOCS roda de novo** —
-  `bin/sdd:2669` (`cell == "n/a"`) — o gate rejeita texto adicional na célula de status, e nada diz como marcar o `⛔`
-  já aplicado. Na 7b1 do `dotp-remake` o relay aplicou o texto (`756d51b`) e escreveu `⛔ → aplicado em 756d51b`;
-  a run, ainda viva depois do PR, leu a célula como pendente, abriu uma DOCS de US$ 1,23 e a trocou por `✅` com o
-  hash (`9c373d2`). Direção: orientar em `templates/pr-body.md:57`, `agents/sdd-publisher.md:118` e
-  `docs/pipeline.md:742` a gravar `✅` sozinho em `Status` e o hash do commit em `Evidence`. RESOLVED by be8a05e9
-  — descoberto pelo relay da missão `20261117-plano-7-b1-a-mesa-cheia` do `dotp-remake` (2026-11-18)
-
-- [ ] **O `sdd install` grava um `TEST_CMD` vermelho num repo Node sem script `test`** — `bin/sdd:7424`
-  (`node_test_cmd`) — o `node_test_cmd` encadeia os scripts de gate e termina sempre em `npm test`, declarado ou
-  não, e sempre com `npm`, mesmo com `bun.lock`. No `expiry_guardian` (só `build`, `lint`, `dev`, sem `test`;
-  `bun.lock` e `bunfig.toml`) saiu `npm run lint && npm run build && npm test`, e o `sdd preflight` reprovou
-  (`TEST_CMD FAILED (rc 1)`); reproduzido num repo de rascunho, onde o `npm test` sozinho sai com rc 1.
-  Direção: só pôr o `npm test` quando `scripts.test` existe, e escolher o runner pelo lockfile
-  (`bun.lock`/`bun.lockb` → `bun run`, `pnpm-lock.yaml` → `pnpm`, `yarn.lock` → `yarn`). RESOLVED by f85c02d3
-  — descoberto pela retro do retrofit-watch ao instalar o kit no `expiry_guardian` (2026-11-23)
-
-- [ ] **O `sdd install` deixa vazio o `READ_EXTRA` que o `sdd preflight` pede logo em seguida** —
-  `config/starter.conf:64` (`READ_EXTRA=""`) — o preflight já acha a skill `codereview:codereview` e diz a
-  entrada exata (`$HOME/.claude/plugins/cache/chewiesoft-marketplace/codereview`), mas o install semeia o
-  starter com a chave vazia. Todo alvo novo nasce com a REVIEW sem ler as references da skill, a mesma
-  leitura negada que a fase do `1fcb66cc` sofreu em 2026-11-18, até alguém copiar o aviso à mão.
-  Direção: o install semear o `READ_EXTRA` com as entradas que a busca do preflight resolve (o mesmo
-  `plugin_install_paths`), e avisar só do que não achou. RESOLVED by f85c02d3
-  — descoberto pela retro do retrofit-watch ao instalar o kit no `expiry_guardian` (2026-11-23)
 
 - [ ] **O teste de autocontenção lê "só os três arquivos", e a sessão nova acusa o que o kit já garante** —
   `agents/sdd-planner.md:359` (`reading **only**`) — a fase EXEC abre com `--agent sdd-executor` (`bin/sdd:6152`),
