@@ -60,3 +60,4 @@
 - 2026-12-28 02:37 · `I2` · Suíte completa com rc 0 em `3a58d5ec`; `--green` confirmou I1 e I2. Recibo de I2 `3a58d5ec` conferido com a receita do planner, saída `resolved`.
 
 - 2026-12-28 02:51 · `F1` · Reprodução em `30-handoff-qa.md`, seção F1. A primeira instalação sem `HOME` retorna rc 1 e não grava `.sdd/config.sh` em `21e33c590c0f8d028a3caa488aff3976131af47a`. O sensor e a nova passagem pela jornada ficam para EXEC e QA.
+- 2026-12-28 03:14 · `F1` · Baseline em `1589da06` e suíte em `72b8c0b5` com rc 0. Check de `1 0` com `HOME: unbound variable` para `0 1`. A instalação em Git descartável saiu com rc 0, exibiu o aviso e gravou `TEST_CMD="npm test"` e `READ_EXTRA=""`.
