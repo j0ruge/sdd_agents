@@ -21,7 +21,7 @@ As seções dos retornos r2 a r8, abaixo, são registro histórico.
 ## Estado do repo
 
 - **Branch** `feat/20261227-l7e-threads-respondidos-e-textos-do-worker`.
-- **Último commit verificado** `c44dd364`.
+- **Último commit verificado** o `reviewed_head` da rodada mais nova da REVIEW.
 - **Working tree** limpa na cópia onde foram executados a suíte e os Checks.
 - **Suíte** `nice -n 10 bash tests/run-all.sh`, rc 0 em 464 s, com 205 provas do worker.
 - **E2E** `E2E_CMD` vazio. As jornadas usam as fixtures da suíte.
@@ -172,7 +172,7 @@ As seções dos retornos r2 a r8, abaixo, são registro histórico.
 
 | Arquivo | O que contém |
 |---|---|
-| [Checkpoint](checkpoint.md) | Checks de I1, I2, F1 e R1–R8 e commits dos consertos. |
+| [Checkpoint](checkpoint.md) | Checks de I1, I2, F1 e R1 e commits dos consertos. |
 | [REVIEW r8](40-review-r8.md#reprodução-independente) | Pares com a condição em bloco recuado e em prosa após os marcadores vazios. |
 | [REVIEW r7](40-review-r7.md#reprodução-independente) | Reprodução da condição cercada e ativa após um ordinal que continua o parágrafo. |
 | [REVIEW r6](40-review-r6.md#achados-da-rodada) | Seis variantes da continuação aninhada. |
@@ -203,46 +203,7 @@ Na raiz do kit, rode `nice -n 10 bash tests/run-all.sh` e
 3. Confira R1 no sensor do worker. O Check deve retornar `0 1 1 1` e as variantes omitindo
    a confirmação, invertendo a regra de LOW ou liberando a união de F6 devem ser rejeitadas.
    Confira também a orientação de preservar a ordem do diário durante o run.
-4. Confira R2 em `bash tests/check-worker.sh`. O Check deve retornar `0 1 1`.
-   Compare as três cópias com regras comentadas e o parágrafo com a quebra movida.
-   Na cópia reformatada, a edição da confirmação deve produzir o mesmo diagnóstico de R1.
-
-5. Confira R3 em `bash tests/check-worker.sh`. O Check deve retornar `0 1 1`.
-   Repita as três cópias que transferem a regra para um exemplo cercado. Cada uma deve apontar
-   apenas sua regra ausente. Nas três versões reformatadas, a orientação íntegra deve passar e o
-   controle deve comentar as duas frases completas, com diagnóstico exclusivo da confirmação.
-
-6. Confira R4 em `bash tests/check-worker.sh`. O Check deve retornar `0 1 1`.
-   Na variante de F6 com cerca de quatro espaços, o único diagnóstico deve ser
-   `conflict: bounded F6 union`. Nas cópias com quebra depois de `worker` ou de `the`,
-   confirme que a orientação íntegra passa e que comentar ou cercar as duas frases produz
-   apenas `review: confirm the fix before replying`. Em uma cópia sob `/tmp`, aponte
-   `SDD_MUTATION_FIXTURE_ROOT` para o checkout gravável da missão para as fixtures
-   que exigem uma raiz fora de `/tmp`.
-
-7. Confira R5 em `bash tests/check-worker.sh`. O Check deve retornar `0 1`.
-   Repita a variante da REVIEW com a continuação sem recuo antes da cerca de quatro espaços.
-   Exija apenas `conflict: bounded F6 union` quando a condição aparecer cercada e saída vazia
-   quando ela estiver ativa depois do fechamento. Repita as dez provas anteriores com a
-   continuação no documento íntegro e confirme que a cerca externa preserva o passo de F6.
-
-8. Confira R6 em `bash tests/check-worker.sh`. O Check deve retornar `0 1`.
-   Execute o bloco de reprodução da REVIEW r6 na raiz do kit. As três entradas com a
-   condição cercada devolvem somente `conflict: bounded F6 union`. As três com a condição
-   ativa devolvem saída vazia. No recorte de QA, use `sed -n '4741,5075p' tests/check-worker.sh`
-   para incluir R6. Espere 18 provas na entrada original e 12 em cada variante íntegra.
-
-9. Confira R7 em `bash tests/check-worker.sh`. O Check deve retornar `0 1`. Repita o bloco
-   de reprodução da REVIEW r7 e confira a recusa da condição cercada e o aceite da ativa.
-   No recorte de QA, inclua de `reply_guidance=` até antes do comentário
-   `# The review act reads the delta`. Após R8, espere 20 provas no original e 14 nas três variantes.
-
-10. Confira R8 em `bash tests/check-worker.sh`. O Check deve retornar `0 1`. Repita a
-    reprodução com `-` e `2.` vazios e com as duas entradas de ordinal alinhado de R7.
-    A condição exibida só em código deve produzir apenas `conflict: bounded F6 union`.
-    As três entradas que também trazem a condição em prosa devem dar saída vazia.
-    Reexecute o recorte com as duas variantes de marcador vazio que mantêm a condição ativa.
-    Espere 14 provas verdes em cada uma.
+Os passos dos Checks de R2 a R8 saíram com a retirada desses consertos.
 
 ## Pendências / Decisions for a Human
 

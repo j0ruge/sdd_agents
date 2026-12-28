@@ -158,7 +158,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   worktree (linha 122) supõe a missão fora do checkout da campanha. No `curso-ddd` os dois são o mesmo, no ramo da
   missão. Medido numa fixture com o `hat_guard_check` (`bin/sdd:5197`): uma linha nova num journal limpo durante a
   REVIEW dá `touched 1 path(s) outside its writes`, o `hat-crossed`; com o journal já sujo antes da fase, nada; na
-  O fim do run nomeia o próximo ato do worker. RESOLVED by 7b4ef0a9
+  EXEC, nada. Direção: o passo 5 vale também para esse checkout. RESOLVED by 7b4ef0a9
   — descoberto pela sessão orquestradora na campanha `20261123-curso-ddd` do `curso-ddd` (2026-11-23)
 
 - [ ] **Sob merge delegado, o run diz que só falta o merge com a REVIEW em B, e o `pr-ready` recusa** —

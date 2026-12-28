@@ -617,7 +617,8 @@ rule governs cases that affect no real project. Code changes still require revie
 accept B for configured prose criteria. When the PR is open, finish the `pr` act, then check
 `sdd-worker pr-ready <mission-dir> <pr>` on the published head. Delegated merge requires
 `ready <sha>`. If readiness reports a grade below A, resume `review`. For a merged PR, use
-`sdd close <mission>` to finish the post-merge steps.
+`sdd close <mission>` to finish the post-merge steps. For a PR closed without a merge, stop and
+report it to the owner.
 
 ### Declared limits (ADR 0022)
 
@@ -657,4 +658,4 @@ accept B for configured prose criteria. When the PR is open, finish the `pr` act
 - A mission of the kit runs by `sdd run` in the mission's linked worktree, through the `sdd` on the
   PATH — the main checkout, which the mission does not edit; from the main checkout it stays
   forbidden. The kit's `gate_PR` leaves rc 2 when only the mutation stamp is missing, which the
-  worker reads as an rc 0 with the pull request open: its `pr` act comes next.
+  worker reads as it reads an rc 0: the pull request is open, and its `pr` act comes next.

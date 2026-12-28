@@ -20,7 +20,7 @@ O roteiro, o manual do worker, a anatomia e o KAIZEN_LOG dizem o que o código f
 |---|---|---|---|
 | `bin/sdd-worker` · prova do autor nos threads e resposta única | `docs/worker.md`, `commands/sdd-worker.md` | ✅ | Escritos em I1, `e32f4144`. |
 | `bin/sdd` · estado do PR no fim de `run` e `status` | `docs/worker.md`, `commands/sdd-worker.md` | ✅ | I2, F1 e a transição condicionada, em `f461b3f8`. |
-| Prontidão delegada, fim de corrida e diário durante o run | `.claude/rules/anatomia-do-agente.md` | ⛔ | Seções 4 e 7, aplicadas pelo worker na redação abaixo. |
+| Prontidão delegada, fim de corrida e diário durante o run | `.claude/rules/anatomia-do-agente.md` | ⛔ | Seções 4 e 7, aplicadas pelo worker na redação abaixo. Na 7, a frase «O merge do PR é humano.» virou «O merge do PR é do humano, que pode delegá-lo numa campanha.» |
 | Medidas da missão | `KAIZEN_LOG.md` | ✅ | Entrada com o ID inteiro da missão. |
 | Achados fechados e âncoras deslocadas | `TODO.md` | ✅ | Seis itens com `RESOLVED by`, para a limpeza pós-merge. |
 | `tests/check-worker.sh`, `tests/check-kaizen.sh` | — | n/a | Sensores. O limite do leitor de texto está no próprio arquivo. |

@@ -12,7 +12,7 @@ Missão `20261227-l7e-threads-respondidos-e-textos-do-worker`.
 |---|---|---|
 | I1 · thread de bot resolvido por outra conta, sem resposta do autor do PR | aceito, rc 0 | recusado, rc 1, com o ID do thread |
 | F1 · texto final de `run` e `status` com o PR já integrado | dizia PR aberto | diz `PR merged` e indica `sdd close` |
-| Sensor das orientações, em `tests/check-worker.sh` | 351 linhas a mais que no R1, depois de sete consertos em mais de seis horas | versão do R1, com o limite declarado em três linhas |
+| Sensor das orientações, em `tests/check-worker.sh` | 342 linhas a mais que no R1, depois de sete consertos em mais de seis horas | versão do R1, com o limite declarado em três linhas |
 
 **O que o último par ensinou:** da segunda à oitava rodada, a revisão só achou defeito em cópias que
 ela mesma alterou. A regra do dono já mandava parar no terceiro conserto da mesma parte, mas o vigia da

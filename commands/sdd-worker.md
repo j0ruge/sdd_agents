@@ -140,9 +140,9 @@ on the published head before reporting merge readiness. If it reports a grade be
 For a merged PR, use `sdd close <mission>` to finish the post-merge steps.
 For a PR closed without a merge, stop and report it to the owner.
 
-A new session finds the last act of each lot in the journal's tail: a `run` with rc 0 and the
-pull request open, or with rc 2 for a mission of the kit with only the stamp missing, and no `pr`
-line after it is a `pr` still to do, though the pull request is open and `next` says `review`. A Codex run journaled
+A new session finds the last act of each lot in the journal's tail: a `run` with rc 0 (PR open), or with
+rc 2 for a mission of the kit with only the stamp missing, and no `pr` line after it is a `pr`
+still to do, though the pull request is open and `next` says `review`. A Codex run journaled
 with `PR needs worker publish` also resumes at `pr`, even if `next` still finds no pull request.
 Scan the journal for unresolved merge intents and post-merge entries before calling `next`,
 even when its tail names another lot. Neither a lost merge response nor a pending
