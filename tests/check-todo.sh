@@ -2449,6 +2449,56 @@ EOF
     "an old item without the slot is inherited, a new one is not" --baseline legacy
   rule_end 8 'a --baseline run fails only on what the ref did not have'
 
+  rule_begin
+  local historical_blob marked marker_sha
+  bl_todo "$good"; bl_commit anchor-base || return 92
+  baseline_says 0 '0 new shape violation(s) against anchor-base (0 inherited)' \
+    'the anchor is valid in the base and the working tree' --baseline anchor-base
+  seq 1 40 | sed '35s/.*/frobnicate_widget/' > "$bl/src/code.sh"
+  anchors_says 1 'nearest `frobnicate_widget` is at line 35' \
+    'the working tree records the displacement without a TODO edit' "$bl/TODO.md"
+  baseline_says 1 '1 new shape violation(s) against anchor-base (0 inherited)' \
+    'moving the symbol makes a new violation' --baseline anchor-base
+  mv -- "$bl/src/code.sh" "$bl/src/displaced.sh" || return 92
+  baseline_says 1 'names no file of this repository' \
+    'deleting the target makes a new violation' --baseline anchor-base
+  printf 'replacement_symbol\n' > "$bl/src/code.sh"
+  baseline_says 1 'the designated symbol `frobnicate_widget` does not occur' \
+    'removing the symbol makes a new violation' --baseline anchor-base
+  marker_sha="$(git -C "$bl" rev-parse --short anchor-base)" || return 92
+  marked=${good/ — by/ RESOLVED by $marker_sha — by}
+  bl_todo "$marked"
+  baseline_says 1 'the designated symbol `frobnicate_widget` does not occur' \
+    'a resolution marker still needs a valid anchor'
+  marked=${marked/frobnicate_widget/replacement_symbol}
+  bl_todo "${marked/:20/:1}"
+  baseline_says 0 'every anchor on target' 'the replacement anchor passes with the resolution marker'
+  baseline_says 88 'is not a commit' 'an invalid ref cannot supply the base tree' --baseline missing-anchor-ref
+  printf '## Open\n<!-- sdd:open -->\n' > "$box/outside/external.md"
+  ln -s -- "$box/outside/external.md" "$bl/external.md" || return 92
+  assert_rc 88 'baseline refuses a TODO symlink leading outside its repository' \
+    bash "$SELF" --check "$bl/external.md" --baseline anchor-base
+  bl_todo "$good"
+  bl_commit anchor-invalid || return 92
+  baseline_says 0 '0 new shape violation(s) against anchor-invalid (1 inherited)' \
+    'a symbol absent on both trees is still inherited' --baseline anchor-invalid
+  printf 'frobnicate_widget\n' > "$box/outside/code.sh"
+  ln -s -- "$box/outside/code.sh" "$bl/src/link.sh" || return 92
+  bl_todo "${good/code.sh:20/link.sh:1}"
+  bl_commit anchor-link || return 92
+  mv -- "$bl/src/link.sh" "$box/unused-link.sh" || return 92
+  baseline_says 0 '0 new shape violation(s) against anchor-link (1 inherited)' \
+    'a historical symlink is an absent target' --baseline anchor-link
+  bl_todo "$good"
+  historical_blob=$(git -C "$bl" rev-parse anchor-base:src/code.sh) || return 92
+  historical_blob="$bl/.git/objects/${historical_blob:0:2}/${historical_blob:2}"
+  mv -- "$historical_blob" "$bl/hidden-object" || return 92
+  baseline_says 93 'could not read historical blob' \
+    'an unreadable blob is a measurement failure' --baseline anchor-base
+  mv -- "$bl/hidden-object" "$historical_blob" || return 92
+  rule_end 12 'anchors use the relevant tree'
+  git -C "$bl" cat-file blob anchor-base:src/code.sh > "$bl/src/code.sh" || return 92
+
   # ── Rule 8: under --baseline, a bare PR number of a new item names a merged PR of this repository ──
   # A bare `PR #N` reads as a pull request of THIS repository, and the issue mirror links it there.
   # Under --baseline a new item's `PR #N` passes only when a commit subject of the local history
@@ -3142,6 +3192,24 @@ check_findings_baseline() {
 ANCHOR_REACH=10
 ANCHOR_SYMBOL_MIN=4
 ANCHOR_BASE_OVERRIDE=''
+ANCHOR_COMMIT=''
+
+# historical_file_oid <root> <commit> <path> — an absent or non-regular entry has no blob to scan.
+historical_file_oid() {
+  local root="$1" commit="$2" path entry
+  path="$(realpath -ms -- "$root/$3")" || return 93
+  [[ "$path" == "$root/"* ]] || return 0
+  entry="$(git -C "$root" ls-tree --format='%(objectmode) %(objectname)' "$commit" \
+    -- ":(literal)${path#"$root/"}")" || return 93
+  case "$entry" in 100644\ * | 100755\ *) printf '%s\n' "${entry#* }" ;; esac
+}
+
+historical_blob() {
+  git -C "$1" cat-file blob "$2" || {
+    printf '  FAIL  could not read historical blob %s in %s\n' "$2" "$1" >&2
+    return 93
+  }
+}
 
 # anchor_base <file> — the repository the anchors of <file> are resolved against: the toplevel of
 # the git checkout holding it, else its own directory. NEVER $ROOT: in a target repo the kit's tree
@@ -3165,7 +3233,7 @@ anchor_base() {
 #   ANCHOR_VIOLATIONS  one `  line <L>: anchor `…` …` per violation, the lint's own shape
 # The caller has already refused an unreadable or unmarked file.
 anchor_scan() {
-  local file="$1" prefix="${2-}" lint="${3-}" base breal real line start anchor ai i path n sp sym hits hit best dist rows
+  local file="$1" prefix="${2-}" lint="${3-}" base breal target line start anchor ai i path n sp sym hits hit best dist rows
   # Every loop over these reads `${a[@]+"${a[@]}"}`: under `set -u`, bash 4.0-4.3 calls an EMPTY
   # array unbound and aborts, and the kit promises bash 4+ (bin/sdd reads its probe_agent the same
   # way). An item whose head carries no span at all is exactly an empty `sp_list` (PR #167 review).
@@ -3174,7 +3242,9 @@ anchor_scan() {
   rows="$(todo_awk "$file" 1 anchors)" || {
     printf '  FAIL  could not parse anchors in %s\n' "$file" >&2; return 93; }
   base="$(anchor_base "$file")"
-  breal="$(realpath -e -- "$base" 2>/dev/null)" || breal="$base"
+  if [ -z "$ANCHOR_COMMIT" ]; then
+    breal="$(realpath -e -- "$base" 2>/dev/null)" || breal="$base"
+  fi
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     start="${line%%$'\t'*}"
@@ -3209,9 +3279,13 @@ anchor_scan() {
     esac
     # "Of this repository" is about the FILE: resolved, it must sit under the resolved base. `-f`
     # alone follows a `..` out of the repo and a symlink whose target lives elsewhere.
-    real="$(realpath -e -- "$base/$path" 2>/dev/null)" || real=''
-    case "$real" in "$breal"/*) ;; *) real='' ;; esac
-    if [ -z "$real" ] || [ ! -f "$real" ]; then
+    if [ -n "$ANCHOR_COMMIT" ]; then
+      target="$(historical_file_oid "$base" "$ANCHOR_COMMIT" "$path")" || return $?
+    else
+      target="$(realpath -e -- "$base/$path" 2>/dev/null)" || target=''
+      case "$target" in "$breal"/*) [ -f "$target" ] || target='' ;; *) target='' ;; esac
+    fi
+    if [ -z "$target" ]; then
       ANCHOR_VIOLATIONS+="  line $start: anchor \`$path\` names no file of this repository"$'\n'
       continue
     fi
@@ -3231,7 +3305,13 @@ anchor_scan() {
       continue
     fi
     best=''
-    hits="$(grep -nF -- "$sym" "$base/$path" 2>/dev/null | cut -d: -f1)" || hits=''
+    hits="$(
+      if [ -n "$ANCHOR_COMMIT" ]; then
+        historical_blob "$base" "$target"
+      else
+        cat -- "$target"
+      fi | { grep -nF -- "$sym" || [ "$?" -eq 1 ]; } | cut -d: -f1
+    )" || return 93
     for hit in $hits; do
       if [ "$n" -le 1 ]; then best=0; break; fi
       dist=$((hit > n ? hit - n : n - hit))
@@ -3411,37 +3491,37 @@ pr_cited() {
 # without the file, or a copy without the open marker, is an empty baseline — every violation is
 # new, the closed direction. A ref that is not a commit is refused (rc 88), never read as empty: an
 # empty baseline there would turn a typo into "everything is new" and a red run nobody can act on.
-baseline_file() {
-  local file="$1" cap="$2" ref="$3" dir top rel copy base_v k i n_items new=0 inherited=0 newlines=''
+baseline_file() (
+  local file="$1" cap="$2" ref="$3" dir top rel real commit oid copy base_v k i n_items new=0 inherited=0 newlines=''
   local -a cur_v cur_k
   local -A base_count
-  require_marked_file "$file" || return $?
+  if [ ! -f "$file" ] || [ ! -r "$file" ]; then require_marked_file "$file"; return $?; fi
   dir="$(dirname -- "$file")"
   top="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || top=''
-  if [ -z "$top" ]; then
+  real="$(realpath -e -- "$file")" || return 93
+  if [ -z "$top" ] || [[ "$real" != "$top/"* ]]; then
     printf '  FAIL  --baseline: %s is outside a git repository, so it has no ref to compare with\n' "$file" >&2
     return 88
   fi
-  if ! git -C "$top" rev-parse --verify -q "${ref}^{commit}" >/dev/null 2>&1; then
+  require_marked_file "$file" || return $?
+  if ! commit="$(git -C "$top" rev-parse --verify -q --end-of-options "${ref}^{commit}" 2>/dev/null)"; then
     printf '  FAIL  --baseline: %s is not a commit of %s\n' "$ref" "$top" >&2
     return 88
   fi
-  rel="$(git -C "$dir" rev-parse --show-prefix 2>/dev/null)$(basename -- "$file")"
+  rel="$(git -C "$dir" rev-parse --show-prefix 2>/dev/null)" || return 93
+  rel+="$(basename -- "$file")"
+  oid="$(historical_file_oid "$top" "$commit" "$rel")" || return $?
   copy="$(mktemp "${TMPDIR:-/tmp}/sdd-todo-baseline-XXXXXX")" || {
     printf '  FAIL  --baseline: could not create a temp file\n' >&2; return 89; }
+  trap 'rm -f -- "$copy"' EXIT
   base_v=''
-  if git -C "$top" show "${ref}:${rel}" > "$copy" 2>/dev/null && has_open_marker "$copy"; then
-    # The copy's anchors resolve against the real repository, not the temp file's directory.
-    # DECLARED LIMIT: against its CURRENT tree, so code moved on this same branch that rots the
-    # anchor of an old item rots it in the copy too, and that violation reads as inherited. The
-    # plain --check, with no baseline, still reports it.
-    ANCHOR_BASE_OVERRIDE="$top"
-    collect_violations "$copy" "$cap" || { rm -f -- "$copy"; return 93; }
-    ANCHOR_BASE_OVERRIDE=''
+  if [ -n "$oid" ]; then historical_blob "$top" "$oid" > "$copy" || return 93; fi
+  if has_open_marker "$copy"; then
+    ANCHOR_BASE_OVERRIDE="$top" ANCHOR_COMMIT="$commit" collect_violations "$copy" "$cap" || return $?
     base_v="$VIOLATIONS"
   fi
   # Rule 8 rides on the same keys: the ref's copy is scanned too, so a PR number it had is inherited.
-  pr_cited "$top" "$ref"
+  pr_cited "$top" "$commit"
   if [ -n "$PR_UNREAD" ]; then
     printf '  note  --baseline: %s, so no bare PR number is measured\n' "$PR_UNREAD"
   elif has_open_marker "$copy"; then
@@ -3452,7 +3532,6 @@ baseline_file() {
     [ -n "$k" ] || continue
     base_count["$k"]=$(( ${base_count["$k"]:-0} + 1 ))
   done < <(violation_keys "$copy" "$base_v")
-  rm -f "$copy"
   collect_violations "$file" "$cap" || return $?
   if [ -z "$PR_UNREAD" ]; then
     k="$(pr_scan "$file" "$PR_CITED")"
@@ -3488,7 +3567,7 @@ baseline_file() {
   printf '  ok    %s: 0 new shape violation(s) against %s (%d inherited)\n' \
     "$(basename -- "$file")" "$ref" "$inherited"
   return 0
-}
+)
 
 if ! valid_cap "$CAP"; then
   printf '  FAIL  SDD_TODO_CAP must be a positive integer, got: %s\n' "$CAP" >&2
