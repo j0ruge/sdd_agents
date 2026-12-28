@@ -55,3 +55,6 @@
 - 2026-12-28 02:15 · `I1` · `npm_config_update_notifier=false nice -n 10 bash tests/run-all.sh` deu rc 0. A variável evitou a consulta externa do npm que abreviou o diagnóstico da fixture antiga em três comparações; o limite está no cabeçalho de `tests/check-preflight.sh`.
 - 2026-12-28 02:15 · `I1` · A primeira suíte pós-conserto apontou a âncora `RUN_install_no_guard`. A forma original da guarda do starter foi preservada e a segunda suíte validou o catálogo.
 - 2026-12-28 02:15 · `I1` · Recibo `77248348` para os dois achados de instalação. A receita do planner retornou `resolved` para ambos com o Check `0 1` e a ancestralidade conferida. `anatomy-proposal.md` contém os trechos para aplicação humana via DOCS e PR.
+- 2026-12-28 02:37 · `I2` · Baseline em `624ad618` com rc 0. Check vermelho `0 0 0` antes da edição e verde `0 5 0` em `3a58d5ec`. O instalador sincronizou só o publisher.
+- 2026-12-28 02:37 · `I2` · A primeira fixture herdou `GIT_DIR` e `GIT_WORK_TREE`. O commit acidental `c259a951` saiu da branch com o diff de I2 preservado. A fixture isolada confirmou uma pendência com `⛔ → aplicado em <SHA>` e `drift checklist complete` com `✅` em `Status` e o SHA em `Evidence`.
+- 2026-12-28 02:37 · `I2` · Suíte completa com rc 0 em `3a58d5ec`; `--green` confirmou I1 e I2. Recibo de I2 `3a58d5ec` conferido com a receita do planner, saída `resolved`.
