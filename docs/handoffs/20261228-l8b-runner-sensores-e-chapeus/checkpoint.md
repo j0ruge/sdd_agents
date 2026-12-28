@@ -1,6 +1,6 @@
 ---
 missao: 20261228-l8b-runner-sensores-e-chapeus
-atualizado: 2026-12-28 18:29
+atualizado: 2026-12-28 19:00
 ---
 
 # Checkpoint — Runner, sensores e chapéus
@@ -18,7 +18,7 @@ atualizado: 2026-12-28 18:29
 | I5 | Listar resoluções com a base em outro worktree | `o=$(bash tests/check-gates.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    close reads the fetched base across worktrees$' <<< "$o"); echo "$r0 $n0"` → `0 1` | done | 341938bf |
 | I6 | Simplificar consertos repetidos, alinhar chapéus e lembrar versões | `o=$(bash tests/check-autonomy.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    three hats share repeated fix locations$' <<< "$o"); o=$(bash tests/check-health.sh 2>&1); r1=$?; n1=$(grep -c '^  ok    third party reminder only warns when due$' <<< "$o"); echo "$r0 $n0 $r1 $n1"` → `0 1 0 1` | done | 6e18dadf |
 | F1 | Priorizar a missão exata no fechamento do checkout atrasado (`30-handoff-qa.md`, seção F1) | `o=$(bash tests/check-gates.sh 2>&1); r=$?; n0=$(grep -c '^  ok    close resolves the exact fetched mission before local abbreviations$' <<< "$o"); n1=$(grep -c '^  ok    close reads the fetched base across worktrees$' <<< "$o"); echo "$r $n0 $n1"` → `0 1 1` | done | dd5c0593 |
-| R1 | simplificar e refazer a seleção de missão no `sdd close` (achado 1 da r1) | `o=$(bash tests/check-gates.sh 2>&1); r=$?; n=$(grep -c '^  ok    close rejects the neighboring mission after a failed exact fetch$' <<< "$o"); a=$(grep -c '^  ok    close resolves the exact fetched mission before local abbreviations$' <<< "$o"); b=$(grep -c '^  ok    close reads the fetched base across worktrees$' <<< "$o"); echo "$r $n $a $b"` → `0 1 1 1` | pending | — |
+| R1 | simplificar e refazer a seleção de missão no `sdd close` (achado 1 da r1) | `o=$(bash tests/check-gates.sh 2>&1); r=$?; n=$(grep -c '^  ok    close rejects the neighboring mission after a failed exact fetch$' <<< "$o"); a=$(grep -c '^  ok    close resolves the exact fetched mission before local abbreviations$' <<< "$o"); b=$(grep -c '^  ok    close reads the fetched base across worktrees$' <<< "$o"); echo "$r $n $a $b"` → `0 1 1 1` | done | 6efc78ae |
 | R2 | Fixar a origem do OID da base no fechamento (achado 2 da r1) | `o=$(bash tests/check-gates.sh 2>&1); r=$?; n=$(grep -c '^  ok    close uses the base fetched by this invocation with competing fetches$' <<< "$o"); a=$(grep -c '^  ok    close resolves the exact fetched mission before local abbreviations$' <<< "$o"); b=$(grep -c '^  ok    close reads the fetched base across worktrees$' <<< "$o"); echo "$r $n $a $b"` → `0 1 1 1` | pending | — |
 | R3 | Medir a perda de âncoras internas e aceitar o nome com barra em `sdd approve` (achados 3 e 4 da r1) | `o=$(bash tests/check-todo.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    anchors detect the removal of a valid internal symlink$' <<< "$o"); o=$(bash tests/check-gates.sh 2>&1); r1=$?; n1=$(grep -c '^  ok    approval accepts slash-prefixed mission names with declared ADRs$' <<< "$o"); echo "$r0 $n0 $r1 $n1"` → `0 1 0 1` | pending | — |
 
