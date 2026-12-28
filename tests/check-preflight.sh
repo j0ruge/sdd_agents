@@ -3784,6 +3784,7 @@ resume_dir="$resume_repo/plans/$resume_id"
 resume_journal="$resume_repo/.sdd/logs/$resume_id/pipeline.log"
 mkdir -p "$resume_dir" "${resume_journal%/*}" "$resume_repo/.sdd" "$resume_repo/.agents/skills/codereview"
 git init -q -b resume "$resume_repo" || exit 1
+git -C "$resume_repo" config user.email "fixture@example.com" && git -C "$resume_repo" config user.name "Fixture" || exit 1
 cat > "$resume_repo/.sdd/config.sh" <<EOF
 PROJECT_NAME="resume-fixture"
 DEFAULT_BRANCH="main"
