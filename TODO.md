@@ -107,6 +107,14 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Atualizar `commands/sdd-worker.md` e `skills/sdd-worker/CHANGELOG.md` em modo lean.
   — descoberto por `worker` no piloto de j0ruge/skills#12 (2026-11-26)
 
+- [ ] **O aceite deixa as medições do PLAN-AUTO com status de rascunho** —
+  `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/00-missao.md:66` (`Gate PLAN-AUTO`) —
+  No L8b, c e d ficaram pendentes no quadro após o extrato registrar APTO e os três leitores.
+  O quadro também diz que falta preencher a aprovação já registrada. Isso cobra uma nova conferência na revisão.
+  Direção: sincronizar a evidência no relay antes de selar o plano e preservar o recibo de leitura.
+  Fonte: `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r1.md`
+  — descoberto por `sdd-reviewer` na missão `20261228-l8b-runner-sensores-e-chapeus` (2026-12-28)
+
 ### Idioma
 
 ### Custo e escala
