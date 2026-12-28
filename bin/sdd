@@ -7401,12 +7401,22 @@ sed_replacement() { printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g'; }
 
 # node_manifest_unread → why package.json cannot be read as a single manifest, or nothing.
 node_manifest_unread() {
-  local pkg="$REPO_ROOT/package.json"
+  local pkg="$REPO_ROOT/package.json" unread
   [ -f "$pkg" ] || return 0
   if ! command -v jq >/dev/null 2>&1; then printf 'jq is not installed'; return 0; fi
-  jq -rs 'if length == 1 and (.[0] | type == "object") then empty
-    else "package.json must contain a single JSON object" end' "$pkg" 2>/dev/null \
-    || printf 'package.json does not parse as JSON'
+  unread="$(jq -rs 'if length == 1 and (.[0] | type == "object") then empty
+    else "package.json must contain a single JSON object" end' "$pkg" 2>/dev/null)" \
+    || { printf 'package.json does not parse as JSON'; return 0; }
+  if [ -n "$unread" ]; then printf '%s' "$unread"; return 0; fi
+  # jq accepts leading zeros and non-JSON constants. Validate the original manifest, retaining
+  # npm's UTF-8 BOM handling and avoiding numeric conversion for integers we never use.
+  python3 -I -S -c '
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8-sig") as manifest:
+    json.load(manifest, parse_int=str, parse_constant=int)
+' "$pkg" 2>/dev/null || printf 'package.json does not parse as JSON'
   return 0
 }
 
@@ -8712,12 +8722,15 @@ cmd_preflight() {
     TODO|"") ;;
     *)
       local outside unread; unread="$(node_manifest_unread)"
-      [ -z "$unread" ] || warn "could not read package.json's scripts ($unread) — whether TEST_CMD
+      if [ -n "$unread" ]; then
+        warn "could not read package.json's scripts ($unread) — whether TEST_CMD
         leaves out lint, typecheck or build was NOT checked, so this silence is not an ok."
-      outside="$(node_scripts_outside_test_cmd "$TEST_CMD")"
-      [ -z "$outside" ] || warn "TEST_CMD leaves out package.json script(s): ${outside}— the runner reads
+      else
+        outside="$(node_scripts_outside_test_cmd "$TEST_CMD")"
+        [ -z "$outside" ] || warn "TEST_CMD leaves out package.json script(s): ${outside}— the runner reads
         no other sensor, so a mission passes every gate with them red. Chain them in (npm run <script>
-        && … && npm test), unless leaving them out is deliberate." ;;
+        && … && npm test), unless leaving them out is deliberate."
+      fi ;;
   esac
 
   # The kit's own suite skips its lint step when shellcheck is absent ("linter absent — skipped") and

@@ -4402,7 +4402,7 @@ mut_PRE_node_outside_substring() {
 # A package.json the kit could not read goes back to reading as "declares no gate script": install
 # loses the cause of the pending TEST_CMD, and preflight stays silent about the unread manifest.
 mut_PRE_node_manifest_unread_blind() {
-  sed -i '/^node_manifest_unread()/,/^}/ s@^    || printf .package.json does not parse as JSON.$@    || :@' "$1"
+  sed -i '/^node_manifest_unread()/,/^}/ s@^    || { printf .package.json does not parse as JSON.; return 0; }$@    || return 0@' "$1"
 }
 
 # The jq-absent branch goes: an unread manifest is still said, but blamed on the JSON.

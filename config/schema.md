@@ -63,10 +63,12 @@ For a Node repo, `sdd install` chains the usable `package.json` scripts in this 
 Bun (`bun.lock` or `bun.lockb`), pnpm (`pnpm-lock.yaml`), Yarn (`yarn.lock`), then npm as the
 fallback. Bun always uses `bun run <script>`, including for `test`. With `bun.lock` and only
 `lint` and `build` declared, for example, the result is `bun run lint && bun run build`.
-When there is no usable gate script or the manifest cannot be read, install explains the cause
-and leaves `TEST_CMD="TODO"` for the project to configure. Preflight refuses that pending value.
-For a manually configured command, preflight still warns about omitted auxiliary scripts
-(`lint`, `typecheck`, `build`) and separately reports an unreadable manifest.
+Install uses jq to discover scripts and Python 3 to validate the original JSON. A manifest that
+jq accepts with invalid JSON syntax, such as a number with a leading zero, still fails validation.
+When jq is unavailable, the manifest is invalid, or there is no usable gate script, install
+explains the cause and leaves `TEST_CMD="TODO"` for the project to configure. Preflight refuses
+that pending value. For a manually configured command, preflight diagnoses an unreadable manifest
+or checks the readable manifest for omitted auxiliary scripts (`lint`, `typecheck`, `build`).
 
 **Opt-in: the `TODO.md` lint inside `TEST_CMD`.** The findings file has a shape
 (`templates/todo.md`) and the kit's sensor measures it, but nothing runs that sensor in a target's

@@ -3087,6 +3087,37 @@ assert_eq "install keeps TEST_CMD pending for more than one JSON document" \
 assert_has "install says it could not read a manifest with multiple documents" \
   "package.json must contain a single JSON object" "$node_multi_json_out"
 
+node_target "$FIX/node-lax-json" '{"test":"true"}'
+printf '%s\n' '{"scripts":{"test":"true"},"config":{"retries":01}}' > "$FIX/node-lax-json/package.json"
+node_json_unread="could not read package.json's scripts (package.json does not parse as JSON)"
+node_lax_json_rc=0
+node_lax_json_out="$(node_install "$FIX/node-lax-json" "$RX_HOME" "$EMPTY_SKILLS")" || node_lax_json_rc=$?
+assert_eq "install rejects invalid Node JSON silently accepted by jq" \
+  '0 / TEST_CMD="TODO" / diagnosed' \
+  "$node_lax_json_rc / $(node_config_line "$FIX/node-lax-json" TEST_CMD) / $(grep -qF "$node_json_unread" <<< "$node_lax_json_out" && printf diagnosed || printf silent)"
+node_lax_json_preflight="$( cd "$FIX/node-lax-json" && PHASE_ENGINE=claude rx_run "$RX_HOME" "$EMPTY_SKILLS" "" )"
+assert_eq "preflight refuses the pending command from an invalid Node manifest" \
+  'refused / no approval' \
+  "$(grep -qF 'TEST_CMD not configured in .sdd/config.sh' <<< "$node_lax_json_preflight" && printf refused || printf 'not refused') / $(grep -qF 'TEST_CMD ran green' <<< "$node_lax_json_preflight" && printf approved || printf 'no approval')"
+
+node_target "$FIX/node-nan-json" '{"lint":"true","test":"true"}'
+printf '%s\n' '{"scripts":{"lint":"true","test":"true"},"config":{"value":NaN}}' > "$FIX/node-nan-json/package.json"
+node_nan_json_out="$(node_install "$FIX/node-nan-json" "$RX_HOME" "$EMPTY_SKILLS")"
+assert_eq "install rejects non-JSON numeric constants" \
+  'TEST_CMD="TODO" / diagnosed' \
+  "$(node_config_line "$FIX/node-nan-json" TEST_CMD) / $(grep -qF "$node_json_unread" <<< "$node_nan_json_out" && printf diagnosed || printf silent)"
+sed -i 's|^TEST_CMD=.*|TEST_CMD="test -f package.json"|' "$FIX/node-nan-json/.sdd/config.sh"
+node_nan_json_preflight="$( cd "$FIX/node-nan-json" && PHASE_ENGINE=claude rx_run "$RX_HOME" "$EMPTY_SKILLS" "" )"
+assert_has "preflight diagnoses an unreadable manifest alongside a manual gate" "$node_json_unread" "$node_nan_json_preflight"
+assert_lacks "preflight does not infer missing scripts from invalid JSON" 'TEST_CMD leaves out package.json script' "$node_nan_json_preflight"
+
+node_target "$FIX/node-valid-numbers" '{"test":"true"}'
+printf '\357\273\277{"scripts":{"test":"true"},"config":{"string":"01","numbers":[0,-1.25e+2,1%05000d]}}\n' 0 > "$FIX/node-valid-numbers/package.json"
+node_valid_json_out="$(node_install "$FIX/node-valid-numbers" "$RX_HOME" "$EMPTY_SKILLS")"
+assert_eq "install accepts a UTF-8 BOM, JSON numbers and quoted leading zeros" \
+  'TEST_CMD="npm test"' "$(node_config_line "$FIX/node-valid-numbers" TEST_CMD)"
+assert_lacks "install keeps a valid manifest free of read diagnostics" "$node_json_unread" "$node_valid_json_out"
+
 node_target "$FIX/node-no-gates" '{"dev":"true","test:arch":"true","test":" ","lint":123,"typecheck":null,"build":""}'
 node_todo_out="$(node_install "$FIX/node-no-gates" "$RX_HOME" "$EMPTY_SKILLS")"
 assert_eq "a manifest without usable gate scripts keeps TEST_CMD pending" \
