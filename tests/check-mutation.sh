@@ -7150,10 +7150,10 @@ mut_CLOSE_dirty_base_moves() {          # uncommitted work on the base no longer
   sed -i '/^close_return_home() {/,/^}/ s@^  if \[ -n "\$( GIT_OPTIONAL_LOCKS=0 git -C "\$REPO_ROOT" status --porcelain 2>/dev/null )" \]; then$@  if false; then@' "$1"
 }
 mut_CLOSE_fetch_failure_ignored() {     # a failed fetch falls through to a fast-forward to a stale ref
-  sed -i '/^close_fetch_base() {/,/^}/ s@^  if \[ "\$rc" -ne 0 \]; then$@  if false; then@' "$1"
+  sed -i '/^close_fetch_base() (/,/^)/ s@^  if \[ "\$rc" -ne 0 \]; then$@  if false; then@' "$1"
 }
 mut_CLOSE_fetch_unbounded() {           # with no timeout(1) the fetch is tried anyway
-  sed -i '/^close_fetch_base() {/,/^}/ s@^  if ! command -v timeout >/dev/null 2>&1; then$@  if false; then@' "$1"
+  sed -i '/^close_fetch_base() (/,/^)/ s@^  if ! command -v timeout >/dev/null 2>&1; then$@  if false; then@' "$1"
 }
 mut_CLOSE_no_upstream_unsaid() {        # no upstream reads as a divergence
   sed -i '/^close_fast_forward_base() {/,/^}/ s@^    if \[ -z "\$upstream" \]; then ok@    if false; then ok@' "$1"

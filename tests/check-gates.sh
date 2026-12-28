@@ -8814,6 +8814,52 @@ close_stale_run 'remote-close'
 assert_eq "close rejects an ambiguous abbreviation before looking up a PR" \
   "rc:1 ambiguous:1 calls:" "rc:$close_cross_rc ambiguous:$(has "$close_cross_out" 'is ambiguous') calls:$(cat "$close_cross_calls")"
 
+# Replace both shared fetch results before close can read the OID. The competing commit
+# contains the same mission with a different PR and is also a valid fast-forward.
+close_race_repo="$CLOSE_REMOTE_DIR/close-race"
+close_race_stub="$CLOSE_REMOTE_DIR/competing-fetch"
+close_race_tmp="$CLOSE_REMOTE_DIR/race-tmp"
+close_race_calls="$CLOSE_REMOTE_DIR/race-pr.calls"
+close_race_fetches="$CLOSE_REMOTE_DIR/race-fetch.calls"
+close_race_tracking="refs/remotes/origin/${close_cross_ref##*/}"
+mkdir -p "$close_race_stub" "$close_race_tmp" || exit 1
+printf -- '---\npr_url: https://github.com/fixture/repo/pull/9\n---\n' > "$close_cross_peer/$close_cross_pr"
+git -C "$close_cross_peer" add -- "$close_cross_pr" &&
+  git -C "$close_cross_peer" -c user.name=Fixture -c user.email=fixture@example.com commit -qm 'fixture: competitor has another PR' &&
+  git -C "$CLOSE_REMOTE_DIR/origin.git" fetch -q "$close_cross_peer" HEAD:refs/heads/close-competitor &&
+  git clone -q --no-checkout -b "${close_cross_ref##*/}" "$CLOSE_REMOTE_DIR/origin.git" "$close_race_repo" &&
+  git -C "$close_race_repo" checkout -qb "$CLOSE_HOME" "$close_cross_neighbor_tip" &&
+  git -C "$close_race_repo" branch -q --set-upstream-to="origin/${close_cross_ref##*/}" || exit 1
+close_race_other="$(git -C "$close_cross_peer" rev-parse HEAD)" || exit 1
+mkdir -p "$close_race_repo/.sdd/logs" &&
+  printf 'MERGED\n' > "$close_race_repo/.sdd/logs/close-pr-state" &&
+  printf '%s\n' "$CLOSE_PR_HEAD" > "$close_race_repo/.sdd/logs/close-pr-head" || exit 1
+cat > "$close_race_stub/git" <<'STUB'
+#!/usr/bin/env bash
+if [ "${3:-}" = fetch ]; then
+  "$CLOSE_LOOKUP_GIT" "$@" || exit $?
+  "$CLOSE_LOOKUP_GIT" -C "$2" fetch --quiet --no-tags origin \
+    "+refs/heads/close-competitor:$CLOSE_RACE_TRACKING" || exit $?
+  "$CLOSE_LOOKUP_GIT" -C "$2" rev-parse --verify FETCH_HEAD >> "$CLOSE_RACE_FETCHES"
+  exit $?
+fi
+exec "$CLOSE_LOOKUP_GIT" "$@"
+STUB
+chmod +x "$close_race_stub/git" || exit 1
+: > "$close_race_calls"
+: > "$close_race_fetches"
+close_race_rc=0
+close_race_out="$(cd "$close_race_repo" && PATH="$close_race_stub:$PATH" TMPDIR="$close_race_tmp" \
+  CLOSE_LOOKUP_GIT="$close_lookup_git" CLOSE_RACE_TRACKING="$close_race_tracking" \
+  CLOSE_RACE_FETCHES="$close_race_fetches" CLOSE_PR_CALLS="$close_race_calls" CLOSE_EXPECTED_PR='' \
+  "$SDD" close "$close_cross_id" 2>&1)" || close_race_rc=$?
+assert_eq "close uses the base fetched by this invocation with competing fetches" \
+  "rc:0 races:$close_race_other tracking:$close_race_other pr:$close_cross_exact_url tip:$close_cross_tip ff:1" \
+  "rc:$close_race_rc races:$(cat "$close_race_fetches") tracking:$(git -C "$close_race_repo" rev-parse "$close_race_tracking") pr:$(cat "$close_race_calls") tip:$(git -C "$close_race_repo" rev-parse HEAD) ff:$(has "$close_race_out" 'fast-forwarded')"
+assert_eq "close removes its temporary fetch ref and reservation" \
+  "refs: files:" \
+  "refs:$(git -C "$close_race_repo" for-each-ref --format='%(refname)' refs/sdd/close) files:$(find "$close_race_tmp" -name 'sdd-close-*' -print)"
+
 git -C "$FIX" branch -q --unset-upstream "$CLOSE_HOME" || exit 1
 sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$FIX/.sdd/config.sh"
 git -C "$FIX" add -A && git -C "$FIX" commit -qm "fixture: enable JIRA for the same listing" || exit 1

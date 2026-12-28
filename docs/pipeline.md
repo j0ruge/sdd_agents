@@ -1083,6 +1083,10 @@ reads the regular `TODO_FILE` blob from the commit returned by a successful boun
 for that branch and uses the same commit for the base ancestry proof. If the fetch fails,
 the command reports the failure and omits the list.
 
+Each fetch for the base captures its commit through a temporary ref unique to that invocation.
+When the lookup finds an exact mission, the fast-forward uses the same commit even if another
+fetch updates the shared fetch results in the meantime.
+
 When a full mission ID is absent locally, `sdd close` checks for that exact ID on the freshly
 fetched base. An inconclusive lookup or an exact remote mission without a valid PR handoff stops
 the command before any PR or JIRA query. For a verified exact match, the command reads the PR and

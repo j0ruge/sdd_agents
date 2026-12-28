@@ -15228,8 +15228,8 @@ close_return_home() { # close_return_home <verified|unverified> <PR head> <PR nu
 }
 
 # Return the commit from this fetch. Status 2 means there is no remote upstream to fetch.
-close_fetch_base() {
-  local where="$1" remote merge out rc=0
+close_fetch_base() (
+  local where="$1" remote merge out reservation ref rc=0
   remote="$(git -C "$REPO_ROOT" config --get "branch.$DEFAULT_BRANCH.remote")" || return 2
   merge="$(git -C "$REPO_ROOT" config --get "branch.$DEFAULT_BRANCH.merge")" || return 2
   [ -n "$remote" ] && [ "$remote" != "." ] && [ -n "$merge" ] || return 2
@@ -15237,14 +15237,18 @@ close_fetch_base() {
     warn "$where; no timeout(1) to bound the fetch of $merge from $remote — run 'git pull --ff-only' by hand"
     return 1
   fi
+  # FETCH_HEAD and the remote-tracking branch are shared with other fetches.
+  reservation="$(mktemp "${TMPDIR:-/tmp}/sdd-close-XXXXXXXXXX")" || return 1
+  ref="refs/sdd/close/${reservation##*/}"
+  trap 'git -C "$REPO_ROOT" update-ref -d "$ref" || :; rm -f -- "$reservation"' EXIT
   out="$(GIT_TERMINAL_PROMPT=0 timeout 30 git -C "$REPO_ROOT" fetch --quiet --no-tags \
-    --no-recurse-submodules -- "$remote" "$merge" 2>&1)" || rc=$?
+    --no-recurse-submodules -- "$remote" "$merge:$ref" 2>&1)" || rc=$?
   if [ "$rc" -ne 0 ]; then
     warn "$where, but could not fetch $merge from $remote. git said: $(head -1 <<< "$out")"
     return 1
   fi
-  git -C "$REPO_ROOT" rev-parse --verify 'FETCH_HEAD^{commit}' || return 1
-}
+  git -C "$REPO_ROOT" rev-parse --verify "$ref^{commit}" || return 1
+)
 
 close_fast_forward_base() {
   local where="$1" base="$2" upstream before after out rc=0 fetch_rc=0
