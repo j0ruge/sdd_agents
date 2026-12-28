@@ -174,7 +174,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   do template mandar reapontar no mesmo commit RESOLVED by 1ad2a1ff — found by `Claude` (2026-12-16)
 
 - [ ] **O `sdd approve` aceita só o ADR do `adr:`, e um plano com dois ADRs precisa de três commits à mão** —
-  `bin/sdd:11111` (`approval_check_changes`) — a aprovação recusa mudança fora da pasta da missão e do arquivo do
+  `bin/sdd:11143` (`approval_check_changes`) — a aprovação recusa mudança fora da pasta da missão e do arquivo do
   `adr:`, e só esse ADR vira `accepted`. No L8 do `expiry_guardian`, com o ADR 0015 no `adr:` e o 0018 ligado pelo
   `sdd adr new --spec`, o relay pôs o 0018 `proposed` num commit (`e68a19e`), rodou o `sdd approve` (`7727556`, só o
   0015) e passou o 0018 a `accepted` em outro (`33916cf`). O roteiro saiu do plano, e nada confere o segundo ADR
@@ -224,9 +224,9 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   o mesmo fingerprint e nenhum comentário editado. A resposta anterior era prosa de 756 caracteres.
   Após registrar a resposta com a forma esperada, o `pr-ready` deu `ready`. Direção: identificar a prova que
   falhou, preservando a exigência de confirmar ambas — found by `Claude` (2026-12-15)
-- [ ] **O `sdd close` não lista as resoluções quando a base mora noutro worktree** — `bin/sdd:15133`
+- [ ] **O `sdd close` não lista as resoluções quando a base mora noutro worktree** — `bin/sdd:15169`
   (`close_return_home`) — se a branch base já está no checkout principal, o `checkout` falha e a função
-  retorna antes de `close_list_resolved`. No checkout principal desatualizado, `cmd_close` (`bin/sdd:15257`)
+  retorna antes de `close_list_resolved`. No checkout principal desatualizado, `cmd_close` (`bin/sdd:15293`)
   chama `resolve_mission` antes de buscar a base. Depois de j0ruge/dotp-remake#83, a lista só saiu quando o
   operador atualizou o checkout principal. Direção: usar a referência remota verificada para a consulta
   de resoluções e da missão, preservando o checkout que já detém a base — found by `Claude` (2026-12-15)

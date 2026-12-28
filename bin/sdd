@@ -10333,6 +10333,7 @@ adr_check_mission() {
   local remedy="run 'sdd adr new --slug <slug> --spec $rel', or write 'adr: none' when the mission decides nothing architectural"
 
   case "$v" in
+    *,*) adr_check_mission_paths "$root" "$rel" "$v" "$line"; return ;;
     "$FRONTMATTER_ABSENT")
       adr_fail "$rel" "$line" "no 'adr:' key in the frontmatter" "$remedy"; return 1 ;;
     "")
@@ -10353,6 +10354,31 @@ adr_check_mission() {
   esac
 
   adr_check_link "$root" "$rel" adr "$v"  "$line"
+}
+
+adr_check_mission_paths() {
+  local root="$1" rel="$2" value="$3" line="$4" mode="${5:-check}" path resolved
+  local -A declared_paths=()
+  while IFS= read -r path; do
+    path="${path#"${path%%[![:blank:]]*}"}"
+    path="${path%"${path##*[![:blank:]]}"}"
+    path="${path#./}"
+    if [ -z "$path" ] || [ -n "${declared_paths[$path]+x}" ]; then
+      adr_fail "$rel" "$line" "'adr:' contains an empty or repeated entry: '$path'" "list each ADR path once"
+      return 1
+    fi
+    declared_paths["$path"]=1
+    if ! resolved="$(realpath -m -- "$root/$path")" || [ "$resolved" != "$root/$path" ]; then
+      adr_fail "$rel" "$line" "'adr: $path' uses a symbolic link or a non-canonical path" "declare a regular file inside ADR_DIR"
+      return 1
+    fi
+    if [ "$mode" = paths ]; then
+      adr_check_link "$root" "$rel" adr "$path" "$line" >/dev/null || return 1
+      printf '%s\n' "$path"
+    else
+      adr_check_link "$root" "$rel" adr "$path" "$line" || return 1
+    fi
+  done <<< "${value//,/$'\n'}"
 }
 
 # adr_check_link <root> <declaring file, repo-relative> <key> <claimed path> <line of the claim>
@@ -10498,6 +10524,7 @@ adr_check_repo() {
         # this kit: `sdd adr check` rc 0 and `sdd preflight` "no finding" over 14 missions the
         # gate refuses. The undecided count reaching zero is what says step 3 of the adoption
         # path in README.md is done — which is the whole job of a migration instrument.
+        *,*) ;;
         none) n_none=$((n_none + 1)); continue ;;
         "$FRONTMATTER_ABSENT"|''|TBD|\<*) n_undecided=$((n_undecided + 1)); continue ;;
       esac
@@ -11097,8 +11124,13 @@ approval_adr_path() {
   local adr_value
   adr_value="$(frontmatter "$1" adr)"
   case "$adr_value" in
+    *,*) ;;
     ''|TBD|none|\<*) return 0 ;;
   esac
+  if [[ $adr_value == *,* || $ADR_CHECK == block ]]; then
+    adr_check_mission_paths "$REPO_ROOT" "${1#"$REPO_ROOT/"}" "$adr_value" "$(adr_fm_line "$1" adr)" paths
+    return
+  fi
   if [ -f "$REPO_ROOT/$adr_value" ] && ! adr_dir_contained "$REPO_ROOT" "$adr_value"; then
     if [ "$2" = report ]; then
       warn "adr: $adr_value resolves outside the checkout — its status was left as it is, and it stays out of the approval commit"
@@ -11109,20 +11141,23 @@ approval_adr_path() {
 }
 
 approval_check_changes() {
-  local mission_rel="$1" adr_value="$2" entry path complete=0
+  local mission_rel="$1" adr_value entry path complete=0
   local -a external=()
-  if [ -n "$adr_value" ]; then
-    adr_value="$(realpath -ms --relative-to="$REPO_ROOT" -- "$REPO_ROOT/$adr_value")" \
+  local -A allowed=()
+  while IFS= read -r adr_value; do
+    [ -n "$adr_value" ] || continue
+    path="$(realpath -ms --relative-to="$REPO_ROOT" -- "$REPO_ROOT/$adr_value")" \
       || die "could not resolve the ADR path for approval"
-  fi
+    allowed["$path"]=1
+  done <<< "$2"
   # NUL preserves literal paths. No rename folding: both endpoints must be in scope.
   # The empty record is written only on success, so an incomplete inventory cannot pass.
   while IFS= read -r -d '' entry; do
     if [ -z "$entry" ]; then complete=1; break; fi
     path="${entry:3}"
     case "$path" in
-      "$mission_rel/"*|"$adr_value") ;;
-      *) external+=( "$path" ) ;;
+      "$mission_rel/"*) ;;
+      *) [ -n "${allowed[$path]+x}" ] || external+=( "$path" ) ;;
     esac
   done < <(GIT_OPTIONAL_LOCKS=0 git -C "$REPO_ROOT" status --porcelain=v1 -z \
              --no-renames --untracked-files=all --ignore-submodules=none && printf '\0')
@@ -11225,9 +11260,9 @@ cmd_approve() {
 
   plan_risk_links required || die "$GATE_WHY"
   plan_readback_ready || die "$GATE_WHY"
-  local mission_rel adr_value; mission_rel="$HANDOFF_DIR/$(mission_id "$MISSION")"
-  adr_value="$(approval_adr_path "$m" quiet)"
-  approval_check_changes "$mission_rel" "$adr_value"
+  local mission_rel adr_values adr_value; mission_rel="$HANDOFF_DIR/$(mission_id "$MISSION")"
+  adr_values="$(approval_adr_path "$m" quiet)" || die "approval refused: invalid ADR declaration"
+  approval_check_changes "$mission_rel" "$adr_values"
 
   step "approve plan — $MISSION"
   info ""
@@ -11324,15 +11359,20 @@ cmd_approve() {
   ensure_mission_branch
   plan_risk_links required || die "$GATE_WHY"
   plan_readback_ready || die "$GATE_WHY"
-  adr_value="$(approval_adr_path "$m" report)"
-  approval_check_changes "$mission_rel" "$adr_value"
+  adr_values="$(approval_adr_path "$m" report)" || die "approval refused: invalid ADR declaration"
+  approval_check_changes "$mission_rel" "$adr_values"
   frontmatter_write_target "$m"
   frontmatter_has "$m" aprovacao || die "'aprovacao:' is missing from the frontmatter of $m"
   local anchor_why
   local -a anchor_options=(--human-approval)
-  if [ -n "$adr_value" ] && [ ! -L "$REPO_ROOT/$adr_value" ]; then
-    anchor_options+=(--approval-adr "$adr_value" "$ADR_STATUS_LINE" "$ADR_STATUS_PROPOSED")
-  fi
+  local -a paths=( "$mission_rel" )
+  while IFS= read -r adr_value; do
+    [ -n "$adr_value" ] || continue
+    paths+=( "$adr_value" )
+    if [ ! -L "$REPO_ROOT/$adr_value" ]; then
+      anchor_options+=(--approval-adr "$adr_value" "$ADR_STATUS_LINE" "$ADR_STATUS_PROPOSED")
+    fi
+  done <<< "$adr_values"
   if ! anchor_why="$(plan_anchor_action record "${anchor_options[@]}" 2>&1)"; then die "$anchor_why"; fi
 
   frontmatter_write "$m" aprovacao "$approved_as"
@@ -11346,24 +11386,20 @@ cmd_approve() {
   local rel="${m#"$REPO_ROOT/"}"
   # The WHOLE mission directory, not 00-missao.md alone (#156): approving with 01-plano.md and the
   # checkpoint left as `??` handed the next gate_REVIEW a dirty tree, and someone committed the plan
-  # by hand. Plus the file `adr:` names when the value is a path that exists — read relative to the
-  # repo root, the way adr_check_link reads it; `none`, `TBD` and the `<...>` placeholder are
-  # decisions or blanks, not paths, the same split adr_new makes.
+  # by hand. Include every ADR path named by the mission and checked above.
   #
   # `-- <paths>` on the commit, never `git commit -a` or `git add -A`: whatever else the tree is
   # carrying is none of this command's business. `git add` first so the paths are known to the
   # index even on the first commit of a brand-new mission directory.
-  local -a paths=( "$mission_rel" )
-  if [ -n "$adr_value" ]; then
+  for adr_value in "${paths[@]:1}"; do
     adr_accept "$REPO_ROOT/$adr_value"
-    paths+=( "$adr_value" )
-  fi
+  done
   ( cd "$REPO_ROOT" \
     && git --literal-pathspecs add -- "${paths[@]}" \
     && git --literal-pathspecs commit -q -m "chore(missao): plan $MISSION approved by the human" \
          -m "Written by 'sdd approve': closing the PLAN gate used to mean editing the frontmatter
 by hand, in the exact shape gate_PLAN greps. The mission directory enters this commit, with the
-file adr: names when it is a path (its proposed status turned accepted), and nothing else." \
+ADR files it names (each proposed status turned accepted), and nothing else." \
          -- "${paths[@]}" ) \
     || die "git refused the approval commit — 'aprovacao: $approved_as' IS written in $rel, commit it by hand"
 

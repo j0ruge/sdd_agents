@@ -108,9 +108,9 @@ a deferred mission. See the [risk-link rules](pipeline.md#plan--the-only-one-the
 for validation and compatibility with plans already approved.
 
 For a new approval, `sdd approve` refuses staged, unstaged, or untracked changes outside the
-mission directory and its declared ADR, even with stdin closed. It lists the paths before asking
+mission directory and the ADR files it declares, even with stdin closed. It lists the paths before asking
 for confirmation and checks again after any branch switch, before writing the approval or accepting
-the ADR. Ignored files are unaffected. Commit plan-related changes separately and leave unrelated
+the ADRs. Ignored files are unaffected. Commit plan-related changes separately and leave unrelated
 work for its owner before retrying. An already approved plan remains a no-op.
 When the plan is still on the base and the mission branch has not been cut, keep proposed TODO
 entries or recurrences in the plan. Present them at approval and record them in the TODO in a

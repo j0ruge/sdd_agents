@@ -29,3 +29,18 @@ e a vinculação do aviso ao lançamento do worker.
 >
 > O preflight exige cópias instaladas e iguais às fontes com Claude. No Codex, uma
 > cópia Claude instalada e divergente gera aviso de sincronização.
+
+## I4 — Mecanismos de verificação
+
+Na seção de verificação de `.claude/rules/anatomia-do-agente.md`, acrescentar após o
+parágrafo sobre `ADR_CHECK=block`:
+
+> Quando a missão declara vários ADRs em `adr:`, o `gate_PLAN` confere o vínculo de cada
+> arquivo com `00-missao.md` e o `gate_EXEC` volta a verificá-los. Antes de gravar o aceite,
+> `sdd approve` confere a lista inteira, verifica o escopo das mudanças antes e depois da
+> troca de branch e recusa âncoras nas linhas de status que vai atualizar. O mesmo commit
+> de aprovação registra os ADRs propostos como `accepted`.
+
+O Check de I4, em `tests/check-gates.sh`, exige `0 1` para o grupo
+`approval covers the declared ADR set`. O grupo comprova o aceite de dois ADRs no mesmo
+commit e a recusa de vínculo incorreto, mudança externa ou âncora no status do segundo ADR.

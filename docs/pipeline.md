@@ -197,8 +197,8 @@ A mission whose `branch:` is `DEFAULT_BRANCH` and whose frontmatter carries `kai
 anything but `skipped` is refused too (`k8_base_refusal`, read again by `gate_DOCS` for a forced
 `--phase`): on the base branch there is no range to read the `KAIZEN_LOG.md` entry in. Without the
 key the mission passes, and its entry is not read (declared residue).
-With `ADR_CHECK=block`, the mission's `adr:` is also a **decision**: a path to a real ADR whose
-`Spec:` line points back at `00-missao.md`, or the literal `none`. Empty, `TBD` and the untouched
+With `ADR_CHECK=block`, the mission's `adr:` is also a **decision**: one or more comma-separated
+ADR paths, each with a `Spec:` line pointing back at `00-missao.md`, or the literal `none`. Empty, `TBD` and the untouched
 template placeholder all stall here, and the reason names `sdd adr new --slug <s> --spec <path>`.
 
 **Why the ADR refusal lands in PLAN and nowhere else.** `TBD` means "the human has not decided
@@ -251,8 +251,8 @@ For another protected destination, confirm an authorized route in the grill befo
 **And that explicit approval is a command, not a hand edit.** `sdd approve <mission>` prints what is
 being approved — the title, the PLAN-AUTO evidence, the increments, the open questions — asks
 `[y/N]`, and only on an explicit yes switches to the branch `00-missao.md` declares, writes
-`aprovacao: humano-<date>` and commits **the mission directory** — plus the file `adr:` names, when
-it is a path, with the `proposed` status `sdd adr new` wrote turned into `accepted` (an ADR whose
+`aprovacao: humano-<date>` and commits **the mission directory** and the ADR files it declares,
+with each `proposed` status turned into `accepted` (an ADR whose
 status says anything else is committed as it is).
 It never opens a session: approving is the one decision in the pipeline that has to come from
 outside it. `N` and a bare Enter are answers and exit 0; when not a single character reaches the
@@ -261,8 +261,9 @@ writes nothing, because rc 0 there read exactly like a human who typed N. Whenev
 refusal that does not carry its remedy sends the human back to typing `humano-YYYY-MM-DD` into the
 frontmatter by hand — which is the failure the command exists to end.
 
-Before asking for confirmation and again after entering the mission branch, the command checks
-for changes outside the mission directory and its declared ADR. See [approval refusals in the
+Before asking for confirmation and again after entering the mission branch, the command validates
+all ADR paths in a list and checks for changes outside the mission directory and the declared
+files. Approval also refuses anchors on status lines it would update. See [approval refusals in the
 PLAN-only guide](plan-only.md#per-mission) for which paths are listed and how to retry.
 The planner puts proposed TODO entries in the plan until the mission branch exists. The operator
 presents them at approval and records them in the TODO on the mission branch. On YES, approval
@@ -275,7 +276,7 @@ its own next change, with no human in the room. The premise `auto` rests on is f
 gate stalls the mission with `run 'sdd approve <mission>'` however the field got filled. The human
 closes it with `sdd approve <mission>`, which switches to the branch `00-missao.md` declares
 (`ensure_mission_branch`, the same definition `sdd run` uses), writes `humano-<date>` and commits
-the whole mission directory there — plus the file `adr:` names, when it is a path. This is
+the whole mission directory there along with its declared ADR files. This is
 `gate_KAIZEN`'s "the loop never approves its own plan" enforced a second time, at the gate
 `sdd run` actually asks.
 
@@ -324,9 +325,8 @@ can change the files that the plan authorized. Previously approved plans keep th
 **Passes when:** every row of `checkpoint.md` is `done`; each `done` has a hash that really exists
 in the `git log` and is reachable from HEAD; `TEST_CMD` exits 0; and `20-handoff-exec.md` exists.
 With `ADR_CHECK=block` it re-reads the mission's `adr:`, and what it asks for is **drift**: PLAN
-already refused an undecided one, so what reaches here is a mission whose ADR was on disk when the
-human approved the plan. This asks whether it still is — an ADR deleted or renamed after approval
-stops the line instead of leaving the pipeline building against a decision that no longer exists.
+already checked every declared ADR, so EXEC verifies that each file and back-link is still present.
+Deleting or renaming any declared ADR after approval stops the line.
 
 **A `TEST_CMD` that did not run is not a red suite.** Exit 126 or 127 is the shell saying the
 command could not start (no execute bit, no such file), and a linked worktree is born without the
@@ -1095,7 +1095,7 @@ way, so a repo already writing either keeps writing it. The **id comes from the 
 `NNNN-slug.md` — because the two dialects disagree about the title (`# 0007 — x` here,
 `# ADR 0007 — x` elsewhere) and agree about the name.
 
-**One pair, both directions.** The mission's frontmatter carries `adr: <path | none>`; the ADR
+The mission's frontmatter carries `adr: <path>`, `adr: <path>, <path>`, or `adr: none`. Each ADR
 carries `Spec: <path back to 00-missao.md>`. A spec in a SpecKit tree carries `**ADR**: <path>`
 instead, and the ADR points back at the `spec.md`. One direction proves nothing: an `adr:` pointing
 at a real file is satisfied by *every* real file.

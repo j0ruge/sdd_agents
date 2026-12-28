@@ -5949,6 +5949,83 @@ else
        "$APPROVE_EXTERNAL_OUT"
 fi
 
+approval_adr_set_probe() (
+  local repo="$SDD_STATE_FIX/approval-adr-set" dir="docs/handoffs/$AM"
+  local spec="$dir/00-missao.md" first=docs/adr/0001-first.md second=docs/adr/0002-second.md
+  local out rc head first_blob second_blob spec_blob index kind touched
+  mkdir -p "$repo/.sdd" "$repo/$dir" || exit 90
+  cp "$FIX/.sdd/config.sh" "$repo/.sdd/" && cp "$AMDIR/"*.md "$repo/$dir/" && cd "$repo" || exit 90
+  printf '\nADR_CHECK=block\n' >> .sdd/config.sh
+  sed -i 's/^adr:.*/adr: TBD/' "$spec"
+  git init -qb main && git config user.name Fixture && git config user.email fixture@example.com || exit 91
+  git add -A && git commit -qm 'approval ADR set fixture' || exit 91
+  head="$(git rev-parse HEAD)"
+  "$SDD" adr new --slug first --spec "$spec" || exit 92
+  rc=0
+  out="$("$SDD" adr new --slug second --spec "$spec" 2>&1)" || rc=$?
+  [[ $rc -ne 0 && $out == *'already declares'* && ! -e $second ]] || { printf '%s\n' "$out"; exit 92; }
+  "$SDD" adr new --slug second || exit 92
+  sed -i "s#^adr:.*#adr: $first, $second#" "$spec"
+  sed -i "s#\*\*Spec\*\*: TBD#**Spec**: $dir/01-plano.md#" "$second"
+  rc=0
+  out="$("$SDD" approve "$AM" <<< y 2>&1)" || rc=$?
+  [[ $rc -eq 1 && $out == *"$second"*'points somewhere else'* ]]     || { printf 'wrong second backlink (rc %s): %s\n' "$rc" "$out"; exit 1; }
+  [[ $(git rev-parse HEAD) == "$head" ]] && grep -qx 'aprovacao:' "$spec"     && grep -qF -- '- **Status**: proposed (' "$first" \
+    && grep -qF -- '- **Status**: proposed (' "$second" || exit 1
+  sed -i "s#$dir/01-plano.md#$spec#" "$second"
+
+  for kind in staged untracked checkout anchor; do
+    case "$kind" in
+      staged) printf 'outside\n' > docs/adr/0003-extra.md; git add -- docs/adr/0003-extra.md ;;
+      untracked) printf 'outside\n' > docs/adr/0003-extra.md ;;
+      checkout)
+        printf '#!/usr/bin/env bash\nprintf "outside\\n" > docs/adr/0003-extra.md\n' > .git/hooks/post-checkout
+        chmod +x .git/hooks/post-checkout ;;
+      anchor)
+        printf '\n## Contexto verificado\n\n<!-- sdd:plan-anchors-v1 -->\nsdd:plan-anchor %s:3\n<!-- /sdd:plan-anchors-v1 -->\n'           "$second" >> "$dir/01-plano.md" ;;
+    esac
+    first_blob="$(git hash-object "$first")"
+    second_blob="$(git hash-object "$second")"
+    spec_blob="$(git hash-object "$spec")"
+    index="$(git hash-object .git/index)"
+    rc=0
+    out="$("$SDD" approve "$AM" <<< y 2>&1)" || rc=$?
+    printf '%s (rc %s): %s\n' "$kind" "$rc" "$out"
+    [[ $rc -eq 1 && $(git rev-parse HEAD) == "$head" && $(git hash-object "$first") == "$first_blob"       && $(git hash-object "$second") == "$second_blob" && $(git hash-object "$spec") == "$spec_blob"       && ! -e $dir/04-ancoras-aprovadas.json ]] || exit 1
+    case "$kind" in
+      staged|untracked)
+        [[ $(git hash-object .git/index) == "$index" && $out == *'0003-extra.md'*'external changes'* ]] || exit 1
+        if [[ $kind == staged ]]; then git reset -q HEAD -- docs/adr/0003-extra.md || exit 1; fi
+        rm -- docs/adr/0003-extra.md ;;
+      checkout)
+        [[ $(git branch --show-current) == "missao/$AM" && $out == *'0003-extra.md'*'external changes'* ]] || exit 1
+        rm -- .git/hooks/post-checkout docs/adr/0003-extra.md ;;
+      anchor)
+        [[ $out == *"$second:3:"*'ADR status line'* ]] || exit 1
+        git restore -- "$dir/01-plano.md" ;;
+    esac || exit 1
+  done
+
+  out="$("$SDD" approve "$AM" <<< y 2>&1)" || { printf '%s\n' "$out"; exit 1; }
+  touched="$(git show --format= --name-only HEAD)"
+  [[ $touched == "$first"$'\n'"$second"$'\n'"$spec"$'\n'"$dir/04-ancoras-aprovadas.json" ]] || exit 1
+  for kind in "$first" "$second"; do
+    out="$(git show "HEAD:$kind")" && grep -qF -- '- **Status**: accepted (' <<< "$out" || exit 1
+  done
+  out="$("$SDD" adr check --mission "$AM" --phase exec 2>&1)"     && [[ $out == *"adr: $first — and that ADR points back"* && $out == *"adr: $second — and that ADR points back"* ]] || exit 1
+  git rm -q -- "$second" || exit 1
+  out="$("$SDD" why "$AM" EXEC 2>&1)"
+  [[ $out == *"$second"*'does not exist'* ]] || { printf '%s\n' "$out"; exit 1; }
+)
+
+if APPROVE_ADR_SET_OUT="$(approval_adr_set_probe)"; then
+  pass "approval covers the declared ADR set"
+else
+  fail "approval covers the declared ADR set" \
+       "both linked ADRs accepted together, and invalid links, out-of-scope changes and mutable anchors refused" \
+       "$APPROVE_ADR_SET_OUT"
+fi
+
 plan_risk_probe() (
   local mission=20260102-risk-links dir out row approval rc plan crlf markup opening closing
   local -a format=()

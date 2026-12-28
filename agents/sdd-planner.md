@@ -394,7 +394,7 @@ Fill the `00-missao.md` table **with evidence**, not with optimism:
 | c | the plan passes the self-containment test |
 | d | every increment has an executable Check, red at HEAD, and risk links validate |
 | e | `versao:` confirmed by the human (or `JIRA_ENABLED=false`) |
-| f | `adr:` is a decision — a path, or the literal `none` (see § 6.1) |
+| f | `adr:` is a decision, with one or more paths or the literal `none` (see § 6.1) |
 
 - **All ✅** → leave `aprovacao:` empty: the human reads the plan in the acceptance step of
   `/sdd-plan` and approves with `sdd approve`. Write `auto` only when the human asked for it in the grill —
@@ -430,6 +430,10 @@ the shape of the newest ADR already there: context with numbers, the decision, a
 alternatives you discarded with the reason. The stub the command leaves is a header and a comment
 — a body nobody wrote is a decision nobody made. The header says `proposed`, and it stays so while
 you plan: `sdd approve` turns it into `accepted` in the approval commit, the moment the human approves.
+
+For each additional ADR, run `sdd adr new --slug <slug>` and fill its `Spec:` with the same
+repo-relative mission path. Add each path to `adr:`, separated by commas. Approval validates
+every link before accepting the proposed ADRs together.
 
 If the mission takes no such trade-off, write `adr: none`. That is a decision too, and it passes.
 
