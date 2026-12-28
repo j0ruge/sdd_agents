@@ -2,26 +2,24 @@
 missao: 20261228-l8b-runner-sensores-e-chapeus
 fase: EXEC
 status: done
-sessao: 01a2bdc9-6584-79f3-916e-eaa6f793b969
-data: 2026-12-28 15:47
-gate: "`nice -n 10 bash tests/run-all.sh` no checkout da missão em `051059d0d99a63c45f02cfc9b42668cea7b5b8d3` retornou rc 0 e `suite green` em 23 etapas. O Check de I6 retornou `0 1 0 1`. As saídas da suíte confirmaram os códigos de retorno e as contagens esperadas dos seis Checks."
+sessao: 01a2be59-f2c9-7d91-b92c-9c4cc3ea4d68
+data: 2026-12-28 17:53
+gate: "Na árvore do conserto `dd5c0593715ae4131a532efe441b8a848d6eb5b3`, `tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas. `bash tests/check-gates.sh` retornou rc 0. O Check de F1 retornou `0 1 1`."
 ---
 
 # Handoff — EXEC — Runner, sensores e chapéus
 
 ## TL;DR
 
-Os seis incrementos passaram. O runner retoma pelo estado em disco, os sensores medem a árvore e a saída corretas,
-e o aceite e o fechamento usam os vínculos comprovados. Os três chapéus recebem a evidência de reincidência.
-O health lembra a conferência de versões. Em QA, reproduza as jornadas com fixtures locais.
+Os seis incrementos do plano e F1 passaram. No checkout atrasado, `sdd close` encontrou a missão exata
+na base recém-obtida, consultou o PR correto e avançou a base por fast-forward. QA deve repetir o Check
+e a jornada de F1 e atualizar o SHA testado.
 
 ## Estado do repo
 
 - **Branch** `feat/20261228-l8b-runner-sensores-e-chapeus`
-- **Conserto de I6** `6e18dadf` e recibo `ee8df1e0`
-- **Árvore avaliada** `051059d0d99a63c45f02cfc9b42668cea7b5b8d3`.
-  Esse commit se perdeu quando a sessão estourou o prazo. Os commits foram refeitos com o mesmo conteúdo.
-- **Suíte** `nice -n 10 bash tests/run-all.sh` → rc 0, `suite green`, 23 etapas
+- **Conserto de F1** `dd5c0593` e árvore avaliada `dd5c0593715ae4131a532efe441b8a848d6eb5b3`
+- **Suíte** `tests/run-all.sh` → rc 0, `suite green`, 23 etapas
 - **E2E** `E2E_CMD` vazio. As jornadas do runner foram exercitadas por fixtures locais.
 
 ## O que foi feito
@@ -35,11 +33,21 @@ O health lembra a conferência de versões. Em QA, reproduza as jornadas com fix
   avisa quando a conferência de versões vence ou não pode ser datada. O Check foi de `1 0 1 0` a `0 1 0 1`.
   O alvo da simplificação continua sendo um defeito confirmado. Cada lugar sadio fica fora do checkpoint.
 
+## Retorno da QA — F1
+
+- `dd5c0593` · A busca de `sdd close` verifica a missão local exata, depois a missão exata
+  na base recém-obtida e por fim as abreviações locais. A regressão mede código de saída,
+  avanço do HEAD e a URL da única consulta ao PR.
+- O Check passou de `1 0 1` a `0 1 1`. Na reprodução de QA, o checkout atrasado deixou de consultar
+  o PR 7 em estado `OPEN` e consultou apenas o PR 8 em estado `MERGED`. O comando retornou rc 0 e
+  avançou a base até o commit remoto. Os controles de fetch recusado e de fechamento entre
+  worktrees passaram. A abreviação única selecionou seu PR, e a ambígua foi recusada antes da consulta.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Seis Checks executáveis e os SHAs funcionais. |
+| `checkpoint.md` | Sete Checks executáveis e os SHAs funcionais. |
 | `TODO.md` | Marcadores de resolução conferidos por título. |
 | `anatomy-proposal.md` | Texto para DOCS encaminhar à publicação da rule protegida. |
 
@@ -66,20 +74,12 @@ e reabertura sem resolução.
 
 ## Boot da próxima fase
 
-Leia `00-missao.md`, `01-plano.md` e `checkpoint.md`. Em `tests/check-preflight.sh`, reproduza a
-retomada suja, o vermelho com F/R em aberto e a segunda falha real. Em `tests/check-gates.sh`,
-reproduza o aceite dos dois ADRs e o fechamento quando a base está em outro worktree.
-Rode `nice -n 10 bash tests/check-autonomy.sh` para comparar os três boots e
-`nice -n 10 bash tests/check-health.sh` para a fronteira de 30 dias. As fixtures montam tudo em
-diretórios temporários e usam comandos stub no lugar de sessões e serviços reais.
-Em `tests/check-codex-runner.sh`, confira o perfil de loopback ligado e desligado. A fixture do boot
-com incrementos abertos mede zero execuções de `TEST_CMD`. O probe com o exemplo de QA confirmou
-que `--green` executa regressão e jornada, preservando a falha de cada comando.
-A leitura independente Codex foi exercitada com adaptador simulado em modo somente leitura.
-O probe entregou o contrato integral do executor e os três artefatos e gravou o recibo que o leitor valida.
-O ensaio de segredo usou marcador sintético com o arquivo e a nota no escopo do scanner.
+Em QA, leia a seção F1 de `30-handoff-qa.md`. Rode o Check de F1 em `checkpoint.md` e execute
+o bloco de reprodução do handoff de QA a partir da raiz do kit. Nos casos `stale` e `control`,
+confira rc 0, uma única consulta a `pull/8` e o HEAD final no tip remoto. Atualize o reteste de F1
+e `qa_tested_head` em `30-handoff-qa.md`. A reprodução usa fixtures Git descartáveis e stubs locais.
 
-Em REVIEW, confira os controles negativos dos seis Checks e a correspondência literal dos recibos.
+Em REVIEW, confira os controles negativos dos seis Checks planejados e a correspondência literal dos 13 recibos.
 Em DOCS, leve a proposta de anatomia para `45-docs.md` e registre a medição em `KAIZEN_LOG.md`.
 
 ## Pendências / Decisions for a Human

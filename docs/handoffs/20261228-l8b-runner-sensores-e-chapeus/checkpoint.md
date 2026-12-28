@@ -1,6 +1,6 @@
 ---
 missao: 20261228-l8b-runner-sensores-e-chapeus
-atualizado: 2026-12-28 17:30
+atualizado: 2026-12-28 17:53
 ---
 
 # Checkpoint — Runner, sensores e chapéus
@@ -17,7 +17,7 @@ atualizado: 2026-12-28 17:30
 | I4 | Validar e aprovar todos os ADRs declarados | `o=$(bash tests/check-gates.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    approval covers the declared ADR set$' <<< "$o"); echo "$r0 $n0"` → `0 1` | done | 1320e41c |
 | I5 | Listar resoluções com a base em outro worktree | `o=$(bash tests/check-gates.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    close reads the fetched base across worktrees$' <<< "$o"); echo "$r0 $n0"` → `0 1` | done | 341938bf |
 | I6 | Simplificar consertos repetidos, alinhar chapéus e lembrar versões | `o=$(bash tests/check-autonomy.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    three hats share repeated fix locations$' <<< "$o"); o=$(bash tests/check-health.sh 2>&1); r1=$?; n1=$(grep -c '^  ok    third party reminder only warns when due$' <<< "$o"); echo "$r0 $n0 $r1 $n1"` → `0 1 0 1` | done | 6e18dadf |
-| F1 | Priorizar a missão exata no fechamento do checkout atrasado (`30-handoff-qa.md`, seção F1) | `o=$(bash tests/check-gates.sh 2>&1); r=$?; n0=$(grep -c '^  ok    close resolves the exact fetched mission before local abbreviations$' <<< "$o"); n1=$(grep -c '^  ok    close reads the fetched base across worktrees$' <<< "$o"); echo "$r $n0 $n1"` → `0 1 1` | pending | — |
+| F1 | Priorizar a missão exata no fechamento do checkout atrasado (`30-handoff-qa.md`, seção F1) | `o=$(bash tests/check-gates.sh 2>&1); r=$?; n0=$(grep -c '^  ok    close resolves the exact fetched mission before local abbreviations$' <<< "$o"); n1=$(grep -c '^  ok    close reads the fetched base across worktrees$' <<< "$o"); echo "$r $n0 $n1"` → `0 1 1` | done | dd5c0593 |
 
 > As notas de execução ficam em `checkpoint-notas.md`, no layout append-only do kit. O boot fornece as notas recentes. Não escrever narrativa dentro da tabela. Registrar nas notas as medições, os controles negativos e os nomes dos testes atingidos exclusivamente pela restrição de socket local quando a opção estiver ligada.
 >
