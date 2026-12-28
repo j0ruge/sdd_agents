@@ -90,9 +90,13 @@ tinha: a lista pode ser vazia (o kit recusado com o `READ_EXTRA` vazio), e o bas
 kit aceita, aborta na forma crua sob `set -u`. O probe é estático (`tests/check-dry-run.sh`), porque
 nesta máquina só há bash 5.2 e o mundo da falha não se constrói; um mutante por porta e dois para
 as regras da varredura (`mut_RUN_read_rules_bare_beside_guarded`, `mut_RUN_read_rules_list_unscanned`).
-Depois da regra dos templates vêm as do **projeto** (ADR 0019 §2): a chave `READ_EXTRA`, de default
-vazio, declara os diretórios das skills de que as fases dependem, escritos com `$HOME` no
-`.sdd/config.sh` rastreado; cada entrada vira a mesma regra só de leitura, e a entrada que é symlink
+Depois da regra dos templates vêm as do **projeto** (ADR 0019 §2, alterada pela ADR 0041).
+Ao criar `.sdd/config.sh`, o `sdd install` usa a busca do preflight para preencher `READ_EXTRA`
+com as entradas válidas e necessárias para as fases Claude habilitadas. O install mostra os
+diretórios autorizados e avisa sobre as pendências. A configuração fica sob controle do
+projeto e reinstalações a preservam, inclusive com `--force`. Quando ausente, a chave vale vazio.
+Os caminhos sob a home usam `$HOME` no arquivo rastreado e os demais ficam absolutos. Cada entrada
+vira uma regra só de leitura, e a que é symlink
 ganha também a regra do alvo resolvido, porque o harness confere os dois caminhos. A gramática mora
 numa definição (`read_extra_each`), a guarda em outra (`read_extra_dir_ok`, positiva, no molde do
 `hat_extra_path_ok`), e a recusa no `load_config`; o probe é o `tests/check-dry-run.sh` (as regras,

@@ -196,7 +196,8 @@ make the key a trap for an operator declaring an exception that was never needed
 
 When it first creates the config, `sdd install` seeds `READ_EXTRA` with the valid entries the
 shared preflight lookup resolves for the enabled Claude phases (ADR 0041). It prints the
-authorizations and reports skills it could not find or cover. Entries keep the literal `$HOME`.
+authorizations and reports skills it could not find or cover. Entries under
+`$HOME` keep it literal and the others are written as absolute paths.
 The installer uses the plugin directory above its versions when that path resolves to itself.
 When that directory redirects, the installer grants the installed skill directory only if the
 link lands outside the ancestors of the cache entry and the skill path has no additional redirect.

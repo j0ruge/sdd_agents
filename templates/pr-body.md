@@ -54,7 +54,7 @@ Prosa da DOCS posterior à REVIEW — <caminhos fora do parecer, Nenhuma prosa p
 
 - [ ] <pendência — contexto — onde decidir>
 - [x] <pendência do plano já respondida> — <a resposta em uma linha> (`<handoff>`)
-- [ ] ⛔ `<documento da linha ⛔ do 45-docs.md>` — aplicar cada trecho da DOCS no local indicado. Depois de aplicar e commitar os trechos, preencher `Status` da linha correspondente em `45-docs.md` só com `✅` e registrar o hash do commit da aplicação em `Evidence`.
+- [ ] ⛔ `<documento da linha ⛔ do 45-docs.md>` — aplicar cada trecho da DOCS no local indicado. Depois de aplicar e commitar os trechos, preencher `Status` da linha correspondente em `45-docs.md` só com `✅` e registrar o hash do commit da aplicação em `Evidence`. Commitar também o `45-docs.md`.
   > <cada local e seu trecho da seção `<!-- sdd:proposed -->`, citados>
 
 > Conserve o item e os trechos no corpo do PR após a aplicação. Se a redação aprovada mudar,

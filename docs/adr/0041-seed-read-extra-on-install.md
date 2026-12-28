@@ -15,7 +15,8 @@
 
 1. When `sdd install` creates `.sdd/config.sh`, it writes the entries the preflight search resolves
    for the phases that starter enables, through the same function. There is no second search.
-2. Only entries that pass `read_extra_dir_ok` are written, each once, with `$HOME` literal.
+2. Only entries that pass `read_extra_dir_ok` are written, each once, with `$HOME` literal
+   for a path under it and the absolute path otherwise.
    When a plugin directory resolves elsewhere, automatic authorization is limited to the installed
    skill directory. A redirect to an ancestor of the cache entry or a further redirect in the path
    to the skill leaves the authorization pending.

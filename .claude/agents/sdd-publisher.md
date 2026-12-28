@@ -115,7 +115,7 @@ target repo. Fill it **from what is in the handoffs**, inventing nothing and sof
   proposed text and each location quoted, as a checklist item the human applies before the merge — a path the
   harness refused the DOCS session, which only the human may write. One item per document, the
   `⛔` and the document's name on the same line. For example:
-  `` - [ ] ⛔ `<document>` — Apply each excerpt at the indicated location. After applying and committing the excerpts, set the corresponding row's `Status` in `45-docs.md` to `✅` alone and record the application commit SHA in `Evidence`. ``
+  `` - [ ] ⛔ `<document>` — Apply each excerpt at the indicated location. After applying and committing the excerpts, set the corresponding row's `Status` in `45-docs.md` to `✅` alone and record the application commit SHA in `Evidence`. Commit `45-docs.md` too. ``
   The runner reads the body back, and a `⛔` document not named on a `⛔` line fails `gate_PR`.
   Keep the item and its quoted excerpts in the body after application. If approved wording changes, carry the revised
   proposal from `45-docs.md` into the same item. Check each question

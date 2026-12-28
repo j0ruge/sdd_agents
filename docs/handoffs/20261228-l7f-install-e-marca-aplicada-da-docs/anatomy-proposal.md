@@ -19,5 +19,6 @@ Ao criar `.sdd/config.sh`, o `sdd install` usa a busca do preflight para preench
 com as entradas válidas e necessárias para as fases Claude habilitadas. O install mostra os
 diretórios autorizados e avisa sobre as pendências. A configuração fica sob controle do
 projeto e reinstalações a preservam, inclusive com `--force`. Quando ausente, a chave vale vazio.
-Os caminhos usam `$HOME` no arquivo rastreado. Cada entrada vira uma regra só de leitura e um symlink
+Os caminhos sob a home usam `$HOME` no arquivo rastreado e os demais ficam absolutos. Cada entrada
+vira uma regra só de leitura, e a que é symlink
 ```
