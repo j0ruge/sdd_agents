@@ -23,7 +23,7 @@ As seções dos retornos r2 a r8, abaixo, são registro histórico.
 - **Branch** `feat/20261227-l7e-threads-respondidos-e-textos-do-worker`.
 - **Último commit verificado** o `reviewed_head` da rodada mais nova da REVIEW.
 - **Working tree** limpa na cópia onde foram executados a suíte e os Checks.
-- **Suíte** `nice -n 10 bash tests/run-all.sh`, rc 0 em 464 s, com 205 provas do worker.
+- **Suíte** `nice -n 10 bash tests/run-all.sh`, rc 0. A duração e o SHA estão no `gate:` da rodada mais nova da REVIEW.
 - **E2E** `E2E_CMD` vazio. As jornadas usam as fixtures da suíte.
 
 ## O que foi feito
@@ -185,7 +185,7 @@ As seções dos retornos r2 a r8, abaixo, são registro histórico.
 | [Procedimento do worker](../../../commands/sdd-worker.md) | Decisões nas etapas do diário, das transições, da revisão e da parada por conflito. |
 | [Guia do worker](../../worker.md) | Contrato de revisão e prontidão do HEAD publicado. |
 | [Proposta de anatomia](anatomy-proposal.md) | Redação para as seções 4 e 7 da regra protegida. |
-| [TODO](../../../TODO.md) | Cinco títulos com `RESOLVED by` e a reincidência do item de saída do pipeline. |
+| [TODO](../../../TODO.md) | Seis títulos com `RESOLVED by` e a reincidência do item de saída do pipeline. |
 
 ## Boot da próxima fase
 
@@ -207,8 +207,7 @@ Os passos dos Checks de R2 a R8 saíram com a retirada desses consertos.
 
 ## Pendências / Decisions for a Human
 
-- Aplicação dos trechos da [proposta de anatomia](anatomy-proposal.md) pelo mantenedor
-  autorizado. A DOCS registra os textos e os destinos no `45-docs.md`.
+- Nenhuma. O worker aplicou os trechos da proposta de anatomia, registrados no `45-docs.md`.
 
 ## Riscos e não-feitos
 
@@ -220,6 +219,4 @@ Os passos dos Checks de R2 a R8 saíram com a retirada desses consertos.
 
 ## Achados fora de escopo
 
-- A transição do procedimento para PR integrado ou encerrado segue em [TODO.md](../../../TODO.md),
-  no item **O procedimento trata todo `run` com rc 0 como PR aberto**. O registro inclui
-  o ajuste correspondente na proposta de anatomia.
+- Nenhum aberto. O item **O procedimento trata todo `run` com rc 0 como PR aberto** foi resolvido em `f461b3f8`.

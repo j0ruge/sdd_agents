@@ -137,7 +137,9 @@ act still passes its own `allows` call (step 3):
 `pipeline complete` reports the current PR state. The runner can accept B for configured prose criteria.
 When the PR is open, require `ready <sha>` from `sdd-worker pr-ready <mission-dir> <pr>`
 on the published head before reporting merge readiness. If it reports a grade below A, resume `review`.
-For a merged PR, use `sdd close <mission>` to finish the post-merge steps.
+For a merged PR, use `sdd close <mission>` to finish the post-merge steps. It is the owner's act, in no
+level: ask for an explicit yes first, because with a Jira issue still open it authorizes the transition.
+Under Codex it refuses that case, and the owner closes the issue.
 For a PR closed without a merge, stop and report it to the owner.
 
 A new session finds the last act of each lot in the journal's tail: a `run` with rc 0 (PR open), or with

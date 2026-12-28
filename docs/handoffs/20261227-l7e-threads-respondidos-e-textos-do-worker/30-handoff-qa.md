@@ -132,6 +132,8 @@ QA
 
 ## Boot da próxima fase
 
+> **Histórico.** A reprodução da r7 e o recorte leem `reply_guidance=`, que saiu com R2 a R8. Eles só rodam num checkout de `f5acb622`. Hoje valem os quatro Checks do checkpoint.
+
 Para REVIEW, leia o [checkpoint](checkpoint.md) e a [entrega de R7](20-handoff-exec.md#retorno-da-review-r7--r7). Confira o delta de `1e3776ba` em `tests/check-worker.sh` e repita a [reprodução da REVIEW r7](40-review-r7.md#reprodução-independente) na raiz do kit. A condição de F6 na cerca deve produzir apenas `conflict: bounded F6 union`. A condição ativa após a cerca deve dar saída vazia. O [recorte](#o-que-foi-feito) cobre as jornadas do worker e os controles anteriores. `bash tests/check-kaizen.sh` cobre os três estados do PR. A entrada [F1](#f1--pr-integrado-aparece-como-aberto) mantém o trecho executado pelo Check.
 
 ## Pendências / Decisions for a Human

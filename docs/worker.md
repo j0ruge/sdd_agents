@@ -617,8 +617,10 @@ rule governs cases that affect no real project. Code changes still require revie
 accept B for configured prose criteria. When the PR is open, finish the `pr` act, then check
 `sdd-worker pr-ready <mission-dir> <pr>` on the published head. Delegated merge requires
 `ready <sha>`. If readiness reports a grade below A, resume `review`. For a merged PR, use
-`sdd close <mission>` to finish the post-merge steps. For a PR closed without a merge, stop and
-report it to the owner.
+`sdd close <mission>` to finish the post-merge steps. It is the owner's act, in no
+level: ask for an explicit yes first, because with a Jira issue still open it authorizes the transition.
+Under Codex it refuses that case, and the owner closes the issue.
+For a PR closed without a merge, stop and report it to the owner.
 
 ### Declared limits (ADR 0022)
 
