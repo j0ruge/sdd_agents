@@ -15231,8 +15231,9 @@ close_return_home() { # close_return_home <verified|unverified> <PR head> <PR nu
 # Return the commit from this fetch. Status 2 means there is no remote upstream to fetch.
 close_fetch_base() (
   local where="$1" remote merge out reservation ref rc=0
-  remote="$(git -C "$REPO_ROOT" config --get "branch.$DEFAULT_BRANCH.remote")" || return 2
-  merge="$(git -C "$REPO_ROOT" config --get "branch.$DEFAULT_BRANCH.merge")" || return 2
+  # A missing key yields an empty value; a failed read leaves the lookup inconclusive.
+  remote="$(git -C "$REPO_ROOT" config --default '' --get "branch.$DEFAULT_BRANCH.remote")" || return 1
+  merge="$(git -C "$REPO_ROOT" config --default '' --get "branch.$DEFAULT_BRANCH.merge")" || return 1
   [ -n "$remote" ] && [ "$remote" != "." ] && [ -n "$merge" ] || return 2
   if ! command -v timeout >/dev/null 2>&1; then
     warn "$where; no timeout(1) to bound the fetch of $merge from $remote — run 'git pull --ff-only' by hand"
@@ -15368,13 +15369,13 @@ cmd_close() {
       die "could not read a valid pr_url for '$id' on the fetched base"
   else
     resolve_mission "$want"
+    prurl="$(frontmatter "$MISSION_DIR/50-pr.md" pr_url)"
   fi
   PIPELINE_LOG="$(log_dir)/pipeline.log"
 
   # The merge check sits ABOVE the JIRA fork, once, because both arms end in close_return_home and
   # "post-merge" is what makes leaving the mission branch safe (#182: the JIRA-less arm returned
   # early, before both the check and the trip home, and left the human on a spent branch).
-  if [ -z "$fetched_base" ]; then prurl="$(frontmatter "$MISSION_DIR/50-pr.md" pr_url)"; fi
   local merge_seen=unverified pr_head="" pr_number=""
   if [ -n "$prurl" ]; then
     local merged pr_view

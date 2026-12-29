@@ -8800,10 +8800,35 @@ close_lookup_git="$(command -v git)" || exit 1
 mkdir -p "$close_lookup_stub" || exit 1
 cat > "$close_lookup_stub/git" <<'STUB'
 #!/usr/bin/env bash
+if [ "${3:-}" = config ] && [ "${@: -1}" = "${CLOSE_LOOKUP_KEY:-}" ]; then
+  exec "$CLOSE_LOOKUP_GIT" -c "include.path=$CLOSE_LOOKUP_CONFIG" "$@"
+fi
+if [ "${3:-}" = fetch ] && [ -n "${CLOSE_LOOKUP_FETCHES:-}" ]; then
+  printf 'fetch\n' >> "$CLOSE_LOOKUP_FETCHES"
+fi
 if [ "${3:-}" = ls-tree ] && [[ "${@: -1}" == ":(literal)$CLOSE_LOOKUP_PATH" ]]; then exit 128; fi
 exec "$CLOSE_LOOKUP_GIT" "$@"
 STUB
 chmod +x "$close_lookup_stub/git" || exit 1
+
+close_lookup_config="$CLOSE_REMOTE_DIR/malformed-config"
+close_lookup_fetches="$CLOSE_REMOTE_DIR/lookup-fetch.calls"
+printf '[branch\n' > "$close_lookup_config"
+sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$close_cross_stale/.sdd/config.sh"
+close_lookup_fails="$fails"
+for close_lookup_key in merge remote; do
+  : > "$CLOSE_ACLI_LOG"
+  : > "$close_lookup_fetches"
+  LC_ALL=C PATH="$close_lookup_stub:$PATH" CLOSE_LOOKUP_GIT="$close_lookup_git" \
+    CLOSE_LOOKUP_KEY="branch.$CLOSE_HOME.$close_lookup_key" CLOSE_LOOKUP_CONFIG="$close_lookup_config" \
+    CLOSE_LOOKUP_FETCHES="$close_lookup_fetches" close_stale_run "$close_cross_id"
+  assert_eq "close rejects an unreadable upstream $close_lookup_key" \
+    "rc:1 config:1 unresolved:1 fetch:0 pr: jira:0 tip:$close_cross_neighbor_tip" \
+    "rc:$close_cross_rc config:$(has "$close_cross_out" 'bad config line') unresolved:$(has "$close_cross_out" 'remote lookup is inconclusive') fetch:$(wc -l < "$close_lookup_fetches") pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
+done
+if [ "$fails" = "$close_lookup_fails" ]; then pass "close rejects an inconclusive upstream configuration lookup"; fi
+sed -i 's/^JIRA_ENABLED=true$/JIRA_ENABLED=false/' "$close_cross_stale/.sdd/config.sh"
+
 PATH="$close_lookup_stub:$PATH" CLOSE_LOOKUP_GIT="$close_lookup_git" \
   CLOSE_LOOKUP_PATH="${close_cross_pr%/*}" CLOSE_EXPECTED_PR=https://github.com/fixture/repo/pull/9 \
   close_stale_run "$close_cross_id"

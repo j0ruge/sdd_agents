@@ -7164,7 +7164,7 @@ mut_CLOSE_no_jira_stays_put() {         # the JIRA-off arm returns before close_
   sed -i '/^cmd_close() {/,/^}/ s@^    info "JIRA_ENABLED=false — nothing to close in JIRA"$@&\n    return 0@' "$1"
 }
 mut_CLOSE_no_jira_skips_merge_check() { # the JIRA-off arm leaves before the merge check, as it used to
-  sed -i '/^cmd_close() {/,/^}/ s@^  if \[ -z "\$fetched_base" \]; then prurl=@  [ "$JIRA_ENABLED" = "true" ] || { info "JIRA_ENABLED=false — nothing to close"; close_return_home; return 0; }\n&@' "$1"
+  sed -i '/^cmd_close() {/,/^}/ s@^  local merge_seen=unverified @  [ "$JIRA_ENABLED" = "true" ] || { info "JIRA_ENABLED=false — nothing to close"; close_return_home; return 0; }\n&@' "$1"
 }
 # CodeRabbit on PR #196: the trip home claims the merge only when cmd_close's check saw it. One
 # mutant per half of "close: without a pr_url the trip home claims no merge it did not check".
