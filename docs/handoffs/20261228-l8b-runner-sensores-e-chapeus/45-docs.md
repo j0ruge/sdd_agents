@@ -11,7 +11,7 @@ gate: "Em `bde121125b2f47eeda44cf94ba18bf26f572b3b9`, `nice -n 10 bash tests/che
 
 ## TL;DR
 
-Os manuais do runner e as remissões dos ADRs foram alinhados em `bde12112`. O checklist inclui a proposta para a rule protegida. O publisher leva os trechos ao PR para aplicação pela pessoa autorizada.
+Os manuais do runner e as remissões dos ADRs foram alinhados em `bde12112`. O checklist inclui a proposta para a rule protegida, aplicada em `fd9e38f4`. O publisher leva os trechos ao PR para conferência do dono.
 
 ## Estado do repo
 
@@ -40,7 +40,7 @@ Comece pelo checklist abaixo e pelo extrato `04-extrato-de-aceite.md`. Confirme 
 
 ## Pendências / Decisions for a Human
 
-- Aplicar a proposta em `.claude/rules/anatomia-do-agente.md` pela via autorizada do PR e conferir cada trecho.
+- Conferir no PR os trechos aplicados em `.claude/rules/anatomia-do-agente.md` (`fd9e38f4`).
 
 ## Riscos e não-feitos
 
@@ -68,7 +68,7 @@ Comece pelo checklist abaixo e pelo extrato `04-extrato-de-aceite.md`. Confirme 
 | I6 · lembrete de terceiros no `sdd health` | `README.md` | ✅ | Prazo de 30 dias e assunto exato do commit de conferência em `6e18dadf`. |
 | I2, I3, I4 e I6 · anatomia do agente | `.claude/rules/anatomia-do-agente.md` | ✅ | Seções 3, 4 e 6 aplicadas pelo worker em `fd9e38f4`, com o parágrafo antigo da seção 4 substituído. Aceite do dono pedido no PR. |
 | Sensores de ADR, autonomia, checkpoint, Codex, gates, health, idioma, mutação, preflight, TODO, worker e contrato do planner | — | n/a | As fixtures exercitam os contratos descritos nas linhas anteriores. A leitura de descritores em `2c643c93` corrige a própria fixture. O limite aceito consta no TODO. |
-| Fila e catraca de achados | `TODO.md`, `tests/health-baseline.txt` | ✅ | Treze recibos na EXEC. A catraca em `d64fa745` corresponde aos 38 itens conferidos em `bde12112`. |
+| Fila e catraca de achados | `TODO.md`, `tests/health-baseline.txt` | ✅ | Treze recibos na EXEC. A catraca em `d64fa745` corresponde aos 38 itens conferidos em `bde12112`. A triagem de `fd9e38f4` tirou dois itens, e a catraca passou a 36. |
 | Medição antes e depois | `KAIZEN_LOG.md` | ✅ | Entrada própria com medições, custo em execuções e limites em `bde12112`. |
 | Artefatos da missão | — | n/a | Plano, aceite, checkpoint, handoffs e proposta guardam a evidência do trabalho. A operação está descrita nos manuais das linhas anteriores. |
 

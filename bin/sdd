@@ -11311,8 +11311,8 @@ cmd_approve() {
 
   info ""
   dim "  approving says: this plan is what you want built. It writes aprovacao: $approved_as"
-  dim "  into 00-missao.md and commits the mission directory (plus the file adr: names, when it is"
-  dim "  a path, its 'proposed' status turned 'accepted'). It does NOT start the pipeline."
+  dim "  into 00-missao.md and commits the mission directory (plus every ADR file adr: names, each"
+  dim "  'proposed' status turned 'accepted'). It does NOT start the pipeline."
   # The fifth door, and the only one whose commit a human asks for out loud. It went in written by
   # the same mission that closed the silence of the fourth (`sdd retry`) and shipped silent itself:
   # standing on `main`, approving dropped a `chore(missao)` commit straight into the base branch

@@ -453,7 +453,7 @@ answers, including in code fences.
    relayed answer of the paragraph above.
    Measured in `dotp-remake` 3.5e: the owner wrote "pick the recommended ones and I approve the
    plan" mid-grill, and the relay, with no rule for it, ran `sdd approve` without the question.
-4. **What `sdd approve` does not commit.** It commits the mission directory and the file `adr:`
+4. **What `sdd approve` does not commit.** It commits the mission directory and every ADR file `adr:`
    names, and only when it writes the approval: under `auto` it commits nothing. Every hat, the
    planner included, may also write `TODO_FILE` and `tests/health-baseline.txt` (`HAT_WRITES_BASE`
    in `bin/sdd` — principle 5 sends a finding there), and no command commits those. Run
@@ -468,7 +468,7 @@ answers, including in code fences.
      the mission: `sdd approve` was never run. A `branch:` of `00-missao.md` that is empty
      or still the `<...>` placeholder names no branch to cut (the hat admits it only under
      `JIRA_ENABLED=true`, where the TICKET phase creates the branch and writes it back):
-     switch to nothing, and commit the mission directory and the file `adr:` names on the branch
+     switch to nothing, and commit the mission directory and every ADR file `adr:` names on the branch
      you stand on, as `sdd approve` does in this case; the rest of this step goes there too, by
      the rule of **On the mission branch** (a file the plan depends on with the plan, a finding in
      `TODO_FILE` in a commit of its own with the ratchet). The TICKET phase does not cut from where
@@ -482,7 +482,7 @@ answers, including in code fences.
      name that to the human before any `sdd run` (reproduced in r5 of
      `20261120-l2-o-sdd-plan-e-o-planner`). Otherwise move to that `branch:` with
      `git switch -c <branch>`, or `git switch <branch>` when it already exists, commit there the
-     mission directory and the file `adr:` names, then follow **On the mission branch** for the
+     mission directory and every ADR file `adr:` names, then follow **On the mission branch** for the
      rest, and tell the human that the next step is `sdd run <mission>`. Measured in `magic_tutor`:
      `plan approved (auto)` with the mission directory untracked on `main`, and the relay cut the
      branch and committed by hand, with no rule for it.

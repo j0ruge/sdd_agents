@@ -27,8 +27,8 @@ mede a suíte com loopback ao final. O custo evitado foi contado em execuções,
 
 As reincidências já têm regra no boot e nos chapéus. Diante de defeito confirmado em um
 lugar com dois consertos concluídos, QA ou REVIEW abre ou reutiliza um único F/R de
-simplificação. EXEC remove os remendos e preserva os testes. A rule protegida segue com
-texto para aplicação no PR. Os limites aceitos de listagem com base ocupada e de leitura
+simplificação. EXEC remove os remendos e preserva os testes. O texto da rule protegida foi
+aplicado em `fd9e38f4`. Os limites aceitos de listagem com base ocupada e de leitura
 da fixture do pool constam nos itens decididos do `TODO.md`.
 
 [EXEC](docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/20-handoff-exec.md) ·

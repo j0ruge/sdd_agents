@@ -1133,8 +1133,8 @@ is the decision; this is how to use it.
 `ADR_DIR` on disk, in local and remote-tracking branches, or on disk in another worktree of the
 same repository. It allocates the next number without filling gaps and reports the source when
 the maximum comes from outside the checkout. The exclusive create protects the destination file
-in that checkout. It does not serialize concurrent allocations across worktrees or see branches
-only present on another machine. See [ADR 0025](adr/0025-ids-across-refs-and-the-second-proof-of-a-resolution.md).
+in that checkout. An exclusive lock in the Git common directory serializes allocations across the
+worktrees of the clone. Branches only present on another machine stay unseen. See [ADR 0025](adr/0025-ids-across-refs-and-the-second-proof-of-a-resolution.md).
 
 `sdd adr new --spec` refuses a mission that already declares an ADR. To add another, allocate it
 with `sdd adr new --slug <slug>`, write its `Spec:` backlink and append its path to `adr:` on the same
@@ -1672,7 +1672,7 @@ The override is unavailable for Codex or delegated campaign sessions.
 Plus `<PHASE>-<ts>.err` for the session's stderr. The journal is **ephemeral by contract**: `.sdd/logs/` is in the
 `.gitignore` that `sdd install` writes, and the durable record of what happened is the committed
 handoffs. If it moved back into the committed tree it would dirty `git status` — and a dirty tree
-fails `sdd preflight`. (`gate_REVIEW` refuses only a dirty round report, `checkpoint.md`,
+fails `sdd preflight` on an initial launch. (`gate_REVIEW` refuses only a dirty round report, `checkpoint.md`,
 `checkpoint-notas.md` or backlog — `TODO_FILE` and `tests/health-baseline.txt`, the
 `HAT_WRITES_BASE` every hat declares —, and `gate_DOCS` an uncommitted `45-docs.md`, since issue 115
 scoped them.)
@@ -1728,9 +1728,9 @@ green, with nothing uncommitted before it, and HEAD and the clean tree are still
 prompt is written, the boots of EXEC, QA and REVIEW name the commit and the log
 (`green_suite_note`). The three hats take that run as their baseline. Every gate still runs
 `TEST_CMD` itself. A retry that resumes a session gets another prompt. Git status omits
-ignored files. The QA and REVIEW boots also list up to five locations shared by two or more
-completed fix items, with their IDs and approximate Git hunk names, to prompt a look at what
-the prior fixes had in common.
+ignored files. The EXEC, QA and REVIEW boots also list up to five locations shared by two or more
+completed fix items, with their IDs and approximate Git hunk names. See
+[EXEC](#exec--one-session-per-increment) for the single simplification they lead to.
 
 A mission started before the split keeps its notes inside `checkpoint.md` and is never migrated:
 the presence of the sibling file is the whole switch. `sdd boot <mission> <PHASE>` prints the

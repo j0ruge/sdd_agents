@@ -243,11 +243,11 @@ retorne vazio. O revisor também pode obter esse aviso de `sdd-worker review-sui
 quando o Git ignora o diretório de logs. Cada sessão sem aviso válido executa
 sua própria suíte integral. O Git omite arquivos ignorados nessa verificação.
 
-A QA e a REVIEW recebem no boot até cinco lugares tocados por dois ou mais consertos concluídos.
+A EXEC, a QA e a REVIEW recebem no boot até cinco lugares tocados por dois ou mais consertos concluídos.
 O aviso lista os IDs por arquivo e pelo nome aproximado do cabeçalho de hunk do Git. A pasta da
-missão, os arquivos Markdown e os caminhos reconhecidos como testes ficam fora. Antes de abrir
-outro conserto no mesmo lugar, o relatório identifica o que os anteriores têm em comum e qual
-estado ainda falta cobrir. O aviso é consultivo e independe do resultado dos gates.
+missão, os arquivos Markdown e os caminhos reconhecidos como testes ficam fora. A QA e a REVIEW abrem
+ou reutilizam um único F/R de simplificação, e a EXEC o executa. O aviso é consultivo e independe do
+resultado dos gates.
 
 ## 4. Mecanismos de verificação — como checa o próprio trabalho
 
