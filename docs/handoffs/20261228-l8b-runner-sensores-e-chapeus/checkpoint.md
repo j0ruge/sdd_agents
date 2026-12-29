@@ -1,6 +1,6 @@
 ---
 missao: 20261228-l8b-runner-sensores-e-chapeus
-atualizado: 2026-12-28 21:11
+atualizado: 2026-12-28 21:36
 ---
 
 # Checkpoint — Runner, sensores e chapéus
@@ -22,7 +22,7 @@ atualizado: 2026-12-28 21:11
 | R2 | Fixar a origem do OID da base no fechamento (achado 2 da r1) | `o=$(bash tests/check-gates.sh 2>&1); r=$?; n=$(grep -c '^  ok    close uses the base fetched by this invocation with competing fetches$' <<< "$o"); a=$(grep -c '^  ok    close resolves the exact fetched mission before local abbreviations$' <<< "$o"); b=$(grep -c '^  ok    close reads the fetched base across worktrees$' <<< "$o"); echo "$r $n $a $b"` → `0 1 1 1` | done | 438d8adc |
 | R3 | Medir a perda de âncoras internas e aceitar o nome com barra em `sdd approve` (achados 3 e 4 da r1) | `o=$(bash tests/check-todo.sh 2>&1); r0=$?; n0=$(grep -c '^  ok    anchors detect the removal of a valid internal symlink$' <<< "$o"); o=$(bash tests/check-gates.sh 2>&1); r1=$?; n1=$(grep -c '^  ok    approval accepts slash-prefixed mission names with declared ADRs$' <<< "$o"); echo "$r0 $n0 $r1 $n1"` → `0 1 0 1` | done | 4a00847a |
 | R4 | simplificar e refazer a seleção de missão no `sdd close` diante de configuração ilegível (achado 1 da r2) | `o=$(bash tests/check-gates.sh 2>&1); r=$?; n0=$(grep -c '^  ok    close rejects an inconclusive upstream configuration lookup$' <<< "$o"); n1=$(grep -c '^  ok    close rejects the neighboring mission after a failed exact fetch$' <<< "$o"); n2=$(grep -c '^  ok    close resolves the exact fetched mission before local abbreviations$' <<< "$o"); n3=$(grep -c '^  ok    close reads the fetched base across worktrees$' <<< "$o"); n4=$(grep -c '^  ok    close uses the base fetched by this invocation with competing fetches$' <<< "$o"); echo "$r $n0 $n1 $n2 $n3 $n4"` → `0 1 1 1 1 1` | done | 82301cd7 |
-| R5 | Medir a perda de âncora com cadeia interna de links acima de 40 saltos (achado 2 da r2) | `o=$(bash tests/check-todo.sh 2>&1); r=$?; n0=$(grep -c '^  ok    anchors detect the removal of a valid deep internal symlink chain$' <<< "$o"); n1=$(grep -c '^  ok    anchors detect the removal of a valid internal symlink$' <<< "$o"); echo "$r $n0 $n1"` → `0 1 1` | pending | — |
+| R5 | Medir a perda de âncora com cadeia interna de links acima de 40 saltos (achado 2 da r2) | `o=$(bash tests/check-todo.sh 2>&1); r=$?; n0=$(grep -c '^  ok    anchors detect the removal of a valid deep internal symlink chain$' <<< "$o"); n1=$(grep -c '^  ok    anchors detect the removal of a valid internal symlink$' <<< "$o"); echo "$r $n0 $n1"` → `0 1 1` | done | d00c17e2 |
 
 > As notas de execução ficam em `checkpoint-notas.md`, no layout append-only do kit. O boot fornece as notas recentes. Não escrever narrativa dentro da tabela. Registrar nas notas as medições, os controles negativos e os nomes dos testes atingidos exclusivamente pela restrição de socket local quando a opção estiver ligada.
 >

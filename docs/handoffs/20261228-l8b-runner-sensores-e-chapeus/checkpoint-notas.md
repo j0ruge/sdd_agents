@@ -194,3 +194,54 @@
 - 2026-12-28 21:11 · `R4` · R4 sabotage: aplicar a saída antecipada pela âncora atualizada de CLOSE_no_jira_skips_merge_check → close: with JIRA off an unmerged PR is still refused reprovou.
 - 2026-12-28 21:11 · `R4` · A cópia reduzida da fixture precisou herdar o Jira desativado antes do bloco de fechamento. O controle íntegro passou após recompor essa preparação. O primeiro ensaio da suíte final foi interrompido ao apertar o controle de fetch para exigir um registro presente e zero chamadas.
 - 2026-12-28 21:11 · `R4` · Em a59c2751, `nice -n 10 bash tests/run-all.sh` passou em 23 etapas. O Check de R4 ficou em `1 0 1 1 1 1` no vermelho. Ambas as falhas de configuração consultaram `pull/7` e uma vez o Jira da missão vizinha. A saída do sensor da suíte na árvore de `82301cd7` confirmou o Check em `0 1 1 1 1 1`, Bash e ShellCheck passaram, 36 âncoras do TODO ficaram no alvo e as 1.080 âncoras de mutação se aplicaram. A suíte final `nice -n 10 bash tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas. A reprodução com a contagem explícita de fetch e os controles de sabotagem usaram grupo próprio, 75 s e 384 MiB por processo. Saídas em `/tmp/sdd-r4.LnRAv7`.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2547 do sensor → rc 1.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2548 do sensor → rc 2.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2549 do sensor → rc 92 no controle the working tree accepts the 41-link chain.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2550 do sensor → rc 91 no controle removing the deep chain makes its anchor violation new.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2551 do sensor → rc 2.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2552 do sensor → rc 91 no controle the base accepts the deep chain and repeated directory alias and stops the growing cycle.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2553 do sensor → rc 92 no controle the base accepts the deep chain and repeated directory alias and stops the growing cycle.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2554 do sensor → rc 92.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2555 do sensor → rc 91 no controle the working tree accepts the 41-link chain.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2556 do sensor → rc 91 no controle the base accepts the deep chain and repeated directory alias and stops the growing cycle.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2557 do sensor → rc 91 no controle the base accepts the deep chain and repeated directory alias and stops the growing cycle.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2558 do sensor → limite de 25 s.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2559 do sensor → controle ausente ok    anchors detect the removal of a valid deep internal symlink chain.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2560 do sensor → rc 91 no controle baseline_says.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2561 do sensor → controle ausente ok    anchors detect the removal of a valid deep internal symlink chain.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2562 do sensor → rc 91 no controle mv.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2563 do sensor → rc 91 no controle removing the deep chain makes its anchor violation new.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2564 do sensor → controle ausente ok    anchors detect the removal of a valid deep internal symlink chain.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2565 do sensor → rc 91 no controle mv.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2566 do sensor → rc 91 no controle removing the reused directory alias also makes its anchor violation new.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2567 do sensor → controle ausente ok    anchors detect the removal of a valid deep internal symlink chain.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2568 do sensor → rc 2.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2569 do sensor → rc 2.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2570 do sensor → rc 2.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 2571 do sensor → rc 2.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 3291 do sensor → rc 91 no controle a violation the ref had, moved down by an item above it, is inherited.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 3292 do sensor → Check verde, pois as atribuições por índice já criam arrays indexados no Bash e a declaração explicita o tipo.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: repor a linha 3265 da versão anterior do sensor → rc 91 no controle a violation the ref had, moved down by an item above it, is inherited.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 3296 do sensor → rc 2.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 3297 do sensor → rc 2.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 3298 do sensor → rc 2.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 3314 do sensor → rc 91 no controle a violation the ref had, moved down by an item above it, is inherited.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 3315 do sensor → rc 91 no controle a violation the ref had, moved down by an item above it, is inherited.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: repor a linha 3282 da versão anterior do sensor → Check verde, pois a consulta reposta calcula o mesmo caminho que a consulta atual e não muda seu resultado.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 3319 do sensor → rc 2.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 3320 do sensor → rc 2.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 3321 do sensor → rc 2.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 3322 do sensor → rc 91 no controle only links that cannot reach a regular file are invalid in both trees.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 3323 do sensor → rc 91 no controle only links that cannot reach a regular file are invalid in both trees.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: retirar a linha 3324 do sensor → limite de 25 s.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: repor a linha 3286 da versão anterior do sensor → rc 91 no controle removing the deep chain makes its anchor violation new.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: repor a linha 3287 da versão anterior do sensor → rc 91 no controle a historical symlink outside the repository is an absent target.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: exigir sufixo menor que o salvo antes de liberar o link → rc 91 no controle removing the reused directory alias also makes its anchor violation new.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: ignorar a repetição de um link ainda em expansão → limite de 25 s.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: repor a consulta anterior no lugar da consulta atual → Check verde, pois a substituição mantém a mesma expressão do caminho consultado.
+- 2026-12-28 21:36 · `R5` · R5 sabotage: repor a linha anterior da âncora de historical_file_oid no TODO → 1 fora do alvo.
+- 2026-12-28 21:36 · `R5` · Releitura da documentação confirmou a resolução confinada ao commit, o ciclo durante a expansão e o reuso depois de resolver o destino.
+- 2026-12-28 21:36 · `R5` · O primeiro ensaio vermelho foi interrompido ao isolar o ciclo expansivo no histórico. Em fixture separada, realpath -e excedeu 3 s sob limite de 384 MiB.
+- 2026-12-28 21:36 · `R5` · O mutante que exige sufixo estritamente menor mostrou que a medição intacta não detectava falso positivo apenas na base. O teste agora retira também o alias consecutivo e exige uma segunda violação nova. A suíte final foi reiniciada após ajustar a fixture.
+- 2026-12-28 21:36 · `R5` · A primeira cópia focada da sabotagem omitiu a pasta do link externo. O controle íntegro passou após repor a preparação já usada pelo sensor.
+- 2026-12-28 21:36 · `R5` · Em 022860c0, nice -n 10 bash tests/run-all.sh retornou rc 0 e suite green em 23 etapas. O Check de R5 foi 91 0 1 no vermelho, com zero violações novas e duas herdadas após a remoção. Na árvore de d00c17e2, ficou 0 1 1, com uma nova e uma herdada. Bash, ShellCheck e 36 âncoras do TODO passaram. A suíte final retornou rc 0, suite green em 23 etapas e validou 1.080 âncoras de mutação. Saídas em /tmp/sdd-r5.JRCVX6.

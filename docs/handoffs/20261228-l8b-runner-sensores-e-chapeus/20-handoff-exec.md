@@ -2,23 +2,23 @@
 missao: 20261228-l8b-runner-sensores-e-chapeus
 fase: EXEC
 status: done
-sessao: 01a2bec7-b2fa-75b0-b366-976c35465448
-data: 2026-12-28 19:52
-gate: "Na árvore de `4a00847a3f6ba638722ac9703c0130c5ec08c330`, `nice -n 10 bash tests/run-all.sh` retornou rc 0, `suite green` em 23 etapas. O Check de R3 em `checkpoint.md` retornou `0 1 0 1`. Saídas em `/tmp/sdd-r3.HO7w3n/suite-final.log` e `/tmp/sdd-r3.HO7w3n/check-final.log`."
+sessao: 01a2bf24-0b9a-7681-bb75-122f4eef78c4
+data: 2026-12-28 21:36
+gate: "Na árvore de `d00c17e27586092e9e549781ec3e321d455f564a`, `nice -n 10 bash tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas (saída em /tmp/sdd-r5.JRCVX6/suite-final-v3.log). O Check de R5 em `checkpoint.md` retornou `0 1 1` (saída em /tmp/sdd-r5.JRCVX6/green-v3.log)."
 ---
 
 # Handoff — EXEC — Runner, sensores e chapéus
 
 ## TL;DR
 
-R1–R3 fecharam os quatro defeitos da primeira REVIEW. O fechamento usa a missão comprovada e o
-commit do próprio fetch. O baseline detecta a remoção de links internos e o aceite com barra inicial
-valida todos os ADRs declarados. QA retesta as jornadas CLI na árvore revisada.
+R4 recusa o fechamento quando o Git falha ao ler a configuração do upstream.
+R5 mede âncoras históricas em uma cadeia interna de 41 links e registra sua perda como violação nova.
+A suíte passou em 23 etapas. QA deve revalidar os cenários de fechamento e de âncoras da REVIEW r2.
 
 ## Estado do repo
 
 - **Branch** `feat/20261228-l8b-runner-sensores-e-chapeus`
-- **Conserto de R3** `4a00847a` e árvore funcional avaliada `4a00847a3f6ba638722ac9703c0130c5ec08c330`
+- **Conserto de R5** `d00c17e2` e árvore funcional avaliada `d00c17e27586092e9e549781ec3e321d455f564a`
 - **Suíte** `nice -n 10 bash tests/run-all.sh` → rc 0, `suite green`, 23 etapas
 - **E2E** `E2E_CMD` vazio. As jornadas do runner usam repositórios Git descartáveis e stubs locais.
 
@@ -59,11 +59,25 @@ valida todos os ADRs declarados. QA retesta as jornadas CLI na árvore revisada.
   passaram sob grupo de processos próprio, 45 s e 384 MiB por processo. Os resultados estão em
   `checkpoint-notas.md` e os logs do turno em `/tmp/sdd-r3.HO7w3n`.
 
+## Consertos da REVIEW r2
+
+- `82301cd7` · R4 distingue configuração de upstream ausente de erro de leitura. O Check
+  `0 1 1 1 1 1` confirma recusa sem consultas a PR ou Jira nem fetch indevido, com preservação
+  da seleção exata, do fetch concorrente e da base ocupada em outro worktree.
+- `d00c17e2` · R5 troca o teto de 40 links por detecção de ciclos durante a expansão dos destinos
+  no commit. O Check passou de `91 0 1` para `0 1 1`. A cadeia de 41 links é válida intacta.
+  Após retirar o link de entrada, o baseline informa uma violação nova. A fixture confirma
+  reuso válido de alias de diretório e conserva a violação herdada de um ciclo.
+- A sabotagem de R5 usou grupo de processos próprio, 25 s e 384 MiB por processo. Os resultados
+  por linha estão em `checkpoint-notas.md` e as saídas em `/tmp/sdd-r5.JRCVX6`. O sensor reprovou 42 de 45
+  perturbações. As três restantes preservaram o comportamento. Repor a âncora anterior do TODO
+  também reprovou.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Dez Checks executáveis e os SHAs funcionais. |
+| `checkpoint.md` | Doze Checks executáveis e os SHAs funcionais. |
 | `TODO.md` | Marcadores de resolução conferidos por título. |
 | `anatomy-proposal.md` | Texto para DOCS encaminhar à publicação da rule protegida. |
 
@@ -90,13 +104,15 @@ e reabertura sem resolução.
 
 ## Boot da próxima fase
 
-Em QA, leia a seção **Consertos da REVIEW r1** e as linhas R1–R3 de `checkpoint.md`. Da raiz do kit,
-rode `bash tests/check-gates.sh` e `bash tests/check-todo.sh`. Confira `0 1 1 1` em R1 e R2 e `0 1 0 1`
-em R3. As fixtures exercitam o fechamento em checkout atrasado, o fetch concorrente, a base ocupada,
-o aceite de dois ADRs pela grafia com barra inicial e a perda do destino de uma âncora.
-Registre em `30-handoff-qa.md` o resultado das jornadas e o `qa_tested_head` avaliado.
+Em QA, leia **Consertos da REVIEW r2**, os achados 1 e 2 de `40-review-r2.md` e as linhas
+R4 e R5 de `checkpoint.md`. Da raiz do kit, rode `bash tests/check-gates.sh` e
+`bash tests/check-todo.sh`. Confira R4 em `0 1 1 1 1 1` e R5 em `0 1 1`. As jornadas usam
+repositórios Git descartáveis e stubs locais. Em R4, confira as duas chaves de upstream
+ilegíveis e a ausência comprovada. Em R5, confira a cadeia intacta, a perda do link de entrada,
+o reuso de alias de diretório, ciclo, alvo externo e blob ilegível.
+Registre as jornadas e o `qa_tested_head` avaliado em `30-handoff-qa.md`.
 
-Em REVIEW, confira os quatro achados de `40-review-r1.md` e os Checks das linhas R1–R3.
+Em REVIEW, confira o delta dos dois achados da rodada r2 e os Checks do checkpoint.
 Em DOCS, leve a proposta de anatomia para `45-docs.md` e registre a medição em `KAIZEN_LOG.md`.
 
 ## Pendências / Decisions for a Human
@@ -111,6 +127,10 @@ Nenhuma decisão em aberto para o EXEC.
 - A repetição da suíte em um clone sob `/tmp` reprovou o controle do ledger que exige um caminho fora dos diretórios temporários e dois probes do worker que tentaram gravar em `/var/tmp`, onde o sandbox só permite leitura. O replay isolado dos Checks usa um clone sob a área ignorada do checkout.
 - A mutação integral fica para o fim da campanha. Nesta fase foram conferidas as 1.080 âncoras de mutação.
 - A remoção dos itens do TODO segue a prova pós-integração da ADR 0025.
+- Na fixture, `realpath -e` excedeu 3 s ao seguir um link que acrescentava um componente ao
+  próprio destino. O caso foi isolado na árvore histórica para o teste de R5. A medição da
+  árvore de trabalho continua a usar `realpath`. O ensaio foi sintético, sem ocorrência confirmada
+  em projeto real.
 
 ## Achados fora de escopo
 
