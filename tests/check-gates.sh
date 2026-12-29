@@ -8786,6 +8786,7 @@ close_stale_run() {
     "$SDD" close "$1" 2>&1)" || close_cross_rc=$?
 }
 close_cross_neighbor_url=https://github.com/fixture/repo/pull/7
+close_dated_fails="$fails"
 git -C "$close_cross_stale" remote set-url origin "$CLOSE_REMOTE_DIR/nowhere.git" || exit 1
 sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$close_cross_stale/.sdd/config.sh"
 printf 'done\n' > "$CLOSE_CTL"
@@ -8793,7 +8794,7 @@ printf 'done\n' > "$CLOSE_CTL"
 close_stale_run "$close_cross_id"
 assert_eq "close rejects the neighboring mission after a failed exact fetch" \
   "rc:1 fetch:1 unresolved:1 pr: jira:0 tip:$close_cross_neighbor_tip" \
-  "rc:$close_cross_rc fetch:$(has "$close_cross_out" 'could not fetch') unresolved:$(has "$close_cross_out" 'remote lookup is inconclusive') pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
+  "rc:$close_cross_rc fetch:$(has "$close_cross_out" 'could not fetch') unresolved:$(has "$close_cross_out" 'remote lookup is inconclusive.*use the full mission name') pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
 sed -i 's/^JIRA_ENABLED=true$/JIRA_ENABLED=false/' "$close_cross_stale/.sdd/config.sh"
 close_stale_run 'neighbor'
 assert_eq "close keeps a unique local slug available when the upstream is unreachable" \
@@ -8802,9 +8803,13 @@ close_stale_run "$close_cross_id-neighbor"
 assert_eq "close uses a local exact match when the upstream is unreachable" \
   "rc:0 calls:$close_cross_neighbor_url" "rc:$close_cross_rc calls:$(cat "$close_cross_calls")"
 git -C "$close_cross_stale" branch -q --unset-upstream "$CLOSE_HOME" || exit 1
+sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$close_cross_stale/.sdd/config.sh"
+: > "$CLOSE_ACLI_LOG"
 close_stale_run "$close_cross_id-neigh"
-assert_eq "close allows a unique dated abbreviation when no upstream is configured" \
-  "rc:0 calls:$close_cross_neighbor_url" "rc:$close_cross_rc calls:$(cat "$close_cross_calls")"
+assert_eq "close refuses a dated abbreviation when no upstream is configured" \
+  "rc:1 full:1 pr: jira:0 tip:$close_cross_neighbor_tip" \
+  "rc:$close_cross_rc full:$(has "$close_cross_out" 'use the full mission name') pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
+sed -i 's/^JIRA_ENABLED=true$/JIRA_ENABLED=false/' "$close_cross_stale/.sdd/config.sh"
 git -C "$close_cross_stale" remote set-url origin "$CLOSE_REMOTE_DIR/origin.git" &&
   git -C "$close_cross_stale" branch -q --set-upstream-to="origin/${close_cross_ref##*/}" || exit 1
 
@@ -8902,36 +8907,36 @@ for close_variant in unmapped missing-local broken-local no-remote no-merge loca
     printf 'MERGED\n' > "$close_variant_repo/.sdd/logs/close-pr-state" || exit 1
 
   close_variant_rc=0 close_variant_pr="$close_cross_exact_url" close_variant_jira=FIX-8
-  close_variant_no_enum=''
+  close_variant_no_enum='' close_variant_full=0
   case "$close_variant" in
     missing-local|broken-local)
       git -C "$close_variant_repo" checkout -qb close-working &&
         git -C "$close_variant_repo" update-ref -d "refs/heads/$CLOSE_HOME" || exit 1
       if [ "$close_variant" = broken-local ]; then
         printf 'invalid ref\n' > "$close_variant_repo/.git/refs/heads/$CLOSE_HOME" || exit 1
-        close_variant_rc=1 close_variant_pr='' close_variant_jira=''
+        close_variant_rc=1 close_variant_pr='' close_variant_jira='' close_variant_full=1
       else
         close_variant_no_enum="refs/heads/$CLOSE_HOME"
       fi ;;
     no-remote|no-merge)
       git -C "$close_variant_repo" config --unset "branch.$CLOSE_HOME.${close_variant#no-}" || exit 1
-      close_variant_pr="$close_cross_neighbor_url" close_variant_jira="$CLOSE_ISSUE" ;;
+      close_variant_rc=1 close_variant_pr='' close_variant_jira='' close_variant_full=1 ;;
     local)
       git -C "$close_variant_repo" config "branch.$CLOSE_HOME.remote" . || exit 1
-      close_variant_pr="$close_cross_neighbor_url" close_variant_jira="$CLOSE_ISSUE" ;;
+      close_variant_rc=1 close_variant_pr='' close_variant_jira='' close_variant_full=1 ;;
   esac
   close_variant_query=''
   if [ -n "$close_variant_jira" ]; then close_variant_query="key = $close_variant_jira AND statusCategory = Done"; fi
   close_variant_tip="$close_cross_neighbor_tip"
-  if [[ "$close_variant" = unmapped || "$close_variant" = local ]]; then close_variant_tip="$close_cross_tip"; fi
+  if [ "$close_variant" = unmapped ]; then close_variant_tip="$close_cross_tip"; fi
   close_variant_calls="$CLOSE_REMOTE_DIR/close-variant-jira.calls"
   : > "$close_variant_calls"
   PATH="$close_lookup_stub:$PATH" CLOSE_LOOKUP_GIT="$close_lookup_git" \
     CLOSE_LOOKUP_NO_ENUM="$close_variant_no_enum" SDD_ACLI_BIN="$close_r6_acli" \
     CLOSE_R6_JIRA_CALLS="$close_variant_calls" close_stale_run "$close_cross_id" "$close_variant_repo"
   assert_eq "close selects by upstream configuration ($close_variant)" \
-    "rc:$close_variant_rc pr:$close_variant_pr jira:$close_variant_query tip:$close_variant_tip" \
-    "rc:$close_cross_rc pr:$(cat "$close_cross_calls") jira:$(cat "$close_variant_calls") tip:$(git -C "$close_variant_repo" rev-parse HEAD)"
+    "rc:$close_variant_rc full:$close_variant_full pr:$close_variant_pr jira:$close_variant_query tip:$close_variant_tip" \
+    "rc:$close_cross_rc full:$(has "$close_cross_out" 'use the full mission name') pr:$(cat "$close_cross_calls") jira:$(cat "$close_variant_calls") tip:$(git -C "$close_variant_repo" rev-parse HEAD)"
 done
 if [ "$fails" = "$close_selection_fails" ]; then pass "close distinguishes an unmapped upstream from no upstream"; fi
 
@@ -8939,9 +8944,14 @@ close_stale_run "/$close_cross_id/"
 assert_eq "close resolves the exact fetched mission before local abbreviations" \
   "rc:0 tip:$close_cross_tip calls:$close_cross_exact_url" \
   "rc:$close_cross_rc tip:$(git -C "$close_cross_stale" rev-parse HEAD) calls:$(cat "$close_cross_calls")"
+sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$close_cross_stale/.sdd/config.sh"
+: > "$CLOSE_ACLI_LOG"
 close_stale_run "$close_cross_id-neigh"
-assert_eq "close allows a unique dated abbreviation after confirming exact absence on the base" \
-  "rc:0 calls:$close_cross_neighbor_url" "rc:$close_cross_rc calls:$(cat "$close_cross_calls")"
+assert_eq "close refuses a dated abbreviation after confirming exact absence on the base" \
+  "rc:1 full:1 pr: jira:0 tip:$close_cross_tip" \
+  "rc:$close_cross_rc full:$(has "$close_cross_out" 'use the full mission name') pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
+sed -i 's/^JIRA_ENABLED=true$/JIRA_ENABLED=false/' "$close_cross_stale/.sdd/config.sh"
+if [ "$fails" = "$close_dated_fails" ]; then pass "close requires the full mission name for a dated name"; fi
 close_stale_run 'remote-close'
 assert_eq "close rejects an ambiguous abbreviation before looking up a PR" \
   "rc:1 ambiguous:1 calls:" "rc:$close_cross_rc ambiguous:$(has "$close_cross_out" 'is ambiguous') calls:$(cat "$close_cross_calls")"

@@ -1089,17 +1089,19 @@ in Git configuration. It fetches that ref explicitly, including when the remote'
 fetch refspec omits it or the local base ref is missing.
 Each fetch for the base captures its commit through a temporary ref unique to that invocation.
 When the lookup finds an exact mission, the fast-forward uses the same commit even if another
-fetch updates the shared fetch results in the meantime.
+fetch updates the shared fetch results in the meantime. Git configuration values containing
+newlines or an upstream change during the command can point the fetch at a different base.
+Mission selection still requires an exact match. When another worktree holds the base, the
+listing can read from a different commit under these conditions and only reports findings.
 
-When a full mission ID is absent locally, `sdd close` checks for that exact ID on the freshly
+For a dated name, `sdd close` requires an exact mission ID in the checkout or on the freshly
 fetched base. An error reading either branch configuration key, an empty configured remote, or
-an empty first merge entry makes the lookup inconclusive and stops the command before any fetch,
-PR query, or JIRA query. A failed fetch, an unreadable
-fetched tree, or an exact remote mission without a valid PR handoff also stops mission selection.
-For a verified exact match, the command reads the PR and JIRA artifacts from the fetched commit.
-If the fetched tree confirms the ID is absent, or if readable configuration shows that the base
-has no remote upstream, local lookup can resolve a unique abbreviation. Short slugs are resolved
-locally, and ambiguous abbreviations are rejected.
+an empty first merge entry stops the lookup before any fetch. When the base lookup fails, has
+no remote upstream, or finds no exact match, the command asks for the full mission name before
+any PR or JIRA query. An unreadable fetched tree or an exact remote mission without a valid PR
+handoff also stops mission selection. For an exact match on the base, the command reads the PR
+and JIRA artifacts from the fetched commit. Undated slugs are resolved locally, and ambiguous
+abbreviations are rejected.
 
 When a mission Check verifies the closure of a TODO item, keep the exact title, fix SHA,
 and committed resolution record in the mission evidence. The planner's recipe verifies the
