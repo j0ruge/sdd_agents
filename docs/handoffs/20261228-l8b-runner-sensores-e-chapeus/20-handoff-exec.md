@@ -2,26 +2,27 @@
 missao: 20261228-l8b-runner-sensores-e-chapeus
 fase: EXEC
 status: done
-sessao: 01a2c1d4-5cf7-7703-ad04-be938d392c4f
-data: 2026-12-29 10:19
-gate: "Em `c056deb85dee1cd815bd6668fa11f77f3d08380b`, `nice -n 10 bash tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas. A célula F4 de `checkpoint.md`, em `/tmp/sdd-f4.08v54U/check-f4.sh`, retornou `0 1 1 1 1`. Saídas em /tmp/sdd-f4.08v54U/."
+sessao: 01a2c240-af44-7650-b454-513a27744ae3
+data: 2026-12-29 12:16
+gate: "Em `2c643c93c0840e50b490f28e62ccbacfa6dc8751`, `nice -n 10 tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas. Saída em /tmp/sdd-l8b-exec-suite.ortw2C/suite-retry.log."
 ---
 
 # Handoff — EXEC — Runner, sensores e chapéus
 
 ## TL;DR
 
-F4 faz `sdd close` pedir o ID completo quando a entrada começa com um dígito.
-A regressão confirmou a recusa antes de qualquer consulta a PR ou Jira, com HEAD preservado.
-O Check retornou `0 1 1 1 1` e a suíte passou em 23 etapas. QA retesta F4 e os controles de fechamento.
+A reexecução após a REVIEW r6 corrigiu a leitura dos descritores na fixture que compara
+a suíte serial com a paralela. A repetição passou nas 23 etapas no commit do conserto.
+Os 17 incrementos do checkpoint estavam concluídos. A evidência de F4 está na seção correspondente.
 
 ## Estado do repo
 
 - **Branch** `feat/20261228-l8b-runner-sensores-e-chapeus`, sem upstream de tracking configurado.
 - **Conserto de F4** `c056deb8`, árvore funcional avaliada `c056deb85dee1cd815bd6668fa11f77f3d08380b`.
-- **Working tree na abertura** Limpo. O stream da sessão anterior continuava presente e ignorado
+- **Working tree na abertura de F4** Limpo. O stream da sessão anterior continuava presente e ignorado
   pelo Git em `.sdd/logs/20261228-l8b-runner-sensores-e-chapeus/EXEC-20261229-092340-0dc32c82.stream.jsonl`. O runner informou que faltava o fechamento no diário.
-- **Suíte** `nice -n 10 bash tests/run-all.sh` → rc 0, `suite green`, 23 etapas.
+- **Recuperação do TEST_CMD** `2c643c93`, árvore avaliada `2c643c93c0840e50b490f28e62ccbacfa6dc8751`.
+- **Suíte** `nice -n 10 tests/run-all.sh` → rc 0, `suite green`, 23 etapas.
 - **E2E** `E2E_CMD` vazio. As jornadas usam Git e stubs locais de PR e Jira.
 
 ## O que foi feito
@@ -156,6 +157,28 @@ O Check retornou `0 1 1 1 1` e a suíte passou em 23 etapas. QA retesta F4 e os 
 - Saídas em `/tmp/sdd-f4.08v54U/`, incluindo `baseline.log`, `gates-red-isolated.log`,
   `gates-green.log`, `repro-red.log`, `repro-green.log` e `suite-final.log`.
 
+## Recuperação do TEST_CMD após a REVIEW r6
+
+- `2c643c93` · A fixture de `tests/check-health.sh` consulta `/proc/self/fd`. O `find` lê os
+  descritores que herdou, incluindo um slot que vaze. A comparação exige as mesmas
+  etapas, tentativas, saídas e códigos de retorno nas duas execuções.
+- O log do gate `gate-review-test-20261229-113222-98Sy6o.log` registrou um `ENOENT` em
+  `/proc/<pid>/fd/4` na comparação de saída. Na abertura desta sessão, `nice -n 10 tests/run-all.sh`
+  em `019b9eed16280b39af3459656fa0f54ca6eaa10b` passou em 23 etapas com a árvore limpa.
+  Um ensaio com descritores transitórios reproduziu o `ENOENT` com rc 1
+  inspecionando o processo pai. Com a leitura dos próprios descritores, passou em 100 leituras.
+  O controle contou zero slots sem herança e um com o slot aberto. Saídas em `/tmp/sdd-l8b-fd.leaYHj/`.
+- `SUITE_ROOT="$PWD" nice -n 10 timeout -k 5 120 bash /tmp/sdd-l8b-exec-suite.ortw2C/check-pool-output.sh "$PWD"`
+  retornou rc 0 em quatro asserções, incluindo a comparação de saída e a checagem de slots.
+  O recorte executou a fixture na árvore do conserto antes do commit.
+- Em `2c643c93c0840e50b490f28e62ccbacfa6dc8751`, a primeira chamada de `nice -n 10 tests/run-all.sh`
+  passou na comparação serial e paralela e retornou rc 1 por três asserções do worker. A espera pela marca de início
+  em `check-worker-ahead.py` falhou em dois diagnósticos. `check-worker-headless.py` excedeu
+  270 s aguardando o planner com EXEC1 retido. O reteste
+  `nice -n 10 timeout -k 5 240 python3 tests/check-worker-ahead.py "$PWD"` retornou rc 0.
+- A repetição de `nice -n 10 tests/run-all.sh` no mesmo SHA retornou rc 0 e `suite green`
+  em 23 etapas, com 1.080 âncoras de mutação válidas. Saídas em `/tmp/sdd-l8b-exec-suite.ortw2C/`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
@@ -186,6 +209,9 @@ e reabertura sem resolução.
 | I6 | O exemplo de F no chapéu de QA passa no lint e falha ao executar o Check | `6e18dadf` | `ee8df1e0` | `0 1 0 1` |
 
 ## Boot da próxima fase
+
+Ao retomar o gate após a REVIEW r6, consulte **Recuperação do TEST_CMD após a REVIEW r6**
+para o escopo da mudança e a evidência da suíte no commit da fixture.
 
 Em QA, comece por **Retorno da QA — F4** e pela célula F4 de `checkpoint.md`.
 Na raiz do checkout, execute a célula e espere `0 1 1 1 1`. Repita o script da seção F4 de
@@ -232,5 +258,6 @@ Nenhuma decisão em aberto para o EXEC.
 
 ## Achados fora de escopo
 
+- Falhas intermitentes nas jornadas de planejamento do worker → `TODO.md`, fila em **Custo e escala**.
 - A divergência entre o quadro PLAN-AUTO e o extrato de aceite segue no `TODO.md`, no item
   **O aceite deixa as medições do PLAN-AUTO com status de rascunho**, registrado pela REVIEW r1.

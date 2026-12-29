@@ -119,6 +119,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Custo e escala
 
+- [ ] **As jornadas de planejamento do worker reprovam de forma intermitente na suíte** —
+  `tests/check-worker-ahead.py:402` (`worker.communicate`) — A espera por `start` falhou em dois diagnósticos,
+  e a campanha headless excedeu 270 s aguardando o planner. A repetição da suíte passou no mesmo SHA.
+  Direção: medir as etapas das duas esperas e preservar a trilha do worker para diferenciar atraso de defeito.
+  Fonte: `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/20-handoff-exec.md`
+  — descoberto por `sdd-executor` na missão `20261228-l8b-runner-sensores-e-chapeus` (2026-12-29)
+
 ### Sem seção — chegaram depois da última classificação
 
 > ⚠️ Esta seção **chamava-se "Adiados por YAGNI"** e não guarda mais nenhum adiamento: os três que
