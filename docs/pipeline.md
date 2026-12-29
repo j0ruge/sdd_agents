@@ -1084,14 +1084,15 @@ reads the regular `TODO_FILE` blob from the commit returned by a successful boun
 for that branch and uses the same commit for the base ancestry proof. If the fetch fails,
 the command reports the failure and omits the list.
 
-The base fetch uses the remote and ref Git reports as the default branch's upstream,
-including when that branch has multiple configured merge refs.
+The base fetch uses `branch.<base>.remote` and the first `branch.<base>.merge` entry
+in Git configuration. It fetches that ref explicitly, including when the remote's
+fetch refspec omits it or the local base ref is missing.
 Each fetch for the base captures its commit through a temporary ref unique to that invocation.
 When the lookup finds an exact mission, the fast-forward uses the same commit even if another
 fetch updates the shared fetch results in the meantime.
 
 When a full mission ID is absent locally, `sdd close` checks for that exact ID on the freshly
-fetched base. An error resolving the branch's upstream makes the lookup inconclusive
+fetched base. An error reading either branch configuration key makes the lookup inconclusive
 and stops the command before any fetch, PR query, or JIRA query. A failed fetch, an unreadable
 fetched tree, or an exact remote mission without a valid PR handoff also stops mission selection.
 For a verified exact match, the command reads the PR and JIRA artifacts from the fetched commit.

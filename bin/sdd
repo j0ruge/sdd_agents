@@ -15230,11 +15230,11 @@ close_return_home() { # close_return_home <verified|unverified> <PR head> <PR nu
 
 # Return the commit from this fetch. Status 2 means there is no remote upstream to fetch.
 close_fetch_base() (
-  local where="$1" upstream branch remote merge out reservation ref rc=0
-  upstream="$(git -C "$REPO_ROOT" for-each-ref \
-    --format='%(refname) %(upstream:remotename) %(upstream:remoteref)' "refs/heads/$DEFAULT_BRANCH")" || return 1
-  IFS=' ' read -r branch remote merge <<< "$upstream"
-  [ "$branch" = "refs/heads/$DEFAULT_BRANCH" ] || return 2
+  local where="$1" remote merge out reservation ref rc=0
+  # A missing config key exits 1. Other errors leave the lookup inconclusive.
+  remote="$(git -C "$REPO_ROOT" config --get "branch.$DEFAULT_BRANCH.remote")" || [ "$?" -eq 1 ] || return 1
+  merge="$(git -C "$REPO_ROOT" config --get-all "branch.$DEFAULT_BRANCH.merge")" || [ "$?" -eq 1 ] || return 1
+  merge="${merge%%$'\n'*}"
   [ -n "$remote" ] && [ "$remote" != "." ] && [ -n "$merge" ] || return 2
   if ! command -v timeout >/dev/null 2>&1; then
     warn "$where; no timeout(1) to bound the fetch of $merge from $remote — run 'git pull --ff-only' by hand"
