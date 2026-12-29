@@ -1,6 +1,6 @@
 ---
 missao: 20261228-l8b-runner-sensores-e-chapeus
-atualizado: 2026-12-29 09:22
+atualizado: 2026-12-29 09:31
 ---
 
 # Checkpoint — Runner, sensores e chapéus
