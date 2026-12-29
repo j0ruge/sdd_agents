@@ -1091,12 +1091,14 @@ Each fetch for the base captures its commit through a temporary ref unique to th
 When the lookup finds an exact mission, the fast-forward uses the same commit even if another
 fetch updates the shared fetch results in the meantime. Git configuration values containing
 newlines or an upstream change during the command can point the fetch at a different base.
-Mission selection still requires an exact match. When another worktree holds the base, the
-listing can read from a different commit under these conditions and only reports findings.
+Selection by a full mission ID still requires an exact match. When another worktree holds the base,
+the listing can read from a different commit under these conditions and name the base in its proof.
+It only reports findings, so confirm the fix is in the base before removing an item.
 
 If the input starts with a digit, `sdd close` requires the full mission ID, including when the
-slug itself starts with a digit. A partial date or any other incomplete ID stops the lookup
-before any fetch. A full ID must match exactly in the checkout or on the freshly fetched base.
+slug itself starts with a digit. Input without the `YYYYMMDD-slug` format stops the lookup before
+any fetch. Input in that format must match a mission exactly in the checkout or on the freshly
+fetched base, so a prefix such as `20261228-close` is refused after the fetch.
 An error reading either branch configuration key, an empty configured remote, or
 an empty first merge entry stops the lookup before any fetch. When the base lookup fails, has
 no remote upstream, or finds no exact match, the command asks for the full mission name before

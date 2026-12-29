@@ -303,20 +303,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   resposta repete isso.
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
-- [ ] **O `sdd close` atribui à base a prova de um commit de outra ref** —
-  `bin/sdd:15328` (`proof="in $DEFAULT_BRANCH"`) — com a base ocupada e LF no valor de mescla, a listagem atribuiu
-  a `main` um conserto presente só em `aux`. A linha anunciou que o item podia sair do TODO.
-  Direção: vincular a prova à ref anunciada e medir o controle positivo e a atribuição indevida pela CLI.
-  Fonte: `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r5.md`
-  — descoberto por `sdd-reviewer` na missão `20261228-l8b-runner-sensores-e-chapeus` (2026-12-29)
-
-- [ ] **O manual de `sdd close` mistura formato e correspondência do ID** —
-  `docs/pipeline.md:1097` (`sdd close`) — o slug local passou por correspondência parcial e um prefixo com
-  formato válido fez um fetch. As frases do manual generalizam a seleção exata e a recusa sem fetch.
-  Direção: distinguir o formato do ID da falta de correspondência, e explicitar a rota local por slug.
-  Fonte: `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r5.md`
-  — descoberto por `sdd-reviewer` na missão `20261228-l8b-runner-sensores-e-chapeus` (2026-12-29)
-
 ## Decidido — não reabrir
 <!-- sdd:decided -->
 - **O laço de melhoria da sessão interativa não enxergaria o kit** — resolvido fora do kit, sem commit deste repo: `retrofit-watch` 0.2.0 (`j0ruge/skills@960e47b`) reconhece `/sdd-*`, subagente `sdd-*` e o CLI `sdd` (2026-10-01)
@@ -363,3 +349,4 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - **O handoff da R8 da L5b ficaria sem a saída de cada sabotagem** — decidido: o inventário do L8a diz o que há e o que falta em 50 casos e 12 controles, e as saídas originais não existem mais; as lacunas vão à rodada final de mutação, issue #533 — `docs/handoffs/20261221-l8a-os-reincidentes/record-I2.md` (2026-12-24)
 - **A revalidação do plano adiantado poderia dispensar o pós-merge do antecessor** — decidido: não é defeito; esperar é a regra segura, e o atalho pouparia uns 15 min afrouxando a conferência, issue #623 — `commands/sdd-worker.md` (2026-12-24)
 - **Quatro registros da L8a ficariam sem prova completa da medição (F3, R5 e R6, F1 e r1)** — decidido: handoff e rodada de missão encerrada não se reescrevem, o mesmo caso da #533 e da #566 — `docs/handoffs/20261221-l8a-os-reincidentes/40-review-r2.md` (F1 e r1) e `40-review-r4.md` (F3, R5 e R6) (2026-12-24)
+- **O `sdd close` atribui à base a prova de um commit de outra ref** — limite aceito pelo dono: só ocorre com quebra de linha no valor de `branch.<base>.merge` ou troca de upstream no meio do comando, e a listagem apenas informa, nunca edita; declarado em `docs/pipeline.md` e medido na r5 de `20261228-l8b-runner-sensores-e-chapeus` (2026-12-29)
