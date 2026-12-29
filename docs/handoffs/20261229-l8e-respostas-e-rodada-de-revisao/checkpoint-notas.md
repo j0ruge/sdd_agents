@@ -1,0 +1,59 @@
+# Notas de execução — Respostas e rodada de revisão do worker
+
+> **Append-only.** Uma linha por evento; nunca reescreva o arquivo, nunca o releia inteiro.
+>
+> Este arquivo nasceu em `20260904-a-dieta-de-contexto`, separado do `checkpoint.md` por medição:
+> as notas eram **69% daquele arquivo** (67 166 B de 97 865 B em `20260901-o-revisor-so-acha`), e
+> aquele arquivo era **44,7% de tudo que a missão releu** — 160 leituras, 1 114 571 B. Enquanto
+> tabela e notas dividiam o arquivo havia um piso mecânico: em sessão headless o `Edit` exige um
+> `Read` prévio, então toda sessão que atualizasse a tabela pagava o arquivo inteiro. Separadas,
+> escrever nota é `>>` e custa **zero leitura**.
+>
+> O prompt de boot **inlina as últimas 10 notas** (`BOOT_NOTES_TAIL` no `bin/sdd`) e manda
+> explicitamente **não abrir este arquivo**. Se você precisa de uma nota mais antiga, ela é
+> história — e história se lê no `git log`, não no boot de toda sessão.
+
+## Notas de execução
+
+> Uma linha por evento relevante: bloqueio, decisão tomada, desvio do plano com justificativa.
+> É o que a próxima sessão lê para não repetir um erro que já custou caro.
+
+> **Toda vez que um humano precisou entrar na linha** — um `sdd retry`, um conserto à mão, um
+> `BLOCKED` assumido — sai uma linha com o marcador `intervention:`. É a **narrativa** do que o
+> humano fez. O **número** de intervenções o `sdd autonomy --by-mission` lê do ledger, em
+> `launch(es)` (`run_id` distintos — cada `sdd run`/`sdd retry`), e imprime estas notas ao lado
+> como `intervention note(s)`. Medido em 2026-08-28: a missão de três lançamentos tinha zero
+> notas — o contador não pode depender de alguém lembrar de escrever; a narrativa, sim, e é a
+> única fonte que diz o que o humano *fez*.
+>
+> ⚠️ O marcador é **inglês e minúsculo**, como `pending`/`done`/`blocked`: é contrato, não prosa.
+> O texto depois dos dois-pontos vai no idioma do `OUTPUT_LANG`, como o resto deste arquivo.
+> Só conta quando abre a linha — `intervention` no meio de uma frase é prosa e não é contado.
+>
+> Desde 2026-09-03 o **runner escreve a linha sozinho** quando é ele quem recebe a mão do humano —
+> `sdd run --phase X`, `sdd retry`, `--budget-override` — **e só na volta que abre sessão** (uma
+> volta parada antes dela, por PLAN, carimbo, teto ou no-work, não grava nota), e a commita sozinha,
+> na hora, para a árvore chegar limpa ao gate da fase seguinte. A linha escrita à mão continua valendo para o que
+> o runner não vê: conserto manual, `BLOCKED` assumido. Fase feita à mão tem comando:
+> `sdd note-manual <missão> <FASE>` escreve a nota e a linha `manual` do ledger, que não gradua
+> nada — escrita só aqui, a fase não existe para o ledger. `sdd approve` não
+> escreve nenhuma: aprovar o plano é o gate humano desenhado, não uma entrada na linha. A nota
+> diz o que o runner **sabe** ("forçada pela CLI"), nunca quem estava na CLI: outro agente com
+> shell entra pela mesma porta, e o runner não distingue — medido em 2026-09-03.
+>
+> O exemplo abaixo mora **dentro** desta citação de propósito: o `>` quebra o casamento com
+> `^[[:space:]]*-`, e sem ele o exemplo era contado verbatim — todo checkpoint recém-instanciado
+> nascia devendo uma intervenção fantasma ao instrumento que mede autonomia. Copie a forma para
+> fora da citação ao registrar uma intervenção de verdade.
+>
+> - intervention: <o que o humano teve de fazer> — <fase> — <custo, se houver>
+
+- 2026-12-29 18:05 · `I1` · Baseline em `a23180c8` com `nice -n 10 tests/run-all.sh` verde (rc 0). O vermelho focal (rc 1) reproduziu a recusa da disposição explícita, o diagnóstico de edição para resposta divergente e a falta da resposta no caso #674. Em cópia da baseline, a disposição antiga com justificativa de adiamento publicou `Fixed in` e o caso #674 registrou zero escritas.
+- 2026-12-29 18:05 · `I1` · `tests/check-worker.sh` obteve `0 1` no Check I1, com 196 probes em 674 s. No caso #674 houve uma única resposta com o fingerprint original, a conversa permaneceu fechada e a repetição não escreveu.
+- 2026-12-29 18:05 · `I1` · `nice -n 10 bash tests/check-mutation.sh --only WORKER_reply_forces_fixed check-worker.sh` (648 s) e `--only WORKER_reply_uses_edited_fingerprint check-worker.sh` (642 s) devolveram rc 0. Os controles ficaram verdes e o grupo do I1 capturou os dois mutantes (rc 1). Teto de 1500 s por grupo e de 2 GiB de memória virtual por processo.
+- 2026-12-29 18:05 · `I1` · `nice -n 10 tests/run-all.sh` verde (rc 0 em 461 s), com 1082 âncoras de mutação válidas. `bash -n` e ShellCheck passaram nos três scripts alterados. As 20 âncoras do TODO ficaram no alvo.
+- 2026-12-29 18:05 · `I1` · A receita de fechamento aceitou os três recibos (rc 0, `resolved` por título), inclusive a remoção simulada com recibo. Os controles descartáveis recusaram remoção sem recibo, marcador vizinho, SHA desconhecido, conserto fora da história e reabertura sem resolução.
+- 2026-12-29 18:05 · `I1` · O `pr-ready` diz que o fio mudou quando só a resposta do worker não tem o texto exato · conserto `ac12dc8dcf840e6e3756aa2a70bf059aaa4ccccc` · recibo `c3475ef0294189ade244c8d6a25365be0902743d` · Check `0 1`.
+- 2026-12-29 18:05 · `I1` · O `pr-ready` só aceita a conversa fechada que diz "Fixed in", até quando nada foi consertado · conserto `ac12dc8dcf840e6e3756aa2a70bf059aaa4ccccc` · recibo `c3475ef0294189ade244c8d6a25365be0902743d` · Check `0 1`.
+- 2026-12-29 18:05 · `I1` · O `review-findings --resolve` responde "Fixed in" a um achado que só foi adiado · conserto `ac12dc8dcf840e6e3756aa2a70bf059aaa4ccccc` · recibo `c3475ef0294189ade244c8d6a25365be0902743d` · Check `0 1`.
+- 2026-12-29 18:05 · `I1` · Duração desde o início da baseline até o registro foi de 3143 s. Próxima sessão começa em I2.
