@@ -2,10 +2,10 @@
 missao: 20261228-l8b-runner-sensores-e-chapeus
 fase: QA
 status: done
-sessao: 01a2bfc8-1caf-7ca0-a89a-8a4b6f9f2a18
-data: 2026-12-29 00:18
-gate: 'Em 0222e3b0943c64b5db10ab993eb02c93430a6cbb, com árvore limpa, o runner executou `tests/run-all.sh` com rc 0 e `suite green` em 23 etapas (.sdd/logs/20261228-l8b-runner-sensores-e-chapeus/gate-exec-test-20261229-000316-nQRq2w.log). `nice -n 10 timeout 560 bash tests/check-gates.sh` retornou rc 0. Checks F1 `0 1 1`, F2 e F3 `0 1 1 1`, R6 `0 1 1 1 1`. `nice -n 10 timeout 100 bash /tmp/sdd-l8b-qa-close.TGwT76/close-exact.sh` e `env -u GIT_CONFIG_GLOBAL nice -n 10 timeout 100 bash /tmp/sdd-l8b-qa-close.TGwT76/close-merge-config.sh` confirmaram apenas o PR 8 e o avanço à ponta remota. `nice -n 10 timeout 40 bash /tmp/sdd-l8b-qa-close.TGwT76/close-empty-upstream.sh` retornou rc 0 nos cinco casos. Cada valor vazio retornou rc 1 antes de fetch, PR ou Jira, com HEAD preservado. `nice -n 10 timeout 40 bash /tmp/sdd-l8b-review-r3.RkLEgm/close-selection.sh /tmp/sdd-l8b-qa-close.TGwT76` confirmou PR 8, FIX-8 e avanço à ponta com fetch restrito. `nice -n 10 timeout 40 bash /tmp/sdd-l8b-review-r3.RkLEgm/close-occupied.sh /tmp/sdd-l8b-qa-close.TGwT76` listou a prova de ancestralidade e preservou os dois checkouts. `nice -n 10 timeout 40 bash /tmp/sdd-l8b-review-r3.RkLEgm/r6-check-reproduction.sh /tmp/sdd-l8b-qa-close.TGwT76 qa` retornou rc 0 nas seis asserções. Saídas em /tmp/sdd-l8b-qa-close.TGwT76/.'
-qa_tested_head: 0222e3b0943c64b5db10ab993eb02c93430a6cbb
+sessao: 01a2c1ba-4d46-7702-8206-98884f5390e4
+data: 2026-12-29 09:22
+gate: 'Em edb385cb7d770f2370132d04a9ed4be6656c530b, com a árvore limpa, o runner executou `tests/run-all.sh` com rc 0 e `suite green` em 23 etapas (.sdd/logs/20261228-l8b-runner-sensores-e-chapeus/gate-exec-test-20261229-090728-oNGxLw.log). `nice -n 10 timeout 430 bash -c` com a célula R7 de `checkpoint.md` retornou `0 1 1 1 1`. `nice -n 10 timeout 100 bash /tmp/sdd-l8b-qa-r7.zkIDjf/close-exact.sh` e `env -u GIT_CONFIG_GLOBAL nice -n 10 timeout 100 bash /tmp/sdd-l8b-qa-close.TGwT76/close-merge-config.sh` confirmaram só o PR 8 e fast-forward para a ponta esperada. `nice -n 10 timeout 40 bash /tmp/sdd-l8b-qa-r7.zkIDjf/close-empty-upstream-r7.sh` retornou rc 0 com cinco casos e zero consultas nos quatro casos recusados. `python3 /tmp/sdd-r7.hxu0tK/check-replay.py /tmp/sdd-l8b-qa-r7.zkIDjf` confirmou seleção exata ou recusa sem consultas e, com a base ocupada, listagem nos dois controles e os dois HEADs preservados. `nice -n 10 timeout 40 bash /tmp/sdd-l8b-qa-r7.zkIDjf/close-incomplete-date.sh` retornou rc 1 porque duas entradas com data incompleta consultaram o PR 7 e o FIX-7. O F4 está pendente.'
+qa_tested_head: edb385cb7d770f2370132d04a9ed4be6656c530b
 ---
 
 # Handoff — QA — Runner, sensores e chapéus
@@ -15,32 +15,33 @@ qa_tested_head: 0222e3b0943c64b5db10ab993eb02c93430a6cbb
 
 ## TL;DR
 
-Duas jornadas de terminal revalidadas em cinco reproduções. O Check de F3 confirmou a recusa da configuração vazia.
-Os três achados anteriores de QA viraram F1–F3 e passaram no reteste. Zero achados novos, specs de navegador ou decisões para o humano.
+Duas jornadas de terminal revalidadas após R7. A seleção exata, a listagem com base ocupada e os controles de F1–F3 passaram.
+Um achado novo virou F4. A data sem slug ainda seleciona a missão vizinha. Zero specs de navegador e zero decisões para o humano.
 
 ## Estado do repo
 
 - **Branch** `feat/20261228-l8b-runner-sensores-e-chapeus`, sem upstream configurado. Base da missão `main`.
-- **Último commit avaliado** `0222e3b0943c64b5db10ab993eb02c93430a6cbb` · `docs(exec): registrar F3 e preparar o reteste da QA`.
+- **Último commit avaliado** `edb385cb7d770f2370132d04a9ed4be6656c530b` · `docs(exec): registrar a conclusão de R7 para a QA`.
 - **Working tree** limpo durante as medições.
 - **Suíte** `tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas no SHA avaliado, conforme o log do runner.
-- **E2E** Rota de terminal com `E2E_CMD` vazio e `APP_URL` ausente.
+- **E2E** A configuração define `E2E_CMD` vazio e deixa `APP_URL` sem valor. As duas jornadas foram executadas no terminal.
 
 ## O que foi feito
 
-- `02948f9c` · F3 distingue configuração presente com valor vazio de chave ausente. O reteste confirmou rc 1 antes de fetch ou consultas nos três casos vazios, com HEAD preservado. Os controles com configuração válida e chaves ausentes passaram.
-- `124847e3` · Com fetch restrito, a jornada de seleção consultou apenas o PR 8 e o FIX-8 e avançou ao OID remoto `160fee31cf8ee15b43d919b163fda422ceeb783e`. Os controles de mapeamento normal, ref local ausente, upstream ausente e ref local quebrada passaram.
-- `124847e3`, `341938bf` · Com `main` em outro worktree, as execuções com mapeamento normal e restrito listaram `Integrated finding` com a prova `956ce9a8fdb49f60854871d8ad00ffab39808c0d: in main`, lida de `d98df0280ae34ba4d14d0befc4f0bd2c81c47c1c`. Os dois HEADs ficaram preservados. O sensor também conferiu branch, índice e árvore de trabalho.
-- `dd5c0593`, `22aa9320` · F1 e F2 passaram nos Checks e nas reproduções abaixo. O sensor revalidou a recusa de busca exata inconclusiva após fetch falho (R1, `6efc78ae`), o OID da própria invocação sob fetch concorrente (R2, `438d8adc`) e a recusa dos erros de leitura de configuração (R4, `82301cd7`).
+- `7780ce59` · Em `edb385cb7d770f2370132d04a9ed4be6656c530b`, a célula R7 executou `bash tests/check-gates.sh` e retornou `0 1 1 1 1`. Os cinco casos que antes consultavam a vizinha retornaram rc 1, pediram o nome completo e fizeram zero consultas a PR ou Jira, com HEAD preservado. Passaram os controles com missão exata local, slug sem data, fetch restrito e erro de inspeção do OID.
+- `7780ce59` · Repeti os cenários de procedência de r4 com os stubs locais. Quebra de linha na ref, caminho literal de remoto truncado e troca de upstream devolveram rc 1 e zero consultas após um fetch, com HEAD preservado. Os controles com destino válido consultaram apenas o PR 8 e o FIX-8 e avançaram à ponta buscada.
+- `341938bf`, `124847e3` · A jornada de listagem com a base em outro worktree mostrou a prova nos controles normal e de refspec restrito. O sensor conferiu exatamente as duas provas de integração e preservou branch, HEAD, índice e árvore dos dois checkouts. Na repetição com os dois destinos anômalos de r4, a prova ficou ausente e os dois HEADs foram preservados.
+- `dd5c0593`, `22aa9320`, `02948f9c` · F1–F3 passaram nas reproduções das respectivas seções. O registro em `docs/qa/bugs/` tem zero bugs `open` e nenhum registro ligado a esses incrementos.
+- F4 reproduz a consulta à missão vizinha com duas entradas de data incompleta na árvore de `edb385cb7d770f2370132d04a9ed4be6656c530b`. A seção F4 contém a reprodução e os controles.
 
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Quinze incrementos `done`, incluindo F1–F3 com os respectivos commits de conserto. |
-| `20-handoff-exec.md` | Conserto de F3 e evidência dos controles anteriores. |
-| `.sdd/logs/20261228-l8b-runner-sensores-e-chapeus/gate-exec-test-20261229-000316-nQRq2w.log` | Suíte do runner no SHA avaliado. |
-| `/tmp/sdd-l8b-qa-close.TGwT76/` | Reproduções de F1–F3, as duas jornadas de R6 e saída do Check. |
+| `checkpoint.md` | Dezesseis incrementos `done` e F4 `pending`, com regressão e jornada no Check. |
+| `20-handoff-exec.md` | Evidência do conserto de R7 e recibos dos treze itens. |
+| `.sdd/logs/20261228-l8b-runner-sensores-e-chapeus/gate-exec-test-20261229-090728-oNGxLw.log` | Suíte do runner no SHA avaliado. |
+| `/tmp/sdd-l8b-qa-r7.zkIDjf/` | Comandos reproduzidos, `check-r7.log`, `replay-verdict.log` e `close-incomplete-date.log`. |
 
 A versão deste handoff em `90d2b0b2` conserva os comandos e as saídas das jornadas anteriores
 de aceite de ADRs e medição das âncoras, além dos 20 controles de fechamento após R4.
@@ -138,6 +139,8 @@ a ponta de `refs/heads/main` da fixture. Saída em `/tmp/sdd-l8b-qa-final.8UwQEq
 **Reteste pós-F3.** Em `0222e3b0943c64b5db10ab993eb02c93430a6cbb`, o Check de F1 deu `0 1 1`. `nice -n 10 timeout 100 bash /tmp/sdd-l8b-qa-close.TGwT76/close-exact.sh` confirmou rc 0 em `stale`
 e `control`, cada qual com uma consulta ao PR 8 e fast-forward para `ae86eed492aab4395cb993754a0a0fc99a593416`,
 a ponta de `refs/heads/main` da fixture. Saída em `/tmp/sdd-l8b-qa-close.TGwT76/close-exact.log`.
+
+**Reteste pós-R7.** Em `edb385cb7d770f2370132d04a9ed4be6656c530b`, `nice -n 10 timeout 100 bash /tmp/sdd-l8b-qa-r7.zkIDjf/close-exact.sh` confirmou rc 0 nos dois clones atrasados. Cada um consultou só o PR 8 e avançou para `994a9673c69d06cd9754857f1ad372a93316546b`, a ponta de `refs/heads/main`. As marcas da célula F1 no log da suíte dão `0 1 1`. Saída em `/tmp/sdd-l8b-qa-r7.zkIDjf/close-exact.log`.
 
 ### F2 — Simplificar e refazer a seleção da base em `sdd close`
 
@@ -242,6 +245,8 @@ A reprodução de F2 está nesta seção e o registro `docs/qa/bugs/` tem zero b
 `env -u GIT_CONFIG_GLOBAL nice -n 10 timeout 100 bash /tmp/sdd-l8b-qa-close.TGwT76/close-merge-config.sh` retornou rc 0. Os dois clones informaram `refs/remotes/origin/main`, consultaram apenas o PR 8 e avançaram
 ao OID `ef6e7f84b9a0f7934818567e3aec2efcb9ab10d8` de `main`. O comando deixa a fixture gravar a configuração Git
 global no seu `HOME` descartável. Saída em `/tmp/sdd-l8b-qa-close.TGwT76/close-merge-config-retest.log`.
+
+**Reteste pós-R7.** Em `edb385cb7d770f2370132d04a9ed4be6656c530b`, `env -u GIT_CONFIG_GLOBAL nice -n 10 timeout 100 bash /tmp/sdd-l8b-qa-close.TGwT76/close-merge-config.sh` confirmou rc 0 com uma e duas refs de mescla. Cada clone consultou só o PR 8 e avançou para `8d195b848efa930918e164a6ed91a617f8a08b0e`, a ponta de `main`. As marcas da célula F2 no log da suíte dão `0 1 1 1`. Saída em `/tmp/sdd-l8b-qa-r7.zkIDjf/close-merge-config.log`.
 
 ### F3 — Simplificar e refazer a descoberta da base com configuração vazia
 
@@ -399,14 +404,126 @@ retornou rc 0 nos cinco casos.
 Saídas em `/tmp/sdd-l8b-qa-close.TGwT76/close-empty-upstream.log` e `/tmp/sdd-l8b-qa-close.TGwT76/check-gates.log`.
 F3 está `done` no checkpoint com reprodução nesta seção. O registro de QA tem zero bugs `open`.
 
+**Reteste pós-R7.** Em `edb385cb7d770f2370132d04a9ed4be6656c530b`, `nice -n 10 timeout 40 bash /tmp/sdd-l8b-qa-r7.zkIDjf/close-empty-upstream-r7.sh` retornou rc 0. Os três valores vazios foram recusados com zero fetches e zero consultas, com HEAD preservado. O controle com as chaves ausentes passou a exigir o nome completo, conforme R7. O controle válido consultou o PR 8 e o FIX-8 e avançou à ponta remota. As marcas da célula F3 no log da suíte dão `0 1 1 1`. Saída em `/tmp/sdd-l8b-qa-r7.zkIDjf/close-empty-upstream-r7.log`.
+
+### F4 — Simplificar e refazer a classificação de nomes datados em `sdd close`
+
+**Jornada e entrada.** Em um checkout sem upstream cuja única missão é
+`20261228-close-r7-neighbor`, execute `sdd close 20261228-` e
+`sdd close 20261228`. Os stubs registram cada consulta e respondem `MERGED` para
+o PR 7 e `Done` para o FIX-7.
+
+**Observado em `edb385cb7d770f2370132d04a9ed4be6656c530b`.** As duas entradas retornaram rc 0, consultaram
+uma vez cada o PR 7 e o FIX-7 e chegaram ao caminho de fechamento da missão vizinha. O
+HEAD permaneceu em `982dc42cb02c35ebd30e51d04f9ee185beaff027`. O controle
+`20261228-close-r7`, com parte do slug datado, retornou rc 1, pediu o nome completo e
+fez zero consultas. O ID completo da vizinha e o slug sem data `neighbor` retornaram
+rc 0 e consultaram apenas o PR 7 e o FIX-7.
+
+**Esperado.** Para as três formas datadas sem correspondência exata, rc 1, pedido do
+nome completo, zero consultas a PR ou Jira e HEAD preservado. `docs/pipeline.md:1097`
+exige correspondência exata para nome datado e reserva a resolução local por slug
+para entradas sem data.
+
+**Causa e reincidência.** F1 (`dd5c0593`), R1 (`6efc78ae`), R4 (`82301cd7`) e
+R7 (`7780ce59`) tratam da mesma classe de erro na seleção. Uma busca sem confirmação
+exata acaba escolhendo uma missão vizinha por correspondência parcial. Em `bin/sdd:15364`,
+`cmd_close` usa a gramática de ID completo para decidir a rota. Falta representar a
+entrada datada incompleta, que hoje cai em `resolve_mission` e é tratada como slug.
+Simplificar a seleção em `cmd_close` para que a classificação da entrada decida a rota
+uma vez. A entrada com data só pode fechar por correspondência exata. Preservar os
+controles já cobertos de nome exato local e remoto, slug sem data, configuração
+inconclusiva e listagem com a base ocupada. R2, F2, R6 e F3 tratam da origem do OID ou da
+configuração da base. A reprodução de F4 usa somente a resolução local e começará pelo
+sensor existente em `tests/check-gates.sh`.
+
+**Reprodução.** Na raiz do kit, defina `qa_tmp=$(mktemp -d)`, salve o bloco
+em `"$qa_tmp/close-incomplete-date.sh"` e execute
+`nice -n 10 timeout 40 bash "$qa_tmp/close-incomplete-date.sh"`. O script retorna
+rc 1 com o defeito e rc 0 quando as três recusas e os dois controles passam.
+A saída desta execução está em `/tmp/sdd-l8b-qa-r7.zkIDjf/close-incomplete-date.log`.
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(pwd -P)
+mapfile -t git_vars < <(git rev-parse --local-env-vars)
+unset "${git_vars[@]}"
+export GIT_ALLOW_PROTOCOL=file GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 LC_ALL=C
+box=$(mktemp -d)
+mkdir -p "$box/kit"
+cp -r "$root"/{agents,bin,commands,config,templates,tests} "$box/kit/"
+runner="$box/kit/bin/sdd"
+repo="$box/repo"
+mission=20261228-close-r7-neighbor
+dir="$repo/docs/handoffs/$mission"
+mkdir -p "$repo/.sdd" "$dir" "$box/stub"
+git -C "$repo" init -qb main
+git -C "$repo" config user.name Fixture
+git -C "$repo" config user.email fixture@example.test
+printf '%s\n' PROJECT_NAME=close-date-fixture TEST_CMD=true DEFAULT_BRANCH=main JIRA_ENABLED=true > "$repo/.sdd/config.sh"
+printf '%s\n' '.sdd/logs/' > "$repo/.gitignore"
+printf '%s\n' '---' 'pr_url: https://github.com/fixture/repo/pull/7' '---' > "$dir/50-pr.md"
+printf '%s\n' '---' 'issue: FIX-7' '---' > "$dir/10-ticket.md"
+git -C "$repo" add .
+git -C "$repo" commit -qm 'Registrar a única missão local da data'
+cat > "$box/stub/gh" <<'GH'
+#!/usr/bin/env bash
+[[ "$1 $2" == 'pr view' ]] || exit 99
+printf '%s\n' "$3" >> "$QA_PR"
+printf 'MERGED\n'
+GH
+cat > "$box/stub/acli" <<'ACLI'
+#!/usr/bin/env bash
+[[ "$1 $2 $3 $4 $5" == 'jira workitem search --jql key = FIX-7 AND statusCategory = Done' ]] || exit 99
+printf '%s\n' "$5" >> "$QA_JIRA"
+printf '%s\n' '[{"key":"FIX-7"}]'
+ACLI
+chmod +x "$box/stub/gh" "$box/stub/acli"
+export PATH="$box/stub:$PATH" SDD_ACLI_BIN="$box/stub/acli" SDD_STATE_DIR="$box/state"
+export QA_PR="$box/pr" QA_JIRA="$box/jira"
+before=$(git -C "$repo" rev-parse HEAD)
+printf 'Fixture %s, HEAD inicial %s\n' "$repo" "$before"
+failed=0
+for input in "$mission" neighbor 20261228-close-r7 20261228- 20261228; do
+  : > "$QA_PR"
+  : > "$QA_JIRA"
+  rc=0
+  (cd "$repo" && "$runner" close "$input") > "$box/out" 2>&1 || rc=$?
+  pr=$(cat "$QA_PR")
+  jira=$(cat "$QA_JIRA")
+  after=$(git -C "$repo" rev-parse HEAD)
+  printf '%s: rc=%s PR=<%s> Jira=<%s> HEAD=%s\n' "$input" "$rc" "$pr" "$jira" "$after"
+  cat "$box/out"
+  [[ "$before" == "$after" ]] || exit 2
+  case "$input" in
+    "$mission"|neighbor)
+      [[ "$rc" == 0 && "$pr" == https://github.com/fixture/repo/pull/7 &&
+        "$jira" == 'key = FIX-7 AND statusCategory = Done' ]] || exit 2 ;;
+    *)
+      if [[ "$rc" != 1 || -n "$pr" || -n "$jira" ]] ||
+        ! grep -Fq 'use the full mission name' "$box/out"; then
+        failed=1
+      fi ;;
+  esac
+done
+exit "$failed"
+```
+
+**Reteste.** Pendente do EXEC. O sensor novo deve falhar na árvore avaliada antes
+da correção. A célula F4 cobra sua aprovação e os controles da jornada. A QA repete
+o script acima após a correção e registra o novo SHA avaliado.
+
 ## Boot da próxima fase
 
-Em REVIEW, leia a seção F3 deste handoff e a célula correspondente em `checkpoint.md`.
-Comece por `git show 02948f9c -- bin/sdd tests/check-gates.sh docs/pipeline.md`. Confira a distinção
-entre chave ausente, destino determinado e busca inconclusiva em `close_fetch_base`. Preserve os
-controles de F1, R1, R2, R4, F2 e R6, incluindo a seleção com fetch restrito e a listagem com a base ocupada.
+Em EXEC, comece por **F4** neste handoff e pela célula correspondente em `checkpoint.md`.
+Execute a reprodução antes de editar. Use a fixture de fechamento de `tests/check-gates.sh`
+e acrescente o grupo `close rejects incomplete date-prefixed names before local lookup`.
+Passe a célula F4 depois de simplificar a seleção em `cmd_close`.
 
-Em DOCS, leve `anatomy-proposal.md` a `45-docs.md` e registre as medições em `KAIZEN_LOG.md`.
+De volta à QA, repita a reprodução e o Check no SHA revisado. Em REVIEW, confira
+`git show 7780ce59 -- bin/sdd tests/check-gates.sh docs/pipeline.md`, a correção de F4
+e as evidências de seleção e listagem no handoff revalidado.
 
 ## Pendências / Decisions for a Human
 
@@ -414,12 +531,13 @@ Zero decisões pendentes.
 
 ## Riscos e não-feitos
 
-- As jornadas de fechamento usaram remotos locais e stubs de PR e Jira. A integração real e a limpeza do TODO seguem a prova pós-merge da ADR 0025.
+- As jornadas usaram remotos locais e stubs de PR e Jira. A integração real e a limpeza do TODO seguem a prova pós-merge da ADR 0025.
+- Sob o limite aceito em R7, quebras de linha na configuração Git ou troca de upstream durante o comando ainda podem direcionar o fetch a outra base. A listagem é informativa. Os casos reexecutados estão em `replay-verdict.log`.
 - Com `CODEX_TEST_LOOPBACK=on`, uma regressão de socket pode aparecer só no último gate de EXEC. A prova de loopback do lote usa o adaptador simulado.
-- A campanha reserva a rodada integral de mutação para o final. A suíte de referência conferiu as 1.080 âncoras de mutação no SHA avaliado.
+- A campanha reserva a mutação integral para o final. A suíte de referência conferiu as 1.080 âncoras de mutação na árvore avaliada.
 
 ## Achados fora de escopo
 
 A divergência entre o quadro PLAN-AUTO e o extrato de aceite já consta no item
 **O aceite deixa as medições do PLAN-AUTO com status de rascunho** em `TODO.md`,
-registrado pela REVIEW r1.
+registrado pela REVIEW r1. O reteste de R7 tratou da seleção e da listagem no terminal.
