@@ -30,6 +30,10 @@ Two files make it:
   `mission-ceiling` (dollars) from `phase-ceiling` (sessions or review rounds), while the ledger
   still records either as `budget-exhausted`. Missing or ambiguous evidence establishes neither
   ceiling. A run that exits with rc 3 has its own pager and is not paged again by the worker.
+  While a run is alive, the session keeps campaign files untouched in both the checkout
+  providing `sdd` on PATH and the mission checkout. If the campaign shares either checkout,
+  the session buffers journal entries outside both and appends them after the run ends,
+  preserving their timestamps, order and outcomes.
   An extra lot is proposed in a separate checkout and takes effect only when the queue and the
   owner's new signature land together. Before the mission merge, the session records the exact
   PR and head in the journal. After an interrupted request, it reconciles the intent against
@@ -352,9 +356,10 @@ stops `budget` before any `.sdd/config.sh` is read, naming the delegation: `no m
 
 The worker runs preflight in the mission's worktree with the engine planned for launch. Only
 launch receives the signed cap. A failed preflight starts no runner. For the kit under Codex,
-preflight must also report `TEST_CMD ran green`. Before starting the PID, the worker rereads
-the campaign budget, the selected run and the permission. Assisted consent remains valid only
-for the same request, launch and cap.
+preflight must also report `TEST_CMD ran green` or a resume warning that names the selected
+mission and includes the F/R IDs, suite exit status and output log. The worker journal keeps the
+preflight output. Before starting the PID, the worker rereads the campaign budget, the selected run
+and the permission. Assisted consent remains valid only for the same request, launch and cap.
 
 Delegated Claude `sdd run` and `sdd retry` reread the cap after the gates and before opening a
 session. The effective cap must be positive, fit the signed limit and leave room for the known
@@ -460,9 +465,11 @@ naming the first that fails:
    Other bot bodies require a disposition in the committed round with the review ID, the
    current fingerprint, an evidence commit in the head's history and an explanation. A new
    finding or edited body does not reuse an old disposition;
-4. `threads`: every page was read and every review thread is resolved. Both inventory and
-   readiness reject malformed comment metadata, even on a resolved thread. Only an already resolved
-   thread may omit the comments field. A resolved thread with a disposition in the round still has to
+4. `threads`: every page was read and every review thread is resolved. The PR author must have
+   resolved the thread or replied after its first comment. Readiness names the thread when it
+   cannot verify either. Inventory and readiness reject malformed comment metadata. A resolved
+   thread may omit the comments field, in which case only the resolver can prove participation.
+   A resolved thread with a disposition in the round still has to
    match the finding recorded there. A terminal CodeRabbit acknowledgment on a resolved thread
    can recover the exact prior finding only with the authenticated worker's original reply.
 5. `mergeable`: the pull request is `OPEN` and `MERGEABLE`;
@@ -562,12 +569,15 @@ unresolved threads still block readiness.
 
 The review act records dispositions as
 `review-disposition <review|thread|comment> <id> <fingerprint> <full-evidence-commit> <finding and evidence>`
-in the round. `sdd-worker review-findings <mission-dir> <pr> --resolve` uses the round on the
+in the round. Before asking for an automatic reply, the review act confirms that the evidence commit
+fixes the finding. `sdd-worker review-findings <mission-dir> <pr> --resolve` uses the round on the
 clean, published PR head. For a single bot finding in an open thread with verified evidence, it
 replies with the commit. Before resolving the thread, it fetches the thread again, verifies the
 unchanged finding and the exact reply from the authenticated worker, and rechecks the open PR head.
 The same checks apply when reusing a reply left by an interrupted attempt. It then reads the
-resolution back. Before returning success, it checks the open PR head and fetches all review and
+resolution back. If another identified account already closed the thread, the worker can reply
+when the authenticated account is the PR author and the bot finding is still the only comment.
+It verifies the exact reply with the thread still closed. Before returning success, it checks the open PR head and fetches all review and
 thread pages again, including when there were no threads to resolve. If the first inventory was
 empty, the final check consults the committed history for any threads it now sees. Human or
 ambiguous findings stay pending. The worker reads every comment page for longer threads and refuses incomplete or
@@ -590,7 +600,12 @@ own round over the head. The owner's bar is higher than the pipeline's (every cr
 tolerance for prose), and the worker's round is what applies it. For a mergeable PR, the review
 act asks `sdd review-base <mission>` on the published head without merging the base just because
 it advanced. A conflict takes the authorized integration route, then the act reads GitHub and
-selects the scope again on the published head. Under [ADR 0037](adr/0037-review-scope-and-merge-evidence.md),
+selects the scope again on the published head. The conflict policy allows resolution of
+the findings file and its ratchet. The additional exception is limited to the F6 row of
+`docs/superpowers/specs/2026-09-23-a-gaveta-do-kit.md`. The worker may merge that row by union
+when both sides' facts and pending work survive. It records the resolution in the merge commit
+and the journal. Ambiguity, information loss or a conflict outside these exceptions stops the act.
+Under [ADR 0037](adr/0037-review-scope-and-merge-evidence.md),
 the round keeps its delta when the reviewed head is on the first-parent chain and every merge on
 that chain since the review has two parents and its integrated parent belongs to the history of
 `refs/remotes/origin/<DEFAULT_BRANCH>`. The reviewer uses the verdict's `base=<sha>`, focuses on
@@ -598,8 +613,19 @@ mission changes, and runs `git show --remerge-diff <merge>` for each SHA in `int
 The round records the scope, each junction SHA and its result, including empty diffs. A foreign
 merge or unverifiable ancestry calls for a full round. Scope selection rejects untracked files even when
 the local Git configuration hides them from its default status. Unknown mergeability or an
-unreadable PR cannot start a round. A round `gate_REVIEW` passes may fail `pr-ready`; never the reverse on the grade
-alone.
+unreadable PR cannot start a round. The worker fixes a LOW with a specific input and a
+demonstrable incorrect result in the current round with a regression test. It does not open
+a round solely for that LOW and defers prose-only and record-only LOWs. The findings admission
+rule governs cases that affect no real project. Code changes still require review of the new head.
+
+`pipeline complete` in `sdd run` and `sdd status` reports the current PR state. The runner can
+accept B for configured prose criteria. When the PR is open, finish the `pr` act, then check
+`sdd-worker pr-ready <mission-dir> <pr>` on the published head. Delegated merge requires
+`ready <sha>`. If readiness reports a grade below A, resume `review`. For a merged PR, use
+`sdd close <mission>` to finish the post-merge steps. It is the owner's act, in no
+level: ask for an explicit yes first, because with a Jira issue still open it authorizes the transition.
+Under Codex it refuses that case, and the owner closes the issue.
+For a PR closed without a merge, stop and report it to the owner.
 
 ### Declared limits (ADR 0022)
 

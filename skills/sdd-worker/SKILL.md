@@ -1,15 +1,27 @@
 ---
 name: sdd-worker
-description: Report SDD worker status, next action and budget, orchestrate a signed campaign, or resume its planner.
+description: Report the status of an SDD campaign or a standalone mission, its next action and budget, orchestrate a signed campaign, or resume its planner.
 ---
 
 For a status-only request, follow [Status reports](../../commands/sdd-worker.md#status-reports)
 and return without advancing the campaign. Resolve the link from the real path of this
-file when the skill is symlinked.
+file when the skill is symlinked. If the mission has no campaign, find it as described in
+[Status of a standalone mission](#status-of-a-standalone-mission).
 
 Resolve the installed `sdd` or `sdd-worker` with `command -v` and `readlink -f`. The parent of
-its `bin/` directory is the SDD kit. Read the kit's `commands/sdd-worker.md` in full and follow it.
-Read the target repository's instructions before running a campaign.
+its `bin/` directory is the SDD kit.
+
+## Status of a standalone mission
+
+For a status request about one mission, find its worktree and run `sdd status <mission> --no-gates`
+there. A campaign directory is optional. Report the recorded increments and any `CHECKOUT-OWNER`
+for that mission. If the owner is active, follow its log before considering another run. The
+snapshot does not evaluate gates. Confirm PR publication or merge separately in GitHub when relevant.
+
+## Campaigns
+
+Read the kit's `commands/sdd-worker.md` in full and follow it. Read the target repository's
+instructions before running a campaign.
 
 Use the campaign directory the user supplied, or identify it from the repository. The campaign
 declares the harness. A Codex campaign uses the Codex planner relay in the mission worktree and

@@ -52,7 +52,7 @@ export PATH="$HOME/repos/sdd_agents/bin:$PATH"     # or ln -s .../bin/sdd ~/.loc
 
 cd ~/repos/my-project
 sdd install            # creates .sdd/config.sh and copies .claude/agents/sdd-*.md
-$EDITOR .sdd/config.sh # set TEST_CMD, E2E_CMD, APP_URL, OUTPUT_LANG, JIRA_ENABLED...
+$EDITOR .sdd/config.sh # review TEST_CMD and READ_EXTRA, then set E2E_CMD, APP_URL, OUTPUT_LANG...
 sdd preflight          # checks CLI tools, GNU userland, Git capabilities, agent-browser and a clean tree
 ```
 
@@ -63,7 +63,12 @@ both the agents and slash commands are linked to this kit, so updates reach ever
 `sdd install --force` never writes through those links (a broken one included): it reports them and
 leaves them alone.
 
-`sdd install` is idempotent: running it again shows the agent diff instead of overwriting.
+For Node projects, the first install builds `TEST_CMD` from declared gate scripts. If it leaves
+`TEST_CMD="TODO"`, follow the installer warning and set a working command before preflight.
+[Verification commands](config/schema.md#verification-commands-the-runners-sensors)
+
+Reinstalling preserves `.sdd/config.sh`, including with `--force`. A regular reinstall shows
+agent diffs for review.
 `sdd preflight` compares the installed copies with the kit source **byte for byte** and fails on a
 stale one: the harness loads `.claude/agents/`, so a corrected source proves nothing on its own.
 
@@ -73,10 +78,9 @@ read rule for the kit's templates on its allowlist, that they can read the kit's
 ([ADR 0019](docs/adr/0019-the-session-reads-what-the-boot-names.md)) — that is what makes it
 valuable, and what makes it cost money. Do not run it in a loop.
 
-A skill a phase invokes (REVIEW's `codereview:codereview` in every mission) has to be readable by
-the sessions: when it lives outside the repo, declare its directory in `READ_EXTRA`. `sdd run` and
-`sdd retry` **stop before any session** on one that no rule covers, naming the entry to add — see
-[`docs/failure-modes.md`](docs/failure-modes.md#sdd-run-stops-at-launch-sdd-stops-before-any-session).
+On first install, the kit reports which external skill directories it authorized in `READ_EXTRA`
+for the enabled Claude phases. Review those entries and address any warnings before running a
+mission. [External skill reads](config/schema.md#what-the-phases-read-beyond-the-repo)
 
 The kit is English. The **artifacts** of a mission — handoffs, checkpoint, commit messages, PR
 body — are written in whatever the target repo declares in `OUTPUT_LANG`; leave it empty and the
@@ -89,7 +93,7 @@ hat and provide the operator catalog through `SDD_MCP_CONFIG`.
 ## Usage
 
 ```bash
-sdd approve <mission>        # show the plan and, on an explicit y, switch to the declared branch, write the approval and commit the mission directory
+sdd approve <mission>        # on an explicit y, commit the approval, mission directory and declared ADRs on the mission branch
 sdd run <mission>            # run from the first unsatisfied gate through to the PR
 sdd status <mission>         # where it stands, what is missing, why it stalled — and, when this machine ran
                              #   a session of it, each green phase its ledger holds no session of, with the
@@ -139,8 +143,8 @@ For rc 3 on a relaunch, see [blocked handoffs](docs/failure-modes.md#a-handoff-t
 `sdd approve <mission>` is the human gate with a command instead of a hand edit. It prints what you
 are about to approve — the title, the PLAN-AUTO evidence, the increments, the open questions —
 asks `[y/N]`, and only on an explicit yes switches to the declared branch, writes
-`aprovacao: humano-<date>` and commits the mission directory (plus the file `adr:` names, when it
-is a path). It never opens a session: approving is the one decision in the pipeline that has to come from
+`aprovacao: humano-<date>` and commits the mission directory along with every ADR declared in `adr:`.
+It never opens a session: approving is the one decision in the pipeline that has to come from
 outside it. `N` or a bare Enter is an answer and exits 0; no answer at all — stdin closed, an empty
 pipe, a harness with no terminal — exits **66** and writes nothing, so a caller can tell "the human
 said no" from "nobody was asked". On a plan born of `sdd kaizen` it is the **only** way through the gate — `auto` is
@@ -149,9 +153,8 @@ refused there, because nobody was in the room
 If Claude TICKET will cut the branch, approve from the configured base so TICKET can pick up the plan.
 [Approval and branch selection](docs/pipeline.md#plan--the-only-one-the-runner-does-not-execute).
 
-Use `sdd adr new` to allocate IDs and `--spec` to write both sides of the mission link. See
-[ADR traceability](docs/pipeline.md#adr-traceability) for where the allocator looks and what its
-reservation protects.
+Use `sdd adr new --spec` for the first ADR linked to a mission. For additional decisions, follow
+[ADR traceability](docs/pipeline.md#adr-traceability).
 
 **Adoption is gradual, and it is your repo's decision.** `ADR_CHECK` ships as `off`: a repo that
 just installed the kit has no `adr:` in any mission on disk, and a default that spoke would make
@@ -364,6 +367,12 @@ Each one is installed separately, under its own license.
 | [`agent-browser`](https://github.com/vercel-labs/agent-browser) | Vercel Labs | Apache-2.0 | the browser of the QA phase |
 | [markdown-it-py](https://github.com/executablebooks/markdown-it-py) | Chris Sewell (Executable Books Project) | MIT | the optional reference parser for generated DOCS checklists |
 | [ShellCheck](https://github.com/koalaman/shellcheck) | Vidar Holen | GPL-3.0 | the lint step of the kit's own suite |
+
+`sdd health` reminds you to compare installed versions after 30 days or when the latest review
+cannot be dated. Record a completed review in a commit with the exact subject
+`chore(deps): conferir versões de terceiros` and the results in its body. The reminder uses the
+commit date from local kit history. Update components individually, retain the previous version
+and run the suite and health checks before and after each update.
 
 ### Copied excerpts
 

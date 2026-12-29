@@ -37,73 +37,26 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Sensores que faltam
 
-- [ ] **A sonda de saúde deixa passar a troca do alvo do Check de baseline** —
-  `tests/check-health.sh:179` (`--findings-baseline`) — Em cópia, o replay aceitou o baseline alternativo correto
-  e a sonda passou, enquanto a célula original reprovou o baseline ativo obsoleto.
-  Direção: definir como verificar o vínculo entre a célula e os arquivos medidos.
-  Fonte: `docs/handoffs/20261130-sdd-delta-checks/40-review-r20.md`
-  — descoberto por `sdd-reviewer` na missão `20261130-sdd-delta-checks` (2026-12-09)
-
-- [ ] **O LOW de comportamento que a rodada do worker manda ao chore volta como achado do Codex** —
-  `commands/sdd-worker.md:680` (`Fix what the round finds`) — sob a régua A (decisão do dono, 2026-11-18) o
-  LOW vai ao chore, mas o item `codex` do `pr-ready` pede recibo sem achado aberto. Duas vezes o Codex deu P2
-  a um LOW deixado ao chore e a rodada voltou ao PR: no PR #457 (`af6d490`, um dos LOW da r4) e no PR #458
-  (`f2559cb`, o LOW 3 da r3, consertado em `3000409`; 38 min do recibo ao merge). Os três LOW só de
-  comentário da r5 do PR #460 ele não levantou. Direção (decisão do dono, toca a régua A): o `review` conserta
-  na leva o LOW que nomeia entrada e saída errada; só o de prosa ou registro vai ao chore, como no `sdd-reviewer`.
-  — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-21)
-
-- [ ] **O `pr-ready` conta como fechado o thread que o próprio bot resolveu, sem resposta do worker** —
-  `bin/sdd-worker:1802` (`reviewThreads`) — o item `threads` lê só o `isResolved`. No PR #458, 14 dos 16
-  threads foram resolvidos pelo `coderabbitai[bot]`, 12 sem resposta do worker, com o bot sem cota (`Review
-  limit reached` sobre `4ef8e23..f2559cb`), e o verbo deu `ready`. Os 12 eram consertos reais, mas o thread
-  que o bot fecha porque a linha mudou passa calado. Vizinho de "Nenhum ato do worker resolve os threads".
-  Direção: ler `resolvedBy` e os autores, e contar como aberto, pelo id, o thread resolvido por outra conta
-  sem resposta da conta do PR.
-  — descoberto pela sessão orquestradora na campanha `20261117-zerar-as-issues` (2026-11-21)
-
-- [ ] **A parada `conflict` do worker leva ao dono a linha de estado que os dois lados reescreveram** —
-  `commands/sdd-worker.md:911` (`conflict`) — só o conflito no `TODO.md` e na catraca fica com o worker. No L4
-  (`20261121-l4-preflight-health-e-sensores`) o publisher parou (`b03993b`) num conflito com a `main` do PR #460 na
-  linha F6 da gaveta, que todo lote reescreve: cada lado com a sua frase, e a união resolveu (`67d69db`), mas a
-  campanha esperou o dono das 04:25 às 07:49. Direção (decisão do dono): a parada lista, com o `TODO.md` e a
-  catraca, os arquivos de estado que o worker resolve pela união (hoje a gaveta), nomeada no merge e no diário.
-  — registrado a pedido do dono na parada `conflict` do L4, campanha `20261117-zerar-as-issues` (2026-11-22)
-
 ### Contrato e configuração
 
+- [ ] **O `review-ci` publica falha quando faltam insumos no checkout** —
+  `bin/sdd-worker:1604` (`ci_snapshot`) — o snapshot copia os insumos ignorados disponíveis.
+  No JRC-Brasil/expiry_guardian#78, faltaram o Prisma Client gerado e as dependências do legado.
+  A suíte passou com o checkout preparado pelo runner e o status saiu verde no SHA final.
+  Direção: checar o preparo do snapshot antes de publicar e distinguir falha de ambiente da suíte.
+  — descoberto por `Codex` na missão `20261220-vdr-catalogo-de-equipamentos` (2026-12-21)
+
 - [ ] **O `pr-ready` só aceita a conversa fechada que diz "Fixed in", até quando nada foi consertado** —
-  `bin/sdd-worker:2039` (`review_reply_body`) — no #646 e no #657, achado recusado com motivo teve de levar a frase de
+  `bin/sdd-worker:2055` (`review_reply_body`) — no #646 e no #657, achado recusado com motivo teve de levar a frase de
   consertado, e a resposta com o motivo real deu `changed after its disposition`. Direção: uma segunda frase fixa,
   para o tratado sem conserto, no mesmo leitor
   — found by `Claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
-- [ ] **O exemplo de F no chapéu de QA passa no lint e falha ao executar o Check** —
-  `agents/sdd-qa.md:139` (`green AND re-walk`) — o esperado do exemplo fica fora das crases. A célula em `done`
-  passa em `--check`, mas `--green` dá rc 1 antes de executar o comando. Direção: mostrar um Check executável com
-  a regressão e a jornada e verificar a célula no leitor.
-  Fonte: `docs/handoffs/20261224-l9a-menos-voltas-e-menos-espera/40-review-r5.md`
-  — descoberto por `sdd-reviewer` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
-
-- [ ] **Ninguém confere de tempos em tempos se o que usamos de terceiros tem versão nova** —
-  `bin/sdd:8975` (`KIT_THIRD_PARTY_SKILLS`) — skills, plugins e ferramentas externas (a lista está em *Credits* do
-  `README.md`) só mudam quando alguém lembra. Direção: conferência periódica, com aviso quando vencer (proposta: a cada
-  30 dias, pelo `sdd health`), que lista o que tem versão nova. Atualizar um de cada vez, lendo o que mudou, com a
-  suíte e o `sdd health` verdes antes e depois, e com a versão anterior guardada para voltar.
-  — descoberto por `Claude`, a pedido do dono (2026-12-24)
-
-- [ ] **O worker não ignora disposições em cercas recuadas** — `bin/sdd-worker:1872` (`review_dispositions`) —
+- [ ] **O worker não ignora disposições em cercas recuadas** — `bin/sdd-worker:1880` (`review_dispositions`) —
   No mawk, o leitor deixa espaços antes do delimitador recuado. Pode tratar exemplo como evidência de revisão.
   Direção: medir o recuo de até três espaços e testar a recusa de uma disposição dentro de uma cerca recuada.
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/checkpoint-notas.md` — descoberto por `sdd-executor`
   na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-28)
-
-- [ ] **O EXEC Codex não consegue repetir o TEST_CMD que usa loopback** — `bin/sdd:6755` (`[ "$hat" = sdd-qa ]`)
-  Na S11 do `ui24_agent`, o preflight com `CODEX_TEST_LOOPBACK=on` (kit local `cf1f794b`) passou 18.810 testes.
-  No EXEC, o mesmo `uv run pytest -q` passou 18.806 e falhou nos quatro testes de sockets locais.
-  Direção: oferecer ao EXEC um modo de repetir apenas o `TEST_CMD` pelo sandbox já usado pelos gates.
-  Aceite: reproduzir a suíte no EXEC e no preflight com a opção ligada e medir o comportamento com ela desligada.
-  — registrado a pedido do dono durante a S11 do `ui24_agent` (2026-12-12)
 
 ### Saída humana e cosmética
 
@@ -117,13 +70,21 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `sdd-docs` na missão `20261226-l9c-menos-codigo-e-menos-repeticao` (2026-12-26)
 
 - [ ] **Documentar as quatro verificações da retro do worker Codex** —
-  `commands/sdd-worker.md:502` (`before pushing`) — o piloto de j0ruge/skills#12 mostrou quatro lacunas.
+  `commands/sdd-worker.md:528` (`before pushing`) — o piloto de j0ruge/skills#12 mostrou quatro lacunas.
   Em revisão pontual, `--max-phases 1` saiu 0 com REVIEW em B. Ler o veredito de `sdd why <missão> REVIEW`.
   No executor, fixtures Git do alvo herdaram `GIT_DIR` e `GIT_WORK_TREE`. Isolar o subprocesso, além do escopo da #226.
   Antes do PR, checar `TODO_FILE` sem baseline após DOCS e reancorar as referências movidas pela missão.
   Antes de devolver um Check ao executor, conferir o esperado da célula com os controles da reprodução.
   Atualizar `commands/sdd-worker.md` e `skills/sdd-worker/CHANGELOG.md` em modo lean.
   — descoberto por `worker` no piloto de j0ruge/skills#12 (2026-11-26)
+
+- [ ] **O aceite deixa as medições do PLAN-AUTO com status de rascunho** —
+  `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/00-missao.md:66` (`Gate PLAN-AUTO`) —
+  No L8b, c e d ficaram pendentes no quadro após o extrato registrar APTO e os três leitores.
+  O quadro também diz que falta preencher a aprovação já registrada. Isso cobra uma nova conferência na revisão.
+  Direção: sincronizar a evidência no relay antes de selar o plano e preservar o recibo de leitura.
+  Fonte: `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r1.md`
+  — descoberto por `sdd-reviewer` na missão `20261228-l8b-runner-sensores-e-chapeus` (2026-12-28)
 
 ### Idioma
 
@@ -138,160 +99,42 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 > itens abaixo são achados de verdade que foram apendados ao fim do arquivo e nunca classificados;
 > quem mexer num deles o move para a seção a que ele pertence.
 
-- [ ] **O `⛔` que o humano aplica não tem grafia que o `gate_DOCS` aceite, e a DOCS roda de novo** —
-  `bin/sdd:2669` (`cell == "n/a"`) — o gate rejeita texto adicional na célula de status, e nada diz como marcar o `⛔`
-  já aplicado. Na 7b1 do `dotp-remake` o relay aplicou o texto (`756d51b`) e escreveu `⛔ → aplicado em 756d51b`;
-  a run, ainda viva depois do PR, leu a célula como pendente, abriu uma DOCS de US$ 1,23 e a trocou por `✅` com o
-  hash (`9c373d2`). Direção: a linha `- [ ] ⛔` do corpo do PR (`agents/sdd-publisher.md:79`) e o
-  `docs/pipeline.md:521` dizem que o `⛔` aplicado vira `✅` com o hash do commit.
-  — descoberto pelo relay da missão `20261117-plano-7-b1-a-mesa-cheia` do `dotp-remake` (2026-11-18)
-
-- [ ] **No alvo, o checkout da campanha é o da missão, e uma linha do journal durante o run para a fase** —
-  `commands/sdd-worker.md:103` (`journal.md`) — o passo 5 só proíbe o journal no checkout do kit, e a seção do
-  worktree (linha 122) supõe a missão fora do checkout da campanha. No `curso-ddd` os dois são o mesmo, no ramo da
-  missão. Medido numa fixture com o `hat_guard_check` (`bin/sdd:5197`): uma linha nova num journal limpo durante a
-  REVIEW dá `touched 1 path(s) outside its writes`, o `hat-crossed`; com o journal já sujo antes da fase, nada; na
-  EXEC, nada. O `dirty-tree` só para a EXEC com a suíte vermelha. Direção: o passo 5 vale também para esse checkout.
-  — descoberto pela sessão orquestradora na campanha `20261123-curso-ddd` do `curso-ddd` (2026-11-23)
-
-- [ ] **Sob merge delegado, o run diz que só falta o merge com a REVIEW em B, e o `pr-ready` recusa** —
-  `bin/sdd:11720` (`pipeline complete`) — a spec do merge delegado (§1 e M5) diz que o piso B do
-  `REVIEW_PROSE_CRITERIA` não basta ao dono e que a régua é do alvo, mas nada a configura: o `curso-ddd` ficou
-  com o `REVIEW_PROSE_MIN_GRADE="B"` do starter. A r3 deu Documentation B, o `gate_REVIEW` passou, e o run disse
-  `only the merge is left`; o dono pediu o merge, o `pr-ready` deu `not-ready review: … every row must read A`
-  (rc 1), e o ato `review` fez a r4 com o PR aberto, como na 5a do M5. Direção: o `allows run` avisa no nível
-  `merge` com o piso abaixo de A no worktree da missão, e o fim do run nomeia o próximo ato do worker.
-  — descoberto pela sessão orquestradora na campanha `20261123-curso-ddd` do `curso-ddd` (2026-11-24)
-
-- [ ] **O `sdd install` grava um `TEST_CMD` vermelho num repo Node sem script `test`** — `bin/sdd:7343`
-  (`npm test`) — o `node_test_cmd` encadeia os scripts de gate e termina sempre em `npm test`, declarado ou
-  não, e sempre com `npm`, mesmo com `bun.lock`. No `expiry_guardian` (só `build`, `lint`, `dev`, sem `test`;
-  `bun.lock` e `bunfig.toml`) saiu `npm run lint && npm run build && npm test`, e o `sdd preflight` reprovou
-  (`TEST_CMD FAILED (rc 1)`); reproduzido num repo de rascunho, onde o `npm test` sozinho sai com rc 1.
-  Direção: só pôr o `npm test` quando `scripts.test` existe, e escolher o runner pelo lockfile
-  (`bun.lock`/`bun.lockb` → `bun run`, `pnpm-lock.yaml` → `pnpm`, `yarn.lock` → `yarn`).
-  — descoberto pela retro do retrofit-watch ao instalar o kit no `expiry_guardian` (2026-11-23)
-
-- [ ] **O `sdd install` deixa vazio o `READ_EXTRA` que o `sdd preflight` pede logo em seguida** —
-  `config/starter.conf:60` (`READ_EXTRA=""`) — o preflight já acha a skill `codereview:codereview` e diz a
-  entrada exata (`$HOME/.claude/plugins/cache/chewiesoft-marketplace/codereview`), mas o install semeia o
-  starter com a chave vazia. Todo alvo novo nasce com a REVIEW sem ler as references da skill, a mesma
-  leitura negada que a fase do `1fcb66cc` sofreu em 2026-11-18, até alguém copiar o aviso à mão.
-  Direção: o install semear o `READ_EXTRA` com as entradas que a busca do preflight resolve (o mesmo
-  `plugin_install_paths`), e avisar só do que não achou.
-  — descoberto pela retro do retrofit-watch ao instalar o kit no `expiry_guardian` (2026-11-23)
-
-- [ ] **O teste de autocontenção lê "só os três arquivos", e a sessão nova acusa o que o kit já garante** —
-  `agents/sdd-planner.md:359` (`reading **only**`) — a fase EXEC abre com `--agent sdd-executor` (`bin/sdd:6152`),
-  e o fluxo `approve` → TICKET commita a missão e cria a branch. A primeira rodada, só com os três arquivos, deu
-  três bloqueantes que não eram: a branch e a pasta da missão fora do git, a permissão de escrever no
-  `.sdd/config.sh` (`writes: ""` é escrever em qualquer lugar) e o formato da nota (`agents/sdd-executor.md:217`).
-  A segunda, com o `sdd-executor.md`, deu zero. Direção: o § 5 e o `templates/plano.md:9` dão à sessão do teste
-  a definição do executor e dizem o que o runner já faz. Vizinho do item do critério c, que é outro defeito.
-  — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
-
-- [ ] **O Check pela marca `✓` conta linhas, e não casos, e fica vermelho quando o runner pinta a marca** —
-  `tests/check-checkpoint.sh:248` (`DECLARED LIMITS of the pass mark`) — a regra 2 aceita
-  `grep -c '^ *✓ .*REGUA-0[1-6]'`, mas o vitest 3.2.7 monta a linha com o nome completo (arquivo > describe >
-  teste): numa saída sintética, essa forma deu 6 com dois ids repetidos e 6 com o id num `describe`. Com
-  `FORCE_COLOR` ou `CI` no ambiente, a cor vem antes do `✓` e o Check dá 0 com o incremento certo; o `NO_COLOR`
-  vence (tinyrainbow 2.0.0, `chunk-BVHSVHOK.js:59`). Nenhum dos dois está nos limites declarados. Direção:
-  declará-los, e o planner escrever `NO_COLOR=1` e contar ids distintos (` > <id> — `, `sort -u` por herestring).
-  — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
-
-- [ ] **Um `>/dev/null 2>&1` fora das capturas põe a regra 2 no modo estrito, e o FAIL não diz por quê** —
-  `tests/check-checkpoint.sh:1107` (`left outside the clean captures`) — num Check que lê o `$o` só por greps
-  ancorados, acrescentar `lint >/dev/null 2>&1; e=$?` faz o `grep -c . <<< "$l"`, que não lê o `$o`, dever
-  âncora: "1 of 2 pattern(s) anchored". Com `2>/dev/null` no lugar, passa ("1 under the anchor rule, none
-  blind"); reproduzido em quatro células mínimas. Um descarte para `/dev/null` não mistura nada que um grep
-  leia, e a mensagem aponta os greps, e não a mescla. Direção: tratar o descarte como sem mescla, ou o FAIL
-  dizer que o leitor caiu no modo estrito e por qual mescla.
-  — descoberto por `claude` na missão `20261124-m0-caracterizacao-do-mvp` (2026-11-26)
-
-- [ ] **Campanha em Codex acumula cópias de agente defasadas sem aviso** — `bin/sdd:8735` (`PHASE_ENGINE`)
-  — o check `agent … stale` do preflight só roda com `PHASE_ENGINE=claude`, e no Codex o runner lê
-  `$SDD_HOME/agents/<hat>.md`. No `expiry_guardian`, seis cópias de `.claude/agents/` ficaram atrás do kit
-  `0ad6113e` e só apareceram ao passar a campanha a `harness: claude` (JRC-Brasil/expiry_guardian#26).
-  O worker também não tem roteiro da troca: harness, `exec_model`, `allow_unknown_cost`, `PHASE_ENGINE`,
-  reassinatura e cópias.
-  Direção: avisar cópia defasada nos dois engines e um passo de troca de harness no `commands/sdd-worker.md`
-  — found by `Claude` (2026-12-07)
 - [ ] **O `budget` esconde as sessões Codex sem custo depois da troca de harness** — `bin/sdd-worker:1049`
   (`campaign known`) — a linha `billing — … unknown session(s)` só sai com `harness = codex`. Ao passar a
   campanha `20261203-m4-interface` do `expiry_guardian` a `claude`, as 39 sessões do L1, com custo `null`,
   sumiram da saída, que ficou em `campaign US$ 0.00 of 550.00`. Direção: listar as sessões de custo
   desconhecido da campanha qualquer que seja o harness atual — found by `Claude` (2026-12-07)
-- [ ] **Os blocos do `/sdd-worker` que leem `BASH_REMATCH` falham no zsh do Bash tool** — `commands/sdd-worker.md:449`
+- [ ] **Os blocos do `/sdd-worker` que leem `BASH_REMATCH` falham no zsh do Bash tool** — `commands/sdd-worker.md:460`
   (`BASH_REMATCH`) — no Claude Code o Bash tool roda zsh, e lá `[[ =~ ]]` não preenche `BASH_REMATCH`. Com o log
   terminando em `sdd run rc=0`, o bloco deu `rc` vazio, e nem o ramo `unknown` nem o `3` roda: nada classifica a
   parada. O `grant_pattern` do lançamento e o `ready` do `merge_checked` têm a mesma forma. No `expiry_guardian` o
   rc foi lido com `tail`. No L2 da M4 (2026-12-08), `set -- $p`, `PIPESTATUS`, `${!v}` e um glob vazio
   também falharam no zsh e funcionaram com Bash. Direção: declarar Bash para os blocos e testar a chamada
   a partir de zsh — found by `Claude` (2026-12-15)
-- [ ] **O `check-todo` reprova o item `RESOLVED by` quando o conserto apaga o símbolo da âncora** —
-  `tests/check-todo.sh:93` (`within 10 lines`) — o item consertado fica aberto até o chore pós-merge, e a âncora
-  ainda aponta o que o conserto tirou. No JRC-Brasil/expiry_guardian#57, o `b9043fb` tirou "oito jornadas" do
-  `DESIGN.md`, e o item marcado deu âncora fora do alvo. O contorno foi reapontar a âncora para o que o conserto
-  escreveu (`b20d48e`). Direção: o lint medir a âncora do item `RESOLVED by` no pai do hash, ou o ciclo de vida
-  do template mandar reapontar no mesmo commit — found by `Claude` (2026-12-16)
 
-- [ ] **O `sdd approve` aceita só o ADR do `adr:`, e um plano com dois ADRs precisa de três commits à mão** —
-  `bin/sdd:10977` (`approval_check_changes`) — a aprovação recusa mudança fora da pasta da missão e do arquivo do
-  `adr:`, e só esse ADR vira `accepted`. No L8 do `expiry_guardian`, com o ADR 0015 no `adr:` e o 0018 ligado pelo
-  `sdd adr new --spec`, o relay pôs o 0018 `proposed` num commit (`e68a19e`), rodou o `sdd approve` (`7727556`, só o
-  0015) e passou o 0018 a `accepted` em outro (`33916cf`). O roteiro saiu do plano, e nada confere o segundo ADR
-  antes do EXEC. Sem correção verificada. Direção: o `adr:` listar os arquivos que o dono revisa no mesmo
-  aceite, com a guarda de escopo aplicada a todos os caminhos — found by `Claude` (2026-12-17)
-- [ ] **O `--baseline` do `check-todo` chama de herdada a âncora que o próprio PR tirou do alvo** —
-  `tests/check-todo.sh:130` (`--baseline fails only on the violations`) — ele mede a cópia do `TODO.md` em `<ref>`
-  contra os arquivos do HEAD. Um PR que desloca o arquivo ancorado sem tocar o `TODO.md` faz a base falhar igual, e
-  a violação sai herdada. No JRC-Brasil/expiry_guardian#58, o `--anchors` deu `2 off target`, e o `--baseline` deu
-  `0 new shape violation(s) … (2 inherited)`; a base, na árvore dela, deu `0 off target`. Sem correção verificada.
-  Direção: medir a cópia de `<ref>` na árvore de `<ref>` — found by `Claude` (2026-12-16)
-
-- [ ] **O `sdd preflight` trava o relançamento de uma missão que já rodou fases** — `bin/sdd:8847` (`_pf_dirty_msg`)
-  e `commands/sdd-worker.md:319` (`A failed preflight`) — o relançamento repete o preflight do começo da missão. No L3
-  do som, o sensor do F1 da QA estava vermelho por desenho, e o preflight recusou a suíte; o dono relançou sem ele. No
-  L1 das animações, depois de um I<n> `blocked`, as fumaças do Godot tinham gerado 36 `*.cs.uid` sem rastreio, e deu
-  `working tree dirty`; o preflight inicial passou com o worktree novo. Direção: um gate de retomada que reconheça
-  a falha esperada de F<n> ou R<n> e a origem comprovada dos artefatos gerados pela própria fase.
-  — descoberto pela sessão orquestradora nas campanhas `20261203-som-do-dotp-2014` e
-  `20261205-animacoes-do-dotp-2014` do dotp-remake (2026-12-05)
-
-- [ ] **A nota de sabotagem de um `R<n>` de segredo repete o literal que ele tirou** — `agents/sdd-executor.md:128`
-  (`R<n> sabotage:`) — no L2 da M4 do `expiry_guardian`, o R1 tirou dois literais de token de um teste, e as
-  notas "posta de volta a linha apagada `…`" os citaram. O Check do R1 passa o pré-scan de segredos sobre o
-  diff da missão, notas inclusive: voltou a `0 3`, o R2 marcou o R1 `blocked` e o run saiu com rc 3.
-  Direção: descrever a linha posta de volta, sem citá-la, quando ela é o que um scanner do Check lê — found by
-  `Claude` (2026-12-08)
-- [ ] **O `publish_grill` do worker é barrado pelo Claude Code por causa do `rm`** — `commands/sdd-worker.md:530`
+- [ ] **O `publish_grill` do worker é barrado pelo Claude Code por causa do `rm`** — `commands/sdd-worker.md:556`
   (`rm -f -- "$body"`) — rodado num `bash -c`, o bloco foi recusado pela checagem de remoção do Claude Code
   ("passes a shell -c script that runs rm"), e o corpo de JRC-Brasil/expiry_guardian#29 não saiu. Funcionou
   montar o corpo num arquivo sem remoção e mandar com `gh api -F body=@<arquivo>`. Direção: mandar o grill e o
   resto pela entrada padrão (`-F body=@-`), sem arquivo temporário — found by `Claude` (2026-12-08)
-- [ ] **O ato `review` não diz como arquivar as saídas do subagente** — `commands/sdd-worker.md:673`
+- [ ] **O ato `review` não diz como arquivar as saídas do subagente** — `commands/sdd-worker.md:684`
   (`the report`) — no L2 da M4 do `expiry_guardian`, as rodadas r5 a r10 ficaram em B em
   Documentation por saídas citadas como `out/` e não arquivadas, e pelos `*.log` que o `.gitignore` ignora.
   Fechou ao copiar a `out/` inteira para `evidencias/r<N>-out/` e conferir pelo índice do git, com `cmp`.
   Direção: o ato manda arquivar a pasta inteira e conferir pelo índice — found by `Claude` (2026-12-08)
-- [ ] **O `postmerge` do worker não cita o `sdd close`** — `commands/sdd-worker.md:776` (`postmerge`) — o runner
+- [ ] **O `postmerge` do worker não cita o `sdd close`** — `commands/sdd-worker.md:805` (`postmerge`) — o runner
   termina com "after the merge: sdd close", e o ato não o nomeia. No `expiry_guardian`, o EG-11 do L1 e o EG-12
   do L2 ficaram "Em andamento" no Jira até o dono pedir o `sdd close`, que os fechou. Direção: o `postmerge` diz
   quando rodar o `sdd close` e sob que autoridade, já que ele abre uma sessão paga — found by `Claude`
   (2026-12-08)
 
 - [ ] **O `pr-ready` diz que o fio mudou quando só a resposta do worker não tem o texto exato** —
-  `bin/sdd-worker:2014` (`changed after its disposition`) — uma disposição divergente e uma resposta fora de
+  `bin/sdd-worker:2022` (`changed after its disposition`) — uma disposição divergente e uma resposta fora de
   `Fixed in <sha> (finding <fingerprint>).` podem cair na mesma frase. Em j0ruge/dotp-remake#83, o thread tinha
   o mesmo fingerprint e nenhum comentário editado. A resposta anterior era prosa de 756 caracteres.
   Após registrar a resposta com a forma esperada, o `pr-ready` deu `ready`. Direção: identificar a prova que
   falhou, preservando a exigência de confirmar ambas — found by `Claude` (2026-12-15)
-- [ ] **O `sdd close` não lista as resoluções quando a base mora noutro worktree** — `bin/sdd:14999`
-  (`close_return_home`) — se a branch base já está no checkout principal, o `checkout` falha e a função
-  retorna antes de `close_list_resolved`. No checkout principal desatualizado, `cmd_close` (`bin/sdd:15123`)
-  chama `resolve_mission` antes de buscar a base. Depois de j0ruge/dotp-remake#83, a lista só saiu quando o
-  operador atualizou o checkout principal. Direção: usar a referência remota verificada para a consulta
-  de resoluções e da missão, preservando o checkout que já detém a base — found by `Claude` (2026-12-15)
+  RECURRED 1: sdd_agents/20261228-l8b-runner-sensores-e-chapeus (2026-12-29)
 
 - [ ] **Campanha `harness: claude` com `plan_model` do Codex não tem relay de planejamento assinável** —
   `bin/sdd-worker:218` (`requires harness: codex`) — o `codex_cost_consent` de `:1133` exige `allow_unknown_cost: true`
@@ -302,14 +145,14 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   exceção assinada só para o planejamento Codex, com a checagem de orçamento em cada turno
   — found by `Claude` (2026-12-16)
 - [ ] **O ato `plan` deixa o planner ler um `sdd-planner.md` defasado no worktree do alvo** —
-  `commands/sdd-worker.md:195` (`git worktree add <mission-worktree>`) — o worktree sai da base do alvo, e as cópias
+  `commands/sdd-worker.md:207` (`git worktree add <mission-worktree>`) — o worktree sai da base do alvo, e as cópias
   de `.claude/agents/` só são conferidas no preflight do `run`. No L7 do `expiry_guardian`, o worktree cortado de
   `80b2b57` com o kit em `b9a681c0` tinha 5 agentes diferentes, o `sdd-planner.md` entre eles (`cmp`). Resolveu um
   `sdd install --force` num commit próprio (`c51cbeb`) antes do plano, e o preflight do `run` deu
   `8 kit agent(s) checked`.
   Direção: o ato `plan` conferir as cópias e trazê-las num commit antes do planner — found by `Claude` (2026-12-16)
 - [ ] **O worker não tem como esperar o recibo do Codex, e cada sessão reescreve a espera** —
-  `commands/sdd-worker.md:682` (`wait for its receipt`) — o ato `review` manda pedir o `@codex review` e esperar o
+  `commands/sdd-worker.md:706` (`wait for its receipt`) — o ato `review` manda pedir o `@codex review` e esperar o
   recibo no head, com a parada `no-receipt` aos 60 minutos, mas nem o comando nem o `bin/sdd-worker` trazem o laço.
   No L8 do `expiry_guardian`, o handoff apontava o laço do #63 "no transcript desta sessão", perdido no `/clear`, e a
   espera foi reescrita à mão. O `codex-review-state:v1` é editado no lugar: no JRC-Brasil/expiry_guardian#64, o
@@ -325,35 +168,23 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   antes do preflight, manter a conferência de depois, e avisar no ato `approve` que a cópia de medição conta
   — found by `Claude` no lançamento da missão `20261221-l8a-os-reincidentes` (2026-12-22)
 
-- [ ] **Duas tabelas completas em itens seguidos de lista fazem o leitor da DOCS recusar à toa** —
-  `bin/sdd:2601` (`docs_checklist_rows`) — a segunda tabela é lida como continuação da primeira, e o cabeçalho
-  dela vira um status inválido. Nada pendente escapa. Aceito pelo dono em 2026-12-24 como limite do L8a. Direção:
-  o marcador de lista encerra a tabela anterior.
-  Fonte: `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md`
-  — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
-
-- [ ] **O `pr-ready` localiza mal a proposta na primeira linha e sob título sublinhado** — `bin/sdd-worker:2510`
-  (`destination_issue`) — não há forma para um trecho que muda a primeira linha, e a recusa é a mais. O leitor de
-  títulos não vê os sublinhados (`---`), e a forma `section "…", append` pode aceitar um trecho que está em outra
-  seção. Nenhum documento do repo fora dos handoffs usa esse título. Direção: aceitar "início do arquivo" como
-  lugar e retirar a forma antiga.
-  — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
-
-- [ ] **A receita de fechamento do planner aceita o item reaberto e depois apagado sem registro** —
-  `agents/sdd-planner.md:317` (`may_be_absent`) — com o item ausente, ela confia no recibo antigo e não olha se o
-  título voltou depois dele. Direção: procurar o título nos commits depois do recibo e recusar se reapareceu.
-  — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
-
 - [ ] **O `pr-ready` aceita uma rodada delta sem a prova da leitura das junções** —
   `docs/adr/0037-review-scope-and-merge-evidence.md:32` (`junctions`) — a ADR manda registrar o resultado de cada
   merge da base, e nada confere que o registro existe. Direção: exigir na rodada o SHA de cada junção elegível.
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
-- [ ] **O `review-findings --resolve` responde "Fixed in" a um achado que só foi adiado** — `bin/sdd-worker:2040`
+- [ ] **O `review-findings --resolve` responde "Fixed in" a um achado que só foi adiado** — `bin/sdd-worker:2056`
   (`Fixed in`) — a resposta é fixa. No j0ruge/sdd_agents#646, três achados adiados foram respondidos como
   consertados, e um comentário à mão teve de corrigir. Direção: a disposição diz se consertou ou adiou, e a
   resposta repete isso.
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
+
+- [ ] **A revisão e a QA abrem conserto para falha que só existe provocada à mão** — `templates/todo.md:37`
+  (`Finding admission`) — a exceção do gate que aprova sem medir vale mesmo quando o erro só aparece injetado, e os
+  chapéus aplicam a admissão ao backlog, não antes de abrir `R<n>` ou `F<n>`. No L9c (F3) e no L8b (R8) o worker
+  parou a corrida à mão. Direção: essa falha vira limite registrado, e a admissão vale também antes do `R<n>`/`F<n>`.
+  — descoberto por `Claude` na missão `20261226-l9c-menos-codigo-e-menos-repeticao` (2026-12-26)
+  RECURRED 1: sdd_agents/20261228-l8b-runner-sensores-e-chapeus (2026-12-29)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
@@ -401,3 +232,9 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - **O handoff da R8 da L5b ficaria sem a saída de cada sabotagem** — decidido: o inventário do L8a diz o que há e o que falta em 50 casos e 12 controles, e as saídas originais não existem mais; as lacunas vão à rodada final de mutação, issue #533 — `docs/handoffs/20261221-l8a-os-reincidentes/record-I2.md` (2026-12-24)
 - **A revalidação do plano adiantado poderia dispensar o pós-merge do antecessor** — decidido: não é defeito; esperar é a regra segura, e o atalho pouparia uns 15 min afrouxando a conferência, issue #623 — `commands/sdd-worker.md` (2026-12-24)
 - **Quatro registros da L8a ficariam sem prova completa da medição (F3, R5 e R6, F1 e r1)** — decidido: handoff e rodada de missão encerrada não se reescrevem, o mesmo caso da #533 e da #566 — `docs/handoffs/20261221-l8a-os-reincidentes/40-review-r2.md` (F1 e r1) e `40-review-r4.md` (F3, R5 e R6) (2026-12-24)
+- **O `sdd close` atribui à base a prova de um commit de outra ref** — limite aceito pelo dono para valores com quebra de linha ou troca de upstream durante a listagem. Confirmar o conserto na base antes da limpeza — `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r5.md` (2026-12-29)
+- **A fixture do pool pode contar zero slots quando a leitura de descritores falha** — limite aceito. A falha só foi reproduzida com rc 1 injetado em `find /proc/self/fd`. A leitura válida detecta o slot herdado — `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r7.md` (2026-12-29)
+- **A sonda de saúde aceitaria a troca do alvo do Check de baseline** — nenhum projeto real esbarrou nisso, e o dono decidiu não consertar — `docs/handoffs/20261130-sdd-delta-checks/40-review-r20.md` (2026-12-28)
+- **O leitor da DOCS recusaria duas tabelas completas em itens seguidos de lista** — limite do L8a, recusa a mais e nada pendente escapa; nenhum projeto real esbarrou nisso, e o dono decidiu não consertar — `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md` (2026-12-28)
+- **O `pr-ready` localizaria mal a proposta na primeira linha e sob título sublinhado** — limite aceito: recusa a mais na primeira linha, e `section "…", append` pode aceitar um trecho posto em outra seção quando o documento usa título sublinhado; nenhum projeto real esbarrou nisso, e o dono decidiu não consertar — `bin/sdd-worker` (`destination_issue`) (2026-12-28)
+- **A receita de fechamento do planner aceitaria o item reaberto e depois apagado sem registro** — nenhum projeto real esbarrou nisso, e o dono decidiu não consertar — `agents/sdd-planner.md` (`may_be_absent`) (2026-12-28)

@@ -1155,7 +1155,7 @@ command_acceptance_probes() {
   # **Anywhere else**, which commits nothing, and left the plan untracked (r4 of the L2 chore, the
   # Codex P2 and CodeRabbit on #457): the bullet commits where it stands, as `sdd approve` does.
   if grep -qF 'or still the `<...>` placeholder names no branch to cut' <<< "$art" \
-     && grep -qF 'switch to nothing, and commit the mission directory and the file `adr:` names' <<< "$art" \
+     && grep -qF 'switch to nothing, and commit the mission directory and every ADR file `adr:` names' <<< "$art" \
      && ! grep -qF 'switch to nothing and follow **Anywhere else**' <<< "$art"; then
     pass "command: /sdd-plan under auto cuts no branch from an empty or placeholder branch:, and commits the plan where it stands, as sdd approve does"
   else

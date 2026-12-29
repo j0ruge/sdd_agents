@@ -4,6 +4,83 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-29 13:20 — Retomada do runner, evidência dos sensores e simplificação
+
+Missão `20261228-l8b-runner-sensores-e-chapeus`.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| I1 e R3 · link interno removido da árvore em avaliação | 0 violações novas, mascarando a perda da âncora | 1 violação nova. R5 também mede uma cadeia interna de 41 links |
+| I2 · Check com descarte dos dois fluxos | o sensor recusava o descarte como mescla sem âncora | o sensor admite o descarte e continua cobrando a âncora quando há mescla real |
+| I3 · retomada com F/R por concluir e retomada com arquivos gerados | 0 dos 2 casos admitidos no preflight | 2 casos admitidos com aviso. O primeiro lançamento continua exigindo árvore limpa e suíte verde, com a exceção de manifesto ausente já prevista. Sem F/R em `pending` ou `doing`, um vermelho ainda barra a retomada |
+| I4 · missão com 2 ADRs | 1 ADR por aceite, 3 commits manuais no caso de campo | 2 ADRs aceitos em 1 commit. Vínculo inválido ou alteração alheia recusa a aprovação |
+| I5 e F4 · fechamento | lista ausente com base em outro worktree. 4 entradas numéricas incompletas escapavam para a busca local | lista lida no commit recém-buscado, no escopo aceito. As 4 entradas foram recusadas sem consultar PR ou Jira |
+| I6 · boot de EXEC, REVIEW e QA e lembrete de terceiros | lista em 2 chapéus, 0 lembretes | lista em 3 chapéus. O sensor confirma aviso aos 30 dias ou sem data comprovada e silêncio antes do prazo |
+| Fixture do pool · corrida ao ler os descritores do processo pai | ensaio reproduziu `ENOENT` | 100 leituras bem-sucedidas no próprio leitor, com controle de slot herdado |
+
+Foram conferidos 13 recibos de resolução. A r7 aprovou os 17 Checks e a suíte de 23 etapas.
+O preflight registra o vermelho e seu log sem atribuir causa. O gate de EXEC exige a suíte
+verde após os consertos. Em Codex, o caso de campo envolvia 4 de 18.810 testes que
+precisavam de socket local. O lote evita uma execução adicional da suíte por incremento.
+Com `CODEX_TEST_LOOPBACK=on`, EXEC registra a recusa exclusiva de socket local e o gate
+mede a suíte com loopback ao final. O custo evitado foi contado em execuções, sem medir segundos.
+
+As reincidências já têm regra no boot e nos chapéus. Diante de defeito confirmado em um
+lugar com dois consertos concluídos, QA ou REVIEW abre ou reutiliza um único F/R de
+simplificação. EXEC remove os remendos e preserva os testes. O texto da rule protegida foi
+aplicado em `fd9e38f4`. Os limites aceitos de listagem com base ocupada e de leitura
+da fixture do pool constam nos itens decididos do `TODO.md`.
+
+[EXEC](docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/20-handoff-exec.md) ·
+[QA](docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/30-handoff-qa.md) ·
+[REVIEW r7](docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r7.md)
+
+---
+
+## 2026-12-28 08:01 — Verificações reais e autorização inicial na instalação
+
+Missão `20261228-l7f-install-e-marca-aplicada-da-docs`.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Instalação com `bun.lock`, `lint` e `build`, sem `test` | 1 invocação de script ausente na cadeia terminada em `npm test` | 0 invocações de scripts ausentes. O instalador grava `bun run lint && bun run build` |
+| Skill de REVIEW instalada e resolvida pelo preflight | 0 entradas iniciais, com pedido para acrescentar uma | 1 entrada válida na fixture, 0 pedidos de leitura para a skill. A reinstalação simples e com `--force` preservou o arquivo byte a byte |
+| Link de plugin para um diretório ancestral, reproduzido na r1 | 1 arquivo alheio à skill coberto no controle de leitura | 0 arquivos alheios cobertos. O controle com link dedicado cobre a pasta da skill |
+| Manifesto com `retries:01`, reproduzido na r1 | 1 comando ativo gravado apesar de `EJSONPARSE` no npm | 0 comandos ativos. `TEST_CMD="TODO"` com diagnóstico e recusa no preflight |
+| Proposta aplicada na fixture da DOCS | 1 área pendente com `⛔ → aplicado em <SHA>` em `Status` | 0 áreas pendentes após commitar o checklist com `✅` em `Status` e o SHA em `Evidence`. A proposta permaneceu no relatório |
+
+O sensor de preflight cobre a cadeia de scripts, a validação do manifesto e o alcance da leitura.
+A orientação de aplicação está no [modelo do PR](templates/pr-body.md), no
+[publisher](agents/sdd-publisher.md) e no [pipeline](docs/pipeline.md). O procedimento que a QA
+percorreu inclui o commit do checklist. A revisão apontou que o texto omitia esse passo, e
+`de355ef3` o explicitou nos três destinos.
+
+[EXEC](docs/handoffs/20261228-l7f-install-e-marca-aplicada-da-docs/20-handoff-exec.md) ·
+[QA](docs/handoffs/20261228-l7f-install-e-marca-aplicada-da-docs/30-handoff-qa.md) ·
+[Reproduções da r1](docs/handoffs/20261228-l7f-install-e-marca-aplicada-da-docs/40-review-r1.md#achados-da-rodada)
+
+---
+
+## 2026-12-27 22:44 — Prontidão com prova do autor e fim de corrida honesto
+
+Missão `20261227-l7e-threads-respondidos-e-textos-do-worker`.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| I1 · thread de bot resolvido por outra conta, sem resposta do autor do PR | aceito, rc 0 | recusado, rc 1, com o ID do thread |
+| F1 · texto final de `run` e `status` com o PR já integrado | dizia PR aberto | diz `PR merged` e indica `sdd close` |
+| Sensor das orientações, em `tests/check-worker.sh` | 342 linhas a mais que no R1, depois de sete consertos em mais de seis horas | versão do R1, com o limite declarado em três linhas |
+
+**O que o último par ensinou:** da segunda à oitava rodada, a revisão só achou defeito em cópias que
+ela mesma alterou. A regra do dono já mandava parar no terceiro conserto da mesma parte, mas o vigia da
+corrida só avisava no fim. O worker passa a ler cada rodada quando ela termina.
+
+[EXEC](docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/20-handoff-exec.md) ·
+[QA](docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/30-handoff-qa.md) ·
+[Consertos retirados](docs/handoffs/20261227-l7e-threads-respondidos-e-textos-do-worker/checkpoint.md#consertos-retirados-do-plano-r2-a-r8)
+
+---
+
 ## 2026-12-27 06:04 — Kit fixo por chamada e suíte reaproveitada
 
 Missão `20261227-l9b-kit-fixo-e-suite-reaproveitada`.

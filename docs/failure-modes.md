@@ -988,9 +988,10 @@ hiding the record is the worst of the two.
 ## `sdd preflight` fails: an agent is `stale`
 
 **Symptom:** `agent sdd-<x>.md stale — .claude/agents/sdd-<x>.md no longer matches <kit>/agents/…`,
-and the preflight refuses before any mission starts.
+and the preflight refuses before any mission starts. Under Codex this is a warning, because the
+session reads the kit source.
 
-**Cause:** the harness loads the **copy** in `.claude/agents/`, never the kit source. The two
+**Cause:** Claude Code loads the **copy** in `.claude/agents/`, never the kit source. The two
 drifted — usually a kit that moved (`git pull`, a kit mission) with nobody re-installing. Until the
 mission `20260816-kit-como-alvo` the preflight only checked that the copy **existed**, so "source
 corrected" and "agent still running the old text" looked identical: green on both.

@@ -61,6 +61,8 @@ is measured by the kit's `tests/check-todo.sh --check TODO.md --allow-empty`.
 > mission is first folded into the survivor's `RECURRED` line, as a new entry (below). Before
 > filing, read the decided records and the open findings: a decided one does not come back, and an
 > open one gains an entry on its `RECURRED` line.
+> If the fix removes or moves the anchored symbol, point the anchor at the replacement text or
+> symbol in the fix commit. Open items carrying `RESOLVED by` still have their anchors checked.
 >
 > **Where `RESOLVED by` goes.** At the end of the body's last line, or inside the `Source:` line
 > before `— found by`; never on a line of its own, which on an item at the cap becomes its 9th line

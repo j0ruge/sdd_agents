@@ -3171,7 +3171,7 @@ mut_PRE_dirty_paths_unnamed() {
 }
 # L4 item 11: the exclude file is named even when a tracked path is dirty.
 mut_PRE_dirty_exclude_always_named() {
-  sed -i '/^cmd_preflight() {/,/^}/ s|^    if ! grep -qv '"'"'^?? '"'"' <<< "\$_pf_dirty"; then$|    if true; then|' "$1"
+  sed -i '/^cmd_preflight() {/,/^}/ s|^    if \[ -z "\$resume_mission" \] && ! grep -qv '"'"'^?? '"'"' <<< "\$_pf_dirty"; then$|    if [ -z "$resume_mission" ]; then|' "$1"
 }
 # L4 item 6: the Bash probe's ok reads the answer again, not the Bash tool_result.
 mut_PRE_bash_probe_reads_answer() {
@@ -4295,10 +4295,10 @@ mut_PRE_agents_checked_silent() {
   sed -i 's@then ok "$n kit agent(s) checked"; fi$@then :; fi@' "$1"
 }
 mut_PRE_agents_checked_miscounted() {
-  sed -i '/^    local a name copy n=0 fails_before_agents=/,/kit agent(s) checked/ s@^      n=$((n + 1))$@      n=$((n + 2))@' "$1"
+  sed -i '/^  local a name copy n=0 fails_before_agents=/,/kit agent(s) checked/ s@^    n=$((n + 1))$@    n=$((n + 2))@' "$1"
 }
 mut_PRE_agents_checked_despite_fail() {
-  sed -i 's@if \[ "$n" -gt 0 \] && \[ "$fails" -eq "$fails_before_agents" \]; then ok@if [ "$n" -gt 0 ]; then ok@' "$1"
+  sed -i 's@\&\& \[ "$fails" -eq "$fails_before_agents" \]; then ok@; then ok@' "$1"
 }
 mut_PRE_agents_checked_preflight_wide() {
   sed -i 's@\[ "$fails" -eq "$fails_before_agents" \]; then ok "$n kit agent@[ "$fails" -eq 0 ]; then ok "$n kit agent@' "$1"
@@ -4400,9 +4400,9 @@ mut_PRE_node_outside_substring() {
 }
 
 # A package.json the kit could not read goes back to reading as "declares no gate script": install
-# writes a bare `npm test` and preflight stays quiet, in silence, both.
+# loses the cause of the pending TEST_CMD, and preflight stays silent about the unread manifest.
 mut_PRE_node_manifest_unread_blind() {
-  sed -i '/^node_manifest_unread()/,/^}/ s@  jq empty "\$pkg" >/dev/null 2>&1 || printf .package.json does not parse as JSON.@  :@' "$1"
+  sed -i '/^node_manifest_unread()/,/^}/ s@^    || { printf .package.json does not parse as JSON.; return 0; }$@    || return 0@' "$1"
 }
 
 # The jq-absent branch goes: an unread manifest is still said, but blamed on the JSON.
@@ -7142,21 +7142,21 @@ mut_COORD_helper_not_isolated() {
 # The close brings the merge home (finding 7): without the fast-forward the default branch stays
 # behind the PR that was just merged, and the next mission is cut from a stale base.
 mut_CLOSE_no_fast_forward() {
-  sed -i '/^close_fast_forward_base() {/,/^}/ s#out="\$( git -C "\$REPO_ROOT" merge --ff-only --quiet "\$DEFAULT_BRANCH@{upstream}" 2>&1 )" || rc=\$?#out=""#' "$1"
+  sed -i '/^close_fast_forward_base() {/,/^}/ s#out="\$( git -C "\$REPO_ROOT" merge --ff-only --quiet "\$base" 2>&1 )" || rc=\$?#out=""#' "$1"
 }
 # The four ways home stays where it is (codereview of 2026-09-28), one mutant each: every one of
 # them turns the refusal into a move, or the named reason into a wrong one.
 mut_CLOSE_dirty_base_moves() {          # uncommitted work on the base no longer stops the move
-  sed -i '/^close_return_home() {/,/^}/ s@^  if \[ -n "\$( git -C "\$REPO_ROOT" status --porcelain 2>/dev/null )" \]; then$@  if false; then@' "$1"
+  sed -i '/^close_return_home() {/,/^}/ s@^  if \[ -n "\$( GIT_OPTIONAL_LOCKS=0 git -C "\$REPO_ROOT" status --porcelain 2>/dev/null )" \]; then$@  if false; then@' "$1"
 }
 mut_CLOSE_fetch_failure_ignored() {     # a failed fetch falls through to a fast-forward to a stale ref
-  sed -i '/^close_fast_forward_base() {/,/^}/ s@^      if \[ "\$rc" -ne 0 \]; then$@      if false; then@' "$1"
+  sed -i '/^close_fetch_base() (/,/^)/ s@^  if \[ "\$rc" -ne 0 \]; then$@  if false; then@' "$1"
 }
 mut_CLOSE_fetch_unbounded() {           # with no timeout(1) the fetch is tried anyway
-  sed -i '/^close_fast_forward_base() {/,/^}/ s@^    if ! command -v timeout >/dev/null 2>&1; then$@    if false; then@' "$1"
+  sed -i '/^close_fetch_base() (/,/^)/ s@^  if ! command -v timeout >/dev/null 2>&1; then$@  if false; then@' "$1"
 }
 mut_CLOSE_no_upstream_unsaid() {        # no upstream reads as a divergence
-  sed -i '/^close_fast_forward_base() {/,/^}/ s@^  if \[ -z "\$upstream" \]; then ok@  if false; then ok@' "$1"
+  sed -i '/^close_fast_forward_base() {/,/^}/ s@^    if \[ -z "\$upstream" \]; then ok@    if false; then ok@' "$1"
 }
 # #182: the JIRA-less arm of the close is a close too. Caught by "close: with JIRA off the tree goes
 # back to the default branch" and "close: with JIRA off an unmerged PR is still refused", one each.
@@ -7164,7 +7164,7 @@ mut_CLOSE_no_jira_stays_put() {         # the JIRA-off arm returns before close_
   sed -i '/^cmd_close() {/,/^}/ s@^    info "JIRA_ENABLED=false — nothing to close in JIRA"$@&\n    return 0@' "$1"
 }
 mut_CLOSE_no_jira_skips_merge_check() { # the JIRA-off arm leaves before the merge check, as it used to
-  sed -i '/^cmd_close() {/,/^}/ s@^  local prurl; prurl="\$(frontmatter "\$MISSION_DIR/50-pr.md" pr_url)"$@  [ "$JIRA_ENABLED" = "true" ] || { info "JIRA_ENABLED=false — nothing to close"; close_return_home; return 0; }\n&@' "$1"
+  sed -i '/^cmd_close() {/,/^}/ s@^  local merge_seen=unverified @  [ "$JIRA_ENABLED" = "true" ] || { info "JIRA_ENABLED=false — nothing to close"; close_return_home; return 0; }\n&@' "$1"
 }
 # CodeRabbit on PR #196: the trip home claims the merge only when cmd_close's check saw it. One
 # mutant per half of "close: without a pr_url the trip home claims no merge it did not check".

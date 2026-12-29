@@ -124,8 +124,9 @@ an exact reference in the description of the checkpoint row.
 
 Look for an existing kit probe or solution before adding a Check. Use a disposable prototype
 first to reproduce an unproven risk. Ask for the smallest fix and flag unrelated changes to
-shared functions. Before a third fix to the same part, stop filing patches and request a redesign in
-the QA handoff with the evidence from the first two fixes.
+shared functions. Before a third fix to the same part, stop patching and request a redesign using the
+first two fixes. Confirm the defect against the boot evidence and open or reuse a single F titled
+`simplificar e refazer <parte>` (simplify and redo), citing the tests to keep in the QA handoff.
 
 - When an open BUG record holds the reproduction, name it in the increment.
 - When no BUG record exists, including in a project with an interface, write an
@@ -136,8 +137,10 @@ the QA handoff with the evidence from the first two fixes.
 The row goes in `checkpoint.md`:
 
 ```
-| F1 | <short description of the fix> | `<E2E_CMD or TEST_CMD of the sensor>` → green AND re-walk of <journey> green | pending | — |
+| F1 | <short description of the fix> | `o=$(bash tests/regression.sh && bash tests/journey.sh); echo $?` → `0` | pending | — |
 ```
+
+Replace the example paths with the regression sensor and the command that re-walks the affected journey.
 
 The Check **must** include both things: the regression test passes **and** the impacted journey
 walks again. In a project without a browser interface, walk the affected journey in the terminal.

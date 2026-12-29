@@ -701,8 +701,11 @@ review_rounds
     esac
   done
   rc=0; PHASE_ENGINE=codex "$SDD" preflight > "$FIX/out" 2>&1 || rc=$?
-  assert 'dirty reduction cannot pass preflight' test "$rc" -ne 0
-  assert 'failed preflight opens no provider session' test "$(cat "$FIX/provider-caps")" = 60
+  assert 'dirty reduction can pass preflight after a recorded phase' test "$rc" -eq 0
+  assert 'dirty relaunch reports the config left in the worktree' grep -Fq ' M .sdd/config.sh' "$FIX/out"
+  assert 'dirty relaunch names the mission in its warning' \
+    grep -Fq "resume $MISSION: working tree dirty" "$FIX/out"
+  assert 'relaunch preflight opens no provider session' test "$(cat "$FIX/provider-caps")" = 60
   git add .sdd/config.sh && git commit -qm 'Record the reduced config in the fixture'
   "$KIT/bin/sdd-worker" allows "$d" run --mission "$MDIR" > "$FIX/out" 2>&1
   "$KIT/bin/sdd-worker" budget "$d" >> "$FIX/out" 2>&1

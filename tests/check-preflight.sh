@@ -2716,7 +2716,7 @@ MULTI="$FIX/multi"
 mkdir -p "$MULTI"
 ( cd "$MULTI" && git init -q -b main \
   && git config user.email "fixture@example.com" && git config user.name "Fixture" \
-  && printf '{}\n' > package.json && printf 'module x\n' > go.mod \
+  && printf '{"scripts":{"test":"true"}}\n' > package.json && printf 'module x\n' > go.mod \
   && git add -A && git commit -qm "init" ) >/dev/null 2>&1
 ( cd "$MULTI" && "$SDD" install >/dev/null 2>&1 )
 multi_test_cmd="$( . "$MULTI/.sdd/config.sh" >/dev/null 2>&1; printf '%s' "${TEST_CMD:-}" )" || true
@@ -2909,6 +2909,224 @@ assert_eq "install keeps a bare npm test when the repo declares no gate script" 
   'TEST_CMD="npm test"' \
   "$(grep -oE '^TEST_CMD="[^"]*"' "$FIX/node-bare/.sdd/config.sh" 2>/dev/null || echo 'no TEST_CMD line')"
 
+# A registered plugin from a competing cache copy, under a HOME outside the repo.
+NODE_INSTALL="$FIX/node-bun"
+NODE_HOME="$RXF/sk8"
+NODE_CONFIG="$NODE_INSTALL/.sdd/config.sh"
+node_target "$NODE_INSTALL" '{"lint":"true","build":"true","dev":"true"}'
+touch "$NODE_INSTALL/bun.lock" "$NODE_INSTALL/pnpm-lock.yaml" "$NODE_INSTALL/yarn.lock"
+node_install() { # node_install <repo> <home> <skills root> [install options]
+  local repo="$1" user_home="$2" skills="$3"
+  shift 3
+  ( cd "$repo" && HOME="$user_home" SDD_SKILLS_ROOT="$skills" PHASE_ENGINE=claude "$SDD" install "$@" 2>&1 )
+}
+node_config_line() { grep -oE "^$2=\"[^\"]*\"" "$1/.sdd/config.sh"; }
+
+node_target "$FIX/node-no-home" '{"test":"true"}'
+node_no_home_rc=0
+node_no_home_out="$( cd "$FIX/node-no-home" &&
+  env -u HOME -u SDD_SKILLS_ROOT PHASE_ENGINE=claude "$SDD" install 2>&1 )" || node_no_home_rc=$?
+assert_eq "install creates a Node config without HOME and leaves reads empty" \
+  '0 / TEST_CMD="npm test" / READ_EXTRA=""' \
+  "$node_no_home_rc / $(node_config_line "$FIX/node-no-home" TEST_CMD 2>/dev/null) / $(node_config_line "$FIX/node-no-home" READ_EXTRA 2>/dev/null)"
+assert_has "install warns that skill discovery is pending when there is no skills root" \
+  'skill discovery skipped: neither HOME nor SDD_SKILLS_ROOT is set. READ_EXTRA remains empty.' "$node_no_home_out"
+
+node_target "$FIX/node-explicit-root" '{"test":"true"}'
+node_explicit_rc=0
+( cd "$FIX/node-explicit-root" &&
+  env -u HOME SDD_SKILLS_ROOT="$RX_SK8_ROOT" PHASE_ENGINE=claude "$SDD" install >/dev/null 2>&1 ) || node_explicit_rc=$?
+assert_eq "install uses an explicit skills root without HOME" \
+  "0 / READ_EXTRA=\"$RX_SK8_ROOT/plugins/cache/aa-mk/codereview\"" \
+  "$node_explicit_rc / $(node_config_line "$FIX/node-explicit-root" READ_EXTRA 2>/dev/null)"
+
+node_seed_expected='$HOME/.claude/plugins/cache/aa-mk/codereview'
+node_seed_hint="$(rx_run "$NODE_HOME" "$RX_SK8_ROOT" "")"
+assert_has "the preflight control recommends the registered plugin's parent" \
+  "READ_EXTRA entry to add: $node_seed_expected" "$node_seed_hint"
+node_install_out="$(node_install "$NODE_INSTALL" "$NODE_HOME" "$RX_SK8_ROOT")"
+assert_eq "install uses declared Node gates and seeds preflight reads" \
+  "TEST_CMD=\"bun run lint && bun run build\" / READ_EXTRA=\"$node_seed_expected\"" \
+  "$(node_config_line "$NODE_INSTALL" TEST_CMD) / $(node_config_line "$NODE_INSTALL" READ_EXTRA)"
+assert_has "install reports the seeded read authorizations" \
+  "READ_EXTRA authorized: $node_seed_expected" "$node_install_out"
+assert_lacks "install does not report a seeded skill as pending" 'READ_EXTRA entry to add:' "$node_install_out"
+
+# A stub accepts the generated command without executing scripts in the fixture.
+printf '#!/bin/sh\n[ "$1" = run ] && { [ "$2" = lint ] || [ "$2" = build ]; }\n' > "$FIX/.stub/bun"
+chmod +x "$FIX/.stub/bun"
+node_seed_preflight="$( cd "$NODE_INSTALL" && PHASE_ENGINE=claude rx_run "$NODE_HOME" "$RX_SK8_ROOT" "" )"
+assert_eq "preflight finds the seeded skill without asking for read access" \
+  'missing=0,warned=0,link=0,entry=' "$(rx_skill "$node_seed_preflight")"
+assert_has "preflight reaches the skill presence verdict" \
+  'third-party skills present (codereview:codereview)' "$node_seed_preflight"
+cp "$NODE_CONFIG" "$FIX/node-config-original"
+node_install "$NODE_INSTALL" "$NODE_HOME" "$RX_SK14_ROOT" >/dev/null
+assert_eq "a second install keeps the configuration byte for byte" "same" \
+  "$(cmp -s "$NODE_CONFIG" "$FIX/node-config-original" && printf same || printf changed)"
+node_install "$NODE_INSTALL" "$NODE_HOME" "$RX_SK14_ROOT" --force >/dev/null
+assert_eq "install --force also keeps the configuration byte for byte" "same" \
+  "$(cmp -s "$NODE_CONFIG" "$FIX/node-config-original" && printf same || printf changed)"
+
+node_target "$FIX/node-bun-lockb" '{"test":"true"}'
+touch "$FIX/node-bun-lockb/bun.lockb"
+node_install "$FIX/node-bun-lockb" "$RX_HOME" "$RX_SK14_ROOT" > "$FIX/node-broken.log"
+assert_eq "bun.lockb selects explicit script invocation for test" \
+  'TEST_CMD="bun run test"' "$(node_config_line "$FIX/node-bun-lockb" TEST_CMD)"
+assert_eq "install leaves reads empty for a broken registered copy" \
+  'READ_EXTRA=""' "$(node_config_line "$FIX/node-bun-lockb" READ_EXTRA)"
+assert_has "install names the broken copy despite the older cache copy" \
+  "skill codereview:codereview is not where the harness loads it: $RX_SK14_ROOT/plugins/installed_plugins.json" \
+  "$(cat "$FIX/node-broken.log")"
+
+node_target "$FIX/node-pnpm" '{"lint":"true","test":"true"}'
+touch "$FIX/node-pnpm/pnpm-lock.yaml" "$FIX/node-pnpm/yarn.lock"
+node_missing_out="$(node_install "$FIX/node-pnpm" "$RX_HOME" "$EMPTY_SKILLS")"
+assert_eq "pnpm-lock.yaml selects pnpm before yarn.lock" \
+  'TEST_CMD="pnpm run lint && pnpm test"' "$(node_config_line "$FIX/node-pnpm" TEST_CMD)"
+assert_eq "install leaves reads empty when the skill is absent" \
+  'READ_EXTRA=""' "$(node_config_line "$FIX/node-pnpm" READ_EXTRA)"
+assert_has "install reports the skill that is absent" 'skills not found: codereview:codereview' "$node_missing_out"
+
+node_target "$FIX/node-yarn" '{"typecheck":"true","test":"true"}'
+touch "$FIX/node-yarn/yarn.lock"
+NODE_INVALID_HOME="$RXF/invalid home"
+NODE_INVALID_ROOT="$NODE_INVALID_HOME/.claude"
+mkdir -p "$NODE_INVALID_ROOT/plugins/cache/mk/codereview/1.0.0/skills/codereview"
+node_invalid_out="$(node_install "$FIX/node-yarn" "$NODE_INVALID_HOME" "$NODE_INVALID_ROOT")"
+assert_eq "yarn.lock selects yarn for the configured scripts" \
+  'TEST_CMD="yarn run typecheck && yarn test"' "$(node_config_line "$FIX/node-yarn" TEST_CMD)"
+assert_eq "install rejects the expanded READ_EXTRA entry when HOME has spaces" \
+  'READ_EXTRA=""' "$(node_config_line "$FIX/node-yarn" READ_EXTRA)"
+assert_has "install explains why the skill path cannot be granted" 'grammar of the read rules' "$node_invalid_out"
+
+node_target "$FIX/node-symlink" '{"test":"true"}'
+NODE_LINK_ROOT="$RXF/node-link/.claude"
+NODE_LINK_COPY="$NODE_LINK_ROOT/plugins/cache/mk/codereview/1.0.0"
+mkdir -p "$NODE_LINK_COPY/skills" "$RXF/node-link/real"
+ln -s "$RXF/node-link/real" "$NODE_LINK_COPY/skills/codereview"
+printf '{"version":2,"plugins":{"codereview@mk":[{"scope":"user","installPath":"%s"}]}}\n' \
+  "$NODE_LINK_COPY" > "$NODE_LINK_ROOT/plugins/installed_plugins.json"
+node_link_out="$(node_install "$FIX/node-symlink" "$RX_HOME" "$NODE_LINK_ROOT")"
+assert_eq "install leaves reads empty when the candidate does not cover the skill's symlink target" \
+  'READ_EXTRA=""' "$(node_config_line "$FIX/node-symlink" READ_EXTRA)"
+assert_has "install explains why the plugin parent cannot cover a symlink target elsewhere" \
+  'cannot cover both paths' "$node_link_out"
+
+# A redirected plugin directory must not give its entire destination a read rule.
+node_redirected_plugin() {
+  local repo="$1" user_home="$2" destination="$3" version="$4"
+  local root="$user_home/.claude" plugin="$user_home/.claude/plugins/cache/mk/codereview"
+  node_target "$repo" '{"test":"true"}' || return
+  mkdir -p "${plugin%/*}" || return
+  ln -s "$destination" "$plugin" || return
+  printf '{"version":2,"plugins":{"codereview@mk":[{"scope":"user","installPath":"%s"}]}}\n' \
+    "$plugin/$version" > "$root/plugins/installed_plugins.json" || return
+  node_install "$repo" "$user_home" "$root"
+}
+node_plugin_coverage() (
+  cd "$1" || exit 1
+  export HOME="$2"
+  shift 2
+  export SDD_HOME="$ROOT"
+  # shellcheck disable=SC1090
+  source <(sed -e '$d' -e '/^SDD_HOME=/d' "$SDD")
+  load_config
+  for path in "$@"; do
+    if read_rules_cover "$path"; then printf ' covered'; else printf ' denied'; fi
+  done
+)
+
+NODE_BROAD_HOME="$RXF/node-broad-home"
+NODE_PLUGIN_HOME="$RXF/node-plugin-home"
+NODE_PLUGIN_REAL="$RXF/dedicated-plugin"
+NODE_PLUGIN_SUFFIX=1.0.0/skills/codereview
+mkdir -p "$NODE_BROAD_HOME/$NODE_PLUGIN_SUFFIX" "$NODE_PLUGIN_REAL/$NODE_PLUGIN_SUFFIX"
+touch "$NODE_BROAD_HOME/unrelated.txt" "$NODE_PLUGIN_REAL/unrelated.txt" "$NODE_PLUGIN_REAL/$NODE_PLUGIN_SUFFIX/SKILL.md"
+
+node_broad_rc=0
+node_broad_out="$(node_redirected_plugin "$FIX/node-broad-plugin" "$NODE_BROAD_HOME" "$NODE_BROAD_HOME" 1.0.0)" || node_broad_rc=$?
+assert_eq "install refuses broad read access through a plugin symlink" \
+  '0 / READ_EXTRA="" / warning=1 / denied' \
+  "$node_broad_rc / $(node_config_line "$FIX/node-broad-plugin" READ_EXTRA) / warning=$(grep -cF "refuses automatic read access through '$NODE_BROAD_HOME'" <<< "$node_broad_out") /$(node_plugin_coverage "$FIX/node-broad-plugin" "$NODE_BROAD_HOME" "$NODE_BROAD_HOME/unrelated.txt")"
+
+node_plugin_rc=0
+node_redirected_plugin "$FIX/node-dedicated-plugin" "$NODE_PLUGIN_HOME" "$NODE_PLUGIN_REAL" 1.0.0 >/dev/null || node_plugin_rc=$?
+node_plugin_entry=".claude/plugins/cache/mk/codereview/$NODE_PLUGIN_SUFFIX"
+assert_eq "install preserves access through a dedicated plugin symlink" \
+  "0 / READ_EXTRA=\"\$HOME/$node_plugin_entry\" / covered covered denied" \
+  "$node_plugin_rc / $(node_config_line "$FIX/node-dedicated-plugin" READ_EXTRA) /$(node_plugin_coverage \
+    "$FIX/node-dedicated-plugin" "$NODE_PLUGIN_HOME" "$NODE_PLUGIN_HOME/$node_plugin_entry/SKILL.md" \
+    "$NODE_PLUGIN_REAL/$NODE_PLUGIN_SUFFIX/SKILL.md" "$NODE_PLUGIN_REAL/unrelated.txt")"
+
+# A second redirect can point outside the corresponding skill directory.
+mkdir -p "$NODE_PLUGIN_REAL/2.0.0/skills"
+ln -s "$NODE_PLUGIN_REAL" "$NODE_PLUGIN_REAL/2.0.0/skills/codereview"
+node_nested_out="$(node_redirected_plugin "$FIX/node-nested-plugin" "$RXF/node-nested-home" "$NODE_PLUGIN_REAL" 2.0.0)"
+assert_eq "install refuses an additional redirect below a linked plugin directory" \
+  'READ_EXTRA=""' "$(node_config_line "$FIX/node-nested-plugin" READ_EXTRA)"
+assert_has "install warns about the target of an additional skill redirect" \
+  "refuses automatic read access through '$NODE_PLUGIN_REAL'" "$node_nested_out"
+
+mkdir -p "$NODE_PLUGIN_REAL/3+0/skills/codereview"
+node_invalid_link_out="$(node_redirected_plugin "$FIX/node-invalid-plugin" "$RXF/node-invalid-version" "$NODE_PLUGIN_REAL" 3+0)"
+assert_eq "install validates the narrower linked skill entry before writing it" \
+  'READ_EXTRA=""' "$(node_config_line "$FIX/node-invalid-plugin" READ_EXTRA)"
+assert_has "install names the invalid narrower skill entry" 'grammar of the read rules' "$node_invalid_link_out"
+
+node_target "$FIX/node-codex" '{"test":"true"}'
+( cd "$FIX/node-codex" && HOME="$NODE_HOME" SDD_SKILLS_ROOT="$RX_SK8_ROOT" PHASE_ENGINE=codex "$SDD" install >/dev/null 2>&1 )
+assert_eq "a Codex install does not grant access to the Claude cache" \
+  'READ_EXTRA=""' "$(node_config_line "$FIX/node-codex" READ_EXTRA)"
+
+node_target "$FIX/node-multi-json" '{"test":"true"}'
+printf '{"scripts":{"test":"true"}}\n' >> "$FIX/node-multi-json/package.json"
+node_multi_json_out="$(node_install "$FIX/node-multi-json" "$RX_HOME" "$EMPTY_SKILLS")"
+assert_eq "install keeps TEST_CMD pending for more than one JSON document" \
+  'TEST_CMD="TODO"' "$(node_config_line "$FIX/node-multi-json" TEST_CMD)"
+assert_has "install says it could not read a manifest with multiple documents" \
+  "package.json must contain a single JSON object" "$node_multi_json_out"
+
+node_target "$FIX/node-lax-json" '{"test":"true"}'
+printf '%s\n' '{"scripts":{"test":"true"},"config":{"retries":01}}' > "$FIX/node-lax-json/package.json"
+node_json_unread="could not read package.json's scripts (package.json does not parse as JSON)"
+node_lax_json_rc=0
+node_lax_json_out="$(node_install "$FIX/node-lax-json" "$RX_HOME" "$EMPTY_SKILLS")" || node_lax_json_rc=$?
+assert_eq "install rejects invalid Node JSON silently accepted by jq" \
+  '0 / TEST_CMD="TODO" / diagnosed' \
+  "$node_lax_json_rc / $(node_config_line "$FIX/node-lax-json" TEST_CMD) / $(grep -qF "$node_json_unread" <<< "$node_lax_json_out" && printf diagnosed || printf silent)"
+node_lax_json_preflight="$( cd "$FIX/node-lax-json" && PHASE_ENGINE=claude rx_run "$RX_HOME" "$EMPTY_SKILLS" "" )"
+assert_eq "preflight refuses the pending command from an invalid Node manifest" \
+  'refused / no approval' \
+  "$(grep -qF 'TEST_CMD not configured in .sdd/config.sh' <<< "$node_lax_json_preflight" && printf refused || printf 'not refused') / $(grep -qF 'TEST_CMD ran green' <<< "$node_lax_json_preflight" && printf approved || printf 'no approval')"
+
+node_target "$FIX/node-nan-json" '{"lint":"true","test":"true"}'
+printf '%s\n' '{"scripts":{"lint":"true","test":"true"},"config":{"value":NaN}}' > "$FIX/node-nan-json/package.json"
+node_nan_json_out="$(node_install "$FIX/node-nan-json" "$RX_HOME" "$EMPTY_SKILLS")"
+assert_eq "install rejects non-JSON numeric constants" \
+  'TEST_CMD="TODO" / diagnosed' \
+  "$(node_config_line "$FIX/node-nan-json" TEST_CMD) / $(grep -qF "$node_json_unread" <<< "$node_nan_json_out" && printf diagnosed || printf silent)"
+sed -i 's|^TEST_CMD=.*|TEST_CMD="test -f package.json"|' "$FIX/node-nan-json/.sdd/config.sh"
+node_nan_json_preflight="$( cd "$FIX/node-nan-json" && PHASE_ENGINE=claude rx_run "$RX_HOME" "$EMPTY_SKILLS" "" )"
+assert_has "preflight diagnoses an unreadable manifest alongside a manual gate" "$node_json_unread" "$node_nan_json_preflight"
+assert_lacks "preflight does not infer missing scripts from invalid JSON" 'TEST_CMD leaves out package.json script' "$node_nan_json_preflight"
+
+node_target "$FIX/node-valid-numbers" '{"test":"true"}'
+printf '\357\273\277{"scripts":{"test":"true"},"config":{"string":"01","numbers":[0,-1.25e+2,1%05000d]}}\n' 0 > "$FIX/node-valid-numbers/package.json"
+node_valid_json_out="$(node_install "$FIX/node-valid-numbers" "$RX_HOME" "$EMPTY_SKILLS")"
+assert_eq "install accepts a UTF-8 BOM, JSON numbers and quoted leading zeros" \
+  'TEST_CMD="npm test"' "$(node_config_line "$FIX/node-valid-numbers" TEST_CMD)"
+assert_lacks "install keeps a valid manifest free of read diagnostics" "$node_json_unread" "$node_valid_json_out"
+
+node_target "$FIX/node-no-gates" '{"dev":"true","test:arch":"true","test":" ","lint":123,"typecheck":null,"build":""}'
+node_todo_out="$(node_install "$FIX/node-no-gates" "$RX_HOME" "$EMPTY_SKILLS")"
+assert_eq "a manifest without usable gate scripts keeps TEST_CMD pending" \
+  'TEST_CMD="TODO"' "$(node_config_line "$FIX/node-no-gates" TEST_CMD)"
+assert_has "install explains the pending Node gate" 'no usable lint, typecheck, build or test script' "$node_todo_out"
+node_todo_preflight="$( cd "$FIX/node-no-gates" && PHASE_ENGINE=claude rx_run "$RX_HOME" "$EMPTY_SKILLS" "" )"
+assert_has "preflight refuses the pending Node gate" 'TEST_CMD not configured in .sdd/config.sh' "$node_todo_preflight"
+assert_lacks "preflight does not approve the pending Node gate" 'TEST_CMD ran green' "$node_todo_preflight"
+
 nw_case() { # nw_case <TEST_CMD> <expected: warn|quiet> <description>
   # Escaped for sed: `&` in a replacement is the matched text, and every value here carries `&&`.
   local v; v="$(printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g')"
@@ -2993,6 +3211,8 @@ out2="$( cd "$FIX/prefix-red" && "$SDD" preflight 2>&1 )"
 node_target "$FIX/bad-json" '{}'
 printf '{"name": \n' > "$FIX/bad-json/package.json"
 inst3="$( cd "$FIX/bad-json" && "$SDD" install 2>&1 )"
+assert_eq "install keeps TEST_CMD pending for an invalid manifest" \
+  'TEST_CMD="TODO"' "$(node_config_line "$FIX/bad-json" TEST_CMD)"
 sed -i 's|^TEST_CMD=.*|TEST_CMD="npm test"|' "$FIX/bad-json/.sdd/config.sh"
 out3="$( cd "$FIX/bad-json" && PATH="$FIX/.npmstub:$PATH" "$SDD" preflight 2>&1 )"
 assert_eq "a manifest the runner cites while it exists (malformed) is still a fail" "FAILED, no warn" \
@@ -3025,8 +3245,8 @@ done
 node_target "$FIX/no-jq" '{"lint":"true","test":"true"}'
 inst5="$( cd "$FIX/no-jq" && PATH="$nojq" "$SDD" install 2>&1 )"
 assert_eq "install without jq says so, and does not blame the JSON" \
-  "jq: said / json: not blamed / TEST_CMD: bare" \
-  "jq: $(grep -qF "could not read package.json's scripts (jq is not installed)" <<< "$inst5" && printf said || printf silent) / json: $(grep -qF 'does not parse as JSON' <<< "$inst5" && printf blamed || printf 'not blamed') / TEST_CMD: $([ "$(grep -oE '^TEST_CMD="[^"]*"' "$FIX/no-jq/.sdd/config.sh" 2>/dev/null)" = 'TEST_CMD="npm test"' ] && printf bare || printf other)"
+  "jq: said / json: not blamed / TEST_CMD: pending" \
+  "jq: $(grep -qF "could not read package.json's scripts (jq is not installed)" <<< "$inst5" && printf said || printf silent) / json: $(grep -qF 'does not parse as JSON' <<< "$inst5" && printf blamed || printf 'not blamed') / TEST_CMD: $([ "$(grep -oE '^TEST_CMD="[^"]*"' "$FIX/no-jq/.sdd/config.sh" 2>/dev/null)" = 'TEST_CMD="TODO"' ] && printf pending || printf other)"
 
 # --- every value install substitutes is escaped for sed, not only TEST_CMD -------------------
 # `&` in a sed replacement is "the matched text": a branch named `feat/a&b` came out of the starter
@@ -3555,6 +3775,193 @@ assert_eq "the default branch of the kit is its own remote HEAD, never the DEFAU
 
 # ---------------------------------------------------------------------------
 echo
+# The launch exception requires the branch, mission identity and journal of a real phase.
+resume_repo="$FIX/resume repo"
+resume_kit="$FIX/fixture-kit"
+resume_id=20261228-resume
+resume_other=20261228-other
+resume_dir="$resume_repo/plans/$resume_id"
+resume_journal="$resume_repo/.sdd/logs/$resume_id/pipeline.log"
+mkdir -p "$resume_dir" "${resume_journal%/*}" "$resume_repo/.sdd" "$resume_repo/.agents/skills/codereview"
+git init -q -b resume "$resume_repo" || exit 1
+git -C "$resume_repo" config user.email "fixture@example.com" && git -C "$resume_repo" config user.name "Fixture" || exit 1
+cat > "$resume_repo/.sdd/config.sh" <<EOF
+PROJECT_NAME="resume-fixture"
+DEFAULT_BRANCH="main"
+TEST_CMD="bash suite.sh fix-red extra-red"
+HANDOFF_DIR="plans"
+JIRA_ENABLED=false
+ADR_CHECK=off
+EOF
+cat > "$resume_dir/00-missao.md" <<EOF
+---
+missao: $resume_id
+branch: resume
+aprovacao: fixture
+---
+EOF
+printf '# fixture\n' > "$resume_repo/.agents/skills/codereview/SKILL.md"
+printf '.sdd/logs/\n' > "$resume_repo/.gitignore"
+cat > "$resume_repo/suite.sh" <<'EOF'
+failed=0
+for failure in "$@"; do
+  if [ -f "$failure" ]; then printf 'failed: %s\n' "$failure"; failed=1; fi
+done
+exit "$failed"
+EOF
+cat > "$resume_kit/bin/sdd-codex" <<'EOF'
+#!/usr/bin/env bash
+case "$1" in
+  --preflight) [ "${RESUME_LOGIN_FAIL:-0}" = 0 ] ;;
+  --sandbox-check) exec bash -c "$2" ;;
+  *) exit 92 ;;
+esac
+EOF
+chmod +x "$resume_kit/bin/sdd-codex"
+mkdir -p "$FIX/resume-bin" "$FIX/resume-home"
+printf '#!/bin/sh\n[ "$*" = "auth status" ]\n' > "$FIX/resume-bin/gh"
+chmod +x "$FIX/resume-bin/gh"
+
+resume_checkpoint() {
+  printf '| ID | Increment | Check | Status | Commit |\n|---|---|---|---|---|\n%s\n' "$@" > "$resume_dir/checkpoint.md"
+}
+resume_commit() {
+  git -C "$resume_repo" add -A && git -C "$resume_repo" commit --allow-empty -qm 'Record fixture state'
+}
+resume_event() {
+  printf '%s  QA  agent=sdd-qa  model=fixture  effort=settings engine=codex  session=3a80f12a-8f18-4077-8358-558cd54c75ff  rc=0  dur=1s  cost_usd=?  log=%s/QA-20261228-121000-3a80f12a.json\n' \
+    "$(date -Iseconds)" "$1"
+}
+resume_preflight() {
+  resume_rc=0
+  resume_out="$(CDPATH='' cd "$resume_repo" && HOME="$FIX/resume-home" PATH="$FIX/resume-bin:$PATH" PHASE_ENGINE=codex "$resume_kit/bin/sdd" preflight 2>&1)" || resume_rc=$?
+}
+resume_verdict() {
+  local label="$1" expected="$2" signal="$3"
+  shift 3
+  resume_preflight
+  if [ "$resume_rc" != "$expected" ] || ! grep -Fq -- "$signal" <<< "$resume_out"; then
+    resume_errors+=" $label(rc=$resume_rc, wanted $expected and $signal);"
+  fi
+  if [ "$#" -gt 0 ] && grep -Fq -- "$1" <<< "$resume_out"; then
+    resume_errors+=" $label(unexpected $1);"
+  fi
+}
+resume_errors=
+resume_red='TEST_CMD FAILED (rc 1)'
+resume_warn="resume $resume_id: TEST_CMD failed (rc 1); pending fixes:"
+resume_green='TEST_CMD ran green'
+resume_checkpoint '| F1 | fix | fixture | pending | — |'
+resume_commit || exit 1
+git -C "$resume_repo" branch main || exit 1
+resume_verdict first-green 0 "$resume_green"
+touch "$resume_repo/fix-red"
+resume_commit || exit 1
+resume_verdict first-red 1 "$resume_red" "$resume_warn"
+: > "$resume_journal"
+resume_verdict empty-log 1 "$resume_red" "$resume_warn"
+printf '%s\n' '2026-12-28T12:10:00-03:00  PHASE  QA  reason="prepared"' \
+  '2026-12-28T12:10:00-03:00  APPROVE  QA' '2026-12-28T12:10:00-03:00  DRY-RUN  QA' > "$resume_journal"
+resume_verdict preparation 1 "$resume_red" "$resume_warn"
+mkdir -p "$resume_repo/.sdd/logs/$resume_other"
+resume_event "$resume_repo/.sdd/logs/$resume_other" > "$resume_repo/.sdd/logs/$resume_other/pipeline.log"
+resume_verdict other-mission 1 "$resume_red" "$resume_warn"
+cat "$resume_repo/.sdd/logs/$resume_other/pipeline.log" > "$resume_journal"
+resume_verdict foreign-event 1 "$resume_red" "$resume_warn"
+resume_event "${resume_journal%/*}" > "$resume_journal"
+resume_verdict pending-f 0 "$resume_warn F1; output: " "$resume_green"
+resume_log="${resume_out##*pending fixes: F1; output: }"
+resume_log="${resume_log%%$'\n'*}"
+if [ ! -f "$resume_log" ] || ! grep -qx 'failed: fix-red' "$resume_log"; then
+  resume_errors+=' missing red-suite log;'
+fi
+
+git -C "$resume_repo" switch -qc other || exit 1
+resume_verdict branch-mismatch 1 "$resume_red" "$resume_warn"
+git -C "$resume_repo" switch -q resume || exit 1
+mkdir -p "$resume_repo/plans/$resume_other"
+sed "s/$resume_id/$resume_other/" "$resume_dir/00-missao.md" > "$resume_repo/plans/$resume_other/00-missao.md"
+resume_verdict ambiguous-branch 1 "$resume_red" "$resume_warn"
+mv "$resume_repo/plans/$resume_other" "$FIX/resume-other-spec"
+sed -i "s/$resume_id/$resume_other/" "$resume_dir/00-missao.md"
+resume_verdict identity-mismatch 1 "$resume_red" "$resume_warn"
+sed -i "s/$resume_other/$resume_id/" "$resume_dir/00-missao.md"
+
+resume_head="$(git -C "$resume_repo" rev-parse --short HEAD)"
+resume_checkpoint "| F1 | fix | fixture | done | $resume_head |" \
+  '| RF3 | wrong id | fixture | pending | — |' '| R4 | stopped | fixture | blocked | — |' \
+  'R2 | review fix | literal \| in check | doing | — |'
+resume_verdict doing-r 0 "$resume_warn R2; output: " "$resume_green"
+RESUME_LOGIN_FAIL=1 resume_verdict failed-login 1 'Codex capability or login check failed'
+resume_checkpoint '| I2 | slice | fixture | pending | — |' '| F1 | stopped | fixture | blocked | — |' \
+  "| R2 | already fixed | fixture | done | $resume_head |" '| F3x | wrong id | fixture | pending | — |'
+resume_verdict no-active-fix 1 "$resume_red" "$resume_warn"
+
+resume_checkpoint '| F1 | fix | fixture | pending | — |'
+touch "$resume_repo/extra-red"
+resume_verdict both-fail 0 "$resume_warn F1; output: " "$resume_green"
+git -C "$resume_repo" mv fix-red fix-green || exit 1
+resume_checkpoint "| F1 | fix | fixture | done | $resume_head |"
+resume_commit || exit 1
+resume_verdict second-failure 1 "$resume_red" "$resume_warn"
+if (
+  cd "$resume_repo" || exit 1
+  SDD_HOME="$resume_kit"
+  # shellcheck disable=SC1090
+  source <(sed -e '$d' -e '/^SDD_HOME=/d' "$resume_kit/bin/sdd")
+  export PHASE_ENGINE=codex
+  load_config
+  resolve_mission "$resume_id"
+  if gate_EXEC; then exit 1; fi
+  [[ "$GATE_WHY" == *TEST_CMD* ]] && grep -qx 'failed: extra-red' "$LAST_CHECK_LOG"
+); then :; else resume_errors+=' gate accepted the remaining failure or missed its log;'; fi
+
+git -C "$resume_repo" mv extra-red extra-green || exit 1
+resume_checkpoint '| I1 | stopped | fixture | blocked | — |'
+resume_commit || exit 1
+mkdir -p "$resume_repo/generated"
+for idx in {01..36}; do touch "$resume_repo/generated/$idx.cs.uid"; done
+resume_verdict dirty-resume 0 "resume $resume_id: working tree dirty (36 paths)" 'working tree clean'
+if ! grep -Fq 'generated/01.cs.uid' <<< "$resume_out" || ! grep -Fq 'and 26 more' <<< "$resume_out"; then
+  resume_errors+=' missing paths or count;'
+fi
+resume_review_rc=0
+resume_review_out="$("$ROOT/bin/sdd-worker" review-suite "$resume_dir" "$(git -C "$resume_repo" rev-parse HEAD)" 2>&1)" || resume_review_rc=$?
+if [ "$resume_review_rc" -eq 0 ] || [[ "$resume_review_out" != *'review checkout requires a clean checkout'* ]] ||
+   [ "$(git -C "$resume_repo" status --porcelain --untracked-files=all | wc -l)" -ne 36 ]; then
+  resume_errors+=' review did not refuse the preserved leftovers;'
+fi
+if (
+  cd "$resume_repo" || exit 1
+  SDD_HOME="$resume_kit"
+  # shellcheck disable=SC1090
+  source <(sed -e '$d' -e '/^SDD_HOME=/d' "$resume_kit/bin/sdd")
+  load_config
+  resolve_mission "$resume_id"
+  if gate_EXEC || [ "$GATE_EXEC_BLOCKED" != 1 ]; then exit 1; fi
+  session_leftovers
+  [[ "$LEFTOVER_DIRTY_N" = 36 && "$LEFTOVER_DIRTY" == *generated/01.cs.uid* ]]
+); then :; else resume_errors+=' boot missed the leftovers;'; fi
+
+git -C "$resume_repo" switch -qc initial || exit 1
+resume_verdict dirty-initial 1 'working tree dirty — the pipeline needs a clean base'
+git -C "$resume_repo" switch -q resume || exit 1
+mv "$resume_repo/generated" "$FIX/resume-generated"
+cp "$resume_repo/.git/index" "$FIX/resume-index"
+printf 'bad index\n' > "$resume_repo/.git/index"
+resume_verdict failed-status 1 'git status failed in'
+cp "$FIX/resume-index" "$resume_repo/.git/index"
+
+resume_verdict absent-copy 0 "$resume_green" 'not installed — run'
+mkdir -p "$resume_repo/.claude/agents"
+printf '.claude/agents/\n' >> "$resume_repo/.git/info/exclude"
+printf 'older copy\n' > "$resume_repo/.claude/agents/sdd-executor.md"
+resume_verdict stale-copy 0 'warn  agent sdd-executor.md stale' 'fail  agent sdd-executor.md stale'
+if ! grep -Fq 'sdd install --force' <<< "$resume_out"; then resume_errors+=' missing sync command;'; fi
+cp "$resume_kit/agents/sdd-executor.md" "$resume_repo/.claude/agents/sdd-executor.md"
+resume_verdict matching-copy 0 "$resume_green" 'agent sdd-executor.md stale'
+assert_eq 'resume checks phase evidence and agent copies' '' "$resume_errors"
+
 if [ "$fails" -eq 0 ]; then printf '  ok    preflight measures the GNU userland instead of assuming it\n'; exit 0; fi
 printf '%d preflight check(s) failed\n' "$fails" >&2
 exit 1

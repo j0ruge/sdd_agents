@@ -1796,7 +1796,7 @@ serve() {
   printf '[%s,%s]' "$(comment "$CODEX" "$Z1" '')" '{"user":{"login":"j0ruge"},"body":"thanks"}' \
     > "$fx/comments.1"
   printf '[%s]' "$(comment "$CODEX" "$h" '')" > "$fx/comments.2"
-  printf '%s\n' '{"data":{"repository":{"pullRequest":{"reviewThreads":{"totalCount":2,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"id":"thread_1","isResolved":true},{"id":"thread_2","isResolved":true}]}}}}}' \
+  printf '%s\n' '{"data":{"repository":{"pullRequest":{"author":{"login":"worker-account"},"reviewThreads":{"totalCount":2,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"id":"thread_1","isResolved":true,"resolvedBy":{"login":"worker-account"}},{"id":"thread_2","isResolved":true,"resolvedBy":{"login":"worker-account"}}]}}}}}' \
     > "$fx/threads"
   printf '[]\n' > "$fx/reviews.1"
   printf '[]\n' > "$fx/reviews.2"
@@ -1878,9 +1878,13 @@ case "$*" in
     if [ -f "$fx/threads-after-login" ]; then cp "$fx/threads-after-login" "$fx/threads"; fi
     if [ -f "$fx/view-after-login" ]; then cp "$fx/view-after-login" "$fx/view"; fi
     if [ -f "$fx/view-after-refresh" ]; then mv "$fx/view-after-refresh" "$fx/view-armed"; fi
+    if [ -f "$fx/login" ]; then give login "$fx/login"; fi
     printf 'worker-account\n'; exit 0
     ;;
   "api graphql -f query="*"owner:\"${repo%%/*}\",name:\"${repo#*/}\""*"pullRequest(number:$n)"*)
+    if [[ "$*" == *'author{login}'* && "$*" == *'resolvedBy{login}'* ]]; then
+      : > "$fx/thread-identity-requested"
+    fi
     if [[ "$*" == *" -f cursor=next" ]]; then
       give threads.fail-next-page "$fx/threads.next"
     else
@@ -1918,12 +1922,16 @@ case "$*" in
     jq -cn --argjson reply "$reply" '{data:{addPullRequestReviewThreadReply:{comment:$reply}}}'
     exit 0
     ;;
+  "api graphql -f query="*"unresolveReviewThread"*)
+    printf 'unresolve %s\n' "${6#id=}" >> "$fx/review-events"
+    exit 9
+    ;;
   "api graphql -f query="*"resolveReviewThread"*)
     id="${6#id=}"
     printf 'resolve %s\n' "$id" >> "$fx/review-events"
     [ ! -f "$fx/resolve-fail" ] || exit 1
     jq --arg id "$id" '.data.repository.pullRequest.reviewThreads.nodes[] |=
-      if .id == $id then .isResolved = true else . end' "$fx/threads" > "$fx/next"
+      if .id == $id then .isResolved = true | .resolvedBy = {login:"worker-account"} else . end' "$fx/threads" > "$fx/next"
     mv "$fx/next" "$fx/threads"
     jq -cn --arg id "$id" '{data:{resolveReviewThread:{thread:{id:$id,isResolved:true}}}}'
     exit 0
@@ -3408,7 +3416,7 @@ ready_is 'unreadable review page' 3 '' f-malformed
 ready_is 'failed later review page' 3 '' f-partial
 
 thread_fixture() {
-  jq -cn --arg type "$1" --arg login "${2:-reviewer}" '{data:{repository:{pullRequest:{reviewThreads:{
+  jq -cn --arg type "$1" --arg login "${2:-reviewer}" '{data:{repository:{pullRequest:{author:{login:"worker-account"},reviewThreads:{
     totalCount:1,pageInfo:{hasNextPage:false,endCursor:null},
     nodes:[{id:"thread_A",isResolved:false,comments:{totalCount:1,
       nodes:[{id:"comment_A",body:"Finding B: handle the missing value.",author:{login:$login,__typename:$type}}]}}]
@@ -3421,7 +3429,8 @@ for world in f-thread f-missing f-human f-reply-bad f-reply-race f-resume; do
   thread_fixture "$type" "$login" > "$BOX/ghfx/$world/threads"
 done
 jq '.data.repository.pullRequest.reviewThreads |=
-    (.totalCount = 2 | .pageInfo = {hasNextPage:true,endCursor:"next"} | .nodes = [{id:"thread_first",isResolved:true}])' \
+    (.totalCount = 2 | .pageInfo = {hasNextPage:true,endCursor:"next"} |
+      .nodes = [{id:"thread_first",isResolved:true,resolvedBy:{login:"worker-account"}}])' \
     "$BOX/ghfx/f-thread/threads" > "$BOX/ghfx/f-page/threads"
 jq '.data.repository.pullRequest.reviewThreads.totalCount = 2' "$BOX/ghfx/f-thread/threads" > "$BOX/ghfx/f-page/threads.next"
 cp "$BOX/ghfx/f-page/threads" "$BOX/ghfx/f-page-fail/threads"
@@ -3489,6 +3498,112 @@ record_finding() {
   printf '\nreview-disposition %s %s %s %s %s\n' "$kind" "$id" "$fingerprint" "$commit" \
     'The cited change handles the missing value in the finding.' >> "$MD/40-review-r2.md"
 }
+findings_got="$got"
+got=""
+for world in bot human third-reply first-author own later null-resolver absent-resolver missing-author no-identities missing-author-single malformed-page unknown-commenter; do
+  serve "author-$world"
+  fx="$BOX/ghfx/author-$world"
+  type=Bot
+  if [ "$world" = human ] || [ "$world" = first-author ]; then type=User; fi
+  jq '.data.repository.pullRequest.reviewThreads.nodes[0] |=
+      (.isResolved = true | .resolvedBy = {login:"reviewer"})' <(thread_fixture "$type") > "$fx/threads"
+  edit='.'
+  rc=1 want='not-ready threads: resolved thread thread_A '
+  case "$world" in
+    bot) edit='.resolvedBy.login = "review-bot[bot]"' ;;
+    third-reply|later|malformed-page|missing-author)
+      edit='.comments.totalCount = 2 | .comments.nodes +=
+        [{id:"third_reply",body:"A third party replied.",author:{login:"reviewer",__typename:"User"}}]'
+      ;;
+    unknown-commenter) edit='.comments.nodes[0].author.login = ""' ;;
+    first-author) edit='.comments.nodes[0].author.login = "worker-account"' ;;
+    own) edit='.resolvedBy.login = "worker-account"'; rc=0 want="ready $B" ;;
+    null-resolver) edit='.resolvedBy = null' ;;
+    absent-resolver|no-identities) edit='del(.resolvedBy)' ;;
+  esac
+  jq ".data.repository.pullRequest.reviewThreads.nodes[0] |= ($edit)" "$fx/threads" > "$fx/next"
+  mv "$fx/next" "$fx/threads"
+  case "$world" in
+    missing-author|missing-author-single|no-identities)
+      jq '.data.repository.pullRequest |= (.author = null |
+        (.reviewThreads.nodes[0].comments.nodes[] | select(.id == "third_reply")).author.login = "worker-account")' \
+        "$fx/threads" > "$fx/next"
+      mv "$fx/next" "$fx/threads"
+      ;;
+    later|malformed-page)
+      jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.totalCount = 3' "$fx/threads" > "$fx/next"
+      mv "$fx/next" "$fx/threads"
+      jq '{data:{node:(.data.repository.pullRequest.reviewThreads.nodes[0] |
+        .comments.pageInfo = {hasNextPage:true,endCursor:"more"})}}' "$fx/threads" > "$fx/thread-comments"
+      jq '.data.node.comments |= (.pageInfo = {hasNextPage:false,endCursor:null} | .nodes =
+        [{id:"author_reply",body:"The PR author replied.",author:{login:"worker-account",__typename:"User"}}])' \
+        "$fx/thread-comments" > "$fx/thread-comments.next"
+      rc=0 want="ready $B"
+      if [ "$world" = malformed-page ]; then
+        printf '{}\n' > "$fx/thread-comments.next"
+        rc=3 want=''
+      fi
+      ;;
+  esac
+  ready_is "$world" "$rc" "$want" "author-$world"
+  [ ! -e "$fx/review-events" ] || got="${got:+$got; }$world: readiness wrote to the thread"
+  [ -e "$fx/thread-identity-requested" ] || got="${got:+$got; }$world: identity fields missing from query"
+done
+
+for world in fixed own missing invalid-sha wrong-account human unknown-resolver unknown-commenter unknown-author extra stale-thread head readback; do
+  source_world=author-bot
+  case "$world" in
+    human) source_world=author-human ;;
+    own) source_world=author-own ;;
+    unknown-resolver) source_world=author-null-resolver ;;
+    unknown-commenter) source_world=author-unknown-commenter ;;
+    unknown-author) source_world=author-missing-author-single ;;
+    extra) source_world=author-third-reply ;;
+  esac
+  finding_worker "$source_world"
+  evidence="$Z1"
+  [ "$world" != invalid-sha ] || evidence=1111111111111111111111111111111111111111
+  if [ "$world" != missing ]; then record_finding thread_A thread "$evidence"; fi
+  fingerprint="$(jq -r .fingerprint <<< "$W_OUT")"
+  land "author-write-$world"
+  fx="$BOX/ghfx/author-write-$world"
+  cp "$BOX/ghfx/$source_world/threads" "$fx/threads"
+  expected="" rc=1
+  case "$world" in
+    fixed) expected="reply thread_A $Z1"; rc=0 ;;
+    own) rc=0 ;;
+    wrong-account) printf 'another-account\n' > "$fx/login" ;;
+    stale-thread)
+      jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.nodes[0].body += " Edited."' \
+        "$fx/threads" > "$fx/threads-after-login"
+      ;;
+    head) jq --arg head "$B" '.headRefOid = $head' "$fx/view" > "$fx/view-after-refresh" ;;
+    readback) touch "$fx/reply-race"; expected="reply thread_A $Z1" ;;
+  esac
+  finding_worker "author-write-$world" --resolve
+  [[ "$W_RC" == "$rc" && "$(cat "$fx/review-events" 2>/dev/null)" == "$expected" ]] \
+    || got="${got:+$got; }$world: rc $W_RC, '$W_OUT', or unexpected writes"
+  if [ "$world" = fixed ]; then
+    body="Fixed in $Z1 (finding $fingerprint)."
+    jq -e --arg body "$body" '.data.repository.pullRequest.reviewThreads.nodes[0] |
+      .isResolved and .resolvedBy.login == "review-bot[bot]" and .comments.totalCount == 2 and
+      .comments.nodes[1].body == $body and .comments.nodes[1].author.login == "worker-account"' \
+      >/dev/null "$fx/threads" || got="${got:+$got; }fixed: exact reply on closed thread was not read back"
+    ready_is 'closed bot thread now has the author reply' 0 "ready $HEADNOW" "author-write-$world"
+    finding_worker "author-write-$world" --resolve
+    [[ "$W_RC" == 0 && "$(cat "$fx/review-events" 2>/dev/null)" == "$expected" ]] \
+      || got="${got:+$got; }fixed: resumed thread acted twice or was refused"
+  fi
+  ready_reset
+done
+if [ -z "$got" ]; then
+  pass 'resolved threads require PR author evidence'
+else
+  fail 'resolved threads require PR author evidence' \
+    'closed threads need author participation and only a verified bot fix receives a reply' "$got"
+fi
+got="$findings_got"
+
 finding_worker f-body
 record_finding 11 review 1111111111111111111111111111111111111111
 land f-body-bad-sha
@@ -3760,15 +3875,16 @@ finding_worker f-reopened-with-disposition --resolve
 ready_reset
 serve f-edited-original-unclaimed
 cp "$only_original/threads" "$BOX/ghfx/f-edited-original-unclaimed/threads"
-ready_is 'an unrelated bot finding closed without a worker reply stays outside reconciliation' \
-  0 "ready $B" f-edited-original-unclaimed
+ready_is 'a bot finding closed without author participation blocks readiness' \
+  1 'not-ready threads: resolved thread thread_A ' f-edited-original-unclaimed
 serve f-followups-unclaimed
 unclaimed="$BOX/ghfx/f-followups-unclaimed"
 cp "$historical"/{threads,thread-comments,thread-comments.next} "$unclaimed/"
-ready_is 'an unrelated resolved thread remains outside worker reconciliation' 0 "ready $B" f-followups-unclaimed
+ready_is 'an unrelated resolved thread with an author reply stays outside reconciliation' 0 "ready $B" f-followups-unclaimed
 serve f-removed-reply-unclaimed
 cp "$removed_reply/threads" "$BOX/ghfx/f-removed-reply-unclaimed/threads"
-ready_is 'a surviving bot comment alone does not make a thread worker-handled' 0 "ready $B" f-removed-reply-unclaimed
+ready_is 'a surviving bot comment cannot replace author participation' \
+  1 'not-ready threads: resolved thread thread_A ' f-removed-reply-unclaimed
 finding_worker f-followups-unclaimed
 record_finding followup_A comment "$Z1"
 land f-followups-comment-only
@@ -3835,7 +3951,7 @@ got=""
 for world in resolved-valid resolved-absent resolved-number resolved-null resolved-bad-count resolved-bad-nodes resolved-bad-body open-absent; do
   serve "$world"
   case "$world" in
-    resolved-valid) edit='.isResolved = true' ;;
+    resolved-valid) edit='.isResolved = true | .resolvedBy = {login:"worker-account"}' ;;
     resolved-absent) edit='.isResolved = true | del(.comments)' ;;
     resolved-number) edit='.isResolved = true | .comments = 17' ;;
     resolved-null) edit='.isResolved = true | .comments = null' ;;
@@ -3854,8 +3970,11 @@ for world in resolved-valid resolved-absent resolved-number resolved-null resolv
       ' >/dev/null <<< "$W_OUT"; then
         got="${got:+$got; }$world: inventory did not return the resolved thread (rc $W_RC)"
       fi
-      ready_is "$world" 0 "ready $B" "$world"
-      [[ "$W_OUT" == "ready $B" ]] || got="${got:+$got; }$world: expected the exact ready SHA"
+      if [ "$world" = resolved-valid ]; then
+        ready_is "$world" 0 "ready $B" "$world"
+      else
+        ready_is "$world" 1 'not-ready threads: resolved thread thread_A ' "$world"
+      fi
       ;;
     *)
       if [[ "$W_RC" != 3 || -n "$W_OUT" || "$W_ERR" != *"answered an invalid page"* ]]; then
@@ -4625,6 +4744,89 @@ else
   fail 'command: it writes the moves next never derives — run to pr, pr to review, an A round and its receipt to merge, every wait back to budget — and launches under setsid -w' \
     'each row once in its section, the loop reading it, every setsid in code with -w, and each sabotaged copy naming what it lost' "$got"
 fi
+
+# Each rule belongs to the step or act where the session makes the decision.
+# Declared limit: this reads text, not Markdown. A rule left only inside a comment or an example still
+# counts as written, and a reflowed sentence can turn a check red. Telling them apart took seven fixes and
+# some 350 lines of parser in 20261227-l7e, for documents nobody had written; the pull request review reads it.
+guidance_missing() {
+  local loop review conflict transitions
+  loop="$(section "$1" 'The loop' | awk '/^5[.] / { on = 1 } /^6[.] / { exit } on')"
+  review="$(section "$1" 'The acts' | awk '/^### `review`$/ { on = 1; next } /^### / { on = 0 } on')"
+  conflict="$(section "$1" 'The five stops' | awk '/^3[.] / { on = 1 } /^4[.] / { exit } on')"
+  transitions="$(section "$1" 'The transitions' | awk '/^[|]/ { table = 1; next } table')"
+  if ! { grep -qF 'checkout where the mission runs' <<< "$loop" &&
+         grep -qF 'keep the lines outside both checkouts' <<< "$loop" &&
+         grep -qF 'after the run ends, preserving their timestamps, order and outcomes' <<< "$loop"; }; then
+    printf 'loop: journal outside both active checkouts\n'
+  fi
+  if ! grep -qF 'Before asking the worker to reply, verify that the disposition commit fixes each bot finding eligible for an automatic reply. Clarify any disposition that leaves the fix in doubt before invoking the write.' \
+       <<< "${review//$'\n'/ }"; then
+    printf 'review: confirm the fix before replying\n'
+  fi
+  if ! { grep -qF 'demonstrable incorrect result' <<< "$review" &&
+         grep -qF 'in the current round with a regression test' <<< "$review" &&
+         grep -qF 'Do not open a round solely for that LOW.' <<< "$review" &&
+         grep -qF 'Defer prose-only and record-only LOWs' <<< "$review" &&
+         grep -qF 'real project' <<< "$review"; }; then
+    printf 'review: behavioral LOW in the current round\n'
+  fi
+  if ! { grep -qF 'only the F6 row of `docs/superpowers/specs/2026-09-23-a-gaveta-do-kit.md`' <<< "$conflict" &&
+         grep -qF 'Merge that row by union only when it preserves the facts and pending work from both sides.' <<< "$conflict" &&
+         grep -qF 'in the merge commit and the journal' <<< "$conflict" &&
+         grep -qF 'Ambiguity, information loss or a conflict outside these exceptions still stops the act' <<< "$conflict" &&
+         grep -qF 'F6 exception under The five stops' <<< "$review"; }; then
+    printf 'conflict: bounded F6 union\n'
+  fi
+  if ! { grep -qF '`pipeline complete` reports the current PR state' <<< "$transitions" &&
+         grep -qF 'When the PR is open, require' <<< "$transitions" &&
+         grep -qF '`ready <sha>` from `sdd-worker pr-ready <mission-dir> <pr>`' <<< "$transitions" &&
+         grep -qF 'on the published head before reporting merge readiness. If it reports a grade below A, resume `review`.' <<< "$transitions" &&
+         grep -qF 'For a merged PR, use `sdd close <mission>`' <<< "$transitions"; }; then
+    printf 'transitions: published head and below-A review\n'
+  fi
+}
+
+got=""
+m="$(guidance_missing "$COMMAND")"
+[ -z "$m" ] || got="missing: ${m//$'\n'/, }"
+control 'mission checkout named elsewhere' guidance_missing 'loop: journal outside both active checkouts' \
+  '/checkout where the mission runs/d; $a checkout where the mission runs'
+control 'journal replay loses order' guidance_missing 'loop: journal outside both active checkouts' \
+  's/timestamps, order and outcomes/timestamps and outcomes/'
+control 'no regression test for LOW' guidance_missing 'review: behavioral LOW in the current round' \
+  's/in the current round with a regression test/in the current round/'
+control 'scope of the union widened' guidance_missing 'conflict: bounded F6 union' 's/only the F6 row/any row/'
+control 'no journal for the union' guidance_missing 'conflict: bounded F6 union' \
+  's/in the merge commit and the journal/in the merge commit/'
+control 'no review after B' guidance_missing 'transitions: published head and below-A review' \
+  's/If it reports a grade below A, resume `review`./If it reports a grade below A, wait./'
+if [ -z "$got" ]; then
+  pass 'worker guidance covers the round and checkout boundaries'
+else
+  fail 'worker guidance covers the round and checkout boundaries' \
+    'guidance in its own steps and each incomplete copy rejected' "$got"
+fi
+
+guidance_rule() {
+  local label="$1" diagnostic="$2" mutation="$3" got=""
+  if grep -qxF "$diagnostic" <<< "$m"; then
+    got="missing: $diagnostic"
+  fi
+  control "$label" guidance_missing "$diagnostic" "$mutation"
+  if [ -z "$got" ]; then
+    pass "$label"
+  else
+    fail "$label" 'rule present in the procedure and its removal or reversal detected' "$got"
+  fi
+}
+
+guidance_rule 'auto replies require a confirmed fix in the review act' 'review: confirm the fix before replying' \
+  '/^Before asking the worker to reply, verify that the disposition commit fixes each bot finding$/,/^invoking the write\.$/d'
+guidance_rule 'a behavioral LOW alone does not start a review round' 'review: behavioral LOW in the current round' \
+  's/Do not open a round solely for that LOW\./Open a round solely for that LOW./'
+guidance_rule 'the F6 union requires preserving both sides' 'conflict: bounded F6 union' \
+  's/Merge that row by union only when it preserves/Merge that row by union whether or not it preserves/'
 
 # The review act reads the delta from the runner (ADR 0023): its subsection names `sdd review-base`,
 # and no longer says the runner's rounds carry no reviewed_head:, which stopped being true.
@@ -8681,9 +8883,13 @@ launch_cap="${W_OUT##*mission cap US\$ }"
 [ "$W_RC" -eq 0 ] && [ "$launch_cap" = 40 ] || got="fixture budget: rc $W_RC, $W_OUT"
 # The preflight marker is separate from the sensor's own ok prefix.
 preflight_ok='  ok'
-for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-target restart drift rendered; do
+resume_launch_errors=
+preflight_resume='  warn  resume launch-mission: TEST_CMD failed (rc 1); pending fixes: F1 R2; output: /fixture/preflight.log'
+for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-target restart drift rendered \
+  resume-valid resume-other resume-no-ids resume-bad-id resume-no-log resume-no-rc resume-red resume-scaffold; do
   engine=codex kit_mission=true expected_config_hash=
   preflight_rc=0 marker="$preflight_ok   TEST_CMD ran green (tests/run-all.sh)" drift=no expected_rc=0
+  launch_case_errors=
   launch_example="$launch_block"
   printf '\n' > "$launch_worktree/.sdd/config.sh"
   case "$launch_case" in
@@ -8692,6 +8898,15 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
     codex-red) preflight_rc=7; expected_rc=7 ;;
     codex-no-suite) marker='warning: no TEST_CMD ran green'; expected_rc=1 ;;
     codex-target) kit_mission=false; marker= ;;
+    resume-valid) marker="$preflight_resume" ;;
+    resume-other) marker="${preflight_resume/launch-mission/other-mission}"; expected_rc=1 ;;
+    resume-no-ids) marker="${preflight_resume/F1 R2/}"; expected_rc=1 ;;
+    resume-bad-id) marker="${preflight_resume/R2/I2}"; expected_rc=1 ;;
+    resume-no-log) marker="${preflight_resume%; output:*}"; expected_rc=1 ;;
+    resume-no-rc) marker="${preflight_resume/ (rc 1)/}"; expected_rc=1 ;;
+    resume-red) marker="$preflight_resume"; preflight_rc=7; expected_rc=7 ;;
+    resume-scaffold)
+      marker='  warn  TEST_CMD failed and package.json does not exist yet (npm test)'; expected_rc=1 ;;
     restart|drift)
       expected_config_hash="$(git hash-object --no-filters -- "$launch_worktree/.sdd/config.sh")"
       if [ "$launch_case" = drift ]; then drift=yes; expected_rc=1; fi ;;
@@ -8737,11 +8952,12 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
   if [ "$expected_rc" = 0 ]; then
     expected+=$'\n'"run launch-mission|$launch_worktree|$engine|40|40|"
   elif [ -s "$launch_box/pid" ] || [ -e "$launch_box/run.log" ]; then
-    got="${got:+$got; }$launch_case returned a PID or created a run log on refusal"
+    launch_case_errors="$launch_case returned a PID or created a run log on refusal"
   fi
   trace="$(sed -E 's/\|[1-9][0-9]*$//' "$launch_box/trace")"
   if [ "$launch_rc" = "$expected_rc" ] && [ "$trace" = "$expected" ] &&
-     grep -qxF 'fixture preflight' "$launch_box/preflight"; then
+     grep -qxF 'fixture preflight' "$launch_box/preflight" &&
+     { [[ "$launch_case" != resume-* ]] || grep -xF -- "$marker" "$launch_box/preflight" >/dev/null; }; then
     if [ "$launch_case" = rendered ]; then
       pass 'rendered run passes the selected mission'
     fi
@@ -8750,10 +8966,22 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
     if [ "$launch_case" = rendered ]; then
       fail 'rendered run passes the selected mission' 'sdd run launch-mission' "$launch_observed"
     else
-      got="${got:+$got; }$launch_case ($launch_observed)"
+      launch_case_errors="${launch_case_errors:+$launch_case_errors; }$launch_case ($launch_observed)"
+    fi
+  fi
+  if [ -n "$launch_case_errors" ]; then
+    if [[ "$launch_case" == resume-* ]]; then
+      resume_launch_errors="${resume_launch_errors:+$resume_launch_errors; }$launch_case_errors"
+    else
+      got="${got:+$got; }$launch_case_errors"
     fi
   fi
 done
+if [ -z "$resume_launch_errors" ]; then
+  pass 'launch accepts only the selected resume'
+else
+  fail 'launch accepts only the selected resume' 'one runner call for valid evidence and none on refusal' "$resume_launch_errors"
+fi
 if [ -z "$got" ]; then
   pass 'run launch requires successful worktree preflight'
 else
