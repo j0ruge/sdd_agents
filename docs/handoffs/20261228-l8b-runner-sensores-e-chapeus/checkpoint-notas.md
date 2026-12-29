@@ -287,3 +287,4 @@
 - 2026-12-29 10:19 · `F4` · Em `c056deb8`, F4 passou de `1 0 1 1 1` a `0 1 1 1 1`. Quatro entradas numéricas deixaram de consultar a vizinha e a reprodução de QA passou. Suíte verde em 23 etapas. O checkout abriu limpo e o stream sem fechamento estava ignorado. Saídas em `/tmp/sdd-f4.08v54U/`.
 
 - 2026-12-29 10:36 · `QA:close` · Em `c02745bd26beb1c372ae9646e42fd5a778db2382`, a célula F4 deu `0 1 1 1 1` e a reprodução em `30-handoff-qa.md` passou. A data parcial e a abreviação datada pediram o nome completo sem consultar a vizinha. A seleção exata e a listagem com base ocupada passaram. A suíte do runner já estava verde em 23 etapas. Saídas em `/tmp/sdd-l8b-qa-f4.yHiO2A/`.
+- 2026-12-29 11:00 · `REVIEW:r5` · R7 e F4 passaram. A prova indevida de I5 existe antes do delta, e a divergência do manual é de prosa. Ambos foram para o TODO, sem abrir R. Test Coverage, Documentation e Overall B; 17 Checks e suíte de 23 etapas verdes.

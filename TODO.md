@@ -303,6 +303,20 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   resposta repete isso.
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
+- [ ] **O `sdd close` atribui à base a prova de um commit de outra ref** —
+  `bin/sdd:15328` (`proof="in $DEFAULT_BRANCH"`) — com a base ocupada e LF no valor de mescla, a listagem atribuiu
+  a `main` um conserto presente só em `aux`. A linha anunciou que o item podia sair do TODO.
+  Direção: vincular a prova à ref anunciada e medir o controle positivo e a atribuição indevida pela CLI.
+  Fonte: `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r5.md`
+  — descoberto por `sdd-reviewer` na missão `20261228-l8b-runner-sensores-e-chapeus` (2026-12-29)
+
+- [ ] **O manual de `sdd close` mistura formato e correspondência do ID** —
+  `docs/pipeline.md:1097` (`sdd close`) — o slug local passou por correspondência parcial e um prefixo com
+  formato válido fez um fetch. As frases do manual generalizam a seleção exata e a recusa sem fetch.
+  Direção: distinguir o formato do ID da falta de correspondência, e explicitar a rota local por slug.
+  Fonte: `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r5.md`
+  — descoberto por `sdd-reviewer` na missão `20261228-l8b-runner-sensores-e-chapeus` (2026-12-29)
+
 ## Decidido — não reabrir
 <!-- sdd:decided -->
 - **O laço de melhoria da sessão interativa não enxergaria o kit** — resolvido fora do kit, sem commit deste repo: `retrofit-watch` 0.2.0 (`j0ruge/skills@960e47b`) reconhece `/sdd-*`, subagente `sdd-*` e o CLI `sdd` (2026-10-01)
