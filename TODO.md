@@ -47,12 +47,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — descoberto por `Codex` na missão `20261220-vdr-catalogo-de-equipamentos` (2026-12-21)
 
 - [ ] **O `pr-ready` só aceita a conversa fechada que diz "Fixed in", até quando nada foi consertado** —
-  `bin/sdd-worker:2083` (`review_reply_body`) — no #646 e no #657, achado recusado com motivo teve de levar a frase de
+  `bin/sdd-worker:2090` (`review_reply_body`) — no #646 e no #657, achado recusado com motivo teve de levar a frase de
   consertado, e a resposta com o motivo real deu `changed after its disposition`. Direção: uma segunda frase fixa,
   para o tratado sem conserto, no mesmo leitor RESOLVED by ac12dc8dcf840e6e3756aa2a70bf059aaa4ccccc
   — found by `Claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
-- [ ] **O worker não ignora disposições em cercas recuadas** — `bin/sdd-worker:1880` (`review_dispositions`) —
+- [ ] **O worker não ignora disposições em cercas recuadas** — `bin/sdd-worker:1900` (`review_dispositions`) —
   No mawk, o leitor deixa espaços antes do delimitador recuado. Pode tratar exemplo como evidência de revisão.
   Direção: medir o recuo de até três espaços e testar a recusa de uma disposição dentro de uma cerca recuada.
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/checkpoint-notas.md` — descoberto por `sdd-executor`
@@ -117,19 +117,19 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   ("passes a shell -c script that runs rm"), e o corpo de JRC-Brasil/expiry_guardian#29 não saiu. Funcionou
   montar o corpo num arquivo sem remoção e mandar com `gh api -F body=@<arquivo>`. Direção: mandar o grill e o
   resto pela entrada padrão (`-F body=@-`), sem arquivo temporário — found by `Claude` (2026-12-08)
-- [ ] **O ato `review` não diz como arquivar as saídas do subagente** — `commands/sdd-worker.md:696`
+- [ ] **O ato `review` não diz como arquivar as saídas do subagente** — `commands/sdd-worker.md:704`
   (`the report`) — no L2 da M4 do `expiry_guardian`, as rodadas r5 a r10 ficaram em B em
   Documentation por saídas citadas como `out/` e não arquivadas, e pelos `*.log` que o `.gitignore` ignora.
   Fechou ao copiar a `out/` inteira para `evidencias/r<N>-out/` e conferir pelo índice do git, com `cmp`.
   Direção: o ato manda arquivar a pasta inteira e conferir pelo índice — found by `Claude` (2026-12-08)
-- [ ] **O `postmerge` do worker não cita o `sdd close`** — `commands/sdd-worker.md:825` (`postmerge`) — o runner
+- [ ] **O `postmerge` do worker não cita o `sdd close`** — `commands/sdd-worker.md:833` (`postmerge`) — o runner
   termina com "after the merge: sdd close", e o ato não o nomeia. No `expiry_guardian`, o EG-11 do L1 e o EG-12
   do L2 ficaram "Em andamento" no Jira até o dono pedir o `sdd close`, que os fechou. Direção: o `postmerge` diz
   quando rodar o `sdd close` e sob que autoridade, já que ele abre uma sessão paga — found by `Claude`
   (2026-12-08)
 
 - [ ] **O `pr-ready` diz que o fio mudou quando só a resposta do worker não tem o texto exato** —
-  `bin/sdd-worker:2049` (`has a missing or different reply`) — uma disposição divergente e uma resposta fora de
+  `bin/sdd-worker:2056` (`has a missing or different reply`) — uma disposição divergente e uma resposta fora de
   `Fixed in <sha> (finding <fingerprint>).` podem cair na mesma frase. Em j0ruge/dotp-remake#83, o thread tinha
   o mesmo fingerprint e nenhum comentário editado. A resposta anterior era prosa de 756 caracteres.
   Após registrar a resposta com a forma esperada, o `pr-ready` deu `ready`. Direção: identificar a prova que
@@ -153,7 +153,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `8 kit agent(s) checked`.
   Direção: o ato `plan` conferir as cópias e trazê-las num commit antes do planner — found by `Claude` (2026-12-16)
 - [ ] **O worker não tem como esperar o recibo do Codex, e cada sessão reescreve a espera** —
-  `bin/sdd-worker:2326` (`cmd_codex_wait`) — o ato `review` previa pedir `@codex review` e esperar o recibo no head,
+  `bin/sdd-worker:2330` (`cmd_codex_wait`) — o ato `review` previa pedir `@codex review` e esperar o recibo no head,
   com a parada `no-receipt` aos 60 minutos, mas faltava o laço.
   No L8 do `expiry_guardian`, o handoff apontava o laço do #63 "no transcript desta sessão", perdido no `/clear`, e a
   espera foi reescrita à mão. O `codex-review-state:v1` é editado no lugar: no JRC-Brasil/expiry_guardian#64, o
@@ -174,7 +174,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   merge da base, e nada confere que o registro existe. Direção: exigir na rodada o SHA de cada junção elegível.
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
-- [ ] **O `review-findings --resolve` responde "Fixed in" a um achado que só foi adiado** — `bin/sdd-worker:2083`
+- [ ] **O `review-findings --resolve` responde "Fixed in" a um achado que só foi adiado** — `bin/sdd-worker:2090`
   (`review_reply_body`) — a resposta é fixa. No j0ruge/sdd_agents#646, três achados adiados foram respondidos como
   consertados, e um comentário à mão teve de corrigir. Direção: a disposição diz se consertou ou adiou, e a
   resposta repete isso. RESOLVED by ac12dc8dcf840e6e3756aa2a70bf059aaa4ccccc

@@ -280,6 +280,11 @@ there, never the templates, which is why the prompt hands you the path. This art
 missions with a gate and no template, and two independent rounds wrote `## Overall Grade` and
 collected `NO-TABLE`.
 
+Record the scope in the round note. For each junction supplied in the briefing, inspect
+`git show --remerge-diff <sha>` and replace `<result>` with the conclusion, including
+`empty diff` when applicable. Publish each completed `review-junction <full-sha> <result>`
+line outside fenced examples.
+
 The file **must** contain the `### Overall Grade` section with the skill's table. Below, the `<…>`
 cells are the SHAPE, not something you may leave behind — the gate refuses any cell left between
 angle brackets, so every one of them has to become a sentence like the first row's before the round

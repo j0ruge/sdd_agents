@@ -7785,6 +7785,10 @@ mut_WORKER_receipt_any_comment() {
   sed -i '/^codex_receipt_verdict() {/,/^}/ s@| \.body | select(contains("codex-review-state:v1"))\]@| .body]@' "${1%/*}/sdd-worker"
 }
 
+mut_WORKER_ready_ignores_junction_results() {
+  sed -i '/^review_junctions_ready()/,/^}/ s|if ! grep -Fqx -- "$junction" <<< "$results"; then|if false; then|' "${1%/*}/sdd-worker"
+}
+
 # Every worktree of the repo joins the set again, whether or not it holds a mission of the
 # campaign: budget and level execute the .sdd/config.sh of a branch where no `sdd run` of the
 # campaign runs, and its cap, pager and HANDOFF_DIR decide the answer (achado #3 of the mission's
@@ -8096,13 +8100,13 @@ mut_WORKER_handoff_dir_unnormalized() {
 # boot prompt read. Each mutant drops one of its rules; caught by the "review-base: …" assertions
 # of check-gates.sh (rules 3–6) and by the query probe of check-coordination.sh (the lock).
 mut_RUN_review_base_absent_as_base() {
-  sed -i '/^review_base_line()/,/^}/ s|if ! frontmatter_has "$last" reviewed_head; then|if false; then|' "$1"
+  sed -i '/^review_base_line()/,/^}/ s|if \[ "$v" = "$FRONTMATTER_ABSENT" \]; then|if false; then|' "$1"
 }
 mut_RUN_review_base_commit_unchecked() {
   sed -i '/^review_base_line()/,/^}/ s|\[ -n "$sha" \] \|\| { printf "full|[ -n "$v" ] \|\| { printf "full|' "$1"
 }
 mut_RUN_review_base_ancestry_unchecked() {
-  sed -i '/^review_base_line()/,/^}/ s|if ! git -C "$REPO_ROOT" merge-base --is-ancestor "$sha" "$head" 2>/dev/null; then|if false; then|' "$1"
+  sed -i '/^review_base_line()/,/^}/ s|if \[ "$rc" -ne 0 \]; then|if false; then|' "$1"
 }
 mut_RUN_review_base_merge_ignored() {
   sed -i '/^review_base_line()/,/^}/ s|if git -C "$REPO_ROOT" merge-base --is-ancestor "$integrated" "$official" 2>/dev/null; then|if true; then|' "$1"
@@ -8111,7 +8115,7 @@ mut_RUN_review_base_merge_ignored() {
 # reviews only the delta from a head no finished round read (CodeRabbit on PR #452). Caught by
 # "delta base: a round git does not carry …" (check-gates.sh), which reads all three worlds.
 mut_RUN_review_base_uncommitted_round() {
-  sed -i '/^review_base_line()/,/^}/ s|^  if \[ -n "$st" \]; then$|  if false; then|' "$1"
+  sed -i '/^review_base_line()/,/^}/ s|^\( *\)if \[ -n "$st" \]; then$|\1if false; then|' "$1"
 }
 # The ignore rules hide the round again: an ignored round on disk reads as committed. Caught by the
 # ignored world of the same assertion.
@@ -9225,6 +9229,7 @@ CATALOG=(
   WORKER_range_merge_unseen
   WORKER_receipt_parsed_first
   WORKER_receipt_any_comment
+  WORKER_ready_ignores_junction_results
   WORKER_narrow_every_checkout
   WORKER_listed_failure_swallowed
   WORKER_listed_budget_goes_on

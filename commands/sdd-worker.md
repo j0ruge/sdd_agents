@@ -593,7 +593,8 @@ advanced does not on its own require integration.
 ```bash
 review_scope() (
   [[ "$#" -eq 2 && "${1}" =~ ^[1-9][0-9]*$ ]] || return 2
-  local pr="${1}" mission="${2}" view fields head mergeable base scope dirty new_head
+  local pr="${1}" mission="${2}" view fields head mergeable base scope dirty new_head integrations
+  local -a junctions
   if ! view="$(gh pr view "$pr" --json state,headRefOid,mergeable,baseRefName)" ||
      ! fields="$(jq -ser '
        select(length == 1) | .[0] | select(.state == "OPEN")
@@ -619,6 +620,11 @@ review_scope() (
   if [ "$mergeable" = MERGEABLE ]; then
     scope="$(sdd review-base "$mission")" || return
     printf '%s\n%s\n' "$head" "$scope"
+    integrations="${scope##* — integration merges: }"
+    if [[ "$scope" == base=* && "$integrations" =~ ^[0-9a-f]{40,64}(\ [0-9a-f]{40,64})*$ ]]; then
+      IFS=' ' read -r -a junctions <<< "$integrations"
+      printf 'review-junction %s <result>\n' "${junctions[@]}"
+    fi
     return 0
   fi
   git check-ref-format "refs/heads/$base" &&
@@ -681,12 +687,14 @@ selected PR head on both sides of the call. If the command fails, discard the
 scope and start again through the loop. If it succeeds, proceed with the round.
 Pass the green suite note to the reviewer in this invocation's trusted context.
 The reviewer checks the commit and clean tree before using it, and runs the
-configured suite when the note is absent or no longer applies. Hand the second line of
-`review_scope` to the subagent: on `base=<sha> — <round> …` it invokes `/codereview:codereview base=<sha>`
+configured suite when the note is absent or no longer applies. Hand the verdict on the second line
+and every `review-junction` line from `review_scope` to the subagent. On `base=<sha> — <round> …` it invokes `/codereview:codereview base=<sha>`
 and reads that round for the findings it left open. When the verdict carries `integration merges:`,
 focus on the mission changes and run `git show --remerge-diff <merge>` for each listed SHA.
-Have the reviewer record the scope, the junction SHAs and their results in the round,
-including an empty diff.
+Have the reviewer record the scope, the junction SHAs and their results in the round, including an empty diff.
+Replace `<result>` in every supplied line with the conclusion, such as `empty diff`.
+Write each completed line as active text outside fenced examples in the published round.
+`pr-ready` checks each full junction SHA against that round.
 On `full — <reason>` the round is whole. Use `CODEX_MODEL_REVIEW` at `CODEX_EFFORT_REVIEW` from the mission worktree's `.sdd/config.sh`
 (defaults `gpt-6.2-sol` and `xhigh`) for the Codex review subagent, and load the installed Codex
 `codereview` skill for that round. Give the subagent the installed `sdd-reviewer` role's

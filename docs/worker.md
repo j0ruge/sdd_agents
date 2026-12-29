@@ -635,8 +635,12 @@ the round keeps its delta when the reviewed head is on the first-parent chain an
 that chain since the review has two parents and its integrated parent belongs to the history of
 `refs/remotes/origin/<DEFAULT_BRANCH>`. The reviewer uses the verdict's `base=<sha>`, focuses on
 mission changes, and runs `git show --remerge-diff <merge>` for each SHA in `integration merges:`.
-The round records the scope, each junction SHA and its result, including empty diffs. A foreign
-merge or unverifiable ancestry calls for a full round. Scope selection rejects untracked files even when
+The briefing supplies one `review-junction <full-sha> <result>` line per junction. The reviewer
+replaces each placeholder with the result, including `empty diff`, and records the scope and the
+completed lines outside fenced examples. To check the published report, `pr-ready` asks the runner
+for the interval ending at the report's `reviewed_head:`, using the previous round visible at that
+commit. Any missing result or unreadable interval blocks readiness. A foreign merge calls for a full
+round. Scope selection rejects untracked files even when
 the local Git configuration hides them from its default status. Unknown mergeability or an
 unreadable PR cannot start a round. The worker fixes a LOW with a specific input and a
 demonstrable incorrect result in the current round with a regression test. It does not open

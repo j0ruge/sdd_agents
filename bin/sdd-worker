@@ -1880,8 +1880,8 @@ review_round_text() {
   git -C "$1" show "$2:$prefix${3##*/}" 2>/dev/null
 }
 
-review_dispositions() {
-  awk '
+review_evidence_lines() {
+  awk -v prefix="$2 " '
     {
       text = $0
       sub(/^ ? ? ?/, "", text)
@@ -1893,8 +1893,12 @@ review_dispositions() {
         }
       }
     }
-    !width && /^review-disposition / { print }
+    !width && index($0, prefix) == 1 { print }
   ' <<< "$1"
+}
+
+review_dispositions() {
+  review_evidence_lines "$1" review-disposition
 }
 
 # A published disposition remains evidence that the worker handled the thread.
@@ -2381,6 +2385,42 @@ cmd_codex_wait() {
   done
 }
 
+review_junctions_ready() {
+  local root="$1" reviewed="$2" prefix="$3" round="$4" text="$5"
+  local worker_path scope integrations results junction
+  local -a junctions
+  worker_path="$(readlink -f -- "${BASH_SOURCE[0]}")" || return 1
+  if ! scope="$(
+    CDPATH='' cd -- "$root" || return 1
+    "${worker_path%/*}/sdd" _review-base-at "$reviewed" "$prefix" "$round"
+  )" || [[ "$scope" == *$'\n'* ]] ||
+     ! [[ "$scope" =~ ^(full|base=([0-9a-f]{40}|[0-9a-f]{64}))\ —\  ]]; then
+    printf 'not-ready review: cannot verify the integration junctions for %s\n' "$round"
+    return 1
+  fi
+  [[ "$scope" == base=*' — integration merges: '* ]] || return 0
+  integrations="${scope##* — integration merges: }"
+  if ! [[ "$integrations" =~ ^[0-9a-f]{40,64}(\ [0-9a-f]{40,64})*$ ]]; then
+    printf 'not-ready review: invalid integration junctions for %s\n' "$round"
+    return 1
+  fi
+  IFS=' ' read -r -a junctions <<< "$integrations"
+  results="$(review_evidence_lines "$text" review-junction | awk '
+    NF >= 3 {
+      sha = $2
+      sub(/^review-junction[ \t]+[^ \t]+[ \t]+/, "")
+      sub(/[ \t\r]+$/, "")
+      if ($0 != "" && $0 != "<result>") print sha
+    }
+  ')" || return 1
+  for junction in "${junctions[@]}"; do
+    if ! grep -Fqx -- "$junction" <<< "$results"; then
+      printf 'not-ready review: missing result for integration junction %s in %s\n' "$junction" "$round"
+      return 1
+    fi
+  done
+}
+
 # pr-ready <mission-dir> <pr> — whether pull request <pr> meets the owner's bar on its head sha:
 # `ready <sha>` and rc 0 when the nine items hold, else `not-ready <item>: <reason>` and rc 1 for the
 # first that fails, in this order:
@@ -2395,7 +2435,8 @@ cmd_codex_wait() {
 #              later and a merge's resolution count, and renames not followed, so a move into the
 #              folder is a change outside it; and the mission folder holds nothing git has not
 #              committed (modified, staged, untracked or ignored), so with the head item the round
-#              read is the round the head carries;
+#              read is the round the head carries; every integration junction in the round
+#              has a recorded result on the published head;
 #   codex      the newest comment of the Codex bot that carries `codex-review-state:v1`, read from
 #              every page, parses and is for the head, completed, with no unresolved finding;
 #   findings   no active change request or undisposed review body in the complete review pages;
@@ -2529,6 +2570,7 @@ cmd_pr_ready() {
   if ! round_text="$(review_round_text "$dir" "$head" "$round")"; then
     printf 'not-ready findings: no committed round on %s\n' "$head"; return 1
   fi
+  review_junctions_ready "$root" "$rh" "$prefix" "${round##*/}" "$round_text" || return 1
   dispositions="$(review_dispositions "$round_text")" || return 1
   review_findings_ready "$root" "$repo" "$pr" "$head" "$dispositions" "$dir" || return $?
 

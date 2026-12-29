@@ -633,8 +633,11 @@ every merge on that chain must have two parents and its integrated parent must b
 round, and the verdict names the merge when it can. Merges internal to the official base stay
 outside the junction list. A delta with integrations appends `integration merges:`
 with the full SHAs in first-parent order. The boot asks the reviewer to focus on mission changes,
-inspect each junction with `git show --remerge-diff <merge>`, and record the scope, junction SHAs
-and results, including empty diffs. In a delta round, a finding in code the delta did not touch
+inspect each junction with `git show --remerge-diff <merge>`, and complete the supplied
+`review-junction <full-sha> <result>` lines, including empty diffs. The worker uses the same
+scope calculation over the history ending at the published round's `reviewed_head:`. It requires
+one active record with a result per eligible junction before `pr-ready` succeeds. In a delta
+round, a finding in code the delta did not touch
 goes to the `TODO_FILE`, never to an `R<n>`.
 
 The delta boot also lists the full SHAs in the interval that are absent from the Commit cells of

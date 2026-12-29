@@ -5164,7 +5164,7 @@ if [ -s "$review_procedure" ]; then
   got="$(
     scope_case delta "${delta_case[@]}"
     scope_case integrate 1 "integrated $A" $'gh\nhead\nstatus\nfetch\nhead\nmerge\nhead'
-    scope_case updated 0 "$A"$'\n'"base=$B — previous round — integration merges: $A" $'gh\nhead\nstatus\nscope'
+    scope_case updated 0 "$A"$'\n'"base=$B — previous round — integration merges: $A"$'\n'"review-junction $A <result>" $'gh\nhead\nstatus\nscope'
     scope_case conflict 1 '' $'gh\nhead\nstatus\nfetch\nhead\nmerge'
     scope_case dirty_conflict 1 '' $'gh\nhead\nstatus'
     scope_case dirty_mergeable 1 '' $'gh\nhead\nstatus'
@@ -5198,21 +5198,37 @@ fi
 review_integration_briefing() (
   set -e
   local repo="$BOX/review-integration" mission=20260101-fixture-review
-  local mission_dir="$H/$mission" reviewed upstream junction later_junction published scope diff
+  local mission_dir="$H/$mission" reviewed upstream junction later_junction published scope boot diff
+  local RR_REAL="$repo" got="" current head first second
   mkdir -p "$repo/$mission_dir" "$repo/.sdd"
   cd "$repo"
   git init -qb main
   git config user.email fixture@example.com
   git config user.name Fixture
   printf 'PROJECT_NAME=fixture\nDEFAULT_BRANCH=main\nTEST_CMD=true\nJIRA_ENABLED=false\n' > .sdd/config.sh
+  lot_mission "$repo" "$mission" fixture L1 mission humano-2099-01-01
+  sed -i '/^## Decis.* do grill/,/^## / { /^## Decis.* do grill/d; /^## /!d; }' "$mission_dir/00-missao.md"
   git add . && git commit -qm fork
   reviewed="$(git rev-parse HEAD)"
+
+  gh() {
+    [ "$*" = "pr view $PRN --json state,headRefOid,mergeable,baseRefName" ] || return 9
+    printf '{"state":"OPEN","headRefOid":"%s","mergeable":"MERGEABLE","baseRefName":"main"}\n' "$published"
+  }
+  sdd() { "$ROOT/bin/sdd" "$@"; }
+  # shellcheck disable=SC1090 # Exercise the same review procedure with the real scope reader.
+  . "$review_procedure"
+  published="$reviewed"
+  scope="$(review_scope "$PRN" "$mission")"
+  [ "$scope" = "$published"$'\n''full — no earlier round' ] || got="initial briefing: $scope"
+
   git commit -qm 'official change' --allow-empty
   upstream="$(git rev-parse HEAD)"
   git update-ref refs/remotes/origin/main "$upstream"
   git switch -qc mission "$reviewed"
-  printf -- '---\nreviewed_head: %s\n---\n' "$reviewed" > "$mission_dir/40-review-r1.md"
-  git add . && git commit -qm 'review r1'
+  round "$mission_dir/40-review-r9.md" -
+  round "$mission_dir/40-review-r10.md" "$reviewed"
+  git add . && git commit -qm 'review r10'
   git merge --no-ff -qm 'integrate official base' "$upstream"
   junction="$(git rev-parse HEAD)"
   git switch -q main
@@ -5222,33 +5238,102 @@ review_integration_briefing() (
   git switch -q mission
   git merge --no-ff -qm 'integrate official base again' "$upstream"
   later_junction="$(git rev-parse HEAD)"
-  git commit -qm 'mission change after integration' --allow-empty
-  published="$(git rev-parse HEAD)"
+  published="$later_junction"
 
-  gh() {
-    [ "$*" = "pr view $PRN --json state,headRefOid,mergeable,baseRefName" ] || return 9
-    printf '{"state":"OPEN","headRefOid":"%s","mergeable":"MERGEABLE","baseRefName":"main"}\n' "$published"
-  }
-  sdd() { "$ROOT/bin/sdd" "$@"; }
-  # shellcheck disable=SC1090 # Exercise the same review procedure with the real scope reader.
-  . "$review_procedure"
+  first="review-junction $junction"
+  second="review-junction $later_junction"
   scope="$(review_scope "$PRN" "$mission")"
   diff="$(git show --remerge-diff --format= "$junction" "$later_junction")"
   if [ -z "$diff" ] &&
-    [[ "$scope" == "$published"$'\n'"base=$reviewed — 40-review-r1.md "*"integration merges: $junction $later_junction" ]] &&
-    grep -qF 'git show --remerge-diff <merge>' <<< "$rsec" &&
-    grep -qF 'including an empty diff' <<< "$rsec" &&
-    grep -qF 'record the scope, the junction SHAs and their results in the round' <<< "$rsec"; then
-    printf 'published head, delta, junctions and round instructions\n'
+     [[ "$scope" == "$published"$'\n'"base=$reviewed — 40-review-r10.md "*"integration merges: $junction $later_junction"* ]] &&
+     grep -qF 'git show --remerge-diff <merge>' <<< "$rsec" &&
+     grep -qF 'including an empty diff' <<< "$rsec" &&
+     grep -qF 'record the scope, the junction SHAs and their results in the round' <<< "$rsec"; then
+    printf 'briefing checked\n'
   else
-    printf 'scope: %s; junctions: %s; briefing: %s\n' "$scope" "$junction $later_junction" "$(grep -F 'remerge-diff' <<< "$rsec" || true)"
+    got="$got; original briefing contract: $scope"
+  fi
+  if [ -n "$diff" ] ||
+     [[ "$scope" != "$published"$'\n'"base=$reviewed — 40-review-r10.md "*"integration merges: $junction $later_junction"$'\n'"$first <result>"$'\n'"$second <result>" ]]; then
+    got="$got; delta briefing: $scope"
+  fi
+  boot="$(sdd boot "$mission" REVIEW)"
+  if ! grep -qxF "$first <result>" <<< "$boot" || ! grep -qxF "$second <result>" <<< "$boot" ||
+     ! grep -qxF "git show --remerge-diff $junction" <<< "$boot" ||
+     ! grep -qxF "git show --remerge-diff $later_junction" <<< "$boot"; then
+    got="$got; runner briefing omitted a junction or its record"
+  fi
+
+  current="$mission_dir/40-review-r11.md"
+  publish_round() {
+    local world="$1" missing="$2"
+    shift 2
+    round "$current" "$published"
+    printf '\n%s\n' "$@" >> "$current"
+    git add . && git commit -qm "$world"
+    head="$(git rev-parse HEAD)"
+    serve "$world" "$head"
+    if [ -n "$missing" ]; then
+      ready_is "$world" 1 "not-ready review: missing result for integration junction $missing" "$world" "$mission_dir"
+    else
+      ready_is "$world" 0 "ready $head" "$world" "$mission_dir"
+    fi
+  }
+
+  publish_round junctions-complete '' "$first inspected" "$second empty diff"
+  publish_round junctions-first-missing "$junction" "$second empty diff"
+  publish_round junctions-head-only "$later_junction" "$first inspected"
+  publish_round junctions-blank "$later_junction" "$first inspected" "$second   "
+  publish_round junctions-placeholder "$later_junction" "$first inspected" "$second <result>"
+  publish_round junctions-duplicate "$later_junction" "$first inspected" "$first again"
+  publish_round junctions-abbreviated "$later_junction" "$first inspected" "review-junction ${later_junction:0:12} inspected"
+  publish_round junctions-fenced "$later_junction" "$first inspected" '~~~text' "$second empty diff" '~~~'
+  printf '\n%s empty diff\n' "$second" >> "$mission_dir/40-review-r10.md"
+  publish_round junctions-older-report "$later_junction" "$first inspected"
+  publish_round junctions-restored '' "$first inspected" "$second empty diff"
+
+  git update-ref -d refs/remotes/origin/main "$upstream"
+  ready_is 'unavailable official history' 1 'not-ready review: cannot verify the integration junctions' junctions-restored "$mission_dir"
+  git update-ref refs/remotes/origin/main "$upstream"
+
+  published="$head"
+  scope="$(review_scope "$PRN" "$mission")"
+  if [[ "$scope" != "$published"$'\n'"base=$later_junction — 40-review-r11.md "* || "$scope" == *$'\n'review-junction* ]]; then
+    got="$got; no-junction briefing: $scope"
+  fi
+  current="$mission_dir/40-review-r12.md"
+  publish_round junctions-linear ''
+
+  git switch -qc foreign "$reviewed"
+  git commit --allow-empty -qm 'foreign change'
+  git switch -q mission
+  git merge --no-ff -qm 'integrate foreign branch' foreign
+  published="$(git rev-parse HEAD)"
+  scope="$(review_scope "$PRN" "$mission")"
+  if [[ "$scope" != "$published"$'\nfull — merge '*" is outside origin/main after 40-review-r12.md" ]]; then
+    got="$got; full briefing after foreign merge: $scope"
+  fi
+  current="$mission_dir/40-review-r13.md"
+  publish_round junctions-full ''
+
+  if [ -z "$got" ]; then
+    printf 'checked\n'
+  else
+    printf '%s\n' "$got"
   fi
 )
-got="$(review_integration_briefing)"
-if [ "$got" = 'published head, delta, junctions and round instructions' ]; then
+got="$(review_integration_briefing)"; briefing_rc=$?
+if [[ "$got" == 'briefing checked'$'\n'* ]]; then
   pass 'review briefing names the integration commits'
+  got="${got#*$'\n'}"
 else
   fail 'review briefing names the integration commits' 'published head, delta, junctions and round instructions' "$got"
+fi
+if [ "$briefing_rc" = 0 ] && [ "$got" = checked ]; then
+  pass 'delta readiness requires every reviewed junction'
+else
+  fail 'delta readiness requires every reviewed junction' \
+    'both briefings deliver the two SHAs; readiness requires each result at the published round' "$got"
 fi
 
 # R16: exercise the exact approval, review and merge blocks with local Git and a recording gh.
