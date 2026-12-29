@@ -267,3 +267,4 @@
 - 2026-12-28 23:42 ·  · A reprodução da seção F3 de  retornou rc 1 em . Os três casos de valor configurado vazio consultaram o PR 7 e o FIX-7 sem fetch. Os retestes de R6, F1 e F2 passaram.
 - 2026-12-28 23:42 · `F3` · Corrige os identificadores da nota anterior. A reprodução da seção F3 de `30-handoff-qa.md` retornou rc 1 em `f33d70a277b9f65679f65c6346f6b39cf554301c`. Os três casos de valor configurado vazio consultaram o PR 7 e o FIX-7 sem fetch. Os retestes de R6, F1 e F2 passaram.
 - 2026-12-29 00:03 · `F3` · A reprodução e o teste novo ficaram vermelhos antes de 02948f9c. Depois, a reprodução passou nos cinco casos, o Check retornou 0 1 1 1 e a suíte passou nas 23 etapas. Saídas em /tmp/sdd-f3.NOPSdG/.
+- 2026-12-29 00:18 · `F3` · Reteste de QA em `0222e3b0943c64b5db10ab993eb02c93430a6cbb`. Check `0 1 1 1`, reprodução de F3 verde nos cinco casos e duas jornadas de R6 verdes. Evidência em `30-handoff-qa.md` e nas saídas de `/tmp/sdd-l8b-qa-close.TGwT76/`.
