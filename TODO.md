@@ -173,6 +173,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `docs/adr/0037-review-scope-and-merge-evidence.md:32` (`junctions`) — a ADR manda registrar o resultado de cada
   merge da base, e nada confere que o registro existe. Direção: exigir na rodada o SHA de cada junção elegível.
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
+  RESOLVED by 13b95c49e146549ac9f4d8ba8ddb2cd7240695da
 
 - [ ] **O `review-findings --resolve` responde "Fixed in" a um achado que só foi adiado** — `bin/sdd-worker:2090`
   (`review_reply_body`) — a resposta é fixa. No j0ruge/sdd_agents#646, três achados adiados foram respondidos como
