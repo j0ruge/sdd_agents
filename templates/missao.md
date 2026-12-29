@@ -8,7 +8,7 @@ aprovacao: <auto | humano-YYYY-MM-DD>
 risk_links: v1
 plan_readback: v1
 plan_anchors: v1
-adr: <none | TBD | docs/adr/NNNN-slug.md — allocate it with `sdd adr new --slug <s> --spec <este arquivo>`; sob ADR_CHECK=block o gate de PLAN recusa vazio, TBD e este placeholder>
+adr: <none | TBD | caminho de ADR ou lista de caminhos separados por vírgulas — aloque o primeiro com `sdd adr new --slug <s> --spec <este arquivo>`; sob ADR_CHECK=block o gate de PLAN recusa vazio, TBD e este placeholder>
 ddd: <aplicado | n/a>
 qa: <vazio, ou skipped quando o grill decide que o diff não chega ao usuário — só o literal skipped desvia a rota da QA; a justificativa vai nas Decisões do grill>
 kaizen_log: <vazio, ou skipped quando o K8 é ✗ com o humano — só o literal skipped dispensa a entrada do KAIZEN_LOG.md>
@@ -53,7 +53,10 @@ Qualquer ✗ → `aprovacao` fica vazio e o runner para pedindo aprovação huma
 | c | Plano passa no teste de autocontenção (sessão nova só com 00/01/checkpoint executa) | <✅/✗> | <como foi testado> |
 | d | Todo incremento do `checkpoint.md` tem Check executável (comando → esperado), vermelho no HEAD pelo `tests/check-checkpoint.sh --red` do kit | <✅/✗> | <contagem, rc do `--red` e rc de `tests/check-checkpoint.sh --risks <pasta-da-missão>`> |
 | e | `versao:` confirmada pelo humano (ou `JIRA_ENABLED=false`) | <✅/✗> | <valor / n/a> |
-| f | `adr:` é uma decisão — um caminho, ou o literal `none` (alocado por `sdd adr new`) | <✅/✗> | <qual ADR, ou por que `none`> |
+| f | `adr:` registra um ou mais caminhos de ADR, ou o literal `none` | <✅/✗> | <quais ADRs, ou por que `none`> |
+
+Para cada ADR adicional, use `sdd adr new --slug <s>`, preencha o `Spec:` com o caminho
+deste arquivo e acrescente o caminho do ADR ao campo `adr:`, separado por vírgula.
 
 ## Checklist kaizen (`kaizen-software`)
 

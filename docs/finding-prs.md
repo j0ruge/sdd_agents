@@ -40,6 +40,10 @@ Take the PRs in the order they will merge. For each one, on its branch, from the
    - `tests/check-todo.sh --anchors TODO.md` → `0 off target`;
    - `tests/check-todo.sh --findings-baseline TODO.md tests/health-baseline.txt` → `ok findings baseline matches the open count`;
    - `tests/check-todo.sh --check TODO.md --baseline origin/main` → `0 new shape violation(s)`.
+     The sensor measures the base TODO and its anchors in the base commit and the current ones
+     in the working tree. A historical anchor can reach a regular file through links resolved
+     entirely within the base commit. The sensor detects cycles during link expansion. A chain
+     can exceed forty links, and a directory link can recur after its target has resolved.
      The options keep this order: `--baseline` before `--check` is rc 96 (`unknown option`).
 5. **Commit the merge** with the two files, and push the branch (`git push`, no force).
 6. **Wait for the checks** of the new head. The kit's repository has no CI workflow; the checks
@@ -66,7 +70,9 @@ Then the next PR of the queue starts again from step 1, against the `main` this 
 
 A mission that fixes findings writes `RESOLVED by <hash>` in each item and leaves the ratchet
 where it was (the decided record "`RESOLVED by` does not let the ratchet go down in the mission
-that fixes"). Once the PR merges, run `sdd close <mission>` from a clean checkout to update
+that fixes"). If the fix removes or moves an anchored symbol, update the anchor in the fix commit
+to point to the replacement. The sensor checks anchors on resolved items until cleanup.
+Once the PR merges, run `sdd close <mission>` from a clean checkout to update
 the base and list proven resolutions for review. The command does not remove any item.
 
 1. Prove every hash with `git merge-base --is-ancestor <hash> origin/main` → rc 0. This kit

@@ -331,8 +331,9 @@ a target other than the kit. Leave `expected_config_hash` unset for the first la
 The preflight runs in the same checkout and with the same engine as the runner. The block hashes
 the mission config before preflight and checks that same hash immediately before launch. Only
 the launch receives the cap so the preflight suite does not inherit a delegated limit.
-A failed preflight stops before `sdd run`. For the kit under Codex, an exit code of zero must
-come with `TEST_CMD ran green`. After preflight, require the same run, lot and mission in `next`.
+A failed preflight stops before `sdd run`. For the kit under Codex, exit zero also requires
+`TEST_CMD ran green` or the resume warning for this mission with its pending F/R IDs and suite log.
+Keep the preflight output in the worker journal. After preflight, require the same run, lot and mission in `next`.
 Then `run-grant` checks `allows run` and budget against the same signed terms and returns the cap
 and signature digest. The grant compares the selected engine with the harness in the validated
 campaign copy. Preflight and the runner require that engine when loading the mission config.
@@ -351,8 +352,12 @@ printf '%s\n' "$preflight_output" >&2
 [ "$preflight_rc" = 0 ] || exit "$preflight_rc"
 if [ "$engine" = codex ] && [ "${kit_mission:-true}" != false ] &&
    ! grep -Eq '^  ok   TEST_CMD ran green \(.+\)$' <<< "$preflight_output"; then
-  printf '%s\n' 'sdd preflight did not report TEST_CMD ran green for the kit' >&2
-  exit 1
+  resume_pattern='^  warn  resume [a-z0-9-]+: TEST_CMD failed \(rc [1-9][0-9]*\); pending fixes: [FR][0-9]+( [FR][0-9]+)*; output: /.+$'
+  resume_warning="$(grep -E "$resume_pattern" <<< "$preflight_output")" || resume_warning=
+  if [[ "$resume_warning" != "  warn  resume $mission: "* || "$resume_warning" == *$'\n'* ]]; then
+    printf '%s\n' 'sdd preflight did not report a green suite or a resume warning for the selected kit mission' >&2
+    exit 1
+  fi
 fi
 next_verdict="$(sdd-worker next "$campaign_dir" 2>&1)" || { rc=$?; printf '%s\n' "$next_verdict" >&2; exit "$rc"; }
 [[ "${next_verdict%%$'\n'*}" == "run $lot $mission — "* ]] || { printf 'Run selection changed: %s\n' "$next_verdict" >&2; exit 1; }
@@ -490,6 +495,11 @@ Before each Codex model session, the runner verifies the signed delegation with
 `allow_unknown_cost: true` when signing the Codex delegation. If the signature, cost exception,
 or ordinary run authority fails verification, stop and return the diagnostic to the owner.
 Budget output reports the known subtotal and any reference API estimate separately.
+
+Before changing harness, check the delegation's `harness`, `exec_model` and `allow_unknown_cost`
+against the intended engine and verify the new signature. Match `PHASE_ENGINE` to the signed harness
+for the next preflight and launch. Review the agent copies with `sdd install` and, when needed,
+sync them with `sdd install --force` in the mission checkout before running under Claude.
 
 When a Codex run exits on a config change, only the runner's
 `Codex mission cap reduced … (config <hash>, phase <phase>)` diagnostic is a restart candidate.

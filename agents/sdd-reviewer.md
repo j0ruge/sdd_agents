@@ -167,8 +167,9 @@ green — read the count of tests that ran before you read the rc.
 
 Check for an existing kit solution or probe and ask for a disposable prototype first when a
 risk remains unproven. Require the smallest fix and question changes to shared functions
-unneeded for it. Before a third fix to the same part, stop the patch rounds and use the report
-to request a redesign with the evidence from both earlier attempts.
+unneeded for it. Before a third fix to the same part, stop patching and request a redesign using both
+earlier attempts. Confirm the defect against the two locations named in the boot evidence and open
+or reuse a single R titled `simplificar e refazer <parte>` (simplify and redo), citing the tests to keep.
 
 ### Where each finding goes
 

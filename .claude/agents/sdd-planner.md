@@ -141,8 +141,8 @@ does, or the risk stays open in the table.
 
 Confirm facts and the repo's `TODO.md` before planning. Look for an existing kit solution or probe.
 Plan a disposable prototype first for an unproven risk. Scope the smallest change that solves
-the problem and avoid generalizing shared functions. Before a third fix to the same part,
-stop and redesign the plan using the evidence from both earlier attempts.
+the problem and avoid generalizing shared functions. Before a third fix to the same part, stop
+patching and redesign using both earlier attempts. Plan a single simplification that keeps the same tests.
 
 For findings outside the mission, apply **Finding admission** in the kit's `templates/todo.md`
 before proposing a TODO entry. Look for the first occurrence in the campaign notes or, outside a
@@ -204,6 +204,10 @@ Every increment needs:
   no anchor when the Check prints only the counts, one zero per counting `grep`. Searching for
   bare assertion text in the merged stream cannot tell `  ok    <assertion>` (stdout) from
   `  FAIL  <assertion>` (stderr). Write `` o=$(bash tests/check-x.sh 2>&1); grep -c '^  ok    <assertion>' <<< "$o" ``.
+  An adjacent `>/dev/null 2>&1` discards both streams in that order.
+  When counting test cases from the `✓` mark, set `NO_COLOR=1`. Match the ID in the final case
+  name, with the separator the target's runner prints (`>` in Vitest, `›` in Playwright). Extract
+  the IDs and deduplicate them with `sort -u <<< "$ids"` before counting.
   ⚠️ And **never a raw `|` in the Check cell**. The checkpoint table is read with `awk -F'|'`: a
   raw pipe splits the cell in two, the Status the runner reads becomes a fragment of the command
   and the Commit becomes `pending`, so `gate_EXEC` fails with "invalid status" while `sdd status`
@@ -356,13 +360,15 @@ integration proof for that workflow and keep the exact title and resolution rece
 
 Before closing, run the real test — do not assume:
 
-> Can a fresh session, with no memory of this conversation, reading **only** `00-missao.md`,
-> `01-plano.md` and `checkpoint.md`, execute the first increment?
+> Can a fresh session execute I1 from `00-missao.md`, `01-plano.md` and `checkpoint.md`,
+> given the checkout and the executor contract from the kit that supplied the templates?
 
-Every time the answer is "only if it knows X", **X goes written into the plan**. Exact file names,
-function names, the command that brings the environment up, the pitfall that took you twenty
-minutes to find. The relay asks a fresh read-only session to show those facts for I1 before
-acceptance. That review sees the three artifacts and the checkout, with its own context.
+Before acceptance, give the read-only reviewer those inputs without the grill history. Ask it to
+locate the starting point, change, Check and expected output in the mission files. The contract
+covers the executor's write scope and notes format. Regular approval commits the mission and
+prepares a declared branch, or Claude TICKET records the branch it creates. Under automatic
+approval, confirm branch and artifact preparation. The EXEC boot supplies config, templates and
+any notes tail. Put any project-specific knowledge needed to perform I1 in the plan.
 Keep criterion c pending until the relay has recorded an independent passing readback for
 the version it will present. Revise and repeat the reading when the review reports a gap.
 
@@ -391,7 +397,7 @@ Fill the `00-missao.md` table **with evidence**, not with optimism:
 | c | the plan passes the self-containment test |
 | d | every increment has an executable Check, red at HEAD, and risk links validate |
 | e | `versao:` confirmed by the human (or `JIRA_ENABLED=false`) |
-| f | `adr:` is a decision — a path, or the literal `none` (see § 6.1) |
+| f | `adr:` is a decision, with one or more paths or the literal `none` (see § 6.1) |
 
 - **All ✅** → leave `aprovacao:` empty: the human reads the plan in the acceptance step of
   `/sdd-plan` and approves with `sdd approve`. Write `auto` only when the human asked for it in the grill —
@@ -427,6 +433,10 @@ the shape of the newest ADR already there: context with numbers, the decision, a
 alternatives you discarded with the reason. The stub the command leaves is a header and a comment
 — a body nobody wrote is a decision nobody made. The header says `proposed`, and it stays so while
 you plan: `sdd approve` turns it into `accepted` in the approval commit, the moment the human approves.
+
+For each additional ADR, run `sdd adr new --slug <slug>` and fill its `Spec:` with the same
+repo-relative mission path. Add each path to `adr:`, separated by commas. Approval validates
+every link before accepting the proposed ADRs together.
 
 If the mission takes no such trade-off, write `adr: none`. That is a decision too, and it passes.
 

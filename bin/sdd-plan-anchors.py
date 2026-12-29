@@ -244,7 +244,8 @@ def main():
     parser.add_argument("mission", type=Path)
     parser.add_argument("block", choices=("required", "optional"))
     parser.add_argument("stream", type=Path, nargs="?")
-    parser.add_argument("--approval-adr", nargs=3, metavar=("PATH", "STATUS_PREFIX", "PROPOSED"))
+    parser.add_argument("--approval-adr", nargs=3, action="append", default=[],
+                        metavar=("PATH", "STATUS_PREFIX", "PROPOSED"))
     parser.add_argument("--human-approval", action="store_true")
     argv = sys.argv[1:]
     command = []
@@ -271,8 +272,7 @@ def main():
                     raise ValueError(
                         f"{name}:{number}: choose an anchor outside the mission approval field that approval updates"
                     )
-        if args.approval_adr:
-            name, prefix, proposed = args.approval_adr
+        for name, prefix, proposed in args.approval_adr:
             name = (root / name).resolve(strict=True).relative_to(root).as_posix()
             if any(path == name for path, _ in anchors):
                 for number, line in enumerate(file_lines(read_regular(root / name)), 1):

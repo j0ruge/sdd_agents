@@ -61,6 +61,8 @@ forma é medida por `tests/check-todo.sh --check TODO.md --allow-empty`, do kit.
 > `RECURRED` do sobrevivente, como entrada nova (abaixo). Antes de registrar, leia os decididos e os
 > abertos: o que está nos decididos não volta, e o que está nos abertos ganha uma entrada na
 > `RECURRED`.
+> Se o conserto remover ou mover o símbolo da âncora, reapontar para o texto ou símbolo substituto
+> no commit do conserto. O sensor continua conferindo a âncora dos itens com `RESOLVED by`.
 >
 > **Onde vai o `RESOLVED by`.** No fim da última linha do corpo, ou dentro da linha `Fonte:` antes
 > do `— descoberto por`; nunca numa linha própria, que num item no teto vira a 9ª linha

@@ -492,6 +492,36 @@ assert_adr 'ADR with the back-link passes rc 0' "$M" 0 \
   '^  ok    docs/handoffs/20260101-good/00-missao\.md: adr: docs/adr/0012-good\.md — and that ADR points back' \
   check --mission 20260101-good
 
+# Each list member must be valid even when the other member is linked correctly.
+ADR_SET_MISSION=20260101-adr-set
+ADR_SET_FIRST=docs/adr/0051-set-first.md
+ADR_SET_SECOND=docs/adr/0052-set-second.md
+ADR_SET_SPEC="docs/handoffs/$ADR_SET_MISSION/00-missao.md"
+adr_file "$M" "${ADR_SET_FIRST##*/}" "$ADR_SET_SPEC"
+adr_file "$M" "${ADR_SET_SECOND##*/}" "$ADR_SET_SPEC"
+for bad_member in '' " , $ADR_SET_SECOND" "$ADR_SET_SECOND," "$ADR_SET_FIRST" "./$ADR_SET_FIRST" \
+  none TBD 'elsewhere/0052-set-second.md' 'docs/adr/../adr/0052-set-second.md' \
+  'docs/adr/0053-set-absent.md'; do
+  mission "$M" "$ADR_SET_MISSION" "$ADR_SET_FIRST, $bad_member"
+  assert_adr "ADR set rejects member '$bad_member'" "$M" 1 '^  FAIL ' \
+    check --mission "$ADR_SET_MISSION" --phase plan
+done
+mission "$M" "$ADR_SET_MISSION" "$ADR_SET_FIRST, $ADR_SET_SECOND"
+adr_file "$M" "${ADR_SET_SECOND##*/}" '@none@'
+assert_adr 'ADR set rejects a missing second back-link' "$M" 1 "FAIL +$ADR_SET_SECOND:.*Spec:" \
+  check --mission "$ADR_SET_MISSION" --phase exec
+adr_file "$M" "${ADR_SET_SECOND##*/}" "$ADR_SET_SPEC"
+assert_adr 'ADR set accepts the second valid back-link' "$M" 0 "ok +$ADR_SET_SPEC: adr: $ADR_SET_SECOND" \
+  check --mission "$ADR_SET_MISSION" --phase plan
+for spelled_root in . "$M/"; do
+  assert_adr "ADR set accepts --repo '${spelled_root/"$M"/<root>}'" "$M" 0 "ok +$ADR_SET_SPEC: adr: $ADR_SET_SECOND" \
+    check --repo "$spelled_root" --mission "$ADR_SET_MISSION" --phase plan
+done
+ln -s "${ADR_SET_SECOND##*/}" "$M/docs/adr/0053-set-link.md" || exit 1
+mission "$M" "$ADR_SET_MISSION" "$ADR_SET_FIRST, docs/adr/0053-set-link.md"
+assert_adr 'ADR set rejects a linked member with a valid back-link' "$M" 1 '0053-set-link.md.*symbolic link' \
+  check --mission "$ADR_SET_MISSION" --phase plan
+
 # The other dialect, read by the same rule: the pilot target writes the link as a bold list item.
 # Written twice, this file would go on passing the day one spelling stopped being understood.
 mission "$M" 20260101-dialect docs/adr/0013-dialect.md

@@ -5949,6 +5949,92 @@ else
        "$APPROVE_EXTERNAL_OUT"
 fi
 
+approval_adr_set_probe() (
+  local variant="$1" mission_arg="$2"
+  local repo="$SDD_STATE_FIX/approval-adr-set-$variant" dir="docs/handoffs/$AM"
+  local spec="$dir/00-missao.md" first=docs/adr/0001-first.md second=docs/adr/0002-second.md
+  local out rc head first_blob second_blob spec_blob index kind touched
+  mkdir -p "$repo/.sdd" "$repo/$dir" || exit 90
+  cp "$FIX/.sdd/config.sh" "$repo/.sdd/" && cp "$AMDIR/"*.md "$repo/$dir/" && cd "$repo" || exit 90
+  printf '\nADR_CHECK=block\n' >> .sdd/config.sh
+  sed -i 's/^adr:.*/adr: TBD/' "$spec"
+  git init -qb main && git config user.name Fixture && git config user.email fixture@example.com || exit 91
+  git add -A && git commit -qm 'approval ADR set fixture' || exit 91
+  head="$(git rev-parse HEAD)"
+  "$SDD" adr new --slug first --spec "$spec" || exit 92
+  rc=0
+  out="$("$SDD" adr new --slug second --spec "$spec" 2>&1)" || rc=$?
+  [[ $rc -ne 0 && $out == *'already declares'* && ! -e $second ]] || { printf '%s\n' "$out"; exit 92; }
+  "$SDD" adr new --slug second || exit 92
+  sed -i "s#^adr:.*#adr: $first, $second#" "$spec"
+  sed -i "s#\*\*Spec\*\*: TBD#**Spec**: $dir/01-plano.md#" "$second"
+  rc=0
+  out="$("$SDD" approve "$mission_arg" <<< y 2>&1)" || rc=$?
+  [[ $rc -eq 1 && $out == *"$second"*'points somewhere else'* ]]     || { printf 'wrong second backlink (rc %s): %s\n' "$rc" "$out"; exit 1; }
+  [[ $(git rev-parse HEAD) == "$head" ]] && grep -qx 'aprovacao:' "$spec"     && grep -qF -- '- **Status**: proposed (' "$first" \
+    && grep -qF -- '- **Status**: proposed (' "$second" || exit 1
+  sed -i "s#$dir/01-plano.md#$spec#" "$second"
+
+  for kind in staged untracked checkout anchor; do
+    case "$kind" in
+      staged) printf 'outside\n' > docs/adr/0003-extra.md; git add -- docs/adr/0003-extra.md ;;
+      untracked) printf 'outside\n' > docs/adr/0003-extra.md ;;
+      checkout)
+        printf '#!/usr/bin/env bash\nprintf "outside\\n" > docs/adr/0003-extra.md\n' > .git/hooks/post-checkout
+        chmod +x .git/hooks/post-checkout ;;
+      anchor)
+        printf '\n## Contexto verificado\n\n<!-- sdd:plan-anchors-v1 -->\nsdd:plan-anchor %s:3\n<!-- /sdd:plan-anchors-v1 -->\n'           "$second" >> "$dir/01-plano.md" ;;
+    esac
+    first_blob="$(git hash-object "$first")"
+    second_blob="$(git hash-object "$second")"
+    spec_blob="$(git hash-object "$spec")"
+    index="$(git hash-object .git/index)"
+    rc=0
+    out="$("$SDD" approve "$mission_arg" <<< y 2>&1)" || rc=$?
+    printf '%s (rc %s): %s\n' "$kind" "$rc" "$out"
+    [[ $rc -eq 1 && $(git rev-parse HEAD) == "$head" && $(git hash-object "$first") == "$first_blob"       && $(git hash-object "$second") == "$second_blob" && $(git hash-object "$spec") == "$spec_blob"       && ! -e $dir/04-ancoras-aprovadas.json ]] || exit 1
+    case "$kind" in
+      staged|untracked)
+        [[ $(git hash-object .git/index) == "$index" && $out == *'0003-extra.md'*'external changes'* ]] || exit 1
+        if [[ $kind == staged ]]; then git reset -q HEAD -- docs/adr/0003-extra.md || exit 1; fi
+        rm -- docs/adr/0003-extra.md ;;
+      checkout)
+        [[ $(git branch --show-current) == "missao/$AM" && $out == *'0003-extra.md'*'external changes'* ]] || exit 1
+        rm -- .git/hooks/post-checkout docs/adr/0003-extra.md ;;
+      anchor)
+        [[ $out == *"$second:3:"*'ADR status line'* ]] || exit 1
+        git restore -- "$dir/01-plano.md" ;;
+    esac || exit 1
+  done
+
+  out="$("$SDD" approve "$mission_arg" <<< y 2>&1)" || { printf '%s\n' "$out"; exit 1; }
+  touched="$(git show --format= --name-only HEAD)"
+  [[ $touched == "$first"$'\n'"$second"$'\n'"$spec"$'\n'"$dir/04-ancoras-aprovadas.json" ]] || exit 1
+  for kind in "$first" "$second"; do
+    out="$(git show "HEAD:$kind")" && grep -qF -- '- **Status**: accepted (' <<< "$out" || exit 1
+  done
+  out="$("$SDD" adr check --mission "$AM" --phase exec 2>&1)"     && [[ $out == *"adr: $first — and that ADR points back"* && $out == *"adr: $second — and that ADR points back"* ]] || exit 1
+  git rm -q -- "$second" || exit 1
+  out="$("$SDD" why "$AM" EXEC 2>&1)"
+  [[ $out == *"$second"*'does not exist'* ]] || { printf '%s\n' "$out"; exit 1; }
+)
+
+if APPROVE_ADR_SET_OUT="$(approval_adr_set_probe canonical "$AM")"; then
+  pass "approval covers the declared ADR set"
+else
+  fail "approval covers the declared ADR set" \
+       "both linked ADRs accepted together, and invalid links, out-of-scope changes and mutable anchors refused" \
+       "$APPROVE_ADR_SET_OUT"
+fi
+
+if APPROVE_ADR_ALIAS_OUT="$(approval_adr_set_probe slash "/$AM")"; then
+  pass "approval accepts slash-prefixed mission names with declared ADRs"
+else
+  fail "approval accepts slash-prefixed mission names with declared ADRs" \
+       "the slash form applies the same ADR link and scope checks and accepts both linked ADRs" \
+       "$APPROVE_ADR_ALIAS_OUT"
+fi
+
 plan_risk_probe() (
   local mission=20260102-risk-links dir out row approval rc plan crlf markup opening closing
   local -a format=()
@@ -8026,6 +8112,8 @@ printf 'MERGED\n' > "$FIX/.sdd/logs/close-pr-state"
 cat > "$FIX/.stub/gh" <<'STUB'
 #!/usr/bin/env bash
 [ "${1:-}" = "pr" ] && [ "${2:-}" = "view" ] || { echo "unexpected gh call: $*" >&2; exit 9; }
+if [ -n "${CLOSE_PR_CALLS:-}" ]; then printf '%s\n' "${3:-}" >> "$CLOSE_PR_CALLS"; fi
+[ -z "${CLOSE_EXPECTED_PR:-}" ] || [ "${3:-}" = "$CLOSE_EXPECTED_PR" ] || exit 9
 cat .sdd/logs/close-pr-state
 if [ "${4:-}" = --json ] && [ "${5:-}" = state,headRefOid ] && [ -f .sdd/logs/close-pr-head ]; then
   cat .sdd/logs/close-pr-head
@@ -8585,6 +8673,366 @@ CLOSE_NO_JIRA_SUM="$(md5sum "$FIX/close-findings.md")" || exit 1
 assert_eq "sdd close lists the real resolution and omits its quoted example" \
   "rc:0 base:1 example:0 unchanged:1" \
   "rc:$CLOSE_RC_OUT base:$(grep -Fxc -- "$CLOSE_BASE_ROW" <<< "$CLOSE_OUT") example:$(has "$CLOSE_OUT" 'Quoted resolution example') unchanged:$([ "$CLOSE_SUM" = "$CLOSE_NO_JIRA_SUM" ] && echo 1 || echo 0)"
+
+# The base is checked out in a stale primary checkout. Only the remote has the integrated TODO
+# and the second mission's PR handoff. The first close must leave both worktrees where they are.
+close_checkout_snapshot() {
+  local index
+  index="$(git -C "$1" rev-parse --path-format=absolute --git-path index)" || return 1
+  GIT_OPTIONAL_LOCKS=0 git -C "$1" rev-parse --abbrev-ref HEAD &&
+    git -C "$1" rev-parse HEAD &&
+    sha256sum "$index" &&
+    GIT_OPTIONAL_LOCKS=0 git -C "$1" status --porcelain --untracked-files=all &&
+    GIT_OPTIONAL_LOCKS=0 git -C "$1" diff HEAD --binary
+}
+close_cross_home="$CLOSE_REMOTE_DIR/cross-home"
+close_cross_work="$CLOSE_REMOTE_DIR/cross-mission"
+close_cross_peer="$CLOSE_REMOTE_DIR/cross-peer"
+close_cross_stale="$CLOSE_REMOTE_DIR/cross-stale"
+close_cross_remote="fixture/origin"
+close_cross_ref="refs/heads/close-cross-base"
+close_cross_id="20260102-remote-close"
+git clone -qs --no-checkout -b close-resolved-base "$FIX" "$close_cross_home" &&
+  git -C "$close_cross_home" checkout -qb "$CLOSE_HOME" "$CLOSE_START" &&
+  git -C "$close_cross_home" remote add "$close_cross_remote" "$CLOSE_REMOTE_DIR/origin.git" &&
+  git -C "$close_cross_home" config "branch.$CLOSE_HOME.remote" "$close_cross_remote" &&
+  git -C "$close_cross_home" config "branch.$CLOSE_HOME.merge" "$close_cross_ref" &&
+  git -C "$close_cross_home" worktree add -qb close-cross-mission "$close_cross_work" "$CLOSE_START" &&
+  git -C "$close_cross_home" worktree add -q --detach "$close_cross_peer" close-resolved-base || exit 1
+close_cross_pr="docs/handoffs/$close_cross_id/50-pr.md"
+close_cross_neighbor="docs/handoffs/$close_cross_id-neighbor/50-pr.md"
+close_cross_unpublished="docs/handoffs/20260102-remote/50-pr.md"
+mkdir -p "$close_cross_peer/${close_cross_neighbor%/*}" &&
+  cp "$MDIR/50-pr.md" "$close_cross_peer/$close_cross_neighbor" &&
+  cp "$MDIR/10-ticket.md" "$close_cross_peer/${close_cross_neighbor%/*}/10-ticket.md" &&
+  git -C "$close_cross_peer" add -- "${close_cross_neighbor%/*}" &&
+  git -C "$close_cross_peer" -c user.name=Fixture -c user.email=fixture@example.com commit -qm 'fixture: add the neighboring mission' || exit 1
+close_cross_neighbor_tip="$(git -C "$close_cross_peer" rev-parse HEAD)" || exit 1
+mkdir -p "$close_cross_peer/${close_cross_pr%/*}" &&
+  mkdir -p "$close_cross_peer/${close_cross_unpublished%/*}" &&
+  printf -- '---\npr_url: invalid\n---\n' > "$close_cross_peer/$close_cross_unpublished" &&
+  printf -- '---\nfase: PR\npr_url: https://github.com/fixture/repo/pull/8\n---\n' > "$close_cross_peer/$close_cross_pr" &&
+  printf -- '---\nissue: FIX-8\n---\n' > "$close_cross_peer/${close_cross_pr%/*}/10-ticket.md" &&
+  git -C "$close_cross_peer" add -- "${close_cross_pr%/*}" "$close_cross_unpublished" &&
+  git -C "$close_cross_peer" -c user.name=Fixture -c user.email=fixture@example.com commit -qm 'fixture: integrate the remote mission' &&
+  git -C "$close_cross_peer" push -q "$CLOSE_REMOTE_DIR/origin.git" "HEAD:$close_cross_ref" || exit 1
+close_cross_tip="$(git -C "$close_cross_peer" rev-parse HEAD)" || exit 1
+git clone -q --no-checkout -b "${close_cross_ref##*/}" "$CLOSE_REMOTE_DIR/origin.git" "$close_cross_stale" &&
+  git -C "$close_cross_stale" checkout -qb "$CLOSE_HOME" "$close_cross_neighbor_tip" &&
+  git -C "$close_cross_stale" branch -q --set-upstream-to="origin/${close_cross_ref##*/}" || exit 1
+for close_cross_checkout in "$close_cross_home" "$close_cross_work" "$close_cross_stale"; do
+  mkdir -p "$close_cross_checkout/.sdd/logs" &&
+    printf 'MERGED\n' > "$close_cross_checkout/.sdd/logs/close-pr-state" &&
+    printf '%s\n' "$CLOSE_PR_HEAD" > "$close_cross_checkout/.sdd/logs/close-pr-head" || exit 1
+done
+close_cross_home_before="$(close_checkout_snapshot "$close_cross_home")" || exit 1
+close_cross_work_before="$(close_checkout_snapshot "$close_cross_work")" || exit 1
+close_cross_want="$CLOSE_BASE_ROW"$'\n'"$CLOSE_SQUASH_ROW"
+close_cross_fails="$fails"
+
+close_cross_rc=0
+close_cross_out="$(cd "$close_cross_work" && CLOSE_EXPECTED_PR=https://github.com/fixture/repo/pull/7 "$SDD" close "$MISSION" 2>&1)" || close_cross_rc=$?
+assert_eq "close lists exactly the two proofs when the base is checked out elsewhere" \
+  "rc:0 occupied:1 fetched:$close_cross_tip
+$close_cross_want" \
+  "rc:$close_cross_rc occupied:$(has "$close_cross_out" 'could not return') fetched:$(git -C "$close_cross_work" rev-parse --verify "refs/remotes/$close_cross_remote/${close_cross_ref##*/}" 2>/dev/null)
+$(grep '^close-findings[.]md:' <<< "$close_cross_out")"
+assert_eq "close preserves the primary checkout and the mission worktree" \
+  "$close_cross_home_before"$'\n'"$close_cross_work_before" \
+  "$(close_checkout_snapshot "$close_cross_home")"$'\n'"$(close_checkout_snapshot "$close_cross_work")"
+
+git -C "$close_cross_home" remote set-url "$close_cross_remote" "$CLOSE_REMOTE_DIR/nowhere.git" || exit 1
+close_cross_rc=0
+close_cross_out="$(cd "$close_cross_work" && "$SDD" close "$MISSION" 2>&1)" || close_cross_rc=$?
+assert_eq "close refuses to list cached findings after a failed fetch" "rc:0 fetch:1 rows:0" \
+  "rc:$close_cross_rc fetch:$(has "$close_cross_out" 'could not fetch') rows:$(has "$close_cross_out" '^close-findings[.]md:')"
+close_cross_rc=0
+close_cross_out="$(cd "$close_cross_home" && "$SDD" close "$close_cross_id" 2>&1)" || close_cross_rc=$?
+assert_eq "close cannot look up a missing mission from a cached ref" "rc:1 fetch:1 missing:1 rows:0" \
+  "rc:$close_cross_rc fetch:$(has "$close_cross_out" 'could not fetch') missing:$(has "$close_cross_out" 'not found') rows:$(has "$close_cross_out" '^close-findings[.]md:')"
+git -C "$close_cross_home" remote set-url "$close_cross_remote" "$CLOSE_REMOTE_DIR/origin.git" || exit 1
+
+# The remote still serves the base when the refspec tracks only a different branch.
+git -C "$close_cross_home" config "remote.$close_cross_remote.fetch" \
+  "+refs/heads/aux:refs/remotes/$close_cross_remote/aux" || exit 1
+close_cross_rc=0
+close_cross_out="$(cd "$close_cross_work" && CLOSE_EXPECTED_PR=https://github.com/fixture/repo/pull/7 "$SDD" close "$MISSION" 2>&1)" || close_cross_rc=$?
+assert_eq "close lists resolved findings with an unmapped upstream across worktrees" \
+  "rc:0 occupied:1 base:1
+$close_cross_want
+$close_cross_home_before
+$close_cross_work_before" \
+  "rc:$close_cross_rc occupied:$(has "$close_cross_out" 'could not return') base:$(has "$close_cross_out" "reading resolved findings from fetched '$CLOSE_HOME' \(${close_cross_tip:0:12}\)")
+$(grep '^close-findings[.]md:' <<< "$close_cross_out")
+$(close_checkout_snapshot "$close_cross_home")
+$(close_checkout_snapshot "$close_cross_work")"
+git -C "$close_cross_home" config "remote.$close_cross_remote.fetch" \
+  "+refs/heads/*:refs/remotes/$close_cross_remote/*" || exit 1
+
+close_cross_rc=0
+close_cross_out="$(cd "$close_cross_home" && CLOSE_EXPECTED_PR=https://github.com/fixture/repo/pull/8 "$SDD" close "$close_cross_id" 2>&1)" || close_cross_rc=$?
+assert_eq "close finds the exact remote mission and fast-forwards the stale primary checkout" \
+  "rc:0 tip:$close_cross_tip
+$close_cross_want" \
+  "rc:$close_cross_rc tip:$(git -C "$close_cross_home" rev-parse HEAD)
+$(grep '^close-findings[.]md:' <<< "$close_cross_out")"
+if [ "$fails" = "$close_cross_fails" ]; then pass "close reads the fetched base across worktrees"; fi
+
+close_cross_calls="$CLOSE_REMOTE_DIR/close-stale.calls"
+close_stale_run() {
+  : > "$close_cross_calls"
+  close_cross_rc=0
+  close_cross_out="$(cd "${2:-$close_cross_stale}" && CLOSE_PR_CALLS="$close_cross_calls" \
+    "$SDD" close "$1" 2>&1)" || close_cross_rc=$?
+}
+close_cross_neighbor_url=https://github.com/fixture/repo/pull/7
+close_dated_fails="$fails"
+git -C "$close_cross_stale" remote set-url origin "$CLOSE_REMOTE_DIR/nowhere.git" || exit 1
+sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$close_cross_stale/.sdd/config.sh"
+printf 'done\n' > "$CLOSE_CTL"
+: > "$CLOSE_ACLI_LOG"
+close_stale_run "$close_cross_id"
+assert_eq "close rejects the neighboring mission after a failed exact fetch" \
+  "rc:1 fetch:1 unresolved:1 pr: jira:0 tip:$close_cross_neighbor_tip" \
+  "rc:$close_cross_rc fetch:$(has "$close_cross_out" 'could not fetch') unresolved:$(has "$close_cross_out" 'remote lookup is inconclusive.*use the full mission name') pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
+sed -i 's/^JIRA_ENABLED=true$/JIRA_ENABLED=false/' "$close_cross_stale/.sdd/config.sh"
+close_stale_run 'neighbor'
+assert_eq "close keeps a unique local slug available when the upstream is unreachable" \
+  "rc:0 calls:$close_cross_neighbor_url" "rc:$close_cross_rc calls:$(cat "$close_cross_calls")"
+close_stale_run "$close_cross_id-neighbor"
+assert_eq "close uses a local exact match when the upstream is unreachable" \
+  "rc:0 calls:$close_cross_neighbor_url" "rc:$close_cross_rc calls:$(cat "$close_cross_calls")"
+git -C "$close_cross_stale" branch -q --unset-upstream "$CLOSE_HOME" || exit 1
+sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$close_cross_stale/.sdd/config.sh"
+: > "$CLOSE_ACLI_LOG"
+close_stale_run "$close_cross_id-neigh"
+assert_eq "close refuses a dated abbreviation when no upstream is configured" \
+  "rc:1 full:1 pr: jira:0 tip:$close_cross_neighbor_tip" \
+  "rc:$close_cross_rc full:$(has "$close_cross_out" 'use the full mission name') pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
+sed -i 's/^JIRA_ENABLED=true$/JIRA_ENABLED=false/' "$close_cross_stale/.sdd/config.sh"
+git -C "$close_cross_stale" remote set-url origin "$CLOSE_REMOTE_DIR/origin.git" &&
+  git -C "$close_cross_stale" branch -q --set-upstream-to="origin/${close_cross_ref##*/}" || exit 1
+
+CLOSE_EXPECTED_PR=https://github.com/fixture/repo/pull/8 close_stale_run '20260102-remote'
+assert_eq "close refuses an exact fetched mission without a usable PR handoff" \
+  "rc:1 handoff:1 calls: tip:$close_cross_neighbor_tip" \
+  "rc:$close_cross_rc handoff:$(has "$close_cross_out" 'valid pr_url') calls:$(cat "$close_cross_calls") tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
+
+close_lookup_stub="$CLOSE_REMOTE_DIR/lookup-failure"
+close_lookup_git="$(command -v git)" || exit 1
+mkdir -p "$close_lookup_stub" || exit 1
+cat > "$close_lookup_stub/git" <<'STUB'
+#!/usr/bin/env bash
+if [ "${3:-}" = for-each-ref ] && [ "${@: -1}" = "${CLOSE_LOOKUP_NO_ENUM:-}" ]; then exit 128; fi
+if [ "${3:-}" = config ] && [ -n "${CLOSE_LOOKUP_CONFIG:-}" ] &&
+   [ "${@: -1}" = "$CLOSE_LOOKUP_KEY" ]; then
+  exec "$CLOSE_LOOKUP_GIT" -c "include.path=$CLOSE_LOOKUP_CONFIG" "$@"
+fi
+if [ "${3:-}" = fetch ] && [ -n "${CLOSE_LOOKUP_FETCHES:-}" ]; then
+  printf 'fetch\n' >> "$CLOSE_LOOKUP_FETCHES"
+fi
+if [ "${3:-}" = ls-tree ] && [[ "${@: -1}" == ":(literal)$CLOSE_LOOKUP_PATH" ]]; then exit 128; fi
+exec "$CLOSE_LOOKUP_GIT" "$@"
+STUB
+chmod +x "$close_lookup_stub/git" || exit 1
+
+close_lookup_config="$CLOSE_REMOTE_DIR/malformed-config"
+close_lookup_fetches="$CLOSE_REMOTE_DIR/lookup-fetch.calls"
+printf '[branch\n' > "$close_lookup_config"
+sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$close_cross_stale/.sdd/config.sh"
+close_lookup_fails="$fails"
+for close_lookup_key in remote merge; do
+  : > "$CLOSE_ACLI_LOG"
+  : > "$close_lookup_fetches"
+  LC_ALL=C PATH="$close_lookup_stub:$PATH" CLOSE_LOOKUP_GIT="$close_lookup_git" \
+    CLOSE_LOOKUP_CONFIG="$close_lookup_config" CLOSE_LOOKUP_FETCHES="$close_lookup_fetches" \
+    CLOSE_LOOKUP_KEY="branch.$CLOSE_HOME.$close_lookup_key" close_stale_run "$close_cross_id"
+  assert_eq "close stops before fetch and queries when reading the upstream $close_lookup_key fails" \
+    "rc:1 config:1 unresolved:1 fetch:0 pr: jira:0 tip:$close_cross_neighbor_tip" \
+    "rc:$close_cross_rc config:$(has "$close_cross_out" 'bad config line') unresolved:$(has "$close_cross_out" 'remote lookup is inconclusive') fetch:$(wc -l < "$close_lookup_fetches") pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
+done
+if [ "$fails" = "$close_lookup_fails" ]; then pass "close rejects an inconclusive upstream configuration lookup"; fi
+
+close_empty_fails="$fails"
+for close_empty_variant in remote merge first-merge; do
+  close_empty_key="branch.$CLOSE_HOME.${close_empty_variant#first-}"
+  close_empty_original="$(git -C "$close_cross_stale" config --get "$close_empty_key")" || exit 1
+  git -C "$close_cross_stale" config "$close_empty_key" '' || exit 1
+  if [ "$close_empty_variant" = first-merge ]; then
+    git -C "$close_cross_stale" config --add "$close_empty_key" "$close_empty_original" || exit 1
+  fi
+  : > "$CLOSE_ACLI_LOG"
+  : > "$close_lookup_fetches"
+  PATH="$close_lookup_stub:$PATH" CLOSE_LOOKUP_GIT="$close_lookup_git" \
+    CLOSE_LOOKUP_FETCHES="$close_lookup_fetches" close_stale_run "$close_cross_id"
+  assert_eq "close stops before fetch and queries with an empty $close_empty_variant" \
+    "rc:1 unresolved:1 fetch:0 pr: jira:0 tip:$close_cross_neighbor_tip" \
+    "rc:$close_cross_rc unresolved:$(has "$close_cross_out" 'remote lookup is inconclusive') fetch:$(wc -l < "$close_lookup_fetches") pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
+  git -C "$close_cross_stale" config --replace-all "$close_empty_key" "$close_empty_original" || exit 1
+done
+if [ "$fails" = "$close_empty_fails" ]; then pass "close rejects empty configured upstream values"; fi
+sed -i 's/^JIRA_ENABLED=true$/JIRA_ENABLED=false/' "$close_cross_stale/.sdd/config.sh"
+
+PATH="$close_lookup_stub:$PATH" CLOSE_LOOKUP_GIT="$close_lookup_git" \
+  CLOSE_LOOKUP_PATH="${close_cross_pr%/*}" CLOSE_EXPECTED_PR=https://github.com/fixture/repo/pull/9 \
+  close_stale_run "$close_cross_id"
+assert_eq "close refuses to use an abbreviation when the fetched tree cannot be inspected" \
+  "rc:1 inspect:1 calls: tip:$close_cross_neighbor_tip" \
+  "rc:$close_cross_rc inspect:$(has "$close_cross_out" 'could not inspect') calls:$(cat "$close_cross_calls") tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
+
+close_cross_exact_url=https://github.com/fixture/repo/pull/8
+close_r6_acli="$CLOSE_REMOTE_DIR/r6-acli"
+cat > "$close_r6_acli" <<'STUB'
+#!/usr/bin/env bash
+[ "$1 $2 $3 $4" = 'jira workitem search --jql' ] || exit 9
+printf '%s\n' "$5" >> "$CLOSE_R6_JIRA_CALLS"
+case "$5" in
+  'key = FIX-8 AND statusCategory = Done') printf '%s\n' '[{"key":"FIX-8"}]' ;;
+  'key = SQ-108 AND statusCategory = Done') printf '%s\n' '[{"key":"SQ-108"}]' ;;
+  *) exit 9 ;;
+esac
+STUB
+chmod +x "$close_r6_acli" || exit 1
+
+close_selection_fails="$fails"
+for close_variant in unmapped missing-local broken-local no-remote no-merge local; do
+  close_variant_repo="$CLOSE_REMOTE_DIR/close-$close_variant"
+  git clone -q --no-checkout -b "${close_cross_ref##*/}" "$CLOSE_REMOTE_DIR/origin.git" "$close_variant_repo" &&
+    git -C "$close_variant_repo" checkout -qb "$CLOSE_HOME" "$close_cross_neighbor_tip" &&
+    git -C "$close_variant_repo" branch -q --set-upstream-to="origin/${close_cross_ref##*/}" &&
+    git -C "$close_variant_repo" config remote.origin.fetch '+refs/heads/aux:refs/remotes/origin/aux' &&
+    git -C "$close_variant_repo" update-index --assume-unchanged .sdd/config.sh &&
+    sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$close_variant_repo/.sdd/config.sh" &&
+    mkdir -p "$close_variant_repo/.sdd/logs" &&
+    printf 'MERGED\n' > "$close_variant_repo/.sdd/logs/close-pr-state" || exit 1
+
+  close_variant_rc=0 close_variant_pr="$close_cross_exact_url" close_variant_jira=FIX-8
+  close_variant_no_enum='' close_variant_full=0
+  case "$close_variant" in
+    missing-local|broken-local)
+      git -C "$close_variant_repo" checkout -qb close-working &&
+        git -C "$close_variant_repo" update-ref -d "refs/heads/$CLOSE_HOME" || exit 1
+      if [ "$close_variant" = broken-local ]; then
+        printf 'invalid ref\n' > "$close_variant_repo/.git/refs/heads/$CLOSE_HOME" || exit 1
+        close_variant_rc=1 close_variant_pr='' close_variant_jira='' close_variant_full=1
+      else
+        close_variant_no_enum="refs/heads/$CLOSE_HOME"
+      fi ;;
+    no-remote|no-merge)
+      git -C "$close_variant_repo" config --unset "branch.$CLOSE_HOME.${close_variant#no-}" || exit 1
+      close_variant_rc=1 close_variant_pr='' close_variant_jira='' close_variant_full=1 ;;
+    local)
+      git -C "$close_variant_repo" config "branch.$CLOSE_HOME.remote" . || exit 1
+      close_variant_rc=1 close_variant_pr='' close_variant_jira='' close_variant_full=1 ;;
+  esac
+  close_variant_query=''
+  if [ -n "$close_variant_jira" ]; then close_variant_query="key = $close_variant_jira AND statusCategory = Done"; fi
+  close_variant_tip="$close_cross_neighbor_tip"
+  if [ "$close_variant" = unmapped ]; then close_variant_tip="$close_cross_tip"; fi
+  close_variant_calls="$CLOSE_REMOTE_DIR/close-variant-jira.calls"
+  : > "$close_variant_calls"
+  PATH="$close_lookup_stub:$PATH" CLOSE_LOOKUP_GIT="$close_lookup_git" \
+    CLOSE_LOOKUP_NO_ENUM="$close_variant_no_enum" SDD_ACLI_BIN="$close_r6_acli" \
+    CLOSE_R6_JIRA_CALLS="$close_variant_calls" close_stale_run "$close_cross_id" "$close_variant_repo"
+  assert_eq "close selects by upstream configuration ($close_variant)" \
+    "rc:$close_variant_rc full:$close_variant_full pr:$close_variant_pr jira:$close_variant_query tip:$close_variant_tip" \
+    "rc:$close_cross_rc full:$(has "$close_cross_out" 'use the full mission name') pr:$(cat "$close_cross_calls") jira:$(cat "$close_variant_calls") tip:$(git -C "$close_variant_repo" rev-parse HEAD)"
+done
+if [ "$fails" = "$close_selection_fails" ]; then pass "close distinguishes an unmapped upstream from no upstream"; fi
+
+close_stale_run "/$close_cross_id/"
+assert_eq "close resolves the exact fetched mission before local abbreviations" \
+  "rc:0 tip:$close_cross_tip calls:$close_cross_exact_url" \
+  "rc:$close_cross_rc tip:$(git -C "$close_cross_stale" rev-parse HEAD) calls:$(cat "$close_cross_calls")"
+sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$close_cross_stale/.sdd/config.sh"
+: > "$CLOSE_ACLI_LOG"
+close_stale_run "$close_cross_id-neigh"
+assert_eq "close refuses a dated abbreviation after confirming exact absence on the base" \
+  "rc:1 full:1 pr: jira:0 tip:$close_cross_tip" \
+  "rc:$close_cross_rc full:$(has "$close_cross_out" 'use the full mission name') pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
+sed -i 's/^JIRA_ENABLED=true$/JIRA_ENABLED=false/' "$close_cross_stale/.sdd/config.sh"
+if [ "$fails" = "$close_dated_fails" ]; then pass "close requires the full mission name for a dated name"; fi
+
+close_incomplete_fails="$fails"
+close_date="${close_cross_id%%-*}"
+close_incomplete_repo="$CLOSE_REMOTE_DIR/close-no-remote"
+# Keep the neighboring mission as the only candidate for partial dates in this checkout.
+mkdir -p "$close_incomplete_repo/close-handoffs" &&
+  cp -r "$close_incomplete_repo/${close_cross_neighbor%/*}" "$close_incomplete_repo/close-handoffs/" &&
+  printf 'HANDOFF_DIR=close-handoffs\n' >> "$close_incomplete_repo/.sdd/config.sh" || exit 1
+for close_incomplete in "$close_date" "$close_date-" "${close_date:4}" "${close_date:0:1}"; do
+  : > "$CLOSE_ACLI_LOG"
+  close_stale_run "$close_incomplete" "$close_incomplete_repo"
+  assert_eq "close refuses incomplete date input ($close_incomplete)" \
+    "rc:1 full:1 pr: jira:0 tip:$close_cross_neighbor_tip" \
+    "rc:$close_cross_rc full:$(has "$close_cross_out" 'use the full mission name') pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_incomplete_repo" rev-parse HEAD)"
+done
+if [ "$fails" = "$close_incomplete_fails" ]; then pass "close rejects incomplete date-prefixed names before local lookup"; fi
+
+close_stale_run 'remote-close'
+assert_eq "close rejects an ambiguous abbreviation before looking up a PR" \
+  "rc:1 ambiguous:1 calls:" "rc:$close_cross_rc ambiguous:$(has "$close_cross_out" 'is ambiguous') calls:$(cat "$close_cross_calls")"
+
+# The competing ref contains the same mission with a different PR and is also a valid fast-forward.
+close_race_repo="$CLOSE_REMOTE_DIR/close-race"
+close_multi_repo="$CLOSE_REMOTE_DIR/close-multiple-merge-refs"
+close_race_stub="$CLOSE_REMOTE_DIR/competing-fetch"
+close_race_tmp="$CLOSE_REMOTE_DIR/race-tmp"
+close_race_calls="$CLOSE_REMOTE_DIR/race-pr.calls"
+close_race_fetches="$CLOSE_REMOTE_DIR/race-fetch.calls"
+close_race_tracking="refs/remotes/origin/${close_cross_ref##*/}"
+mkdir -p "$close_race_stub" "$close_race_tmp" || exit 1
+printf -- '---\npr_url: https://github.com/fixture/repo/pull/9\n---\n' > "$close_cross_peer/$close_cross_pr"
+git -C "$close_cross_peer" add -- "$close_cross_pr" &&
+  git -C "$close_cross_peer" -c user.name=Fixture -c user.email=fixture@example.com commit -qm 'fixture: competitor has another PR' &&
+  git -C "$CLOSE_REMOTE_DIR/origin.git" fetch -q "$close_cross_peer" HEAD:refs/heads/close-competitor || exit 1
+close_race_other="$(git -C "$close_cross_peer" rev-parse HEAD)" || exit 1
+for close_checkout in "$close_race_repo" "$close_multi_repo"; do
+  git clone -q --no-checkout -b "${close_cross_ref##*/}" "$CLOSE_REMOTE_DIR/origin.git" "$close_checkout" &&
+    git -C "$close_checkout" checkout -qb "$CLOSE_HOME" "$close_cross_neighbor_tip" &&
+    git -C "$close_checkout" branch -q --set-upstream-to="origin/${close_cross_ref##*/}" &&
+    mkdir -p "$close_checkout/.sdd/logs" &&
+    printf 'MERGED\n' > "$close_checkout/.sdd/logs/close-pr-state" &&
+    printf '%s\n' "$CLOSE_PR_HEAD" > "$close_checkout/.sdd/logs/close-pr-head" || exit 1
+done
+
+git -C "$close_multi_repo" config --add "branch.$CLOSE_HOME.merge" refs/heads/close-competitor || exit 1
+close_multi_upstream="$(git -C "$close_multi_repo" rev-parse --symbolic-full-name "$CLOSE_HOME@{upstream}")" || exit 1
+close_multi_calls="$CLOSE_REMOTE_DIR/multiple-merge-refs.calls"
+: > "$close_multi_calls"
+close_multi_rc=0
+close_multi_out="$(cd "$close_multi_repo" && CLOSE_PR_CALLS="$close_multi_calls" CLOSE_EXPECTED_PR='' \
+  "$SDD" close "$close_cross_id" 2>&1)" || close_multi_rc=$?
+assert_eq "close follows the upstream with multiple configured merge refs" \
+  "rc:0 upstream:$close_race_tracking pr:$close_cross_exact_url tip:$close_cross_tip ff:1" \
+  "rc:$close_multi_rc upstream:$close_multi_upstream pr:$(cat "$close_multi_calls") tip:$(git -C "$close_multi_repo" rev-parse HEAD) ff:$(has "$close_multi_out" 'fast-forwarded')"
+
+# Replace both shared fetch results before close can read the OID.
+cat > "$close_race_stub/git" <<'STUB'
+#!/usr/bin/env bash
+if [ "${3:-}" = fetch ]; then
+  "$CLOSE_LOOKUP_GIT" "$@" || exit $?
+  "$CLOSE_LOOKUP_GIT" -C "$2" fetch --quiet --no-tags origin \
+    "+refs/heads/close-competitor:$CLOSE_RACE_TRACKING" || exit $?
+  "$CLOSE_LOOKUP_GIT" -C "$2" rev-parse --verify FETCH_HEAD >> "$CLOSE_RACE_FETCHES"
+  exit $?
+fi
+exec "$CLOSE_LOOKUP_GIT" "$@"
+STUB
+chmod +x "$close_race_stub/git" || exit 1
+: > "$close_race_calls"
+: > "$close_race_fetches"
+close_race_rc=0
+close_race_out="$(cd "$close_race_repo" && PATH="$close_race_stub:$PATH" TMPDIR="$close_race_tmp" \
+  CLOSE_LOOKUP_GIT="$close_lookup_git" CLOSE_RACE_TRACKING="$close_race_tracking" \
+  CLOSE_RACE_FETCHES="$close_race_fetches" CLOSE_PR_CALLS="$close_race_calls" CLOSE_EXPECTED_PR='' \
+  "$SDD" close "$close_cross_id" 2>&1)" || close_race_rc=$?
+assert_eq "close uses the base fetched by this invocation with competing fetches" \
+  "rc:0 races:$close_race_other tracking:$close_race_other pr:$close_cross_exact_url tip:$close_cross_tip ff:1" \
+  "rc:$close_race_rc races:$(cat "$close_race_fetches") tracking:$(git -C "$close_race_repo" rev-parse "$close_race_tracking") pr:$(cat "$close_race_calls") tip:$(git -C "$close_race_repo" rev-parse HEAD) ff:$(has "$close_race_out" 'fast-forwarded')"
+assert_eq "close removes its temporary fetch ref and reservation" \
+  "refs: files:" \
+  "refs:$(git -C "$close_race_repo" for-each-ref --format='%(refname)' refs/sdd/close) files:$(find "$close_race_tmp" -name 'sdd-close-*' -print)"
 
 git -C "$FIX" branch -q --unset-upstream "$CLOSE_HOME" || exit 1
 sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$FIX/.sdd/config.sh"

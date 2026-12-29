@@ -144,6 +144,20 @@ bound. L6 of the 2026-09-03
 audit — before it the kit had zero notification sites, and the human learned the line had stopped
 by watching `tail -F`. The key is documented in `config/schema.md`.
 
+### Preflight on a resumed mission
+
+Preflight identifies a resume when the current branch matches exactly one mission under
+`HANDOFF_DIR` and that mission's `pipeline.log` records a phase session. A resume with a failing
+`TEST_CMD` may proceed when its checkpoint has a `pending` or `doing` F/R increment. The warning
+names the mission, exit status, increment IDs and suite log. On a dirty resume, preflight reports
+the path count and the first ten paths. The next phase receives the remaining worktree changes
+as session leftovers. The EXEC gate still requires a green suite after the fixes and the worker's
+review suite requires a clean checkout. Initial launches keep the clean-tree and suite checks,
+including the existing scaffold warning for targets that still need a manifest.
+
+Preflight requires installed, matching agent copies under Claude. Codex reads the kit's agent
+sources and warns when an installed Claude copy differs, with the command to sync it.
+
 ### When gates reuse a green suite
 
 During one real `sdd run` of a kit mission, the EXEC, QA and REVIEW gates can use the last
@@ -183,8 +197,8 @@ A mission whose `branch:` is `DEFAULT_BRANCH` and whose frontmatter carries `kai
 anything but `skipped` is refused too (`k8_base_refusal`, read again by `gate_DOCS` for a forced
 `--phase`): on the base branch there is no range to read the `KAIZEN_LOG.md` entry in. Without the
 key the mission passes, and its entry is not read (declared residue).
-With `ADR_CHECK=block`, the mission's `adr:` is also a **decision**: a path to a real ADR whose
-`Spec:` line points back at `00-missao.md`, or the literal `none`. Empty, `TBD` and the untouched
+With `ADR_CHECK=block`, the mission's `adr:` is also a **decision**: one or more comma-separated
+ADR paths, each with a `Spec:` line pointing back at `00-missao.md`, or the literal `none`. Empty, `TBD` and the untouched
 template placeholder all stall here, and the reason names `sdd adr new --slug <s> --spec <path>`.
 
 **Why the ADR refusal lands in PLAN and nowhere else.** `TBD` means "the human has not decided
@@ -223,6 +237,10 @@ branches. That mode checks the marker and links together. If a linked checkpoint
 columns, the diagnostic identifies the row and calls out the ban on pipes in Check cells, including
 escaped pipes. Plans already approved without the marker retain their legacy format.
 
+In a Check, adjacent `>/dev/null 2>&1` discards both streams in that order. A `✓` anchor
+matches passing lines. Set `NO_COLOR=1` and count distinct IDs from final case names when
+the expected value counts cases.
+
 Each increment's `Where` field names the writable paths and the responsible phase. For a protected
 destination under `.claude/`, name the path and the person authorized to apply the proposal from
 the PR. Name a file in the mission folder where EXEC can write and check the proposed text. The
@@ -233,8 +251,8 @@ For another protected destination, confirm an authorized route in the grill befo
 **And that explicit approval is a command, not a hand edit.** `sdd approve <mission>` prints what is
 being approved — the title, the PLAN-AUTO evidence, the increments, the open questions — asks
 `[y/N]`, and only on an explicit yes switches to the branch `00-missao.md` declares, writes
-`aprovacao: humano-<date>` and commits **the mission directory** — plus the file `adr:` names, when
-it is a path, with the `proposed` status `sdd adr new` wrote turned into `accepted` (an ADR whose
+`aprovacao: humano-<date>` and commits **the mission directory** and the ADR files it declares,
+with each `proposed` status turned into `accepted` (an ADR whose
 status says anything else is committed as it is).
 It never opens a session: approving is the one decision in the pipeline that has to come from
 outside it. `N` and a bare Enter are answers and exit 0; when not a single character reaches the
@@ -243,8 +261,10 @@ writes nothing, because rc 0 there read exactly like a human who typed N. Whenev
 refusal that does not carry its remedy sends the human back to typing `humano-YYYY-MM-DD` into the
 frontmatter by hand — which is the failure the command exists to end.
 
-Before asking for confirmation and again after entering the mission branch, the command checks
-for changes outside the mission directory and its declared ADR. See [approval refusals in the
+Before asking for confirmation and again after entering the mission branch, the command validates
+all ADR paths in a list and checks for changes outside the mission directory and the declared
+files. A mission name with a leading slash uses the same repository-relative path for ADR
+backlinks and approval scope. Approval also refuses anchors on status lines it would update. See [approval refusals in the
 PLAN-only guide](plan-only.md#per-mission) for which paths are listed and how to retry.
 The planner puts proposed TODO entries in the plan until the mission branch exists. The operator
 presents them at approval and records them in the TODO on the mission branch. On YES, approval
@@ -257,9 +277,13 @@ its own next change, with no human in the room. The premise `auto` rests on is f
 gate stalls the mission with `run 'sdd approve <mission>'` however the field got filled. The human
 closes it with `sdd approve <mission>`, which switches to the branch `00-missao.md` declares
 (`ensure_mission_branch`, the same definition `sdd run` uses), writes `humano-<date>` and commits
-the whole mission directory there — plus the file `adr:` names, when it is a path. This is
+the whole mission directory there along with its declared ADR files. This is
 `gate_KAIZEN`'s "the loop never approves its own plan" enforced a second time, at the gate
 `sdd run` actually asks.
+
+For an independent plan readback, use the three draft artifacts, the checkout and the executor
+contract from the kit that supplied the templates. Apply the documented approval, TICKET and boot
+guarantees when locating the starting point, change, Check and expected result of I1.
 
 ### TICKET — skipped when there is no JIRA
 
@@ -286,6 +310,15 @@ field existed.
 
 ### EXEC — one session per increment
 
+The EXEC, REVIEW and QA boots show up to five places with two distinct completed F/R fixes.
+Git hunk headings approximate the location. Confirm both commits before opening or reusing a
+single simplification for a confirmed new defect there. The executor removes the earlier patches,
+covers the missing case and keeps the tests that proved the earlier fixes.
+
+With `CODEX_TEST_LOOPBACK=on`, Codex EXEC records the names of tests that failed solely because
+the session denied local sockets. The EXEC gate still requires the full suite with loopback after
+the last increment. Other failures follow the regular EXEC rules.
+
 Every new `sdd approve` commits an anchor receipt. Plans marked `plan_anchors: v1`
 require the local anchor block. A draft without the marker still needs the block
 when its verified context cites local file lines. A draft without local line
@@ -306,9 +339,8 @@ can change the files that the plan authorized. Previously approved plans keep th
 **Passes when:** every row of `checkpoint.md` is `done`; each `done` has a hash that really exists
 in the `git log` and is reachable from HEAD; `TEST_CMD` exits 0; and `20-handoff-exec.md` exists.
 With `ADR_CHECK=block` it re-reads the mission's `adr:`, and what it asks for is **drift**: PLAN
-already refused an undecided one, so what reaches here is a mission whose ADR was on disk when the
-human approved the plan. This asks whether it still is — an ADR deleted or renamed after approval
-stops the line instead of leaving the pipeline building against a decision that no longer exists.
+already checked every declared ADR, so EXEC verifies that each file and back-link is still present.
+Deleting or renaming any declared ADR after approval stops the line.
 
 **A `TEST_CMD` that did not run is not a red suite.** Exit 126 or 127 is the shell saying the
 command could not start (no execute bit, no such file), and a linked worktree is born without the
@@ -862,6 +894,11 @@ and remove nothing (ADR 0021 §4). The refusal names its own remedy —
 line without naming the command sends the operator to run the fast suite, watch it go green, and
 conclude the runner is lying.
 
+The default health report also reminds operators to check third-party versions when the last
+recorded review is at least 30 days old or its date cannot be verified. It reads local Git history
+and leaves the health verdict to the existing checks. See [Credits](../README.md#credits) for the
+inventory and review commit convention.
+
 The requirement is scoped by **artifact** (`tests/check-mutation.sh` exists under this root?) and
 never by the identity of the repository, so a target repo never meets it: the PR, and the `⛔`
 items when there are any. It is checked last so the likeliest message stays the one it already
@@ -1042,6 +1079,34 @@ The commit must be an ancestor of the base or, after a squash, of the locally av
 this mission's PR that the command confirmed as `MERGED`. Without a verified PR or a local head,
 only base ancestry counts. The command lists findings for review and never edits the file.
 
+When another worktree holds the base branch, `sdd close` keeps both checkouts in place. It
+reads the regular `TODO_FILE` blob from the commit returned by a successful bounded fetch
+for that branch and uses the same commit for the base ancestry proof. If the fetch fails,
+the command reports the failure and omits the list.
+
+The base fetch uses `branch.<base>.remote` and the first `branch.<base>.merge` entry
+in Git configuration. It fetches that ref explicitly, including when the remote's
+fetch refspec omits it or the local base ref is missing.
+Each fetch for the base captures its commit through a temporary ref unique to that invocation.
+When the lookup finds an exact mission, the fast-forward uses the same commit even if another
+fetch updates the shared fetch results in the meantime. Git configuration values containing
+newlines or an upstream change during the command can point the fetch at a different base.
+Selection by a full mission ID still requires an exact match. When another worktree holds the base,
+the listing can read from a different commit under these conditions and name the base in its proof.
+It only reports findings, so confirm the fix is in the base before removing an item.
+
+If the input starts with a digit, `sdd close` requires the full mission ID, including when the
+slug itself starts with a digit. Input without the `YYYYMMDD-slug` format stops the lookup before
+any fetch. Input in that format must match a mission exactly in the checkout or on the freshly
+fetched base, so a prefix such as `20261228-close` is refused after the fetch.
+An error reading either branch configuration key, an empty configured remote, or
+an empty first merge entry stops the lookup before any fetch. When the base lookup fails, has
+no remote upstream, or finds no exact match, the command asks for the full mission name before
+any PR or JIRA query. An unreadable fetched tree or an exact remote mission without a valid PR
+handoff also stops mission selection. For an exact match on the base, the command reads the PR
+and JIRA artifacts from the fetched commit. Inputs starting with a letter can use local slug
+lookup, which rejects ambiguous abbreviations.
+
 When a mission Check verifies the closure of a TODO item, keep the exact title, fix SHA,
 and committed resolution record in the mission evidence. The planner's recipe verifies the
 recorded link to the fix in Git, requires the marker on the live item while it remains present,
@@ -1068,8 +1133,13 @@ is the decision; this is how to use it.
 `ADR_DIR` on disk, in local and remote-tracking branches, or on disk in another worktree of the
 same repository. It allocates the next number without filling gaps and reports the source when
 the maximum comes from outside the checkout. The exclusive create protects the destination file
-in that checkout. It does not serialize concurrent allocations across worktrees or see branches
-only present on another machine. See [ADR 0025](adr/0025-ids-across-refs-and-the-second-proof-of-a-resolution.md).
+in that checkout. An exclusive lock in the Git common directory serializes allocations across the
+worktrees of the clone. Branches only present on another machine stay unseen. See [ADR 0025](adr/0025-ids-across-refs-and-the-second-proof-of-a-resolution.md).
+
+`sdd adr new --spec` refuses a mission that already declares an ADR. To add another, allocate it
+with `sdd adr new --slug <slug>`, write its `Spec:` backlink and append its path to `adr:` on the same
+line, separated by a comma. Use each canonical path inside `ADR_DIR` once. Approval checks every
+link before committing the mission and the declared ADRs together. [ADR 0042](adr/0042-mission-approval-and-close.md).
 
 **One grammar, two dialects.** The rule is a KEY on a line, never a section:
 `^(- )?(\*\*)?(ADR|Spec)(\*\*)?:`. That reads `Spec: <path>` and `- **Spec**: <path>` the same
@@ -1077,7 +1147,7 @@ way, so a repo already writing either keeps writing it. The **id comes from the 
 `NNNN-slug.md` — because the two dialects disagree about the title (`# 0007 — x` here,
 `# ADR 0007 — x` elsewhere) and agree about the name.
 
-**One pair, both directions.** The mission's frontmatter carries `adr: <path | none>`; the ADR
+The mission's frontmatter carries `adr: <path>`, `adr: <path>, <path>`, or `adr: none`. Each ADR
 carries `Spec: <path back to 00-missao.md>`. A spec in a SpecKit tree carries `**ADR**: <path>`
 instead, and the ADR points back at the `spec.md`. One direction proves nothing: an `adr:` pointing
 at a real file is satisfied by *every* real file.
@@ -1602,7 +1672,7 @@ The override is unavailable for Codex or delegated campaign sessions.
 Plus `<PHASE>-<ts>.err` for the session's stderr. The journal is **ephemeral by contract**: `.sdd/logs/` is in the
 `.gitignore` that `sdd install` writes, and the durable record of what happened is the committed
 handoffs. If it moved back into the committed tree it would dirty `git status` — and a dirty tree
-fails `sdd preflight`. (`gate_REVIEW` refuses only a dirty round report, `checkpoint.md`,
+fails `sdd preflight` on an initial launch. (`gate_REVIEW` refuses only a dirty round report, `checkpoint.md`,
 `checkpoint-notas.md` or backlog — `TODO_FILE` and `tests/health-baseline.txt`, the
 `HAT_WRITES_BASE` every hat declares —, and `gate_DOCS` an uncommitted `45-docs.md`, since issue 115
 scoped them.)
@@ -1658,9 +1728,9 @@ green, with nothing uncommitted before it, and HEAD and the clean tree are still
 prompt is written, the boots of EXEC, QA and REVIEW name the commit and the log
 (`green_suite_note`). The three hats take that run as their baseline. Every gate still runs
 `TEST_CMD` itself. A retry that resumes a session gets another prompt. Git status omits
-ignored files. The QA and REVIEW boots also list up to five locations shared by two or more
-completed fix items, with their IDs and approximate Git hunk names, to prompt a look at what
-the prior fixes had in common.
+ignored files. The EXEC, QA and REVIEW boots also list up to five locations shared by two or more
+completed fix items, with their IDs and approximate Git hunk names. See
+[EXEC](#exec--one-session-per-increment) for the single simplification they lead to.
 
 A mission started before the split keeps its notes inside `checkpoint.md` and is never migrated:
 the presence of the sibling file is the whole switch. `sdd boot <mission> <PHASE>` prints the

@@ -1,5 +1,7 @@
 # 0008 — An ADR id is allocated by a command, and the link between spec and ADR is read by a sensor
 
+> A mission may declare multiple ADRs under [ADR 0042](0042-mission-approval-and-close.md).
+
 Date: 2026-09-17 · Status: accepted
 
 Spec: docs/handoffs/20260917-o-numero-do-adr-nao-e-prosa/00-missao.md

@@ -381,23 +381,24 @@ mission_id() {
   printf '%s\n' "$id"
 }
 
-# Accepts the full name (20260814-spinner) or a unique prefix/slug.
+# Accepts the full name (20260814-spinner) or a unique prefix/slug from the local checkout.
 resolve_mission() {
   local want="${1:-}" base="$REPO_ROOT/$HANDOFF_DIR" matches=()
   [ -n "$want" ] || die "missing mission name (e.g. sdd status 20260814-spinner)"
   [[ "$want" != -* ]] || die "'$want' is an option, not a mission — see 'sdd help'"
-  [ -d "$base" ] || die "$HANDOFF_DIR/ does not exist in the target repo — no mission planned yet"
 
   if [ -d "$base/$want" ]; then
     MISSION="$want"
   else
     local d
     while IFS= read -r d; do matches+=("$(basename "$d")"); done \
-      < <(find "$base" -mindepth 1 -maxdepth 1 -type d -name "*${want}*" | sort)
+      < <(if [ -d "$base" ]; then find "$base" -mindepth 1 -maxdepth 1 -type d -name "*${want}*" | sort; fi)
     case "${#matches[@]}" in
       # The remedy for the other way `sdd status` goes wrong rides along (item I of TODO.md): the
       # plain page runs the gates, and a wait read as a hang is followed by a guess at the name.
-      0) die "mission '$want' not found in $HANDOFF_DIR/ — 'sdd status <mission> --no-gates' reads a mission off the disk without running a gate" ;;
+      0)
+        [ -d "$base" ] || die "$HANDOFF_DIR/ does not exist in the target repo — no mission planned yet"
+        die "mission '$want' not found in $HANDOFF_DIR/ — 'sdd status <mission> --no-gates' reads a mission off the disk without running a gate" ;;
       1) MISSION="${matches[0]}" ;;
       *) die "'$want' is ambiguous: ${matches[*]}" ;;
     esac
@@ -6639,7 +6640,7 @@ session_git_label() { printf 'sdd:%s:%s\n' "$1" "${2:0:8}"; }
 # Capture once before dispatch so a launch and its eventual session agree even if the file changes.
 mission_campaign() {
   local campaign
-  campaign="$(frontmatter "$MISSION_DIR/00-missao.md" campaign)"
+  campaign="$(frontmatter "${1:-$MISSION_DIR/00-missao.md}" campaign)"
   case "$campaign" in
     '<'* ) ;; # An unfilled mission template does not name a campaign.
     * ) printf '%s' "$campaign" ;;
@@ -8186,6 +8187,37 @@ planner_skills_check() {
   fi
 }
 
+# A preflight resume is evidence from the current branch and its own completed phase journal.
+preflight_resume_mission() {
+  local branch="$1" spec spec_branch dir id mission="" journal records record phase agent path
+  local phase_record='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[^ ]+  (EXEC|QA|REVIEW|DOCS|PR|TICKET)  agent=(sdd-[a-z]+)?  model=[^ ]+  effort=[^ ]+( engine=codex)?  session=[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}  rc=[0-9]+  dur=[0-9]+s  cost_usd=[^ ]+  log='
+  [ -n "$branch" ] || return 1
+  for spec in "$REPO_ROOT/$HANDOFF_DIR"/*/00-missao.md; do
+    [ -f "$spec" ] || continue
+    dir="${spec%/*}"; id="${dir##*/}"
+    [[ ! -L "$dir" && ! -L "$spec" ]] || return 1
+    spec_branch="$(frontmatter "$spec" branch)" || return 1
+    [ "$spec_branch" = "$branch" ] || continue
+    [[ -z "$mission" && "$id" =~ $MISSION_ID_RE ]] || return 1
+    [ "$(frontmatter "$spec" missao)" = "$id" ] || return 1
+    mission="$id"
+  done
+  [ -n "$mission" ] || return 1
+  dir="$(MISSION="$mission" log_dir)"
+  journal="$dir/pipeline.log"
+  [[ -f "$journal" && ! -L "$journal" && ! -L "$dir" ]] || return 1
+  records="$(LC_ALL=C grep -E "$phase_record" "$journal")" || return 1
+  while read -r _ phase agent record; do
+    [[ "$agent" == "agent=$(phase_hat "$phase")" || "$phase $agent" == 'QA agent=' ]] || continue
+    path="${record#*  log=}"
+    if [[ "$path" == "$dir/"*.json && "${path#"$dir/"}" != */* ]]; then
+      printf '%s\n' "$mission"
+      return 0
+    fi
+  done <<< "$records"
+  return 1
+}
+
 cmd_preflight() {
   load_config
   step "preflight — $PROJECT_NAME ($REPO_ROOT)"
@@ -8672,6 +8704,9 @@ cmd_preflight() {
   fi
 
   # --- config ---
+  local branch resume_mission
+  branch="$(git -C "$REPO_ROOT" branch --show-current)"
+  resume_mission="$(preflight_resume_mission "$branch")" || resume_mission=""
   bash -n "$CONFIG_FILE" && ok "config syntax valid"
   case "$TEST_CMD" in
     TODO|"") _fail "TEST_CMD not configured in .sdd/config.sh" ;;
@@ -8691,7 +8726,7 @@ cmd_preflight() {
         # the preflight would be running whatever someone typed into a key it had just rejected.
         # Through run_check_cmd, which already memoises and already puts the output in the mission
         # log rather than on the runner's stdout.
-        local test_rc=0 missing_manifest="" st_pid st_comm st_n=0
+        local test_rc=0 missing_manifest="" st_pid st_comm st_n=0 resume_fixes=""
         run_check_cmd "$TEST_CMD" "preflight-test" || test_rc=$?
         # What the command left running (L4 item 3), said BEFORE the verdict: the supervisor's own
         # notice comes after "preflight ok", and every kit command that runs TEST_CMD outside a
@@ -8706,7 +8741,13 @@ cmd_preflight() {
         done <<< "$(test_cmd_stragglers "$LAST_CHECK_TAG")"
         if [ "$test_rc" -eq 0 ]; then
           ok "TEST_CMD ran green ($TEST_CMD)"
-        elif missing_manifest="$(test_cmd_missing_manifest "$TEST_CMD" "$LAST_CHECK_LOG")"; then
+        elif [ -n "$resume_mission" ] && [ -f "$LAST_CHECK_LOG" ] &&
+          resume_fixes="$(MISSION_DIR="$REPO_ROOT/$HANDOFF_DIR/$resume_mission" checkpoint_rows |
+            awk -F "$CK_SEP" '$1 ~ /^[FR][0-9]+$/ && ($4 == "pending" || $4 == "doing") && !seen[$1]++ {
+              printf "%s%s", sep, $1; sep = " "
+            }')" && [ -n "$resume_fixes" ]; then
+          warn "resume $resume_mission: TEST_CMD failed (rc $test_rc); pending fixes: $resume_fixes; output: $LAST_CHECK_LOG"
+        elif [ -z "$resume_mission" ] && missing_manifest="$(test_cmd_missing_manifest "$TEST_CMD" "$LAST_CHECK_LOG")"; then
           warn "TEST_CMD failed and $missing_manifest does not exist yet ($TEST_CMD) — expected if I1 creates the scaffold;
         from EXEC on, this is a hard gate. Output: $LAST_CHECK_LOG"
         else
@@ -8857,35 +8898,35 @@ $todo_first
       warn ".claude/settings.json missing — ddd/kaizen plugins not enabled in the repo"
     fi
 
-    # --- installed agents ---
-    # `cmp -s` and not `[ -f ]`: what the harness loads is the COPY in .claude/agents/, so a source
-    # that was fixed proves nothing about the text the agent will actually run. Presence-only made
-    # the "N kit agent(s) checked" line below a label over a comparison that never happened, and it
-    # bit for real — 2132cf5 edited agents/sdd-kaizen.md, the copy stayed behind, green in
-    # everything. Two failures and not one: absent and stale are different repairs, and telling an
-    # operator to install a file that is right there on disk sends them the wrong way.
-    local a name copy n=0 fails_before_agents="$fails"
-    for a in "$SDD_HOME"/agents/sdd-*.md; do
-      [ -e "$a" ] || continue
-      n=$((n + 1))
-      name="$(basename "$a")"
-      copy="$REPO_ROOT/.claude/agents/$name"
-      if [ ! -f "$copy" ]; then
-        _fail "agent $name not installed — run 'sdd install'"
-      elif ! cmp -s "$a" "$copy"; then
-        _fail "agent $name stale — .claude/agents/$name no longer matches $a.
-          The harness loads the copy, so this agent keeps running the old text while the kit source
-          looks corrected. Run 'sdd install --force' (or 'sdd install' to see the diff first)."
-      fi
-    done
-    # Only claims "checked" when no AGENT failed — saying it right after six failure lines is the
-    # output contradicting itself, which is the kind of lie the kit forbids in the gates. Counted
-    # across this block and not across the whole preflight: `fails -eq 0` let a red `gh auth` above
-    # silence the line over eight copies that all matched, and made it unobservable in every offline
-    # fixture (issue #83).
-    if [ "$n" -gt 0 ] && [ "$fails" -eq "$fails_before_agents" ]; then ok "$n kit agent(s) checked"; fi
-
   fi
+
+  # --- installed agents ---
+  # `cmp -s` and not `[ -f ]`: what the harness loads is the COPY in .claude/agents/, so a source
+  # that was fixed proves nothing about the text the agent will actually run. Presence-only made
+  # the "N kit agent(s) checked" line below a label over a comparison that never happened, and it
+  # bit for real — 2132cf5 edited agents/sdd-kaizen.md, the copy stayed behind, green in
+  # everything. Two failures and not one: absent and stale are different repairs, and telling an
+  # operator to install a file that is right there on disk sends them the wrong way.
+  local a name copy n=0 fails_before_agents="$fails" stale
+  for a in "$SDD_HOME"/agents/sdd-*.md; do
+    [ -e "$a" ] || continue
+    n=$((n + 1))
+    name="$(basename "$a")"
+    copy="$REPO_ROOT/.claude/agents/$name"
+    if [ ! -f "$copy" ]; then
+      [ "$PHASE_ENGINE" != claude ] || _fail "agent $name not installed — run 'sdd install'"
+    elif ! cmp -s "$a" "$copy"; then
+      stale="agent $name stale — .claude/agents/$name no longer matches $a.
+        Run 'sdd install --force' (or 'sdd install' to see the diff first)."
+      if [ "$PHASE_ENGINE" = claude ]; then _fail "$stale"; else warn "$stale"; fi
+    fi
+  done
+  # Only claims "checked" when no AGENT failed — saying it right after six failure lines is the
+  # output contradicting itself, which is the kind of lie the kit forbids in the gates. Counted
+  # across this block and not across the whole preflight: `fails -eq 0` let a red `gh auth` above
+  # silence the line over eight copies that all matched, and made it unobservable in every offline
+  # fixture (issue #83).
+  if [ "$PHASE_ENGINE" = claude ] && [ "$n" -gt 0 ] && [ "$fails" -eq "$fails_before_agents" ]; then ok "$n kit agent(s) checked"; fi
 
   # --- the qa bug template carries the genre field ----------------------------
   # Anchor 3 of gate_QA blocks on an ABSENT `Closable by:`, and nothing but `sdd install` ever
@@ -8920,27 +8961,31 @@ $todo_first
   done < <(hat_writes_extra_each)
 
   # --- git state ---
-  local branch; branch="$( cd "$REPO_ROOT" && git branch --show-current )"
   ok "current branch: $branch"
   warn_if_on_base_branch
   # The paths are named (up to ten, the rest counted): the human ran `git status` to learn what this
   # had already read (item 11 of the L4). When every one is untracked it is often data the app writes
   # beside the code, and the exclude file is named as the way out — git reads it, nobody commits it.
   local _pf_dirty _pf_dirty_n _pf_dirty_msg _pf_exclude
+  local -a status_args=(--porcelain)
+  [ -z "$resume_mission" ] || status_args+=(--untracked-files=all)
   # A git status that fails is said by itself (r1 #1 of the L4): its sentinel used to start with `?? `,
   # and the untracked test below read the failure as "every path untracked" and named the exclude.
-  if ! _pf_dirty="$( cd "$REPO_ROOT" && git status --porcelain )"; then
+  if ! _pf_dirty="$( git -C "$REPO_ROOT" status "${status_args[@]}" )"; then
     _fail "git status failed in $REPO_ROOT — the working tree could not be read, so no path is named (its error is above)"
   elif [ -n "$_pf_dirty" ]; then
     _pf_dirty_n="$(grep -c '' <<< "$_pf_dirty")" || true
     _pf_dirty_msg="working tree dirty — the pipeline needs a clean base to attribute commits to increments:"
+    if [ -n "$resume_mission" ]; then
+      _pf_dirty_msg="resume $resume_mission: working tree dirty ($_pf_dirty_n paths) — inspect session leftovers before editing:"
+    fi
     _pf_dirty_msg+=$'\n'"$(head -n 10 <<< "$_pf_dirty" | sed 's/^/        /')"
     [ "${_pf_dirty_n:-0}" -le 10 ] || _pf_dirty_msg+=$'\n'"        … and $((_pf_dirty_n - 10)) more"
-    if ! grep -qv '^?? ' <<< "$_pf_dirty"; then
+    if [ -z "$resume_mission" ] && ! grep -qv '^?? ' <<< "$_pf_dirty"; then
       _pf_exclude="$( cd "$REPO_ROOT" && git rev-parse --git-path info/exclude )" || _pf_exclude=".git/info/exclude"
       _pf_dirty_msg+=$'\n'"        every one of them is untracked: data the app writes outside git can be listed in $_pf_exclude, which git reads and never commits"
     fi
-    _fail "$_pf_dirty_msg"
+    if [ -n "$resume_mission" ]; then warn "$_pf_dirty_msg"; else _fail "$_pf_dirty_msg"; fi
   else
     ok "working tree clean"
   fi
@@ -9223,6 +9268,21 @@ cmd_health() {
   # The tree is IN the header, because it is now an answer and no longer a constant: an operator
   # standing in a worktree has to be able to see which of their checkouts was just measured.
   step "sdd health — kit sensor at $kit"
+  local reviewed_at="" now reason="no verified review date"
+  if [ -e "$kit/.git" ]; then
+    local subject="chore(deps): conferir versões de terceiros"
+    reviewed_at="$(GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL="" git -C "$kit" log --format='%ct%x09%s' --fixed-strings --grep="$subject" 2>/dev/null |
+      awk -F '\t' -v subject="$subject" 'NF == 2 && $2 == subject && !seen++ { print $1 }')" || reviewed_at=""
+  fi
+  now="$(date +%s)" || now=""
+  if [[ "$reviewed_at" =~ ^[0-9]{1,12}$ && "$now" =~ ^[0-9]{1,12}$ ]] &&
+     (( 10#$reviewed_at <= 10#$now )); then
+    reason=""
+    if (( 10#$now - 10#$reviewed_at >= 30 * 86400 )); then reason="30 days or more since the last review"; fi
+  fi
+  if [ -n "$reason" ]; then
+    warn "Third-party version review: $reason. Check $KIT_THIRD_PARTY_SKILLS grilling domain-modeling superpowers ponytail agent-browser markdown-it-py ShellCheck."
+  fi
 
   # --- 1. the suite, which already includes bash -n and the mutation --------
   # `|| rc=$?` and not `; rc=$?`: this file runs under `set -e`, an assignment takes the exit
@@ -10289,6 +10349,7 @@ adr_check_mission() {
   local remedy="run 'sdd adr new --slug <slug> --spec $rel', or write 'adr: none' when the mission decides nothing architectural"
 
   case "$v" in
+    *,*) adr_check_mission_paths "$root" "$rel" "$v" "$line"; return ;;
     "$FRONTMATTER_ABSENT")
       adr_fail "$rel" "$line" "no 'adr:' key in the frontmatter" "$remedy"; return 1 ;;
     "")
@@ -10309,6 +10370,33 @@ adr_check_mission() {
   esac
 
   adr_check_link "$root" "$rel" adr "$v"  "$line"
+}
+
+adr_check_mission_paths() {
+  local root="$1" rel="$2" value="$3" line="$4" mode="${5:-check}" path resolved
+  local -A declared_paths=()
+  # `--repo` arrives as typed (`.`, a trailing slash); the comparison below needs one spelling.
+  root="$(realpath -m -- "$root")" || return 1
+  while IFS= read -r path; do
+    path="${path#"${path%%[![:blank:]]*}"}"
+    path="${path%"${path##*[![:blank:]]}"}"
+    path="${path#./}"
+    if [ -z "$path" ] || [ -n "${declared_paths[$path]+x}" ]; then
+      adr_fail "$rel" "$line" "'adr:' contains an empty or repeated entry: '$path'" "list each ADR path once"
+      return 1
+    fi
+    declared_paths["$path"]=1
+    if ! resolved="$(realpath -m -- "$root/$path")" || [ "$resolved" != "$root/$path" ]; then
+      adr_fail "$rel" "$line" "'adr: $path' uses a symbolic link or a non-canonical path" "declare a regular file inside ADR_DIR"
+      return 1
+    fi
+    if [ "$mode" = paths ]; then
+      adr_check_link "$root" "$rel" adr "$path" "$line" >/dev/null || return 1
+      printf '%s\n' "$path"
+    else
+      adr_check_link "$root" "$rel" adr "$path" "$line" || return 1
+    fi
+  done <<< "${value//,/$'\n'}"
 }
 
 # adr_check_link <root> <declaring file, repo-relative> <key> <claimed path> <line of the claim>
@@ -10454,6 +10542,7 @@ adr_check_repo() {
         # this kit: `sdd adr check` rc 0 and `sdd preflight` "no finding" over 14 missions the
         # gate refuses. The undecided count reaching zero is what says step 3 of the adoption
         # path in README.md is done — which is the whole job of a migration instrument.
+        *,*) ;;
         none) n_none=$((n_none + 1)); continue ;;
         "$FRONTMATTER_ABSENT"|''|TBD|\<*) n_undecided=$((n_undecided + 1)); continue ;;
       esac
@@ -11053,8 +11142,13 @@ approval_adr_path() {
   local adr_value
   adr_value="$(frontmatter "$1" adr)"
   case "$adr_value" in
+    *,*) ;;
     ''|TBD|none|\<*) return 0 ;;
   esac
+  if [[ $adr_value == *,* || $ADR_CHECK == block ]]; then
+    adr_check_mission_paths "$REPO_ROOT" "${1#"$REPO_ROOT/"}" "$adr_value" "$(adr_fm_line "$1" adr)" paths
+    return
+  fi
   if [ -f "$REPO_ROOT/$adr_value" ] && ! adr_dir_contained "$REPO_ROOT" "$adr_value"; then
     if [ "$2" = report ]; then
       warn "adr: $adr_value resolves outside the checkout — its status was left as it is, and it stays out of the approval commit"
@@ -11065,20 +11159,23 @@ approval_adr_path() {
 }
 
 approval_check_changes() {
-  local mission_rel="$1" adr_value="$2" entry path complete=0
+  local mission_rel="$1" adr_value entry path complete=0
   local -a external=()
-  if [ -n "$adr_value" ]; then
-    adr_value="$(realpath -ms --relative-to="$REPO_ROOT" -- "$REPO_ROOT/$adr_value")" \
+  local -A allowed=()
+  while IFS= read -r adr_value; do
+    [ -n "$adr_value" ] || continue
+    path="$(realpath -ms --relative-to="$REPO_ROOT" -- "$REPO_ROOT/$adr_value")" \
       || die "could not resolve the ADR path for approval"
-  fi
+    allowed["$path"]=1
+  done <<< "$2"
   # NUL preserves literal paths. No rename folding: both endpoints must be in scope.
   # The empty record is written only on success, so an incomplete inventory cannot pass.
   while IFS= read -r -d '' entry; do
     if [ -z "$entry" ]; then complete=1; break; fi
     path="${entry:3}"
     case "$path" in
-      "$mission_rel/"*|"$adr_value") ;;
-      *) external+=( "$path" ) ;;
+      "$mission_rel/"*) ;;
+      *) [ -n "${allowed[$path]+x}" ] || external+=( "$path" ) ;;
     esac
   done < <(GIT_OPTIONAL_LOCKS=0 git -C "$REPO_ROOT" status --porcelain=v1 -z \
              --no-renames --untracked-files=all --ignore-submodules=none && printf '\0')
@@ -11144,7 +11241,8 @@ cmd_approve() {
     shift
   fi
   resolve_mission "${1:-}"
-  local m="$MISSION_DIR/00-missao.md"
+  local mission_rel; mission_rel="$HANDOFF_DIR/$(mission_id "$MISSION")"
+  local m="$REPO_ROOT/$mission_rel/00-missao.md"
 
   # The gate's own diagnosis, taken from the gate: this command exists to satisfy gate_PLAN, and a
   # human told "missing 01-plano.md" by `sdd status` must not hear something different from the
@@ -11181,9 +11279,9 @@ cmd_approve() {
 
   plan_risk_links required || die "$GATE_WHY"
   plan_readback_ready || die "$GATE_WHY"
-  local mission_rel adr_value; mission_rel="$HANDOFF_DIR/$(mission_id "$MISSION")"
-  adr_value="$(approval_adr_path "$m" quiet)"
-  approval_check_changes "$mission_rel" "$adr_value"
+  local adr_values adr_value
+  adr_values="$(approval_adr_path "$m" quiet)" || die "approval refused: invalid ADR declaration"
+  approval_check_changes "$mission_rel" "$adr_values"
 
   step "approve plan — $MISSION"
   info ""
@@ -11215,8 +11313,8 @@ cmd_approve() {
 
   info ""
   dim "  approving says: this plan is what you want built. It writes aprovacao: $approved_as"
-  dim "  into 00-missao.md and commits the mission directory (plus the file adr: names, when it is"
-  dim "  a path, its 'proposed' status turned 'accepted'). It does NOT start the pipeline."
+  dim "  into 00-missao.md and commits the mission directory (plus every ADR file adr: names, each"
+  dim "  'proposed' status turned 'accepted'). It does NOT start the pipeline."
   # The fifth door, and the only one whose commit a human asks for out loud. It went in written by
   # the same mission that closed the silence of the fourth (`sdd retry`) and shipped silent itself:
   # standing on `main`, approving dropped a `chore(missao)` commit straight into the base branch
@@ -11280,15 +11378,20 @@ cmd_approve() {
   ensure_mission_branch
   plan_risk_links required || die "$GATE_WHY"
   plan_readback_ready || die "$GATE_WHY"
-  adr_value="$(approval_adr_path "$m" report)"
-  approval_check_changes "$mission_rel" "$adr_value"
+  adr_values="$(approval_adr_path "$m" report)" || die "approval refused: invalid ADR declaration"
+  approval_check_changes "$mission_rel" "$adr_values"
   frontmatter_write_target "$m"
   frontmatter_has "$m" aprovacao || die "'aprovacao:' is missing from the frontmatter of $m"
   local anchor_why
   local -a anchor_options=(--human-approval)
-  if [ -n "$adr_value" ] && [ ! -L "$REPO_ROOT/$adr_value" ]; then
-    anchor_options+=(--approval-adr "$adr_value" "$ADR_STATUS_LINE" "$ADR_STATUS_PROPOSED")
-  fi
+  local -a paths=( "$mission_rel" )
+  while IFS= read -r adr_value; do
+    [ -n "$adr_value" ] || continue
+    paths+=( "$adr_value" )
+    if [ ! -L "$REPO_ROOT/$adr_value" ]; then
+      anchor_options+=(--approval-adr "$adr_value" "$ADR_STATUS_LINE" "$ADR_STATUS_PROPOSED")
+    fi
+  done <<< "$adr_values"
   if ! anchor_why="$(plan_anchor_action record "${anchor_options[@]}" 2>&1)"; then die "$anchor_why"; fi
 
   frontmatter_write "$m" aprovacao "$approved_as"
@@ -11302,24 +11405,20 @@ cmd_approve() {
   local rel="${m#"$REPO_ROOT/"}"
   # The WHOLE mission directory, not 00-missao.md alone (#156): approving with 01-plano.md and the
   # checkpoint left as `??` handed the next gate_REVIEW a dirty tree, and someone committed the plan
-  # by hand. Plus the file `adr:` names when the value is a path that exists — read relative to the
-  # repo root, the way adr_check_link reads it; `none`, `TBD` and the `<...>` placeholder are
-  # decisions or blanks, not paths, the same split adr_new makes.
+  # by hand. Include every ADR path named by the mission and checked above.
   #
   # `-- <paths>` on the commit, never `git commit -a` or `git add -A`: whatever else the tree is
   # carrying is none of this command's business. `git add` first so the paths are known to the
   # index even on the first commit of a brand-new mission directory.
-  local -a paths=( "$mission_rel" )
-  if [ -n "$adr_value" ]; then
+  for adr_value in "${paths[@]:1}"; do
     adr_accept "$REPO_ROOT/$adr_value"
-    paths+=( "$adr_value" )
-  fi
+  done
   ( cd "$REPO_ROOT" \
     && git --literal-pathspecs add -- "${paths[@]}" \
     && git --literal-pathspecs commit -q -m "chore(missao): plan $MISSION approved by the human" \
          -m "Written by 'sdd approve': closing the PLAN gate used to mean editing the frontmatter
 by hand, in the exact shape gate_PLAN greps. The mission directory enters this commit, with the
-file adr: names when it is a path (its proposed status turned accepted), and nothing else." \
+ADR files it names (each proposed status turned accepted), and nothing else." \
          -- "${paths[@]}" ) \
     || die "git refused the approval commit — 'aprovacao: $approved_as' IS written in $rel, commit it by hand"
 
@@ -15083,15 +15182,14 @@ post_merge_hint() {
 # the session was already on it, which used to return early — fetch its upstream and
 # `merge --ff-only`. Same asymmetry as above, warn and never die: no upstream, no network, a local
 # upstream (`.`) or a diverged branch each leave the sha where it was and say so. The fetch is
-# bounded (`timeout 30`, `GIT_TERMINAL_PROMPT=0`): with no timeout(1) it is SKIPPED, because an
-# unbounded fetch could hang the close, and the fast-forward is still tried against the upstream
-# already on the machine — a local merge does not hang. The `ok` says whether anything moved.
-close_return_home() { # close_return_home <verified|unverified> <PR head or empty> <PR number or empty>
-  local seen="${1:-unverified}" pr_head="${2:-}" pr_number="${3:-}" current out rc=0 where
+# bounded (`timeout 30`, `GIT_TERMINAL_PROMPT=0`). A fresh remote commit supplies the read-only
+# listing when another worktree holds the branch. The `ok` says whether the local base moved.
+close_return_home() { # close_return_home <verified|unverified> <PR head> <PR number> [fetched base]
+  local seen="${1:-unverified}" pr_head="${2:-}" pr_number="${3:-}" base="${4:-}" current out rc=0 where
   [ -n "${DEFAULT_BRANCH:-}" ] || return 0
   current="$( git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "" )"
   [ -n "$current" ] || return 0
-  if [ -n "$( git -C "$REPO_ROOT" status --porcelain 2>/dev/null )" ]; then
+  if [ -n "$( GIT_OPTIONAL_LOCKS=0 git -C "$REPO_ROOT" status --porcelain 2>/dev/null )" ]; then
     if [ "$current" = "$DEFAULT_BRANCH" ]; then
       warn "on '$DEFAULT_BRANCH' with uncommitted changes — not fast-forwarding it; 'git pull --ff-only' once you have dealt with them"
     else
@@ -15104,6 +15202,14 @@ close_return_home() { # close_return_home <verified|unverified> <PR head or empt
     out="$( git -C "$REPO_ROOT" checkout "$DEFAULT_BRANCH" 2>&1 )" || rc=$?
     if [ "$rc" -ne 0 ]; then
       warn "could not return to '$DEFAULT_BRANCH' — still on '$current'. git said: $out"
+      out="$(git -C "$REPO_ROOT" worktree list --porcelain)" || return 0
+      grep -Fx "branch refs/heads/$DEFAULT_BRANCH" <<< "$out" >/dev/null || return 0
+      if [ -z "$base" ] && ! base="$(close_fetch_base "staying on '$current'")"; then
+        warn "could not confirm a fresh base for the resolved findings"
+        return 0
+      fi
+      info "reading resolved findings from fetched '$DEFAULT_BRANCH' (${base:0:12})"
+      close_list_resolved "$seen" "$pr_head" "$base"
       return 0
     fi
     # The claim is earned by the merge check and by nothing else, so the predicate names the one
@@ -15115,7 +15221,7 @@ close_return_home() { # close_return_home <verified|unverified> <PR head or empt
       where="back on '$DEFAULT_BRANCH' — 50-pr.md names no pr_url, so the merge was not verified"
     fi
   fi
-  close_fast_forward_base "$where"
+  close_fast_forward_base "$where" "$base" || return 0
   out="$( GIT_OPTIONAL_LOCKS=0 git -C "$REPO_ROOT" status --porcelain 2>/dev/null )" || return 0
   [ -z "$out" ] || return 0
   close_list_resolved "$seen" "$pr_head"
@@ -15124,29 +15230,53 @@ close_return_home() { # close_return_home <verified|unverified> <PR head or empt
   fi
 }
 
-close_fast_forward_base() {
-  local where="$1" upstream remote merge before after out rc=0
-  upstream="$( git -C "$REPO_ROOT" rev-parse --abbrev-ref "$DEFAULT_BRANCH@{upstream}" 2>/dev/null || true )"
-  if [ -z "$upstream" ]; then ok "$where; no upstream, nothing to fast-forward"; return 0; fi
-  # Remote and branch from the config, never split off the abbreviated name: a remote may carry a
-  # `/` of its own, and a local upstream (`.`) has nothing to fetch.
-  remote="$( git -C "$REPO_ROOT" config --get "branch.$DEFAULT_BRANCH.remote" 2>/dev/null || true )"
-  merge="$( git -C "$REPO_ROOT" config --get "branch.$DEFAULT_BRANCH.merge" 2>/dev/null || true )"
-  if [ -n "$remote" ] && [ "$remote" != "." ] && [ -n "$merge" ]; then
-    if ! command -v timeout >/dev/null 2>&1; then
-      warn "$where; no timeout(1) to bound the fetch of $upstream — run 'git pull --ff-only' by hand"
-    else
-      rc=0
-      out="$( GIT_TERMINAL_PROMPT=0 timeout 30 git -C "$REPO_ROOT" fetch --quiet "$remote" "$merge" 2>&1 )" || rc=$?
-      if [ "$rc" -ne 0 ]; then
-        warn "$where, but could not fetch $upstream — run 'git pull --ff-only' by hand. git said: $(head -1 <<< "$out")"
-        return 0
-      fi
-    fi
+# Return the commit from this fetch. Status 2 means there is no remote upstream to fetch.
+close_fetch_base() (
+  local where="$1" remote merge out reservation ref remote_rc=0 merge_rc=0 rc=0
+  # A missing config key exits 1. Other errors leave the lookup inconclusive.
+  remote="$(git -C "$REPO_ROOT" config --get "branch.$DEFAULT_BRANCH.remote")" || remote_rc=$?
+  merge="$(git -C "$REPO_ROOT" config --get-all "branch.$DEFAULT_BRANCH.merge")" || merge_rc=$?
+  if [ "$remote_rc" -gt 1 ] || [ "$merge_rc" -gt 1 ]; then
+    return 1
   fi
+  merge="${merge%%$'\n'*}"
+  if { [ "$remote_rc" -eq 0 ] && [ -z "$remote" ]; } ||
+     { [ "$merge_rc" -eq 0 ] && [ -z "$merge" ]; }; then
+    return 1
+  fi
+  [ "$remote_rc:$merge_rc" = 0:0 ] && [ "$remote" != "." ] || return 2
+  if ! command -v timeout >/dev/null 2>&1; then
+    warn "$where; no timeout(1) to bound the fetch of $merge from $remote — run 'git pull --ff-only' by hand"
+    return 1
+  fi
+  # FETCH_HEAD and the remote-tracking branch are shared with other fetches.
+  reservation="$(mktemp "${TMPDIR:-/tmp}/sdd-close-XXXXXXXXXX")" || return 1
+  ref="refs/sdd/close/${reservation##*/}"
+  trap 'git -C "$REPO_ROOT" update-ref -d "$ref" || :; rm -f -- "$reservation"' EXIT
+  out="$(GIT_TERMINAL_PROMPT=0 timeout 30 git -C "$REPO_ROOT" fetch --quiet --no-tags \
+    --no-recurse-submodules -- "$remote" "$merge:$ref" 2>&1)" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    warn "$where, but could not fetch $merge from $remote. git said: $(head -1 <<< "$out")"
+    return 1
+  fi
+  git -C "$REPO_ROOT" rev-parse --verify "$ref^{commit}" || return 1
+)
+
+close_fast_forward_base() {
+  local where="$1" base="$2" upstream before after out rc=0 fetch_rc=0
+  if [ -z "$base" ]; then
+    base="$(close_fetch_base "$where")" || fetch_rc=$?
+    [ "$fetch_rc" -ne 1 ] || return 1
+  fi
+  upstream="$(git -C "$REPO_ROOT" rev-parse --abbrev-ref "$DEFAULT_BRANCH@{upstream}" 2>/dev/null || true)"
+  if [ -z "$base" ]; then
+    if [ -z "$upstream" ]; then ok "$where; no upstream, nothing to fast-forward"; return 0; fi
+    base="$DEFAULT_BRANCH@{upstream}"
+  fi
+  upstream="${upstream:-${base:0:12}}"
   before="$( git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || true )"
   rc=0
-  out="$( git -C "$REPO_ROOT" merge --ff-only --quiet "$DEFAULT_BRANCH@{upstream}" 2>&1 )" || rc=$?
+  out="$( git -C "$REPO_ROOT" merge --ff-only --quiet "$base" 2>&1 )" || rc=$?
   if [ "$rc" -ne 0 ]; then
     warn "$where, but '$DEFAULT_BRANCH' could not fast-forward to $upstream — it has diverged, or git refused; nothing was forced, reconcile by hand. git said: $(head -1 <<< "$out")"
     return 0
@@ -15159,14 +15289,32 @@ close_fast_forward_base() {
   fi
 }
 
+# Read a regular file at a literal path in the fetched tree, without materializing the tree.
+close_read_fetched() (
+  local base="$1" path="$2" reader="$3" entry snapshot
+  shift 3
+  entry="$(git -C "$REPO_ROOT" ls-tree --format='%(objectmode) %(objectname)' "$base" -- ":(literal)$path")" || return 1
+  [[ "$entry" =~ ^100(644|755)\ ([0-9a-f]+)$ ]] || return 1
+  snapshot="$(mktemp)" || return 1
+  trap 'rm -f -- "$snapshot"' EXIT
+  git -C "$REPO_ROOT" cat-file blob "${BASH_REMATCH[2]}" > "$snapshot" && "$reader" "$snapshot" "$@"
+)
+
+close_todo_rows() { bash "$SDD_HOME/tests/check-todo.sh" --resolved "$1" 2>/dev/null; }
+
 # A squash proof only covers this mission's PR. If its head is not in the local repository it
 # proves nothing. For another PR, the TODO template describes how to look up its head by hash.
-close_list_resolved() { # close_list_resolved <verified|unverified> <PR head or empty>
-  local seen="$1" pr_head="$2" sensor="$SDD_HOME/tests/check-todo.sh" todo="$REPO_ROOT/$TODO_FILE"
-  local rows line hashes title hash oid proof evidence
+close_list_resolved() { # close_list_resolved <verified|unverified> <PR head> [fetched base]
+  local seen="$1" pr_head="$2" base="${3:-HEAD}" rows line hashes title hash oid proof evidence
   local -a item_hashes=() findings=()
-  [ -f "$todo" ] && [ -f "$sensor" ] || return 0
-  rows="$(bash "$sensor" --resolved "$todo" 2>/dev/null)" || return 0
+  if [ "$#" -eq 3 ]; then
+    rows="$(close_read_fetched "$base" "$TODO_FILE" close_todo_rows)" || {
+      warn "could not read resolved findings from '$TODO_FILE' at ${base:0:12}"
+      return 0
+    }
+  else
+    rows="$(close_todo_rows "$REPO_ROOT/$TODO_FILE")" || return 0
+  fi
   [ -n "$rows" ] || return 0
   if ! [[ "$pr_head" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then pr_head=""; fi
 
@@ -15178,7 +15326,7 @@ close_list_resolved() { # close_list_resolved <verified|unverified> <PR head or 
       # Disambiguate in the object database, not the ref namespace. Only a unique commit counts.
       oid="$(git -C "$REPO_ROOT" rev-parse --disambiguate="$hash" 2>/dev/null)" || continue 2
       [ "$(git -C "$REPO_ROOT" cat-file -t "$oid" 2>/dev/null)" = commit ] || continue 2
-      if git -C "$REPO_ROOT" merge-base --is-ancestor "$oid" "refs/heads/$DEFAULT_BRANCH" 2>/dev/null; then
+      if git -C "$REPO_ROOT" merge-base --is-ancestor "$oid" "$base" 2>/dev/null; then
         proof="in $DEFAULT_BRANCH"
       elif [ "$seen" = verified ] && [ -n "$pr_head" ] &&
         git -C "$REPO_ROOT" merge-base --is-ancestor "$oid" "$pr_head" 2>/dev/null; then
@@ -15211,14 +15359,34 @@ close_list_open_pr_lines() { # close_list_open_pr_lines <PR number or empty>
 }
 
 cmd_close() {
+  local want="${1:-}" id path entry fetched_base="" prurl=""
   load_config
-  resolve_mission "${1:-}"
+  id="$(mission_id "$want")"
+  path="$HANDOFF_DIR/$id"
+  if [[ "$id" == [0123456789]* ]]; then
+    [[ "$id" =~ $MISSION_ID_RE ]] || die "invalid mission name '$id'; use the full mission name"
+    if [ ! -d "$REPO_ROOT/$HANDOFF_DIR/$want" ]; then
+      fetched_base="$(close_fetch_base "looking up '$id'")" ||
+        die "mission '$id' not found locally and the remote lookup is inconclusive or unavailable; use the full mission name"
+      entry="$(git -C "$REPO_ROOT" ls-tree "$fetched_base" -- ":(literal)$path")" ||
+        die "could not inspect '$id' on the fetched base"
+      [ -n "$entry" ] || die "mission '$id' not found on the fetched base; use the full mission name"
+    fi
+  fi
+  if [ -n "$fetched_base" ]; then
+    MISSION="$id" MISSION_DIR="$REPO_ROOT/$path"
+    prurl="$(close_read_fetched "$fetched_base" "$HANDOFF_DIR/$MISSION/50-pr.md" frontmatter pr_url)" &&
+      [[ "$prurl" =~ ^https?://[^[:space:]]+/pull/[0-9]+$ ]] ||
+      die "could not read a valid pr_url for '$id' on the fetched base"
+  else
+    resolve_mission "$want"
+    prurl="$(frontmatter "$MISSION_DIR/50-pr.md" pr_url)"
+  fi
   PIPELINE_LOG="$(log_dir)/pipeline.log"
 
   # The merge check sits ABOVE the JIRA fork, once, because both arms end in close_return_home and
   # "post-merge" is what makes leaving the mission branch safe (#182: the JIRA-less arm returned
   # early, before both the check and the trip home, and left the human on a spent branch).
-  local prurl; prurl="$(frontmatter "$MISSION_DIR/50-pr.md" pr_url)"
   local merge_seen=unverified pr_head="" pr_number=""
   if [ -n "$prurl" ]; then
     local merged pr_view
@@ -15234,10 +15402,16 @@ cmd_close() {
 
   if [ "$JIRA_ENABLED" != "true" ]; then
     info "JIRA_ENABLED=false — nothing to close in JIRA"
-    close_return_home "$merge_seen" "$pr_head" "$pr_number"
+    close_return_home "$merge_seen" "$pr_head" "$pr_number" "$fetched_base"
     return 0
   fi
-  local issue; issue="$(frontmatter "$MISSION_DIR/10-ticket.md" issue)"
+  local issue
+  if [ -n "$fetched_base" ]; then
+    issue="$(close_read_fetched "$fetched_base" "$HANDOFF_DIR/$MISSION/10-ticket.md" frontmatter issue)" &&
+      [[ "$issue" =~ ^[A-Z][A-Z0-9_]*-[0-9]+$ ]] || die "could not read a valid issue from the fetched 10-ticket.md"
+  else
+    issue="$(frontmatter "$MISSION_DIR/10-ticket.md" issue)"
+  fi
   [ -n "$issue" ] || die "no 'issue:' found in 10-ticket.md — did the TICKET phase run?"
 
   local acli_bin="${SDD_ACLI_BIN:-acli}"
@@ -15264,7 +15438,7 @@ To see what it saw:  $acli_bin jira workitem search --jql \"key = $issue AND sta
     # nobody spent would be the same class of lie as the rc this whole function stopped believing.
     pipeline_log_line "$(date -Iseconds)  CLOSE  issue=$issue  session=none  rc=0  verified=true  log=none"
     ok "$issue is already Done — JIRA confirms it, and no session was spent"
-    close_return_home "$merge_seen" "$pr_head" "$pr_number"
+    close_return_home "$merge_seen" "$pr_head" "$pr_number" "$fetched_base"
     return 0
   fi
 
@@ -15344,7 +15518,11 @@ blocks the transition, say what it is and stop — but do not stop to request pe
   if [ -n "$EFFORT_TICKET" ]; then close_effort=(--effort "$EFFORT_TICKET"); fi
   mapfile -t close_read_rules < <(kit_read_rules)
   mapfile -t close_mcp_tools < <(hat_mcp_tools "$selected_mcp")
-  LAST_PHASE_CAMPAIGN="$(mission_campaign)"
+  if [ -n "$fetched_base" ]; then
+    LAST_PHASE_CAMPAIGN="$(close_read_fetched "$fetched_base" "$HANDOFF_DIR/$MISSION/00-missao.md" mission_campaign)" || LAST_PHASE_CAMPAIGN=""
+  else
+    LAST_PHASE_CAMPAIGN="$(mission_campaign "$MISSION_DIR/00-missao.md")"
+  fi
   ( cd "$REPO_ROOT" && launch_with_mcp "$selected_mcp" env "${HARNESS_EFFORT_UNSET[@]}" "GIT_REFLOG_ACTION=$LAST_PHASE_GIT_LABEL" claude -p "$close_prompt" \
       --model "$MODEL_TICKET" ${close_effort[@]+"${close_effort[@]}"} --permission-mode "$PERMISSION_MODE" \
       --output-format stream-json --verbose \
@@ -15400,7 +15578,7 @@ blocks the transition, say what it is and stop — but do not stop to request pe
     if [ "$rc" -ne 0 ]; then dim "  (the close session exited $rc — see $close_logs — but the issue is Done, so the artifact decides)"; fi
     ok "$issue closed — JIRA confirms it is Done"
     # The paid arm passes the same merge evidence as the tested already-Done arm.
-    close_return_home "$merge_seen" "$pr_head" "$pr_number"
+    close_return_home "$merge_seen" "$pr_head" "$pr_number" "$fetched_base"
     return 0
   fi
   # THREE outcomes, not two, and the third is why this branch exists: "I asked and JIRA said no" and
@@ -15728,9 +15906,9 @@ review_suite_produce() {
   green_suite_note REVIEW
 }
 
-# An advisory for REVIEW and QA. Count distinct fix IDs at a file and hunk heading.
+# An advisory for EXEC, REVIEW and QA. Count distinct fix IDs at a file and hunk heading.
 fix_places_note() {
-  case "$1" in REVIEW|QA|QA:*) ;; *) return 0 ;; esac
+  case "$1" in EXEC|REVIEW|QA|QA:*) ;; *) return 0 ;; esac
   local id _title _check status commit patch locations mission_path
   mission_path="${MISSION_DIR#"$REPO_ROOT"/}"
   locations="$(
@@ -15774,7 +15952,11 @@ fix_places_note() {
   ' <<< "$locations" | LC_ALL=C sort -k1,1nr -k2 | awk 'NR <= 5 { sub(/^[0-9]+\t/, ""); print }')" || return 0
   [ -n "$locations" ] || return 0
   printf '\n\nRepeated fix locations (approximate names from Git hunk headers):\n%s\n' "$locations"
-  printf '%s\n' 'Before opening another fix there, say in the report what class the earlier fixes share and which state is still missing.'
+  if [ "$1" = EXEC ]; then
+    printf '%s\n' 'For a pending simplification there, confirm both fixes. Remove the earlier patches, cover the missing case and implement the simplest version that passes the same tests.'
+  else
+    printf '%s\n' 'For a confirmed new defect there, use a single F or R in REVIEW or QA:close titled "simplificar e refazer <parte>" (simplify and redo). Cite both fixes and the tests to keep. Reuse the row if it is already open.'
+  fi
 }
 
 # The worker supplies Git blobs. Keep the checklist and proposal boundaries of gate_DOCS here.

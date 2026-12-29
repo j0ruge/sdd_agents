@@ -32,6 +32,8 @@ atualizado: <YYYY-MM-DD HH:MM>
 > mesclada não distingue `  ok    <asserção>` (stdout) de `  FAIL  <asserção>` (stderr). A forma certa:
 > `` o=$(bash tests/check-x.sh 2>&1); grep -c '^  ok    <asserção>' <<< "$o" `` → `1`.
 > O sensor é o `tests/check-checkpoint.sh --check <este checkpoint>` do kit (pelo caminho do kit).
+> `>/dev/null 2>&1` descarta os dois fluxos nessa ordem. A marca `✓` ancora linhas. Para contar
+> casos distintos, use `NO_COLOR=1` e deduplique os IDs extraídos do nome final de cada caso.
 >
 > **Check por presença.** Identifique o artefato, a seção ou a linha pertinente, o ID e o
 > conteúdo esperado. No controle negativo, deixe as outras condições satisfeitas e ponha o mesmo

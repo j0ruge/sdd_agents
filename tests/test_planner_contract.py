@@ -449,6 +449,8 @@ class PlannerContractTest(unittest.TestCase):
             (kit / "bin").mkdir(parents=True)
             for name in ("sdd-plan-codex", "sdd-plan-readback.py", "sdd-coordination.py"):
                 shutil.copy2(ROOT / "bin" / name, kit / "bin" / name)
+            (kit / "agents").mkdir()
+            shutil.copy2(ROOT / "agents/sdd-executor.md", kit / "agents/sdd-executor.md")
             verifier = kit / "bin/sdd-codex"
             verifier.write_text(
                 "#!/usr/bin/env python3\n"

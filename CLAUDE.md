@@ -284,11 +284,10 @@ correspondente **no mesmo commit**; a auditoria que a fundou, com os números, �
 - O agente descreve **o que produzir e onde**, com o formato exato do artefato. Quem julga se
   ficou bom é o gate, não o texto do prompt.
 - **Mexeu num `agents/*.md`? Quem sincroniza o espelho é `sdd install --force` — nunca `cp`, nunca
-  Edit.** O harness carrega a **cópia** em `.claude/agents/`, jamais a fonte do kit, e trata
-  `.claude/` como caminho sensível: em sessão headless as duas ferramentas levam negativa e a fase
-  parece travada, com o `sdd preflight` vermelho em `agent <nome> stale` (`bin/sdd:1649`).
-  `sdd install` sozinho mostra o diff antes; `--force` adota. Duas fases DOCS já queimaram sessão
-  aqui porque a regra não dizia o comando.
+  Edit.** Claude carrega a cópia em `.claude/agents/` e o preflight exige que ela esteja instalada
+  e sincronizada. Codex carrega a fonte em `agents/` e avisa quando uma cópia Claude instalada está
+  defasada. `sdd install` mostra o diff e `--force` adota as mudanças. Veja o
+  [preflight](docs/pipeline.md#preflight-on-a-resumed-mission).
 
 ## Commits
 

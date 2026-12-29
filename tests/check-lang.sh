@@ -166,7 +166,8 @@ ADR_LINK_LINE="${ADR_LINK_KEY}${ADR_LINK_PATH}"
 has_portuguese() {
   local f="$1" hits body
   [ -f "$f" ] || return 1
-  body="$(sed -E "s@${ADR_LINK_LINE}@@" "$f")"
+  # The health reminder reads this exact commit subject as data. Keep scanning the surrounding text.
+  body="$(sed -E -e "s@${ADR_LINK_LINE}@@" -e 's@chore\(deps\): conferir versões de terceiros@@g' "$f")"
   hits="$( { grep -nP '[\x{00C0}-\x{00D6}\x{00D8}-\x{00F6}\x{00F8}-\x{00FF}]' <<< "$body" || true
              grep -nwiE "$STOPWORDS" <<< "$body" || true; } | sort -t: -k1,1n -u )"
   [ -n "$hits" ] || return 1
@@ -217,6 +218,14 @@ selftest() {
   printf 'Spec: TBD\n' > "$t"
   if has_portuguese "$t" >/dev/null; then
     echo "SENSOR-BROKEN: 'Spec: TBD' read as Portuguese" >&2; exit 92
+  fi
+  printf 'Record the review with chore(deps): conferir versões de terceiros.\n' > "$t"
+  if has_portuguese "$t" >/dev/null; then
+    echo "SENSOR-BROKEN: the exact dependency review subject was read as prose" >&2; exit 92
+  fi
+  printf 'Record the review with chore(deps): conferir versões de terceiros. Descreva a conferência.\n' > "$t"
+  if ! has_portuguese "$t" >/dev/null; then
+    echo "SENSOR-BROKEN: the dependency review subject hid its neighboring prose" >&2; exit 95
   fi
   census_selftest
 }

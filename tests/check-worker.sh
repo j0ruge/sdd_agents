@@ -8874,9 +8874,13 @@ launch_cap="${W_OUT##*mission cap US\$ }"
 [ "$W_RC" -eq 0 ] && [ "$launch_cap" = 40 ] || got="fixture budget: rc $W_RC, $W_OUT"
 # The preflight marker is separate from the sensor's own ok prefix.
 preflight_ok='  ok'
-for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-target restart drift rendered; do
+resume_launch_errors=
+preflight_resume='  warn  resume launch-mission: TEST_CMD failed (rc 1); pending fixes: F1 R2; output: /fixture/preflight.log'
+for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-target restart drift rendered \
+  resume-valid resume-other resume-no-ids resume-bad-id resume-no-log resume-no-rc resume-red resume-scaffold; do
   engine=codex kit_mission=true expected_config_hash=
   preflight_rc=0 marker="$preflight_ok   TEST_CMD ran green (tests/run-all.sh)" drift=no expected_rc=0
+  launch_case_errors=
   launch_example="$launch_block"
   printf '\n' > "$launch_worktree/.sdd/config.sh"
   case "$launch_case" in
@@ -8885,6 +8889,15 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
     codex-red) preflight_rc=7; expected_rc=7 ;;
     codex-no-suite) marker='warning: no TEST_CMD ran green'; expected_rc=1 ;;
     codex-target) kit_mission=false; marker= ;;
+    resume-valid) marker="$preflight_resume" ;;
+    resume-other) marker="${preflight_resume/launch-mission/other-mission}"; expected_rc=1 ;;
+    resume-no-ids) marker="${preflight_resume/F1 R2/}"; expected_rc=1 ;;
+    resume-bad-id) marker="${preflight_resume/R2/I2}"; expected_rc=1 ;;
+    resume-no-log) marker="${preflight_resume%; output:*}"; expected_rc=1 ;;
+    resume-no-rc) marker="${preflight_resume/ (rc 1)/}"; expected_rc=1 ;;
+    resume-red) marker="$preflight_resume"; preflight_rc=7; expected_rc=7 ;;
+    resume-scaffold)
+      marker='  warn  TEST_CMD failed and package.json does not exist yet (npm test)'; expected_rc=1 ;;
     restart|drift)
       expected_config_hash="$(git hash-object --no-filters -- "$launch_worktree/.sdd/config.sh")"
       if [ "$launch_case" = drift ]; then drift=yes; expected_rc=1; fi ;;
@@ -8930,11 +8943,12 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
   if [ "$expected_rc" = 0 ]; then
     expected+=$'\n'"run launch-mission|$launch_worktree|$engine|40|40|"
   elif [ -s "$launch_box/pid" ] || [ -e "$launch_box/run.log" ]; then
-    got="${got:+$got; }$launch_case returned a PID or created a run log on refusal"
+    launch_case_errors="$launch_case returned a PID or created a run log on refusal"
   fi
   trace="$(sed -E 's/\|[1-9][0-9]*$//' "$launch_box/trace")"
   if [ "$launch_rc" = "$expected_rc" ] && [ "$trace" = "$expected" ] &&
-     grep -qxF 'fixture preflight' "$launch_box/preflight"; then
+     grep -qxF 'fixture preflight' "$launch_box/preflight" &&
+     { [[ "$launch_case" != resume-* ]] || grep -xF -- "$marker" "$launch_box/preflight" >/dev/null; }; then
     if [ "$launch_case" = rendered ]; then
       pass 'rendered run passes the selected mission'
     fi
@@ -8943,10 +8957,22 @@ for launch_case in claude claude-red codex-kit codex-red codex-no-suite codex-ta
     if [ "$launch_case" = rendered ]; then
       fail 'rendered run passes the selected mission' 'sdd run launch-mission' "$launch_observed"
     else
-      got="${got:+$got; }$launch_case ($launch_observed)"
+      launch_case_errors="${launch_case_errors:+$launch_case_errors; }$launch_case ($launch_observed)"
+    fi
+  fi
+  if [ -n "$launch_case_errors" ]; then
+    if [[ "$launch_case" == resume-* ]]; then
+      resume_launch_errors="${resume_launch_errors:+$resume_launch_errors; }$launch_case_errors"
+    else
+      got="${got:+$got; }$launch_case_errors"
     fi
   fi
 done
+if [ -z "$resume_launch_errors" ]; then
+  pass 'launch accepts only the selected resume'
+else
+  fail 'launch accepts only the selected resume' 'one runner call for valid evidence and none on refusal' "$resume_launch_errors"
+fi
 if [ -z "$got" ]; then
   pass 'run launch requires successful worktree preflight'
 else

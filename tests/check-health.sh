@@ -777,6 +777,90 @@ else
        "rc $RC_GREEN · $(digest "$OUT_GREEN")"
 fi
 
+# Hold the clock still; record only synthetic reviews in the disposable kit's history.
+REVIEW_BIN="$WORK/review-bin"
+mkdir -p "$REVIEW_BIN"
+REVIEW_NOW=1800000000
+REVIEW_SUBJECT='chore(deps): conferir versões de terceiros'
+cat > "$REVIEW_BIN/date" <<STUB
+#!/usr/bin/env bash
+if [ "\$*" = '+%s' ]; then echo "$REVIEW_NOW"; else exec "$(command -v date)" "\$@"; fi
+STUB
+cat > "$REVIEW_BIN/git" <<STUB
+#!/usr/bin/env bash
+for arg; do
+  case "\$arg" in
+    fetch|pull|ls-remote)
+      echo "git \$arg" >> "$WORK/review-network"; exit 97 ;;
+    --grep=*conferir*)
+      case "\${REVIEW_READ:-}" in
+        fail) exit 128 ;;
+        malformed) printf 'bad-date\\t%s\\n' '$REVIEW_SUBJECT'; exit 0 ;;
+      esac
+      exec "$(command -v git)" -c grep.patternType=extended "\$@" ;;
+  esac
+done
+exec "$(command -v git)" "\$@"
+STUB
+cat > "$REVIEW_BIN/curl" <<STUB
+#!/usr/bin/env bash
+echo unexpected >> "$WORK/review-network"
+exit 97
+STUB
+cp "$REVIEW_BIN/curl" "$REVIEW_BIN/wget"
+chmod +x "$REVIEW_BIN"/{date,git,curl,wget}
+
+review_commit() {
+  local when
+  when="$(date -u -d "@$((REVIEW_NOW - $1))" +%FT%TZ)"
+  GIT_AUTHOR_DATE="@$REVIEW_NOW +0000" GIT_COMMITTER_DATE="$when" \
+    git -C "$FIX" commit --allow-empty -qm "$REVIEW_SUBJECT" ||
+    broken "could not record the disposable dependency review"
+}
+review_health() {
+  local expected_rc="$1" expected_notice="$2" head
+  shift 2
+  head="$(git -C "$FIX" rev-parse HEAD)"
+  PATH="$REVIEW_BIN:$PATH" REVIEW_READ="${1:-}" health_run_keep
+  [ "$HEALTH_RC" = "$expected_rc" ] &&
+    [ "$(grep -cF 'Third-party version review' <<< "$HEALTH_OUT")" = "$expected_notice" ] &&
+    [ "$(git -C "$FIX" rev-parse HEAD)" = "$head" ]
+}
+
+review_failures=''
+review_health 0 1 || review_failures+=' missing'
+review_commit "$((29 * 86400))"
+review_health 0 0 || review_failures+=' 29d'
+review_commit "$((30 * 86400))"
+review_health 0 1 || review_failures+=' 30d'
+review_output="$(grep -F 'Third-party version review' <<< "$HEALTH_OUT")"
+review_commit "$((31 * 86400))"
+review_health 0 1 || review_failures+=' 31d'
+GIT_COMMITTER_DATE="@$REVIEW_NOW +0000" git -C "$FIX" commit --allow-empty -qm "Fixture review mention" \
+  -m "$REVIEW_SUBJECT" || broken "could not record the disposable review mention"
+review_health 0 1 || review_failures+=' subject-in-body'
+review_commit -1
+review_health 0 1 || review_failures+=' future'
+review_commit 0
+review_health 0 0 || review_failures+=' renewed'
+review_health 0 1 fail || review_failures+=' git-error'
+review_health 0 1 malformed || review_failures+=' invalid-date'
+write_stub_suite with-count with-score 1
+review_health 1 1 fail || review_failures+=' red-suite'
+write_stub_suite with-count
+for name in codereview ticket qa-report qa-execution grilling domain-modeling grill-with-docs \
+            superpowers ponytail agent-browser markdown-it-py ShellCheck kaizen-software ddd; do
+  if [ "$(grep -oFw -- "$name" <<< "$review_output" | wc -l)" != 1 ]; then
+    review_failures+=" $name"
+  fi
+done
+if [ -z "$review_failures" ] && [ ! -e "$WORK/review-network" ]; then
+  pass "third party reminder only warns when due"
+else
+  fail "third party reminder only warns when due" "one offline advisory when due or unverified; health keeps its verdict" \
+       "failed cases:$review_failures; network: $(cat "$WORK/review-network" 2>/dev/null || true)"
+fi
+
 # ---------------------------------------------------------------------------
 # 6 — the backlog ratchet: a count off by one fails in BOTH directions, one edit
 #
@@ -2062,8 +2146,9 @@ for f in "$POOL"/tests/check-*.sh; do
   cat > "$f" <<'STUB'
 #!/usr/bin/env bash
 n="${0##*/}${1:+ $1}"
+# Measure inherited descriptors in the process that reads them.
 printf '+%s|%s|%s|%s|%s|%s\n' "$n" "${SDD_STATE_DIR:-unset}" "${SDD_TEST_JOBS:-unset}" \
-  "$(awk '/^SigIgn:/ { print $2 }' /proc/self/status)" "$(find "/proc/$$/fd" -lname '*/slot.*' | grep -c .)" \
+  "$(awk '/^SigIgn:/ { print $2 }' /proc/self/status)" "$(find /proc/self/fd -lname '*/slot.*' | grep -c .)" \
   "$(nice)" >> "$POOL_LOG"
 if [ "$n" = "${POOL_RECOVER:-}" ] && [ "$(grep -cF "+$n|" "$POOL_LOG")" = 1 ]; then
   printf '  ok    partial output of %s\n' "$n"
@@ -3532,7 +3617,9 @@ health_captures() {
 # provenance under the key's first line — the `stamp_prov` capture, guarded inside with `|| true`,
 # because a stamp with no provenance is still a valid stamp. `stamp_dir` moved up beside the skip,
 # which asks the same directory, and is counted once, where it now lives.
-CAPTURE_FLOOR=44
+# 44 → 46: the dependency reminder reads the last review and the clock. Both captures clear
+# their value on failure so an unverified date warns and the health checks still run.
+CAPTURE_FLOOR=46
 
 capture_report() {
   local out total safe offenders

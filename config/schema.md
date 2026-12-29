@@ -298,6 +298,8 @@ Preflight does not verify that a browser in the Codex sandbox reaches that host.
 `E2E_CMD` run in the sandbox, with read-only Git metadata, a temporary home and a minimal environment. An E2E check can use the
 same eligible app host. Suites that need IPv4 loopback can opt in with `CODEX_TEST_LOOPBACK=on`.
 The option applies to runner checks of `TEST_CMD`. Agent sessions use their phase permissions.
+In Codex EXEC, record any tests affected solely by local socket denial and continue. A socket
+regression may first surface after the last increment, when the EXEC gate runs with loopback.
 The adapter limits TICKET network access to Atlassian Cloud.
 
 ## Operator MCP authorization

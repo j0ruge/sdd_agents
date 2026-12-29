@@ -102,6 +102,11 @@ your increment is still yours to run.
   next change.
 - **Green** → carry on.
 
+In Codex EXEC with `CODEX_TEST_LOOPBACK=on`, confirm which failures came solely from the session
+sandbox denying local sockets. Record the test names and observed suite result in `checkpoint-notas.md`
+and continue. The EXEC gate runs the suite with loopback after the last increment. Application errors,
+assertions, unexplained timeouts, other network failures and uncertain causes follow the normal red-suite rules.
+
 ## 3. Execute in TDD
 
 In this order, no shortcuts:
@@ -113,8 +118,9 @@ In this order, no shortcuts:
    before changing the implementation.
 2. **Green** — reuse an existing kit solution or probe when it fits. Prove an untested risk first
    with a disposable prototype. Make the smallest change that passes. Avoid generalizing shared
-   functions. Before a third fix to the same part, stop and redesign from both earlier attempts.
-   YAGNI.
+   functions. Before a third fix to the same part, stop patching and redesign from both earlier attempts.
+   For a pending simplification, use the boot's repeated locations to confirm both fixes, remove the
+   patches, cover the missing case and keep the same tests green. YAGNI.
 3. **Refactor** — only when there is real duplication, and with the suite green throughout.
 4. **Sabotage — only in an `R<n>`.** The Red of a review increment proves the finding, not the
    fix: the fix can remove the symptom and open a fail-open beside it while the probe stays green.
@@ -125,7 +131,9 @@ In this order, no shortcuts:
    run, under *Every sabotage run has a ceiling* below; watch a probe go red for every one. A line
    whose degradation leaves every probe green is a fix with no sensor: write the probe, or say in
    the notes why none can exist. Append one line per sabotage to `checkpoint-notas.md`
-   (`R<n> sabotage: <what was degraded> → <which probe went red>`). An `R<n>` of **prose** has no
+   (`R<n> sabotage: <what was degraded> → <which probe went red>`). For a secret probed by a
+   scanner, record the file, kind of change and scanner result. Keep the literal out of the note,
+   evidence diff and report. An `R<n>` of **prose** has no
    line to degrade: re-read the whole paragraph around the corrected sentence, and every place that
    repeats the claim, before the commit — five of the eight repeats measured were prose.
 5. **Commit** — message `<type>(<scope>): <what>` with the **why** in the body. One increment =
