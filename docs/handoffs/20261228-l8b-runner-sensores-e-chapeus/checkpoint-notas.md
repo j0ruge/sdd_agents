@@ -160,3 +160,37 @@
 - 2026-12-28 20:09 · `QA` · Revalidação em `35156121c6011a1d7d646de3bc98adac6f2147ec`: suíte do runner verde em 23 etapas. F1 e R1–R3 retestados em três jornadas. O sensor de gates atingiu 300 s após o aceite, e o bloco de fechamento passou nos 17 controles em fixture isolada. O sensor de TODO passou 300 probes. Foram conferidas 36 âncoras e 13 resoluções. Sem novos achados. Saídas em `/tmp/sdd-l8b-qa-close.8imxq9`.
 - 2026-12-28 20:32 · `R4` · REVIEW r2, achado 1. Leitura de configuração Git com rc 128 consultou o PR e o ticket da vizinha. A seleção precisa distinguir erro de upstream ausente.
 - 2026-12-28 20:32 · `R5` · REVIEW r2, achado 2. Remover o link ancorado de uma cadeia interna válida de 41 links retornou rc 0 e uma violação herdada. O controle de 40 links retornou uma nova.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar o valor padrão na leitura de remote → close allows a unique dated abbreviation when no upstream is configured reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: tratar falha em remote como upstream ausente → close rejects an unreadable upstream remote reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar o valor padrão na leitura de merge → close allows a unique dated abbreviation when no upstream is configured reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: tratar falha em merge como upstream ausente → close rejects an unreadable upstream merge reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a leitura do PR na resolução local → close uses a local exact match when the upstream is unreachable reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: repor a leitura do PR após a seleção → controle verde. A leitura repete a mesma seleção local da fixture.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar o comentário da classificação do Git → controle verde. O comentário descreve a distinção já medida no código.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a condição que seleciona a chave ilegível no stub → close rejects an unreadable upstream merge reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a chamada ao Git com a configuração ilegível → close rejects an unreadable upstream merge reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar o fechamento da condição de leitura do Git → close rejects an unreadable upstream merge reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a condição que registra o fetch no stub → close rejects an unreadable upstream merge reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar o registro de fetch do stub → close rejects an unreadable upstream merge reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar o fechamento da condição de registro de fetch → close rejects an unreadable upstream merge reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar o caminho da configuração ilegível → rc 1, controle ausente: close rejects an unreadable upstream merge.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar o caminho do registro de fetch → rc 1, controle ausente: close rejects an unreadable upstream merge.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a configuração malformada da fixture → close rejects an unreadable upstream merge reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a ativação do Jira nos cenários de erro → controle verde. A recusa termina antes do Jira com a opção ligada ou desligada. O runner original consultou o Jira com a opção ligada nos dois vermelhos.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a contagem inicial de falhas do grupo → rc 1, controle ausente: close rejects an inconclusive upstream configuration lookup.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a iteração das duas chaves → rc 1, controle ausente: close rejects an unreadable upstream merge.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a limpeza do registro de Jira entre os casos → controle verde. O fechamento corrigido deixa o registro de Jira vazio nos dois casos. A limpeza isola as contagens caso uma regressão produza chamadas.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a inicialização do registro de fetch → close rejects an unreadable upstream merge reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar o locale e o PATH do stub → close rejects an unreadable upstream merge reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a seleção da chave e o arquivo de configuração → close rejects an unreadable upstream merge reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a chamada de fechamento na missão aguardada → close rejects an unreadable upstream merge reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a chamada de asserção de cada chave → controle ausente: close rejects an unreadable upstream merge.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a expectativa de retorno e efeitos → rc 1, controle ausente: close rejects an unreadable upstream merge.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a medição de retorno e efeitos → rc 2, controle ausente: close rejects an unreadable upstream merge.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar o fechamento da iteração de chaves → rc 2, controle ausente: close rejects an unreadable upstream merge.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar o veredito agregado dos dois cenários → controle ausente: close rejects an inconclusive upstream configuration lookup.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: retirar a restauração da configuração de Jira para os casos seguintes → close resolves the exact fetched mission before local abbreviations reprovou.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: repor a âncora anterior de CLOSE_no_jira_skips_merge_check → o catálogo recusou o mutante com rc 90.
+- 2026-12-28 21:11 · `R4` · R4 sabotage: aplicar a saída antecipada pela âncora atualizada de CLOSE_no_jira_skips_merge_check → close: with JIRA off an unmerged PR is still refused reprovou.
+- 2026-12-28 21:11 · `R4` · A cópia reduzida da fixture precisou herdar o Jira desativado antes do bloco de fechamento. O controle íntegro passou após recompor essa preparação. O primeiro ensaio da suíte final foi interrompido ao apertar o controle de fetch para exigir um registro presente e zero chamadas.
+- 2026-12-28 21:11 · `R4` · Em a59c2751, `nice -n 10 bash tests/run-all.sh` passou em 23 etapas. O Check de R4 ficou em `1 0 1 1 1 1` no vermelho. Ambas as falhas de configuração consultaram `pull/7` e uma vez o Jira da missão vizinha. A saída do sensor da suíte na árvore de `82301cd7` confirmou o Check em `0 1 1 1 1 1`, Bash e ShellCheck passaram, 36 âncoras do TODO ficaram no alvo e as 1.080 âncoras de mutação se aplicaram. A suíte final `nice -n 10 bash tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas. A reprodução com a contagem explícita de fetch e os controles de sabotagem usaram grupo próprio, 75 s e 384 MiB por processo. Saídas em `/tmp/sdd-r4.LnRAv7`.
