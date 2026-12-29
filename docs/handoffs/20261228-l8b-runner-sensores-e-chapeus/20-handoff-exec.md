@@ -2,23 +2,23 @@
 missao: 20261228-l8b-runner-sensores-e-chapeus
 fase: EXEC
 status: done
-sessao: 01a2bf24-0b9a-7681-bb75-122f4eef78c4
-data: 2026-12-28 21:36
-gate: "Na árvore de `d00c17e27586092e9e549781ec3e321d455f564a`, `nice -n 10 bash tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas (saída em /tmp/sdd-r5.JRCVX6/suite-final-v3.log). O Check de R5 em `checkpoint.md` retornou `0 1 1` (saída em /tmp/sdd-r5.JRCVX6/green-v3.log)."
+sessao: 01a2bf46-79e0-7d02-b8ef-e7209670a67a
+data: 2026-12-28 22:13
+gate: "Na árvore de `22aa93207f7f4b31e1b1fa8ad4488d4775cc5e45`, `nice -n 10 bash tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas. O sensor `tests/check-gates.sh` nessa execução produziu `0 1 1 1` para o Check de F2. Saída em /tmp/sdd-f2.BAcx0q/suite-final.log."
 ---
 
 # Handoff — EXEC — Runner, sensores e chapéus
 
 ## TL;DR
 
-R4 recusa o fechamento quando o Git falha ao ler a configuração do upstream.
-R5 mede âncoras históricas em uma cadeia interna de 41 links e registra sua perda como violação nova.
-A suíte passou em 23 etapas. QA deve revalidar os cenários de fechamento e de âncoras da REVIEW r2.
+F2 usa o upstream efetivo do Git para selecionar a missão e avançar a base.
+Na reprodução de QA com uma ou duas refs de mescla, o fechamento consultou apenas o PR 8 e avançou para a ponta de `main`.
+A suíte passou nas 23 etapas. QA deve executar o Check de F2 e repetir a reprodução no novo SHA.
 
 ## Estado do repo
 
 - **Branch** `feat/20261228-l8b-runner-sensores-e-chapeus`
-- **Conserto de R5** `d00c17e2` e árvore funcional avaliada `d00c17e27586092e9e549781ec3e321d455f564a`
+- **Conserto de F2** `22aa9320` e árvore funcional avaliada `22aa93207f7f4b31e1b1fa8ad4488d4775cc5e45`
 - **Suíte** `nice -n 10 bash tests/run-all.sh` → rc 0, `suite green`, 23 etapas
 - **E2E** `E2E_CMD` vazio. As jornadas do runner usam repositórios Git descartáveis e stubs locais.
 
@@ -73,11 +73,23 @@ A suíte passou em 23 etapas. QA deve revalidar os cenários de fechamento e de 
   perturbações. As três restantes preservaram o comportamento. Repor a âncora anterior do TODO
   também reprovou.
 
+## Retorno da QA — F2
+
+- `22aa9320` · `sdd close` obtém do Git, na mesma consulta, o remoto e a ref do upstream da base.
+  O Check passou de `1 0 1 1` para `0 1 1 1`. Os controles de configuração ilegível,
+  seleção exata, base ocupada e fetch concorrente passaram.
+- A reprodução da seção F2 de `30-handoff-qa.md` retornou rc 1 na base anterior.
+  Com duas refs, o checkout consultou o PR 9 e avançou para `auxiliary`.
+  Com o conserto, os dois clones retornaram rc 0, informaram `refs/remotes/origin/main`,
+  consultaram apenas `https://github.com/fixture/repo/pull/8` e ficaram no OID
+  `981842c7ac432a98c3e8e0d37f4d0512368d8bed`.
+  As saídas estão em `/tmp/sdd-f2.BAcx0q/repro-red.log` e `/tmp/sdd-f2.BAcx0q/repro-green.log`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Doze Checks executáveis e os SHAs funcionais. |
+| `checkpoint.md` | Treze Checks executáveis e os SHAs funcionais. |
 | `TODO.md` | Marcadores de resolução conferidos por título. |
 | `anatomy-proposal.md` | Texto para DOCS encaminhar à publicação da rule protegida. |
 
@@ -104,15 +116,16 @@ e reabertura sem resolução.
 
 ## Boot da próxima fase
 
-Em QA, leia **Consertos da REVIEW r2**, os achados 1 e 2 de `40-review-r2.md` e as linhas
-R4 e R5 de `checkpoint.md`. Da raiz do kit, rode `bash tests/check-gates.sh` e
-`bash tests/check-todo.sh`. Confira R4 em `0 1 1 1 1 1` e R5 em `0 1 1`. As jornadas usam
-repositórios Git descartáveis e stubs locais. Em R4, confira as duas chaves de upstream
-ilegíveis e a ausência comprovada. Em R5, confira a cadeia intacta, a perda do link de entrada,
-o reuso de alias de diretório, ciclo, alvo externo e blob ilegível.
-Registre as jornadas e o `qa_tested_head` avaliado em `30-handoff-qa.md`.
+Em QA, leia **Retorno da QA — F2** neste arquivo, a seção F2 de `30-handoff-qa.md`
+e a célula F2 de `checkpoint.md`. Execute a célula na raiz do kit e confirme `0 1 1 1`.
+Repita o bloco de reprodução da QA com `nice -n 10 timeout 100 bash "$qa_tmp/close-merge-config.sh"`.
+Confira que os dois clones consultam apenas o PR 8 e avançam para o OID de `refs/heads/main`
+produzido pela própria fixture. Os controles de R4 e R2 cobrem a configuração ilegível,
+a base ocupada em outro worktree e a preservação do OID com fetch concorrente.
+A reprodução usa um remoto Git local e stubs. Registre o resultado e o `qa_tested_head`
+avaliado em `30-handoff-qa.md`.
 
-Em REVIEW, confira o delta dos dois achados da rodada r2 e os Checks do checkpoint.
+Em REVIEW, confira o delta de F2 e os retestes de R4, R5 e F1 no handoff de QA.
 Em DOCS, leve a proposta de anatomia para `45-docs.md` e registre a medição em `KAIZEN_LOG.md`.
 
 ## Pendências / Decisions for a Human
