@@ -2544,6 +2544,32 @@ EOF
     printf '  ok    anchors detect the removal of a valid internal symlink\n'
   fi
 
+  local deep_link_fails="$FAILS" deep_link_probes="$PROBES" deep_index next_link=code.sh
+  for ((deep_index = 41; deep_index >= 1; deep_index--)); do
+    ln -s -- "$next_link" "$bl/src/deep-$deep_index.sh" || return 92
+    next_link="deep-$deep_index.sh"
+  done
+  ln -s -- . "$bl/hop" || return 92
+  ln -s -- hop "$bl/repeat" || return 92
+  ln -s -- growing.sh/child "$bl/src/growing.sh" || return 92
+  bl_todo "${good/code.sh/$next_link}" "${good/src\/code.sh/repeat\/repeat\/src\/code.sh}" \
+    "${good/code.sh/growing.sh}"
+  bl_commit deep-links || return 92
+  mv -- "$bl/src/growing.sh" "$box/removed-growing-link.sh" || return 92
+  anchors_says 0 '1 measured, 0 off target' \
+    'the working tree accepts the 41-link chain' "$bl/TODO.md" "src/$next_link"
+  baseline_says 0 '0 new shape violation(s) against deep-links (1 inherited)' \
+    'the base accepts the deep chain and repeated directory alias and stops the growing cycle' --baseline deep-links
+  mv -- "$bl/src/$next_link" "$box/removed-deep-link.sh" || return 92
+  baseline_says 1 '1 new shape violation(s) against deep-links (1 inherited)' \
+    'removing the deep chain makes its anchor violation new' --baseline deep-links
+  mv -- "$bl/repeat" "$box/removed-repeat-link" || return 92
+  baseline_says 1 '2 new shape violation(s) against deep-links (1 inherited)' \
+    'removing the reused directory alias also makes its anchor violation new' --baseline deep-links
+  if [ "$FAILS" -eq "$deep_link_fails" ] && [ "$((PROBES - deep_link_probes))" -eq 4 ]; then
+    printf '  ok    anchors detect the removal of a valid deep internal symlink chain\n'
+  fi
+
   # ── Rule 8: under --baseline, a bare PR number of a new item names a merged PR of this repository ──
   # A bare `PR #N` reads as a pull request of THIS repository, and the issue mirror links it there.
   # Under --baseline a new item's `PR #N` passes only when a commit subject of the local history
@@ -3262,8 +3288,14 @@ historical_blob() {
 # Resolve each component in the commit. Link targets are paths in that same tree, and a
 # parent component can only move within it. A final slash still requires a directory.
 historical_anchor_oid() {
-  local root="$1" commit="$2" pending="$3" parent='' part entry link followed=0
+  local root="$1" commit="$2" pending="$3" parent='' part path entry link depth=0 i
+  local -a active_links suffix_lengths
   while [ -n "$pending" ]; do
+    # Once only the saved suffix remains, that link's target has finished expanding.
+    # The same directory link can then appear again in the suffix without forming a cycle.
+    while ((depth > 0 && ${#pending} <= suffix_lengths[depth - 1])); do
+      depth=$((depth - 1))
+    done
     part="${pending%%/*}"
     if [[ "$pending" == */* ]]; then
       pending="${pending#*/}"
@@ -3279,12 +3311,17 @@ historical_anchor_oid() {
         parent="${parent%/}"
         continue ;;
     esac
-    entry="$(historical_tree_entry "$root" "$commit" "${parent:+$parent/}$part")" || return $?
+    path="${parent:+$parent/}$part"
+    entry="$(historical_tree_entry "$root" "$commit" "$path")" || return $?
     case "$entry" in
       040000\ *) parent="${parent:+$parent/}$part" ;;
       120000\ *)
-        [ "$followed" -lt 40 ] || return 0
-        followed=$((followed + 1))
+        for ((i = 0; i < depth; i++)); do
+          [ "${active_links[i]}" != "$path" ] || return 0
+        done
+        active_links[depth]="$path"
+        suffix_lengths[depth]="${#pending}"
+        depth=$((depth + 1))
         link="$(historical_blob "$root" "${entry#* }" && printf .)" || return $?
         link="${link%.}"
         case "$link" in

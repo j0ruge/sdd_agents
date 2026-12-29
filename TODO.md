@@ -190,7 +190,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   antes do EXEC. Sem correção verificada. Direção: o `adr:` listar os arquivos que o dono revisa no mesmo
   aceite, com a guarda de escopo aplicada a todos os caminhos RESOLVED by 1320e41c — found by `Claude` (2026-12-17)
 - [ ] **O `--baseline` do `check-todo` chama de herdada a âncora que o próprio PR tirou do alvo** —
-  `tests/check-todo.sh:3247` (`historical_file_oid`) — ele media a cópia do `TODO.md` em `<ref>`
+  `tests/check-todo.sh:3273` (`historical_file_oid`) — ele media a cópia do `TODO.md` em `<ref>`
   contra os arquivos do HEAD. Um PR que desloca o arquivo ancorado sem tocar o `TODO.md` faz a base falhar igual, e
   a violação sai herdada. No JRC-Brasil/expiry_guardian#58, o `--anchors` deu `2 off target`, e o `--baseline` deu
   `0 new shape violation(s) … (2 inherited)`; a base, na árvore dela, deu `0 off target`. Sem correção verificada.
