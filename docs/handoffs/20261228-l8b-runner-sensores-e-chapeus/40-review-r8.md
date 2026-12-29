@@ -137,6 +137,7 @@ review-disposition thread PRRT_kwDOT4v71c7KHefJ fee4f66a6ac0313e1b0f7d63306b6d67
 review-disposition thread PRRT_kwDOT4v71c7KHefQ ed396f6a21ce6b993b12c7465a57cd0e2ba75987 a47a2b8ac05abbaa2c9841bb0ae5886255c0fd57 O boot de 30-handoff-qa.md aponta para os blocos F1 a F4 do próprio handoff. F1, F2 e F4 deram rc 0 no código revisado, e F3 tem a ressalva própria.
 review-disposition review 6548316428 9805f9912aef1acf068c370af78c7f2887eddc30 a47a2b8ac05abbaa2c9841bb0ae5886255c0fd57 Aviso de falta de cota do Copilot. Não houve revisão nem achado.
 review-disposition review 6548507519 6529207287add6790f290f757a0c63df39eede07 a47a2b8ac05abbaa2c9841bb0ae5886255c0fd57 Seis apontamentos, cada um com conversa própria. Cinco corrigidos neste commit. O reconhecimento da retomada com barra dobrada no log foi recusado, com a medição na seção O que foi recusado.
+review-disposition comment PRRC_kwDOT4v71c8AAAABL1U3rA 8e1c3534870f799f1e8345e56a825ee3da31caa4 0c5d742a795636e857442bcf90accfde543858aa O pedido procede. O bloco de F3 em 30-handoff-qa.md passou a conferir a regra atual e rodou sem edição, com rc 0 e as cinco variantes. O resultado anterior a R7 ficou só na nota.
 
 ## Incrementos de conserto (R<n>)
 
