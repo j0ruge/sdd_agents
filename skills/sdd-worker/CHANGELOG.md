@@ -11,6 +11,11 @@
 - With a confirmed fix and the PR author authenticated, post and verify a reply when another
   identified account already closed a thread containing only the bot finding. Keep the thread closed.
 
+## 2026-12-26
+
+- Answer status requests with a read-only progress table, verified test results,
+  blockers, monitoring evidence and the next action.
+
 ## 2026-12-22
 
 - Preserve the selected mission, the PR procedure arguments, and the full runner stop line

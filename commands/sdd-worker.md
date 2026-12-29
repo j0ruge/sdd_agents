@@ -1,6 +1,8 @@
 ---
-description: Orchestrate an sdd campaign under the owner's signed delegation (budget → next → allows → act → journal)
+description: Report worker status or orchestrate an sdd campaign under the owner's signed delegation
 ---
+
+For a status-only request, follow [Status reports](#status-reports) and return before starting the campaign.
 
 Run a campaign of sdd missions in the current repository, as far as the owner's delegation allows.
 
@@ -1028,3 +1030,40 @@ reconciles results against the original PR and SHA or relay identity before repe
 Keep records made while a kit checkout is guarded in the campaign's state directory. Append
 them to the campaign journal once the runner exits and the result is verified. Reconcile
 supervisor stops by their execution IDs.
+
+## Status reports
+
+When the owner asks only for `status` or a progress update, give a read-only report
+in their language and return before the campaign loop. Leave any running work alone.
+Do not run gates, start a session, write the journal or change the campaign.
+
+Identify the requested mission from the current handoff and campaign journal. Ask if
+the target is ambiguous. In its worktree, run `sdd status <mission> --no-gates`.
+Match `CHECKOUT-OWNER` to that mission and check its latest phase and checkpoint.
+Use the campaign journal and PR evidence for work after the runner exits.
+For a stopped run, read the final `sdd run rc=` and diagnostic from that run's log.
+Use the latest relevant notes to explain a blocker. A free checkout alone proves
+neither success nor failure. A run waiting for PR publication still has work left.
+
+Lead with the lot and current phase. Use 🟢 for verified activity or completion,
+🟡 for waiting or uncertain evidence, and 🔴 for a confirmed block or failure.
+Name the blocker and the action needed from the owner, if any.
+
+| Stage | Status |
+|---|---|
+| Implementation | ✅ 4/4 |
+| QA | ✅ Passed |
+| Review fixes | 🔄 1/2 done, testing the second fix |
+| Docs and PR | ⏳ Pending |
+
+Replace all example values with observed results. Count planned increments separately from fixes.
+Distinguish implementation, QA, review, docs, PR and merge when relevant.
+Keep the following lines short and omit anything that does not apply.
+
+- **Tests** — give the last verified count and scope, including exclusions or failures.
+  Identify an earlier revision if the current changes have not been tested.
+- **Monitoring** — distinguish a live local monitor from a scheduled check. Report the
+  last confirmed check and any loss of access. An enabled schedule alone proves no delivery.
+- **Next** — state the next action and who owns it. For a requested restart or shutdown,
+  check the original process, checkout ownership, saved result and uncommitted work.
+  Say whether the worker still needs the host. Flag missing evidence and honor any pause.

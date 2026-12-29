@@ -2,6 +2,10 @@
 
 ## The worker
 
+Ask the worker for `status` in chat to get a [read-only progress report](../commands/sdd-worker.md#status-reports)
+in your language. It separates planned work from fixes and shows test evidence, blockers
+and the next action. It uses `sdd status <mission> --no-gates` without advancing the queue.
+
 For a signed Codex campaign without a terminal, see the
 [headless launch and recovery procedure](../commands/sdd-worker.md#headless-launch-and-recovery).
 Campaign ownership has its own scope in the common Git directory. If a stop request reports
