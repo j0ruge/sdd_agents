@@ -2,25 +2,27 @@
 missao: 20261228-l8b-runner-sensores-e-chapeus
 fase: EXEC
 status: done
-sessao: 01a2bfae-8e3b-7c01-baa3-b5e27d85ff3f
-data: 2026-12-29 00:03
-gate: "Na árvore funcional de `02948f9c6146ac8b3ce1ff696ef793279ee081b5`, `nice -n 10 bash tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas. O Check de F3 produziu `0 1 1 1` na etapa `tests/check-gates.sh`. A reprodução da QA voltou verde em cinco casos. Saídas em /tmp/sdd-f3.NOPSdG/."
+sessao: 01a2c1a1-0c33-7c43-bde2-3f6fe741c6c1
+data: 2026-12-29 09:07
+gate: "Na árvore funcional de `7780ce59e2fae8551660a29edd66297962850d74`, `nice -n 10 bash tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas. A célula de R7, executada por `nice -n 10 bash -c` com o comando do checkpoint, retornou `0 1 1 1 1`. Saídas em /tmp/sdd-r7.hxu0tK/."
 ---
 
 # Handoff — EXEC — Runner, sensores e chapéus
 
 ## TL;DR
 
-F3 distingue valor vazio de chave ausente ao descobrir a base de `sdd close`.
-Os três casos de valor vazio encerram a busca antes de fetch, PR e Jira, com HEAD preservado.
-A suíte passou em 23 etapas. QA começa pela reprodução de F3 e pelas duas jornadas de R6.
+R7 exige o ID exato para nomes datados em `sdd close`. Sem correspondência, o comando
+encerra antes de consultar PR ou Jira. Slugs sem data continuam com resolução local.
+O Check retornou `0 1 1 1 1` e a suíte passou em 23 etapas. QA retesta a seleção e a listagem.
 
 ## Estado do repo
 
-- **Branch** `feat/20261228-l8b-runner-sensores-e-chapeus`
-- **Conserto de F3** `02948f9c` e árvore funcional avaliada `02948f9c6146ac8b3ce1ff696ef793279ee081b5`
-- **Suíte** `nice -n 10 bash tests/run-all.sh` → rc 0, `suite green`, 23 etapas
-- **E2E** `E2E_CMD` vazio. As jornadas do runner usam repositórios Git descartáveis e stubs locais.
+- **Branch** `feat/20261228-l8b-runner-sensores-e-chapeus`, sem upstream de tracking configurado.
+- **Conserto de R7** `7780ce59`, árvore funcional avaliada `7780ce59e2fae8551660a29edd66297962850d74`.
+- **Working tree na abertura** Limpo. O runner informou um stream sem fechamento, ignorado pelo Git,
+  em `.sdd/logs/20261228-l8b-runner-sensores-e-chapeus/EXEC-20261229-004147-f3fcc927.stream.jsonl`.
+- **Suíte** `nice -n 10 bash tests/run-all.sh` → rc 0, `suite green`, 23 etapas.
+- **E2E** `E2E_CMD` vazio. As jornadas usam Git e stubs locais de PR e Jira.
 
 ## O que foi feito
 
@@ -117,11 +119,31 @@ A suíte passou em 23 etapas. QA começa pela reprodução de F3 e pelas duas jo
   a listagem mostrou a prova de ancestralidade e preservou os dois checkouts. A suíte também
   revalidou os controles de F1, R1, R2, R4, F2 e R6. Saídas em `/tmp/sdd-f3.NOPSdG/`.
 
+## Conserto da REVIEW r4 — R7
+
+- `7780ce59` · `cmd_close` exige correspondência exata para o nome datado, no checkout ou no
+  OID buscado. Falha ou ausência de upstream e ausência na árvore buscada pedem o nome completo
+  antes de PR e Jira. O slug sem data continua em `resolve_mission`.
+- Em `81563a66`, cinco casos de fallback consultaram o PR 7 e o Jira da vizinha. No teste focado,
+  as cinco recusas e os diagnósticos de dois controles reprovaram antes de mudar o runner.
+  No SHA funcional, os cinco casos retornaram rc 1, pediram o nome completo, preservaram HEAD
+  e fizeram zero consultas. A seleção exata com fetch restrito consultou PR 8 e FIX-8.
+- Os retestes de `40-review-r4.md` seguiram o escopo decidido em 2026-12-29. Nos casos de ref de
+  mescla com quebra de linha, caminho literal de remoto truncado e troca de upstream durante a
+  busca, houve rc 1, um fetch, zero consultas a PR e Jira e HEAD preservado. Com a base ocupada,
+  os controles com configuração normal e refspec restrito listaram a prova. Nos dois casos
+  anômalos, a prova ficou ausente. Os quatro casos preservaram os HEADs.
+- Sete sabotagens da busca falharam nas asserções esperadas. O controle passou com o mesmo teto
+  de 100 s, grupo de processos próprio e 2 GiB de memória virtual por processo. O ShellCheck
+  passou e as 36 âncoras do TODO ficaram no alvo.
+- Saídas em `/tmp/sdd-r7.hxu0tK/`, especialmente `focused-red.log`, `replay-verdict.log`,
+  `check-r7.log`, `sabotage.log` e `suite-final.log`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Quinze Checks executáveis e os SHAs funcionais. |
+| `checkpoint.md` | Dezesseis Checks executáveis e os SHAs funcionais. |
 | `TODO.md` | Marcadores de resolução conferidos por título. |
 | `anatomy-proposal.md` | Texto para DOCS encaminhar à publicação da rule protegida. |
 
@@ -148,18 +170,22 @@ e reabertura sem resolução.
 
 ## Boot da próxima fase
 
-Em QA, leia **Retorno da QA — F3** neste arquivo, a seção F3 de `30-handoff-qa.md` e a célula
-F3 de `checkpoint.md`. Execute a célula na raiz e confirme `0 1 1 1`. Refaça a reprodução de F3
-com Git local e os stubs de PR e Jira. Confira o rc 1 e a ausência de fetch e de consultas para
-remoto vazio, ref de mescla vazia e primeira ref vazia seguida de outra válida. Confirme
-a seleção exata com configuração válida e a abreviação com as chaves ausentes.
+Em QA, leia **Conserto da REVIEW r4 — R7** neste arquivo e a célula R7 de `checkpoint.md`.
+Execute a célula na raiz do checkout e confirme `0 1 1 1 1`. A fixture em
+`tests/check-gates.sh` prepara os repositórios e stubs locais. Confira rc 1, pedido do nome
+completo, HEAD preservado e zero consultas a PR ou Jira nos cinco casos de abreviação datada.
+Confirme a correspondência exata local, a seleção do PR 8 e do FIX-8 com fetch restrito e
+a resolução local do slug sem data.
 
-Repita as duas jornadas de R6 citadas em `30-handoff-qa.md`. Confira o PR 8, o FIX-8 e o avanço
-ao OID exato com fetch restrito. Com a base ocupada, confirme a listagem e compare o estado dos
-dois checkouts. Registre o resultado e o `qa_tested_head` em `30-handoff-qa.md`.
+Com a base ocupada, confirme que o refspec restrito ainda permite listar a prova e compare
+branch, HEAD, índice e árvore dos dois checkouts. Para as anomalias da r4, use as entradas da
+seção **Achado 1 — procedência dos valores da base** de `40-review-r4.md` com o contrato
+de R7 descrito acima. Os casos em que o destino buscado não tem a missão exata devem parar
+sem consultar a vizinha. A listagem em condições anômalas pode omitir a prova e só consulta
+o estado. Registre o resultado e o `qa_tested_head` em `30-handoff-qa.md`.
 
-Em REVIEW, confira F3 e os controles de F1, R1, R2, R4, F2 e R6.
-Em DOCS, leve a proposta de anatomia para `45-docs.md` e registre a medição em `KAIZEN_LOG.md`.
+Em REVIEW, confira as recusas e os controles de R4, R6 e F3. Em DOCS, encaminhe a proposta de
+anatomia em `45-docs.md` e registre a medição em `KAIZEN_LOG.md`.
 
 ## Pendências / Decisions for a Human
 
@@ -167,6 +193,9 @@ Nenhuma decisão em aberto para o EXEC.
 
 ## Riscos e não-feitos
 
+- Valores Git com quebra de linha e troca de upstream durante a execução podem levar a busca a
+  outra base. A seleção de nome datado exige o ID exato. Com a base ocupada, a listagem pode
+  ler do commit errado nessas condições e apenas informa os achados.
 - Uma regressão de socket pode aparecer só no gate do último incremento com `CODEX_TEST_LOOPBACK=on`.
 - Cabeçalhos de hunk sugerem o local da reincidência. Confirme a parte nos dois commits.
 - A conferência real de versões continua no fluxo do operador. O lembrete apenas consulta o histórico do kit.
