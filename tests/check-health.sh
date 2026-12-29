@@ -2146,8 +2146,9 @@ for f in "$POOL"/tests/check-*.sh; do
   cat > "$f" <<'STUB'
 #!/usr/bin/env bash
 n="${0##*/}${1:+ $1}"
+# Measure inherited descriptors in the process that reads them.
 printf '+%s|%s|%s|%s|%s|%s\n' "$n" "${SDD_STATE_DIR:-unset}" "${SDD_TEST_JOBS:-unset}" \
-  "$(awk '/^SigIgn:/ { print $2 }' /proc/self/status)" "$(find "/proc/$$/fd" -lname '*/slot.*' | grep -c .)" \
+  "$(awk '/^SigIgn:/ { print $2 }' /proc/self/status)" "$(find /proc/self/fd -lname '*/slot.*' | grep -c .)" \
   "$(nice)" >> "$POOL_LOG"
 if [ "$n" = "${POOL_RECOVER:-}" ] && [ "$(grep -cF "+$n|" "$POOL_LOG")" = 1 ]; then
   printf '  ok    partial output of %s\n' "$n"
