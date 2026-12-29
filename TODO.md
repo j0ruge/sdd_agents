@@ -49,7 +49,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **O `pr-ready` só aceita a conversa fechada que diz "Fixed in", até quando nada foi consertado** —
   `bin/sdd-worker:2083` (`review_reply_body`) — no #646 e no #657, achado recusado com motivo teve de levar a frase de
   consertado, e a resposta com o motivo real deu `changed after its disposition`. Direção: uma segunda frase fixa,
-  para o tratado sem conserto, no mesmo leitor
+  para o tratado sem conserto, no mesmo leitor RESOLVED by ac12dc8dcf840e6e3756aa2a70bf059aaa4ccccc
   — found by `Claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
 - [ ] **O worker não ignora disposições em cercas recuadas** — `bin/sdd-worker:1880` (`review_dispositions`) —
@@ -133,7 +133,8 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `Fixed in <sha> (finding <fingerprint>).` podem cair na mesma frase. Em j0ruge/dotp-remake#83, o thread tinha
   o mesmo fingerprint e nenhum comentário editado. A resposta anterior era prosa de 756 caracteres.
   Após registrar a resposta com a forma esperada, o `pr-ready` deu `ready`. Direção: identificar a prova que
-  falhou, preservando a exigência de confirmar ambas — found by `Claude` (2026-12-15)
+  falhou, preservando a exigência de confirmar ambas RESOLVED by ac12dc8dcf840e6e3756aa2a70bf059aaa4ccccc
+  — found by `Claude` (2026-12-15)
   RECURRED 1: sdd_agents/20261228-l8b-runner-sensores-e-chapeus (2026-12-29)
 
 - [ ] **Campanha `harness: claude` com `plan_model` do Codex não tem relay de planejamento assinável** —
@@ -176,7 +177,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **O `review-findings --resolve` responde "Fixed in" a um achado que só foi adiado** — `bin/sdd-worker:2083`
   (`review_reply_body`) — a resposta é fixa. No j0ruge/sdd_agents#646, três achados adiados foram respondidos como
   consertados, e um comentário à mão teve de corrigir. Direção: a disposição diz se consertou ou adiou, e a
-  resposta repete isso.
+  resposta repete isso. RESOLVED by ac12dc8dcf840e6e3756aa2a70bf059aaa4ccccc
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
 - [ ] **A revisão e a QA abrem conserto para falha que só existe provocada à mão** — `templates/todo.md:37`
