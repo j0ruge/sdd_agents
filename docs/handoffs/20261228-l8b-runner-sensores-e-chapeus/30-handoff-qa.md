@@ -391,8 +391,7 @@ for variant in valid absent empty-remote empty-merge empty-first-merge; do
       [[ "$rc:$fetches:$after" == "0:1:$exact_tip" && "$pr" == https://github.com/fixture/repo/pull/8 &&
         "$jira" == 'key = FIX-8 AND statusCategory = Done' ]] || exit 2 ;;
     absent)
-      [[ "$rc:$fetches:$after" == "0:0:$before" && "$pr" == https://github.com/fixture/repo/pull/7 &&
-        "$jira" == 'key = FIX-7 AND statusCategory = Done' ]] || exit 2 ;;
+      [[ "$rc:$fetches:$after" == "1:0:$before" && -z "$pr" && -z "$jira" ]] || exit 2 ;;
     *)
       [[ "$rc:$fetches:$after" == "1:0:$before" && -z "$pr" && -z "$jira" ]] || failed=1
       grep -qF 'remote lookup is inconclusive' "$box/$variant.out" || failed=1 ;;
@@ -401,7 +400,7 @@ done
 exit "$failed"
 ```
 
-**Validade do bloco acima.** Ele registra a regra anterior a R7. Desde R7, a variante `absent` retorna rc 1 sem consultar PR ou Jira, e o bloco para nela com rc 2. Para repetir as variantes vazias na regra atual, troque a expectativa de `absent` por `"1:0:$before"` com `-z "$pr"` e `-z "$jira"`.
+**Validade do bloco acima.** Ele confere a regra atual e roda sem edição. Desde R7, a variante `absent` retorna rc 1 sem consultar PR ou Jira. Na regra anterior a R7 ela retornava rc 0 e consultava o PR 7 e o FIX-7, e é esse resultado antigo que a tabela abaixo registra.
 
 **Reteste concluído.** Em `0222e3b0943c64b5db10ab993eb02c93430a6cbb`, após o conserto `02948f9c`,
 o Check de F3 deu `0 1 1 1`. A reprodução `nice -n 10 timeout 40 bash /tmp/sdd-l8b-qa-close.TGwT76/close-empty-upstream.sh`
