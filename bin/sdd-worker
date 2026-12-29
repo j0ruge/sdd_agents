@@ -1915,17 +1915,28 @@ review_claim_ids() {
     jq -Rn 'reduce inputs as $line ({thread:{},comment:{}}; ($line | split(" ")) as [$kind,$id] | .[$kind][$id] = true)'
 }
 
-review_disposition_commit() {
-  local root="$1" head="$2" dispositions="$3" record="$4" kind id fingerprint line sha reason
+# Return the verified outcome, commit and fingerprint, or the missing proof on failure.
+review_disposition_proof() {
+  local root="$1" head="$2" dispositions="$3" record="$4" kind id fingerprint claims line outcome sha reason
   read -r kind id fingerprint <<< "$(jq -r '[.kind, .id, .fingerprint] | @tsv' <<< "$record")"
-  line="$(awk -v k="$kind" -v id="$id" -v hash="$fingerprint" \
-    '$2 == k && $3 == id && $4 == hash { print }' <<< "$dispositions")" || return 1
-  [[ "$line" != *$'\n'* ]] || return 1
-  read -r _ _ _ _ sha reason <<< "$line"
-  [[ "$sha" =~ ^[a-f0-9]{40}$ && -n "$reason" ]] || return 1
-  [ "$(git -C "$root" cat-file -t "$sha" 2>/dev/null)" = commit ] &&
-    git -C "$root" merge-base --is-ancestor "$sha" "$head" || return 1
-  printf '%s\n' "$sha"
+  claims="$(awk -v k="$kind" -v id="$id" '$2 == k && $3 == id' <<< "$dispositions")" || return 3
+  if [ -z "$claims" ]; then printf 'has no disposition\n'; return 1; fi
+  line="$(awk -v hash="$fingerprint" '$4 == hash' <<< "$claims")" || return 3
+  if [ -z "$line" ]; then printf 'has a disposition with a different fingerprint\n'; return 1; fi
+  if [[ "$line" == *$'\n'* ]]; then printf 'has an ambiguous disposition\n'; return 1; fi
+  read -r _ _ _ _ outcome reason <<< "$line"
+  case "$outcome" in
+    fixed|deferred|rejected) read -r sha reason <<< "$reason" ;;
+    *) sha="$outcome"; outcome=fixed ;;
+  esac
+  if ! [[ "$sha" =~ ^[a-f0-9]{40}$ && -n "$reason" ]]; then
+    printf 'has an invalid disposition\n'; return 1
+  fi
+  if [ "$(git -C "$root" cat-file -t "$sha" 2>/dev/null)" != commit ] ||
+     ! git -C "$root" merge-base --is-ancestor "$sha" "$head"; then
+    printf 'has an unverified evidence commit\n'; return 1
+  fi
+  printf '%s %s %s\n' "$outcome" "$sha" "$fingerprint"
 }
 
 review_historical_claims() {
@@ -1949,40 +1960,47 @@ review_followup_positions() {
   fi
 }
 
-review_resolved_proof() {
-  local root="$1" head="$2" dispositions="$3" record="$4" sha body
-  sha="$(review_disposition_commit "$root" "$head" "$dispositions" "$record")" &&
-    body="$(review_reply_body "$sha" "$record")" &&
-    jq -e --arg body "$body" '
-      .comments.totalCount == 1 or (.comments.totalCount >= 2 and .comments.nodes[1].body == $body)
-    ' >/dev/null <<< "$record"
-}
-
-# A terminal acknowledgment can recover the exact earlier finding for an already resolved thread.
+# Strip only a known terminal acknowledgment from an already resolved CodeRabbit thread.
 review_acknowledged_finding() {
   jq -ce '
+    select(.isResolved and .comments.nodes[0].author == {login:"coderabbitai",__typename:"Bot"}) |
     .comments.nodes[1].author.login as $login |
-    select(.isResolved and .comments.totalCount >= 2 and
-           .comments.nodes[0].author == {login:"coderabbitai",__typename:"Bot"} and
-           .comments.nodes[1].author.__typename == "User" and ($login | type == "string")) |
+    select(.comments.totalCount == 1 or
+           (.comments.nodes[1].author.__typename == "User" and ($login | type == "string"))) |
     (.comments.nodes[0].body |
       match("\n\n✅ Addressed in commits [0-9a-f]{7,40} to [0-9a-f]{7,40}$").string //
-      ("\n\n✅ Confirmed as addressed by @" + $login)) as $suffix |
+      (if $login != null then "\n\n✅ Confirmed as addressed by @" + $login else empty end)) as $suffix |
     select(.comments.nodes[0].body | endswith($suffix)) |
     .comments.nodes[0].body |= rtrimstr($suffix)
   ' <<< "$1"
 }
 
+review_thread_disposition() {
+  local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" record="$6" proof original rc
+  proof="$(review_disposition_proof "$root" "$head" "$dispositions" "$record")" && {
+    printf '%s\n' "$proof"; return 0
+  }
+  rc=$?
+  if [ "$proof" = 'has a disposition with a different fingerprint' ] &&
+     original="$(review_acknowledged_finding "$record")"; then
+    original="$(review_finding_record "$root" "$repo" "$pr" thread "$original")" || return 3
+    review_disposition_proof "$root" "$head" "$dispositions" "$original"
+    return $?
+  fi
+  printf '%s\n' "$proof"
+  return "$rc"
+}
+
 review_findings_ready() {
-  local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" dir="$6" request items item record id open total original
-  local claims missing_comment history="${7:-}"
+  local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" dir="$6" request items item record id open total
+  local claims missing_comment proof body fingerprint recovered rc history="${7:-}"
   local followups followup thread_without_author login=""
   request="$(jq -r '[.[] | select(.activeRequest)][0] | if . == null then "" else "\(.author) (review \(.id))" end' <<< "$GH_REVIEWS")"
   if [ -n "$request" ]; then printf 'not-ready findings: changes requested by %s\n' "$request"; return 1; fi
   items="$(jq -c '.[] | select(.finding)' <<< "$GH_REVIEWS")"
   while IFS= read -r item && [ -n "$item" ]; do
     record="$(review_finding_record "$root" "$repo" "$pr" review "$item")" || return 3
-    if ! jq -e '.actor == "Bot"' >/dev/null <<< "$record" || ! review_disposition_commit "$root" "$head" "$dispositions" "$record" >/dev/null; then
+    if ! jq -e '.actor == "Bot"' >/dev/null <<< "$record" || ! review_disposition_proof "$root" "$head" "$dispositions" "$record" >/dev/null; then
       id="$(jq -r .id <<< "$record")"
       printf 'not-ready findings: review %s has no verified disposition\n' "$id"; return 1
     fi
@@ -2010,17 +2028,27 @@ review_findings_ready() {
       $claims.thread[.id] or $history.thread[.id] or
       any(.comments.nodes[]?; $claims.comment[.id] or $history.comment[.id]) or
       (.comments.totalCount > 2 and
-        (.comments.nodes[1].body | test("^Fixed in [a-f0-9]{40} \\(finding [a-f0-9]{40}\\)\\.\\s*$")))
+        (.comments.nodes[1].body | test("^(Fixed|Deferred|Rejected) in [a-f0-9]{40} \\(finding [a-f0-9]{40}\\)\\.\\s*$")))
     ))')" || return 3
   while IFS= read -r item && [ -n "$item" ]; do
     record="$(review_finding_record "$root" "$repo" "$pr" thread "$item")" || return 3
     id="$(jq -r .id <<< "$record")"
-    if ! review_resolved_proof "$root" "$head" "$dispositions" "$record"; then
-      if ! original="$(review_acknowledged_finding "$item")" ||
-         ! original="$(review_finding_record "$root" "$repo" "$pr" thread "$original")" ||
-         ! review_resolved_proof "$root" "$head" "$dispositions" "$original"; then
-        printf 'not-ready threads: resolved thread %s changed after its disposition\n' "$id"; return 1
-      fi
+    if proof="$(review_thread_disposition "$root" "$repo" "$pr" "$head" "$dispositions" "$record")"; then
+      body="$(review_reply_body "$proof")"
+    else
+      rc=$?
+      [ "$rc" = 1 ] || return "$rc"
+      printf 'not-ready threads: resolved thread %s %s\n' "$id" "$proof"; return 1
+    fi
+    fingerprint="$(jq -r .fingerprint <<< "$record")" || return 3
+    recovered=false
+    if [ "${proof##* }" != "$fingerprint" ]; then recovered=true; fi
+    if ! jq -e --arg body "$body" --argjson recovered "$recovered" '
+      (.comments.totalCount == 1 and ($recovered | not)) or .comments.nodes[1].body == $body
+    ' >/dev/null <<< "$record"; then
+      printf 'not-ready threads: resolved thread %s has a missing or different reply\n' "$id"; return 1
+    fi
+    if [ "$recovered" = true ]; then
       if [ -z "$login" ]; then login="$(review_reply_login "$root")" || return $?; fi
       if ! jq -e --arg login "$login" '.comments.nodes[1].author.login == $login' >/dev/null <<< "$item"; then
         printf 'not-ready threads: resolved thread %s has no verified worker reply\n' "$id"; return 1
@@ -2036,7 +2064,7 @@ review_findings_ready() {
     fi
     while IFS= read -r followup; do
       if ! jq -e '.author.__typename == "Bot"' >/dev/null <<< "$followup" ||
-         ! review_disposition_commit "$root" "$head" "$dispositions" "$followup" >/dev/null; then
+         ! review_disposition_proof "$root" "$head" "$dispositions" "$followup" >/dev/null; then
         printf 'not-ready threads: comment %s in resolved thread %s has no verified bot disposition\n' \
           "$(jq -r .id <<< "$followup")" "$id"; return 1
       fi
@@ -2053,7 +2081,9 @@ review_findings_ready() {
 }
 
 review_reply_body() {
-  printf 'Fixed in %s (finding %s).\n' "$1" "$(jq -r .fingerprint <<< "$2")"
+  local outcome sha fingerprint
+  read -r outcome sha fingerprint <<< "$1"
+  printf '%s in %s (finding %s).\n' "${outcome^}" "$sha" "$fingerprint"
 }
 
 review_reply_login() {
@@ -2086,9 +2116,8 @@ review_pr_still_open() {
 }
 
 review_resolve_thread() {
-  local root="$1" repo="$2" pr="$3" head="$4" login="$5" record="$6" sha="$7" id closed body stage
+  local root="$1" repo="$2" pr="$3" head="$4" login="$5" record="$6" body="$7" id closed stage
   read -r id closed <<< "$(jq -r '[.id,.isResolved] | @tsv' <<< "$record")"
-  body="$(review_reply_body "$sha" "$record")"
   if [ "$closed" = true ]; then
     [ "$login" = "$GH_PR_AUTHOR" ] || return 0
     gh_review_threads "$root" "$repo" "$pr" || return $?
@@ -2136,7 +2165,7 @@ review_resolve_thread() {
 cmd_review_findings() {
   { [ "$#" -eq 2 ] || { [ "$#" -eq 3 ] && [ "$3" = --resolve ]; }; } &&
     [ -d "$1" ] && [[ "$2" =~ ^[1-9][0-9]*$ ]] || { usage; return 2; }
-  local dir="$1" pr="$2" root head state repo round round_text dispositions history items item record sha login=""
+  local dir="$1" pr="$2" root head state repo round round_text dispositions history items item record proof body login=""
   repo_root "$dir" root
   if [ -z "$root" ]; then printf 'sdd-worker: review findings require a git checkout\n' >&2; return 1; fi
   gh_pr_snapshot "$root" "$pr" || return $?
@@ -2180,9 +2209,10 @@ cmd_review_findings() {
         ($bot.login | test("^[A-Za-z0-9_-]+(\\[bot\\])?$")) and $bot.login != $author
        else .comments.totalCount <= 2 end)
     ' >/dev/null <<< "$record" ||
-       ! sha="$(review_disposition_commit "$root" "$head" "$dispositions" "$record")"; then continue; fi
+       ! proof="$(review_thread_disposition "$root" "$repo" "$pr" "$head" "$dispositions" "$record")"; then continue; fi
     if [ -z "$login" ]; then login="$(review_reply_login "$root")" || return $?; fi
-    review_resolve_thread "$root" "$repo" "$pr" "$head" "$login" "$record" "$sha" || return $?
+    body="$(review_reply_body "$proof")"
+    review_resolve_thread "$root" "$repo" "$pr" "$head" "$login" "$record" "$body" || return $?
   done <<< "$items"
   if [ "$#" -eq 3 ]; then
     review_pr_still_open "$root" "$pr" "$head" || return $?

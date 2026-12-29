@@ -7956,7 +7956,15 @@ mut_WORKER_reuse_limit_dropped() {
 # Skipping the review body check clears a finding with no disposition.
 # Caught by "review findings have verified dispositions" (check-worker.sh).
 mut_WORKER_body_disposition_unchecked() {
-  sed -i '/^review_findings_ready() {/,/^}/ s@^    if ! jq -e .*review_disposition_commit .*; then$@    if false; then@' "${1%/*}/sdd-worker"
+  sed -i '/^review_findings_ready() {/,/^}/ s@^    if ! jq -e .*review_disposition_proof .*; then$@    if false; then@' "${1%/*}/sdd-worker"
+}
+# A reply that always says Fixed loses the disposition's verified outcome.
+mut_WORKER_reply_forces_fixed() {
+  sed -i '/^review_reply_body() {/,/^}/ s@"${outcome\^}"@Fixed@' "${1%/*}/sdd-worker"
+}
+# A reply that uses CodeRabbit's edited fingerprint fails to prove the earlier finding.
+mut_WORKER_reply_uses_edited_fingerprint() {
+  sed -i '/^cmd_review_findings() {/,/^}/ s@^    body="$(review_reply_body "\$proof")"$@    body="$(review_reply_body "${proof% *} $(jq -r .fingerprint <<< "$record")")"@' "${1%/*}/sdd-worker"
 }
 # An edited worker reply can hide a recorded follow-up if its ID does not select the thread.
 mut_WORKER_comment_claim_ignored() {
@@ -9241,6 +9249,8 @@ CATALOG=(
   WORKER_gone_copy_shown
   WORKER_reuse_limit_dropped
   WORKER_body_disposition_unchecked
+  WORKER_reply_forces_fixed
+  WORKER_reply_uses_edited_fingerprint
   WORKER_comment_claim_ignored
   WORKER_historical_claims_ignored
   WORKER_displaced_followup_ignored

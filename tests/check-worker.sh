@@ -3738,6 +3738,133 @@ else
     'complete pages, evidence for the current finding, and only verified fixes auto-resolve bot threads' "$got"
 fi
 
+findings_got="$got"
+got=""
+foreign_commit="$(gitc commit-tree "$B^{tree}" -m 'unrelated evidence')"
+for world in legacy fixed deferred rejected prose wrong-result edited another-pr missing ambiguous unknown empty-reason missing-commit foreign-commit long-reply \
+  rabbit rabbit-edited rabbit-other-bot rabbit-other-suffix rabbit-other-login rabbit-no-author rabbit-extra rabbit-race; do
+  serve "reply-source-$world"
+  src="$BOX/ghfx/reply-source-$world"
+  bot=coderabbitai
+  [ "$world" != rabbit-other-bot ] || bot=reviewer
+  thread_fixture Bot "$bot" > "$src/threads"
+  [ "$world" != another-pr ] || printf 'j0ruge/another\n' > "$src/repo"
+  finding_worker "reply-source-$world"
+  fp="$(jq -r '.fingerprint' <<< "$W_OUT")"
+  if [ "$W_RC" != 0 ] || ! [[ "$fp" =~ ^[0-9a-f]{40}$ ]]; then
+    got="${got:+$got; }$world: failed to inventory original finding"
+    continue
+  fi
+
+  outcome=fixed reply_verb=Fixed evidence="$Z1" reason='Recorded treatment with evidence.'
+  edit='.' want_rc=1 expected_events="" diagnostic="" closed=true
+  case "$world" in
+    legacy) outcome="" ;;
+    deferred|rabbit) outcome=deferred reply_verb=Deferred ;;
+    rejected) outcome=rejected reply_verb=Rejected ;;
+    wrong-result) outcome=rejected ;;
+    missing|long-reply) diagnostic='has no disposition' ;;
+    ambiguous) diagnostic='has an ambiguous disposition' ;;
+    unknown) outcome=ignored; diagnostic='has an invalid disposition' ;;
+    empty-reason) reason=""; diagnostic='has an invalid disposition' ;;
+    missing-commit) evidence=1111111111111111111111111111111111111111; diagnostic='has an unverified evidence commit' ;;
+    foreign-commit) evidence="$foreign_commit"; diagnostic='has an unverified evidence commit' ;;
+    edited|another-pr|rabbit-edited|rabbit-other-bot|rabbit-other-suffix) diagnostic='has a disposition with a different fingerprint' ;;
+  esac
+  disposition="review-disposition thread thread_A $fp ${outcome:+$outcome }$evidence${reason:+ $reason}"
+  [ "$world" = long-reply ] || printf '\n%s\n' "$disposition" >> "$MD/40-review-r2.md"
+  case "$world" in
+    missing)
+      # A prior round still claims the thread after the current evidence disappears.
+      land "reply-previous-$world"
+      sed -i '/^review-disposition /d' "$MD/40-review-r2.md" ;;
+    ambiguous) printf '%s\n' "$disposition" >> "$MD/40-review-r2.md" ;;
+  esac
+  land "reply-$world"
+  fx="$BOX/ghfx/reply-$world"
+  body="$reply_verb in $Z1 (finding $fp)."
+  suffix=$'\n\n✅ Addressed in commits ed7c344 to 2b1028c'
+  prior_reply=""
+  case "$world" in
+    legacy|fixed|deferred|rejected)
+      want_rc=0 closed=false
+      expected_events="reply thread_A $Z1"$'\n''resolve thread_A' ;;
+    prose|wrong-result)
+      diagnostic='has a missing or different reply'
+      prior_reply="$body"
+      [ "$world" != prose ] || prior_reply='The evidence is committed.' ;;
+    long-reply) prior_reply="Deferred in $Z1 (finding $fp)." ;;
+    edited) edit='.comments.nodes[0].body += " Edited."' ;;
+    rabbit*)
+      edit='.resolvedBy.login = "review-bot[bot]" | .comments.nodes[0].body += $suffix'
+      case "$world" in
+        rabbit) want_rc=0; expected_events="reply thread_A $Z1" ;;
+        rabbit-edited) suffix=" Edited.$suffix" ;;
+        rabbit-other-suffix) suffix=$'\n\n✅ Confirmed as addressed by @worker-account' ;;
+        rabbit-other-login) printf 'other-account\n' > "$fx/login" ;;
+        rabbit-extra) diagnostic="has a missing or different reply"; prior_reply='A different reply.' ;;
+        rabbit-race) touch "$fx/reply-race"; expected_events="reply thread_A $Z1" ;;
+      esac ;;
+  esac
+  case "$world" in
+    rabbit-other-login|rabbit-no-author) diagnostic='has a missing or different reply' ;;
+  esac
+  jq --argjson closed "$closed" --arg suffix "$suffix" --arg reply "$prior_reply" --arg world "$world" '
+    .data.repository.pullRequest |= (
+      if $world == "rabbit-no-author" then .author = null else . end |
+      .reviewThreads.nodes[0] |= (
+        .isResolved = $closed | .resolvedBy = (if $closed then {login:"worker-account"} else null end) |
+        '"$edit"' |
+        if $reply == "" then . else
+          .comments.totalCount = 2 | .comments.nodes +=
+            [{id:"earlier_reply",body:$reply,author:{login:"worker-account",__typename:"User"}}]
+        end
+      )
+    )' "$src/threads" > "$fx/threads"
+
+  if [ "$world" = long-reply ]; then
+    jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.totalCount = 3' "$fx/threads" > "$fx/next"
+    mv "$fx/next" "$fx/threads"
+    jq '{data:{node:(.data.repository.pullRequest.reviewThreads.nodes[0] |
+      .comments.pageInfo = {hasNextPage:false,endCursor:null} | .comments.nodes +=
+      [{id:"later_comment",body:"A follow-up finding.",author:{login:"coderabbitai",__typename:"Bot"}}])}}' \
+      "$fx/threads" > "$fx/thread-comments"
+  fi
+
+  case "$world" in
+    rabbit|rabbit-other-login|rabbit-no-author|rabbit-race)
+      ready_is "$world before author reply" 1 'not-ready threads: resolved thread thread_A has a missing or different reply' "reply-$world"
+      [ ! -e "$fx/review-events" ] || got="${got:+$got; }$world: readiness wrote to the thread" ;;
+  esac
+  finding_worker "reply-$world" --resolve
+  if [[ "$W_RC" != "$want_rc" || "$(cat "$fx/review-events" 2>/dev/null)" != "$expected_events" ]]; then
+    got="${got:+$got; }$world: resolution rc $W_RC, '$W_OUT', or unexpected events"
+  fi
+  if [ -n "$diagnostic" ] && [ "$W_OUT" != "not-ready threads: resolved thread thread_A $diagnostic" ]; then
+    got="${got:+$got; }$world: resolution reported '$W_OUT' instead of '$diagnostic'"
+  fi
+  if [ "$want_rc" = 0 ]; then
+    jq -e --arg body "$body" --arg world "$world" '.data.repository.pullRequest.reviewThreads.nodes[0] |
+      .isResolved and .comments.totalCount == 2 and .comments.nodes[1].body == $body and
+      .comments.nodes[1].author.login == "worker-account" and
+      ($world != "rabbit" or .resolvedBy.login == "review-bot[bot]")' >/dev/null "$fx/threads" ||
+      got="${got:+$got; }$world: exact reply or closed state missing"
+    ready_is "$world after reply" 0 "ready $HEADNOW" "reply-$world"
+    finding_worker "reply-$world" --resolve
+    [[ "$W_RC" == 0 && "$(cat "$fx/review-events" 2>/dev/null)" == "$expected_events" ]] ||
+      got="${got:+$got; }$world: retry was refused or wrote again"
+  elif [ -n "$diagnostic" ]; then
+    ready_is "$world" 1 "not-ready threads: resolved thread thread_A $diagnostic" "reply-$world"
+  fi
+  ready_reset
+done
+if [ -z "$got" ]; then
+  pass 'review replies match the verified disposition'
+else
+  fail 'review replies match the verified disposition' 'exact replies, safe retries and distinct refusal reasons' "$got"
+fi
+got="$findings_got"
+
 got=""
 serve f-followups
 followup_source="$BOX/ghfx/f-followups"
@@ -4760,10 +4887,6 @@ guidance_missing() {
          grep -qF 'after the run ends, preserving their timestamps, order and outcomes' <<< "$loop"; }; then
     printf 'loop: journal outside both active checkouts\n'
   fi
-  if ! grep -qF 'Before asking the worker to reply, verify that the disposition commit fixes each bot finding eligible for an automatic reply. Clarify any disposition that leaves the fix in doubt before invoking the write.' \
-       <<< "${review//$'\n'/ }"; then
-    printf 'review: confirm the fix before replying\n'
-  fi
   if ! { grep -qF 'demonstrable incorrect result' <<< "$review" &&
          grep -qF 'in the current round with a regression test' <<< "$review" &&
          grep -qF 'Do not open a round solely for that LOW.' <<< "$review" &&
@@ -4821,8 +4944,6 @@ guidance_rule() {
   fi
 }
 
-guidance_rule 'auto replies require a confirmed fix in the review act' 'review: confirm the fix before replying' \
-  '/^Before asking the worker to reply, verify that the disposition commit fixes each bot finding$/,/^invoking the write\.$/d'
 guidance_rule 'a behavioral LOW alone does not start a review round' 'review: behavioral LOW in the current round' \
   's/Do not open a round solely for that LOW\./Open a round solely for that LOW./'
 guidance_rule 'the F6 union requires preserving both sides' 'conflict: bounded F6 union' \

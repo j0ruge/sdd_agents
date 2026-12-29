@@ -568,17 +568,22 @@ unresolved threads still block readiness.
 `pr-ready` requires the completed Codex receipt for the PR head.
 
 The review act records dispositions as
-`review-disposition <review|thread|comment> <id> <fingerprint> <full-evidence-commit> <finding and evidence>`
-in the round. Before asking for an automatic reply, the review act confirms that the evidence commit
-fixes the finding. `sdd-worker review-findings <mission-dir> <pr> --resolve` uses the round on the
-clean, published PR head. For a single bot finding in an open thread with verified evidence, it
-replies with the commit. Before resolving the thread, it fetches the thread again, verifies the
-unchanged finding and the exact reply from the authenticated worker, and rechecks the open PR head.
+`review-disposition <review|thread|comment> <id> <fingerprint> <fixed|deferred|rejected> <full-evidence-commit> <finding and evidence>`
+in the round. A legacy disposition with the commit immediately after the fingerprint means `fixed`.
+Before asking for an automatic reply, the review act checks that the cited commit supports the
+documented fix, deferral or rejection. `sdd-worker review-findings <mission-dir> <pr> --resolve`
+uses the round on the clean, published PR head. For a single bot finding in an open thread with
+verified evidence, it replies with `Fixed in`, `Deferred in`, or `Rejected in`, followed by the
+evidence commit and finding fingerprint. The rationale stays in the round. Before resolving the
+thread, it fetches it again, verifies the unchanged finding and the exact reply from the
+authenticated worker, and rechecks the open PR head.
 The same checks apply when reusing a reply left by an interrupted attempt. It then reads the
 resolution back. If another identified account already closed the thread, the worker can reply
 when the authenticated account is the PR author and the bot finding is still the only comment.
-It verifies the exact reply with the thread still closed. Before returning success, it checks the open PR head and fetches all review and
-thread pages again, including when there were no threads to resolve. If the first inventory was
+If CodeRabbit has already appended a terminal commit-range acknowledgment, the worker verifies
+the original fingerprint before replying and checks the full remote comment on readback. It
+verifies the exact reply with the thread still closed. Before returning success, it checks the
+open PR head and fetches all review and thread pages again, including when there were no threads to resolve. If the first inventory was
 empty, the final check consults the committed history for any threads it now sees. Human or
 ambiguous findings stay pending. The worker reads every comment page for longer threads and refuses incomplete or
 inconsistent snapshots. A resolved thread with a worker reply keeps its original disposition and
@@ -587,7 +592,9 @@ and evidence commit in the PR history. A historical thread or follow-up disposit
 handled thread regardless of its comment count. Readiness requires current evidence and refuses a
 known follow-up in the finding or reply position. Resolution checks these positions before posting or
 resolving a thread. A follow-up recorded in the newest round but absent from GitHub stops readiness.
-A later human comment in that thread still needs a reviewer.
+A later human comment in that thread still needs a reviewer. For a handled closed thread, the
+readiness diagnostic identifies which proof failed, such as the disposition, fingerprint, evidence
+commit or exact reply.
 An unreadable page or failed verification stops the act.
 GitHub does not make the read and write atomic, so the merge act still reads the
 evidence again immediately before merging.
