@@ -1,6 +1,6 @@
 ---
 missao: 20261228-l8b-runner-sensores-e-chapeus
-atualizado: 2026-12-29 00:03
+atualizado: 2026-12-29 00:40
 ---
 
 # Checkpoint — Runner, sensores e chapéus
@@ -26,6 +26,7 @@ atualizado: 2026-12-29 00:03
 | F2 | Simplificar e refazer a seleção da base em `sdd close` com múltiplas refs de mescla (`30-handoff-qa.md`, seção F2) | `o=$(bash tests/check-gates.sh 2>&1); r=$?; n0=$(grep -c '^  ok    close follows the upstream with multiple configured merge refs$' <<< "$o"); n1=$(grep -c '^  ok    close resolves the exact fetched mission before local abbreviations$' <<< "$o"); n2=$(grep -c '^  ok    close rejects an inconclusive upstream configuration lookup$' <<< "$o"); echo "$r $n0 $n1 $n2"` → `0 1 1 1` | done | 22aa9320 |
 | R6 | simplificar e refazer a descoberta da base em `sdd close` quando a configuração existe sem ref de acompanhamento utilizável (achado 1 da r3) | `o=$(bash tests/check-gates.sh 2>&1); r=$?; n0=$(grep -c '^  ok    close distinguishes an unmapped upstream from no upstream$' <<< "$o"); n1=$(grep -c '^  ok    close lists resolved findings with an unmapped upstream across worktrees$' <<< "$o"); n2=$(grep -c '^  ok    close follows the upstream with multiple configured merge refs$' <<< "$o"); n3=$(grep -c '^  ok    close rejects an inconclusive upstream configuration lookup$' <<< "$o"); echo "$r $n0 $n1 $n2 $n3"` → `0 1 1 1 1` | done | 124847e3 |
 | F3 | simplificar e refazer a descoberta da base de `sdd close` com configuração vazia (`30-handoff-qa.md`, seção F3) | `o=$(bash tests/check-gates.sh 2>&1); r=$?; n0=$(grep -c '^  ok    close rejects empty configured upstream values$' <<< "$o"); n1=$(grep -c '^  ok    close distinguishes an unmapped upstream from no upstream$' <<< "$o"); n2=$(grep -c '^  ok    close lists resolved findings with an unmapped upstream across worktrees$' <<< "$o"); echo "$r $n0 $n1 $n2"` → `0 1 1 1` | done | 02948f9c |
+| R7 | simplificar e refazer a descoberta da base de `sdd close` para preservar os valores e a coerência do par remoto/ref (achado 1 da r4) | `o=$(bash tests/check-gates.sh 2>&1); r=$?; n0=$(grep -c '^  ok    close uses one intact upstream configuration for exact mission selection$' <<< "$o"); n1=$(grep -c '^  ok    close uses the intact upstream when listing across worktrees$' <<< "$o"); n2=$(grep -c '^  ok    close rejects empty configured upstream values$' <<< "$o"); n3=$(grep -c '^  ok    close lists resolved findings with an unmapped upstream across worktrees$' <<< "$o"); echo "$r $n0 $n1 $n2 $n3"` → `0 1 1 1 1` | pending | — |
 
 > As notas de execução ficam em `checkpoint-notas.md`, no layout append-only do kit. O boot fornece as notas recentes. Não escrever narrativa dentro da tabela. Registrar nas notas as medições, os controles negativos e os nomes dos testes atingidos exclusivamente pela restrição de socket local quando a opção estiver ligada.
 >
