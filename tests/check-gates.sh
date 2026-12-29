@@ -8800,7 +8800,7 @@ close_lookup_git="$(command -v git)" || exit 1
 mkdir -p "$close_lookup_stub" || exit 1
 cat > "$close_lookup_stub/git" <<'STUB'
 #!/usr/bin/env bash
-if [ "${3:-}" = config ] && [ "${@: -1}" = "${CLOSE_LOOKUP_KEY:-}" ]; then
+if [ "${3:-}" = for-each-ref ] && [ -n "${CLOSE_LOOKUP_CONFIG:-}" ]; then
   exec "$CLOSE_LOOKUP_GIT" -c "include.path=$CLOSE_LOOKUP_CONFIG" "$@"
 fi
 if [ "${3:-}" = fetch ] && [ -n "${CLOSE_LOOKUP_FETCHES:-}" ]; then
@@ -8815,18 +8815,14 @@ close_lookup_config="$CLOSE_REMOTE_DIR/malformed-config"
 close_lookup_fetches="$CLOSE_REMOTE_DIR/lookup-fetch.calls"
 printf '[branch\n' > "$close_lookup_config"
 sed -i 's/^JIRA_ENABLED=false$/JIRA_ENABLED=true/' "$close_cross_stale/.sdd/config.sh"
-close_lookup_fails="$fails"
-for close_lookup_key in merge remote; do
-  : > "$CLOSE_ACLI_LOG"
-  : > "$close_lookup_fetches"
-  LC_ALL=C PATH="$close_lookup_stub:$PATH" CLOSE_LOOKUP_GIT="$close_lookup_git" \
-    CLOSE_LOOKUP_KEY="branch.$CLOSE_HOME.$close_lookup_key" CLOSE_LOOKUP_CONFIG="$close_lookup_config" \
-    CLOSE_LOOKUP_FETCHES="$close_lookup_fetches" close_stale_run "$close_cross_id"
-  assert_eq "close rejects an unreadable upstream $close_lookup_key" \
-    "rc:1 config:1 unresolved:1 fetch:0 pr: jira:0 tip:$close_cross_neighbor_tip" \
-    "rc:$close_cross_rc config:$(has "$close_cross_out" 'bad config line') unresolved:$(has "$close_cross_out" 'remote lookup is inconclusive') fetch:$(wc -l < "$close_lookup_fetches") pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
-done
-if [ "$fails" = "$close_lookup_fails" ]; then pass "close rejects an inconclusive upstream configuration lookup"; fi
+: > "$CLOSE_ACLI_LOG"
+: > "$close_lookup_fetches"
+LC_ALL=C PATH="$close_lookup_stub:$PATH" CLOSE_LOOKUP_GIT="$close_lookup_git" \
+  CLOSE_LOOKUP_CONFIG="$close_lookup_config" CLOSE_LOOKUP_FETCHES="$close_lookup_fetches" \
+  close_stale_run "$close_cross_id"
+assert_eq "close rejects an inconclusive upstream configuration lookup" \
+  "rc:1 config:1 unresolved:1 fetch:0 pr: jira:0 tip:$close_cross_neighbor_tip" \
+  "rc:$close_cross_rc config:$(has "$close_cross_out" 'bad config line') unresolved:$(has "$close_cross_out" 'remote lookup is inconclusive') fetch:$(wc -l < "$close_lookup_fetches") pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
 sed -i 's/^JIRA_ENABLED=true$/JIRA_ENABLED=false/' "$close_cross_stale/.sdd/config.sh"
 
 PATH="$close_lookup_stub:$PATH" CLOSE_LOOKUP_GIT="$close_lookup_git" \
@@ -8848,9 +8844,9 @@ close_stale_run 'remote-close'
 assert_eq "close rejects an ambiguous abbreviation before looking up a PR" \
   "rc:1 ambiguous:1 calls:" "rc:$close_cross_rc ambiguous:$(has "$close_cross_out" 'is ambiguous') calls:$(cat "$close_cross_calls")"
 
-# Replace both shared fetch results before close can read the OID. The competing commit
-# contains the same mission with a different PR and is also a valid fast-forward.
+# The competing ref contains the same mission with a different PR and is also a valid fast-forward.
 close_race_repo="$CLOSE_REMOTE_DIR/close-race"
+close_multi_repo="$CLOSE_REMOTE_DIR/close-multiple-merge-refs"
 close_race_stub="$CLOSE_REMOTE_DIR/competing-fetch"
 close_race_tmp="$CLOSE_REMOTE_DIR/race-tmp"
 close_race_calls="$CLOSE_REMOTE_DIR/race-pr.calls"
@@ -8860,14 +8856,29 @@ mkdir -p "$close_race_stub" "$close_race_tmp" || exit 1
 printf -- '---\npr_url: https://github.com/fixture/repo/pull/9\n---\n' > "$close_cross_peer/$close_cross_pr"
 git -C "$close_cross_peer" add -- "$close_cross_pr" &&
   git -C "$close_cross_peer" -c user.name=Fixture -c user.email=fixture@example.com commit -qm 'fixture: competitor has another PR' &&
-  git -C "$CLOSE_REMOTE_DIR/origin.git" fetch -q "$close_cross_peer" HEAD:refs/heads/close-competitor &&
-  git clone -q --no-checkout -b "${close_cross_ref##*/}" "$CLOSE_REMOTE_DIR/origin.git" "$close_race_repo" &&
-  git -C "$close_race_repo" checkout -qb "$CLOSE_HOME" "$close_cross_neighbor_tip" &&
-  git -C "$close_race_repo" branch -q --set-upstream-to="origin/${close_cross_ref##*/}" || exit 1
+  git -C "$CLOSE_REMOTE_DIR/origin.git" fetch -q "$close_cross_peer" HEAD:refs/heads/close-competitor || exit 1
 close_race_other="$(git -C "$close_cross_peer" rev-parse HEAD)" || exit 1
-mkdir -p "$close_race_repo/.sdd/logs" &&
-  printf 'MERGED\n' > "$close_race_repo/.sdd/logs/close-pr-state" &&
-  printf '%s\n' "$CLOSE_PR_HEAD" > "$close_race_repo/.sdd/logs/close-pr-head" || exit 1
+for close_checkout in "$close_race_repo" "$close_multi_repo"; do
+  git clone -q --no-checkout -b "${close_cross_ref##*/}" "$CLOSE_REMOTE_DIR/origin.git" "$close_checkout" &&
+    git -C "$close_checkout" checkout -qb "$CLOSE_HOME" "$close_cross_neighbor_tip" &&
+    git -C "$close_checkout" branch -q --set-upstream-to="origin/${close_cross_ref##*/}" &&
+    mkdir -p "$close_checkout/.sdd/logs" &&
+    printf 'MERGED\n' > "$close_checkout/.sdd/logs/close-pr-state" &&
+    printf '%s\n' "$CLOSE_PR_HEAD" > "$close_checkout/.sdd/logs/close-pr-head" || exit 1
+done
+
+git -C "$close_multi_repo" config --add "branch.$CLOSE_HOME.merge" refs/heads/close-competitor || exit 1
+close_multi_upstream="$(git -C "$close_multi_repo" rev-parse --symbolic-full-name "$CLOSE_HOME@{upstream}")" || exit 1
+close_multi_calls="$CLOSE_REMOTE_DIR/multiple-merge-refs.calls"
+: > "$close_multi_calls"
+close_multi_rc=0
+close_multi_out="$(cd "$close_multi_repo" && CLOSE_PR_CALLS="$close_multi_calls" CLOSE_EXPECTED_PR='' \
+  "$SDD" close "$close_cross_id" 2>&1)" || close_multi_rc=$?
+assert_eq "close follows the upstream with multiple configured merge refs" \
+  "rc:0 upstream:$close_race_tracking pr:$close_cross_exact_url tip:$close_cross_tip ff:1" \
+  "rc:$close_multi_rc upstream:$close_multi_upstream pr:$(cat "$close_multi_calls") tip:$(git -C "$close_multi_repo" rev-parse HEAD) ff:$(has "$close_multi_out" 'fast-forwarded')"
+
+# Replace both shared fetch results before close can read the OID.
 cat > "$close_race_stub/git" <<'STUB'
 #!/usr/bin/env bash
 if [ "${3:-}" = fetch ]; then
