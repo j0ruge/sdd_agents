@@ -15361,12 +15361,15 @@ cmd_close() {
   load_config
   id="$(mission_id "$want")"
   path="$HANDOFF_DIR/$id"
-  if [[ "$id" =~ $MISSION_ID_RE ]] && [ ! -d "$REPO_ROOT/$HANDOFF_DIR/$want" ]; then
-    fetched_base="$(close_fetch_base "looking up '$id'")" ||
-      die "mission '$id' not found locally and the remote lookup is inconclusive or unavailable; use the full mission name"
-    entry="$(git -C "$REPO_ROOT" ls-tree "$fetched_base" -- ":(literal)$path")" ||
-      die "could not inspect '$id' on the fetched base"
-    [ -n "$entry" ] || die "mission '$id' not found on the fetched base; use the full mission name"
+  if [[ "$id" == [0123456789]* ]]; then
+    [[ "$id" =~ $MISSION_ID_RE ]] || die "invalid mission name '$id'; use the full mission name"
+    if [ ! -d "$REPO_ROOT/$HANDOFF_DIR/$want" ]; then
+      fetched_base="$(close_fetch_base "looking up '$id'")" ||
+        die "mission '$id' not found locally and the remote lookup is inconclusive or unavailable; use the full mission name"
+      entry="$(git -C "$REPO_ROOT" ls-tree "$fetched_base" -- ":(literal)$path")" ||
+        die "could not inspect '$id' on the fetched base"
+      [ -n "$entry" ] || die "mission '$id' not found on the fetched base; use the full mission name"
+    fi
   fi
   if [ -n "$fetched_base" ]; then
     MISSION="$id" MISSION_DIR="$REPO_ROOT/$path"

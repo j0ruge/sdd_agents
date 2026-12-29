@@ -1094,14 +1094,16 @@ newlines or an upstream change during the command can point the fetch at a diffe
 Mission selection still requires an exact match. When another worktree holds the base, the
 listing can read from a different commit under these conditions and only reports findings.
 
-For a dated name, `sdd close` requires an exact mission ID in the checkout or on the freshly
-fetched base. An error reading either branch configuration key, an empty configured remote, or
+If the input starts with a digit, `sdd close` requires the full mission ID, including when the
+slug itself starts with a digit. A partial date or any other incomplete ID stops the lookup
+before any fetch. A full ID must match exactly in the checkout or on the freshly fetched base.
+An error reading either branch configuration key, an empty configured remote, or
 an empty first merge entry stops the lookup before any fetch. When the base lookup fails, has
 no remote upstream, or finds no exact match, the command asks for the full mission name before
 any PR or JIRA query. An unreadable fetched tree or an exact remote mission without a valid PR
 handoff also stops mission selection. For an exact match on the base, the command reads the PR
-and JIRA artifacts from the fetched commit. Undated slugs are resolved locally, and ambiguous
-abbreviations are rejected.
+and JIRA artifacts from the fetched commit. Inputs starting with a letter can use local slug
+lookup, which rejects ambiguous abbreviations.
 
 When a mission Check verifies the closure of a TODO item, keep the exact title, fix SHA,
 and committed resolution record in the mission evidence. The planner's recipe verifies the

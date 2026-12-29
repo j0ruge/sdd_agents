@@ -8952,6 +8952,23 @@ assert_eq "close refuses a dated abbreviation after confirming exact absence on 
   "rc:$close_cross_rc full:$(has "$close_cross_out" 'use the full mission name') pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
 sed -i 's/^JIRA_ENABLED=true$/JIRA_ENABLED=false/' "$close_cross_stale/.sdd/config.sh"
 if [ "$fails" = "$close_dated_fails" ]; then pass "close requires the full mission name for a dated name"; fi
+
+close_incomplete_fails="$fails"
+close_date="${close_cross_id%%-*}"
+close_incomplete_repo="$CLOSE_REMOTE_DIR/close-no-remote"
+# Keep the neighboring mission as the only candidate for partial dates in this checkout.
+mkdir -p "$close_incomplete_repo/close-handoffs" &&
+  cp -r "$close_incomplete_repo/${close_cross_neighbor%/*}" "$close_incomplete_repo/close-handoffs/" &&
+  printf 'HANDOFF_DIR=close-handoffs\n' >> "$close_incomplete_repo/.sdd/config.sh" || exit 1
+for close_incomplete in "$close_date" "$close_date-" "${close_date:4}" "${close_date:0:1}"; do
+  : > "$CLOSE_ACLI_LOG"
+  close_stale_run "$close_incomplete" "$close_incomplete_repo"
+  assert_eq "close refuses incomplete date input ($close_incomplete)" \
+    "rc:1 full:1 pr: jira:0 tip:$close_cross_neighbor_tip" \
+    "rc:$close_cross_rc full:$(has "$close_cross_out" 'use the full mission name') pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_incomplete_repo" rev-parse HEAD)"
+done
+if [ "$fails" = "$close_incomplete_fails" ]; then pass "close rejects incomplete date-prefixed names before local lookup"; fi
+
 close_stale_run 'remote-close'
 assert_eq "close rejects an ambiguous abbreviation before looking up a PR" \
   "rc:1 ambiguous:1 calls:" "rc:$close_cross_rc ambiguous:$(has "$close_cross_out" 'is ambiguous') calls:$(cat "$close_cross_calls")"
