@@ -315,7 +315,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   a r5 registra ausência de referências antigas sem guardar os padrões e as saídas. A r5 já notou lacuna na r4.
   Direção: guardar comando, SHA e resultado, inclusive a contagem zero, para conferir a conclusão em outra sessão.
   Fonte: `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r6.md`
-  — found by `sdd-reviewer` na missão `20261228-l8b-runner-sensores-e-chapeus` (2026-12-29)
+  — descoberto por `sdd-reviewer` na missão `20261228-l8b-runner-sensores-e-chapeus` (2026-12-29)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
@@ -363,4 +363,5 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - **O handoff da R8 da L5b ficaria sem a saída de cada sabotagem** — decidido: o inventário do L8a diz o que há e o que falta em 50 casos e 12 controles, e as saídas originais não existem mais; as lacunas vão à rodada final de mutação, issue #533 — `docs/handoffs/20261221-l8a-os-reincidentes/record-I2.md` (2026-12-24)
 - **A revalidação do plano adiantado poderia dispensar o pós-merge do antecessor** — decidido: não é defeito; esperar é a regra segura, e o atalho pouparia uns 15 min afrouxando a conferência, issue #623 — `commands/sdd-worker.md` (2026-12-24)
 - **Quatro registros da L8a ficariam sem prova completa da medição (F3, R5 e R6, F1 e r1)** — decidido: handoff e rodada de missão encerrada não se reescrevem, o mesmo caso da #533 e da #566 — `docs/handoffs/20261221-l8a-os-reincidentes/40-review-r2.md` (F1 e r1) e `40-review-r4.md` (F3, R5 e R6) (2026-12-24)
-- **O `sdd close` atribui à base a prova de um commit de outra ref** — limite aceito pelo dono: só ocorre com quebra de linha no valor de `branch.<base>.merge` ou troca de upstream no meio do comando, e a listagem apenas informa, nunca edita; declarado em `docs/pipeline.md` e medido na r5 de `20261228-l8b-runner-sensores-e-chapeus` (2026-12-29)
+- **O `sdd close` atribui à base a prova de um commit de outra ref** — limite aceito pelo dono para valores com quebra de linha ou troca de upstream durante a listagem. Confirmar o conserto na base antes da limpeza — `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r5.md` (2026-12-29)
+- **A fixture do pool pode contar zero slots quando a leitura de descritores falha** — limite aceito. A falha só foi reproduzida com rc 1 injetado em `find /proc/self/fd`. A leitura válida detecta o slot herdado — `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r7.md` (2026-12-29)

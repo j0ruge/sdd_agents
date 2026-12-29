@@ -1136,6 +1136,11 @@ the maximum comes from outside the checkout. The exclusive create protects the d
 in that checkout. It does not serialize concurrent allocations across worktrees or see branches
 only present on another machine. See [ADR 0025](adr/0025-ids-across-refs-and-the-second-proof-of-a-resolution.md).
 
+`sdd adr new --spec` refuses a mission that already declares an ADR. To add another, allocate it
+with `sdd adr new --slug <slug>`, write its `Spec:` backlink and append its path to `adr:` on the same
+line, separated by a comma. Use each canonical path inside `ADR_DIR` once. Approval checks every
+link before committing the mission and the declared ADRs together. [ADR 0042](adr/0042-mission-approval-and-close.md).
+
 **One grammar, two dialects.** The rule is a KEY on a line, never a section:
 `^(- )?(\*\*)?(ADR|Spec)(\*\*)?:`. That reads `Spec: <path>` and `- **Spec**: <path>` the same
 way, so a repo already writing either keeps writing it. The **id comes from the file name** —

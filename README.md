@@ -93,7 +93,7 @@ hat and provide the operator catalog through `SDD_MCP_CONFIG`.
 ## Usage
 
 ```bash
-sdd approve <mission>        # show the plan and, on an explicit y, switch to the declared branch, write the approval and commit the mission directory
+sdd approve <mission>        # on an explicit y, commit the approval, mission directory and declared ADRs on the mission branch
 sdd run <mission>            # run from the first unsatisfied gate through to the PR
 sdd status <mission>         # where it stands, what is missing, why it stalled — and, when this machine ran
                              #   a session of it, each green phase its ledger holds no session of, with the
@@ -143,8 +143,8 @@ For rc 3 on a relaunch, see [blocked handoffs](docs/failure-modes.md#a-handoff-t
 `sdd approve <mission>` is the human gate with a command instead of a hand edit. It prints what you
 are about to approve — the title, the PLAN-AUTO evidence, the increments, the open questions —
 asks `[y/N]`, and only on an explicit yes switches to the declared branch, writes
-`aprovacao: humano-<date>` and commits the mission directory (plus the file `adr:` names, when it
-is a path). It never opens a session: approving is the one decision in the pipeline that has to come from
+`aprovacao: humano-<date>` and commits the mission directory along with every ADR declared in `adr:`.
+It never opens a session: approving is the one decision in the pipeline that has to come from
 outside it. `N` or a bare Enter is an answer and exits 0; no answer at all — stdin closed, an empty
 pipe, a harness with no terminal — exits **66** and writes nothing, so a caller can tell "the human
 said no" from "nobody was asked". On a plan born of `sdd kaizen` it is the **only** way through the gate — `auto` is
@@ -153,9 +153,8 @@ refused there, because nobody was in the room
 If Claude TICKET will cut the branch, approve from the configured base so TICKET can pick up the plan.
 [Approval and branch selection](docs/pipeline.md#plan--the-only-one-the-runner-does-not-execute).
 
-Use `sdd adr new` to allocate IDs and `--spec` to write both sides of the mission link. See
-[ADR traceability](docs/pipeline.md#adr-traceability) for where the allocator looks and what its
-reservation protects.
+Use `sdd adr new --spec` for the first ADR linked to a mission. For additional decisions, follow
+[ADR traceability](docs/pipeline.md#adr-traceability).
 
 **Adoption is gradual, and it is your repo's decision.** `ADR_CHECK` ships as `off`: a repo that
 just installed the kit has no `adr:` in any mission on disk, and a default that spoke would make

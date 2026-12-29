@@ -1,5 +1,7 @@
 # ADR 0025 — The allocator reads every ref and worktree, and a merged pull request is the second proof of a resolution
 
+> Section 3 also permits listing from the freshly fetched base commit under [ADR 0042](0042-mission-approval-and-close.md).
+
 - **Status**: accepted (—, 2026-11-21)
 - **Spec**: docs/handoffs/20261121-l5-saida-humana-e-contrato-do-runner/00-missao.md
 - **Amends**: 0008, the allocator. The id is still MAX+1, a gap is still never reused, and the

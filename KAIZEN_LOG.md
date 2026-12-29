@@ -4,6 +4,39 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-29 13:20 — Retomada do runner, evidência dos sensores e simplificação
+
+Missão `20261228-l8b-runner-sensores-e-chapeus`.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| I1 e R3 · link interno removido da árvore em avaliação | 0 violações novas, mascarando a perda da âncora | 1 violação nova. R5 também mede uma cadeia interna de 41 links |
+| I2 · Check com descarte dos dois fluxos | o sensor recusava o descarte como mescla sem âncora | o sensor admite o descarte e continua cobrando a âncora quando há mescla real |
+| I3 · retomada com F/R por concluir e retomada com arquivos gerados | 0 dos 2 casos admitidos no preflight | 2 casos admitidos com aviso. O primeiro lançamento continua exigindo árvore limpa e suíte verde, com a exceção de manifesto ausente já prevista. Sem F/R em `pending` ou `doing`, um vermelho ainda barra a retomada |
+| I4 · missão com 2 ADRs | 1 ADR por aceite, 3 commits manuais no caso de campo | 2 ADRs aceitos em 1 commit. Vínculo inválido ou alteração alheia recusa a aprovação |
+| I5 e F4 · fechamento | lista ausente com base em outro worktree. 4 entradas numéricas incompletas escapavam para a busca local | lista lida no commit recém-buscado, no escopo aceito. As 4 entradas foram recusadas sem consultar PR ou Jira |
+| I6 · boot de EXEC, REVIEW e QA e lembrete de terceiros | lista em 2 chapéus, 0 lembretes | lista em 3 chapéus. O sensor confirma aviso aos 30 dias ou sem data comprovada e silêncio antes do prazo |
+| Fixture do pool · corrida ao ler os descritores do processo pai | ensaio reproduziu `ENOENT` | 100 leituras bem-sucedidas no próprio leitor, com controle de slot herdado |
+
+Foram conferidos 13 recibos de resolução. A r7 aprovou os 17 Checks e a suíte de 23 etapas.
+O preflight registra o vermelho e seu log sem atribuir causa. O gate de EXEC exige a suíte
+verde após os consertos. Em Codex, o caso de campo envolvia 4 de 18.810 testes que
+precisavam de socket local. O lote evita uma execução adicional da suíte por incremento.
+Com `CODEX_TEST_LOOPBACK=on`, EXEC registra a recusa exclusiva de socket local e o gate
+mede a suíte com loopback ao final. O custo evitado foi contado em execuções, sem medir segundos.
+
+As reincidências já têm regra no boot e nos chapéus. Diante de defeito confirmado em um
+lugar com dois consertos concluídos, QA ou REVIEW abre ou reutiliza um único F/R de
+simplificação. EXEC remove os remendos e preserva os testes. A rule protegida segue com
+texto para aplicação no PR. Os limites aceitos de listagem com base ocupada e de leitura
+da fixture do pool constam nos itens decididos do `TODO.md`.
+
+[EXEC](docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/20-handoff-exec.md) ·
+[QA](docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/30-handoff-qa.md) ·
+[REVIEW r7](docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r7.md)
+
+---
+
 ## 2026-12-28 08:01 — Verificações reais e autorização inicial na instalação
 
 Missão `20261228-l7f-install-e-marca-aplicada-da-docs`.
