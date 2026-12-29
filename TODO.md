@@ -303,6 +303,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   resposta repete isso.
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
+- [ ] **A revisão registra busca de referências sem recibo verificável** —
+  `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r5.md:141` (`Código sem uso`) —
+  a r5 registra ausência de referências antigas sem guardar os padrões e as saídas. A r5 já notou lacuna na r4.
+  Direção: guardar comando, SHA e resultado, inclusive a contagem zero, para conferir a conclusão em outra sessão.
+  Fonte: `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r6.md`
+  — found by `sdd-reviewer` na missão `20261228-l8b-runner-sensores-e-chapeus` (2026-12-29)
+
 ## Decidido — não reabrir
 <!-- sdd:decided -->
 - **O laço de melhoria da sessão interativa não enxergaria o kit** — resolvido fora do kit, sem commit deste repo: `retrofit-watch` 0.2.0 (`j0ruge/skills@960e47b`) reconhece `/sdd-*`, subagente `sdd-*` e o CLI `sdd` (2026-10-01)
