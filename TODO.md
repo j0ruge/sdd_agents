@@ -122,7 +122,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   Documentation por saídas citadas como `out/` e não arquivadas, e pelos `*.log` que o `.gitignore` ignora.
   Fechou ao copiar a `out/` inteira para `evidencias/r<N>-out/` e conferir pelo índice do git, com `cmp`.
   Direção: o ato manda arquivar a pasta inteira e conferir pelo índice — found by `Claude` (2026-12-08)
-- [ ] **O `postmerge` do worker não cita o `sdd close`** — `commands/sdd-worker.md:805` (`postmerge`) — o runner
+- [ ] **O `postmerge` do worker não cita o `sdd close`** — `commands/sdd-worker.md:825` (`postmerge`) — o runner
   termina com "after the merge: sdd close", e o ato não o nomeia. No `expiry_guardian`, o EG-11 do L1 e o EG-12
   do L2 ficaram "Em andamento" no Jira até o dono pedir o `sdd close`, que os fechou. Direção: o `postmerge` diz
   quando rodar o `sdd close` e sob que autoridade, já que ele abre uma sessão paga — found by `Claude`
@@ -153,13 +153,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `8 kit agent(s) checked`.
   Direção: o ato `plan` conferir as cópias e trazê-las num commit antes do planner — found by `Claude` (2026-12-16)
 - [ ] **O worker não tem como esperar o recibo do Codex, e cada sessão reescreve a espera** —
-  `commands/sdd-worker.md:706` (`wait for its receipt`) — o ato `review` manda pedir o `@codex review` e esperar o
-  recibo no head, com a parada `no-receipt` aos 60 minutos, mas nem o comando nem o `bin/sdd-worker` trazem o laço.
+  `bin/sdd-worker:2326` (`cmd_codex_wait`) — o ato `review` previa pedir `@codex review` e esperar o recibo no head,
+  com a parada `no-receipt` aos 60 minutos, mas faltava o laço.
   No L8 do `expiry_guardian`, o handoff apontava o laço do #63 "no transcript desta sessão", perdido no `/clear`, e a
   espera foi reescrita à mão. O `codex-review-state:v1` é editado no lugar: no JRC-Brasil/expiry_guardian#64, o
   comentário `7805099495` nasceu às 11:55:03 e mudou às 12:01:46, então quem espera um comentário novo não vê o
-  recibo, e quem casa pela hora repete a M13. Sem correção verificada. Direção: um verbo `sdd-worker codex-wait
-  <mission-dir> <pr>` que relê o corpo e devolve `receipt <sha>` ou `no-receipt` — found by `Claude` (2026-12-17)
+  recibo, e quem casa pela hora repete a M13. Direção: reler o corpo e conferir o SHA — found by `Claude` (2026-12-17)
 
 - [ ] **O lançamento do `/sdd-worker` só confere a missão selecionada depois do preflight inteiro** —
   `commands/sdd-worker.md:350` (`preflight_output`) — no L8a, o `sdd preflight` rodou 26 min até `preflight ok`, e

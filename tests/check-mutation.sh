@@ -7522,7 +7522,7 @@ mut_WORKER_ready_grade_b_passes() {
 # a review of this one — the receipt matched by the hour (M13). Caught by "pr-ready: a receipt for
 # another sha, an unfinished one and an unresolved finding each fail codex" (check-worker.sh).
 mut_WORKER_ready_codex_any_sha() {
-  sed -i '/^cmd_pr_ready() {/,/^}/ s@^\( *\)elif \$r\.commit_sha != \$head then@\1elif false then@' "${1%/*}/sdd-worker"
+  sed -i '/^codex_receipt_verdict() {/,/^}/ s@^\( *\)elif \$r\.commit_sha != \$head then@\1elif false then@' "${1%/*}/sdd-worker"
 }
 # An unresolved review thread no longer stops the merge. Caught by "pr-ready: one open thread fails
 # threads" (check-worker.sh).
@@ -7775,14 +7775,14 @@ mut_WORKER_range_merge_unseen() {
 # Caught by "receipt: the newest comment of the bot with the marker is the receipt, and one that does
 # not parse fails codex" (check-worker.sh).
 mut_WORKER_receipt_parsed_first() {
-  sed -i '/^cmd_pr_ready() {/,/^}/ s@| \.body | select(contains("codex-review-state:v1"))\]@| .body | select(test("codex-review-state:v1 \\\\{.*\\\\} -->"))]@' "${1%/*}/sdd-worker"
+  sed -i '/^codex_receipt_verdict() {/,/^}/ s@| \.body | select(contains("codex-review-state:v1"))\]@| .body | select(test("codex-review-state:v1 \\\\{.*\\\\} -->"))]@' "${1%/*}/sdd-worker"
 }
 # Every comment of the bot is a receipt, the marker no longer asked for: a remark of the bot after
 # its receipt for the head reads as a receipt that does not parse. Caught by "receipt: the newest
 # comment of the bot with the marker is the receipt, and one that does not parse fails codex"
 # (check-worker.sh).
 mut_WORKER_receipt_any_comment() {
-  sed -i '/^cmd_pr_ready() {/,/^}/ s@| \.body | select(contains("codex-review-state:v1"))\]@| .body]@' "${1%/*}/sdd-worker"
+  sed -i '/^codex_receipt_verdict() {/,/^}/ s@| \.body | select(contains("codex-review-state:v1"))\]@| .body]@' "${1%/*}/sdd-worker"
 }
 
 # Every worktree of the repo joins the set again, whether or not it holds a mission of the

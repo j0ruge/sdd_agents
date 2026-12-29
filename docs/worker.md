@@ -147,9 +147,10 @@ directory containing a newline as a ledger identity.
 
 Any directory of the target repo — the convention is `docs/campaigns/<YYYYMMDD>-<slug>/`, and the
 kit's own live under `docs/superpowers/campaigns/` — holding three files. No config key names it:
-the campaign verbs take it as the first argument. `pr-grill`, `pr-ready`, `review-ci` and `review-findings`
-take the mission directory, and the internal `codex-run` guard takes `--mission <dir>`. The
-worker finds the repo root by `git -C <dir> rev-parse --show-toplevel`. `HANDOFF_DIR` comes
+the campaign verbs take it as the first argument. `pr-grill`, `codex-wait`, `pr-ready`, `review-ci`
+and `review-findings` take the mission directory, and the internal `codex-run` guard takes
+`--mission <dir>`. The worker finds the repo root by `git -C <dir> rev-parse --show-toplevel`.
+`HANDOFF_DIR` comes
 from that root's `.sdd/config.sh`,
 read in a subshell that stands in the root, so a relative include resolves against its own
 checkout. `ON_ESCALATION_CMD` and `BUDGET_MISSION_USD` are read the same way, but in the
@@ -296,6 +297,7 @@ stderr and leaves rc 2 for ordinary calls. A Codex guard can refuse an unavailab
 | `sdd-worker codex-plan <campaign-dir> --lot L<n>` | no output on success | 0 when signed Codex terms permit planning that lot and the strict ledger check passes; 1 on refusal (reason on stderr); 2 on a malformed call |
 | `sdd-worker next <campaign-dir>` | `<act> <lot> <mission or -> — <reason>`, and `ahead plan <lot>` when the lot after a run or a review has no mission yet | 0; 1 on a `stop` line (`stop - - — unread: …` when the checkouts or the base do not read); 3 when `gh` did not answer |
 | `sdd-worker pr-grill <mission-dir>` | numbered grill decisions from the committed mission, or no output when there are none | 0 rendered; 1 unreadable mission or choices; 2 invalid arguments |
+| `sdd-worker codex-wait <mission-dir> <pr> [--request <head> <unix-seconds>]` | `receipt <sha>`, `no-receipt`, or `stale-head <sha> <state>` | 0 completed; 1 deadline elapsed or PR changed; 2 invalid arguments; 3 unreadable evidence |
 | `sdd-worker pr-ready <mission-dir> <pr>` | `ready <full head sha>`, or `not-ready <item>: <reason>` | 0 ready; 1 not ready; 3 when `gh` did not answer |
 | `sdd-worker review-suite <mission-dir> <head>` | admits the checkout, verifies the resolved mission directory, runs the full configured suite and prints the green suite note when Git ignores the generated log path | 0 suite passed on that checkout; nonzero admission, suite or checkout check failed |
 | `sdd-worker review-ci <mission-dir> <pr>` | suite output and `local/ci <head sha> <result> (TEST_CMD rc <code>)` after publication | 0 suite passed and status published; 1 refused or suite failed; 3 GitHub evidence unreadable or write unverified |
@@ -529,6 +531,22 @@ and returns the suite's exit code. A second independent call on the same checkou
 
 After pushing the round, request `@codex review` on the published head, wait for its receipt and the other bot reviews, then read the findings.
 If a disposition commit changes only the mission folder, push it, request `@codex review` again, wait for reviews on that head and reread the findings before `review-ci`.
+
+For both requests, verify the published PR head, capture the request time with `date +%s`,
+and record the repository, PR, full head and time in the campaign journal. Call
+`sdd-worker codex-wait <mission-dir> <pr> --request <head> <unix-seconds>` immediately.
+On resume, reuse the matching journal entry and reconcile any interrupted publication against the
+PR comments before sending another request. With two arguments, the wait starts at invocation
+and uses the first PR snapshot's head.
+
+`codex-wait` is read-only. It rereads the paginated comments about every 30 seconds, including
+edits to the same comment. It shares the author, marker and head checks of `pr-ready`.
+`receipt <sha>` means the review completed, including a review with unresolved findings.
+`no-receipt` means the fixed 60-minute window expired. `stale-head <sha> <state>` sends the
+session back to PR reconciliation. After a wait, recheck budget and authority and confirm
+the open PR head before reading findings or acting on them. An unreadable GitHub response
+returns rc 3 with a diagnostic.
+
 If any commit after `reviewed_head` touches a path outside the mission folder, restart the review round as for a code fix, with the new head as its input.
 Fixes to code restart the round on the new head. After recording dispositions, run
 `sdd-worker review-findings <mission-dir> <pr> --resolve`, wait for the bots' responses

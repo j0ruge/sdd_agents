@@ -707,6 +707,24 @@ Defer prose-only and record-only LOWs. Apply the findings admission rule to case
 no real project. Commit and push the round.
 After pushing the round, request `@codex review` on the published head, wait for its receipt and the other bot reviews, then read the findings.
 If a disposition commit changes only the mission folder, push it, request `@codex review` again, wait for reviews on that head and reread the findings before `review-ci`.
+
+Use `sdd-worker codex-wait` for both requests. Verify that the PR is open and its published head
+matches the checkout. Capture Unix seconds with `date +%s` when sending `@codex review`, and record the
+repository, PR, full head and `requested_at=<unix-seconds>` in the campaign journal for that
+request. On resume, recover the existing request for that repository, PR and head from the journal
+and reuse its head and timestamp. If publication was interrupted, reconcile the request with the PR
+comments before sending anything again. Start the wait immediately after sending or recovering it.
+
+```bash
+"$kit/bin/sdd-worker" codex-wait "$mission_dir" "$pr" --request "$head" "$requested_at"
+```
+
+After the wait, return to budget and review authority checks and confirm that the PR is still open
+on the requested head before acting. On `receipt <sha>` (rc 0), continue with the other bot reviews
+and inventory findings, even if the Codex review has findings. On `stale-head <sha> <state>` (rc 1),
+reconcile the current PR through the loop. On `no-receipt` (rc 1), use the existing stop at 60 minutes
+from the recorded request. On rc 3, preserve the diagnostic and reconcile the unreadable evidence.
+
 If any commit after `reviewed_head` touches a path outside the mission folder, restart the review round as for a code fix, with the new head as its input.
 
 Inventory the findings with `sdd-worker review-findings <mission-dir> <pr>`.

@@ -14,6 +14,7 @@
 #   budget     what the campaign spent against its two ceilings
 #   next       the next act of the campaign
 #   pr-grill   render the grill choices committed in the mission
+#   codex-wait  wait for the Codex review of one pull request head
 #   pr-ready   whether a pull request meets the owner's bar on its head sha
 #   review-ci  test the published review head and record local/ci on that sha
 #   review-findings  inventory review findings and resolve verified bot threads
@@ -65,6 +66,8 @@ usage: sdd-worker <verb> <args>
                                                (EXEC requires its selected model)
   next     <campaign-dir>                      the next act of the campaign
   pr-grill <mission-dir>                       render the committed grill choices for the PR body
+  codex-wait <mission-dir> <pr> [--request <head> <unix-seconds>]
+                                               wait for the Codex receipt on the requested head
   pr-ready <mission-dir> <pr>                  whether the pull request is ready on its head sha
   review-suite <mission-dir> <head>            run TEST_CMD before review and print the green suite note
   review-ci <mission-dir> <pr>                 run TEST_CMD and publish local/ci for the PR head
@@ -2292,6 +2295,92 @@ pr_grill_ready() {
   fi
 }
 
+# Both review consumers select the same receipt. Readiness also requires a clean review.
+codex_receipt_verdict() {
+  local root="$1" repo="$2" pr="$3" head="$4" require_clean="$5" verdict
+  if ! gh_at "$root" api --paginate "repos/$repo/issues/$pr/comments"; then
+    gh_unread "gh api --paginate repos/$repo/issues/$pr/comments failed (rc $GH_RC)"; return 3
+  fi
+  # The pages are arrays, one after the other, as --paginate prints them; a comment of another shape
+  # makes jq fail. The receipt is the newest comment of the bot that CARRIES the marker, chosen before
+  # its payload is parsed: one whose payload does not parse (cut short, or no code_review object) is a
+  # receipt that says nothing — never one to skip, which would let an older receipt decide (achado
+  # #11 of the mission's review r5). A comment of the bot without the marker is no receipt.
+  if ! verdict="$(jq -rn --arg head "$head" --arg login "$CODEX_LOGIN" --argjson require_clean "$require_clean" '
+         [inputs] | if length > 0 and all(.[]; type == "array") then [.[][]] else error("off the contract") end
+         | [.[] | select(.user.login == $login) | .body | select(contains("codex-review-state:v1"))]
+         | last
+         | if . == null then "no receipt of \($login) on the pull request"
+           else (try ([capture("codex-review-state:v1 (?<s>\\{.*\\}) -->")][0].s | fromjson | .code_review) catch null) as $r
+           | if ($r | type) != "object" then "the newest receipt of \($login) does not parse"
+             elif $r.commit_sha != $head then "the newest receipt of \($login) is for \($r.commit_sha), not the head \($head)"
+             elif $r.status != "completed" then "the newest receipt of \($login) is \($r.status), not completed"
+             elif $require_clean and $r.has_unresolved_findings != false then "the newest receipt of \($login) has unresolved findings (\($r.has_unresolved_findings))"
+             else "ok" end end' 2> /dev/null <<< "$GH_OUT")"; then
+    gh_unread "gh api --paginate repos/$repo/issues/$pr/comments answered no pages of comments: '${GH_OUT:0:80}'"
+    return 3
+  fi
+  printf '%s\n' "$verdict"
+}
+
+cmd_codex_wait() {
+  if [ "$#" -ne 2 ]; then
+    [[ "$#" -eq 5 && "$3" == --request && "$4" =~ ^[0-9a-f]{40}$ && "$5" =~ ^[1-9][0-9]{0,11}$ ]] \
+      || { usage; return 2; }
+  fi
+  [ -d "$1" ] && [[ "$2" =~ ^[1-9][0-9]*$ ]] || { usage; return 2; }
+  local dir="${1%/}" pr="$2" expected="${4:-}" requested_at="${5:-}"
+  local root head state now deadline remaining repo='' verdict=''
+  repo_root "$dir" root
+  if [ -z "$root" ]; then
+    printf 'sdd-worker: codex-wait requires a mission directory inside a git checkout\n' >&2
+    return 2
+  fi
+  now="$(date +%s)" || return 3
+  requested_at="${requested_at:-$now}"
+  if (( requested_at > now )); then
+    printf 'sdd-worker: codex-wait request time is in the future\n' >&2
+    return 2
+  fi
+  deadline=$((requested_at + 3600))
+
+  while :; do
+    gh_pr_snapshot "$root" "$pr" || return $?
+    read -r head state _ <<< "$PR_SNAPSHOT"
+    case "$state" in
+      OPEN|CLOSED|MERGED) ;;
+      *) gh_unread "gh pr view $pr answered an unknown pull request state"; return 3 ;;
+    esac
+    expected="${expected:-$head}"
+    if [ "$head" != "$expected" ] || [ "$state" != OPEN ]; then
+      printf 'stale-head %s %s\n' "$head" "$state"
+      return 1
+    fi
+    now="$(date +%s)" || return 3
+    if (( now >= deadline )); then
+      printf 'no-receipt\n'
+      return 1
+    fi
+    # The snapshot at the top of this iteration revalidates any completed receipt just read.
+    if [ "$verdict" = ok ]; then
+      printf 'receipt %s\n' "$expected"
+      return 0
+    fi
+    if [ -z "$repo" ]; then
+      gh_repository "$root" || return $?
+      repo="$GH_OUT"
+    fi
+    verdict="$(codex_receipt_verdict "$root" "$repo" "$pr" "$expected" false)" || return $?
+    if [ "$verdict" != ok ]; then
+      now="$(date +%s)" || return 3
+      remaining=$((deadline - now))
+      if (( remaining > 0 )); then
+        sleep "$(( remaining < 30 ? remaining : 30 ))" || return $?
+      fi
+    fi
+  done
+}
+
 # pr-ready <mission-dir> <pr> — whether pull request <pr> meets the owner's bar on its head sha:
 # `ready <sha>` and rc 0 when the nine items hold, else `not-ready <item>: <reason>` and rc 1 for the
 # first that fails, in this order:
@@ -2432,28 +2521,7 @@ cmd_pr_ready() {
 
   gh_repository "$root" || return $?
   repo="$GH_OUT"
-  if ! gh_at "$root" api --paginate "repos/$repo/issues/$pr/comments"; then
-    gh_unread "gh api --paginate repos/$repo/issues/$pr/comments failed (rc $GH_RC)"; return 3
-  fi
-  # The pages are arrays, one after the other, as --paginate prints them; a comment of another shape
-  # makes jq fail. The receipt is the newest comment of the bot that CARRIES the marker, chosen before
-  # its payload is parsed: one whose payload does not parse (cut short, or no code_review object) is a
-  # receipt that says nothing — never one to skip, which would let an older receipt decide (achado
-  # #11 of the mission's review r5). A comment of the bot without the marker is no receipt.
-  if ! verdict="$(jq -rn --arg head "$head" --arg login "$CODEX_LOGIN" '
-         [inputs] | if length > 0 and all(.[]; type == "array") then [.[][]] else error("off the contract") end
-         | [.[] | select(.user.login == $login) | .body | select(contains("codex-review-state:v1"))]
-         | last
-         | if . == null then "no receipt of \($login) on the pull request"
-           else (try ([capture("codex-review-state:v1 (?<s>\\{.*\\}) -->")][0].s | fromjson | .code_review) catch null) as $r
-           | if ($r | type) != "object" then "the newest receipt of \($login) does not parse"
-             elif $r.commit_sha != $head then "the newest receipt of \($login) is for \($r.commit_sha), not the head \($head)"
-             elif $r.status != "completed" then "the newest receipt of \($login) is \($r.status), not completed"
-             elif $r.has_unresolved_findings != false then "the newest receipt of \($login) has unresolved findings (\($r.has_unresolved_findings))"
-             else "ok" end end' 2> /dev/null <<< "$GH_OUT")"; then
-    gh_unread "gh api --paginate repos/$repo/issues/$pr/comments answered no pages of comments: '${GH_OUT:0:80}'"
-    return 3
-  fi
+  verdict="$(codex_receipt_verdict "$root" "$repo" "$pr" "$head" true)" || return $?
   if [ "$verdict" != ok ]; then printf 'not-ready codex: %s\n' "$verdict"; return 1; fi
 
   gh_pr_reviews "$root" "$repo" "$pr" || return $?
@@ -2787,6 +2855,7 @@ main() {
     codex-run) shift; cmd_codex_run "$@" ;;
     next) shift; cmd_next "$@" ;;
     pr-grill) shift; cmd_pr_grill "$@" ;;
+    codex-wait) shift; cmd_codex_wait "$@" ;;
     pr-ready) shift; cmd_pr_ready "$@" ;;
     review-suite) shift; cmd_review_suite "$@" ;;
     review-ci) shift; cmd_review_ci "$@" ;;

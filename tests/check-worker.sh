@@ -1856,7 +1856,13 @@ case "$*" in
     exit 0
     ;;
   "repo view --json nameWithOwner -q .nameWithOwner") give repo "$fx/repo" ;;
-  "api --paginate repos/$repo/issues/$n/comments") give comments "$fx/comments.1" "$fx/comments.2" ;;
+  "api --paginate repos/$repo/issues/$n/comments")
+    if [ -f "$fx/clock" ]; then
+      cat "$fx/clock" >> "$fx/comment-reads"
+      if [ -f "$fx/view-after-comments" ]; then cp "$fx/view-after-comments" "$fx/view"; fi
+    fi
+    give comments "$fx/comments.1" "$fx/comments.2"
+    ;;
   "api repos/$repo/issues/$n/comments") give comments "$fx/comments.1" ;;
   "api user --jq .id") give producer "$fx/producer" ;;
   "api --paginate repos/$repo/commits/"*"/statuses")
@@ -3368,6 +3374,104 @@ if [ -z "$got" ]; then
 else
   fail 'pr-ready: a receipt for another sha, an unfinished one and an unresolved finding each fail codex' \
     'rc 1 and not-ready codex: … for each world' "$got"
+fi
+
+# --- I2: one head and one deadline across fresh reads of the Codex comment ----------------------
+mkdir -p "$BOX/stub-wait"
+cat > "$BOX/stub-wait/date" <<'STUB'
+#!/usr/bin/env bash
+[ "$*" = '+%s' ] || exit 9
+cat "$GHFX/clock"
+STUB
+cat > "$BOX/stub-wait/sleep" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+fx="$GHFX"
+now="$(cat "$fx/clock")"
+[[ "$1" =~ ^[1-9][0-9]*$ ]] && [ "$now" -lt 10060 ] || exit 9
+printf '%s\n' "$1" >> "$fx/sleeps"
+printf '%s\n' "$((now + $1))" > "$fx/clock"
+for answer in comments.2 view; do
+  if [ -f "$fx/$answer-after-sleep" ]; then mv "$fx/$answer-after-sleep" "$fx/$answer"; fi
+done
+STUB
+chmod +x "$BOX/stub-wait/"{date,sleep}
+
+wait_is() {
+  local world="$1" want_rc="$2" want="$3" reads="$4" sleeps="$5" now="$6" fx
+  shift 6
+  fx="$BOX/ghfx/$world"
+  export GHFX="$fx"
+  printf '10000\n' > "$fx/clock"
+  : > "$fx/comment-reads"; : > "$fx/sleeps"
+  PATH="$BOX/stub-wait:$BOX/stub-ready:$PATH" worker codex-wait "$MD" "$PRN" "$@"
+  [ "$W_RC" = "$want_rc" ] && [ "$W_OUT" = "$want" ] &&
+    [ "$(cat "$fx/comment-reads")" = "$reads" ] && [ "$(cat "$fx/sleeps")" = "$sleeps" ] &&
+    [ "$(cat "$fx/clock")" = "$now" ] \
+    || got="${got:+$got; }$world: rc $W_RC, '$W_OUT', reads '$(cat "$fx/comment-reads")', sleeps '$(cat "$fx/sleeps")', clock $(cat "$fx/clock"), stderr '${W_ERR%%$'\n'*}'"
+}
+
+ready_reset
+got=""
+serve wait-edited
+# Both versions belong to the same comment on the second page. The edited receipt has findings.
+jq -s 'map(.id = 7805099495)' <<< "$(comment "$CODEX" "$B" 's/"status":"completed"/"status":"pending"/')" \
+  > "$BOX/ghfx/wait-edited/comments.2"
+jq -s 'map(.id = 7805099495)' <<< "$(comment "$CODEX" "$B" 's/"has_unresolved_findings":false/"has_unresolved_findings":true/')" \
+  > "$BOX/ghfx/wait-edited/comments.2-after-sleep"
+wait_is wait-edited 0 "receipt $B" $'10000\n10030' 30 10030
+ready_is 'the same receipt cannot authorize merge' 1 'not-ready codex: the newest receipt of chatgpt-codex-connector[bot] has unresolved findings (true)' wait-edited
+
+serve wait-old
+cp "$BOX/ghfx/wait-old/comments.2" "$BOX/ghfx/wait-old/comments.2-after-sleep"
+printf '[%s,%s]' "$(comment "$CODEX" "$A" '')" "$(comment other-author "$B" '')" > "$BOX/ghfx/wait-old/comments.2"
+wait_is wait-old 0 "receipt $B" $'10000\n10030' 30 10030 --request "$B" 9900
+
+# A truncated newer marker hides the older completed receipt. A resumed wait has 45 seconds left.
+serve wait-truncated
+cp "$BOX/ghfx/wait-truncated/comments.2" "$BOX/ghfx/wait-truncated/comments.1"
+printf '[{"user":{"login":"%s"},"body":"<!-- codex-review-state:v1 {"}]\n' "$CODEX" > "$BOX/ghfx/wait-truncated/comments.2"
+wait_is wait-truncated 1 no-receipt $'10000\n10030' $'30\n15' 10045 --request "$B" 6445
+
+serve wait-absent
+printf '[]\n' > "$BOX/ghfx/wait-absent/comments.1"
+printf '[]\n' > "$BOX/ghfx/wait-absent/comments.2"
+wait_is wait-absent 1 no-receipt 10000 1 10001 --request "$B" 6401
+
+serve wait-expired
+wait_is wait-expired 1 no-receipt '' '' 10000 --request "$B" 6400
+
+serve wait-moved "$A"
+wait_is wait-moved 1 "stale-head $A OPEN" '' '' 10000 --request "$B" 9900
+
+serve wait-closed
+printf '[]\n' > "$BOX/ghfx/wait-closed/comments.2"
+printf '{"headRefOid":"%s","mergeable":"MERGEABLE","state":"CLOSED"}\n' "$B" > "$BOX/ghfx/wait-closed/view-after-sleep"
+wait_is wait-closed 1 "stale-head $B CLOSED" 10000 30 10030
+
+serve wait-race
+printf '{"headRefOid":"%s","mergeable":"MERGEABLE","state":"OPEN"}\n' "$A" > "$BOX/ghfx/wait-race/view-after-comments"
+wait_is wait-race 1 "stale-head $A OPEN" 10000 '' 10000
+
+serve wait-unreadable
+: > "$BOX/ghfx/wait-unreadable/comments.partial"
+wait_is wait-unreadable 3 '' 10000 '' 10000
+[[ "$W_ERR" == *'comments failed (rc 1)'* ]] || got="${got:+$got; }missing comment API diagnostic"
+
+serve wait-invalid
+printf 'not JSON\n' > "$BOX/ghfx/wait-invalid/comments.2"
+wait_is wait-invalid 3 '' 10000 '' 10000
+[[ "$W_ERR" == *'answered no pages of comments'* ]] || got="${got:+$got; }missing comment payload diagnostic"
+
+serve wait-invalid-pr
+printf '{"headRefOid":"%s","mergeable":"UNKNOWN"}\n' "$B" > "$BOX/ghfx/wait-invalid-pr/view"
+wait_is wait-invalid-pr 3 '' '' '' 10000
+[[ "$W_ERR" == *'unknown pull request state'* ]] || got="${got:+$got; }missing pull request diagnostic"
+
+if [ -z "$got" ]; then
+  pass 'codex wait follows the requested head'
+else
+  fail 'codex wait follows the requested head' 'a fresh receipt for the same open head before the original deadline' "$got"
 fi
 
 # --- R26: the threads item ----------------------------------------------------------------------
