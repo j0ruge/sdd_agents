@@ -1092,8 +1092,9 @@ When the lookup finds an exact mission, the fast-forward uses the same commit ev
 fetch updates the shared fetch results in the meantime.
 
 When a full mission ID is absent locally, `sdd close` checks for that exact ID on the freshly
-fetched base. An error reading either branch configuration key makes the lookup inconclusive
-and stops the command before any fetch, PR query, or JIRA query. A failed fetch, an unreadable
+fetched base. An error reading either branch configuration key, an empty configured remote, or
+an empty first merge entry makes the lookup inconclusive and stops the command before any fetch,
+PR query, or JIRA query. A failed fetch, an unreadable
 fetched tree, or an exact remote mission without a valid PR handoff also stops mission selection.
 For a verified exact match, the command reads the PR and JIRA artifacts from the fetched commit.
 If the fetched tree confirms the ID is absent, or if readable configuration shows that the base

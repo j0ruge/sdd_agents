@@ -8847,6 +8847,25 @@ for close_lookup_key in remote merge; do
     "rc:$close_cross_rc config:$(has "$close_cross_out" 'bad config line') unresolved:$(has "$close_cross_out" 'remote lookup is inconclusive') fetch:$(wc -l < "$close_lookup_fetches") pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
 done
 if [ "$fails" = "$close_lookup_fails" ]; then pass "close rejects an inconclusive upstream configuration lookup"; fi
+
+close_empty_fails="$fails"
+for close_empty_variant in remote merge first-merge; do
+  close_empty_key="branch.$CLOSE_HOME.${close_empty_variant#first-}"
+  close_empty_original="$(git -C "$close_cross_stale" config --get "$close_empty_key")" || exit 1
+  git -C "$close_cross_stale" config "$close_empty_key" '' || exit 1
+  if [ "$close_empty_variant" = first-merge ]; then
+    git -C "$close_cross_stale" config --add "$close_empty_key" "$close_empty_original" || exit 1
+  fi
+  : > "$CLOSE_ACLI_LOG"
+  : > "$close_lookup_fetches"
+  PATH="$close_lookup_stub:$PATH" CLOSE_LOOKUP_GIT="$close_lookup_git" \
+    CLOSE_LOOKUP_FETCHES="$close_lookup_fetches" close_stale_run "$close_cross_id"
+  assert_eq "close stops before fetch and queries with an empty $close_empty_variant" \
+    "rc:1 unresolved:1 fetch:0 pr: jira:0 tip:$close_cross_neighbor_tip" \
+    "rc:$close_cross_rc unresolved:$(has "$close_cross_out" 'remote lookup is inconclusive') fetch:$(wc -l < "$close_lookup_fetches") pr:$(cat "$close_cross_calls") jira:$(acli_calls) tip:$(git -C "$close_cross_stale" rev-parse HEAD)"
+  git -C "$close_cross_stale" config --replace-all "$close_empty_key" "$close_empty_original" || exit 1
+done
+if [ "$fails" = "$close_empty_fails" ]; then pass "close rejects empty configured upstream values"; fi
 sed -i 's/^JIRA_ENABLED=true$/JIRA_ENABLED=false/' "$close_cross_stale/.sdd/config.sh"
 
 PATH="$close_lookup_stub:$PATH" CLOSE_LOOKUP_GIT="$close_lookup_git" \
