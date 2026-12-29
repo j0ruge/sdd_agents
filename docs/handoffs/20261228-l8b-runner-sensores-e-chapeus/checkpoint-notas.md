@@ -266,3 +266,4 @@
 - 2026-12-28 23:27 · `R6` · Em 124847e3, nice -n 10 bash tests/run-all.sh retornou rc 0, suite green em 23 etapas e Check de R6 0 1 1 1 1. Saída em /tmp/sdd-r6.KMPvU2/suite-final.log.
 - 2026-12-28 23:42 ·  · A reprodução da seção F3 de  retornou rc 1 em . Os três casos de valor configurado vazio consultaram o PR 7 e o FIX-7 sem fetch. Os retestes de R6, F1 e F2 passaram.
 - 2026-12-28 23:42 · `F3` · Corrige os identificadores da nota anterior. A reprodução da seção F3 de `30-handoff-qa.md` retornou rc 1 em `f33d70a277b9f65679f65c6346f6b39cf554301c`. Os três casos de valor configurado vazio consultaram o PR 7 e o FIX-7 sem fetch. Os retestes de R6, F1 e F2 passaram.
+- 2026-12-29 00:03 · `F3` · A reprodução e o teste novo ficaram vermelhos antes de 02948f9c. Depois, a reprodução passou nos cinco casos, o Check retornou 0 1 1 1 e a suíte passou nas 23 etapas. Saídas em /tmp/sdd-f3.NOPSdG/.

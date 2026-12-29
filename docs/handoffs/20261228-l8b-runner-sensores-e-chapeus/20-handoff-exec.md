@@ -2,23 +2,23 @@
 missao: 20261228-l8b-runner-sensores-e-chapeus
 fase: EXEC
 status: done
-sessao: 01a2bf8f-e7b2-7d82-81c3-639c84063ee8
-data: 2026-12-28 23:27
-gate: "Na árvore funcional de `124847e3890f82f0dc454c320f5bd7f2f2ca31e5`, `nice -n 10 bash tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas. O sensor `tests/check-gates.sh` nessa execução produziu `0 1 1 1 1` para o Check de R6. Saída em /tmp/sdd-r6.KMPvU2/suite-final.log."
+sessao: 01a2bfae-8e3b-7c01-baa3-b5e27d85ff3f
+data: 2026-12-29 00:03
+gate: "Na árvore funcional de `02948f9c6146ac8b3ce1ff696ef793279ee081b5`, `nice -n 10 bash tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas. O Check de F3 produziu `0 1 1 1` na etapa `tests/check-gates.sh`. A reprodução da QA voltou verde em cinco casos. Saídas em /tmp/sdd-f3.NOPSdG/."
 ---
 
 # Handoff — EXEC — Runner, sensores e chapéus
 
 ## TL;DR
 
-R6 lê o remoto e a primeira ref de mescla da configuração da base. A busca explícita encontra a missão exata mesmo com fetch restrito.
-Com a base ocupada, a listagem usa o commit buscado e preserva os dois checkouts. A suíte passou nas 23 etapas.
-QA começa pelo Check de R6 e pelas duas jornadas reproduzidas na REVIEW r3.
+F3 distingue valor vazio de chave ausente ao descobrir a base de `sdd close`.
+Os três casos de valor vazio encerram a busca antes de fetch, PR e Jira, com HEAD preservado.
+A suíte passou em 23 etapas. QA começa pela reprodução de F3 e pelas duas jornadas de R6.
 
 ## Estado do repo
 
 - **Branch** `feat/20261228-l8b-runner-sensores-e-chapeus`
-- **Conserto de R6** `124847e3` e árvore funcional avaliada `124847e3890f82f0dc454c320f5bd7f2f2ca31e5`
+- **Conserto de F3** `02948f9c` e árvore funcional avaliada `02948f9c6146ac8b3ce1ff696ef793279ee081b5`
 - **Suíte** `nice -n 10 bash tests/run-all.sh` → rc 0, `suite green`, 23 etapas
 - **E2E** `E2E_CMD` vazio. As jornadas do runner usam repositórios Git descartáveis e stubs locais.
 
@@ -101,11 +101,27 @@ QA começa pelo Check de R6 e pelas duas jornadas reproduzidas na REVIEW r3.
   efeito observável. A sessão anterior deixou um stream sem linha de fechamento no diário.
   A árvore e o índice estavam limpos na abertura.
 
+## Retorno da QA — F3
+
+- `02948f9c` · `close_fetch_base` conserva os códigos de saída das duas leituras até classificar a configuração.
+  Valor vazio e erro de leitura tornam a busca inconclusiva. Quando os valores presentes são válidos,
+  a ausência de uma chave ou o remoto local permite o fluxo local.
+  Um par remoto válido continua usando a primeira ref de mescla.
+- Em `fbe2ac70545be133c50914bdbb1db17f9b080ef9`, a reprodução de QA retornou rc 1. As três variantes
+  de valor vazio consultaram o PR 7 e o FIX-7. As mesmas variantes falharam no teste novo antes da correção.
+- Na árvore funcional de `02948f9c6146ac8b3ce1ff696ef793279ee081b5`, a reprodução de QA retornou rc 0. Com configuração válida,
+  houve um fetch, consulta ao PR 8 e ao FIX-8 e avanço ao OID remoto. Com as chaves ausentes,
+  a abreviação local consultou o PR 7 e o FIX-7. Os três valores vazios retornaram rc 1, com
+  diagnóstico de busca inconclusiva, zero fetches, zero consultas e HEAD preservado.
+- A jornada com fetch restrito encontrou a missão exata e avançou ao OID remoto. Com a base ocupada,
+  a listagem mostrou a prova de ancestralidade e preservou os dois checkouts. A suíte também
+  revalidou os controles de F1, R1, R2, R4, F2 e R6. Saídas em `/tmp/sdd-f3.NOPSdG/`.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Catorze Checks executáveis e os SHAs funcionais. |
+| `checkpoint.md` | Quinze Checks executáveis e os SHAs funcionais. |
 | `TODO.md` | Marcadores de resolução conferidos por título. |
 | `anatomy-proposal.md` | Texto para DOCS encaminhar à publicação da rule protegida. |
 
@@ -132,15 +148,17 @@ e reabertura sem resolução.
 
 ## Boot da próxima fase
 
-Em QA, leia **Conserto da REVIEW r3 — R6** neste arquivo, a célula R6 de `checkpoint.md`
-e o achado 1 de `40-review-r3.md`. Execute a célula na raiz do kit e confirme `0 1 1 1 1`.
-Repita os scripts `close-selection.sh` e `close-occupied.sh` citados no achado, com remoto Git
-local e stubs de PR e Jira. Confira, com fetch restrito, a consulta exclusiva ao PR 8 e ao FIX-8
-e o avanço ao OID exato. Na jornada com base ocupada, confira a presença do item com a prova
-de ancestralidade e compare o estado dos dois checkouts. A configuração ilegível deve encerrar
-a consulta antes de fetch, PR ou Jira. Registre o resultado e o `qa_tested_head` em `30-handoff-qa.md`.
+Em QA, leia **Retorno da QA — F3** neste arquivo, a seção F3 de `30-handoff-qa.md` e a célula
+F3 de `checkpoint.md`. Execute a célula na raiz e confirme `0 1 1 1`. Refaça a reprodução de F3
+com Git local e os stubs de PR e Jira. Confira o rc 1 e a ausência de fetch e de consultas para
+remoto vazio, ref de mescla vazia e primeira ref vazia seguida de outra válida. Confirme
+a seleção exata com configuração válida e a abreviação com as chaves ausentes.
 
-Em REVIEW, confira o delta de R6 e os retestes de F1, R1, R2, R4 e F2.
+Repita as duas jornadas de R6 citadas em `30-handoff-qa.md`. Confira o PR 8, o FIX-8 e o avanço
+ao OID exato com fetch restrito. Com a base ocupada, confirme a listagem e compare o estado dos
+dois checkouts. Registre o resultado e o `qa_tested_head` em `30-handoff-qa.md`.
+
+Em REVIEW, confira F3 e os controles de F1, R1, R2, R4, F2 e R6.
 Em DOCS, leve a proposta de anatomia para `45-docs.md` e registre a medição em `KAIZEN_LOG.md`.
 
 ## Pendências / Decisions for a Human
