@@ -401,6 +401,8 @@ done
 exit "$failed"
 ```
 
+**Validade do bloco acima.** Ele registra a regra anterior a R7. Desde R7, a variante `absent` retorna rc 1 sem consultar PR ou Jira, e o bloco para nela com rc 2. Para repetir as variantes vazias na regra atual, troque a expectativa de `absent` por `"1:0:$before"` com `-z "$pr"` e `-z "$jira"`.
+
 **Reteste concluído.** Em `0222e3b0943c64b5db10ab993eb02c93430a6cbb`, após o conserto `02948f9c`,
 o Check de F3 deu `0 1 1 1`. A reprodução `nice -n 10 timeout 40 bash /tmp/sdd-l8b-qa-close.TGwT76/close-empty-upstream.sh`
 retornou rc 0 nos cinco casos.
@@ -537,7 +539,7 @@ exit "$failed"
 ## Boot da próxima fase
 
 Confira `qa_tested_head` e as células R7 e F4 de `checkpoint.md`. Da raiz do checkout, `nice -n 10 timeout -k 5 430 bash tests/check-gates.sh` executa os dois controles.
-`timeout -k 5 420 bash /tmp/sdd-l8b-qa-revalidacao.lDSU0U/replay-close.sh` repete as reproduções da CLI. As seções **Conserto da REVIEW r4 — R7** e **Retorno da QA — F4** de `20-handoff-exec.md` registram o contrato e os casos corrigidos.
+As reproduções da CLI estão nos blocos das seções F1 a F4 deste handoff, a executar da raiz do kit, com a ressalva do bloco de F3. A versão combinada usada nesta sessão ficou só em `/tmp` e não é necessária. As seções **Conserto da REVIEW r4 — R7** e **Retorno da QA — F4** de `20-handoff-exec.md` registram o contrato e os casos corrigidos.
 Para a publicação, consulte o checklist e a proposta para a rule protegida em `45-docs.md` e o extrato `04-extrato-de-aceite.md`. `bash bin/sdd why 20261228-l8b-runner-sensores-e-chapeus DOCS` informa o veredito do gate de documentação.
 
 ## Pendências / Decisions for a Human

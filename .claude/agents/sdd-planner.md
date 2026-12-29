@@ -206,7 +206,8 @@ Every increment needs:
   `  FAIL  <assertion>` (stderr). Write `` o=$(bash tests/check-x.sh 2>&1); grep -c '^  ok    <assertion>' <<< "$o" ``.
   An adjacent `>/dev/null 2>&1` discards both streams in that order.
   When counting test cases from the `✓` mark, set `NO_COLOR=1`. Match the ID in the final case
-  name (` > <id> — `). Extract the IDs and deduplicate them with `sort -u <<< "$ids"` before counting.
+  name, with the separator the target's runner prints (`>` in Vitest, `›` in Playwright). Extract
+  the IDs and deduplicate them with `sort -u <<< "$ids"` before counting.
   ⚠️ And **never a raw `|` in the Check cell**. The checkpoint table is read with `awk -F'|'`: a
   raw pipe splits the cell in two, the Status the runner reads becomes a fragment of the command
   and the Commit becomes `pending`, so `gate_EXEC` fails with "invalid status" while `sdd status`

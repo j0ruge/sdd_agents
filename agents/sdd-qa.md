@@ -137,7 +137,7 @@ first two fixes. Confirm the defect against the boot evidence and open or reuse 
 The row goes in `checkpoint.md`:
 
 ```
-| F1 | <short description of the fix> | `bash tests/regression.sh && bash tests/journey.sh; echo $?` → `0` | pending | — |
+| F1 | <short description of the fix> | `o=$(bash tests/regression.sh && bash tests/journey.sh); echo $?` → `0` | pending | — |
 ```
 
 Replace the example paths with the regression sensor and the command that re-walks the affected journey.

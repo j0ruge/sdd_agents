@@ -513,6 +513,10 @@ assert_adr 'ADR set rejects a missing second back-link' "$M" 1 "FAIL +$ADR_SET_S
 adr_file "$M" "${ADR_SET_SECOND##*/}" "$ADR_SET_SPEC"
 assert_adr 'ADR set accepts the second valid back-link' "$M" 0 "ok +$ADR_SET_SPEC: adr: $ADR_SET_SECOND" \
   check --mission "$ADR_SET_MISSION" --phase plan
+for spelled_root in . "$M/"; do
+  assert_adr "ADR set accepts --repo '${spelled_root/"$M"/<root>}'" "$M" 0 "ok +$ADR_SET_SPEC: adr: $ADR_SET_SECOND" \
+    check --repo "$spelled_root" --mission "$ADR_SET_MISSION" --phase plan
+done
 ln -s "${ADR_SET_SECOND##*/}" "$M/docs/adr/0053-set-link.md" || exit 1
 mission "$M" "$ADR_SET_MISSION" "$ADR_SET_FIRST, docs/adr/0053-set-link.md"
 assert_adr 'ADR set rejects a linked member with a valid back-link' "$M" 1 '0053-set-link.md.*symbolic link' \

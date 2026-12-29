@@ -10375,6 +10375,8 @@ adr_check_mission() {
 adr_check_mission_paths() {
   local root="$1" rel="$2" value="$3" line="$4" mode="${5:-check}" path resolved
   local -A declared_paths=()
+  # `--repo` arrives as typed (`.`, a trailing slash); the comparison below needs one spelling.
+  root="$(realpath -m -- "$root")" || return 1
   while IFS= read -r path; do
     path="${path#"${path%%[![:blank:]]*}"}"
     path="${path%"${path##*[![:blank:]]}"}"
