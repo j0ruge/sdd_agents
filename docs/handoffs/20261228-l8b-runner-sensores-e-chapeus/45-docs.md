@@ -50,7 +50,7 @@ Comece pelo checklist abaixo e pelo extrato `04-extrato-de-aceite.md`. Confirme 
 
 ## Achados fora de escopo
 
-- O quadro do PLAN-AUTO desatualizado e a busca de referências sem recibo verificável seguem em `TODO.md`.
+- O quadro do PLAN-AUTO desatualizado segue em `TODO.md`. A busca de referências sem recibo e a intermitência das jornadas do worker saíram da fila na triagem do worker e ficam nas notas da campanha.
 
 ## Checklist de documentação (drift)
 
@@ -66,7 +66,7 @@ Comece pelo checklist abaixo e pelo extrato `04-extrato-de-aceite.md`. Confirme 
 | I6 · simplificação, sabotagem, Check de QA e autocontenção | `agents/sdd-*.md`, `.claude/agents/sdd-*.md`, `commands/sdd-plan.md`, `templates/plano.md`, `docs/pipeline.md` | ✅ | Fontes e cópias dos quatro chapéus, leitura independente e contrato de boot em `6e18dadf`. |
 | I6 · execução Codex e loopback do gate | `config/schema.md`, `docs/pipeline.md`, `agents/sdd-executor.md` | ✅ | Diagnóstico de socket local, registro do teste e verificação depois dos incrementos em `6e18dadf`. |
 | I6 · lembrete de terceiros no `sdd health` | `README.md` | ✅ | Prazo de 30 dias e assunto exato do commit de conferência em `6e18dadf`. |
-| I2, I3, I4 e I6 · anatomia do agente | `.claude/rules/anatomia-do-agente.md` | ⛔ | Seções 3, 4 e 6. Na seção 4, substituir o parágrafo de `Desde 20260925-o-sensor-le-o-que-a-ancora-diz` até `o campo sozinho era rótulo.` pelo trecho ancorado em `Em QA, a leitura do bloqueio precede a conferência do limite do TL;DR.` |
+| I2, I3, I4 e I6 · anatomia do agente | `.claude/rules/anatomia-do-agente.md` | ✅ | Seções 3, 4 e 6 aplicadas pelo worker em `fd9e38f4`, com o parágrafo antigo da seção 4 substituído. Aceite do dono pedido no PR. |
 | Sensores de ADR, autonomia, checkpoint, Codex, gates, health, idioma, mutação, preflight, TODO, worker e contrato do planner | — | n/a | As fixtures exercitam os contratos descritos nas linhas anteriores. A leitura de descritores em `2c643c93` corrige a própria fixture. O limite aceito consta no TODO. |
 | Fila e catraca de achados | `TODO.md`, `tests/health-baseline.txt` | ✅ | Treze recibos na EXEC. A catraca em `d64fa745` corresponde aos 38 itens conferidos em `bde12112`. |
 | Medição antes e depois | `KAIZEN_LOG.md` | ✅ | Entrada própria com medições, custo em execuções e limites em `bde12112`. |
