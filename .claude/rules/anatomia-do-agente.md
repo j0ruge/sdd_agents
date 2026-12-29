@@ -181,6 +181,11 @@ o boot **inlina** as últimas `BOOT_NOTES_TAIL=10` (`boot_notes_tail`) e manda n
 de REVIEW) e inlina só `## TL;DR` + a seção de boot (`handoff_boot_sections`); nomeia os templates
 da fase (`phase_templates`). O boot e o censo usam o handoff ativo. O publisher lê os
 arquivos `29-qa-refutada-*.md` ao reunir os achados da missão para o PR.
+A leitura independente de PLAN recebe os três artefatos, o checkout e o contrato
+do executor do mesmo kit dos templates. O boot de EXEC, REVIEW e QA lista os
+lugares em que dois F/R distintos e concluídos tocaram o mesmo arquivo e cabeçalho
+de hunk. Confirmado novo defeito, REVIEW ou QA reúne a evidência numa única
+simplificação. O EXEC retira os remendos, cobre o caso ausente e preserva os testes.
 Desde `20261119-l1b-a-rodada-delta` ([ADR 0023](../../docs/adr/0023-the-next-round-reviews-the-delta.md))
 o orçamento vale também para o diff da REVIEW: da segunda rodada em diante o `phase_extra REVIEW`
 (`review_delta_prompt`) escreve a linha do `review_base_line`, e a sessão invoca
@@ -296,6 +301,11 @@ artefato** — `sdd-planner`, com o humano na sala —, que é a segunda metade 
 É por isso que a recusa mora no PLAN e não no EXEC: nenhum agente do kit decide trade-off
 arquitetural, então cobrar a decisão de uma fase sem humano seria o gate insatisfazível. O
 próprio kit roda sob `block` desde `20261004-lote-4-a-catraca-zera` (§5).
+Quando a missão declara vários ADRs em `adr:`, o `gate_PLAN` confere o vínculo de cada
+arquivo com `00-missao.md` e o `gate_EXEC` volta a verificá-los. Antes de gravar o aceite,
+`sdd approve` confere a lista inteira, verifica o escopo das mudanças antes e depois da
+troca de branch e recusa âncoras nas linhas de status que vai atualizar. O mesmo commit
+de aprovação registra os ADRs propostos como `accepted`.
 Na ADR 0033, `gate_EXEC` identifica a primeira linha por concluir que tem o marcador `[operator]`
 no título. A admissão para antes de abrir uma sessão quando chega a vez do operador.
 A evidência de conclusão usa o commit alcançável que o gate já valida.
@@ -303,21 +313,35 @@ Se o gate da fase selecionada lê um handoff preexistente com `status: blocked`,
 `sdd run` e `sdd retry` retornam 3 antes da admissão e registram um evento `handoff-blocked`.
 O relance explícito de TICKET consulta o próprio handoff mesmo com `JIRA_ENABLED=false`.
 Em QA, a leitura do bloqueio precede a conferência do limite do TL;DR.
-Desde `20260925-o-sensor-le-o-que-a-ancora-diz` o `TEST_CMD` deixa de ser certificado por grafia:
-`config_read_key` é a única leitura de chave fora do `load_config` e diz por que o arquivo não
-carrega ("does not parse" ou "does not evaluate", o mesmo rc 2);
-`test_cmd_lists_only` é o predicado único do `--list` (health 2b e preflight); e o ramo vermelho
-do `TEST_CMD` no preflight chama `_fail`, e só emite `warn` no lugar dele quando o runner **diz**
-que falta o manifesto na raiz (`test_cmd_missing_manifest`). A âncora do `TODO.md` também virou
-sensor (ADR 0011). Desde #232 a Âncora 3 do `gate_QA` lê a decisão **escrita** do bug `deferred`
-(`bug_decision_recorded`: `## Decis…` fora de cerca e com data na seção, os plurais `## Decisions`/`## Decisões`/`## Decisoes` recusados): sem ela o
-bug conta como `agent`, barra e é nomeado no motivo — o campo sozinho era rótulo.
+Desde `20260925-o-sensor-le-o-que-a-ancora-diz`, `config_read_key` distingue erro de
+sintaxe de erro de avaliação e `test_cmd_lists_only` reconhece o modo `--list`.
+
+O preflight consulta a branch atual, a identidade da missão e o registro de uma sessão
+de fase no `pipeline.log` da própria missão. Na retomada, uma falha do `TEST_CMD` com
+F/R em `pending` ou `doing` gera aviso com missão, rc, IDs e caminho do log. Para a
+árvore suja, o aviso informa a contagem e os caminhos que a próxima sessão recebe como
+sobras. Depois dos consertos, o gate de EXEC exige a suíte verde. A revisão pela rota
+do worker exige a árvore limpa. Para o primeiro lançamento, permanece a exceção
+de manifesto ausente comprovado por `test_cmd_missing_manifest`.
+
+O preflight exige cópias instaladas e iguais às fontes com Claude. No Codex, uma
+cópia Claude instalada e divergente gera aviso de sincronização.
+
+A âncora do `TODO.md` é medida pelo sensor da ADR 0011. Desde #232 a Âncora 3 do
+`gate_QA` lê a decisão do bug `deferred` com `bug_decision_recorded`. A decisão fica
+em uma seção singular `## Decis…`, fora de cerca e com data. Sem essa prova, o bug
+conta como `agent`, barra e é nomeado no motivo.
 Desde `20261004-lote-4-a-catraca-zera` o `tests/check-checkpoint.sh --red <checkpoint>` roda o Check
 de cada linha `pending` a partir da raiz do repo e recusa o que já nasce verde, o mudo e o que
 foge da forma `` `comando` → `esperado` ``. Ele **executa** texto escrito por modelo, então é
 ferramenta do planner com o humano na sala, **nunca gate**: o runner não o chama, o `run-all.sh`
 também não, e o `gate_PLAN` não poderia — ele é reavaliado a cada derivação, e o Check do I1
 fica verde no instante em que o I1 fecha. Prova "não verde", não "vermelho pelo motivo certo".
+Na regra 2 do `tests/check-checkpoint.sh`, `>/dev/null 2>&1` em posição de
+operador e nessa ordem descarta os dois fluxos. Uma mescla efetiva na mesma
+célula continua exigindo âncora. A marca `✓` reconhece linhas de aprovação.
+Para contar casos distintos, usar `NO_COLOR=1`, extrair os IDs do nome final
+de cada caso e deduplicá-los antes da contagem.
 
 Para fechar um item do TODO, o Check liga o título exato ao hash do conserto e à prova funcional.
 Com o item presente, exige a resolução no próprio item. Depois da retirada, exige o vínculo no
@@ -348,6 +372,8 @@ E o `gate_DOCS` passou a ler o plano: sem o literal `kaizen_log: skipped` no fro
 `00-missao.md` (a linha K8 do checklist é prosa), a branch tem de acrescentar ao `KAIZEN_LOG.md` uma
 entrada — um bloco `## ` cujo título e uma linha que cita o id inteiro da missão são novos no diff
 de cada merge-base (ADR 0018 §4); o dono é o `sdd-docs`.
+Quando um scanner mede a remoção de um segredo, registrar arquivo, natureza da
+mudança e resultado. Manter o literal fora da nota, do diff de evidência e do relatório.
 Desde `20261020-a-sessao-le-o-que-o-boot-manda` (ADR 0019 §3) o `sdd preflight` abre uma segunda
 sessão, a sonda dos templates: `--setting-sources ""`, cwd num `mktemp -d`, o env do harness limpo,
 um `--allowedTools` só com as linhas do `kit_template_rules` (a regra dos templates e a do alvo
@@ -684,6 +710,10 @@ e desativa MCP, conectores e hooks. A sessão usa o sandbox nativo e a guarda do
 escritas e os commits do mesmo checkout ao fim da fase. O preflight testa um comando dentro desse
 sandbox. Uma falha ali impede o aceite da campanha naquele ambiente. A configuração
 `CODEX_TEST_LOOPBACK=on` usa o perfil de `127.0.0.1` para `TEST_CMD` nos gates e no preflight.
+Com a opção ligada, EXEC Codex registra os testes atingidos exclusivamente por
+recusa de socket local do sandbox e prossegue. O gate executa a suíte com loopback
+após a conclusão dos incrementos. Uma regressão de socket pode aparecer só nesse
+ponto. Falhas de outras causas ou sem diagnóstico seguem as regras usuais.
 
 Os turnos lançados pelo runner têm teto de 3 600 segundos por padrão. O projeto pode configurá-lo de 1 a 14 400 segundos
 pela chave `CODEX_MAX_TURN_SECONDS` em `.sdd/config.sh`. O runner desconsidera a variável

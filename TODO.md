@@ -119,13 +119,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Custo e escala
 
-- [ ] **As jornadas de planejamento do worker reprovam de forma intermitente na suíte** —
-  `tests/check-worker-ahead.py:402` (`worker.communicate`) — A espera por `start` falhou em dois diagnósticos,
-  e a campanha headless excedeu 270 s aguardando o planner. A repetição da suíte passou no mesmo SHA.
-  Direção: medir as etapas das duas esperas e preservar a trilha do worker para diferenciar atraso de defeito.
-  Fonte: `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/20-handoff-exec.md`
-  — descoberto por `sdd-executor` na missão `20261228-l8b-runner-sensores-e-chapeus` (2026-12-29)
-
 ### Sem seção — chegaram depois da última classificação
 
 > ⚠️ Esta seção **chamava-se "Adiados por YAGNI"** e não guarda mais nenhum adiamento: os três que
@@ -309,13 +302,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   consertados, e um comentário à mão teve de corrigir. Direção: a disposição diz se consertou ou adiou, e a
   resposta repete isso.
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
-
-- [ ] **A revisão registra busca de referências sem recibo verificável** —
-  `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r5.md:141` (`Código sem uso`) —
-  a r5 registra ausência de referências antigas sem guardar os padrões e as saídas. A r5 já notou lacuna na r4.
-  Direção: guardar comando, SHA e resultado, inclusive a contagem zero, para conferir a conclusão em outra sessão.
-  Fonte: `docs/handoffs/20261228-l8b-runner-sensores-e-chapeus/40-review-r6.md`
-  — descoberto por `sdd-reviewer` na missão `20261228-l8b-runner-sensores-e-chapeus` (2026-12-29)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
