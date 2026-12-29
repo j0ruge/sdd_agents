@@ -1,6 +1,6 @@
 ---
 missao: 20261228-l8b-runner-sensores-e-chapeus
-atualizado: 2026-12-29 12:57
+atualizado: 2026-12-29 12:58
 ---
 
 # Checkpoint — Runner, sensores e chapéus
@@ -28,7 +28,6 @@ atualizado: 2026-12-29 12:57
 | F3 | simplificar e refazer a descoberta da base de `sdd close` com configuração vazia (`30-handoff-qa.md`, seção F3) | `o=$(bash tests/check-gates.sh 2>&1); r=$?; n0=$(grep -c '^  ok    close rejects empty configured upstream values$' <<< "$o"); n1=$(grep -c '^  ok    close distinguishes an unmapped upstream from no upstream$' <<< "$o"); n2=$(grep -c '^  ok    close lists resolved findings with an unmapped upstream across worktrees$' <<< "$o"); echo "$r $n0 $n1 $n2"` → `0 1 1 1` | done | 02948f9c |
 | R7 | `sdd close` com nome datado exige o nome completo da missão e nunca recorre à abreviação (achado 1 da r4, com escopo decidido pelo dono em 2026-12-29; desenho e limite aceito em `checkpoint-notas.md`, nota R7 do worker) | `o=$(bash tests/check-gates.sh 2>&1); r=$?; n0=$(grep -c '^  ok    close requires the full mission name for a dated name$' <<< "$o"); n1=$(grep -c '^  ok    close resolves the exact fetched mission before local abbreviations$' <<< "$o"); n2=$(grep -c '^  ok    close rejects empty configured upstream values$' <<< "$o"); n3=$(grep -c '^  ok    close lists resolved findings with an unmapped upstream across worktrees$' <<< "$o"); echo "$r $n0 $n1 $n2 $n3"` → `0 1 1 1 1` | done | 7780ce59 |
 | F4 | Simplificar e refazer a classificação de nomes datados em `sdd close` (`30-handoff-qa.md`, seção F4) | `o=$(bash tests/check-gates.sh 2>&1); r=$?; n0=$(grep -c '^  ok    close rejects incomplete date-prefixed names before local lookup$' <<< "$o"); n1=$(grep -c '^  ok    close requires the full mission name for a dated name$' <<< "$o"); n2=$(grep -c '^  ok    close resolves the exact fetched mission before local abbreviations$' <<< "$o"); n3=$(grep -c '^  ok    close lists resolved findings with an unmapped upstream across worktrees$' <<< "$o"); echo "$r $n0 $n1 $n2 $n3"` → `0 1 1 1 1` | done | c056deb8 |
-| R8 | Distinguir falha na leitura dos descritores de zero slots herdados na fixture do pool (achado 1 da r7) | `o=$(bash tests/check-health.sh 2>&1); r=$?; a=$(grep -c '^  ok    surface: the slot probe distinguishes failed reads from no inherited slots$' <<< "$o"); b=$(grep -c '^  ok    surface: beside others a step has a state directory of its own, one job, no slot, and SIGINT as it was$' <<< "$o"); c=$(grep -c '^  ok    surface: side by side the suite prints what it prints one at a time, with the same steps and rc$' <<< "$o"); echo "$r $a $b $c"` → `0 1 1 1` | pending | — |
 
 > As notas de execução ficam em `checkpoint-notas.md`, no layout append-only do kit. O boot fornece as notas recentes. Não escrever narrativa dentro da tabela. Registrar nas notas as medições, os controles negativos e os nomes dos testes atingidos exclusivamente pela restrição de socket local quando a opção estiver ligada.
 >
