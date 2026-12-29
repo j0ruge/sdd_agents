@@ -2,23 +2,23 @@
 missao: 20261228-l8b-runner-sensores-e-chapeus
 fase: EXEC
 status: done
-sessao: 01a2bf46-79e0-7d02-b8ef-e7209670a67a
-data: 2026-12-28 22:13
-gate: "Na árvore de `22aa93207f7f4b31e1b1fa8ad4488d4775cc5e45`, `nice -n 10 bash tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas. O sensor `tests/check-gates.sh` nessa execução produziu `0 1 1 1` para o Check de F2. Saída em /tmp/sdd-f2.BAcx0q/suite-final.log."
+sessao: 01a2bf8f-e7b2-7d82-81c3-639c84063ee8
+data: 2026-12-28 23:27
+gate: "Na árvore funcional de `124847e3890f82f0dc454c320f5bd7f2f2ca31e5`, `nice -n 10 bash tests/run-all.sh` retornou rc 0 e `suite green` em 23 etapas. O sensor `tests/check-gates.sh` nessa execução produziu `0 1 1 1 1` para o Check de R6. Saída em /tmp/sdd-r6.KMPvU2/suite-final.log."
 ---
 
 # Handoff — EXEC — Runner, sensores e chapéus
 
 ## TL;DR
 
-F2 usa o upstream efetivo do Git para selecionar a missão e avançar a base.
-Na reprodução de QA com uma ou duas refs de mescla, o fechamento consultou apenas o PR 8 e avançou para a ponta de `main`.
-A suíte passou nas 23 etapas. QA deve executar o Check de F2 e repetir a reprodução no novo SHA.
+R6 lê o remoto e a primeira ref de mescla da configuração da base. A busca explícita encontra a missão exata mesmo com fetch restrito.
+Com a base ocupada, a listagem usa o commit buscado e preserva os dois checkouts. A suíte passou nas 23 etapas.
+QA começa pelo Check de R6 e pelas duas jornadas reproduzidas na REVIEW r3.
 
 ## Estado do repo
 
 - **Branch** `feat/20261228-l8b-runner-sensores-e-chapeus`
-- **Conserto de F2** `22aa9320` e árvore funcional avaliada `22aa93207f7f4b31e1b1fa8ad4488d4775cc5e45`
+- **Conserto de R6** `124847e3` e árvore funcional avaliada `124847e3890f82f0dc454c320f5bd7f2f2ca31e5`
 - **Suíte** `nice -n 10 bash tests/run-all.sh` → rc 0, `suite green`, 23 etapas
 - **E2E** `E2E_CMD` vazio. As jornadas do runner usam repositórios Git descartáveis e stubs locais.
 
@@ -85,11 +85,27 @@ A suíte passou nas 23 etapas. QA deve executar o Check de F2 e repetir a reprod
   `981842c7ac432a98c3e8e0d37f4d0512368d8bed`.
   As saídas estão em `/tmp/sdd-f2.BAcx0q/repro-red.log` e `/tmp/sdd-f2.BAcx0q/repro-green.log`.
 
+## Conserto da REVIEW r3 — R6
+
+- `124847e3` · `sdd close` usa `branch.<base>.remote` e a primeira entrada de
+  `branch.<base>.merge` para buscar a base. A ausência de configuração permite a abreviação
+  local. Falhas de leitura, busca ou inspeção mantêm a seleção inconclusiva.
+- A reprodução da r3 confirmou, antes do conserto, a consulta ao PR 7 e ao FIX-7 com fetch restrito
+  e a omissão da lista quando a base estava ocupada. O Check completo passou de `1 0 0 1 0` na
+  cópia com o código de `acb7bf51` para `0 1 1 1 1` na árvore funcional. A suíte confirmou a consulta exclusiva ao PR e ao ticket exatos, avanço ao OID
+  buscado, listagem com a base ocupada e preservação do estado dos dois checkouts. Passaram os
+  controles de F1, R1, R2, R4 e F2. A reprodução independente da r3 passou nas seis asserções.
+  Saídas em `/tmp/sdd-r6.KMPvU2`.
+- Nove sabotagens comportamentais reprovaram com os limites de 35 s e 512 MiB por processo.
+  A reposição de duas declarações locais sem uso manteve o sensor verde, pois elas não têm
+  efeito observável. A sessão anterior deixou um stream sem linha de fechamento no diário.
+  A árvore e o índice estavam limpos na abertura.
+
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| `checkpoint.md` | Treze Checks executáveis e os SHAs funcionais. |
+| `checkpoint.md` | Catorze Checks executáveis e os SHAs funcionais. |
 | `TODO.md` | Marcadores de resolução conferidos por título. |
 | `anatomy-proposal.md` | Texto para DOCS encaminhar à publicação da rule protegida. |
 
@@ -116,16 +132,15 @@ e reabertura sem resolução.
 
 ## Boot da próxima fase
 
-Em QA, leia **Retorno da QA — F2** neste arquivo, a seção F2 de `30-handoff-qa.md`
-e a célula F2 de `checkpoint.md`. Execute a célula na raiz do kit e confirme `0 1 1 1`.
-Repita o bloco de reprodução da QA com `nice -n 10 timeout 100 bash "$qa_tmp/close-merge-config.sh"`.
-Confira que os dois clones consultam apenas o PR 8 e avançam para o OID de `refs/heads/main`
-produzido pela própria fixture. Os controles de R4 e R2 cobrem a configuração ilegível,
-a base ocupada em outro worktree e a preservação do OID com fetch concorrente.
-A reprodução usa um remoto Git local e stubs. Registre o resultado e o `qa_tested_head`
-avaliado em `30-handoff-qa.md`.
+Em QA, leia **Conserto da REVIEW r3 — R6** neste arquivo, a célula R6 de `checkpoint.md`
+e o achado 1 de `40-review-r3.md`. Execute a célula na raiz do kit e confirme `0 1 1 1 1`.
+Repita os scripts `close-selection.sh` e `close-occupied.sh` citados no achado, com remoto Git
+local e stubs de PR e Jira. Confira, com fetch restrito, a consulta exclusiva ao PR 8 e ao FIX-8
+e o avanço ao OID exato. Na jornada com base ocupada, confira a presença do item com a prova
+de ancestralidade e compare o estado dos dois checkouts. A configuração ilegível deve encerrar
+a consulta antes de fetch, PR ou Jira. Registre o resultado e o `qa_tested_head` em `30-handoff-qa.md`.
 
-Em REVIEW, confira o delta de F2 e os retestes de R4, R5 e F1 no handoff de QA.
+Em REVIEW, confira o delta de R6 e os retestes de F1, R1, R2, R4 e F2.
 Em DOCS, leve a proposta de anatomia para `45-docs.md` e registre a medição em `KAIZEN_LOG.md`.
 
 ## Pendências / Decisions for a Human
