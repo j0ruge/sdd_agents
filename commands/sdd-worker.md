@@ -693,7 +693,8 @@ and reads that round for the findings it left open. When the verdict carries `in
 focus on the mission changes and run `git show --remerge-diff <merge>` for each listed SHA.
 Have the reviewer record the scope, the junction SHAs and their results in the round, including an empty diff.
 Replace `<result>` in every supplied line with the conclusion, such as `empty diff`.
-Write each completed line as active text outside fenced examples in the published round.
+Write each completed line as active text outside fenced examples and HTML comments in the
+published round. A comment delimiter quoted in inline code on one line is literal text.
 `pr-ready` checks each full junction SHA against that round.
 On `full — <reason>` the round is whole. Use `CODEX_MODEL_REVIEW` at `CODEX_EFFORT_REVIEW` from the mission worktree's `.sdd/config.sh`
 (defaults `gpt-6.2-sol` and `xhigh`) for the Codex review subagent, and load the installed Codex

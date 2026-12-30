@@ -5334,6 +5334,18 @@ review_integration_briefing() (
   publish_round junctions-commented-placeholder "$later_junction" "$first inspected" "$second <result> <!-- replace this -->"
   printf '%s\n' "${got:-checked}"
 
+  got=""
+  publish_round junctions-inline-code '' 'The review checked the literal `<!--` delimiter.' \
+    "$first inspected" "$second empty diff"
+  publish_round junctions-inline-code-wide '' '``` ` <!-- ```' "$first inspected" "$second empty diff"
+  publish_round junctions-inline-code-then-comment "$later_junction" "$first inspected" \
+    'The review quoted `<!--` here. <!-- draft' "$second empty diff" '-->'
+  publish_round junctions-escaped-tick "$later_junction" "$first inspected" \
+    'A literal \` precedes <!-- a draft containing `' "$second empty diff" '-->'
+  publish_round junctions-unmatched-tick "$later_junction" "$first inspected" \
+    'An unmatched ` precedes <!-- a draft' "$second empty diff" '-->'
+  printf '%s\n' "${got:-checked}"
+
   got="$briefing_errors"
   publish_round junctions-complete '' "$first inspected" "$second empty diff"
   publish_round junctions-first-missing "$junction" "$second empty diff"
@@ -5388,6 +5400,8 @@ commented_result="${got%%$'\n'*}"
 got="${got#*$'\n'}"
 placeholder_result="${got%%$'\n'*}"
 got="${got#*$'\n'}"
+inline_result="${got%%$'\n'*}"
+got="${got#*$'\n'}"
 if [ "$briefing_rc" = 0 ] && [ "$commented_result" = checked ]; then
   pass 'junction readiness ignores commented evidence'
 else
@@ -5397,6 +5411,11 @@ if [ "$briefing_rc" = 0 ] && [ "$placeholder_result" = checked ]; then
   pass 'junction readiness rejects unfilled results'
 else
   fail 'junction readiness rejects unfilled results' 'both template placeholders leave the junction pending' "$placeholder_result"
+fi
+if [ "$briefing_rc" = 0 ] && [ "$inline_result" = checked ]; then
+  pass 'junction readiness preserves inline code'
+else
+  fail 'junction readiness preserves inline code' 'literal delimiters preserve active results and real comments hide them' "$inline_result"
 fi
 if [ "$briefing_rc" = 0 ] && [ "$got" = checked ]; then
   pass 'delta readiness requires every reviewed junction'

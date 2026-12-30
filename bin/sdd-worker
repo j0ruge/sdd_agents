@@ -1894,13 +1894,23 @@ review_round_text() {
 
 review_evidence_lines() {
   awk -v prefix="$2 " '
+    # Only an equal backtick run closes a code span on this line.
+    function code_span_end(text, width,   end) {
+      end = width
+      while (match(substr(text, end + 1), /`+/)) {
+        end += RSTART + RLENGTH - 1
+        if (RLENGTH == width) return end
+      }
+      return width
+    }
     {
       text = $0
       sub(/^ ? ? ?/, "", text)
       if (!comment && match(text, /^(```+|~~~+)/)) {
         mark = substr(text, 1, 1)
-        if (!width) { fence = mark; width = RLENGTH; next }
-        if (mark == fence && RLENGTH >= width && substr(text, RLENGTH + 1) ~ /^[ \t]*$/) {
+        tail = substr(text, RLENGTH + 1)
+        if (!width && (mark == "~" || tail !~ /`/)) { fence = mark; width = RLENGTH; next }
+        if (width && mark == fence && RLENGTH >= width && tail ~ /^[ \t]*$/) {
           width = 0; next
         }
       }
@@ -1909,14 +1919,24 @@ review_evidence_lines() {
       active = !comment && index($0, prefix) == 1
       visible = ""
       rest = $0
-      while (comment || (opener = index(rest, "<!--"))) {
-        if (!comment) {
-          visible = visible substr(rest, 1, opener - 1) " "
-          rest = substr(rest, opener + 4)
+      while (comment || match(rest, /<!--|\\[\\`]|`+/)) {
+        if (comment) {
+          if (!match(rest, /-->/)) { rest = ""; break }
+          rest = substr(rest, RSTART + RLENGTH)
+          comment = 0
+          continue
         }
-        comment = !match(rest, /-->/)
-        if (comment) { rest = ""; break }
-        rest = substr(rest, RSTART + RLENGTH)
+        visible = visible substr(rest, 1, RSTART - 1)
+        rest = substr(rest, RSTART)
+        size = RLENGTH
+        if (substr(rest, 1, size) == "<!--") {
+          comment = 1
+          visible = visible " "
+        } else {
+          if (substr(rest, 1, 1) == "`") size = code_span_end(rest, size)
+          visible = visible substr(rest, 1, size)
+        }
+        rest = substr(rest, size + 1)
       }
       if (active) print visible rest
     }
