@@ -44,7 +44,7 @@ Leia o TL;DR, a checklist e a proposta abaixo. Use a nota A da [REVIEW r3](40-re
 
 ## Pendências / Decisions for a Human
 
-Aplicar a proposta de anatomia na seção 3 do documento protegido, conforme a linha `⛔` e o trecho abaixo.
+Nenhuma. A proposta de anatomia foi aprovada pelo dono e aplicada em `5fa4e31f8a7efe4c3ca635979e4921b2edb2841a`.
 
 ## Riscos e não-feitos
 
@@ -63,7 +63,7 @@ A orientação da coluna 1 já está registrada no TODO com recibo de R2. O item
 | `bin/sdd-worker`: disposição, resposta e leitura de provas | `docs/worker.md` | ✅ | Contrato de resposta em `ac12dc8d`, espera em `88962a8d` e prazo em `a87dab20`. Formato do registro e limite das cercas em `b5fdfb82`. |
 | `commands/sdd-worker.md`: procedimento de revisão e de resposta | `commands/sdd-worker.md` | ✅ | Disposição em `ac12dc8d`, espera em `88962a8d`, linhas do briefing em `13b95c49` e parágrafo na coluna 1 em `5cdb6bcf`. |
 | `bin/sdd`: briefing delta e intervalo da rodada publicada | `docs/pipeline.md` | ✅ | Cálculo e verificação em `13b95c49`. Publicação das linhas e admissão em `b5fdfb82`. |
-| `bin/sdd`: briefing delta e intervalo da rodada publicada | `.claude/rules/anatomia-do-agente.md` | ⛔ | Seção 3, substituir da referência à ADR 0037 até antes da frase “O boot delta exibe os SHAs”, preservando essa frase. |
+| `bin/sdd`: briefing delta e intervalo da rodada publicada | `.claude/rules/anatomia-do-agente.md` | ✅ | Aplicado em `5fa4e31f8a7efe4c3ca635979e4921b2edb2841a`, com o sim do dono em 2026-12-30. Seção 3, da referência à ADR 0037 até antes da frase “O boot delta exibe os SHAs”, preservando essa frase. |
 | `bin/sdd` e `bin/sdd-worker`: junção, disposição e recibo | `CONTEXT.md` | ✅ | Verbetes com links para os contratos em `b5fdfb82`. |
 | `agents/sdd-qa.md`, `agents/sdd-reviewer.md` e espelhos em `.claude/agents/` | `agents/sdd-qa.md` e `agents/sdd-reviewer.md` | ✅ | Admissão em `cd4d926b`, evidência de junção em `13b95c49` e formato em `5cdb6bcf`. Os dois pares de espelhos passaram em `cmp -s`. |
 | `templates/todo.md` e `templates/todo.pt-BR.md` | `templates/todo.md` e `templates/todo.pt-BR.md` | ✅ | Admissão em QA e REVIEW, com destino para falhas exclusivamente injetadas, em `cd4d926b`. |
