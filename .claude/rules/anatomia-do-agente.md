@@ -194,13 +194,16 @@ como a lista dos achados abertos. Sem rodada anterior, com status Git inconclusi
 do commit ou `reviewed_head:` ausente ou inválido, o prompt pede rodada inteira e diz por quê.
 Pela [ADR 0037](../../docs/adr/0037-review-scope-and-merge-evidence.md), o delta exige o HEAD revisado
 na cadeia de primeiro pai e que cada merge nela tenha dois pais, com o pai integrado no histórico
-da base oficial configurada. Origem alheia ou incerta exige rodada inteira. O briefing informa os
-SHAs das junções elegíveis. A rodada lê `git show --remerge-diff <merge>` para cada SHA e registra
-o resultado, inclusive quando vazio. O argumento da skill impõe o delta (r7 do #414).
-O mesmo juízo responde por `sdd review-base <missão>`, que o ato `review` do worker
-passa ao subagente; ele roda sem a trava do checkout, então o `git status` que toda consulta roda
-para saber se a rodada está commitada leva `GIT_OPTIONAL_LOCKS=0` e não reescreve o índice (r3 da
-missão). O boot delta exibe os SHAs do intervalo que o campo Commit dos `R<n>` concluídos
+da base oficial configurada. Origem alheia ou incerta exige rodada inteira. O briefing fornece
+`git show --remerge-diff <sha>` e uma linha `review-junction <sha-completo> <result>` por junção
+elegível. A rodada lê cada junção e publica a linha com o resultado, inclusive `empty diff` quando
+o diff estiver vazio. O argumento da skill impõe o delta (r7 do #414).
+O mesmo juízo responde por `sdd review-base <missão>`, que o ato `review` do worker passa ao
+subagente. A seleção roda sem a trava do checkout, com `GIT_OPTIONAL_LOCKS=0` no `git status` que
+confere se a rodada está commitada. Para a prontidão, o worker consulta o mesmo juízo no intervalo
+que termina no `reviewed_head:` da rodada publicada, usando a rodada anterior presente naquele
+commit. A falta de resultado para uma junção ou a impossibilidade de ler a prova impede `ready`.
+O boot delta exibe os SHAs do intervalo que o campo Commit dos `R<n>` concluídos
 não cobre. O relatório usa esses commits para comparar o escopo e os achados que seguem
 abertos, com a prova de cada correção.
 A medida em dinheiro: r2/r1 de 0,36 no L2, contra 0,61 e 0,97 nos L1 e L1b, sem delta, e 1,0 a 1,5 na missão do worker (`KAIZEN_LOG.md`, 2026-11-21).
