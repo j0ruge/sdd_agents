@@ -1,7 +1,7 @@
 # Leitura independente
 
 plan_sha256: 4c58cb2d51c8477cd32b91be4e70362d411dd9f79014cde955e9aaff72a3fbe7
-approved_fixes:
+approved_fixes: 
 verdict: APTO
 
 **Início de I1** — Na raiz da branch `feat/20261229-l8e-respostas-e-rodada-de-revisao`, após o baseline previsto pelo executor, começar pelas fixtures de `review-findings` em `tests/check-worker.sh`, especialmente linhas 3552–3599 e 3693–3719.

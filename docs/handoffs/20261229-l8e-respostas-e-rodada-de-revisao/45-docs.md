@@ -27,6 +27,7 @@ A suíte integral de referência passou em `0e8efdd4`. As verificações focadas
 
 - `b5fdfb82` — documenta a espera do Codex, a disposição verificada, o formato das provas e a admissão antes dos incrementos de conserto. Registra as medidas no KAIZEN e ajusta a posição de três recibos ao formato do TODO.
 - Este commit de handoff também retira um espaço final do campo `approved_fixes:` em `03-leitura-independente.md`, apontado pelo `git diff --check` da missão.
+  O espaço voltou às 14:51: ele faz parte do cabeçalho que o validador do recibo compara, e sem ele a corrida parou no PLAN.
 
 ## Artefatos
 
