@@ -42,8 +42,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **A orientação da rodada omite que o registro precisa começar na coluna 1** —
   `commands/sdd-worker.md:696` (`Write each completed line`) — na r2 do L8e, inserir linha vazia manteve
   a prova recuada dentro da lista e o `pr-ready` devolveu `missing result`. Direção: explicitar o
-  parágrafo próprio na coluna 1 no procedimento e no manual da rodada.
-  RESOLVED by 5cdb6bcf4a7d8db46552921e4eb090c89cd85e9d
+  parágrafo próprio na coluna 1. RESOLVED by 5cdb6bcf4a7d8db46552921e4eb090c89cd85e9d
   Fonte: `docs/handoffs/20261229-l8e-respostas-e-rodada-de-revisao/40-review-r2.md`
   — descoberto por `sdd-reviewer` na missão `20261229-l8e-respostas-e-rodada-de-revisao` (2026-12-30)
 
@@ -179,8 +178,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 - [ ] **O `pr-ready` aceita uma rodada delta sem a prova da leitura das junções** —
   `docs/adr/0037-review-scope-and-merge-evidence.md:32` (`junctions`) — a ADR manda registrar o resultado de cada
-  merge da base, e nada confere que o registro existe. Direção: exigir na rodada o SHA de cada junção elegível.
-  RESOLVED by 13b95c49e146549ac9f4d8ba8ddb2cd7240695da
+  merge da base. Direção: exigir SHA e resultado por junção. RESOLVED by 13b95c49e146549ac9f4d8ba8ddb2cd7240695da
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
 - [ ] **O `review-findings --resolve` responde "Fixed in" a um achado que só foi adiado** — `bin/sdd-worker:2114`
@@ -192,8 +190,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - [ ] **A revisão e a QA abrem conserto para falha que só existe provocada à mão** — `templates/todo.md:37`
   (`Finding admission`) — a exceção do gate que aprova sem medir vale mesmo quando o erro só aparece injetado, e os
   chapéus aplicam a admissão ao backlog, não antes de abrir `R<n>` ou `F<n>`. No L9c (F3) e no L8b (R8) o worker
-  parou a corrida à mão. Direção: essa falha vira limite registrado, e a admissão vale também antes do `R<n>`/`F<n>`.
-  RESOLVED by cd4d926bfcbf837d8fcdab8e473a91326e14afaf
+  parou a corrida à mão. Direção: aplicar a admissão antes do fix. RESOLVED by cd4d926bfcbf837d8fcdab8e473a91326e14afaf
   — descoberto por `Claude` na missão `20261226-l9c-menos-codigo-e-menos-repeticao` (2026-12-26)
   RECURRED 1: sdd_agents/20261228-l8b-runner-sensores-e-chapeus (2026-12-29)
 

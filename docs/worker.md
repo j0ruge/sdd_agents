@@ -588,7 +588,9 @@ unresolved threads still block readiness.
 
 The review act records dispositions as
 `review-disposition <review|thread|comment> <id> <fingerprint> <fixed|deferred|rejected> <full-evidence-commit> <finding and evidence>`
-in the round. A legacy disposition with the commit immediately after the fingerprint means `fixed`.
+in the round. Write each disposition on one line starting at column 1, with a blank line before
+it, outside lists, fenced examples and HTML comments. A legacy disposition with the commit
+immediately after the fingerprint means `fixed`.
 Before asking for an automatic reply, the review act checks that the cited commit supports the
 documented fix, deferral or rejection. `sdd-worker review-findings <mission-dir> <pr> --resolve`
 uses the round on the clean, published PR head. For a single bot finding in an open thread with
@@ -638,8 +640,11 @@ that chain since the review has two parents and its integrated parent belongs to
 mission changes, and runs `git show --remerge-diff <merge>` for each SHA in `integration merges:`.
 The briefing supplies one `review-junction <full-sha> <result>` line per junction. The reviewer
 replaces each placeholder with the result, including `empty diff`, and records the scope and the
-completed lines, each its own paragraph starting at column 1, outside lists, Markdown fences and HTML comments. Both `<result>` and `<resultado>`
-leave a junction pending. To check the published report, `pr-ready` asks the runner
+completed lines, each with a blank line before it and starting at column 1, outside lists,
+Markdown fences and HTML comments. The reader recognizes fences beginning at column 1.
+Use that format for fenced examples that contain a disposition or junction record.
+An example beginning at column 1 inside an indented fence can count as evidence.
+Both `<result>` and `<resultado>` leave a junction pending. To check the published report, `pr-ready` asks the runner
 for the interval ending at the report's `reviewed_head:`, using the previous round visible at that
 commit. Any missing result or unreadable interval blocks readiness. A foreign merge calls for a full
 round. Scope selection rejects untracked files even when

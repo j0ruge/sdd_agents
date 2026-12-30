@@ -4,6 +4,37 @@ Registro de melhorias com **antes/depois medido**. Sem número, não entra.
 
 ---
 
+## 2026-12-30 14:48 — Respostas verificadas e provas da rodada de revisão
+
+Missão `20261229-l8e-respostas-e-rodada-de-revisao`.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| I1 · resultados e cenário do PR #674 | Uma frase para toda disposição. A confirmação terminal anterior à resposta impedia recuperar a prova. | Três frases verificadas. Na fixture do #674, uma única resposta com o fingerprint original, preservando o fechamento. |
+| I2 e F1 · espera pelo Codex | O worker tinha 0 verbos para esperar o recibo. No primeiro conserto, quatro consultas de 8 s ultrapassavam os 3 s restantes. | 1 verbo que lê a edição do mesmo comentário. As quatro consultas lentas retornam `no-receipt` em 3 s cada. A prontidão ainda recusa o recibo com achados. |
+| I3 e R2 · provas de junção | Sem exigência de resultado por SHA. Após F3, dois casos com cercas em listas invertiam o veredito. | Duas junções no briefing da fixture, cada uma com sua linha. A falta isolada de qualquer resultado impede prontidão. Em R2, prova ativa deu rc 0 e prova só de exemplo deu rc 1. |
+| I4 · admissão | O Check editorial em `31e56cf6` contava 1 dos 4 textos no diff. | O Check conta os 4 textos, com saída `0 4 0`. A matriz de EXEC inclui os dois casos artificiais e os controles de uso real. |
+
+A suíte integral `nice -n 10 tests/run-all.sh` foi de 516 s e 198 sondas do worker
+em `d2640b61` para 518 s e 204 sondas em `0e8efdd4`, ambas com rc 0, 23 etapas e
+1083 âncoras de mutação. São árvores distintas, com seis sondas a mais na segunda
+medição. A QA conferiu os nove Checks e comparou 962 registros de rodadas reais
+com o CommonMark, todos com o mesmo resultado.
+
+Os casos reincidentes de conserto aberto por falha exclusivamente injetada viraram
+regra de admissão no [modelo do TODO](templates/todo.pt-BR.md) e nos chapéus de
+[QA](agents/sdd-qa.md) e [REVIEW](agents/sdd-reviewer.md), em `cd4d926b`.
+O leitor exige registro em parágrafo próprio na coluna 1 e reconhece cercas
+nessa coluna. Um exemplo na coluna 1 dentro de cerca recuada pode contar como
+prova. O dono aceitou esse limite e reservou a decisão sobre retirar a checagem
+para o caso de outro defeito confirmado no leitor.
+
+[EXEC](docs/handoffs/20261229-l8e-respostas-e-rodada-de-revisao/20-handoff-exec.md) ·
+[QA](docs/handoffs/20261229-l8e-respostas-e-rodada-de-revisao/30-handoff-qa.md#limites-do-leitor) ·
+[REVIEW r3](docs/handoffs/20261229-l8e-respostas-e-rodada-de-revisao/40-review-r3.md)
+
+---
+
 ## 2026-12-29 13:20 — Retomada do runner, evidência dos sensores e simplificação
 
 Missão `20261228-l8b-runner-sensores-e-chapeus`.

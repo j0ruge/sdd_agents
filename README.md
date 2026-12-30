@@ -134,7 +134,7 @@ sdd run <mission> --budget-override # lift the mission ceiling for this invocati
 sdd adr new --slug <s> --spec <path>  # reserve the id after the highest visible ADR and write both sides of the link
 sdd adr check [--mission <m>]         # read the links back; rc 0 clean, 1 violation, 2 bad configuration
 
-sdd-worker <verb> <dir> [args]        # the campaign worker's verbs (headless, delegate, level, allows, budget, next, pr-grill, pr-ready, review-ci, review-findings)
+sdd-worker <verb> <dir> [args]        # the campaign worker (see docs/worker.md for verbs)
 ```
 
 Prefer `sdd run` in the foreground. For `setsid -f nohup sdd run`, see `sdd help` and the [detached-run guide](docs/failure-modes.md#the-sdd-run-process-itself-disappeared).
@@ -181,8 +181,10 @@ follows `commands/sdd-worker.md` and takes a queue of missions through plan, app
 run, review and merge inside a delegation the owner signed with `sdd-worker delegate` — a file with
 a level (`assisted` < `pr` < `plan` < `merge` < `full`), the lots it covers, an end and two
 ceilings. The read verbs report the effective level, whether an act fits it, the spend, the next
-act, and whether a pull request meets the merge bar. The review act uses `review-findings --resolve`
-to post replies and mark verified bot threads resolved on GitHub. Once the bot reviews are complete
+act, and whether a pull request meets the merge bar. The review act uses
+[`codex-wait`](docs/worker.md#the-worker-verbs) to wait for the requested PR head and
+`review-findings --resolve` to reply with the verified disposition and resolve eligible bot threads.
+Once the bot reviews are complete
 and all findings are cleared, `review-ci` publishes the suite result as `local/ci` on the tested
 PR head. `pr-ready` requires success from the worker's GitHub account on that same PR head. An absent, unsigned, expired
 or illegible delegation answers `assisted`, and then the worker does nothing alone. With the
