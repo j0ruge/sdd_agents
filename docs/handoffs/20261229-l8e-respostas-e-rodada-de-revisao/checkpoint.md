@@ -1,6 +1,6 @@
 ---
 missao: 20261229-l8e-respostas-e-rodada-de-revisao
-atualizado: 2026-12-30 10:38
+atualizado: 2026-12-30 12:24
 ---
 
 # Checkpoint — Respostas e rodada de revisão do worker

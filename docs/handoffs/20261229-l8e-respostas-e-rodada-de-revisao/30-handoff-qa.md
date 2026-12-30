@@ -3,9 +3,9 @@ missao: 20261229-l8e-respostas-e-rodada-de-revisao
 fase: QA
 status: done
 sessao: bf7b2916-94af-473b-b7cf-3679ecec5243
-data: 2026-12-30 02:16
-gate: Em 7d4d42a32941c1ffd8cc5255e8f1a2703172440d, nice -n 10 bash tests/check-worker.sh deu rc 0, com 203 sondas e nenhum FAIL, e os oito Checks do checkpoint conferiram (I1 0 1, I2 0 1, I3 0 1, I4 0 4 0, F1 0 1 1, R1 0 1 1 1, F2 0 1 1 1 1, F3 0 1 1 1 1 1 1). As duas reproduções de F3, em rodadas commitadas lidas por sdd-worker pr-ready, deram ready com rc 0 na citação do marcador de comentário em duas linhas e missing result com rc 1 no exemplo entre crases. sdd-worker review-findings --resolve respondeu à disposição ativa e nada escreveu com a disposição em código, comentário ou cerca. sdd-worker codex-wait deu receipt com rc 0 em 0 s e no-receipt com rc 1 em 3 s nas duas consultas lentas. A suíte integral tests/run-all.sh deu rc 0 em 517 s em 35991988, e depois disso só a pasta da missão mudou.
-qa_tested_head: 7d4d42a32941c1ffd8cc5255e8f1a2703172440d
+data: 2026-12-30 12:24
+gate: Em cdb9b3867d78b412ab1fe0b2bfab3913f7c23fb1, bash tests/check-worker.sh em ambiente limpo deu rc 0, com 204 sondas e nenhum FAIL, e os nove Checks do checkpoint conferiram (I1 0 1, I2 0 1, I3 0 1, I4 0 4 0, F1 0 1 1, R1 0 1 1 1, F2 0 1 1 1 1, F3 0 1 1 1 1 1 1, R2 0 1 1). As duas reproduções de R2, em rodadas commitadas lidas por sdd-worker pr-ready, deram ready com rc 0 na prova ativa depois da lista e missing result com rc 1 na prova só de exemplo. As duas de F3 seguem certas. sdd-worker review-findings --resolve respondeu à disposição ativa depois da lista e nada escreveu com a disposição só em exemplo, comentário ou item de lista. sdd-worker codex-wait deu receipt com rc 0 em 0 s e no-receipt com rc 1 em 3 s nas duas consultas lentas. A suíte integral tests/run-all.sh está verde neste mesmo commit no preflight da última corrida, e esta sessão não a repetiu.
+qa_tested_head: cdb9b3867d78b412ab1fe0b2bfab3913f7c23fb1
 ---
 
 # Handoff — QA — Respostas e rodada de revisão do worker
@@ -15,38 +15,41 @@ qa_tested_head: 7d4d42a32941c1ffd8cc5255e8f1a2703172440d
 
 ## TL;DR
 
-F3 está fechado: as duas reproduções deram o resultado esperado no head atual.
-Três jornadas de terminal percorridas (respostas por disposição, espera do Codex e junções da rodada delta), e os oito Checks conferem.
-Nenhum achado novo virou `F<n>`. Três limites do leitor ficaram registrados, sem ocorrência em rodada real.
+R2 está fechado: os dois casos da r2 dão o veredito certo no head atual, para junções e para disposições.
+Três jornadas de terminal percorridas (respostas por disposição, espera do Codex e junções da rodada delta), e os nove Checks conferem.
+O leitor concordou com um leitor de Markdown em 962 registros de rodadas reais e em 1152 combinações montadas.
+Nenhum achado novo virou `F<n>`. Os limites do leitor estão registrados, sem ocorrência em rodada real.
 Zero specs Playwright e zero decisões para o humano.
 
 ## Estado do repo
 
 - **Branch** `feat/20261229-l8e-respostas-e-rodada-de-revisao`.
-- **Commit avaliado** `7d4d42a32941c1ffd8cc5255e8f1a2703172440d` — `docs(missão): registrar o leitor simplificado de F3 para QA`.
+- **Commit avaliado** `cdb9b3867d78b412ab1fe0b2bfab3913f7c23fb1` — `docs(missão): registrar o conserto de R2 para QA`.
 - **Árvore de trabalho** limpa durante os retestes.
-- **Sensor do worker** `nice -n 10 bash tests/check-worker.sh` com rc 0 e 203 sondas, uma execução para os sete Checks funcionais.
-- **Suíte integral** rc 0 em 517 s em `35991988ea0c19dbf2ecd5f8f6450c4b95d17634`. De lá até o commit avaliado, `git diff --stat` mostra só três arquivos desta pasta. Esta sessão não a repetiu.
+- **Sensor do worker** `bash tests/check-worker.sh` com rc 0 e 204 sondas, uma execução para os oito Checks funcionais.
+- **Suíte integral** verde no preflight da última corrida, neste commit (`TEST_CMD ran green`). O EXEC a mediu em `0e8efdd4615aad54840a73217c9b11eda5f26567`, com rc 0 em 518 s. De lá até aqui só mudaram três arquivos desta pasta.
 - **E2E** `E2E_CMD` vazio e `APP_URL` ausente. As jornadas foram executadas no terminal.
 
 ## O que foi feito
 
-- **Respostas por disposição (I1).** O sensor percorreu os quatro formatos, a resposta divergente e a confirmação prévia do CodeRabbit. A cópia descartável acrescentou cinco disposições perto de código, comentário, cerca e frase. [Resultados](#f3--simplificar-e-refazer-a-leitura-de-evidências-da-rodada)
-- **Espera do Codex (I2 e F1).** O sensor releu o comentário editado no mesmo ID. O bloco de F1 foi repetido contra este checkout, com relógio real.
-- **Junções da rodada delta (I3, R1, F2 e F3).** O sensor retirou cada resultado e restaurou `ready`. A cópia descartável repetiu as reproduções originais de F3 e mediu outras formas de escrever a rodada.
+- **Junções da rodada delta (I3, R1, F2, F3 e R2).** Uma cópia descartável do sensor publicou doze rodadas a mais e leu cada uma por `sdd-worker pr-ready`. [Resultados](#r2--as-cercas-dentro-de-listas)
+- **Respostas por disposição (I1).** A mesma cópia mediu sete posições da disposição por `sdd-worker review-findings --resolve` e `pr-ready`.
+- **Espera do Codex (I2 e F1).** O bloco de F1 foi repetido contra este checkout, com relógio real.
 - **Admissão (I4).** Check `0 4 0`. A regra foi aplicada aos limites deste handoff.
+- **Textos.** `agents/sdd-reviewer.md`, `commands/sdd-worker.md`, `docs/worker.md` e `templates/review.md` pedem o que o leitor aceita: parágrafo próprio, na coluna 1, fora de lista e cerca. Para disposições, quem diz isso é `commands/sdd-worker.md`, e `docs/worker.md` só traz o formato da linha.
 
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | Oito incrementos `done`. |
+| [checkpoint.md](checkpoint.md) | Nove incrementos `done`. |
 | [F1](#f1--a-consulta-ao-github-ultrapassa-o-prazo-do-pedido) | Reprodução e retestes do saldo do pedido. |
 | [F2](#f2--o-código-em-linha-oculta-resultados-válidos) | Reprodução e retestes das provas depois do delimitador em código. |
 | [F3](#f3--simplificar-e-refazer-a-leitura-de-evidências-da-rodada) | Duas reproduções, conserto e reteste. |
+| [R2](#r2--as-cercas-dentro-de-listas) | Reteste das reproduções da r2 e das outras formas de escrever a rodada. |
 | [Limites do leitor](#limites-do-leitor) | O que o leitor recusa ou aceita fora do uso visto. |
 | [20-handoff-exec.md](20-handoff-exec.md) | Consertos, controles e recibos dos seis títulos. |
-| [Registro de bugs](../../qa/bugs/) | Cinco registros `verified` e um `fixed`. Os F desta missão têm reprodução neste handoff. |
+| [Registro de bugs](../../qa/bugs/) | Sem mudança nesta sessão. Os F desta missão têm reprodução neste handoff. |
 
 ### F1 — A consulta ao GitHub ultrapassa o prazo do pedido
 
@@ -100,7 +103,7 @@ printf 'lab=%s\n' "$lab"
 
 **Reteste.** Em `2afd0a73c7c14f062ee3ed25ca5900c70b0f88ef`, a saída de `bash tests/check-worker.sh` da suíte do runner confirmou o Check F1 `0 1 1`. A execução focal do mesmo sensor refez a jornada `codex-wait` com 3 s de saldo. O controle retornou `receipt <head-da-fixture>` com rc 0 em 0 s. A consulta inicial do PR, a identificação do repositório, a listagem de comentários e a releitura final do PR retornaram `no-receipt` com rc 1 em 3 s cada. A edição do comentário no mesmo ID entregou o recibo, e o `pr-ready` recusou o recibo com achados pendentes. [Check F1](checkpoint.md) · [Sondas de espera e prazo](../../../tests/check-worker.sh#L3386)
 
-**Reteste no head atual.** Em `7d4d42a32941c1ffd8cc5255e8f1a2703172440d`, o bloco acima deu `receipt 7d4d42a32941c1ffd8cc5255e8f1a2703172440d` com rc 0 em 0 s no controle e `no-receipt` com rc 1 em 3 s nas duas consultas lentas. Check F1 `0 1 1`.
+**Reteste no head atual.** Em `cdb9b3867d78b412ab1fe0b2bfab3913f7c23fb1`, o bloco acima deu `receipt cdb9b3867d78b412ab1fe0b2bfab3913f7c23fb1` com rc 0 em 0 s no controle e `no-receipt` com rc 1 em 3 s nas duas consultas lentas. Check F1 `0 1 1`.
 
 ### F2 — O código em linha oculta resultados válidos
 
@@ -117,7 +120,7 @@ publish_round qa-f2-original '' 'A revisão conferiu o marcador literal `<!--` n
 
 **Reteste.** O conserto `03f4b7c2991b7d30157ddffb3d89ced39db48080` preservou o código em linha com crases pareadas na mesma linha. Na execução focal em `2afd0a73c7c14f062ee3ed25ca5900c70b0f88ef`, o bloco acima devolveu rc 0 e `ready c55f76a99b4ce61daa719307e1b3c6b3a55e7698`. A fixture retirou cada resultado separadamente, conferiu o SHA recusado e restaurou `ready` com rc 0. Os dois briefings trouxeram as duas junções. F2 `0 1 1 1 1` e R1 `0 1 1 1`, com um único `ok` por âncora no log da suíte e as mesmas sondas verdes na execução focal. As duas formas de marcador, os comentários HTML reais e a matriz de disposições de I1 passaram. [Check F2](checkpoint.md) · [Sondas das junções](../../../tests/check-worker.sh#L5325)
 
-**Reteste no head atual.** Em `7d4d42a32941c1ffd8cc5255e8f1a2703172440d`, Check F2 `0 1 1 1 1` e Check R1 `0 1 1 1`. O leitor que F2 consertou foi substituído em F3, e a sonda da reprodução original continua verde.
+**Reteste no head atual.** Em `cdb9b3867d78b412ab1fe0b2bfab3913f7c23fb1`, Check F2 `0 1 1 1 1` e Check R1 `0 1 1 1`. O leitor que F2 consertou foi substituído em F3, e a sonda da reprodução original continua verde.
 
 ### F3 — simplificar e refazer a leitura de evidências da rodada
 
@@ -141,7 +144,7 @@ publish_round qa-multiline-example "$later_junction" "$first inspected" \
 
 **Conserto.** O commit `fc48be6c0f65d1978c2288fedf8a51c4d679b3e4` retirou a leitura de crases e de comentário no meio da linha. O registro só conta em parágrafo próprio (depois de linha vazia, título ou outro registro), fora de cerca e de bloco de comentário. [Conserto](20-handoff-exec.md#retorno-da-qa--f3)
 
-**Reteste.** Em `7d4d42a32941c1ffd8cc5255e8f1a2703172440d`, numa cópia descartável do sensor, com as duas chamadas acima em rodadas commitadas e lidas por `sdd-worker pr-ready`:
+**Reteste anterior a R2.** Em `7d4d42a32941c1ffd8cc5255e8f1a2703172440d`, numa cópia descartável do sensor, com as duas chamadas acima em rodadas commitadas e lidas por `sdd-worker pr-ready`:
 
 | Entrada | Resultado |
 |---|---|
@@ -157,24 +160,64 @@ A mesma cópia mediu o outro uso do leitor, `review-disposition`, por `sdd-worke
 | Dentro de código que atravessa linhas, de bloco de comentário ou de cerca recuada | rc 1, nenhuma escrita no GitHub e `not-ready threads: 1 of 1 review thread(s) not resolved` |
 | Na linha logo abaixo de uma frase | Igual à anterior. É o primeiro limite abaixo |
 
-Check F3 `0 1 1 1 1 1 1`. F3 está fechado.
+**Reteste no head atual.** Em `cdb9b3867d78b412ab1fe0b2bfab3913f7c23fb1`, `qa-multiline-delimiter` deu `ready` com rc 0, e `qa-multiline-example` deu `missing result` com rc 1. Check F3 `0 1 1 1 1 1 1`. F3 está fechado. A parte de F3 que lia cerca recuada saiu em R2.
 
-**Comparação com o uso real.** O leitor novo e o anterior a F3 leram todas as versões commitadas de `40-review-r*.md` nos repositórios desta máquina: 5283 leituras, com repetição entre worktrees, e nenhuma diferença. Nos 962 registros `review-disposition` achados em `sdd_agents`, `lighthouse_project` e `expiry_guardian`, a linha anterior era vazia ou outro registro. Ainda não há registro `review-junction` publicado em rodada.
+### R2 — As cercas dentro de listas
+
+**O que era.** O fechamento recuado de uma cerca em lista contava como abertura. O `pr-ready` recusava prova ativa e aceitava prova só de exemplo. [Reprodução na r2](40-review-r2.md#achados-da-rodada)
+
+**Conserto.** `5cdb6bcf4a7d8db46552921e4eb090c89cd85e9d` lê cerca só na coluna 1. [Conserto](20-handoff-exec.md#retorno-da-review-r2--r2)
+
+**Reteste.** Em `cdb9b3867d78b412ab1fe0b2bfab3913f7c23fb1`, numa cópia descartável de `tests/check-worker.sh` com a fixture `review_integration_briefing`. Cada linha é uma rodada commitada e lida por `sdd-worker pr-ready`. A primeira junção tem sempre prova ativa, e a tabela varia a segunda.
+
+| Segunda junção na rodada | Resultado |
+|---|---|
+| Ativa, depois de cerca em lista (caso 1 da r2) | rc 0, `ready` |
+| Só no exemplo cercado, depois de cerca em lista (caso 2 da r2) | rc 1, `missing result` com o SHA da junção |
+| Recuada em item de lista (achado #2 da r2) | rc 1, `missing result` |
+| Na coluna 1, depois do item de lista | rc 0, `ready` |
+| Ativa, depois de duas listas com cerca e uma cerca na raiz | rc 0, `ready` |
+| Ativa, depois de tabela e linha vazia | rc 0, `ready` |
+| Ativa, em arquivo com fim de linha CRLF | rc 0, `ready` |
+| Só em cerca de três crases dentro de outra de quatro | rc 1, `missing result` |
+| Só em citação (`>`) | rc 1, `missing result` |
+
+As outras três rodadas foram as duas de F3 e a cerca recuada da lista de limites.
+
+O outro uso do leitor, `review-disposition`, com a conversa aberta:
+
+| Disposição na rodada | `review-findings --resolve` | `pr-ready` |
+|---|---|---|
+| Parágrafo próprio | rc 0, responde e fecha | `ready` |
+| Depois de cerca em lista | rc 0, responde e fecha | `ready` |
+| Depois de citar `<!--` entre crases | rc 0, responde e fecha | `ready` |
+| Só no exemplo cercado, depois de cerca em lista | rc 1, nada escrito | rc 1, conversa não resolvida |
+| Dentro de bloco de comentário | rc 1, nada escrito | rc 1, conversa não resolvida |
+| Recuada em item de lista | rc 1, nada escrito | rc 1, conversa não resolvida |
+| Colada na frase de cima | rc 1, nada escrito | rc 1, conversa não resolvida |
+
+**Comparação com um leitor de Markdown.** `MarkdownIt("commonmark")` 3.0.0 serviu de referência: conta a linha que começa na coluna 1 dentro de um parágrafo de primeiro nível.
+
+- Rodadas reais: 651 versões commitadas de `40-review-r*.md` em `sdd_agents`, `lighthouse_project`, `expiry_guardian` e `sales_quote`. 233 leituras tinham o termo, com 962 registros e nenhuma diferença.
+- Rodadas montadas: 24 blocos comuns (listas com cerca, tabelas, citações, comentários, `<details>`, evidência de Checks) combinados dois a dois, com linha vazia entre eles. 1152 casos e nenhuma diferença. O leitor anterior, de F3, diverge em 43 dos mesmos casos, 2 deles aceitando prova de exemplo.
+
+Check R2 `0 1 1`. R2 está fechado.
 
 ### Limites do leitor
 
 Nenhum destes apareceu nas rodadas reais. Pela regra de admissão, ficam registrados sem `F<n>`.
 
-- **Recusa prova válida.** O registro não conta quando vem colado abaixo de frase, tabela, `---` ou da continuação de outro registro quebrado em duas linhas. Também não conta em item de lista, nem depois de uma cerca aberta na própria linha do item (`` - ```text ``). O worker recusa e nomeia a junção, ou deixa a conversa aberta. Basta uma linha vazia antes do registro.
-- **Aprova sem prova, só em texto montado.** A junção foi aceita com um exemplo dentro de cerca sem linguagem, precedido de outra cerca aberta na linha de um item de lista. O leitor também conta o exemplo que segue um registro cuja linha termina com crase aberta. As duas entradas exigem que o revisor cite o SHA real da junção como exemplo e não registre o resultado.
+- **Recusa prova válida.** O registro não conta colado abaixo de frase, tabela, `---` ou da continuação de outro registro quebrado em duas linhas. Também não conta recuado em item de lista. Os quatro textos já pedem parágrafo próprio na coluna 1. Falta uma linha vazia ou sobra recuo, e o worker diz qual junção ou conversa ficou sem prova.
+- **Recusa prova válida, em texto raro.** O registro também se perde depois de uma cerca que abre recuada e fecha na coluna 1, e depois de uma cerca de lista cujo conteúdo abre `<!--` e não o fecha.
+- **Aprova sem prova, limite aceito pelo dono.** Um exemplo na coluna 1, dentro de cerca recuada, conta como registro quando há uma linha vazia antes dele dentro da cerca. Colado à linha da cerca, não conta. O item está no `TODO.md`.
+- **Aprova sem prova, só em texto montado.** O leitor conta o exemplo que segue um registro cuja linha termina com crase aberta. Exige citar o SHA real da junção como exemplo e não registrar o resultado.
 - **O gate confere a presença do resultado, não o sentido.** `review-junction <sha> pendente` ou `TODO` conta como resultado. É a decisão 2 do grill. Só `<result>`, `<resultado>`, vazio e comentário ficam pendentes. [Decisão](00-missao.md#decisões-do-grill-não-re-litigar)
-
 
 ## Boot da próxima fase
 
-REVIEW parte do delta desde a [r1](40-review-r1.md), que inclui R1, F2, F3 e a fixture de data do gate de EXEC. O ponto central é `review_evidence_lines`, usado por `review-disposition` e `review-junction`. Este leitor já teve três consertos: se achar outro defeito admissível, registre a reprodução e avalie o desenho antes de pedir mais um. [Leitor](../../../bin/sdd-worker#L1897) · [Limites já medidos](#limites-do-leitor)
+REVIEW parte do delta desde a [r2](40-review-r2.md), que inclui o reteste de F3 e o conserto de R2. O ponto central é `review_evidence_lines`, usado por `review-disposition` e `review-junction`. Este leitor já teve quatro consertos. Se ele tiver outro defeito admissível, a decisão do dono é não remendar e levar a ele a retirada da checagem. [Leitor](../../../bin/sdd-worker#L1898) · [Limites já medidos](#limites-do-leitor)
 
-Na rodada, escreva cada `review-disposition` e `review-junction` depois de uma linha vazia. Os textos de `agents/sdd-reviewer.md`, `commands/sdd-worker.md` e `docs/worker.md` pedem o registro fora de cercas, mas só `templates/review.md` diz que ele precisa de parágrafo próprio. A DOCS pode alinhar os três.
+Na rodada, escreva cada `review-disposition` e `review-junction` em parágrafo próprio, na coluna 1, com uma linha vazia antes.
 
 ## Pendências / Decisions for a Human
 
@@ -183,7 +226,7 @@ Nenhuma decisão humana pendente.
 ## Riscos e não-feitos
 
 - As jornadas usaram respostas locais do GitHub.
-- A suíte integral e o catálogo de mutação não rodaram nesta sessão. O catálogo fica para a rodada final da campanha.
+- A suíte integral e o catálogo de mutação não rodaram nesta sessão. A suíte está verde no preflight deste commit. O catálogo fica para a rodada final da campanha.
 
 ## Achados fora de escopo
 
