@@ -43,6 +43,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `commands/sdd-worker.md:696` (`Write each completed line`) — na r2 do L8e, inserir linha vazia manteve
   a prova recuada dentro da lista e o `pr-ready` devolveu `missing result`. Direção: explicitar o
   parágrafo próprio na coluna 1 no procedimento e no manual da rodada.
+  RESOLVED by 5cdb6bcf4a7d8db46552921e4eb090c89cd85e9d
   Fonte: `docs/handoffs/20261229-l8e-respostas-e-rodada-de-revisao/40-review-r2.md`
   — descoberto por `sdd-reviewer` na missão `20261229-l8e-respostas-e-rodada-de-revisao` (2026-12-30)
 
