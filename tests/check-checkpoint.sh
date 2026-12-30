@@ -3076,7 +3076,19 @@ selective_review_fixture() (
   dir="docs/handoffs/$mission"
   checkpoint="$dir/checkpoint.md"
   report="$dir/40-review-r1.md"
-  mkdir -p "$repo/$dir" "$repo/.sdd" "$kit/bin" "$kit/tests"
+  mkdir -p "$repo/$dir" "$repo/.sdd" "$kit/bin" "$kit/tests" "$box/clock"
+  # Review identity includes the day. Keep the fixture independent of midnight on the host.
+  cat > "$box/clock/date" <<'EOF'
+#!/usr/bin/env bash
+if [ "$#" -eq 1 ] && [ "$1" = '+%F' ]; then
+  cat "${0%/*}/day"
+else
+  PATH="${PATH#*:}" exec date "$@"
+fi
+EOF
+  chmod +x "$box/clock/date"
+  printf '%s\n' 2026-01-01 > "$box/clock/day"
+  export PATH="$box/clock:$PATH"
   cp "$SELF_PATH" "$ROOT/tests/isolate-git.sh" "$ROOT/tests/pool.sh" "$kit/tests/"
   cp "$ROOT/bin/sdd" "$ROOT/bin/sdd-coordination.py" "$kit/bin/"
   CDPATH='' cd "$repo"
@@ -3145,6 +3157,11 @@ selective_review_fixture() (
   grep -qF 'I2 executed: inputs changed' "$output" || exit 1
   grep -qF 'R1 executed: input coverage not verified by reviewer' "$output" || exit 1
   grep -qF 'I6 executed: inputs or environment unverified' "$output" || exit 1
+  printf '%s\n' 2026-01-02 > "$box/clock/day"
+  measure_verified $'I1\nI2\nI3\nI6\nR1' 0 || exit 1
+  grep -qF 'I1 executed: inputs changed' "$output" || exit 1
+  printf '%s\n' 2026-01-01 > "$box/clock/day"
+  measure_verified $'I2\nI3\nI6\nR1' 0 || exit 1
   # What is reused, and every record, is the same whatever the number of Checks run at once.
   cp "$output" "$box/one"; : > "$witness"
   SDD_TEST_JOBS=3 SDD_TEST_SLOTS="$box/slots" "$kit/tests/check-checkpoint.sh" --green "$checkpoint" \

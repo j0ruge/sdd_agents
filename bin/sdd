@@ -415,13 +415,14 @@ resolve_mission() {
 
 # frontmatter <file> <key> → value (empty when absent)
 # frontmatter <file> <key> [string to print when the key is ABSENT]
+# Use - as the file to read frontmatter from stdin.
 #
 # The third argument exists because a key written and left blank prints the same empty string as a
 # key that is not there at all, and for gate_REVIEW that difference is the whole point. Callers
 # that do not care omit it and get exactly the behaviour they had.
 frontmatter() {
   local file="$1" key="$2" absent="${3-}"
-  if [ ! -f "$file" ]; then
+  if [ ! -f "$file" ] && [ "$file" != - ]; then
     if [ -n "$absent" ]; then printf '%s\n' "$absent"; fi
     return 0
   fi
@@ -15025,6 +15026,7 @@ main() {
     census)    cmd_census "$@" ;;
     boot)      cmd_boot "$@" ;;
     review-base) cmd_review_base "$@" ;;
+    _review-base-at) cmd_review_base_at "$@" ;;
     _review-suite-produce) review_suite_produce "$@" ;;
     kaizen)    cmd_kaizen "$@" ;;
     adr)       cmd_adr "$@" ;;
@@ -15593,9 +15595,24 @@ blocks the transition, say what it is and stop — but do not stop to request pe
   return 1
 }
 
+# Read the latest earlier round as it existed on the head under review, with the same
+# version order as latest_matching. NUL-delimited paths keep the mission prefix literal.
+review_round_at() {
+  local head="$1" prefix="$2" current="$3" path name
+  git -C "$REPO_ROOT" --literal-pathspecs ls-tree -rz --name-only "$head" -- "$prefix" |
+    while IFS= read -r -d '' path; do
+      [[ "$path" == "$prefix"40-review-r*.md ]] || continue
+      name="${path#"$prefix"}"
+      [[ "$name" != */* && "$name" != "$current" ]] || continue
+      printf '%s\n' "$name"
+    done | sort -V | tail -1
+}
+
 # review_base_line — the ONE judgement of the delta round (ADRs 0023 and 0037): one line, by the first
 # rule that matches. The first word is the contract (`base=<full sha>` or `full`); the rest is for
 # the human. Readers: `sdd review-base` (the worker's review act) and review_delta_prompt (phase_extra).
+# In historical mode the earlier round comes from the reviewed commit. An unreadable
+# interval fails the lookup, while a verified full round still prints its reason.
 # Pure: it only prints, publishes no global, and is safe to read through `$( )`. Every git capture
 # is guarded, because under `set -euo pipefail` a non-zero rc kills the process at the assignment.
 #   1. no 40-review-r*.md                      → full — no earlier round
@@ -15613,38 +15630,53 @@ blocks the transition, say what it is and stop — but do not stop to request pe
 # takes no lock, and a plain git status refreshes the stat it recorded, so it took index.lock and
 # rewrote the index under a session committing in the same checkout. A read writes nothing.
 review_base_line() {
-  local last name v sha="" short st head shallow history previous
-  local commit parent integrated extra base="origin/$DEFAULT_BRANCH" official="" junctions=""
-  last="$(latest_matching "$MISSION_DIR" '40-review-r*.md')"
-  [ -n "$last" ] || { printf 'full — no earlier round\n'; return 0; }
-  name="$(basename "$last")"
-  if ! st="$(GIT_OPTIONAL_LOCKS=0 git -C "$REPO_ROOT" status --porcelain --untracked-files=all --ignored -- "$last" 2>/dev/null)"; then
-    printf 'full — git status cannot say whether %s is committed\n' "$name"; return 0
+  local last name v sha="" short st head="${1:-}" historical="${1:-}" shallow history previous text rc=0
+  local commit parent integrated extra base="origin/${DEFAULT_BRANCH:-}" official="" junctions=""
+  if [ -n "$historical" ]; then
+    last="$(review_round_at "$head" "$2" "$3")" || return 1
+    [ -n "$last" ] || { printf 'full — no earlier round\n'; return 0; }
+    name="$last"
+    text="$(git -C "$REPO_ROOT" cat-file blob "$head:$2$last")" || return 1
+    v="$(frontmatter - reviewed_head "$FRONTMATTER_ABSENT" <<< "$text")" || return 1
+  else
+    last="$(latest_matching "$MISSION_DIR" '40-review-r*.md')"
+    [ -n "$last" ] || { printf 'full — no earlier round\n'; return 0; }
+    name="$(basename "$last")"
+    if ! st="$(GIT_OPTIONAL_LOCKS=0 git -C "$REPO_ROOT" status --porcelain --untracked-files=all --ignored -- "$last" 2>/dev/null)"; then
+      printf 'full — git status cannot say whether %s is committed\n' "$name"; return 0
+    fi
+    if [ -n "$st" ]; then
+      printf 'full — %s is not committed\n' "$name"; return 0
+    fi
+    v="$(frontmatter "$last" reviewed_head "$FRONTMATTER_ABSENT")"
   fi
-  if [ -n "$st" ]; then
-    printf 'full — %s is not committed\n' "$name"; return 0
-  fi
-  if ! frontmatter_has "$last" reviewed_head; then
+  if [ "$v" = "$FRONTMATTER_ABSENT" ]; then
     printf 'full — %s has no reviewed_head:\n' "$name"; return 0
   fi
-  v="$(frontmatter "$last" reviewed_head)"
   # 64, not 40: a repository made with --object-format=sha256 writes 64-hex commit ids (the shape
   # gate_EXEC already reads for the Commit cell). One shape for both readers, review_head_ok below.
   if [[ "$v" =~ ^[0-9a-f]{7,64}$ ]]; then
-    sha="$(git -C "$REPO_ROOT" rev-parse -q --verify "$v^{commit}" 2>/dev/null || true)"
+    sha="$(git -C "$REPO_ROOT" rev-parse -q --verify "$v^{commit}" 2>/dev/null)" || rc=$?
+    if [ -n "$historical" ] && [ "$rc" -gt 1 ]; then return 1; fi
   fi
   [ -n "$sha" ] || { printf "full — the reviewed_head: of %s is no commit ('%s')\n" "$name" "$v"; return 0; }
   short="$(git -C "$REPO_ROOT" rev-parse --short "$sha" 2>/dev/null || true)"
-  if ! head="$(git -C "$REPO_ROOT" rev-parse --verify HEAD 2>/dev/null)"; then
+  if [ -z "$head" ] && ! head="$(git -C "$REPO_ROOT" rev-parse --verify HEAD 2>/dev/null)"; then
     printf 'full — cannot read HEAD after %s\n' "$name"; return 0
   fi
-  if ! git -C "$REPO_ROOT" merge-base --is-ancestor "$sha" "$head" 2>/dev/null; then
+  shallow="$(git -C "$REPO_ROOT" rev-parse --is-shallow-repository 2>/dev/null)" || shallow=unknown
+  if [ -n "$historical" ] && [ "$shallow" != false ]; then return 1; fi
+  rc=0
+  git -C "$REPO_ROOT" merge-base --is-ancestor "$sha" "$head" 2>/dev/null || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    if [ -n "$historical" ] && [ "$rc" -ne 1 ]; then return 1; fi
     printf 'full — the reviewed_head: of %s (%s) is not an ancestor of HEAD\n' "$name" "$short"; return 0
   fi
-  if ! shallow="$(git -C "$REPO_ROOT" rev-parse --is-shallow-repository 2>/dev/null)" || [ "$shallow" != false ]; then
+  if [ "$shallow" != false ]; then
     printf 'full — cannot verify complete history after %s\n' "$name"; return 0
   fi
   if ! history="$(git -C "$REPO_ROOT" rev-list --first-parent --parents --reverse "$sha..$head" 2>/dev/null)"; then
+    [ -z "$historical" ] || return 1
     printf 'full — cannot read first-parent history after %s\n' "$name"; return 0
   fi
 
@@ -15663,8 +15695,14 @@ review_base_line() {
       printf 'full — merge %s has more than two parents after %s\n' "$short" "$name"; return 0
     fi
     # The base of the PR is on origin. A divergent local branch cannot establish provenance.
+    if [ -z "$official" ] && [ -n "$historical" ]; then
+      # Linear intervals and initial rounds need no base ref or project configuration.
+      base="$(config_read_key "$CONFIG_FILE" DEFAULT_BRANCH)" && [ -n "$base" ] || return 1
+      base="origin/$base"
+    fi
     if [ -z "$official" ] &&
        ! official="$(git -C "$REPO_ROOT" rev-parse --verify --quiet "refs/remotes/${base}^{commit}" 2>/dev/null)"; then
+      [ -z "$historical" ] || return 1
       printf 'full — merge %s cannot be verified against %s after %s\n' "$short" "$base" "$name"; return 0
     fi
     if git -C "$REPO_ROOT" merge-base --is-ancestor "$integrated" "$official" 2>/dev/null; then
@@ -15673,12 +15711,14 @@ review_base_line() {
       if [ "$?" -eq 1 ]; then
         printf 'full — merge %s is outside %s after %s\n' "$short" "$base" "$name"
       else
+        [ -z "$historical" ] || return 1
         printf 'full — merge %s cannot be verified against %s after %s\n' "$short" "$base" "$name"
       fi
       return 0
     fi
   done <<< "$history"
   if [ "$previous" != "$head" ]; then
+    [ -z "$historical" ] || return 1
     printf 'full — cannot read first-parent history after %s\n' "$name"; return 0
   fi
   printf 'base=%s — %s reviewed this head; its findings are the open ones' "$sha" "$name"
@@ -15697,6 +15737,17 @@ cmd_review_base() {
       die 'checkpoint does not belong to this review mission'
   fi
   review_base_line
+}
+
+# Internal worker reader: use the round's reviewed head, even after publication
+# added or updated reports in the mission directory.
+cmd_review_base_at() {
+  [ "$#" -eq 3 ] &&
+    [[ "$1" =~ ^[0-9a-f]{7,64}$ && "$2" == */ && "$3" =~ ^40-review-r[0-9]+\.md$ ]] || return 2
+  resolve_repo_root
+  local head
+  head="$(git -C "$REPO_ROOT" rev-parse -q --verify "$1^{commit}")" || return 1
+  review_base_line "$head" "$2" "$3"
 }
 
 # A completed R<n> records one closing commit, which the checkpoint may abbreviate.
@@ -15738,7 +15789,8 @@ review_delta_prompt() {
         IFS=' ' read -r -a junctions <<< "$integrations"
         printf 'Focus on the mission changes and inspect every integration junction:\n'
         printf 'git show --remerge-diff %s\n' "${junctions[@]}"
-        printf 'Record the scope, junction SHAs and the result of each inspection, including an empty diff.\n'
+        printf 'Record the scope and complete every line below, including empty diff results:\n'
+        printf 'review-junction %s <result>\n' "${junctions[@]}"
       fi
       printf 'A finding in code the delta did not touch goes to the TODO_FILE, never to an R<n>; the one\n'
       printf 'read outside the delta is a grep for the old spelling of an interface the delta changed.\n'

@@ -147,9 +147,10 @@ directory containing a newline as a ledger identity.
 
 Any directory of the target repo — the convention is `docs/campaigns/<YYYYMMDD>-<slug>/`, and the
 kit's own live under `docs/superpowers/campaigns/` — holding three files. No config key names it:
-the campaign verbs take it as the first argument. `pr-grill`, `pr-ready`, `review-ci` and `review-findings`
-take the mission directory, and the internal `codex-run` guard takes `--mission <dir>`. The
-worker finds the repo root by `git -C <dir> rev-parse --show-toplevel`. `HANDOFF_DIR` comes
+the campaign verbs take it as the first argument. `pr-grill`, `codex-wait`, `pr-ready`, `review-ci`
+and `review-findings` take the mission directory, and the internal `codex-run` guard takes
+`--mission <dir>`. The worker finds the repo root by `git -C <dir> rev-parse --show-toplevel`.
+`HANDOFF_DIR` comes
 from that root's `.sdd/config.sh`,
 read in a subshell that stands in the root, so a relative include resolves against its own
 checkout. `ON_ESCALATION_CMD` and `BUDGET_MISSION_USD` are read the same way, but in the
@@ -296,6 +297,7 @@ stderr and leaves rc 2 for ordinary calls. A Codex guard can refuse an unavailab
 | `sdd-worker codex-plan <campaign-dir> --lot L<n>` | no output on success | 0 when signed Codex terms permit planning that lot and the strict ledger check passes; 1 on refusal (reason on stderr); 2 on a malformed call |
 | `sdd-worker next <campaign-dir>` | `<act> <lot> <mission or -> — <reason>`, and `ahead plan <lot>` when the lot after a run or a review has no mission yet | 0; 1 on a `stop` line (`stop - - — unread: …` when the checkouts or the base do not read); 3 when `gh` did not answer |
 | `sdd-worker pr-grill <mission-dir>` | numbered grill decisions from the committed mission, or no output when there are none | 0 rendered; 1 unreadable mission or choices; 2 invalid arguments |
+| `sdd-worker codex-wait <mission-dir> <pr> [--request <head> <unix-seconds>]` | `receipt <sha>`, `no-receipt`, or `stale-head <sha> <state>` | 0 completed; 1 deadline elapsed or PR changed; 2 invalid arguments; 3 unreadable evidence |
 | `sdd-worker pr-ready <mission-dir> <pr>` | `ready <full head sha>`, or `not-ready <item>: <reason>` | 0 ready; 1 not ready; 3 when `gh` did not answer |
 | `sdd-worker review-suite <mission-dir> <head>` | admits the checkout, verifies the resolved mission directory, runs the full configured suite and prints the green suite note when Git ignores the generated log path | 0 suite passed on that checkout; nonzero admission, suite or checkout check failed |
 | `sdd-worker review-ci <mission-dir> <pr>` | suite output and `local/ci <head sha> <result> (TEST_CMD rc <code>)` after publication | 0 suite passed and status published; 1 refused or suite failed; 3 GitHub evidence unreadable or write unverified |
@@ -529,6 +531,23 @@ and returns the suite's exit code. A second independent call on the same checkou
 
 After pushing the round, request `@codex review` on the published head, wait for its receipt and the other bot reviews, then read the findings.
 If a disposition commit changes only the mission folder, push it, request `@codex review` again, wait for reviews on that head and reread the findings before `review-ci`.
+
+For both requests, verify the published PR head, capture the request time with `date +%s`,
+and record the repository, PR, full head and time in the campaign journal. Call
+`sdd-worker codex-wait <mission-dir> <pr> --request <head> <unix-seconds>` immediately.
+On resume, reuse the matching journal entry and reconcile any interrupted publication against the
+PR comments before sending another request. With two arguments, the wait starts at invocation
+and uses the first PR snapshot's head.
+
+`codex-wait` is read-only. It rereads the paginated comments about every 30 seconds, including
+edits to the same comment. It shares the author, marker and head checks of `pr-ready`.
+`receipt <sha>` means the review completed, including a review with unresolved findings.
+`no-receipt` means the fixed 60-minute window expired. Each GitHub query, including the final
+PR recheck, uses the remaining time in that window. `stale-head <sha> <state>` sends the session
+back to PR reconciliation. After a wait, recheck budget and authority and confirm the open PR
+head before reading findings or acting on them. A GitHub response unreadable within the window
+returns rc 3 with a diagnostic.
+
 If any commit after `reviewed_head` touches a path outside the mission folder, restart the review round as for a code fix, with the new head as its input.
 Fixes to code restart the round on the new head. After recording dispositions, run
 `sdd-worker review-findings <mission-dir> <pr> --resolve`, wait for the bots' responses
@@ -568,17 +587,24 @@ unresolved threads still block readiness.
 `pr-ready` requires the completed Codex receipt for the PR head.
 
 The review act records dispositions as
-`review-disposition <review|thread|comment> <id> <fingerprint> <full-evidence-commit> <finding and evidence>`
-in the round. Before asking for an automatic reply, the review act confirms that the evidence commit
-fixes the finding. `sdd-worker review-findings <mission-dir> <pr> --resolve` uses the round on the
-clean, published PR head. For a single bot finding in an open thread with verified evidence, it
-replies with the commit. Before resolving the thread, it fetches the thread again, verifies the
-unchanged finding and the exact reply from the authenticated worker, and rechecks the open PR head.
+`review-disposition <review|thread|comment> <id> <fingerprint> <fixed|deferred|rejected> <full-evidence-commit> <finding and evidence>`
+in the round. Write each disposition on one line starting at column 1, with a blank line before
+it, outside lists, fenced examples and HTML comments. A legacy disposition with the commit
+immediately after the fingerprint means `fixed`.
+Before asking for an automatic reply, the review act checks that the cited commit supports the
+documented fix, deferral or rejection. `sdd-worker review-findings <mission-dir> <pr> --resolve`
+uses the round on the clean, published PR head. For a single bot finding in an open thread with
+verified evidence, it replies with `Fixed in`, `Deferred in`, or `Rejected in`, followed by the
+evidence commit and finding fingerprint. The rationale stays in the round. Before resolving the
+thread, it fetches it again, verifies the unchanged finding and the exact reply from the
+authenticated worker, and rechecks the open PR head.
 The same checks apply when reusing a reply left by an interrupted attempt. It then reads the
 resolution back. If another identified account already closed the thread, the worker can reply
 when the authenticated account is the PR author and the bot finding is still the only comment.
-It verifies the exact reply with the thread still closed. Before returning success, it checks the open PR head and fetches all review and
-thread pages again, including when there were no threads to resolve. If the first inventory was
+If CodeRabbit has already appended a terminal commit-range acknowledgment, the worker verifies
+the original fingerprint before replying and checks the full remote comment on readback. It
+verifies the exact reply with the thread still closed. Before returning success, it checks the
+open PR head and fetches all review and thread pages again, including when there were no threads to resolve. If the first inventory was
 empty, the final check consults the committed history for any threads it now sees. Human or
 ambiguous findings stay pending. The worker reads every comment page for longer threads and refuses incomplete or
 inconsistent snapshots. A resolved thread with a worker reply keeps its original disposition and
@@ -587,7 +613,9 @@ and evidence commit in the PR history. A historical thread or follow-up disposit
 handled thread regardless of its comment count. Readiness requires current evidence and refuses a
 known follow-up in the finding or reply position. Resolution checks these positions before posting or
 resolving a thread. A follow-up recorded in the newest round but absent from GitHub stops readiness.
-A later human comment in that thread still needs a reviewer.
+A later human comment in that thread still needs a reviewer. For a handled closed thread, the
+readiness diagnostic identifies which proof failed, such as the disposition, fingerprint, evidence
+commit or exact reply.
 An unreadable page or failed verification stops the act.
 GitHub does not make the read and write atomic, so the merge act still reads the
 evidence again immediately before merging.
@@ -610,8 +638,16 @@ the round keeps its delta when the reviewed head is on the first-parent chain an
 that chain since the review has two parents and its integrated parent belongs to the history of
 `refs/remotes/origin/<DEFAULT_BRANCH>`. The reviewer uses the verdict's `base=<sha>`, focuses on
 mission changes, and runs `git show --remerge-diff <merge>` for each SHA in `integration merges:`.
-The round records the scope, each junction SHA and its result, including empty diffs. A foreign
-merge or unverifiable ancestry calls for a full round. Scope selection rejects untracked files even when
+The briefing supplies one `review-junction <full-sha> <result>` line per junction. The reviewer
+replaces each placeholder with the result, including `empty diff`, and records the scope and the
+completed lines, each with a blank line before it and starting at column 1, outside lists,
+Markdown fences and HTML comments. The reader recognizes fences beginning at column 1.
+Use that format for fenced examples that contain a disposition or junction record.
+An example beginning at column 1 inside an indented fence can count as evidence.
+Both `<result>` and `<resultado>` leave a junction pending. To check the published report, `pr-ready` asks the runner
+for the interval ending at the report's `reviewed_head:`, using the previous round visible at that
+commit. Any missing result or unreadable interval blocks readiness. A foreign merge calls for a full
+round. Scope selection rejects untracked files even when
 the local Git configuration hides them from its default status. Unknown mergeability or an
 unreadable PR cannot start a round. The worker fixes a LOW with a specific input and a
 demonstrable incorrect result in the current round with a regression test. It does not open

@@ -96,7 +96,8 @@ Under the declaration never walk, never create `docs/qa/`, and never write `stat
 
 ## 3. Regression evidence for journey and logic defects
 
-Every confirmed defect of a browser journey becomes a permanent Playwright sensor in CI:
+Apply Finding admission (§ 4) before treating a reproduced failure as a defect.
+Every admitted and confirmed defect of a browser journey becomes a permanent Playwright sensor in CI:
 
 - a file in `<E2E_DIR>/` named after the convention of the specs already there (read it off them,
   e.g. `<prefix><NN>-<slug>.spec.ts`, where `<NN>` is the issue number);
@@ -113,14 +114,22 @@ red when the setup breaks, the spec passes while the bug is there, and it fails 
 lands, which is the day to remove the marker. `test.fixme()` and `test.skip()` do not run the spec at all, so
 they are decoration. Name the bug file in a comment beside the marker.
 
-For a fixable logic defect, reproduce the failure and open an `F<n>` with the evidence from §4.
+For a fixable logic defect admitted under § 4, reproduce the failure and open an `F<n>` with the
+reproduction evidence required there.
 The executor writes the regression test in the TEST_CMD suite and observes the failure before
 fixing it. A logic failure found in a browser follows the same route.
 
 ## 4. A fixable bug → a fix increment, never your own fix
 
-Open a pending `F<n>` for each fixable defect with a clear technical cause. Give the executor
-an exact reference in the description of the checkpoint row.
+Apply **Finding admission** in `$SDD_HOME/templates/todo.md` before opening an `F<n>`, including for
+a failure with a clear technical cause. If it was reproduced only through manual error injection
+and has no demonstrated path in real use, record the condition, evidence and limit in the QA handoff.
+If an open bug file describes that failure, mark it `Closable by: human` (§ 5.1), name it under
+"Decisions for a Human" and cite **Finding admission** as what the fix waits on. Leave `Status:` alone.
+Apply admission to a simulated reproduction when it represents a demonstrated real-use condition.
+
+Open a pending `F<n>` for each admitted, fixable defect with a clear technical cause. Give the
+executor an exact reference in the description of the checkpoint row.
 
 Look for an existing kit probe or solution before adding a Check. Use a disposable prototype
 first to reproduce an unproven risk. Ask for the smallest fix and flag unrelated changes to
@@ -318,10 +327,10 @@ blocks.
   **A tree you did not create is not a tree you may delete.** A human can run `/qa-report` by hand
   in any project; on 2026-08-19 a session read "it does not exist" as licence and removed one
   (`9f84cbc`). Not bootstrapping and deleting are different acts, and only the first one is yours.
-- A confirmed defect of a browser journey becomes a committed e2e spec that failed with the
-  defect present.
-- A fixable logic defect becomes an `F<n>` with reproduction evidence. The executor owns the
-  regression test in the `TEST_CMD` suite and the production fix.
+- An admitted and confirmed defect of a browser journey becomes a committed e2e spec that failed
+  with the defect present.
+- An admitted, fixable logic defect becomes an `F<n>` with reproduction evidence. The executor
+  owns the regression test in the `TEST_CMD` suite and the production fix.
 - Human judgement goes to "Decisions for a Human" **and the bug is marked `Closable by: human`**.
   The mark is what keeps it from holding the phase; the section alone never did (§ 5.1).
 - `qa: skipped` is a legitimate answer when the diff does not reach the user.

@@ -173,11 +173,15 @@ or reuse a single R titled `simplificar e refazer <parte>` (simplify and redo), 
 
 ### Where each finding goes
 
-Decide whether a fix is required before you group it by cost. A functional acceptance criterion
-requires a fix even when its grade is A. Apply the Documentation grading rules to form and
-behavior findings. Apply **Finding admission** in `$SDD_HOME/templates/todo.md` before filing any
-backlog entry. Look for the first occurrence in the campaign notes or, outside a campaign, in the
-mission handoff.
+Apply **Finding admission** in `$SDD_HOME/templates/todo.md` before classifying any finding,
+opening an `R<n>` or filing a backlog entry. If a failure was reproduced only through manual error
+injection and has no demonstrated path in real use, record the condition, evidence and limit in
+the round report. Apply admission to a simulated reproduction of a demonstrated real-use condition.
+Look for the first occurrence in the campaign notes or, outside a campaign, in the mission handoff.
+
+For admitted findings, decide whether a fix is required before grouping it by cost.
+A functional acceptance criterion requires a fix even when its grade is A. Apply the
+Documentation grading rules to form and behavior findings.
 
 | Finding | Destination |
 |---|---|
@@ -279,6 +283,11 @@ frontmatter, the sections and the table at the exact heading level the gate read
 there, never the templates, which is why the prompt hands you the path. This artifact went two
 missions with a gate and no template, and two independent rounds wrote `## Overall Grade` and
 collected `NO-TABLE`.
+
+Record the scope in the round note. For each junction supplied in the briefing, inspect
+`git show --remerge-diff <sha>` and replace `<result>` with the conclusion, including
+`empty diff` when applicable. Publish each completed `review-junction <full-sha> <result>`
+line as its own paragraph starting at column 1, outside lists, fenced examples and HTML comments.
 
 The file **must** contain the `### Overall Grade` section with the skill's table. Below, the `<…>`
 cells are the SHAPE, not something you may leave behind — the gate refuses any cell left between

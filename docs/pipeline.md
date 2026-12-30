@@ -393,8 +393,12 @@ The phase is **three sessions**, and the current sub-step is **derived from the 
 The skills own `docs/qa/` on the interface route. A project with neither `E2E_CMD` nor `APP_URL`
 goes straight to `QA:close`. It uses the existing registry when the fix names a bug.
 
-The QA hat writes a failing browser journey spec in `E2E_DIR` when the journey itself is defective.
-For a fixable logic defect, even when found through a browser, QA opens an `F<n>` with a
+QA and REVIEW apply [finding admission](../templates/todo.md) before opening a fix increment.
+A failure reproduced only by manual error injection, with no demonstrated path in real use,
+stays in the QA handoff or review report as a recorded limit.
+QA writes a failing browser journey spec in `E2E_DIR` for an admitted defect in the journey itself.
+
+For an admitted, fixable logic defect, even when found through a browser, QA opens an `F<n>` with a
 reproduction and the executor writes the regression in the `TEST_CMD` suite. The increment names
 the BUG record when one exists, or the matching `F<n>` entry in `30-handoff-qa.md` with the
 command, input, observed result and expected result. A finding without a BUG record can use the
@@ -633,8 +637,12 @@ every merge on that chain must have two parents and its integrated parent must b
 round, and the verdict names the merge when it can. Merges internal to the official base stay
 outside the junction list. A delta with integrations appends `integration merges:`
 with the full SHAs in first-parent order. The boot asks the reviewer to focus on mission changes,
-inspect each junction with `git show --remerge-diff <merge>`, and record the scope, junction SHAs
-and results, including empty diffs. In a delta round, a finding in code the delta did not touch
+inspect each junction with `git show --remerge-diff <merge>`, and complete the supplied
+`review-junction <full-sha> <result>` lines, including empty diffs. Publish each completed line
+as its own paragraph starting at column 1, outside lists, fences and HTML comments. The worker uses the same
+scope calculation over the history ending at the published round's `reviewed_head:`. It requires
+one active record with a result per eligible junction before `pr-ready` succeeds. In a delta
+round, a finding in code the delta did not touch
 goes to the `TODO_FILE`, never to an `R<n>`.
 
 The delta boot also lists the full SHAs in the interval that are absent from the Commit cells of

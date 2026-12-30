@@ -1832,6 +1832,10 @@ n="$(cat "$fx/number")"; repo="$(cat "$fx/repo")"
 give() {
   local a="$1"; shift
   [ ! -e "$fx/$a.fail" ] || { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
+  if [ -f "$fx/$a.delay" ]; then
+    printf '%s\n' "$a" >> "$fx/delay-observed"
+    sleep "$(cat "$fx/$a.delay")" || exit $?
+  fi
   cat "$@" || exit $?
   [ ! -e "$fx/$a.partial" ] || { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
   exit 0
@@ -1856,7 +1860,16 @@ case "$*" in
     exit 0
     ;;
   "repo view --json nameWithOwner -q .nameWithOwner") give repo "$fx/repo" ;;
-  "api --paginate repos/$repo/issues/$n/comments") give comments "$fx/comments.1" "$fx/comments.2" ;;
+  "api --paginate repos/$repo/issues/$n/comments")
+    if [ -f "$fx/view.delay-after-comments" ]; then
+      mv "$fx/view.delay-after-comments" "$fx/view.delay" || exit $?
+    fi
+    if [ -f "$fx/clock" ]; then
+      cat "$fx/clock" >> "$fx/comment-reads"
+      if [ -f "$fx/view-after-comments" ]; then cp "$fx/view-after-comments" "$fx/view"; fi
+    fi
+    give comments "$fx/comments.1" "$fx/comments.2"
+    ;;
   "api repos/$repo/issues/$n/comments") give comments "$fx/comments.1" ;;
   "api user --jq .id") give producer "$fx/producer" ;;
   "api --paginate repos/$repo/commits/"*"/statuses")
@@ -3370,6 +3383,134 @@ else
     'rc 1 and not-ready codex: … for each world' "$got"
 fi
 
+# --- I2: one head and one deadline across fresh reads of the Codex comment ----------------------
+mkdir -p "$BOX/stub-wait"
+cat > "$BOX/stub-wait/date" <<'STUB'
+#!/usr/bin/env bash
+[ "$*" = '+%s' ] || exit 9
+cat "$GHFX/clock"
+STUB
+cat > "$BOX/stub-wait/sleep" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+fx="$GHFX"
+now="$(cat "$fx/clock")"
+[[ "$1" =~ ^[1-9][0-9]*$ ]] && [ "$now" -lt 10060 ] || exit 9
+printf '%s\n' "$1" >> "$fx/sleeps"
+printf '%s\n' "$((now + $1))" > "$fx/clock"
+for answer in comments.2 view; do
+  if [ -f "$fx/$answer-after-sleep" ]; then mv "$fx/$answer-after-sleep" "$fx/$answer"; fi
+done
+STUB
+chmod +x "$BOX/stub-wait/"{date,sleep}
+
+wait_is() {
+  local world="$1" want_rc="$2" want="$3" reads="$4" sleeps="$5" now="$6" fx
+  shift 6
+  fx="$BOX/ghfx/$world"
+  export GHFX="$fx"
+  printf '10000\n' > "$fx/clock"
+  : > "$fx/comment-reads"; : > "$fx/sleeps"
+  PATH="$BOX/stub-wait:$BOX/stub-ready:$PATH" worker codex-wait "$MD" "$PRN" "$@"
+  [ "$W_RC" = "$want_rc" ] && [ "$W_OUT" = "$want" ] &&
+    [ "$(cat "$fx/comment-reads")" = "$reads" ] && [ "$(cat "$fx/sleeps")" = "$sleeps" ] &&
+    [ "$(cat "$fx/clock")" = "$now" ] \
+    || got="${got:+$got; }$world: rc $W_RC, '$W_OUT', reads '$(cat "$fx/comment-reads")', sleeps '$(cat "$fx/sleeps")', clock $(cat "$fx/clock"), stderr '${W_ERR%%$'\n'*}'"
+}
+
+ready_reset
+got=""
+serve wait-edited
+# Both versions belong to the same comment on the second page. The edited receipt has findings.
+jq -s 'map(.id = 7805099495)' <<< "$(comment "$CODEX" "$B" 's/"status":"completed"/"status":"pending"/')" \
+  > "$BOX/ghfx/wait-edited/comments.2"
+jq -s 'map(.id = 7805099495)' <<< "$(comment "$CODEX" "$B" 's/"has_unresolved_findings":false/"has_unresolved_findings":true/')" \
+  > "$BOX/ghfx/wait-edited/comments.2-after-sleep"
+wait_is wait-edited 0 "receipt $B" $'10000\n10030' 30 10030
+ready_is 'the same receipt cannot authorize merge' 1 'not-ready codex: the newest receipt of chatgpt-codex-connector[bot] has unresolved findings (true)' wait-edited
+
+serve wait-old
+cp "$BOX/ghfx/wait-old/comments.2" "$BOX/ghfx/wait-old/comments.2-after-sleep"
+printf '[%s,%s]' "$(comment "$CODEX" "$A" '')" "$(comment other-author "$B" '')" > "$BOX/ghfx/wait-old/comments.2"
+wait_is wait-old 0 "receipt $B" $'10000\n10030' 30 10030 --request "$B" 9900
+
+# A truncated newer marker hides the older completed receipt. A resumed wait has 45 seconds left.
+serve wait-truncated
+cp "$BOX/ghfx/wait-truncated/comments.2" "$BOX/ghfx/wait-truncated/comments.1"
+printf '[{"user":{"login":"%s"},"body":"<!-- codex-review-state:v1 {"}]\n' "$CODEX" > "$BOX/ghfx/wait-truncated/comments.2"
+wait_is wait-truncated 1 no-receipt $'10000\n10030' $'30\n15' 10045 --request "$B" 6445
+
+serve wait-absent
+printf '[]\n' > "$BOX/ghfx/wait-absent/comments.1"
+printf '[]\n' > "$BOX/ghfx/wait-absent/comments.2"
+wait_is wait-absent 1 no-receipt 10000 1 10001 --request "$B" 6401
+
+serve wait-expired
+wait_is wait-expired 1 no-receipt '' '' 10000 --request "$B" 6400
+
+serve wait-moved "$A"
+wait_is wait-moved 1 "stale-head $A OPEN" '' '' 10000 --request "$B" 9900
+
+serve wait-closed
+printf '[]\n' > "$BOX/ghfx/wait-closed/comments.2"
+printf '{"headRefOid":"%s","mergeable":"MERGEABLE","state":"CLOSED"}\n' "$B" > "$BOX/ghfx/wait-closed/view-after-sleep"
+wait_is wait-closed 1 "stale-head $B CLOSED" 10000 30 10030
+
+serve wait-race
+printf '{"headRefOid":"%s","mergeable":"MERGEABLE","state":"OPEN"}\n' "$A" > "$BOX/ghfx/wait-race/view-after-comments"
+wait_is wait-race 1 "stale-head $A OPEN" 10000 '' 10000
+
+serve wait-unreadable
+: > "$BOX/ghfx/wait-unreadable/comments.partial"
+wait_is wait-unreadable 3 '' 10000 '' 10000
+[[ "$W_ERR" == *'comments failed (rc 1)'* ]] || got="${got:+$got; }missing comment API diagnostic"
+
+serve wait-invalid
+printf 'not JSON\n' > "$BOX/ghfx/wait-invalid/comments.2"
+wait_is wait-invalid 3 '' 10000 '' 10000
+[[ "$W_ERR" == *'answered no pages of comments'* ]] || got="${got:+$got; }missing comment payload diagnostic"
+
+serve wait-invalid-pr
+printf '{"headRefOid":"%s","mergeable":"UNKNOWN"}\n' "$B" > "$BOX/ghfx/wait-invalid-pr/view"
+wait_is wait-invalid-pr 3 '' '' '' 10000
+[[ "$W_ERR" == *'unknown pull request state'* ]] || got="${got:+$got; }missing pull request diagnostic"
+
+if [ -z "$got" ]; then
+  pass 'codex wait follows the requested head'
+else
+  fail 'codex wait follows the requested head' 'a fresh receipt for the same open head before the original deadline' "$got"
+fi
+
+# --- F1: slow but otherwise valid GitHub responses must fit the original request ----------------
+got=""
+for stage in fast view repo comments final-view; do
+  serve "wait-budget-$stage"
+  export GHFX="$BOX/ghfx/wait-budget-$stage"
+  want_rc=1 want=no-receipt expected_delay="$stage"
+  case "$stage" in
+    fast) want_rc=0 want="receipt $B" expected_delay='' ;;
+    final-view)
+      expected_delay=view
+      printf '8\n' > "$GHFX/view.delay-after-comments"
+      ;;
+    *) printf '8\n' > "$GHFX/$stage.delay" ;;
+  esac
+  requested_at=$(($(date +%s) - 3597))
+  started=$SECONDS
+  PATH="$BOX/stub-ready:$PATH" worker codex-wait "$MD" "$PRN" --request "$B" "$requested_at"
+  elapsed=$((SECONDS - started))
+  observed_delay="$(cat "$GHFX/delay-observed" 2>/dev/null)"
+  if [ "$W_RC" != "$want_rc" ] || [ "$W_OUT" != "$want" ] || [ -n "$W_ERR" ] ||
+     [ "$observed_delay" != "$expected_delay" ] || [ "$elapsed" -ge 6 ]; then
+    got="${got:+$got; }$stage: rc $W_RC, '$W_OUT', stderr '$W_ERR', delayed '$observed_delay', elapsed ${elapsed}s"
+  fi
+done
+if [ -z "$got" ]; then
+  pass 'codex wait bounds slow API calls'
+else
+  fail 'codex wait bounds slow API calls' 'valid receipt if fast, otherwise no-receipt within the remaining request window' "$got"
+fi
+
 # --- R26: the threads item ----------------------------------------------------------------------
 got=""
 serve t-open
@@ -3737,6 +3878,133 @@ else
   fail 'review findings have verified dispositions' \
     'complete pages, evidence for the current finding, and only verified fixes auto-resolve bot threads' "$got"
 fi
+
+findings_got="$got"
+got=""
+foreign_commit="$(gitc commit-tree "$B^{tree}" -m 'unrelated evidence')"
+for world in legacy fixed deferred rejected prose wrong-result edited another-pr missing ambiguous unknown empty-reason missing-commit foreign-commit long-reply \
+  rabbit rabbit-edited rabbit-other-bot rabbit-other-suffix rabbit-other-login rabbit-no-author rabbit-extra rabbit-race; do
+  serve "reply-source-$world"
+  src="$BOX/ghfx/reply-source-$world"
+  bot=coderabbitai
+  [ "$world" != rabbit-other-bot ] || bot=reviewer
+  thread_fixture Bot "$bot" > "$src/threads"
+  [ "$world" != another-pr ] || printf 'j0ruge/another\n' > "$src/repo"
+  finding_worker "reply-source-$world"
+  fp="$(jq -r '.fingerprint' <<< "$W_OUT")"
+  if [ "$W_RC" != 0 ] || ! [[ "$fp" =~ ^[0-9a-f]{40}$ ]]; then
+    got="${got:+$got; }$world: failed to inventory original finding"
+    continue
+  fi
+
+  outcome=fixed reply_verb=Fixed evidence="$Z1" reason='Recorded treatment with evidence.'
+  edit='.' want_rc=1 expected_events="" diagnostic="" closed=true
+  case "$world" in
+    legacy) outcome="" ;;
+    deferred|rabbit) outcome=deferred reply_verb=Deferred ;;
+    rejected) outcome=rejected reply_verb=Rejected ;;
+    wrong-result) outcome=rejected ;;
+    missing|long-reply) diagnostic='has no disposition' ;;
+    ambiguous) diagnostic='has an ambiguous disposition' ;;
+    unknown) outcome=ignored; diagnostic='has an invalid disposition' ;;
+    empty-reason) reason=""; diagnostic='has an invalid disposition' ;;
+    missing-commit) evidence=1111111111111111111111111111111111111111; diagnostic='has an unverified evidence commit' ;;
+    foreign-commit) evidence="$foreign_commit"; diagnostic='has an unverified evidence commit' ;;
+    edited|another-pr|rabbit-edited|rabbit-other-bot|rabbit-other-suffix) diagnostic='has a disposition with a different fingerprint' ;;
+  esac
+  disposition="review-disposition thread thread_A $fp ${outcome:+$outcome }$evidence${reason:+ $reason}"
+  [ "$world" = long-reply ] || printf '\n%s\n' "$disposition" >> "$MD/40-review-r2.md"
+  case "$world" in
+    missing)
+      # A prior round still claims the thread after the current evidence disappears.
+      land "reply-previous-$world"
+      sed -i '/^review-disposition /d' "$MD/40-review-r2.md" ;;
+    ambiguous) printf '%s\n' "$disposition" >> "$MD/40-review-r2.md" ;;
+  esac
+  land "reply-$world"
+  fx="$BOX/ghfx/reply-$world"
+  body="$reply_verb in $Z1 (finding $fp)."
+  suffix=$'\n\n✅ Addressed in commits ed7c344 to 2b1028c'
+  prior_reply=""
+  case "$world" in
+    legacy|fixed|deferred|rejected)
+      want_rc=0 closed=false
+      expected_events="reply thread_A $Z1"$'\n''resolve thread_A' ;;
+    prose|wrong-result)
+      diagnostic='has a missing or different reply'
+      prior_reply="$body"
+      [ "$world" != prose ] || prior_reply='The evidence is committed.' ;;
+    long-reply) prior_reply="Deferred in $Z1 (finding $fp)." ;;
+    edited) edit='.comments.nodes[0].body += " Edited."' ;;
+    rabbit*)
+      edit='.resolvedBy.login = "review-bot[bot]" | .comments.nodes[0].body += $suffix'
+      case "$world" in
+        rabbit) want_rc=0; expected_events="reply thread_A $Z1" ;;
+        rabbit-edited) suffix=" Edited.$suffix" ;;
+        rabbit-other-suffix) suffix=$'\n\n✅ Confirmed as addressed by @worker-account' ;;
+        rabbit-other-login) printf 'other-account\n' > "$fx/login" ;;
+        rabbit-extra) diagnostic="has a missing or different reply"; prior_reply='A different reply.' ;;
+        rabbit-race) touch "$fx/reply-race"; expected_events="reply thread_A $Z1" ;;
+      esac ;;
+  esac
+  case "$world" in
+    rabbit-other-login|rabbit-no-author) diagnostic='has a missing or different reply' ;;
+  esac
+  jq --argjson closed "$closed" --arg suffix "$suffix" --arg reply "$prior_reply" --arg world "$world" '
+    .data.repository.pullRequest |= (
+      if $world == "rabbit-no-author" then .author = null else . end |
+      .reviewThreads.nodes[0] |= (
+        .isResolved = $closed | .resolvedBy = (if $closed then {login:"worker-account"} else null end) |
+        '"$edit"' |
+        if $reply == "" then . else
+          .comments.totalCount = 2 | .comments.nodes +=
+            [{id:"earlier_reply",body:$reply,author:{login:"worker-account",__typename:"User"}}]
+        end
+      )
+    )' "$src/threads" > "$fx/threads"
+
+  if [ "$world" = long-reply ]; then
+    jq '.data.repository.pullRequest.reviewThreads.nodes[0].comments.totalCount = 3' "$fx/threads" > "$fx/next"
+    mv "$fx/next" "$fx/threads"
+    jq '{data:{node:(.data.repository.pullRequest.reviewThreads.nodes[0] |
+      .comments.pageInfo = {hasNextPage:false,endCursor:null} | .comments.nodes +=
+      [{id:"later_comment",body:"A follow-up finding.",author:{login:"coderabbitai",__typename:"Bot"}}])}}' \
+      "$fx/threads" > "$fx/thread-comments"
+  fi
+
+  case "$world" in
+    rabbit|rabbit-other-login|rabbit-no-author|rabbit-race)
+      ready_is "$world before author reply" 1 'not-ready threads: resolved thread thread_A has a missing or different reply' "reply-$world"
+      [ ! -e "$fx/review-events" ] || got="${got:+$got; }$world: readiness wrote to the thread" ;;
+  esac
+  finding_worker "reply-$world" --resolve
+  if [[ "$W_RC" != "$want_rc" || "$(cat "$fx/review-events" 2>/dev/null)" != "$expected_events" ]]; then
+    got="${got:+$got; }$world: resolution rc $W_RC, '$W_OUT', or unexpected events"
+  fi
+  if [ -n "$diagnostic" ] && [ "$W_OUT" != "not-ready threads: resolved thread thread_A $diagnostic" ]; then
+    got="${got:+$got; }$world: resolution reported '$W_OUT' instead of '$diagnostic'"
+  fi
+  if [ "$want_rc" = 0 ]; then
+    jq -e --arg body "$body" --arg world "$world" '.data.repository.pullRequest.reviewThreads.nodes[0] |
+      .isResolved and .comments.totalCount == 2 and .comments.nodes[1].body == $body and
+      .comments.nodes[1].author.login == "worker-account" and
+      ($world != "rabbit" or .resolvedBy.login == "review-bot[bot]")' >/dev/null "$fx/threads" ||
+      got="${got:+$got; }$world: exact reply or closed state missing"
+    ready_is "$world after reply" 0 "ready $HEADNOW" "reply-$world"
+    finding_worker "reply-$world" --resolve
+    [[ "$W_RC" == 0 && "$(cat "$fx/review-events" 2>/dev/null)" == "$expected_events" ]] ||
+      got="${got:+$got; }$world: retry was refused or wrote again"
+  elif [ -n "$diagnostic" ]; then
+    ready_is "$world" 1 "not-ready threads: resolved thread thread_A $diagnostic" "reply-$world"
+  fi
+  ready_reset
+done
+if [ -z "$got" ]; then
+  pass 'review replies match the verified disposition'
+else
+  fail 'review replies match the verified disposition' 'exact replies, safe retries and distinct refusal reasons' "$got"
+fi
+got="$findings_got"
 
 got=""
 serve f-followups
@@ -4760,10 +5028,6 @@ guidance_missing() {
          grep -qF 'after the run ends, preserving their timestamps, order and outcomes' <<< "$loop"; }; then
     printf 'loop: journal outside both active checkouts\n'
   fi
-  if ! grep -qF 'Before asking the worker to reply, verify that the disposition commit fixes each bot finding eligible for an automatic reply. Clarify any disposition that leaves the fix in doubt before invoking the write.' \
-       <<< "${review//$'\n'/ }"; then
-    printf 'review: confirm the fix before replying\n'
-  fi
   if ! { grep -qF 'demonstrable incorrect result' <<< "$review" &&
          grep -qF 'in the current round with a regression test' <<< "$review" &&
          grep -qF 'Do not open a round solely for that LOW.' <<< "$review" &&
@@ -4821,8 +5085,6 @@ guidance_rule() {
   fi
 }
 
-guidance_rule 'auto replies require a confirmed fix in the review act' 'review: confirm the fix before replying' \
-  '/^Before asking the worker to reply, verify that the disposition commit fixes each bot finding$/,/^invoking the write\.$/d'
 guidance_rule 'a behavioral LOW alone does not start a review round' 'review: behavioral LOW in the current round' \
   's/Do not open a round solely for that LOW\./Open a round solely for that LOW./'
 guidance_rule 'the F6 union requires preserving both sides' 'conflict: bounded F6 union' \
@@ -4939,7 +5201,7 @@ if [ -s "$review_procedure" ]; then
   got="$(
     scope_case delta "${delta_case[@]}"
     scope_case integrate 1 "integrated $A" $'gh\nhead\nstatus\nfetch\nhead\nmerge\nhead'
-    scope_case updated 0 "$A"$'\n'"base=$B — previous round — integration merges: $A" $'gh\nhead\nstatus\nscope'
+    scope_case updated 0 "$A"$'\n'"base=$B — previous round — integration merges: $A"$'\n'"review-junction $A <result>" $'gh\nhead\nstatus\nscope'
     scope_case conflict 1 '' $'gh\nhead\nstatus\nfetch\nhead\nmerge'
     scope_case dirty_conflict 1 '' $'gh\nhead\nstatus'
     scope_case dirty_mergeable 1 '' $'gh\nhead\nstatus'
@@ -4973,21 +5235,38 @@ fi
 review_integration_briefing() (
   set -e
   local repo="$BOX/review-integration" mission=20260101-fixture-review
-  local mission_dir="$H/$mission" reviewed upstream junction later_junction published scope diff
+  local mission_dir="$H/$mission" reviewed upstream junction later_junction published scope boot diff
+  local RR_REAL="$repo" got="" current head first second
+  local briefing_errors
   mkdir -p "$repo/$mission_dir" "$repo/.sdd"
   cd "$repo"
   git init -qb main
   git config user.email fixture@example.com
   git config user.name Fixture
   printf 'PROJECT_NAME=fixture\nDEFAULT_BRANCH=main\nTEST_CMD=true\nJIRA_ENABLED=false\n' > .sdd/config.sh
+  lot_mission "$repo" "$mission" fixture L1 mission humano-2099-01-01
+  sed -i '/^## Decis.* do grill/,/^## / { /^## Decis.* do grill/d; /^## /!d; }' "$mission_dir/00-missao.md"
   git add . && git commit -qm fork
   reviewed="$(git rev-parse HEAD)"
+
+  gh() {
+    [ "$*" = "pr view $PRN --json state,headRefOid,mergeable,baseRefName" ] || return 9
+    printf '{"state":"OPEN","headRefOid":"%s","mergeable":"MERGEABLE","baseRefName":"main"}\n' "$published"
+  }
+  sdd() { "$ROOT/bin/sdd" "$@"; }
+  # shellcheck disable=SC1090 # Exercise the same review procedure with the real scope reader.
+  . "$review_procedure"
+  published="$reviewed"
+  scope="$(review_scope "$PRN" "$mission")"
+  [ "$scope" = "$published"$'\n''full — no earlier round' ] || got="initial briefing: $scope"
+
   git commit -qm 'official change' --allow-empty
   upstream="$(git rev-parse HEAD)"
   git update-ref refs/remotes/origin/main "$upstream"
   git switch -qc mission "$reviewed"
-  printf -- '---\nreviewed_head: %s\n---\n' "$reviewed" > "$mission_dir/40-review-r1.md"
-  git add . && git commit -qm 'review r1'
+  round "$mission_dir/40-review-r9.md" -
+  round "$mission_dir/40-review-r10.md" "$reviewed"
+  git add . && git commit -qm 'review r10'
   git merge --no-ff -qm 'integrate official base' "$upstream"
   junction="$(git rev-parse HEAD)"
   git switch -q main
@@ -4997,33 +5276,176 @@ review_integration_briefing() (
   git switch -q mission
   git merge --no-ff -qm 'integrate official base again' "$upstream"
   later_junction="$(git rev-parse HEAD)"
-  git commit -qm 'mission change after integration' --allow-empty
-  published="$(git rev-parse HEAD)"
+  published="$later_junction"
 
-  gh() {
-    [ "$*" = "pr view $PRN --json state,headRefOid,mergeable,baseRefName" ] || return 9
-    printf '{"state":"OPEN","headRefOid":"%s","mergeable":"MERGEABLE","baseRefName":"main"}\n' "$published"
-  }
-  sdd() { "$ROOT/bin/sdd" "$@"; }
-  # shellcheck disable=SC1090 # Exercise the same review procedure with the real scope reader.
-  . "$review_procedure"
+  first="review-junction $junction"
+  second="review-junction $later_junction"
   scope="$(review_scope "$PRN" "$mission")"
   diff="$(git show --remerge-diff --format= "$junction" "$later_junction")"
   if [ -z "$diff" ] &&
-    [[ "$scope" == "$published"$'\n'"base=$reviewed — 40-review-r1.md "*"integration merges: $junction $later_junction" ]] &&
-    grep -qF 'git show --remerge-diff <merge>' <<< "$rsec" &&
-    grep -qF 'including an empty diff' <<< "$rsec" &&
-    grep -qF 'record the scope, the junction SHAs and their results in the round' <<< "$rsec"; then
-    printf 'published head, delta, junctions and round instructions\n'
+     [[ "$scope" == "$published"$'\n'"base=$reviewed — 40-review-r10.md "*"integration merges: $junction $later_junction"* ]] &&
+     grep -qF 'git show --remerge-diff <merge>' <<< "$rsec" &&
+     grep -qF 'including an empty diff' <<< "$rsec" &&
+     grep -qF 'record the scope, the junction SHAs and their results in the round' <<< "$rsec"; then
+    printf 'briefing checked\n'
   else
-    printf 'scope: %s; junctions: %s; briefing: %s\n' "$scope" "$junction $later_junction" "$(grep -F 'remerge-diff' <<< "$rsec" || true)"
+    got="$got; original briefing contract: $scope"
+  fi
+  if [ -n "$diff" ] ||
+     [[ "$scope" != "$published"$'\n'"base=$reviewed — 40-review-r10.md "*"integration merges: $junction $later_junction"$'\n'"$first <result>"$'\n'"$second <result>" ]]; then
+    got="$got; delta briefing: $scope"
+  fi
+  boot="$(sdd boot "$mission" REVIEW)"
+  if ! grep -qxF "$first <result>" <<< "$boot" || ! grep -qxF "$second <result>" <<< "$boot" ||
+     ! grep -qxF "git show --remerge-diff $junction" <<< "$boot" ||
+     ! grep -qxF "git show --remerge-diff $later_junction" <<< "$boot"; then
+    got="$got; runner briefing omitted a junction or its record"
+  fi
+
+  current="$mission_dir/40-review-r11.md"
+  publish_round() {
+    local world="$1" missing="$2"
+    shift 2
+    round "$current" "$published"
+    printf '\n%s\n' "$@" >> "$current"
+    git add . && git commit -qm "$world"
+    head="$(git rev-parse HEAD)"
+    serve "$world" "$head"
+    if [ -n "$missing" ]; then
+      ready_is "$world" 1 "not-ready review: missing result for integration junction $missing" "$world" "$mission_dir"
+    else
+      ready_is "$world" 0 "ready $head" "$world" "$mission_dir"
+    fi
+  }
+
+  briefing_errors="$got"
+  got=""
+  publish_round junctions-commented "$later_junction" "$first inspected" '  <!-- example' "$second empty diff" '-->'
+  publish_round junctions-commented-inline "$later_junction" "$first inspected" "$second <!-- empty diff -->"
+  publish_round junctions-commented-inline-multiline "$later_junction" "$first inspected" "$second <!-- empty diff" '-->'
+  publish_round junctions-commented-suffix "$later_junction" "$first inspected" "<!-- example -->$second empty diff"
+  publish_round junctions-unclosed-comment "$later_junction" "$first inspected" '<!-- example --> <!-- draft' "$second empty diff"
+  publish_round junctions-active-after-comment '' "$first inspected" '~~~text' '<!--' '~~~' \
+    '<!-- example' '~~~' '-->' "$second <!-- note --> empty diff"
+  printf '%s\n' "${got:-checked}"
+
+  got=""
+  publish_round junctions-portuguese-placeholder "$later_junction" "$first inspected" "$second <resultado>"
+  publish_round junctions-commented-placeholder "$later_junction" "$first inspected" "$second <result> <!-- replace this -->"
+  printf '%s\n' "${got:-checked}"
+
+  got=""
+  publish_round junctions-inline-code '' 'The review checked the literal `<!--` delimiter.' \
+    "$first inspected" "$second empty diff"
+  publish_round junctions-inline-code-wide '' '``` ` <!-- ```' "$first inspected" "$second empty diff"
+  publish_round junctions-inline-comment "$later_junction" "$first inspected" \
+    'The review quoted `<!--` here. <!-- draft'$'\n'"$second empty diff"$'\n''-->'
+  printf '%s\n' "${got:-checked}"
+
+  got=""
+  publish_round junctions-multiline-code '' 'The review checked the literal `<!--'$'\n''in HTML` delimiter.' \
+    "$first inspected" "$second empty diff"
+  publish_round junctions-multiline-example "$later_junction" "$first inspected" \
+    'Example: `'$'\n'"$second empty diff"$'\n''` (still pending).'
+  printf '%s\n' "${got:-checked}"
+
+  got=""
+  publish_round junctions-after-list-fence '' "$first inspected" $'1. ```bash\n   git show --remerge-diff HEAD\n   ```' \
+    "$second empty diff"
+  publish_round junctions-example-after-list-fence "$later_junction" "$first inspected" \
+    $'1. ```bash\n   git show --remerge-diff HEAD\n   ```' 'Example:' '```' "$second empty diff" '```'
+  printf '%s\n' "${got:-checked}"
+
+  got="$briefing_errors"
+  publish_round junctions-complete '' "$first inspected" "$second empty diff"
+  publish_round junctions-first-missing "$junction" "$second empty diff"
+  publish_round junctions-head-only "$later_junction" "$first inspected"
+  publish_round junctions-blank "$later_junction" "$first inspected" "$second   "
+  publish_round junctions-placeholder "$later_junction" "$first inspected" "$second <result>"
+  publish_round junctions-duplicate "$later_junction" "$first inspected" "$first again"
+  publish_round junctions-abbreviated "$later_junction" "$first inspected" "review-junction ${later_junction:0:12} inspected"
+  publish_round junctions-fenced "$later_junction" "$first inspected" '~~~text' "$second empty diff" '~~~'
+  printf '\n%s empty diff\n' "$second" >> "$mission_dir/40-review-r10.md"
+  publish_round junctions-older-report "$later_junction" "$first inspected"
+  publish_round junctions-restored '' "$first inspected" "$second empty diff"
+
+  git update-ref -d refs/remotes/origin/main "$upstream"
+  ready_is 'unavailable official history' 1 'not-ready review: cannot verify the integration junctions' junctions-restored "$mission_dir"
+  git update-ref refs/remotes/origin/main "$upstream"
+
+  published="$head"
+  scope="$(review_scope "$PRN" "$mission")"
+  if [[ "$scope" != "$published"$'\n'"base=$later_junction — 40-review-r11.md "* || "$scope" == *$'\n'review-junction* ]]; then
+    got="$got; no-junction briefing: $scope"
+  fi
+  current="$mission_dir/40-review-r12.md"
+  publish_round junctions-linear ''
+
+  git switch -qc foreign "$reviewed"
+  git commit --allow-empty -qm 'foreign change'
+  git switch -q mission
+  git merge --no-ff -qm 'integrate foreign branch' foreign
+  published="$(git rev-parse HEAD)"
+  scope="$(review_scope "$PRN" "$mission")"
+  if [[ "$scope" != "$published"$'\nfull — merge '*" is outside origin/main after 40-review-r12.md" ]]; then
+    got="$got; full briefing after foreign merge: $scope"
+  fi
+  current="$mission_dir/40-review-r13.md"
+  publish_round junctions-full ''
+
+  if [ -z "$got" ]; then
+    printf 'checked\n'
+  else
+    printf '%s\n' "$got"
   fi
 )
-got="$(review_integration_briefing)"
-if [ "$got" = 'published head, delta, junctions and round instructions' ]; then
+got="$(review_integration_briefing)"; briefing_rc=$?
+if [[ "$got" == 'briefing checked'$'\n'* ]]; then
   pass 'review briefing names the integration commits'
+  got="${got#*$'\n'}"
 else
   fail 'review briefing names the integration commits' 'published head, delta, junctions and round instructions' "$got"
+fi
+commented_result="${got%%$'\n'*}"
+got="${got#*$'\n'}"
+placeholder_result="${got%%$'\n'*}"
+got="${got#*$'\n'}"
+inline_result="${got%%$'\n'*}"
+got="${got#*$'\n'}"
+multiline_result="${got%%$'\n'*}"
+got="${got#*$'\n'}"
+list_result="${got%%$'\n'*}"
+got="${got#*$'\n'}"
+if [ "$briefing_rc" = 0 ] && [ "$commented_result" = checked ]; then
+  pass 'junction readiness ignores commented evidence'
+else
+  fail 'junction readiness ignores commented evidence' 'only active results satisfy the junction' "$commented_result"
+fi
+if [ "$briefing_rc" = 0 ] && [ "$placeholder_result" = checked ]; then
+  pass 'junction readiness rejects unfilled results'
+else
+  fail 'junction readiness rejects unfilled results' 'both template placeholders leave the junction pending' "$placeholder_result"
+fi
+if [ "$briefing_rc" = 0 ] && [ "$inline_result" = checked ]; then
+  pass 'junction readiness preserves inline code'
+else
+  fail 'junction readiness preserves inline code' 'literal delimiters preserve active results and real comments hide them' "$inline_result"
+fi
+if [ "$briefing_rc" = 0 ] && [ "$multiline_result" = checked ]; then
+  pass 'junction readiness distinguishes multiline code'
+else
+  fail 'junction readiness distinguishes multiline code' 'a record counts only in its own paragraph, outside fences' "$multiline_result"
+fi
+if [ "$briefing_rc" = 0 ] && [ "$list_result" = checked ]; then
+  pass 'junction readiness respects fences in lists'
+else
+  fail 'junction readiness respects fences in lists' 'the indented end of a list fence never opens another one' "$list_result"
+fi
+if [ "$briefing_rc" = 0 ] && [ "$got" = checked ]; then
+  pass 'delta readiness requires every reviewed junction'
+else
+  fail 'delta readiness requires every reviewed junction' \
+    'both briefings deliver the two SHAs; readiness requires each result at the published round' "$got"
 fi
 
 # R16: exercise the exact approval, review and merge blocks with local Git and a recording gh.

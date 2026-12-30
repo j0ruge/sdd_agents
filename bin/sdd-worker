@@ -14,6 +14,7 @@
 #   budget     what the campaign spent against its two ceilings
 #   next       the next act of the campaign
 #   pr-grill   render the grill choices committed in the mission
+#   codex-wait  wait for the Codex review of one pull request head
 #   pr-ready   whether a pull request meets the owner's bar on its head sha
 #   review-ci  test the published review head and record local/ci on that sha
 #   review-findings  inventory review findings and resolve verified bot threads
@@ -43,6 +44,8 @@ LOT_ACTS=(plan)
 # The one author whose receipt counts for pr-ready: anybody can comment on a pull request of a
 # public repo, and a receipt somebody pasted is not a review.
 CODEX_LOGIN='chatgpt-codex-connector[bot]'
+# Only codex-wait gives the shared GitHub readers a deadline.
+GH_DEADLINE=0
 
 usage() {
   cat >&2 <<'USAGE'
@@ -65,6 +68,8 @@ usage: sdd-worker <verb> <args>
                                                (EXEC requires its selected model)
   next     <campaign-dir>                      the next act of the campaign
   pr-grill <mission-dir>                       render the committed grill choices for the PR body
+  codex-wait <mission-dir> <pr> [--request <head> <unix-seconds>]
+                                               wait for the Codex receipt on the requested head
   pr-ready <mission-dir> <pr>                  whether the pull request is ready on its head sha
   review-suite <mission-dir> <head>            run TEST_CMD before review and print the green suite note
   review-ci <mission-dir> <pr>                 run TEST_CMD and publish local/ci for the PR head
@@ -1550,16 +1555,26 @@ round_missing() {
 # gh_at <root> <args...> — gh run at <root>, the checkout gh infers the repository from; its stdout
 # PUBLISHED in GH_OUT and its rc in GH_RC. Returns 1 when gh failed. Called, never substituted.
 gh_at() {
-  local root="$1"
+  local root="$1" now
+  local -a limit=()
   shift
-  GH_RC=0
-  GH_OUT="$(CDPATH='' cd -- "$root" && gh "$@")" || GH_RC=$?
+  GH_RC=0 GH_OUT=''
+  if (( GH_DEADLINE > 0 )); then
+    now="$(date +%s)" || { GH_RC=$?; return 1; }
+    if (( now >= GH_DEADLINE )); then GH_RC=124; return 1; fi
+    limit=(timeout -k 1 "$((GH_DEADLINE - now))")
+  fi
+  GH_OUT="$(CDPATH='' cd -- "$root" && "${limit[@]}" gh "$@")" || GH_RC=$?
   [ "$GH_RC" -eq 0 ]
 }
 
 # gh_unread <what> — the stderr line for an answer gh did not give. The caller leaves rc 3 and
 # nothing on stdout: an answer that was not read is never ready, nor a not-ready to set out to fix.
 gh_unread() {
+  local now
+  if (( GH_DEADLINE > 0 )) && now="$(date +%s)" && (( now >= GH_DEADLINE )); then
+    return 0
+  fi
   printf 'sdd-worker: %s — no item is named: an answer that was not read is never ready\n' "$1" >&2
 }
 
@@ -1877,21 +1892,37 @@ review_round_text() {
   git -C "$1" show "$2:$prefix${3##*/}" 2>/dev/null
 }
 
-review_dispositions() {
-  awk '
+# A record counts only in its own paragraph, outside fences and comment blocks: inline code and
+# mid-line comments cannot cross a paragraph, so no inline Markdown is parsed here.
+# shortcut: only column-1 fences count, as an indented one may close a list fence; upgrade on a real misread.
+review_evidence_lines() {
+  awk -v prefix="$2 " '
+    BEGIN { open = 1 }
     {
       text = $0
-      sub(/^ ? ? ?/, "", text)
-      if (match(text, /^(```+|~~~+)/)) {
+      if (!comment && match(text, /^(```+|~~~+)/)) {
         mark = substr(text, 1, 1)
-        if (!width) { fence = mark; width = RLENGTH; next }
-        if (mark == fence && RLENGTH >= width && substr(text, RLENGTH + 1) ~ /^[ \t]*$/) {
-          width = 0; next
+        tail = substr(text, RLENGTH + 1)
+        if (!width && (mark == "~" || tail !~ /`/)) { fence = mark; width = RLENGTH; next }
+        if (width && mark == fence && RLENGTH >= width && tail ~ /^[ \t\r]*$/) {
+          width = 0; open = 1; next
         }
       }
+      if (width) next
+      if (comment || text ~ /^ *<!--/) {
+        sub(/.*<!--/, "", text)
+        comment = text !~ /-->/
+        open = 1
+        next
+      }
+      if (open && index($0, prefix) == 1) { print; next }
+      open = text ~ /^([ \t\r]*$|#)/
     }
-    !width && /^review-disposition / { print }
   ' <<< "$1"
+}
+
+review_dispositions() {
+  review_evidence_lines "$1" review-disposition
 }
 
 # A published disposition remains evidence that the worker handled the thread.
@@ -1915,17 +1946,28 @@ review_claim_ids() {
     jq -Rn 'reduce inputs as $line ({thread:{},comment:{}}; ($line | split(" ")) as [$kind,$id] | .[$kind][$id] = true)'
 }
 
-review_disposition_commit() {
-  local root="$1" head="$2" dispositions="$3" record="$4" kind id fingerprint line sha reason
+# Return the verified outcome, commit and fingerprint, or the missing proof on failure.
+review_disposition_proof() {
+  local root="$1" head="$2" dispositions="$3" record="$4" kind id fingerprint claims line outcome sha reason
   read -r kind id fingerprint <<< "$(jq -r '[.kind, .id, .fingerprint] | @tsv' <<< "$record")"
-  line="$(awk -v k="$kind" -v id="$id" -v hash="$fingerprint" \
-    '$2 == k && $3 == id && $4 == hash { print }' <<< "$dispositions")" || return 1
-  [[ "$line" != *$'\n'* ]] || return 1
-  read -r _ _ _ _ sha reason <<< "$line"
-  [[ "$sha" =~ ^[a-f0-9]{40}$ && -n "$reason" ]] || return 1
-  [ "$(git -C "$root" cat-file -t "$sha" 2>/dev/null)" = commit ] &&
-    git -C "$root" merge-base --is-ancestor "$sha" "$head" || return 1
-  printf '%s\n' "$sha"
+  claims="$(awk -v k="$kind" -v id="$id" '$2 == k && $3 == id' <<< "$dispositions")" || return 3
+  if [ -z "$claims" ]; then printf 'has no disposition\n'; return 1; fi
+  line="$(awk -v hash="$fingerprint" '$4 == hash' <<< "$claims")" || return 3
+  if [ -z "$line" ]; then printf 'has a disposition with a different fingerprint\n'; return 1; fi
+  if [[ "$line" == *$'\n'* ]]; then printf 'has an ambiguous disposition\n'; return 1; fi
+  read -r _ _ _ _ outcome reason <<< "$line"
+  case "$outcome" in
+    fixed|deferred|rejected) read -r sha reason <<< "$reason" ;;
+    *) sha="$outcome"; outcome=fixed ;;
+  esac
+  if ! [[ "$sha" =~ ^[a-f0-9]{40}$ && -n "$reason" ]]; then
+    printf 'has an invalid disposition\n'; return 1
+  fi
+  if [ "$(git -C "$root" cat-file -t "$sha" 2>/dev/null)" != commit ] ||
+     ! git -C "$root" merge-base --is-ancestor "$sha" "$head"; then
+    printf 'has an unverified evidence commit\n'; return 1
+  fi
+  printf '%s %s %s\n' "$outcome" "$sha" "$fingerprint"
 }
 
 review_historical_claims() {
@@ -1949,40 +1991,47 @@ review_followup_positions() {
   fi
 }
 
-review_resolved_proof() {
-  local root="$1" head="$2" dispositions="$3" record="$4" sha body
-  sha="$(review_disposition_commit "$root" "$head" "$dispositions" "$record")" &&
-    body="$(review_reply_body "$sha" "$record")" &&
-    jq -e --arg body "$body" '
-      .comments.totalCount == 1 or (.comments.totalCount >= 2 and .comments.nodes[1].body == $body)
-    ' >/dev/null <<< "$record"
-}
-
-# A terminal acknowledgment can recover the exact earlier finding for an already resolved thread.
+# Strip only a known terminal acknowledgment from an already resolved CodeRabbit thread.
 review_acknowledged_finding() {
   jq -ce '
+    select(.isResolved and .comments.nodes[0].author == {login:"coderabbitai",__typename:"Bot"}) |
     .comments.nodes[1].author.login as $login |
-    select(.isResolved and .comments.totalCount >= 2 and
-           .comments.nodes[0].author == {login:"coderabbitai",__typename:"Bot"} and
-           .comments.nodes[1].author.__typename == "User" and ($login | type == "string")) |
+    select(.comments.totalCount == 1 or
+           (.comments.nodes[1].author.__typename == "User" and ($login | type == "string"))) |
     (.comments.nodes[0].body |
       match("\n\n✅ Addressed in commits [0-9a-f]{7,40} to [0-9a-f]{7,40}$").string //
-      ("\n\n✅ Confirmed as addressed by @" + $login)) as $suffix |
+      (if $login != null then "\n\n✅ Confirmed as addressed by @" + $login else empty end)) as $suffix |
     select(.comments.nodes[0].body | endswith($suffix)) |
     .comments.nodes[0].body |= rtrimstr($suffix)
   ' <<< "$1"
 }
 
+review_thread_disposition() {
+  local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" record="$6" proof original rc
+  proof="$(review_disposition_proof "$root" "$head" "$dispositions" "$record")" && {
+    printf '%s\n' "$proof"; return 0
+  }
+  rc=$?
+  if [ "$proof" = 'has a disposition with a different fingerprint' ] &&
+     original="$(review_acknowledged_finding "$record")"; then
+    original="$(review_finding_record "$root" "$repo" "$pr" thread "$original")" || return 3
+    review_disposition_proof "$root" "$head" "$dispositions" "$original"
+    return $?
+  fi
+  printf '%s\n' "$proof"
+  return "$rc"
+}
+
 review_findings_ready() {
-  local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" dir="$6" request items item record id open total original
-  local claims missing_comment history="${7:-}"
+  local root="$1" repo="$2" pr="$3" head="$4" dispositions="$5" dir="$6" request items item record id open total
+  local claims missing_comment proof body fingerprint recovered rc history="${7:-}"
   local followups followup thread_without_author login=""
   request="$(jq -r '[.[] | select(.activeRequest)][0] | if . == null then "" else "\(.author) (review \(.id))" end' <<< "$GH_REVIEWS")"
   if [ -n "$request" ]; then printf 'not-ready findings: changes requested by %s\n' "$request"; return 1; fi
   items="$(jq -c '.[] | select(.finding)' <<< "$GH_REVIEWS")"
   while IFS= read -r item && [ -n "$item" ]; do
     record="$(review_finding_record "$root" "$repo" "$pr" review "$item")" || return 3
-    if ! jq -e '.actor == "Bot"' >/dev/null <<< "$record" || ! review_disposition_commit "$root" "$head" "$dispositions" "$record" >/dev/null; then
+    if ! jq -e '.actor == "Bot"' >/dev/null <<< "$record" || ! review_disposition_proof "$root" "$head" "$dispositions" "$record" >/dev/null; then
       id="$(jq -r .id <<< "$record")"
       printf 'not-ready findings: review %s has no verified disposition\n' "$id"; return 1
     fi
@@ -2010,17 +2059,27 @@ review_findings_ready() {
       $claims.thread[.id] or $history.thread[.id] or
       any(.comments.nodes[]?; $claims.comment[.id] or $history.comment[.id]) or
       (.comments.totalCount > 2 and
-        (.comments.nodes[1].body | test("^Fixed in [a-f0-9]{40} \\(finding [a-f0-9]{40}\\)\\.\\s*$")))
+        (.comments.nodes[1].body | test("^(Fixed|Deferred|Rejected) in [a-f0-9]{40} \\(finding [a-f0-9]{40}\\)\\.\\s*$")))
     ))')" || return 3
   while IFS= read -r item && [ -n "$item" ]; do
     record="$(review_finding_record "$root" "$repo" "$pr" thread "$item")" || return 3
     id="$(jq -r .id <<< "$record")"
-    if ! review_resolved_proof "$root" "$head" "$dispositions" "$record"; then
-      if ! original="$(review_acknowledged_finding "$item")" ||
-         ! original="$(review_finding_record "$root" "$repo" "$pr" thread "$original")" ||
-         ! review_resolved_proof "$root" "$head" "$dispositions" "$original"; then
-        printf 'not-ready threads: resolved thread %s changed after its disposition\n' "$id"; return 1
-      fi
+    if proof="$(review_thread_disposition "$root" "$repo" "$pr" "$head" "$dispositions" "$record")"; then
+      body="$(review_reply_body "$proof")"
+    else
+      rc=$?
+      [ "$rc" = 1 ] || return "$rc"
+      printf 'not-ready threads: resolved thread %s %s\n' "$id" "$proof"; return 1
+    fi
+    fingerprint="$(jq -r .fingerprint <<< "$record")" || return 3
+    recovered=false
+    if [ "${proof##* }" != "$fingerprint" ]; then recovered=true; fi
+    if ! jq -e --arg body "$body" --argjson recovered "$recovered" '
+      (.comments.totalCount == 1 and ($recovered | not)) or .comments.nodes[1].body == $body
+    ' >/dev/null <<< "$record"; then
+      printf 'not-ready threads: resolved thread %s has a missing or different reply\n' "$id"; return 1
+    fi
+    if [ "$recovered" = true ]; then
       if [ -z "$login" ]; then login="$(review_reply_login "$root")" || return $?; fi
       if ! jq -e --arg login "$login" '.comments.nodes[1].author.login == $login' >/dev/null <<< "$item"; then
         printf 'not-ready threads: resolved thread %s has no verified worker reply\n' "$id"; return 1
@@ -2036,7 +2095,7 @@ review_findings_ready() {
     fi
     while IFS= read -r followup; do
       if ! jq -e '.author.__typename == "Bot"' >/dev/null <<< "$followup" ||
-         ! review_disposition_commit "$root" "$head" "$dispositions" "$followup" >/dev/null; then
+         ! review_disposition_proof "$root" "$head" "$dispositions" "$followup" >/dev/null; then
         printf 'not-ready threads: comment %s in resolved thread %s has no verified bot disposition\n' \
           "$(jq -r .id <<< "$followup")" "$id"; return 1
       fi
@@ -2053,7 +2112,9 @@ review_findings_ready() {
 }
 
 review_reply_body() {
-  printf 'Fixed in %s (finding %s).\n' "$1" "$(jq -r .fingerprint <<< "$2")"
+  local outcome sha fingerprint
+  read -r outcome sha fingerprint <<< "$1"
+  printf '%s in %s (finding %s).\n' "${outcome^}" "$sha" "$fingerprint"
 }
 
 review_reply_login() {
@@ -2086,9 +2147,8 @@ review_pr_still_open() {
 }
 
 review_resolve_thread() {
-  local root="$1" repo="$2" pr="$3" head="$4" login="$5" record="$6" sha="$7" id closed body stage
+  local root="$1" repo="$2" pr="$3" head="$4" login="$5" record="$6" body="$7" id closed stage
   read -r id closed <<< "$(jq -r '[.id,.isResolved] | @tsv' <<< "$record")"
-  body="$(review_reply_body "$sha" "$record")"
   if [ "$closed" = true ]; then
     [ "$login" = "$GH_PR_AUTHOR" ] || return 0
     gh_review_threads "$root" "$repo" "$pr" || return $?
@@ -2136,7 +2196,7 @@ review_resolve_thread() {
 cmd_review_findings() {
   { [ "$#" -eq 2 ] || { [ "$#" -eq 3 ] && [ "$3" = --resolve ]; }; } &&
     [ -d "$1" ] && [[ "$2" =~ ^[1-9][0-9]*$ ]] || { usage; return 2; }
-  local dir="$1" pr="$2" root head state repo round round_text dispositions history items item record sha login=""
+  local dir="$1" pr="$2" root head state repo round round_text dispositions history items item record proof body login=""
   repo_root "$dir" root
   if [ -z "$root" ]; then printf 'sdd-worker: review findings require a git checkout\n' >&2; return 1; fi
   gh_pr_snapshot "$root" "$pr" || return $?
@@ -2180,9 +2240,10 @@ cmd_review_findings() {
         ($bot.login | test("^[A-Za-z0-9_-]+(\\[bot\\])?$")) and $bot.login != $author
        else .comments.totalCount <= 2 end)
     ' >/dev/null <<< "$record" ||
-       ! sha="$(review_disposition_commit "$root" "$head" "$dispositions" "$record")"; then continue; fi
+       ! proof="$(review_thread_disposition "$root" "$repo" "$pr" "$head" "$dispositions" "$record")"; then continue; fi
     if [ -z "$login" ]; then login="$(review_reply_login "$root")" || return $?; fi
-    review_resolve_thread "$root" "$repo" "$pr" "$head" "$login" "$record" "$sha" || return $?
+    body="$(review_reply_body "$proof")"
+    review_resolve_thread "$root" "$repo" "$pr" "$head" "$login" "$record" "$body" || return $?
   done <<< "$items"
   if [ "$#" -eq 3 ]; then
     review_pr_still_open "$root" "$pr" "$head" || return $?
@@ -2262,6 +2323,131 @@ pr_grill_ready() {
   fi
 }
 
+# Both review consumers select the same receipt. Readiness also requires a clean review.
+codex_receipt_verdict() {
+  local root="$1" repo="$2" pr="$3" head="$4" require_clean="$5" verdict
+  if ! gh_at "$root" api --paginate "repos/$repo/issues/$pr/comments"; then
+    gh_unread "gh api --paginate repos/$repo/issues/$pr/comments failed (rc $GH_RC)"; return 3
+  fi
+  # The pages are arrays, one after the other, as --paginate prints them; a comment of another shape
+  # makes jq fail. The receipt is the newest comment of the bot that CARRIES the marker, chosen before
+  # its payload is parsed: one whose payload does not parse (cut short, or no code_review object) is a
+  # receipt that says nothing — never one to skip, which would let an older receipt decide (achado
+  # #11 of the mission's review r5). A comment of the bot without the marker is no receipt.
+  if ! verdict="$(jq -rn --arg head "$head" --arg login "$CODEX_LOGIN" --argjson require_clean "$require_clean" '
+         [inputs] | if length > 0 and all(.[]; type == "array") then [.[][]] else error("off the contract") end
+         | [.[] | select(.user.login == $login) | .body | select(contains("codex-review-state:v1"))]
+         | last
+         | if . == null then "no receipt of \($login) on the pull request"
+           else (try ([capture("codex-review-state:v1 (?<s>\\{.*\\}) -->")][0].s | fromjson | .code_review) catch null) as $r
+           | if ($r | type) != "object" then "the newest receipt of \($login) does not parse"
+             elif $r.commit_sha != $head then "the newest receipt of \($login) is for \($r.commit_sha), not the head \($head)"
+             elif $r.status != "completed" then "the newest receipt of \($login) is \($r.status), not completed"
+             elif $require_clean and $r.has_unresolved_findings != false then "the newest receipt of \($login) has unresolved findings (\($r.has_unresolved_findings))"
+             else "ok" end end' 2> /dev/null <<< "$GH_OUT")"; then
+    gh_unread "gh api --paginate repos/$repo/issues/$pr/comments answered no pages of comments: '${GH_OUT:0:80}'"
+    return 3
+  fi
+  printf '%s\n' "$verdict"
+}
+
+cmd_codex_wait() {
+  if [ "$#" -ne 2 ]; then
+    [[ "$#" -eq 5 && "$3" == --request && "$4" =~ ^[0-9a-f]{40}$ && "$5" =~ ^[1-9][0-9]{0,11}$ ]] \
+      || { usage; return 2; }
+  fi
+  [ -d "$1" ] && [[ "$2" =~ ^[1-9][0-9]*$ ]] || { usage; return 2; }
+  local dir="${1%/}" pr="$2" expected="${4:-}" requested_at="${5:-}"
+  local root head state now remaining repo='' verdict='' GH_DEADLINE
+  repo_root "$dir" root
+  if [ -z "$root" ]; then
+    printf 'sdd-worker: codex-wait requires a mission directory inside a git checkout\n' >&2
+    return 2
+  fi
+  now="$(date +%s)" || return 3
+  requested_at="${requested_at:-$now}"
+  if (( requested_at > now )); then
+    printf 'sdd-worker: codex-wait request time is in the future\n' >&2
+    return 2
+  fi
+  GH_DEADLINE=$((requested_at + 3600))
+
+  while :; do
+    gh_pr_snapshot "$root" "$pr" || break
+    now="$(date +%s)" || return 3
+    (( now < GH_DEADLINE )) || break
+    read -r head state _ <<< "$PR_SNAPSHOT"
+    case "$state" in
+      OPEN|CLOSED|MERGED) ;;
+      *) gh_unread "gh pr view $pr answered an unknown pull request state"; return 3 ;;
+    esac
+    expected="${expected:-$head}"
+    if [ "$head" != "$expected" ] || [ "$state" != OPEN ]; then
+      printf 'stale-head %s %s\n' "$head" "$state"
+      return 1
+    fi
+    # The snapshot at the top of this iteration revalidates any completed receipt just read.
+    if [ "$verdict" = ok ]; then
+      printf 'receipt %s\n' "$expected"
+      return 0
+    fi
+    if [ -z "$repo" ]; then
+      gh_repository "$root" || break
+      repo="$GH_OUT"
+    fi
+    verdict="$(codex_receipt_verdict "$root" "$repo" "$pr" "$expected" false)" || break
+    if [ "$verdict" != ok ]; then
+      now="$(date +%s)" || return 3
+      remaining=$((GH_DEADLINE - now))
+      if (( remaining > 0 )); then
+        sleep "$(( remaining < 30 ? remaining : 30 ))" || return $?
+      fi
+    fi
+  done
+  now="$(date +%s)" || return 3
+  if (( now < GH_DEADLINE )); then return 3; fi
+  printf 'no-receipt\n'
+  return 1
+}
+
+review_junctions_ready() {
+  local root="$1" reviewed="$2" prefix="$3" round="$4" text="$5"
+  local worker_path scope integrations results junction
+  local -a junctions
+  worker_path="$(readlink -f -- "${BASH_SOURCE[0]}")" || return 1
+  if ! scope="$(
+    CDPATH='' cd -- "$root" || return 1
+    "${worker_path%/*}/sdd" _review-base-at "$reviewed" "$prefix" "$round"
+  )" || [[ "$scope" == *$'\n'* ]] ||
+     ! [[ "$scope" =~ ^(full|base=([0-9a-f]{40}|[0-9a-f]{64}))\ —\  ]]; then
+    printf 'not-ready review: cannot verify the integration junctions for %s\n' "$round"
+    return 1
+  fi
+  [[ "$scope" == base=*' — integration merges: '* ]] || return 0
+  integrations="${scope##* — integration merges: }"
+  if ! [[ "$integrations" =~ ^[0-9a-f]{40,64}(\ [0-9a-f]{40,64})*$ ]]; then
+    printf 'not-ready review: invalid integration junctions for %s\n' "$round"
+    return 1
+  fi
+  IFS=' ' read -r -a junctions <<< "$integrations"
+  results="$(review_evidence_lines "$text" review-junction | awk '
+    NF >= 3 {
+      sha = $2
+      sub(/^review-junction[ \t]+[^ \t]+[ \t]+/, "")
+      sub(/[ \t]*<!--.*-->/, "")
+      sub(/[ \t]*<!--.*/, "")
+      sub(/[ \t\r]+$/, "")
+      if ($0 != "" && $0 != "<result>" && $0 != "<resultado>") print sha
+    }
+  ')" || return 1
+  for junction in "${junctions[@]}"; do
+    if ! grep -Fqx -- "$junction" <<< "$results"; then
+      printf 'not-ready review: missing result for integration junction %s in %s\n' "$junction" "$round"
+      return 1
+    fi
+  done
+}
+
 # pr-ready <mission-dir> <pr> — whether pull request <pr> meets the owner's bar on its head sha:
 # `ready <sha>` and rc 0 when the nine items hold, else `not-ready <item>: <reason>` and rc 1 for the
 # first that fails, in this order:
@@ -2276,7 +2462,8 @@ pr_grill_ready() {
 #              later and a merge's resolution count, and renames not followed, so a move into the
 #              folder is a change outside it; and the mission folder holds nothing git has not
 #              committed (modified, staged, untracked or ignored), so with the head item the round
-#              read is the round the head carries;
+#              read is the round the head carries; every integration junction in the round
+#              has a recorded result on the published head;
 #   codex      the newest comment of the Codex bot that carries `codex-review-state:v1`, read from
 #              every page, parses and is for the head, completed, with no unresolved finding;
 #   findings   no active change request or undisposed review body in the complete review pages;
@@ -2402,28 +2589,7 @@ cmd_pr_ready() {
 
   gh_repository "$root" || return $?
   repo="$GH_OUT"
-  if ! gh_at "$root" api --paginate "repos/$repo/issues/$pr/comments"; then
-    gh_unread "gh api --paginate repos/$repo/issues/$pr/comments failed (rc $GH_RC)"; return 3
-  fi
-  # The pages are arrays, one after the other, as --paginate prints them; a comment of another shape
-  # makes jq fail. The receipt is the newest comment of the bot that CARRIES the marker, chosen before
-  # its payload is parsed: one whose payload does not parse (cut short, or no code_review object) is a
-  # receipt that says nothing — never one to skip, which would let an older receipt decide (achado
-  # #11 of the mission's review r5). A comment of the bot without the marker is no receipt.
-  if ! verdict="$(jq -rn --arg head "$head" --arg login "$CODEX_LOGIN" '
-         [inputs] | if length > 0 and all(.[]; type == "array") then [.[][]] else error("off the contract") end
-         | [.[] | select(.user.login == $login) | .body | select(contains("codex-review-state:v1"))]
-         | last
-         | if . == null then "no receipt of \($login) on the pull request"
-           else (try ([capture("codex-review-state:v1 (?<s>\\{.*\\}) -->")][0].s | fromjson | .code_review) catch null) as $r
-           | if ($r | type) != "object" then "the newest receipt of \($login) does not parse"
-             elif $r.commit_sha != $head then "the newest receipt of \($login) is for \($r.commit_sha), not the head \($head)"
-             elif $r.status != "completed" then "the newest receipt of \($login) is \($r.status), not completed"
-             elif $r.has_unresolved_findings != false then "the newest receipt of \($login) has unresolved findings (\($r.has_unresolved_findings))"
-             else "ok" end end' 2> /dev/null <<< "$GH_OUT")"; then
-    gh_unread "gh api --paginate repos/$repo/issues/$pr/comments answered no pages of comments: '${GH_OUT:0:80}'"
-    return 3
-  fi
+  verdict="$(codex_receipt_verdict "$root" "$repo" "$pr" "$head" true)" || return $?
   if [ "$verdict" != ok ]; then printf 'not-ready codex: %s\n' "$verdict"; return 1; fi
 
   gh_pr_reviews "$root" "$repo" "$pr" || return $?
@@ -2431,6 +2597,7 @@ cmd_pr_ready() {
   if ! round_text="$(review_round_text "$dir" "$head" "$round")"; then
     printf 'not-ready findings: no committed round on %s\n' "$head"; return 1
   fi
+  review_junctions_ready "$root" "$rh" "$prefix" "${round##*/}" "$round_text" || return 1
   dispositions="$(review_dispositions "$round_text")" || return 1
   review_findings_ready "$root" "$repo" "$pr" "$head" "$dispositions" "$dir" || return $?
 
@@ -2757,6 +2924,7 @@ main() {
     codex-run) shift; cmd_codex_run "$@" ;;
     next) shift; cmd_next "$@" ;;
     pr-grill) shift; cmd_pr_grill "$@" ;;
+    codex-wait) shift; cmd_codex_wait "$@" ;;
     pr-ready) shift; cmd_pr_ready "$@" ;;
     review-suite) shift; cmd_review_suite "$@" ;;
     review-ci) shift; cmd_review_ci "$@" ;;
