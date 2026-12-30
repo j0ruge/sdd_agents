@@ -1892,53 +1892,31 @@ review_round_text() {
   git -C "$1" show "$2:$prefix${3##*/}" 2>/dev/null
 }
 
+# A record counts only in its own paragraph, outside fences and comment blocks: inline code and
+# mid-line comments cannot cross a paragraph, so no inline Markdown is parsed here.
 review_evidence_lines() {
   awk -v prefix="$2 " '
-    # Only an equal backtick run closes a code span on this line.
-    function code_span_end(text, width,   end) {
-      end = width
-      while (match(substr(text, end + 1), /`+/)) {
-        end += RSTART + RLENGTH - 1
-        if (RLENGTH == width) return end
-      }
-      return width
-    }
+    BEGIN { open = 1 }
     {
       text = $0
-      sub(/^ ? ? ?/, "", text)
+      sub(/^(   |  | )/, "", text)
       if (!comment && match(text, /^(```+|~~~+)/)) {
         mark = substr(text, 1, 1)
         tail = substr(text, RLENGTH + 1)
         if (!width && (mark == "~" || tail !~ /`/)) { fence = mark; width = RLENGTH; next }
-        if (width && mark == fence && RLENGTH >= width && tail ~ /^[ \t]*$/) {
-          width = 0; next
+        if (width && mark == fence && RLENGTH >= width && tail ~ /^[ \t\r]*$/) {
+          width = 0; open = 1; next
         }
       }
-    }
-    !width {
-      active = !comment && index($0, prefix) == 1
-      visible = ""
-      rest = $0
-      while (comment || match(rest, /<!--|\\[\\`]|`+/)) {
-        if (comment) {
-          if (!match(rest, /-->/)) { rest = ""; break }
-          rest = substr(rest, RSTART + RLENGTH)
-          comment = 0
-          continue
-        }
-        visible = visible substr(rest, 1, RSTART - 1)
-        rest = substr(rest, RSTART)
-        size = RLENGTH
-        if (substr(rest, 1, size) == "<!--") {
-          comment = 1
-          visible = visible " "
-        } else {
-          if (substr(rest, 1, 1) == "`") size = code_span_end(rest, size)
-          visible = visible substr(rest, 1, size)
-        }
-        rest = substr(rest, size + 1)
+      if (width) next
+      if (comment || text ~ /^<!--/) {
+        sub(/.*<!--/, "", text)
+        comment = text !~ /-->/
+        open = 1
+        next
       }
-      if (active) print visible rest
+      if (open && index($0, prefix) == 1) { print; next }
+      open = text ~ /^([ \t\r]*$|#)/
     }
   ' <<< "$1"
 }
@@ -2456,6 +2434,8 @@ review_junctions_ready() {
     NF >= 3 {
       sha = $2
       sub(/^review-junction[ \t]+[^ \t]+[ \t]+/, "")
+      sub(/[ \t]*<!--.*-->/, "")
+      sub(/[ \t]*<!--.*/, "")
       sub(/[ \t\r]+$/, "")
       if ($0 != "" && $0 != "<result>" && $0 != "<resultado>") print sha
     }

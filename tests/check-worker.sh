@@ -5338,12 +5338,16 @@ review_integration_briefing() (
   publish_round junctions-inline-code '' 'The review checked the literal `<!--` delimiter.' \
     "$first inspected" "$second empty diff"
   publish_round junctions-inline-code-wide '' '``` ` <!-- ```' "$first inspected" "$second empty diff"
-  publish_round junctions-inline-code-then-comment "$later_junction" "$first inspected" \
-    'The review quoted `<!--` here. <!-- draft' "$second empty diff" '-->'
-  publish_round junctions-escaped-tick "$later_junction" "$first inspected" \
-    'A literal \` precedes <!-- a draft containing `' "$second empty diff" '-->'
-  publish_round junctions-unmatched-tick "$later_junction" "$first inspected" \
-    'An unmatched ` precedes <!-- a draft' "$second empty diff" '-->'
+  publish_round junctions-inline-comment "$later_junction" "$first inspected" \
+    'The review quoted `<!--` here. <!-- draft'$'\n'"$second empty diff"$'\n''-->'
+  printf '%s\n' "${got:-checked}"
+
+  got=""
+  publish_round junctions-multiline-code '' 'The review checked the literal `<!--'$'\n''in HTML` delimiter.' \
+    "$first inspected" "$second empty diff"
+  publish_round junctions-multiline-example "$later_junction" "$first inspected" \
+    'Example: `'$'\n'"$second empty diff"$'\n''` (still pending).'
+  publish_round junctions-indented-fence "$later_junction" "$first inspected" '  ~~~text' "$second empty diff" '  ~~~'
   printf '%s\n' "${got:-checked}"
 
   got="$briefing_errors"
@@ -5402,6 +5406,8 @@ placeholder_result="${got%%$'\n'*}"
 got="${got#*$'\n'}"
 inline_result="${got%%$'\n'*}"
 got="${got#*$'\n'}"
+multiline_result="${got%%$'\n'*}"
+got="${got#*$'\n'}"
 if [ "$briefing_rc" = 0 ] && [ "$commented_result" = checked ]; then
   pass 'junction readiness ignores commented evidence'
 else
@@ -5416,6 +5422,11 @@ if [ "$briefing_rc" = 0 ] && [ "$inline_result" = checked ]; then
   pass 'junction readiness preserves inline code'
 else
   fail 'junction readiness preserves inline code' 'literal delimiters preserve active results and real comments hide them' "$inline_result"
+fi
+if [ "$briefing_rc" = 0 ] && [ "$multiline_result" = checked ]; then
+  pass 'junction readiness distinguishes multiline code'
+else
+  fail 'junction readiness distinguishes multiline code' 'a record counts only in its own paragraph, outside fences' "$multiline_result"
 fi
 if [ "$briefing_rc" = 0 ] && [ "$got" = checked ]; then
   pass 'delta readiness requires every reviewed junction'
