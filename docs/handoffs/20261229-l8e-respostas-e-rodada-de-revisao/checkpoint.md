@@ -1,6 +1,6 @@
 ---
 missao: 20261229-l8e-respostas-e-rodada-de-revisao
-atualizado: 2026-12-29 21:18
+atualizado: 2026-12-29 21:40
 ---
 
 # Checkpoint — Respostas e rodada de revisão do worker
@@ -17,6 +17,7 @@ atualizado: 2026-12-29 21:18
 | I2 | Esperar o recibo do head solicitado | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    codex wait follows the requested head$' <<< "$o"); echo "$r $n"` → `0 1` | done | 88962a8d |
 | I3 | Exigir cada junção da rodada delta | `o=$(bash tests/check-worker.sh 2>&1); r=$?; n=$(grep -c '^  ok    delta readiness requires every reviewed junction$' <<< "$o"); echo "$r $n"` → `0 1` | done | 13b95c49 |
 | I4 | Aplicar a admissão antes de R e F nos quatro textos | `p=(templates/todo.md templates/todo.pt-BR.md agents/sdd-reviewer.md agents/sdd-qa.md); d=$(git diff -w --numstat --diff-filter=M b884538f73cc1107bc9640e00c5fc321632b9cf7 -- "${p[@]}"); r=$?; n=$(awk '$1>0 {n++} END {print n+0}' <<< "$d"); git diff --check b884538f73cc1107bc9640e00c5fc321632b9cf7 -- "${p[@]}" >/dev/null; echo "$r $n $?"` → `0 4 0` | done | cd4d926b |
+| F1 | Limitar as consultas de `codex-wait` ao saldo do pedido. Reprodução [F1 em 30-handoff-qa.md](30-handoff-qa.md#f1--a-consulta-ao-github-ultrapassa-o-prazo-do-pedido) | `o=$(bash tests/check-worker.sh 2>&1); r=$?; f=$(grep -c '^  ok    codex wait bounds slow API calls$' <<< "$o"); j=$(grep -c '^  ok    codex wait follows the requested head$' <<< "$o"); echo "$r $f $j"` → `0 1 1` | pending | — |
 
 > As notas de execução ficam em `checkpoint-notas.md`, em modo append-only. O boot entrega as últimas notas pelo mecanismo do runner.
 
