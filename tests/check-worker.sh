@@ -5347,7 +5347,13 @@ review_integration_briefing() (
     "$first inspected" "$second empty diff"
   publish_round junctions-multiline-example "$later_junction" "$first inspected" \
     'Example: `'$'\n'"$second empty diff"$'\n''` (still pending).'
-  publish_round junctions-indented-fence "$later_junction" "$first inspected" '  ~~~text' "$second empty diff" '  ~~~'
+  printf '%s\n' "${got:-checked}"
+
+  got=""
+  publish_round junctions-after-list-fence '' "$first inspected" $'1. ```bash\n   git show --remerge-diff HEAD\n   ```' \
+    "$second empty diff"
+  publish_round junctions-example-after-list-fence "$later_junction" "$first inspected" \
+    $'1. ```bash\n   git show --remerge-diff HEAD\n   ```' 'Example:' '```' "$second empty diff" '```'
   printf '%s\n' "${got:-checked}"
 
   got="$briefing_errors"
@@ -5408,6 +5414,8 @@ inline_result="${got%%$'\n'*}"
 got="${got#*$'\n'}"
 multiline_result="${got%%$'\n'*}"
 got="${got#*$'\n'}"
+list_result="${got%%$'\n'*}"
+got="${got#*$'\n'}"
 if [ "$briefing_rc" = 0 ] && [ "$commented_result" = checked ]; then
   pass 'junction readiness ignores commented evidence'
 else
@@ -5427,6 +5435,11 @@ if [ "$briefing_rc" = 0 ] && [ "$multiline_result" = checked ]; then
   pass 'junction readiness distinguishes multiline code'
 else
   fail 'junction readiness distinguishes multiline code' 'a record counts only in its own paragraph, outside fences' "$multiline_result"
+fi
+if [ "$briefing_rc" = 0 ] && [ "$list_result" = checked ]; then
+  pass 'junction readiness respects fences in lists'
+else
+  fail 'junction readiness respects fences in lists' 'the indented end of a list fence never opens another one' "$list_result"
 fi
 if [ "$briefing_rc" = 0 ] && [ "$got" = checked ]; then
   pass 'delta readiness requires every reviewed junction'

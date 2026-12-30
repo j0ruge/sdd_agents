@@ -1894,12 +1894,12 @@ review_round_text() {
 
 # A record counts only in its own paragraph, outside fences and comment blocks: inline code and
 # mid-line comments cannot cross a paragraph, so no inline Markdown is parsed here.
+# shortcut: only column-1 fences count, as an indented one may close a list fence; upgrade on a real misread.
 review_evidence_lines() {
   awk -v prefix="$2 " '
     BEGIN { open = 1 }
     {
       text = $0
-      sub(/^(   |  | )/, "", text)
       if (!comment && match(text, /^(```+|~~~+)/)) {
         mark = substr(text, 1, 1)
         tail = substr(text, RLENGTH + 1)
@@ -1909,7 +1909,7 @@ review_evidence_lines() {
         }
       }
       if (width) next
-      if (comment || text ~ /^<!--/) {
+      if (comment || text ~ /^ *<!--/) {
         sub(/.*<!--/, "", text)
         comment = text !~ /-->/
         open = 1

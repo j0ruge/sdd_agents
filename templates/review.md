@@ -23,7 +23,7 @@ Esta rodada não conserta: o que ela entrega é a nota, os achados e os incremen
 ## Nota da rodada
 
 Registre o escopo. Se o briefing trouxer junções, leia cada `git show --remerge-diff <sha>`
-e copie cada linha `review-junction <sha-completo> <resultado>` para um parágrafo próprio, fora de cercas Markdown.
+e copie cada linha `review-junction <sha-completo> <resultado>` para um parágrafo próprio, na coluna 1, fora de listas e cercas.
 Substitua `<result>` pela conclusão da leitura, inclusive `empty diff` quando o diff estiver vazio.
 
 Em `gate:`, informe o comando integral de suíte, SHA, rc e se a suíte executou ou foi

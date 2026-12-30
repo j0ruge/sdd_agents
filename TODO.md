@@ -60,9 +60,8 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   — found by `Claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
 - [ ] **O worker não ignora disposições em cercas recuadas** — `bin/sdd-worker:1924` (`review_dispositions`) —
-  No mawk, o leitor deixa espaços antes do delimitador recuado. Pode tratar exemplo como evidência de revisão.
-  Direção: medir o recuo de até três espaços e testar a recusa de uma disposição dentro de uma cerca recuada.
-  RESOLVED by fc48be6c0f65d1978c2288fedf8a51c4d679b3e4
+  O leitor só reconhece cerca na coluna 1. Um exemplo na coluna 1 dentro de cerca recuada conta como evidência.
+  Medir o recuo inverteu o veredito em cercas de lista (r2 do L8e). Sem caso real: vai para os decididos no pós-merge.
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/checkpoint-notas.md` — descoberto por `sdd-executor`
   na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-28)
 
