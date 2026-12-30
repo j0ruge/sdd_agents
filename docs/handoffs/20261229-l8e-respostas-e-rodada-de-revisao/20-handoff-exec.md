@@ -2,19 +2,20 @@
 missao: 20261229-l8e-respostas-e-rodada-de-revisao
 fase: EXEC
 status: done
-sessao: 01a2c464-c278-7152-bf40-f07e0421b2a9
-data: 2026-12-29 22:04
-gate: `nice -n 10 tests/run-all.sh` na árvore de `a87dab206c9598becc0c3325723ed3aadaa346f3` → rc 0 em 525 s, 23 etapas, 199 probes do worker e 1083 âncoras de mutação. A mesma execução produziu o Check F1 `0 1 1`. O bloco de reprodução da QA rodou após o commit e confirmou o vencimento das duas consultas lentas.
+sessao: 01a2c4a0-ba2f-7fd1-8a9b-0fcc1542daee
+data: 2026-12-29 23:11
+gate: `nice -n 10 tests/run-all.sh` na árvore de `c19e503f1512f5a61b9bf13276ac98f4478edc14` → rc 0 em 584 s, 23 etapas, 201 sondas do worker e 1083 âncoras de mutação. A mesma execução produziu o Check R1 `0 1 1 1`.
 ---
 
 # Handoff — EXEC — Respostas e rodada de revisão do worker
 
 ## TL;DR
 
-F1 limita as consultas de `codex-wait` ao saldo do pedido, inclusive a releitura final do PR. O Check F1 passou com `0 1 1` e a suíte passou. QA começa pelo Check e pelo bloco de reprodução de F1.
+R1 exige um resultado ativo por junção. Resultado oculto em comentário HTML ou ainda com o marcador do template deixa a junção pendente. A suíte passou e o Check R1 retornou `0 1 1 1`. QA começa pelo Check de R1 e retesta a jornada de I3.
 
 ## Estado do repo
 
+- **Suíte do R1** `nice -n 10 tests/run-all.sh` saiu com rc 0 em 584 s na árvore do conserto `c19e503f1512f5a61b9bf13276ac98f4478edc14`. A baseline no commit `a9130384e43ee5db9698eea017dd5f4d14a14edc` saiu com rc 0 em 549 s.
 - **Branch** `feat/20261229-l8e-respostas-e-rodada-de-revisao`, checkout de execução sem remotos configurados.
 - **Commit do conserto de F1** `a87dab206c9598becc0c3325723ed3aadaa346f3`. A árvore testada é a mesma do commit.
 - **Commit avaliado no I4** `d2640b61dff2514dfb40938b4c45f3d8141419dd` (`docs(todo): registrar o recibo da admissão em QA e REVIEW`).
@@ -38,6 +39,12 @@ F1 limita as consultas de `codex-wait` ao saldo do pedido, inclusive a releitura
 - A baseline em `ef38dfab2210e27366e2a62d24d593954649c4be` passou com `nice -n 10 tests/run-all.sh` (rc 0 em 618 s). O teste focal antes do conserto devolveu rc 1. Cada uma das quatro respostas válidas de 8 s excedeu o saldo de 3 s. O mesmo grupo passou após o conserto, incluindo a consulta ao repositório, a releitura final do PR e o controle rápido.
 - `nice -n 10 tests/run-all.sh` na árvore de `a87dab206c9598becc0c3325723ed3aadaa346f3` passou em 525 s. O sensor do worker deu uma aprovação para `codex wait bounds slow API calls` e outra para `codex wait follows the requested head`. Check F1 `0 1 1`.
 - Na raiz em `a87dab206c9598becc0c3325723ed3aadaa346f3`, o bloco de reprodução do F1 em `30-handoff-qa.md` deu `receipt a87dab206c9598becc0c3325723ed3aadaa346f3` com rc 0 em 0 s no controle. As duas consultas lentas deram `no-receipt` com rc 1 em 3 s (comentários) e 3 s (consulta inicial ao PR). [Reprodução de F1](30-handoff-qa.md#f1--a-consulta-ao-github-ultrapassa-o-prazo-do-pedido)
+
+### Retorno da REVIEW r1 — R1
+
+- `c19e503f1512f5a61b9bf13276ac98f4478edc14` — o leitor compartilhado ignora o conteúdo de comentários HTML e mantém o reconhecimento de cercas Markdown. A junção só conta quando o resultado ativo está preenchido. O filtro recusa `<result>` e `<resultado>`.
+- O vermelho focal em `review_integration_briefing` mostrou `ready` para o resultado em comentário e para o marcador em português. O controle com dois resultados ativos restaurou `ready` após a correção.
+- O controle de sabotagem passou sob os mesmos limites dos 15 mutantes individuais. Cada execução teve grupo de processos próprio, prazo de 60 s e memória virtual de 2 GiB por processo. As notas registram a sonda que recusou cada mutante.
 
 ### Recibos dos seis títulos
 
@@ -69,13 +76,16 @@ O passo documentado do kit que volta a custar uma rodada, suíte ou commits manu
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | Cinco incrementos concluídos e os comandos exatos dos Checks. |
+| [checkpoint.md](checkpoint.md) | Seis incrementos concluídos e os comandos exatos dos Checks. |
+| [40-review-r1.md](40-review-r1.md#achados-da-rodada) | Reprodução original do falso verde de R1. |
 | [30-handoff-qa.md](30-handoff-qa.md) | Reprodução original de F1 e resultado esperado. |
 | [01-plano.md](01-plano.md) | Matriz funcional, controles e receita dos recibos. |
 | [anatomy-proposal.md](anatomy-proposal.md) | Texto literal de I3 para a reconciliação da regra de anatomia na DOCS. |
 | [TODO.md](../../../TODO.md) | Seis títulos preservados com os recibos, à espera da prova de integração. |
 
 ## Boot da próxima fase
+
+Execute o Check R1 de `checkpoint.md` na raiz e espere `0 1 1 1`. A jornada usa duas junções da base oficial, rodadas commitadas e GitHub simulado. Confira a recusa com o SHA da junção quando o resultado estiver oculto ou por preencher. Confira `ready` para o resultado ativo `empty diff`. [Achado R1](40-review-r1.md#achados-da-rodada)
 
 Comece pela célula F1 de `checkpoint.md` e espere `0 1 1`. Na raiz, repita o bloco Bash do F1 com o dublê de GitHub e registre o reteste no head avaliado pela QA. A revisão recebe os quatro controles de consulta, as três âncoras anteriores do worker e a matriz de admissão de I4. [Reprodução de F1](30-handoff-qa.md#f1--a-consulta-ao-github-ultrapassa-o-prazo-do-pedido)
 

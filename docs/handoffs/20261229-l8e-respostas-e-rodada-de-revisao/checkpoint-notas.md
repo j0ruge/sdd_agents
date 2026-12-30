@@ -69,3 +69,19 @@
 - 2026-12-29 22:04 · `F1` · Baseline verde em `ef38dfab` (rc 0 em 618 s). O vermelho focal reproduziu quatro consultas de 8 s com saldo de 3 s. No conserto `a87dab206c9598becc0c3325723ed3aadaa346f3`, suíte rc 0 em 525 s, Check `0 1 1`. O bloco de QA deu recibo no controle e `no-receipt` com rc 1 em 3 s e 3 s. Duração até o registro de 1348 s. Próxima fase QA.
 - 2026-12-29 22:25 · `F1` · QA retestou em `1165baca03571df6c8021adf98791a584d2f7e30` com a árvore limpa. O Check F1 deu `0 1 1` e 199 sondas passaram. O bloco F1 de `30-handoff-qa.md` entregou o recibo rápido em 0 s com rc 0. As duas consultas lentas deram `no-receipt` em 3 s com rc 1. Conserto `a87dab20` confirmado. Próxima fase REVIEW.
 - 2026-12-29 22:46 · `R1` · REVIEW r1, achado #1. `pr-ready` retornou `ready` para resultado em comentário HTML e para `<resultado>`. Incremento pendente com duas recusas e reteste da jornada I3.
+- 2026-12-29 23:11 · `R1` · R1 sabotage: cerca reconhecida dentro do comentário → `junction readiness ignores commented evidence`.
+- 2026-12-29 23:11 · `R1` · R1 sabotage: leitura de resultados dentro de cercas → `delta readiness requires every reviewed junction`.
+- 2026-12-29 23:11 · `R1` · R1 sabotage: candidato sem o prefixo ativo → `junction readiness ignores commented evidence`.
+- 2026-12-29 23:11 · `R1` · R1 sabotage: texto visível reaproveitado da linha anterior → `junction readiness ignores commented evidence, junction readiness rejects unfilled results, delta readiness requires every reviewed junction`.
+- 2026-12-29 23:11 · `R1` · R1 sabotage: texto bruto da linha omitido → `junction readiness ignores commented evidence, junction readiness rejects unfilled results, delta readiness requires every reviewed junction`.
+- 2026-12-29 23:11 · `R1` · R1 sabotage: abertura de comentário ignorada → `junction readiness ignores commented evidence, junction readiness rejects unfilled results`.
+- 2026-12-29 23:11 · `R1` · R1 sabotage: abertura procurada dentro do comentário → `junction readiness ignores commented evidence`.
+- 2026-12-29 23:11 · `R1` · R1 sabotage: trecho visível anterior ao comentário descartado → `junction readiness ignores commented evidence`.
+- 2026-12-29 23:11 · `R1` · R1 sabotage: linha descartada junto da abertura → `junction readiness ignores commented evidence, junction readiness rejects unfilled results, delta readiness requires every reviewed junction`.
+- 2026-12-29 23:11 · `R1` · R1 sabotage: comentário encerrado sem delimitador → `junction readiness ignores commented evidence`.
+- 2026-12-29 23:11 · `R1` · R1 sabotage: conteúdo do comentário sem fechamento mantido → `junction readiness ignores commented evidence`.
+- 2026-12-29 23:11 · `R1` · R1 sabotage: trecho após o fechamento descartado → `junction readiness ignores commented evidence`.
+- 2026-12-29 23:11 · `R1` · R1 sabotage: linha original emitida com o comentário → `junction readiness ignores commented evidence, junction readiness rejects unfilled results`.
+- 2026-12-29 23:11 · `R1` · R1 sabotage: filtro antigo recolocado ao lado do novo → `junction readiness ignores commented evidence, junction readiness rejects unfilled results`.
+- 2026-12-29 23:11 · `R1` · R1 sabotage: marcador em português aceito → `junction readiness rejects unfilled results`.
+- 2026-12-29 23:11 · `R1` · Baseline em `a9130384` verde (rc 0 em 549 s). No vermelho focal, as duas sondas de R1 falharam pelo falso `ready` e o Check de I3 passou. O conserto `c19e503f1512f5a61b9bf13276ac98f4478edc14` passou em `nice -n 10 tests/run-all.sh` (rc 0 em 584 s, 23 etapas, 201 sondas do worker e 1083 âncoras de mutação). Check R1 `0 1 1 1`. As 20 âncoras do TODO passaram antes e depois. Próxima fase QA.
