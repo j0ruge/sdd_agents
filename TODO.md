@@ -40,19 +40,19 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 ### Contrato e configuração
 
 - [ ] **O `review-ci` publica falha quando faltam insumos no checkout** —
-  `bin/sdd-worker:1604` (`ci_snapshot`) — o snapshot copia os insumos ignorados disponíveis.
+  `bin/sdd-worker:1619` (`ci_snapshot`) — o snapshot copia os insumos ignorados disponíveis.
   No JRC-Brasil/expiry_guardian#78, faltaram o Prisma Client gerado e as dependências do legado.
   A suíte passou com o checkout preparado pelo runner e o status saiu verde no SHA final.
   Direção: checar o preparo do snapshot antes de publicar e distinguir falha de ambiente da suíte.
   — descoberto por `Codex` na missão `20261220-vdr-catalogo-de-equipamentos` (2026-12-21)
 
 - [ ] **O `pr-ready` só aceita a conversa fechada que diz "Fixed in", até quando nada foi consertado** —
-  `bin/sdd-worker:2090` (`review_reply_body`) — no #646 e no #657, achado recusado com motivo teve de levar a frase de
+  `bin/sdd-worker:2102` (`review_reply_body`) — no #646 e no #657, achado recusado com motivo teve de levar a frase de
   consertado, e a resposta com o motivo real deu `changed after its disposition`. Direção: uma segunda frase fixa,
   para o tratado sem conserto, no mesmo leitor RESOLVED by ac12dc8dcf840e6e3756aa2a70bf059aaa4ccccc
   — found by `Claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
 
-- [ ] **O worker não ignora disposições em cercas recuadas** — `bin/sdd-worker:1900` (`review_dispositions`) —
+- [ ] **O worker não ignora disposições em cercas recuadas** — `bin/sdd-worker:1912` (`review_dispositions`) —
   No mawk, o leitor deixa espaços antes do delimitador recuado. Pode tratar exemplo como evidência de revisão.
   Direção: medir o recuo de até três espaços e testar a recusa de uma disposição dentro de uma cerca recuada.
   Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/checkpoint-notas.md` — descoberto por `sdd-executor`
@@ -129,7 +129,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   (2026-12-08)
 
 - [ ] **O `pr-ready` diz que o fio mudou quando só a resposta do worker não tem o texto exato** —
-  `bin/sdd-worker:2056` (`has a missing or different reply`) — uma disposição divergente e uma resposta fora de
+  `bin/sdd-worker:2068` (`has a missing or different reply`) — uma disposição divergente e uma resposta fora de
   `Fixed in <sha> (finding <fingerprint>).` podem cair na mesma frase. Em j0ruge/dotp-remake#83, o thread tinha
   o mesmo fingerprint e nenhum comentário editado. A resposta anterior era prosa de 756 caracteres.
   Após registrar a resposta com a forma esperada, o `pr-ready` deu `ready`. Direção: identificar a prova que
@@ -153,7 +153,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `8 kit agent(s) checked`.
   Direção: o ato `plan` conferir as cópias e trazê-las num commit antes do planner — found by `Claude` (2026-12-16)
 - [ ] **O worker não tem como esperar o recibo do Codex, e cada sessão reescreve a espera** —
-  `bin/sdd-worker:2330` (`cmd_codex_wait`) — o ato `review` previa pedir `@codex review` e esperar o recibo no head,
+  `bin/sdd-worker:2342` (`cmd_codex_wait`) — o ato `review` previa pedir `@codex review` e esperar o recibo no head,
   com a parada `no-receipt` aos 60 minutos, mas faltava o laço.
   No L8 do `expiry_guardian`, o handoff apontava o laço do #63 "no transcript desta sessão", perdido no `/clear`, e a
   espera foi reescrita à mão. O `codex-review-state:v1` é editado no lugar: no JRC-Brasil/expiry_guardian#64, o
@@ -175,7 +175,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   RESOLVED by 13b95c49e146549ac9f4d8ba8ddb2cd7240695da
   — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
 
-- [ ] **O `review-findings --resolve` responde "Fixed in" a um achado que só foi adiado** — `bin/sdd-worker:2090`
+- [ ] **O `review-findings --resolve` responde "Fixed in" a um achado que só foi adiado** — `bin/sdd-worker:2102`
   (`review_reply_body`) — a resposta é fixa. No j0ruge/sdd_agents#646, três achados adiados foram respondidos como
   consertados, e um comentário à mão teve de corrigir. Direção: a disposição diz se consertou ou adiou, e a
   resposta repete isso. RESOLVED by ac12dc8dcf840e6e3756aa2a70bf059aaa4ccccc

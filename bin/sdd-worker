@@ -44,6 +44,8 @@ LOT_ACTS=(plan)
 # The one author whose receipt counts for pr-ready: anybody can comment on a pull request of a
 # public repo, and a receipt somebody pasted is not a review.
 CODEX_LOGIN='chatgpt-codex-connector[bot]'
+# Only codex-wait gives the shared GitHub readers a deadline.
+GH_DEADLINE=0
 
 usage() {
   cat >&2 <<'USAGE'
@@ -1553,16 +1555,26 @@ round_missing() {
 # gh_at <root> <args...> — gh run at <root>, the checkout gh infers the repository from; its stdout
 # PUBLISHED in GH_OUT and its rc in GH_RC. Returns 1 when gh failed. Called, never substituted.
 gh_at() {
-  local root="$1"
+  local root="$1" now
+  local -a limit=()
   shift
-  GH_RC=0
-  GH_OUT="$(CDPATH='' cd -- "$root" && gh "$@")" || GH_RC=$?
+  GH_RC=0 GH_OUT=''
+  if (( GH_DEADLINE > 0 )); then
+    now="$(date +%s)" || { GH_RC=$?; return 1; }
+    if (( now >= GH_DEADLINE )); then GH_RC=124; return 1; fi
+    limit=(timeout -k 1 "$((GH_DEADLINE - now))")
+  fi
+  GH_OUT="$(CDPATH='' cd -- "$root" && "${limit[@]}" gh "$@")" || GH_RC=$?
   [ "$GH_RC" -eq 0 ]
 }
 
 # gh_unread <what> — the stderr line for an answer gh did not give. The caller leaves rc 3 and
 # nothing on stdout: an answer that was not read is never ready, nor a not-ready to set out to fix.
 gh_unread() {
+  local now
+  if (( GH_DEADLINE > 0 )) && now="$(date +%s)" && (( now >= GH_DEADLINE )); then
+    return 0
+  fi
   printf 'sdd-worker: %s — no item is named: an answer that was not read is never ready\n' "$1" >&2
 }
 
@@ -2334,7 +2346,7 @@ cmd_codex_wait() {
   fi
   [ -d "$1" ] && [[ "$2" =~ ^[1-9][0-9]*$ ]] || { usage; return 2; }
   local dir="${1%/}" pr="$2" expected="${4:-}" requested_at="${5:-}"
-  local root head state now deadline remaining repo='' verdict=''
+  local root head state now remaining repo='' verdict='' GH_DEADLINE
   repo_root "$dir" root
   if [ -z "$root" ]; then
     printf 'sdd-worker: codex-wait requires a mission directory inside a git checkout\n' >&2
@@ -2346,10 +2358,12 @@ cmd_codex_wait() {
     printf 'sdd-worker: codex-wait request time is in the future\n' >&2
     return 2
   fi
-  deadline=$((requested_at + 3600))
+  GH_DEADLINE=$((requested_at + 3600))
 
   while :; do
-    gh_pr_snapshot "$root" "$pr" || return $?
+    gh_pr_snapshot "$root" "$pr" || break
+    now="$(date +%s)" || return 3
+    (( now < GH_DEADLINE )) || break
     read -r head state _ <<< "$PR_SNAPSHOT"
     case "$state" in
       OPEN|CLOSED|MERGED) ;;
@@ -2360,29 +2374,28 @@ cmd_codex_wait() {
       printf 'stale-head %s %s\n' "$head" "$state"
       return 1
     fi
-    now="$(date +%s)" || return 3
-    if (( now >= deadline )); then
-      printf 'no-receipt\n'
-      return 1
-    fi
     # The snapshot at the top of this iteration revalidates any completed receipt just read.
     if [ "$verdict" = ok ]; then
       printf 'receipt %s\n' "$expected"
       return 0
     fi
     if [ -z "$repo" ]; then
-      gh_repository "$root" || return $?
+      gh_repository "$root" || break
       repo="$GH_OUT"
     fi
-    verdict="$(codex_receipt_verdict "$root" "$repo" "$pr" "$expected" false)" || return $?
+    verdict="$(codex_receipt_verdict "$root" "$repo" "$pr" "$expected" false)" || break
     if [ "$verdict" != ok ]; then
       now="$(date +%s)" || return 3
-      remaining=$((deadline - now))
+      remaining=$((GH_DEADLINE - now))
       if (( remaining > 0 )); then
         sleep "$(( remaining < 30 ? remaining : 30 ))" || return $?
       fi
     fi
   done
+  now="$(date +%s)" || return 3
+  if (( now < GH_DEADLINE )); then return 3; fi
+  printf 'no-receipt\n'
+  return 1
 }
 
 review_junctions_ready() {

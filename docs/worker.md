@@ -542,9 +542,10 @@ and uses the first PR snapshot's head.
 `codex-wait` is read-only. It rereads the paginated comments about every 30 seconds, including
 edits to the same comment. It shares the author, marker and head checks of `pr-ready`.
 `receipt <sha>` means the review completed, including a review with unresolved findings.
-`no-receipt` means the fixed 60-minute window expired. `stale-head <sha> <state>` sends the
-session back to PR reconciliation. After a wait, recheck budget and authority and confirm
-the open PR head before reading findings or acting on them. An unreadable GitHub response
+`no-receipt` means the fixed 60-minute window expired. Each GitHub query, including the final
+PR recheck, uses the remaining time in that window. `stale-head <sha> <state>` sends the session
+back to PR reconciliation. After a wait, recheck budget and authority and confirm the open PR
+head before reading findings or acting on them. A GitHub response unreadable within the window
 returns rc 3 with a diagnostic.
 
 If any commit after `reviewed_head` touches a path outside the mission folder, restart the review round as for a code fix, with the new head as its input.

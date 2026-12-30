@@ -1832,6 +1832,10 @@ n="$(cat "$fx/number")"; repo="$(cat "$fx/repo")"
 give() {
   local a="$1"; shift
   [ ! -e "$fx/$a.fail" ] || { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
+  if [ -f "$fx/$a.delay" ]; then
+    printf '%s\n' "$a" >> "$fx/delay-observed"
+    sleep "$(cat "$fx/$a.delay")" || exit $?
+  fi
   cat "$@" || exit $?
   [ ! -e "$fx/$a.partial" ] || { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
   exit 0
@@ -1857,6 +1861,9 @@ case "$*" in
     ;;
   "repo view --json nameWithOwner -q .nameWithOwner") give repo "$fx/repo" ;;
   "api --paginate repos/$repo/issues/$n/comments")
+    if [ -f "$fx/view.delay-after-comments" ]; then
+      mv "$fx/view.delay-after-comments" "$fx/view.delay" || exit $?
+    fi
     if [ -f "$fx/clock" ]; then
       cat "$fx/clock" >> "$fx/comment-reads"
       if [ -f "$fx/view-after-comments" ]; then cp "$fx/view-after-comments" "$fx/view"; fi
@@ -3472,6 +3479,36 @@ if [ -z "$got" ]; then
   pass 'codex wait follows the requested head'
 else
   fail 'codex wait follows the requested head' 'a fresh receipt for the same open head before the original deadline' "$got"
+fi
+
+# --- F1: slow but otherwise valid GitHub responses must fit the original request ----------------
+got=""
+for stage in fast view repo comments final-view; do
+  serve "wait-budget-$stage"
+  export GHFX="$BOX/ghfx/wait-budget-$stage"
+  want_rc=1 want=no-receipt expected_delay="$stage"
+  case "$stage" in
+    fast) want_rc=0 want="receipt $B" expected_delay='' ;;
+    final-view)
+      expected_delay=view
+      printf '8\n' > "$GHFX/view.delay-after-comments"
+      ;;
+    *) printf '8\n' > "$GHFX/$stage.delay" ;;
+  esac
+  requested_at=$(($(date +%s) - 3597))
+  started=$SECONDS
+  PATH="$BOX/stub-ready:$PATH" worker codex-wait "$MD" "$PRN" --request "$B" "$requested_at"
+  elapsed=$((SECONDS - started))
+  observed_delay="$(cat "$GHFX/delay-observed" 2>/dev/null)"
+  if [ "$W_RC" != "$want_rc" ] || [ "$W_OUT" != "$want" ] || [ -n "$W_ERR" ] ||
+     [ "$observed_delay" != "$expected_delay" ] || [ "$elapsed" -ge 6 ]; then
+    got="${got:+$got; }$stage: rc $W_RC, '$W_OUT', stderr '$W_ERR', delayed '$observed_delay', elapsed ${elapsed}s"
+  fi
+done
+if [ -z "$got" ]; then
+  pass 'codex wait bounds slow API calls'
+else
+  fail 'codex wait bounds slow API calls' 'valid receipt if fast, otherwise no-receipt within the remaining request window' "$got"
 fi
 
 # --- R26: the threads item ----------------------------------------------------------------------
