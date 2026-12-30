@@ -2,19 +2,20 @@
 missao: 20261229-l8e-respostas-e-rodada-de-revisao
 fase: EXEC
 status: done
-sessao: 01a2c4a0-ba2f-7fd1-8a9b-0fcc1542daee
-data: 2026-12-29 23:11
-gate: `nice -n 10 tests/run-all.sh` na árvore de `c19e503f1512f5a61b9bf13276ac98f4478edc14` → rc 0 em 584 s, 23 etapas, 201 sondas do worker e 1083 âncoras de mutação. A mesma execução produziu o Check R1 `0 1 1 1`.
+sessao: 01a2c4ce-149a-78a1-91eb-0389ae04bc2a
+data: 2026-12-29 23:57
+gate: `nice -n 10 tests/run-all.sh` na árvore de `03f4b7c2991b7d30157ddffb3d89ced39db48080` → rc 0 em 591 s, 23 etapas, 202 sondas do worker e 1083 âncoras de mutação. A mesma execução produziu o Check F2 `0 1 1 1 1`.
 ---
 
 # Handoff — EXEC — Respostas e rodada de revisão do worker
 
 ## TL;DR
 
-R1 exige um resultado ativo por junção. Resultado oculto em comentário HTML ou ainda com o marcador do template deixa a junção pendente. A suíte passou e o Check R1 retornou `0 1 1 1`. QA começa pelo Check de R1 e retesta a jornada de I3.
+F2 faz o `pr-ready` aceitar as duas provas ativas quando a rodada cita `<!--` em código em linha. Os controles de comentários reais e de resultados por preencher passaram. A suíte ficou verde e o Check F2 retornou `0 1 1 1 1`. QA começa por esse Check.
 
 ## Estado do repo
 
+- **Suíte do F2** `nice -n 10 tests/run-all.sh` saiu com rc 0 em 591 s na árvore do conserto `03f4b7c2991b7d30157ddffb3d89ced39db48080`. A baseline em `87a043cd3efe33774b5fb0defc397e9783a3afcd` saiu com rc 0 em 557 s.
 - **Suíte do R1** `nice -n 10 tests/run-all.sh` saiu com rc 0 em 584 s na árvore do conserto `c19e503f1512f5a61b9bf13276ac98f4478edc14`. A baseline no commit `a9130384e43ee5db9698eea017dd5f4d14a14edc` saiu com rc 0 em 549 s.
 - **Branch** `feat/20261229-l8e-respostas-e-rodada-de-revisao`, checkout de execução sem remotos configurados.
 - **Commit do conserto de F1** `a87dab206c9598becc0c3325723ed3aadaa346f3`. A árvore testada é a mesma do commit.
@@ -46,6 +47,12 @@ R1 exige um resultado ativo por junção. Resultado oculto em comentário HTML o
 - O vermelho focal em `review_integration_briefing` mostrou `ready` para o resultado em comentário e para o marcador em português. O controle com dois resultados ativos restaurou `ready` após a correção.
 - O controle de sabotagem passou sob os mesmos limites dos 15 mutantes individuais. Cada execução teve grupo de processos próprio, prazo de 60 s e memória virtual de 2 GiB por processo. As notas registram a sonda que recusou cada mutante.
 
+### Retorno da QA — F2
+
+- `03f4b7c2991b7d30157ddffb3d89ced39db48080` — o leitor compartilhado distingue delimitadores HTML de crases pareadas na mesma linha. A varredura continua após cada citação para identificar comentários reais.
+- Antes do conserto, a reprodução da QA devolveu rc 1 e `missing result for integration junction` com as duas provas ativas. O novo grupo focal falhou na citação original e na citação com três crases. Os controles de I3 e R1 passaram.
+- Depois do conserto, a reprodução devolveu rc 0 e `ready <head-da-rodada>`. O grupo focal também passou com crase escapada, crase sem par e comentário real depois da citação. A suíte confirmou o Check F2 e a matriz de disposições de I1. As 20 âncoras do TODO passaram. [Reprodução de F2](30-handoff-qa.md#f2--o-código-em-linha-oculta-resultados-válidos)
+
 ### Recibos dos seis títulos
 
 | Incremento | Título literal | Conserto | Commit do recibo | Saída do Check |
@@ -76,14 +83,16 @@ O passo documentado do kit que volta a custar uma rodada, suíte ou commits manu
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | Seis incrementos concluídos e os comandos exatos dos Checks. |
+| [checkpoint.md](checkpoint.md) | Sete incrementos concluídos e os comandos exatos dos Checks. |
 | [40-review-r1.md](40-review-r1.md#achados-da-rodada) | Reprodução original do falso verde de R1. |
-| [30-handoff-qa.md](30-handoff-qa.md) | Reprodução original de F1 e resultado esperado. |
+| [30-handoff-qa.md](30-handoff-qa.md) | Reproduções de F1 e F2 e resultados esperados. |
 | [01-plano.md](01-plano.md) | Matriz funcional, controles e receita dos recibos. |
 | [anatomy-proposal.md](anatomy-proposal.md) | Texto literal de I3 para a reconciliação da regra de anatomia na DOCS. |
 | [TODO.md](../../../TODO.md) | Seis títulos preservados com os recibos, à espera da prova de integração. |
 
 ## Boot da próxima fase
+
+Comece pelo Check F2 de `checkpoint.md` na raiz e espere `0 1 1 1 1`. O sensor publica uma rodada delta com duas junções da base oficial e cita `<!--` entre crases antes das provas. Confira `ready` com as duas provas ativas e a recusa com o SHA da junção quando um comentário HTML real oculta um resultado. [Reprodução de F2](30-handoff-qa.md#f2--o-código-em-linha-oculta-resultados-válidos)
 
 Execute o Check R1 de `checkpoint.md` na raiz e espere `0 1 1 1`. A jornada usa duas junções da base oficial, rodadas commitadas e GitHub simulado. Confira a recusa com o SHA da junção quando o resultado estiver oculto ou por preencher. Confira `ready` para o resultado ativo `empty diff`. [Achado R1](40-review-r1.md#achados-da-rodada)
 
@@ -99,6 +108,7 @@ Nenhuma decisão pendente para QA.
 
 ## Riscos e não-feitos
 
+- O reconhecimento de crases em F2 cobre citações com abertura e fechamento na mesma linha física.
 - As conversas e a edição do recibo foram verificadas em fixtures locais. A próxima atuação real no GitHub depende do fluxo normal da campanha.
 - O catálogo integral de mutação fica para o fecho da campanha. I3 mediu isoladamente o mutante `WORKER_ready_ignores_junction_results` com controle verde e mutante recusado.
 - A proposta de anatomia segue para DOCS. A resolução no TODO segue para limpeza pós-merge após comprovação de integração.
