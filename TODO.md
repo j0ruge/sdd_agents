@@ -185,6 +185,7 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   (`Finding admission`) — a exceção do gate que aprova sem medir vale mesmo quando o erro só aparece injetado, e os
   chapéus aplicam a admissão ao backlog, não antes de abrir `R<n>` ou `F<n>`. No L9c (F3) e no L8b (R8) o worker
   parou a corrida à mão. Direção: essa falha vira limite registrado, e a admissão vale também antes do `R<n>`/`F<n>`.
+  RESOLVED by cd4d926bfcbf837d8fcdab8e473a91326e14afaf
   — descoberto por `Claude` na missão `20261226-l9c-menos-codigo-e-menos-repeticao` (2026-12-26)
   RECURRED 1: sdd_agents/20261228-l8b-runner-sensores-e-chapeus (2026-12-29)
 
