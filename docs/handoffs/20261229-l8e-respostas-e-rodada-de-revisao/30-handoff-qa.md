@@ -2,56 +2,49 @@
 missao: 20261229-l8e-respostas-e-rodada-de-revisao
 fase: QA
 status: done
-sessao: 01a2c482-7088-7652-b74b-983ea952a64a
-data: 2026-12-29 22:25
-gate: Em 1165baca03571df6c8021adf98791a584d2f7e30, o Check F1 de checkpoint.md executado com nice -n 10 sobre bash tests/check-worker.sh retornou 0 1 1 com 199 sondas verdes. O bloco Bash de F1 chamou ./bin/sdd-worker codex-wait com 3 s de saldo, recebeu receipt 1165baca03571df6c8021adf98791a584d2f7e30 com rc 0 no controle e devolveu no-receipt com rc 1 em 3 s nas duas consultas lentas. As três âncoras de I1 a I3 passaram e a célula I4 do checkpoint retornou 0 4 0. tests/run-all.sh terminou com suite green no mesmo SHA limpo na entrada da fase, conforme .sdd/logs/20261229-l8e-respostas-e-rodada-de-revisao/gate-exec-test-20261229-220417-8IR5Xe.log.
-qa_tested_head: 1165baca03571df6c8021adf98791a584d2f7e30
+sessao: 01a2c4c0-8e20-7910-aa0f-c831d687cfc5
+data: 2026-12-29 23:35
+gate: Em 84fd1474ac9a2d8aab3c69c8e6229912d3679b4d, tests/run-all.sh do runner terminou com rc 0 e suite green (.sdd/logs/20261229-l8e-respostas-e-rodada-de-revisao/gate-exec-test-20261229-231153-UESBkc.log), com 201 sondas em bash tests/check-worker.sh. A saída desse sensor dá R1 0 1 1 1 e F1 0 1 1. A execução isolada de review_integration_briefing chamou sdd-worker pr-ready nas rodadas commitadas e confirmou a recusa pelo SHA para comentário HTML ou marcador sem preencher e ready com empty diff ativo. O bloco de F1 chamou sdd-worker codex-wait com 3 s de saldo e mediu receipt com rc 0 no controle e no-receipt com rc 1 em 3 s nas duas consultas lentas. A célula I4 de checkpoint.md deu 0 4 0. O caso novo de código em linha reproduziu a recusa indevida e segue em F2.
+qa_tested_head: 84fd1474ac9a2d8aab3c69c8e6229912d3679b4d
 ---
 
 # Handoff — QA — Respostas e rodada de revisão do worker
 
+> Escrito no fim de cada fase. A próxima fase é uma **sessão nova sem memória**: se algo que ela
+> precisa saber não está aqui (ou nos artefatos linkados), está perdido.
+
 ## TL;DR
 
-A QA percorreu três jornadas de terminal e confirmou a matriz de admissão de I4.
-Um achado de lógica virou F1, corrigido em `a87dab20` e retestado no head `1165baca03571df6c8021adf98791a584d2f7e30`. Zero specs Playwright e zero decisões humanas.
+A QA percorreu três jornadas de terminal e revalidou R1 com o Check `0 1 1 1`.
+Dos dois achados de lógica da QA, F1 passou no reteste e F2 está `pending` para EXEC. A próxima sessão começa pela reprodução de F2.
+Zero specs Playwright e zero decisões humanas.
 
 ## Estado do repo
 
 - **Branch** `feat/20261229-l8e-respostas-e-rodada-de-revisao`, sem remoto configurado.
-- **Último commit na aferição** `1165baca03571df6c8021adf98791a584d2f7e30` `docs(missão): fechar o F1 e registrar o reteste para QA`.
+- **Último commit na aferição** `84fd1474ac9a2d8aab3c69c8e6229912d3679b4d` `docs(missão): registrar o reteste das junções para QA`.
 - **Working tree** limpa durante as medições.
-- **Suíte** `tests/run-all.sh` retornou rc 0 no mesmo SHA na entrada desta fase. O log registra `suite green`, 199 sondas do worker e 1083 âncoras de mutação. [Log do runner](../../../.sdd/logs/20261229-l8e-respostas-e-rodada-de-revisao/gate-exec-test-20261229-220417-8IR5Xe.log)
+- **Suíte** `tests/run-all.sh` do runner no commit avaliado terminou com rc 0, `suite green`, 201 sondas do worker e 1083 âncoras de mutação. [Log do runner](../../../.sdd/logs/20261229-l8e-respostas-e-rodada-de-revisao/gate-exec-test-20261229-231153-UESBkc.log)
 - **E2E** jornadas de terminal com `E2E_CMD` vazio e `APP_URL` ausente.
 
 ## O que foi feito
 
-`nice -n 10 bash tests/check-worker.sh` retornou rc 0 com 199 sondas em `1165baca03571df6c8021adf98791a584d2f7e30`. Cada uma das três âncoras de I1 a I3 apareceu uma vez.
-
-- I1 (`ac12dc8d`). `review-findings --resolve` publicou `Deferred in` e `Rejected in` com SHA e fingerprint exatos. A fixture do #674 exigiu a autoria do worker e uma única resposta com o fingerprint original, preservou o fechamento pelo bot e confirmou a idempotência. A confirmação posterior à resposta também preservou a prova.
-- I2 (`88962a8d`). `codex-wait` releu o mesmo ID de comentário de `pending` para `completed` e devolveu `receipt <sha>`. `pr-ready` recusou esse recibo porque tinha achados abertos. Em outro cenário, a retomada consumiu os 45 s restantes em esperas de 30 s e 15 s. A sondagem adicional com relógio real encontrou F1.
-- I3 (`13b95c49`). O briefing do runner e o do worker forneceram as duas linhas com os SHAs completos. Na rodada commitada, retirar isoladamente cada resultado produziu `not-ready review` com o SHA correspondente. Restaurar as duas linhas devolveu `ready`. Os casos de rodada integral e delta sem junções passaram.
-- I4 (`cd4d926b`). A célula I4 retornou `0 4 0`. A leitura das seções de admissão nos dois templates, no revisor § 3 e na QA §§ 3–4 confirmou a matriz abaixo.
-- `nice -n 10 bash tests/check-todo.sh --resolved TODO.md` listou os seis recibos. `nice -n 10 bash tests/check-todo.sh --anchors TODO.md` mediu 20 âncoras e zero fora do alvo.
-
-| Caso | Destino conferido |
-|---|---|
-| R8 do L8b, com rc 1 injetado em `find /proc/self/fd` | Limite registrado. [Medição](../20261228-l8b-runner-sensores-e-chapeus/40-review-r7.md) e [fecho](../20261228-l8b-runner-sensores-e-chapeus/40-review-r8.md) |
-| F3 do L9c, com permissões alteradas e restauradas dentro da suíte | Limite registrado. [Reprodução e decisão](../20261226-l9c-menos-codigo-e-menos-repeticao/30-handoff-qa.md#f3--a-reserva-e-a-invalidação-falham-na-mesma-suíte) |
-| Defeito técnico em projeto real, inclusive reproduzido em fixture | Após admissão, `F<n>` na QA ou `R<n>` na REVIEW quando o conserto cabe na missão. |
-| Segurança, perda de dados ou falso verde alcançável em uso real | Admissão imediata na primeira ocorrência. |
-| Incômodo sem efeito real | Ignorado. A primeira ocorrência admissível de um incômodo contornado sem parar a corrida ou alterar o veredito fica registrada no handoff ou nas notas. |
-| Simulação de uma condição demonstrada em uso real, como latência próxima ao fim do prazo | Serve como reprodução e segue a regra de admissão. |
-
-As quatro fontes indicam os mesmos destinos para os casos da matriz. [Template em inglês](../../../templates/todo.md), [template em português](../../../templates/todo.pt-BR.md), [REVIEW](../../../agents/sdd-reviewer.md#where-each-finding-goes) e [QA](../../../agents/sdd-qa.md#4-a-fixable-bug--a-fix-increment-never-your-own-fix).
+- I1 (`ac12dc8d`). A fixture de `review-findings --resolve` confirmou as frases `Deferred in` e `Rejected in` com SHA e fingerprint exatos. Com o fechamento do fio pelo CodeRabbit antes da resposta, o worker publicou uma única vez com o fingerprint original. A releitura confirmou o fio fechado e a idempotência.
+- I2 (`88962a8d`). A fixture de `codex-wait` releu o mesmo comentário de `pending` para `completed` e devolveu o recibo do head. `pr-ready` recusou o estado com achados pendentes. O Check F1 acrescenta a medição do saldo nas consultas.
+- I3 (`13b95c49`). Os briefings do runner e do worker passaram as duas linhas com SHAs completos. A fixture local publicou a rodada delta, retirou cada resultado por vez, verificou a recusa pelo SHA e restaurou `ready`. Também passou para rodada integral e para delta sem junções.
+- I4 (`cd4d926b`). A célula I4 de `checkpoint.md` retornou `0 4 0`. Nos dois templates e nos dois chapéus, uma falha que só aparece com injeção manual e carece de caminho de uso real fica registrada como limite. Defeito técnico alcançável em projeto real segue a admissão. Segurança, perda de dados e falso verde alcançáveis entram desde a primeira ocorrência. Incômodo sem efeito real fica de fora. A leitura confirma a matriz da aferição anterior. [Templates](../../../templates/todo.pt-BR.md) · [REVIEW](../../../agents/sdd-reviewer.md#where-each-finding-goes) · [QA](../../../agents/sdd-qa.md#4-a-fixable-bug--a-fix-increment-never-your-own-fix)
+- R1 (`c19e503f`). A saída da suíte do runner deu `0 1 1 1` nas três âncoras do Check R1. A execução isolada de `review_integration_briefing` também passou. O `pr-ready` recusou resultados ocultos em comentários HTML de uma ou várias linhas, inclusive comentário sem fechamento. Recusou `<result>` e `<resultado>`. Aceitou `empty diff` visível após um comentário fechado. Cada recusa nomeou a junção pendente. [Fixture de terminal](../../../tests/check-worker.sh#L5235) · [Check R1](checkpoint.md)
+- F1 (`a87dab20`). As âncoras de F1 e I2 no log do runner deram o Check `0 1 1`. O reteste com relógio real confirmou os 3 s de saldo do pedido. [Reprodução e reteste](#f1--a-consulta-ao-github-ultrapassa-o-prazo-do-pedido)
 
 ## Artefatos
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | F1 `done` em `a87dab20`, com Check de regressão e nova passagem pela jornada de I2. |
-| [F1](#f1--a-consulta-ao-github-ultrapassa-o-prazo-do-pedido) | Reprodução autônoma, resultado original e reteste em `1165baca03571df6c8021adf98791a584d2f7e30`. |
-| [20-handoff-exec.md](20-handoff-exec.md) | Evidência do vermelho e do conserto, incluindo as quatro consultas cobertas pelo sensor. |
-| [Registro de bugs](../../qa/bugs/) | Cinco registros `verified` e um `fixed`. A referência de F1 é a entrada nesta seção. |
+| [checkpoint.md](checkpoint.md) | F1 e R1 `done`. F2 `pending` com Check de regressão e nova passagem pela jornada de I3. |
+| [F1](#f1--a-consulta-ao-github-ultrapassa-o-prazo-do-pedido) | Reprodução, resultado anterior ao conserto e novo reteste do prazo. |
+| [F2](#f2--o-código-em-linha-oculta-resultados-válidos) | Reprodução da recusa de prontidão com duas provas ativas após uma citação Markdown. |
+| [20-handoff-exec.md](20-handoff-exec.md) | Consertos, controles e recibos dos seis títulos da fila. |
+| [Registro de bugs](../../qa/bugs/) | F1 aponta para este handoff. O registro contém cinco bugs `verified` e um `fixed`, sem bug aberto vinculado. |
 
 ### F1 — A consulta ao GitHub ultrapassa o prazo do pedido
 
@@ -103,17 +96,43 @@ printf 'lab=%s\n' "$lab"
 
 **Conserto.** O commit `a87dab206c9598becc0c3325723ed3aadaa346f3` aplicou o saldo do pedido a cada consulta. A sonda de regressão inclui a consulta inicial ao PR, a identificação do repositório, a listagem de comentários e a releitura final do PR, além do controle rápido. O Check F1 também exige a sonda da jornada de I2. [Sensor](../../../tests/check-worker.sh#L3484)
 
-**Reteste.** Em `1165baca03571df6c8021adf98791a584d2f7e30`, na raiz do checkout limpo, a QA executou a célula F1 de `checkpoint.md` com `nice -n 10` e obteve `0 1 1`. A QA executou também o bloco Bash acima na raiz e observou os resultados abaixo. [Check F1](checkpoint.md)
+**Reteste.** Em `84fd1474ac9a2d8aab3c69c8e6229912d3679b4d`, na raiz do checkout limpo, o Check F1 sobre a saída de `bash tests/check-worker.sh` da suíte do runner deu `0 1 1`. A QA repetiu o bloco Bash acima, sob `nice -n 10`, com o dublê em um diretório temporário do ensaio e observou os resultados abaixo. [Check F1](checkpoint.md)
 
 | Cenário | rc | Tempo | Saída |
 |---|---:|---:|---|
-| `fast` | 0 | 0 s | `receipt 1165baca03571df6c8021adf98791a584d2f7e30` |
+| `fast` | 0 | 0 s | `receipt 84fd1474ac9a2d8aab3c69c8e6229912d3679b4d` |
 | `delayed-comments` | 1 | 3 s | `no-receipt` |
 | `delayed-initial-pr` | 1 | 3 s | `no-receipt` |
 
+### F2 — O código em linha oculta resultados válidos
+
+**Jornada e entrada.** O revisor publica uma rodada delta com dois resultados ativos e cita em prosa o delimitador literal de comentário, entre crases, antes das provas. Na fixture `review_integration_briefing`, o controle `junctions-complete` usa os dois resultados ativos. Para repetir o caso no sensor, acrescente a chamada abaixo logo após esse controle em uma cópia descartável da fixture e execute `nice -n 10 bash tests/check-worker.sh` na raiz do checkout de ensaio. A chamada publica a rodada, serve o novo head no dublê de GitHub e chega ao mesmo `sdd-worker pr-ready <mission-dir> <pr>` do ato real. [Controle e entrada na fixture](../../../tests/check-worker.sh#L5337)
+
+```bash
+publish_round junctions-inline-code '' \
+  'A revisão conferiu o marcador literal `<!--` no filtro.' \
+  "$first inspected" "$second empty diff"
+```
+
+**Observado.** Em `84fd1474ac9a2d8aab3c69c8e6229912d3679b4d`, a execução isolada da fixture aceitou o controle com rc 0 e `ready d38037fe41974610838c7a3c021df250f6d53526`. Com a citação, os mesmos resultados levaram a rc 1 e `not-ready review: missing result for integration junction 18e020c5918bec15632a70a6cf6ea9a0df862ffc in 40-review-r11.md`. A sonda `delta readiness requires every reviewed junction` falhou apenas com a entrada adicional.
+
+**Esperado.** Os dois resultados continuam ativos e `pr-ready` devolve rc 0 e `ready <head-da-rodada>`. A mesma linha sob comentário HTML real deve continuar oculta. A reprodução altera somente o Markdown publicado e percorre os mesmos comandos do fluxo de revisão.
+
+**Causa e reprodução focal.** O leitor compartilhado procura `<!--` também dentro de código em linha. A partir daí o estado de comentário avança pelas linhas seguintes. O trecho abaixo devolve saída vazia no commit avaliado. Ao extrair a mesma função com `git show`, I3 (`13b95c49`) devolveu o resultado ativo e R1 (`c19e503f`) devolveu saída vazia. [Leitor](../../../bin/sdd-worker#L1895)
+
+```bash
+source <(sed -n '/^review_evidence_lines() {/,/^}/p' bin/sdd-worker)
+sha=$(git rev-parse HEAD)
+input=$(printf '%s\n' 'A revisão conferiu o marcador literal `<!--` no filtro.' \
+  "review-junction $sha empty diff")
+review_evidence_lines "$input" review-junction
+```
+
+**Encaminhamento.** Simplificar e refazer a leitura compartilhada de evidências da rodada a partir dos contratos exercitados por I3 e R1. Tratar o contexto de código em linha ao distinguir o delimitador literal de um comentário HTML. Preservar no sensor a jornada das duas junções, as recusas de comentários e marcadores e a matriz de disposições de I1. O Check F2 exige a nova sonda `junction readiness preserves inline code` e a nova passagem pela jornada de I3 com os controles de R1. [Check F2](checkpoint.md)
+
 ## Boot da próxima fase
 
-A REVIEW começa pelo bloco F1 deste handoff e pela célula homônima de `checkpoint.md`. A execução de `nice -n 10 bash tests/check-worker.sh` fornece as duas âncoras de F1 e as três âncoras de I1 a I3. Confira a sequência de resposta do #674, a releitura do recibo no mesmo comentário e a recusa de prontidão pela falta de cada junção. Compare os destinos da matriz I4 nos dois templates e nos dois chapéus. [Reteste de F1](#f1--a-consulta-ao-github-ultrapassa-o-prazo-do-pedido) · [Checks](checkpoint.md)
+O próximo passo é do EXEC porque F2 está `pending`. Comece pela entrada F2, reproduza a recusa na fixture e acrescente a sonda de regressão à suíte antes de corrigir o leitor. Na volta, QA repete o Check F2 e a jornada delta no novo head. Para REVIEW, as provas de I1 a I4, F1 e R1 ficam neste handoff e no checkpoint. [Reprodução](#f2--o-código-em-linha-oculta-resultados-válidos) · [Checks](checkpoint.md)
 
 ## Pendências / Decisions for a Human
 
@@ -121,8 +140,9 @@ Nenhuma decisão pendente.
 
 ## Riscos e não-feitos
 
-- As jornadas usaram fixtures locais e as medições de latência do F1 usaram relógio real com um dublê de GitHub. A publicação no GitHub e os tempos do serviço em produção ficam para o fluxo normal da campanha.
-- A campanha reserva o catálogo integral de mutação para sua rodada final.
+- As jornadas passaram por GitHub simulado. A medição de latência de F1 usou relógio real com respostas locais.
+- O piso do catálogo de mutação foi conferido pela suíte do runner. A execução integral do catálogo fica para a rodada final da campanha.
+- A execução avulsa do sensor terminou sem saída capturada. Os totais dos Checks do worker vêm do log verde do runner. A revalidação direta usou a fixture isolada de I3 e R1 e a reprodução de F1.
 
 ## Achados fora de escopo
 
