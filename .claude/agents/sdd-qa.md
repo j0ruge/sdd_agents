@@ -124,6 +124,8 @@ fixing it. A logic failure found in a browser follows the same route.
 Apply **Finding admission** in `$SDD_HOME/templates/todo.md` before opening an `F<n>`, including for
 a failure with a clear technical cause. If it was reproduced only through manual error injection
 and has no demonstrated path in real use, record the condition, evidence and limit in the QA handoff.
+If an open bug file describes that failure, mark it `Closable by: human` (§ 5.1), name it under
+"Decisions for a Human" and cite **Finding admission** as what the fix waits on. Leave `Status:` alone.
 Apply admission to a simulated reproduction when it represents a demonstrated real-use condition.
 
 Open a pending `F<n>` for each admitted, fixable defect with a clear technical cause. Give the
