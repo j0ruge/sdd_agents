@@ -39,31 +39,12 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Contrato e configuração
 
-- [ ] **A orientação da rodada omite que o registro precisa começar na coluna 1** —
-  `commands/sdd-worker.md:696` (`Write each completed line`) — na r2 do L8e, inserir linha vazia manteve
-  a prova recuada dentro da lista e o `pr-ready` devolveu `missing result`. Direção: explicitar o
-  parágrafo próprio na coluna 1. RESOLVED by 5cdb6bcf4a7d8db46552921e4eb090c89cd85e9d
-  Fonte: `docs/handoffs/20261229-l8e-respostas-e-rodada-de-revisao/40-review-r2.md`
-  — descoberto por `sdd-reviewer` na missão `20261229-l8e-respostas-e-rodada-de-revisao` (2026-12-30)
-
 - [ ] **O `review-ci` publica falha quando faltam insumos no checkout** —
   `bin/sdd-worker:1619` (`ci_snapshot`) — o snapshot copia os insumos ignorados disponíveis.
   No JRC-Brasil/expiry_guardian#78, faltaram o Prisma Client gerado e as dependências do legado.
   A suíte passou com o checkout preparado pelo runner e o status saiu verde no SHA final.
   Direção: checar o preparo do snapshot antes de publicar e distinguir falha de ambiente da suíte.
   — descoberto por `Codex` na missão `20261220-vdr-catalogo-de-equipamentos` (2026-12-21)
-
-- [ ] **O `pr-ready` só aceita a conversa fechada que diz "Fixed in", até quando nada foi consertado** —
-  `bin/sdd-worker:2114` (`review_reply_body`) — no #646 e no #657, achado recusado com motivo teve de levar a frase de
-  consertado, e a resposta com o motivo real deu `changed after its disposition`. Direção: uma segunda frase fixa,
-  para o tratado sem conserto, no mesmo leitor RESOLVED by ac12dc8dcf840e6e3756aa2a70bf059aaa4ccccc
-  — found by `Claude` na missão `20261224-l9a-menos-voltas-e-menos-espera` (2026-12-25)
-
-- [ ] **O worker não ignora disposições em cercas recuadas** — `bin/sdd-worker:1924` (`review_dispositions`) —
-  O leitor só reconhece cerca na coluna 1. Um exemplo na coluna 1 dentro de cerca recuada conta como evidência.
-  Medir o recuo inverteu o veredito em cercas de lista (r2 do L8e). Sem caso real: vai para os decididos no pós-merge.
-  Fonte: `docs/handoffs/20261126-l5b-o-worker-e-os-verbos-dele/checkpoint-notas.md` — descoberto por `sdd-executor`
-  na missão `20261126-l5b-o-worker-e-os-verbos-dele` (2026-11-28)
 
 ### Saída humana e cosmética
 
@@ -135,15 +116,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   quando rodar o `sdd close` e sob que autoridade, já que ele abre uma sessão paga — found by `Claude`
   (2026-12-08)
 
-- [ ] **O `pr-ready` diz que o fio mudou quando só a resposta do worker não tem o texto exato** —
-  `bin/sdd-worker:2080` (`has a missing or different reply`) — uma disposição divergente e uma resposta fora de
-  `Fixed in <sha> (finding <fingerprint>).` podem cair na mesma frase. Em j0ruge/dotp-remake#83, o thread tinha
-  o mesmo fingerprint e nenhum comentário editado. A resposta anterior era prosa de 756 caracteres.
-  Após registrar a resposta com a forma esperada, o `pr-ready` deu `ready`. Direção: identificar a prova que
-  falhou, preservando a exigência de confirmar ambas RESOLVED by ac12dc8dcf840e6e3756aa2a70bf059aaa4ccccc
-  — found by `Claude` (2026-12-15)
-  RECURRED 1: sdd_agents/20261228-l8b-runner-sensores-e-chapeus (2026-12-29)
-
 - [ ] **Campanha `harness: claude` com `plan_model` do Codex não tem relay de planejamento assinável** —
   `bin/sdd-worker:218` (`requires harness: codex`) — o `codex_cost_consent` de `:1133` exige `allow_unknown_cost: true`
   no `codex-plan`, e a delegação fica ilegível com essa linha fora de `harness: codex`. No L7 da campanha
@@ -159,14 +131,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   `sdd install --force` num commit próprio (`c51cbeb`) antes do plano, e o preflight do `run` deu
   `8 kit agent(s) checked`.
   Direção: o ato `plan` conferir as cópias e trazê-las num commit antes do planner — found by `Claude` (2026-12-16)
-- [ ] **O worker não tem como esperar o recibo do Codex, e cada sessão reescreve a espera** —
-  `bin/sdd-worker:2354` (`cmd_codex_wait`) — o ato `review` previa pedir `@codex review` e esperar o recibo no head,
-  com a parada `no-receipt` aos 60 minutos, mas faltava o laço.
-  No L8 do `expiry_guardian`, o handoff apontava o laço do #63 "no transcript desta sessão", perdido no `/clear`, e a
-  espera foi reescrita à mão. O `codex-review-state:v1` é editado no lugar: no JRC-Brasil/expiry_guardian#64, o
-  comentário `7805099495` nasceu às 11:55:03 e mudou às 12:01:46, então quem espera um comentário novo não vê o
-  recibo, e quem casa pela hora repete a M13. Direção: reler o corpo e conferir o SHA.
-  RESOLVED by 88962a8d53c74c3fec61d3531526a25074eed49d — found by `Claude` (2026-12-17)
 
 - [ ] **O lançamento do `/sdd-worker` só confere a missão selecionada depois do preflight inteiro** —
   `commands/sdd-worker.md:350` (`preflight_output`) — no L8a, o `sdd preflight` rodou 26 min até `preflight ok`, e
@@ -175,24 +139,6 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
   O `next`, o `run-grant` e o `codex-run` juntos levaram menos de 2 min. Direção: rodar os dois primeiros também
   antes do preflight, manter a conferência de depois, e avisar no ato `approve` que a cópia de medição conta
   — found by `Claude` no lançamento da missão `20261221-l8a-os-reincidentes` (2026-12-22)
-
-- [ ] **O `pr-ready` aceita uma rodada delta sem a prova da leitura das junções** —
-  `docs/adr/0037-review-scope-and-merge-evidence.md:32` (`junctions`) — a ADR manda registrar o resultado de cada
-  merge da base. Direção: exigir SHA e resultado por junção. RESOLVED by 13b95c49e146549ac9f4d8ba8ddb2cd7240695da
-  — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
-
-- [ ] **O `review-findings --resolve` responde "Fixed in" a um achado que só foi adiado** — `bin/sdd-worker:2114`
-  (`review_reply_body`) — a resposta é fixa. No j0ruge/sdd_agents#646, três achados adiados foram respondidos como
-  consertados, e um comentário à mão teve de corrigir. Direção: a disposição diz se consertou ou adiou, e a
-  resposta repete isso. RESOLVED by ac12dc8dcf840e6e3756aa2a70bf059aaa4ccccc
-  — found by `Claude` na missão `20261221-l8a-os-reincidentes` (2026-12-24)
-
-- [ ] **A revisão e a QA abrem conserto para falha que só existe provocada à mão** — `templates/todo.md:37`
-  (`Finding admission`) — a exceção do gate que aprova sem medir vale mesmo quando o erro só aparece injetado, e os
-  chapéus aplicam a admissão ao backlog, não antes de abrir `R<n>` ou `F<n>`. No L9c (F3) e no L8b (R8) o worker
-  parou a corrida à mão. Direção: aplicar a admissão antes do fix. RESOLVED by cd4d926bfcbf837d8fcdab8e473a91326e14afaf
-  — descoberto por `Claude` na missão `20261226-l9c-menos-codigo-e-menos-repeticao` (2026-12-26)
-  RECURRED 1: sdd_agents/20261228-l8b-runner-sensores-e-chapeus (2026-12-29)
 
 ## Decidido — não reabrir
 <!-- sdd:decided -->
@@ -246,3 +192,5 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 - **O leitor da DOCS recusaria duas tabelas completas em itens seguidos de lista** — limite do L8a, recusa a mais e nada pendente escapa; nenhum projeto real esbarrou nisso, e o dono decidiu não consertar — `docs/handoffs/20261221-l8a-os-reincidentes/30-handoff-qa.md` (2026-12-28)
 - **O `pr-ready` localizaria mal a proposta na primeira linha e sob título sublinhado** — limite aceito: recusa a mais na primeira linha, e `section "…", append` pode aceitar um trecho posto em outra seção quando o documento usa título sublinhado; nenhum projeto real esbarrou nisso, e o dono decidiu não consertar — `bin/sdd-worker` (`destination_issue`) (2026-12-28)
 - **A receita de fechamento do planner aceitaria o item reaberto e depois apagado sem registro** — nenhum projeto real esbarrou nisso, e o dono decidiu não consertar — `agents/sdd-planner.md` (`may_be_absent`) (2026-12-28)
+- **O leitor de provas da rodada contaria um exemplo na coluna 1 dentro de cerca recuada** — limite aceito pelo dono: medir o recuo inverteu o veredito em cercas de lista, e nenhuma rodada real tem o caso — `docs/handoffs/20261229-l8e-respostas-e-rodada-de-revisao/30-handoff-qa.md` (2026-12-30)
+- **O leitor de provas contaria uma junção logo abaixo de outra que abre uma crase sem fechar** — limite aceito pelo dono, que manteve a checagem no `pr-ready`: nenhum dos 326 registros distintos do histórico tem crase sem par — `docs/handoffs/20261229-l8e-respostas-e-rodada-de-revisao/40-review-r4.md` (2026-12-30)
