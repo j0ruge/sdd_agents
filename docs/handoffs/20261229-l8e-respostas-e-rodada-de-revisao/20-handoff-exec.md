@@ -2,23 +2,24 @@
 missao: 20261229-l8e-respostas-e-rodada-de-revisao
 fase: EXEC
 status: done
-sessao: 01a2c437-687c-7893-8676-c4cb5e036887
-data: 2026-12-29 21:18
-gate: `nice -n 10 tests/run-all.sh` em `d2640b61dff2514dfb40938b4c45f3d8141419dd` → rc 0 em 516 s, 23 etapas, 198 probes do worker e 1083 âncoras de mutação. `nice -n 10 bash tests/check-checkpoint.sh --green .sdd/cache/checkpoint.md` no mesmo SHA → rc 0, quatro Checks verdes. O arquivo temporário reproduziu a tabela final.
+sessao: 01a2c464-c278-7152-bf40-f07e0421b2a9
+data: 2026-12-29 22:04
+gate: `nice -n 10 tests/run-all.sh` na árvore de `a87dab206c9598becc0c3325723ed3aadaa346f3` → rc 0 em 525 s, 23 etapas, 199 probes do worker e 1083 âncoras de mutação. A mesma execução produziu o Check F1 `0 1 1`. O bloco de reprodução da QA rodou após o commit e confirmou o vencimento das duas consultas lentas.
 ---
 
 # Handoff — EXEC — Respostas e rodada de revisão do worker
 
 ## TL;DR
 
-Os quatro incrementos fecharam. O worker diferencia as disposições, espera o recibo do head pedido e exige os resultados das junções da rodada delta. QA e REVIEW aplicam a admissão antes de abrir consertos. A suíte e os quatro Checks passaram. QA começa pelos cenários de terminal abaixo.
+F1 limita as consultas de `codex-wait` ao saldo do pedido, inclusive a releitura final do PR. O Check F1 passou com `0 1 1` e a suíte passou. QA começa pelo Check e pelo bloco de reprodução de F1.
 
 ## Estado do repo
 
 - **Branch** `feat/20261229-l8e-respostas-e-rodada-de-revisao`, checkout de execução sem remotos configurados.
-- **Último commit avaliado** `d2640b61dff2514dfb40938b4c45f3d8141419dd` (`docs(todo): registrar o recibo da admissão em QA e REVIEW`).
-- **Árvore avaliada** limpa. A suíte final rodou em cópia descartável desse commit, fora de `/tmp`, para que os sensores que isolam o ambiente Git enxergassem os commits locais do EXEC.
-- **Suíte** `nice -n 10 tests/run-all.sh` em `d2640b61dff2514dfb40938b4c45f3d8141419dd` saiu com rc 0 em 516 s. As 23 etapas incluem Bash, ShellCheck, 198 probes do worker e 1083 âncoras de mutação.
+- **Commit do conserto de F1** `a87dab206c9598becc0c3325723ed3aadaa346f3`. A árvore testada é a mesma do commit.
+- **Commit avaliado no I4** `d2640b61dff2514dfb40938b4c45f3d8141419dd` (`docs(todo): registrar o recibo da admissão em QA e REVIEW`).
+- **Árvore avaliada no I4** limpa. A suíte final rodou em cópia descartável desse commit, fora de `/tmp`, para que os sensores que isolam o ambiente Git enxergassem os commits locais do EXEC.
+- **Suíte do I4** `nice -n 10 tests/run-all.sh` em `d2640b61dff2514dfb40938b4c45f3d8141419dd` saiu com rc 0 em 516 s. As 23 etapas incluem Bash, ShellCheck, 198 probes do worker e 1083 âncoras de mutação.
 - **Baseline do I4** o mesmo comando em `31e56cf6077fed7884af9f4ad59899f31b8b4b6f` saiu com rc 0 em 510 s. O Check editorial retornou `0 1 0` antes da mudança e `0 4 0` depois. O primeiro resultado já contava o chapéu de REVIEW alterado no I3.
 - **Primeira tentativa final** em `/tmp`, rc 1 em 483 s. A sonda de autonomia `writer: a repo outside the temp roots still writes the real ledger` recebeu `1 refused 0` para `3 silent 1`, pois o controle foi criado dentro de `/tmp`. Os probes `local ci runs the kit suite in a supported snapshot` e `worker suite supports a temporary checkout` também falharam porque a alternativa em `/var/tmp` era somente leitura. A repetição fora de `/tmp` passou.
 - **E2E** `E2E_CMD` vazio. As jornadas deste lote são de terminal e usam fixtures locais.
@@ -30,6 +31,13 @@ Os quatro incrementos fecharam. O worker diferencia as disposições, espera o r
 - `13b95c49e146549ac9f4d8ba8ddb2cd7240695da` — I3. Entregou as linhas por SHA no briefing e exigiu o resultado de cada junção no intervalo da rodada publicada.
 - `cd4d926bfcbf837d8fcdab8e473a91326e14afaf` — I4. Aplicou a admissão nas duas variantes do TODO e nos chapéus de QA e REVIEW. Conferiu a igualdade dos dois espelhos após `./bin/sdd install --force`.
 - `7958cd696d860ab5a7cdaa62dcf125027ce14813` — corrigiu a posição dos marcadores de I2 e I3 no TODO após a autoria datada ter causado a falha da baseline anterior.
+
+### Retorno da QA — F1
+
+- `a87dab206c9598becc0c3325723ed3aadaa346f3` — calculou o saldo antes de cada consulta ao GitHub e aplicou esse limite ao processo. O vencimento devolve `no-receipt` com rc 1. Uma resposta ilegível dentro do prazo mantém rc 3. O leitor compartilhado e a confirmação do head continuam no mesmo fluxo.
+- A baseline em `ef38dfab2210e27366e2a62d24d593954649c4be` passou com `nice -n 10 tests/run-all.sh` (rc 0 em 618 s). O teste focal antes do conserto devolveu rc 1. Cada uma das quatro respostas válidas de 8 s excedeu o saldo de 3 s. O mesmo grupo passou após o conserto, incluindo a consulta ao repositório, a releitura final do PR e o controle rápido.
+- `nice -n 10 tests/run-all.sh` na árvore de `a87dab206c9598becc0c3325723ed3aadaa346f3` passou em 525 s. O sensor do worker deu uma aprovação para `codex wait bounds slow API calls` e outra para `codex wait follows the requested head`. Check F1 `0 1 1`.
+- Na raiz em `a87dab206c9598becc0c3325723ed3aadaa346f3`, o bloco de reprodução do F1 em `30-handoff-qa.md` deu `receipt a87dab206c9598becc0c3325723ed3aadaa346f3` com rc 0 em 0 s no controle. As duas consultas lentas deram `no-receipt` com rc 1 em 3 s (comentários) e 3 s (consulta inicial ao PR). [Reprodução de F1](30-handoff-qa.md#f1--a-consulta-ao-github-ultrapassa-o-prazo-do-pedido)
 
 ### Recibos dos seis títulos
 
@@ -61,12 +69,15 @@ O passo documentado do kit que volta a custar uma rodada, suíte ou commits manu
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | Quatro incrementos concluídos e os comandos exatos dos Checks. |
+| [checkpoint.md](checkpoint.md) | Cinco incrementos concluídos e os comandos exatos dos Checks. |
+| [30-handoff-qa.md](30-handoff-qa.md) | Reprodução original de F1 e resultado esperado. |
 | [01-plano.md](01-plano.md) | Matriz funcional, controles e receita dos recibos. |
 | [anatomy-proposal.md](anatomy-proposal.md) | Texto literal de I3 para a reconciliação da regra de anatomia na DOCS. |
 | [TODO.md](../../../TODO.md) | Seis títulos preservados com os recibos, à espera da prova de integração. |
 
 ## Boot da próxima fase
+
+Comece pela célula F1 de `checkpoint.md` e espere `0 1 1`. Na raiz, repita o bloco Bash do F1 com o dublê de GitHub e registre o reteste no head avaliado pela QA. A revisão recebe os quatro controles de consulta, as três âncoras anteriores do worker e a matriz de admissão de I4. [Reprodução de F1](30-handoff-qa.md#f1--a-consulta-ao-github-ultrapassa-o-prazo-do-pedido)
 
 Leia `00-missao.md`, `01-plano.md` e a tabela de `checkpoint.md`. Na raiz do checkout, rode `nice -n 10 bash tests/check-worker.sh`. Os três grupos do checkpoint usam um Git e um GitHub simulados. No I1, percorra a resposta de adiamento e recusa e a confirmação terminal do CodeRabbit antes e depois da resposta. Confira a mensagem exata, a autoria e a idempotência. No I2, releia a atualização do mesmo ID, verifique o saldo do prazo numa retomada e compare o recibo com achados ao veredito de prontidão. No I3, percorra as duas integrações até a rodada publicada, retire isoladamente cada resultado, verifique a recusa e restaure o resultado.
 
