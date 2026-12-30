@@ -39,6 +39,13 @@ Achados sobre **repos-alvo** vão para o `TODO.md` daquele repo. Este arquivo é
 
 ### Contrato e configuração
 
+- [ ] **A orientação da rodada omite que o registro precisa começar na coluna 1** —
+  `commands/sdd-worker.md:696` (`Write each completed line`) — na r2 do L8e, inserir linha vazia manteve
+  a prova recuada dentro da lista e o `pr-ready` devolveu `missing result`. Direção: explicitar o
+  parágrafo próprio na coluna 1 no procedimento e no manual da rodada.
+  Fonte: `docs/handoffs/20261229-l8e-respostas-e-rodada-de-revisao/40-review-r2.md`
+  — descoberto por `sdd-reviewer` na missão `20261229-l8e-respostas-e-rodada-de-revisao` (2026-12-30)
+
 - [ ] **O `review-ci` publica falha quando faltam insumos no checkout** —
   `bin/sdd-worker:1619` (`ci_snapshot`) — o snapshot copia os insumos ignorados disponíveis.
   No JRC-Brasil/expiry_guardian#78, faltaram o Prisma Client gerado e as dependências do legado.
