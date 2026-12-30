@@ -1897,7 +1897,7 @@ review_evidence_lines() {
     {
       text = $0
       sub(/^ ? ? ?/, "", text)
-      if (match(text, /^(```+|~~~+)/)) {
+      if (!comment && match(text, /^(```+|~~~+)/)) {
         mark = substr(text, 1, 1)
         if (!width) { fence = mark; width = RLENGTH; next }
         if (mark == fence && RLENGTH >= width && substr(text, RLENGTH + 1) ~ /^[ \t]*$/) {
@@ -1905,7 +1905,21 @@ review_evidence_lines() {
         }
       }
     }
-    !width && index($0, prefix) == 1 { print }
+    !width {
+      active = !comment && index($0, prefix) == 1
+      visible = ""
+      rest = $0
+      while (comment || (opener = index(rest, "<!--"))) {
+        if (!comment) {
+          visible = visible substr(rest, 1, opener - 1) " "
+          rest = substr(rest, opener + 4)
+        }
+        comment = !match(rest, /-->/)
+        if (comment) { rest = ""; break }
+        rest = substr(rest, RSTART + RLENGTH)
+      }
+      if (active) print visible rest
+    }
   ' <<< "$1"
 }
 
@@ -2423,7 +2437,7 @@ review_junctions_ready() {
       sha = $2
       sub(/^review-junction[ \t]+[^ \t]+[ \t]+/, "")
       sub(/[ \t\r]+$/, "")
-      if ($0 != "" && $0 != "<result>") print sha
+      if ($0 != "" && $0 != "<result>" && $0 != "<resultado>") print sha
     }
   ')" || return 1
   for junction in "${junctions[@]}"; do

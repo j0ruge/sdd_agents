@@ -5237,6 +5237,7 @@ review_integration_briefing() (
   local repo="$BOX/review-integration" mission=20260101-fixture-review
   local mission_dir="$H/$mission" reviewed upstream junction later_junction published scope boot diff
   local RR_REAL="$repo" got="" current head first second
+  local briefing_errors
   mkdir -p "$repo/$mission_dir" "$repo/.sdd"
   cd "$repo"
   git init -qb main
@@ -5317,6 +5318,23 @@ review_integration_briefing() (
     fi
   }
 
+  briefing_errors="$got"
+  got=""
+  publish_round junctions-commented "$later_junction" "$first inspected" '  <!-- example' "$second empty diff" '-->'
+  publish_round junctions-commented-inline "$later_junction" "$first inspected" "$second <!-- empty diff -->"
+  publish_round junctions-commented-inline-multiline "$later_junction" "$first inspected" "$second <!-- empty diff" '-->'
+  publish_round junctions-commented-suffix "$later_junction" "$first inspected" "<!-- example -->$second empty diff"
+  publish_round junctions-unclosed-comment "$later_junction" "$first inspected" '<!-- example --> <!-- draft' "$second empty diff"
+  publish_round junctions-active-after-comment '' "$first inspected" '~~~text' '<!--' '~~~' \
+    '<!-- example' '~~~' '-->' "$second <!-- note --> empty diff"
+  printf '%s\n' "${got:-checked}"
+
+  got=""
+  publish_round junctions-portuguese-placeholder "$later_junction" "$first inspected" "$second <resultado>"
+  publish_round junctions-commented-placeholder "$later_junction" "$first inspected" "$second <result> <!-- replace this -->"
+  printf '%s\n' "${got:-checked}"
+
+  got="$briefing_errors"
   publish_round junctions-complete '' "$first inspected" "$second empty diff"
   publish_round junctions-first-missing "$junction" "$second empty diff"
   publish_round junctions-head-only "$later_junction" "$first inspected"
@@ -5365,6 +5383,20 @@ if [[ "$got" == 'briefing checked'$'\n'* ]]; then
   got="${got#*$'\n'}"
 else
   fail 'review briefing names the integration commits' 'published head, delta, junctions and round instructions' "$got"
+fi
+commented_result="${got%%$'\n'*}"
+got="${got#*$'\n'}"
+placeholder_result="${got%%$'\n'*}"
+got="${got#*$'\n'}"
+if [ "$briefing_rc" = 0 ] && [ "$commented_result" = checked ]; then
+  pass 'junction readiness ignores commented evidence'
+else
+  fail 'junction readiness ignores commented evidence' 'only active results satisfy the junction' "$commented_result"
+fi
+if [ "$briefing_rc" = 0 ] && [ "$placeholder_result" = checked ]; then
+  pass 'junction readiness rejects unfilled results'
+else
+  fail 'junction readiness rejects unfilled results' 'both template placeholders leave the junction pending' "$placeholder_result"
 fi
 if [ "$briefing_rc" = 0 ] && [ "$got" = checked ]; then
   pass 'delta readiness requires every reviewed junction'

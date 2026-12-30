@@ -638,7 +638,8 @@ that chain since the review has two parents and its integrated parent belongs to
 mission changes, and runs `git show --remerge-diff <merge>` for each SHA in `integration merges:`.
 The briefing supplies one `review-junction <full-sha> <result>` line per junction. The reviewer
 replaces each placeholder with the result, including `empty diff`, and records the scope and the
-completed lines outside fenced examples. To check the published report, `pr-ready` asks the runner
+completed lines outside Markdown fences and HTML comments. Both `<result>` and `<resultado>`
+leave a junction pending. To check the published report, `pr-ready` asks the runner
 for the interval ending at the report's `reviewed_head:`, using the previous round visible at that
 commit. Any missing result or unreadable interval blocks readiness. A foreign merge calls for a full
 round. Scope selection rejects untracked files even when
