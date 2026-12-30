@@ -3,15 +3,15 @@ missao: 20261229-l8e-respostas-e-rodada-de-revisao
 fase: EXEC
 status: done
 sessao: 01a2c4e9-a5be-7cd0-8d0c-ebb887aedf51
-data: 2026-12-30 01:15
-gate: `nice tests/run-all.sh` em `35991988ea0c19dbf2ecd5f8f6450c4b95d17634` → rc 0 em 517 s, 203 sondas do worker e 1083 âncoras de mutação.
+data: 2026-12-30 10:38
+gate: `nice tests/run-all.sh` em `0e8efdd4615aad54840a73217c9b11eda5f26567` → rc 0 em 518 s, 204 sondas do worker e 1083 âncoras de mutação.
 ---
 
 # Handoff — EXEC — Respostas e rodada de revisão do worker
 
 ## TL;DR
 
-F3 simplificou o leitor de provas da rodada. Um registro só conta em parágrafo próprio, fora de cerca e de bloco de comentário HTML. A leitura de crases e de comentário no meio da linha saiu. A suíte ficou verde e o Check F3 retornou `0 1 1 1 1 1 1`. QA começa por esse Check.
+R2 retirou a leitura do recuo de cercas, que invertia o veredito depois de uma cerca em lista. Um registro só conta em parágrafo próprio, na coluna 1, fora de cerca e de bloco de comentário HTML. Só cerca na coluna 1 é reconhecida. A suíte ficou verde e o Check R2 retornou `0 1 1`. QA começa por esse Check.
 
 ## Estado do repo
 
@@ -60,7 +60,13 @@ F3 simplificou o leitor de provas da rodada. Um registro só conta em parágrafo
 
 - `fc48be6c0f65d1978c2288fedf8a51c4d679b3e4` — `review_evidence_lines` exige parágrafo próprio e abre comentário só em linha que começa por `<!--`. Código entre crases e comentário em linha não atravessam parágrafo, então as duas reproduções de F3 são cobertas sem interpretar Markdown em linha. O texto após `<!--` só é descartado ao julgar o resultado da junção.
 - Os três controles de crase de F2 que punham linha vazia dentro de um comentário no meio da frase viraram um só, no mesmo parágrafo. Com linha vazia, o CommonMark mostra o texto, e a prova é ativa.
-- A cerca recuada em até três espaços passou a ser reconhecida no mawk, com sonda própria.
+- A cerca recuada em até três espaços passou a ser reconhecida no mawk, com sonda própria. R2 desfez esta parte.
+
+### Retorno da REVIEW r2 — R2
+
+- `5cdb6bcf4a7d8db46552921e4eb090c89cd85e9d` — `review_evidence_lines` reconhece cerca só na coluna 1. O fechamento recuado de uma cerca em lista deixa de contar como abertura. A sonda `junction readiness respects fences in lists` cobre a prova ativa depois da lista e o exemplo cercado depois da lista, e ficou vermelha com o leitor anterior nos dois casos.
+- O registro em parágrafo próprio, na coluna 1, passou a constar em `agents/sdd-reviewer.md`, `commands/sdd-worker.md`, `docs/worker.md` e `templates/review.md`. Atende o achado #2 da r2, com recibo no TODO.
+- Saiu a sonda `junctions-indented-fence`. O dono aceitou o limite: um exemplo na coluna 1 dentro de cerca recuada conta como registro. Não há caso real, e o item das cercas recuadas vai para os decididos no pós-merge.
 
 ### Reteste do gate de EXEC
 
@@ -107,7 +113,9 @@ O passo documentado do kit que volta a custar uma rodada, suíte ou commits manu
 
 ## Boot da próxima fase
 
-Comece pelo Check F3 de `checkpoint.md` na raiz e espere `0 1 1 1 1 1 1`. Repita as duas reproduções de F3 no head atual. [Reprodução de F3](30-handoff-qa.md#f3--simplificar-e-refazer-a-leitura-de-evidências-da-rodada)
+Comece pelo Check R2 de `checkpoint.md` na raiz e espere `0 1 1`. Repita as duas chamadas da reprodução da r2 no head atual. O limite da cerca recuada com exemplo na coluna 1 é decisão do dono e não abre `F<n>`. [Achado R2](40-review-r2.md#achados-da-rodada)
+
+Repita o Check F3 de `checkpoint.md` na raiz e espere `0 1 1 1 1 1 1`. Repita as duas reproduções de F3 no head atual. [Reprodução de F3](30-handoff-qa.md#f3--simplificar-e-refazer-a-leitura-de-evidências-da-rodada)
 
 Repita o Check F2 de `checkpoint.md` na raiz e espere `0 1 1 1 1`. O sensor publica uma rodada delta com duas junções da base oficial e cita `<!--` entre crases antes das provas. Confira `ready` com as duas provas ativas e a recusa com o SHA da junção quando um comentário HTML real oculta um resultado. [Reprodução de F2](30-handoff-qa.md#f2--o-código-em-linha-oculta-resultados-válidos)
 
