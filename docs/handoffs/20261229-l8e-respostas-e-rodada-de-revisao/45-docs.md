@@ -12,13 +12,13 @@ gate: Em b5fdfb82103b631f9c05266b17b1e23565b1b5d8, `nice -n 10 bash tests/check-
 ## TL;DR
 
 Os manuais, o índice, o glossário e o KAIZEN refletem o contrato verificado. Sete recibos no TODO foram conferidos.
-A checklist tem uma proposta para a regra protegida de anatomia. O publisher leva o texto ao PR para aplicação autorizada.
+A proposta para a regra protegida de anatomia foi aprovada pelo dono e aplicada em `5fa4e31f`.
 A suíte integral de referência passou em `0e8efdd4`. As verificações focadas de DOCS passaram em `b5fdfb82`.
 
 ## Estado do repo
 
 - **Branch** `feat/20261229-l8e-respostas-e-rodada-de-revisao`, checkout sem remotos configurados.
-- **Último commit dos documentos vivos** `b5fdfb82`.
+- **Último commit dos documentos vivos** `5fa4e31f` (a rule de anatomia). Os demais são de `b5fdfb82`.
 - **Working tree** limpa antes da redação deste handoff.
 - **Suíte** `nice -n 10 tests/run-all.sh` → rc 0 em 518 s em `0e8efdd4615aad54840a73217c9b11eda5f26567`, 23 etapas, 204 sondas do worker e 1083 âncoras de mutação, conforme [EXEC](20-handoff-exec.md). A DOCS executou os sensores focados do campo `gate:`.
 - **E2E** `E2E_CMD` vazio. As jornadas de terminal foram medidas por fixtures locais na [QA](30-handoff-qa.md).
@@ -40,7 +40,7 @@ A suíte integral de referência passou em `0e8efdd4`. As verificações focadas
 
 ## Boot da próxima fase
 
-Leia o TL;DR, a checklist e a proposta abaixo. Use a nota A da [REVIEW r3](40-review-r3.md), os nove Checks de [checkpoint.md](checkpoint.md) e a cobertura da [QA](30-handoff-qa.md) para descrever a entrega. Leve integralmente a proposta de anatomia à seção de decisões do PR e deixe a aplicação com o responsável autorizado. Após a aplicação, a checklist precisa de `✅` em `Status` e do SHA em Evidência, com a proposta preservada.
+Leia o TL;DR, a checklist e a proposta abaixo. Use a nota A da [REVIEW r3](40-review-r3.md), os nove Checks de [checkpoint.md](checkpoint.md) e a cobertura da [QA](30-handoff-qa.md) para descrever a entrega. A proposta de anatomia já foi aplicada e fica preservada no corpo do PR.
 
 ## Pendências / Decisions for a Human
 
