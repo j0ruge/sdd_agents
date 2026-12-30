@@ -2,18 +2,23 @@
 missao: 20261229-l8e-respostas-e-rodada-de-revisao
 fase: EXEC
 status: done
-sessao: 01a2c4ce-149a-78a1-91eb-0389ae04bc2a
-data: 2026-12-29 23:57
-gate: `nice -n 10 tests/run-all.sh` na árvore de `03f4b7c2991b7d30157ddffb3d89ced39db48080` → rc 0 em 591 s, 23 etapas, 202 sondas do worker e 1083 âncoras de mutação. A mesma execução produziu o Check F2 `0 1 1 1 1`.
+sessao: 01a2c4e9-a5be-7cd0-8d0c-ebb887aedf51
+data: 2026-12-30 00:28
+gate: `nice -n 10 tests/run-all.sh` em `44d13b197dc20f60cd5ce01a8737cbb23c235fc4` → rc 0 em 532 s, 23 etapas, 202 sondas do worker e 1083 âncoras de mutação.
 ---
 
 # Handoff — EXEC — Respostas e rodada de revisão do worker
 
 ## TL;DR
 
+O teste de revisão seletiva deixou de depender da virada do dia no relógio do host. A suíte voltou a passar com rc 0. QA retoma pelo Check F2.
+
 F2 faz o `pr-ready` aceitar as duas provas ativas quando a rodada cita `<!--` em código em linha. Os controles de comentários reais e de resultados por preencher passaram. A suíte ficou verde e o Check F2 retornou `0 1 1 1 1`. QA começa por esse Check.
 
 ## Estado do repo
+
+- **Reteste do gate de EXEC** `nice -n 10 tests/run-all.sh` em `44d13b197dc20f60cd5ce01a8737cbb23c235fc4` → rc 0 em 532 s, 23 etapas, 202 sondas do worker e 1083 âncoras de mutação.
+- **Baseline da recuperação** `nice -n 10 tests/run-all.sh` em `7f029fdab34526edfcb015194eaaec9e88743f4e` → rc 0 em 534 s.
 
 - **Suíte do F2** `nice -n 10 tests/run-all.sh` saiu com rc 0 em 591 s na árvore do conserto `03f4b7c2991b7d30157ddffb3d89ced39db48080`. A baseline em `87a043cd3efe33774b5fb0defc397e9783a3afcd` saiu com rc 0 em 557 s.
 - **Suíte do R1** `nice -n 10 tests/run-all.sh` saiu com rc 0 em 584 s na árvore do conserto `c19e503f1512f5a61b9bf13276ac98f4478edc14`. A baseline no commit `a9130384e43ee5db9698eea017dd5f4d14a14edc` saiu com rc 0 em 549 s.
@@ -52,6 +57,12 @@ F2 faz o `pr-ready` aceitar as duas provas ativas quando a rodada cita `<!--` em
 - `03f4b7c2991b7d30157ddffb3d89ced39db48080` — o leitor compartilhado distingue delimitadores HTML de crases pareadas na mesma linha. A varredura continua após cada citação para identificar comentários reais.
 - Antes do conserto, a reprodução da QA devolveu rc 1 e `missing result for integration junction` com as duas provas ativas. O novo grupo focal falhou na citação original e na citação com três crases. Os controles de I3 e R1 passaram.
 - Depois do conserto, a reprodução devolveu rc 0 e `ready <head-da-rodada>`. O grupo focal também passou com crase escapada, crase sem par e comentário real depois da citação. A suíte confirmou o Check F2 e a matriz de disposições de I1. As 20 âncoras do TODO passaram. [Reprodução de F2](30-handoff-qa.md#f2--o-código-em-linha-oculta-resultados-válidos)
+
+### Reteste do gate de EXEC
+
+- `44d13b197dc20f60cd5ce01a8737cbb23c235fc4` — a fixture de revisão seletiva usa uma data controlada. No mesmo dia, reaproveita a prova de I1. Ao avançar a data da fixture, reexecuta I1 por mudança de insumos. Ao restaurar a data, volta a reaproveitar a prova.
+- O log do gate registrou a execução inesperada de I1 após a virada do dia. Um dublê de `date +%F` no `PATH` adiantou a data quando I7 entrou no checkpoint da fixture. Na baseline, `nice -n 10 bash tests/check-checkpoint.sh --selftest` com esse dublê devolveu rc 90 e `I1 executed: inputs changed`. Com o conserto, o mesmo comando devolveu rc 0.
+- A suíte final confirmou as aprovações do worker dos Checks I1, I2, I3, F1, R1 e F2. I4 retornou `0 4 0`. A validação do checkpoint passou com sete linhas, e o TODO manteve as 20 âncoras válidas e os seis recibos.
 
 ### Recibos dos seis títulos
 
