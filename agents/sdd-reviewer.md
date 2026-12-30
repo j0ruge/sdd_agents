@@ -173,11 +173,15 @@ or reuse a single R titled `simplificar e refazer <parte>` (simplify and redo), 
 
 ### Where each finding goes
 
-Decide whether a fix is required before you group it by cost. A functional acceptance criterion
-requires a fix even when its grade is A. Apply the Documentation grading rules to form and
-behavior findings. Apply **Finding admission** in `$SDD_HOME/templates/todo.md` before filing any
-backlog entry. Look for the first occurrence in the campaign notes or, outside a campaign, in the
-mission handoff.
+Apply **Finding admission** in `$SDD_HOME/templates/todo.md` before classifying any finding,
+opening an `R<n>` or filing a backlog entry. If a failure was reproduced only through manual error
+injection and has no demonstrated path in real use, record the condition, evidence and limit in
+the round report. Apply admission to a simulated reproduction of a demonstrated real-use condition.
+Look for the first occurrence in the campaign notes or, outside a campaign, in the mission handoff.
+
+For admitted findings, decide whether a fix is required before grouping it by cost.
+A functional acceptance criterion requires a fix even when its grade is A. Apply the
+Documentation grading rules to form and behavior findings.
 
 | Finding | Destination |
 |---|---|

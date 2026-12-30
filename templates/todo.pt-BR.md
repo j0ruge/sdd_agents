@@ -36,12 +36,18 @@ forma é medida por `tests/check-todo.sh --check TODO.md --allow-empty`, do kit.
 >
 > **Admissão de achados.** Ignore achados sem impacto em projeto real, salvo falha de segurança,
 > perda de dados ou sensor ou gate que aprova o que não mediu. Registre essas exceções desde a
-> primeira ocorrência. Para os demais achados admissíveis, procure a primeira ocorrência nas
-> notas da campanha ou, fora de campanha, no handoff da missão. O incômodo contornado na hora
-> que não parou a corrida nem deu veredito errado fica ali na íntegra na primeira vez. Se voltar,
-> registre com `RECURRED` ou acrescente a ocorrência à linha `RECURRED` do item equivalente já aberto.
+> primeira ocorrência quando a falha for alcançável em uso real. Para os demais achados admissíveis,
+> procure a primeira ocorrência nas notas da campanha ou, fora de campanha, no handoff da missão.
+> O incômodo contornado na hora que não parou a corrida nem deu veredito errado fica ali na
+> íntegra na primeira vez. Se voltar, registre com `RECURRED` ou acrescente a ocorrência à linha
+> `RECURRED` do item equivalente já aberto.
 > Registre desde a primeira ocorrência o passo escrito do kit que vai voltar a cobrar de outro projeto
 > uma rodada de revisão, uma suíte ou commits à mão.
+>
+> Falha reproduzida apenas pela injeção manual de um erro sem caminho demonstrado em uso real fica
+> como limite no relatório ou no handoff. Registre ali a condição injetada, a evidência e o limite.
+> Mantenha o caso fora do TODO, de `R<n>` e de `F<n>`. Simular uma condição demonstrada em uso real
+> continua valendo como reprodução.
 >
 > **Registro decidido** — uma linha física, sem caixa, apontando a evidência:
 >

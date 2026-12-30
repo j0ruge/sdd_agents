@@ -36,12 +36,18 @@ is measured by the kit's `tests/check-todo.sh --check TODO.md --allow-empty`.
 >
 > **Finding admission.** Ignore findings with no impact on a real project, except for a
 > security failure, data loss, or a sensor or gate that approves what it did not measure. File these
-> exceptions at the first occurrence. For other admissible findings, look for the first occurrence
-> in the campaign notes or, outside a campaign, in the mission handoff. A nuisance worked around on
-> the spot that stopped no run and gave no wrong verdict stays there in full the first time. If it
-> comes back, file it with `RECURRED` or add an entry to `RECURRED` on the equivalent item already open.
+> exceptions at the first occurrence when the failure is reachable in real use. For other
+> admissible findings, look for the first occurrence in the campaign notes or, outside a campaign,
+> in the mission handoff. A nuisance worked around on the spot that stopped no run and gave no
+> wrong verdict stays there in full the first time. If it comes back, file it with `RECURRED` or
+> add an entry to `RECURRED` on the equivalent item already open.
 > File a written kit step that will again cost another project a review round, a suite run or manual
 > commits at the first occurrence.
+>
+> A failure reproduced only by manually injecting an error with no demonstrated path in real use
+> stays as a limit in the report or handoff. Record the injected condition, the evidence and the
+> limit there. Keep this case out of TODO, `R<n>` and `F<n>`. A simulation of a demonstrated
+> real-use condition still counts as reproduction.
 >
 > **Decided record** — one physical line, no box, pointing at the evidence:
 >
