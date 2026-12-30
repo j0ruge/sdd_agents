@@ -3,17 +3,15 @@ missao: 20261229-l8e-respostas-e-rodada-de-revisao
 fase: EXEC
 status: done
 sessao: 01a2c4e9-a5be-7cd0-8d0c-ebb887aedf51
-data: 2026-12-30 00:28
-gate: `nice -n 10 tests/run-all.sh` em `44d13b197dc20f60cd5ce01a8737cbb23c235fc4` → rc 0 em 532 s, 23 etapas, 202 sondas do worker e 1083 âncoras de mutação.
+data: 2026-12-30 01:15
+gate: `nice tests/run-all.sh` em `35991988ea0c19dbf2ecd5f8f6450c4b95d17634` → rc 0 em 517 s, 203 sondas do worker e 1083 âncoras de mutação.
 ---
 
 # Handoff — EXEC — Respostas e rodada de revisão do worker
 
 ## TL;DR
 
-O teste de revisão seletiva deixou de depender da virada do dia no relógio do host. A suíte voltou a passar com rc 0. QA retoma pelo Check F2.
-
-F2 faz o `pr-ready` aceitar as duas provas ativas quando a rodada cita `<!--` em código em linha. Os controles de comentários reais e de resultados por preencher passaram. A suíte ficou verde e o Check F2 retornou `0 1 1 1 1`. QA começa por esse Check.
+F3 simplificou o leitor de provas da rodada. Um registro só conta em parágrafo próprio, fora de cerca e de bloco de comentário HTML. A leitura de crases e de comentário no meio da linha saiu. A suíte ficou verde e o Check F3 retornou `0 1 1 1 1 1 1`. QA começa por esse Check.
 
 ## Estado do repo
 
@@ -58,6 +56,12 @@ F2 faz o `pr-ready` aceitar as duas provas ativas quando a rodada cita `<!--` em
 - Antes do conserto, a reprodução da QA devolveu rc 1 e `missing result for integration junction` com as duas provas ativas. O novo grupo focal falhou na citação original e na citação com três crases. Os controles de I3 e R1 passaram.
 - Depois do conserto, a reprodução devolveu rc 0 e `ready <head-da-rodada>`. O grupo focal também passou com crase escapada, crase sem par e comentário real depois da citação. A suíte confirmou o Check F2 e a matriz de disposições de I1. As 20 âncoras do TODO passaram. [Reprodução de F2](30-handoff-qa.md#f2--o-código-em-linha-oculta-resultados-válidos)
 
+### Retorno da QA — F3
+
+- `fc48be6c0f65d1978c2288fedf8a51c4d679b3e4` — `review_evidence_lines` exige parágrafo próprio e abre comentário só em linha que começa por `<!--`. Código entre crases e comentário em linha não atravessam parágrafo, então as duas reproduções de F3 são cobertas sem interpretar Markdown em linha. O texto após `<!--` só é descartado ao julgar o resultado da junção.
+- Os três controles de crase de F2 que punham linha vazia dentro de um comentário no meio da frase viraram um só, no mesmo parágrafo. Com linha vazia, o CommonMark mostra o texto, e a prova é ativa.
+- A cerca recuada em até três espaços passou a ser reconhecida no mawk, com sonda própria.
+
 ### Reteste do gate de EXEC
 
 - `44d13b197dc20f60cd5ce01a8737cbb23c235fc4` — a fixture de revisão seletiva usa uma data controlada. No mesmo dia, reaproveita a prova de I1. Ao avançar a data da fixture, reexecuta I1 por mudança de insumos. Ao restaurar a data, volta a reaproveitar a prova.
@@ -94,16 +98,18 @@ O passo documentado do kit que volta a custar uma rodada, suíte ou commits manu
 
 | Arquivo | O que contém |
 |---|---|
-| [checkpoint.md](checkpoint.md) | Sete incrementos concluídos e os comandos exatos dos Checks. |
+| [checkpoint.md](checkpoint.md) | Oito incrementos concluídos e os comandos exatos dos Checks. |
 | [40-review-r1.md](40-review-r1.md#achados-da-rodada) | Reprodução original do falso verde de R1. |
 | [30-handoff-qa.md](30-handoff-qa.md) | Reproduções de F1 e F2 e resultados esperados. |
 | [01-plano.md](01-plano.md) | Matriz funcional, controles e receita dos recibos. |
 | [anatomy-proposal.md](anatomy-proposal.md) | Texto literal de I3 para a reconciliação da regra de anatomia na DOCS. |
-| [TODO.md](../../../TODO.md) | Seis títulos preservados com os recibos, à espera da prova de integração. |
+| [TODO.md](../../../TODO.md) | Sete títulos preservados com os recibos, à espera da prova de integração. |
 
 ## Boot da próxima fase
 
-Comece pelo Check F2 de `checkpoint.md` na raiz e espere `0 1 1 1 1`. O sensor publica uma rodada delta com duas junções da base oficial e cita `<!--` entre crases antes das provas. Confira `ready` com as duas provas ativas e a recusa com o SHA da junção quando um comentário HTML real oculta um resultado. [Reprodução de F2](30-handoff-qa.md#f2--o-código-em-linha-oculta-resultados-válidos)
+Comece pelo Check F3 de `checkpoint.md` na raiz e espere `0 1 1 1 1 1 1`. Repita as duas reproduções de F3 no head atual. [Reprodução de F3](30-handoff-qa.md#f3--simplificar-e-refazer-a-leitura-de-evidências-da-rodada)
+
+Repita o Check F2 de `checkpoint.md` na raiz e espere `0 1 1 1 1`. O sensor publica uma rodada delta com duas junções da base oficial e cita `<!--` entre crases antes das provas. Confira `ready` com as duas provas ativas e a recusa com o SHA da junção quando um comentário HTML real oculta um resultado. [Reprodução de F2](30-handoff-qa.md#f2--o-código-em-linha-oculta-resultados-válidos)
 
 Execute o Check R1 de `checkpoint.md` na raiz e espere `0 1 1 1`. A jornada usa duas junções da base oficial, rodadas commitadas e GitHub simulado. Confira a recusa com o SHA da junção quando o resultado estiver oculto ou por preencher. Confira `ready` para o resultado ativo `empty diff`. [Achado R1](40-review-r1.md#achados-da-rodada)
 
@@ -119,7 +125,7 @@ Nenhuma decisão pendente para QA.
 
 ## Riscos e não-feitos
 
-- O reconhecimento de crases em F2 cobre citações com abertura e fechamento na mesma linha física.
+- Um registro colado à linha de texto anterior não conta. O `pr-ready` recusa e nomeia a junção.
 - As conversas e a edição do recibo foram verificadas em fixtures locais. A próxima atuação real no GitHub depende do fluxo normal da campanha.
 - O catálogo integral de mutação fica para o fecho da campanha. I3 mediu isoladamente o mutante `WORKER_ready_ignores_junction_results` com controle verde e mutante recusado.
 - A proposta de anatomia segue para DOCS. A resolução no TODO segue para limpeza pós-merge após comprovação de integração.
